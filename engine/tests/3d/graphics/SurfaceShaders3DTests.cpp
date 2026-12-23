@@ -41,12 +41,14 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Spline3D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -383,6 +385,45 @@ TEST_F(SurfaceShaders3DTest, RefusesBoxesForAMaterialWithoutWaterAndBoxesThatHol
     EXPECT_THROW(WaterExclusions3D::write(water, std::array{lost}), std::invalid_argument);
 }
 
+// The water of a world whose origin moved shows the waves, the ripples and the foam of the same places: the height of the physics, the phase of a ripple and the cell of the noise at a point far from the zero of the world.
+TEST_F(SurfaceShaders3DTest, WaterStaysInPlaceAsTheOriginMoves) {
+    Material3D water = makeMaterial("water");
+    water.set("water_surface", std::array{0.05F, 0.2F, 0.5F, 0.3F});
+    const math::GerstnerWaves3D waves({{.direction = {3.0F, 4.0F}, .wavelength = 8.0F, .amplitude = 0.5F, .phase = 0.25F}});
+    const math::DVec3 origin{4096.0, 0.0, -64.0};
+    const math::Vec2 rest{3.25F, 1.5F};
+    WaterWaves3D::write(water, waves, 2.0F, origin);
+
+    const std::vector<float> row = water.get("water_waves");
+    const float height = row[4] * std::sin(row[2] * (row[0] * rest.x + row[1] * rest.y) - row[3] * 2.0F + row[6]);
+    EXPECT_NEAR(height, waves.getDisplacement({4099.25F, -62.5F}, 2.0F).y, 2e-3F);
+
+    const std::vector<float> ripples = water.get("water_ripples");
+    EXPECT_NEAR(std::cos(rest.x / 0.5F * 1.7F + ripples[0]), std::cos(4099.25 / 0.5 * static_cast<double>(1.7F)), 1e-4);
+
+    const std::vector<float> cells = water.get("water_cells");
+    const float place = rest.x / 0.5F * 5.3F + cells[6];
+    const double distant = 4099.25 / 0.5 * static_cast<double>(5.3F);
+    EXPECT_EQ(static_cast<double>(std::floor(place) + cells[4]), std::floor(distant));
+    EXPECT_NEAR(place - std::floor(place), distant - std::floor(distant), 1e-3);
+    EXPECT_THROW(WaterWaves3D::write(water, waves, 2.0F, {std::nan(""), 0.0, 0.0}), std::invalid_argument);
+}
+
+// The gusts pass a place of the world at the same time after the origin moved, also when the wind turned since, and the benders stay where they stand.
+TEST_F(SurfaceShaders3DTest, WindStaysInPlaceAsTheOriginMoves) {
+    Material3D foliage = makeMaterial("foliage");
+    Wind3D wind{.direction = {3.0F, 0.0F, 4.0F}, .gustLength = 7.0F};
+    wind.benders[0] = {.center = {4100.0F, 0.0F, 3.0F}, .radius = 1.0F};
+    const math::DVec3 offset{4096.0, 0.0, 128.0};
+    wind.shiftOrigin(offset);
+    wind.writeTo(foliage);
+
+    const double before = (4099.0 * 0.6 + 130.0 * 0.8) / 7.0;
+    const double after = (3.0 * 0.6 + 2.0 * 0.8) / 7.0 + static_cast<double>(foliage.get("wind_phase")[0]);
+    EXPECT_NEAR(std::remainder(after - before, 1.0), 0.0, 1e-3);
+    EXPECT_FLOAT_EQ(foliage.get("wind_benders")[0], 4.0F);
+}
+
 // The wind blows along the ground whatever the height of its direction, and each bender reaches the shader as its center and radius.
 TEST_F(SurfaceShaders3DTest, FoliageTakesTheWindOnTheGroundAndItsBenders) {
     Material3D foliage = makeMaterial("foliage");
@@ -444,7 +485,7 @@ TEST_F(SurfaceShaders3DTest, TheRendererKeepsTheWindOfTheScene) {
     wind.writeTo(renderer);
     const Parameters3D::Collection* collection = renderer.getParameters().find(Wind3D::kCollection);
     ASSERT_NE(collection, nullptr);
-    ASSERT_EQ(collection->values.size(), 3U);
+    ASSERT_EQ(collection->values.size(), 4U);
     EXPECT_EQ(collection->values[0].name, "wind_direction");
     EXPECT_EQ(collection->values[0].numbers, (std::vector<float>{0.0F, 0.0F, 1.0F, 0.3F}));
 

@@ -646,13 +646,13 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 | `'terrain'` | A terrain with up to 8 paint layers that blend by their heights, take their textures along the axes of the world on steep slopes, grow their tiles with the distance and hide their repeats with stochastic tiling, as the [terrain guide](terrain.md#surfaces) explains. | [`terrain3d.newSurface`](../lua-api/terrain3d.md#terrain3dnewsurfaceoptions) |
 | `'trail'` | Trails and ribbons, a strip that turns toward the camera or lies across its alignment, as the [particles guide](particles.md#trails) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
 | `'vertexAnimation'` | A [crowd](#crowds), instances of one mesh that each play a clip at their own time from frames in a texture, such as the people of a stadium, birds or fish. Its color is `crowd_color` in linear light times the texture `crowd_texture`, the colors of the vertices and the tint of the instance, and a mask cuts it. | [`animation:newMaterials`](../lua-api/graphics3d.md#animationnewmaterialsmaterials) |
-| `'water'` | Water, a flat grid that Gerstner waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time), [`graphics3d.setWaterPushers`](../lua-api/graphics3d.md#graphics3dsetwaterpushersmaterial-pushers) |
+| `'water'` | Water, a flat grid that Gerstner waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time-options), [`graphics3d.setWaterPushers`](../lua-api/graphics3d.md#graphics3dsetwaterpushersmaterial-pushers) |
 
 An unknown name raises an error that lists the names of these surfaces.
 
 ### Water
 
-The water surface moves a flat grid of the app, such as a plane of many cells, by the same Gerstner waves that the water of [3D physics](physics.md) floats bodies on, so what floats rides the waves that show. The function `graphics3d.setWaves(material, waves, time)` writes up to 16 waves and their time into the material each frame, and the time comes from the water of the physics, so both see the same sea. The uniforms `water_color`, `water_foam`, `water_surface`, `water_transmission` and `water_grid` give its color, its foam, its roughness with its ripples, the light that passes through it and the cells of its grid.
+The water surface moves a flat grid of the app, such as a plane of many cells, by the same Gerstner waves that the water of [3D physics](physics.md) floats bodies on, so what floats rides the waves that show. The function `graphics3d.setWaves(material, waves, time)` writes up to 16 waves and their time into the material each frame, and the time comes from the water of the physics, so both see the same sea. The uniforms `water_color`, `water_foam`, `water_surface`, `water_transmission` and `water_grid` give its color, its foam, its roughness with its ripples, the light that passes through it and the cells of its grid. In a [large world](world-cells.md), the option `origin` of `setWaves` keeps the sea in place as the origin of the tree moves.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -703,7 +703,7 @@ end
 
 ### Foliage and wind
 
-The foliage surface sways each vertex along the wind by the square of its height over the bend height of the wind, as a stem bends more toward its tip. The function `graphics3d.setWind(material, wind)` writes the direction and strength of the wind, the frequency of its gusts, their length across the world, the flutter of the leaves, the bend height and up to 4 benders. A batch of foliage copies moves as one field, since every copy reads the gust at its own place. A view leaves out the copies whose bounds it does not see, so widen the bounds of the mesh with `mesh:setBounds` by the strength of the wind and by the bend height where a bender pushes the stems.
+The foliage surface sways each vertex along the wind by the square of its height over the bend height of the wind, as a stem bends more toward its tip. The function `graphics3d.setWind(material, wind)` writes the direction and strength of the wind, the frequency of its gusts, their length across the world, the flutter of the leaves, the bend height and up to 4 benders. A batch of foliage copies moves as one field, since every copy reads the gust at its own place. A view leaves out the copies whose bounds it does not see, so widen the bounds of the mesh with `mesh:setBounds` by the strength of the wind and by the bend height where a bender pushes the stems. In a [large world](world-cells.md), `graphics3d.shiftWind(wind, offset)` keeps the gusts and the benders in place as the origin of the tree moves.
 
 ```lua
 local grassMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), alphaMode = 'mask', doubleSided = true})

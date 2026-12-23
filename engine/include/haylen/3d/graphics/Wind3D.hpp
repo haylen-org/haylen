@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -34,6 +35,12 @@ class Wind3D final {
     float bendHeight = 1.0F;
     std::array<Bender, kMaxBenders> benders{};
 
+    // Where the gusts and the flutter stand at the zero of the world, which `shiftOrigin` moves: the gusts in `x`, in waves, and the flutter of the leaves and of the fur in `y` and `z`, in radians.
+    math::Vec3 phase{};
+
+    // Keeps the benders, the gusts and the flutter in place as the origin of the world moves by the offset, whichever way the wind turns afterwards.
+    void shiftOrigin(const math::DVec3& offset) noexcept;
+
     // Writes the wind into the uniforms of a material, without allocating. Throws `std::invalid_argument` for a material whose shader has no wind of foliage, and for numbers that are not finite, a strength, frequency or flutter below 0, a flutter above 1, a gust length or bend height that is not above 0 or a radius below 0.
     void writeTo(Material3D& material) const;
 
@@ -41,12 +48,23 @@ class Wind3D final {
     void writeTo(Renderer3D& renderer) const;
 
   private:
-    // The numbers of the three uniforms of a wind: its direction on the ground with its strength, its settings and its benders.
+    // How fast the flutter of the leaves and of the fur turns along each axis in the shaders, in radians for each meter.
+    static constexpr math::Vec3 kLeafFlutter{3.1F, 1.7F, 2.3F};
+    static constexpr math::Vec3 kFurFlutter{31.0F, 17.0F, 23.0F};
+
+    // The numbers of the four uniforms of a wind: its direction on the ground with its strength, its settings, its benders and its phase.
     struct Block {
         std::array<float, 4> direction{};
         std::array<float, 4> settings{};
         std::array<float, kMaxBenders * 4> benders{};
+        std::array<float, 4> phase{};
     };
+
+    // The direction on the ground with the length of one, or zero for a wind without one.
+    [[nodiscard]] math::Vec3 getAlong() const noexcept;
+
+    // A phase that repeats after `period`, moved by how far it turns over the offset.
+    [[nodiscard]] static float turnPhase(float phase, const math::DVec3& offset, math::Vec3 rate, double period) noexcept;
 
     [[nodiscard]] Block pack() const;
 };

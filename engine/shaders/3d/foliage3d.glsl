@@ -7,6 +7,7 @@ layout(binding=1) uniform foliage3d_wind {
     vec4 wind_direction;
     vec4 wind_settings;
     vec4 wind_benders[4];
+    vec4 wind_phase;
 };
 
 void haylen_vertex(inout HaylenVertex v) {
@@ -15,10 +16,10 @@ void haylen_vertex(inout HaylenVertex v) {
 
     // The gusts roll along the wind over the ground, and each copy, placed by its own matrix, takes the gust where it stands, so a field sways in waves.
     vec3 root = v.model[3].xyz;
-    float along = dot(root.xz, wind_direction.xz) / max(wind_settings.y, 1e-3);
+    float along = dot(root.xz, wind_direction.xz) / max(wind_settings.y, 1e-3) + wind_phase.x;
     float gust = sin(6.2831853 * (v.time * wind_settings.x - along)) * 0.5 + 0.5;
     float sway = wind_direction.w * bend * (0.35 + 0.65 * gust);
-    float flutter = sin(v.time * wind_settings.x * 9.0 + dot(v.world_position, vec3(3.1, 1.7, 2.3))) * wind_settings.z * bend * wind_direction.w;
+    float flutter = sin(v.time * wind_settings.x * 9.0 + dot(v.world_position, vec3(3.1, 1.7, 2.3)) + wind_phase.y) * wind_settings.z * bend * wind_direction.w;
     v.world_position += wind_direction.xyz * sway + vec3(0.0, flutter, 0.0) * 0.25 + v.world_normal * flutter * 0.25;
 
     // A bender pushes the stems away from its center on the ground and down, by how deep the root stands inside its sphere.

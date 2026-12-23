@@ -30,7 +30,8 @@ class Graphics3DBinding final {
     static constexpr std::array<std::string_view, 1> kConnectionFields{"owner"};
     static constexpr std::array<std::string_view, 3> kCaptureFields{"width", "height", "tileSize"};
     static constexpr std::array<std::string_view, 4> kPickFields{"destination", "layers", "minAlpha", "throughUi"};
-    static constexpr std::array<std::string_view, 7> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders"};
+    static constexpr std::array<std::string_view, 8> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders", "phase"};
+    static constexpr std::array<std::string_view, 1> kWaveFields{"origin"};
     static constexpr std::array<std::string_view, 2> kBenderFields{"center", "radius"};
     static constexpr std::array<std::string_view, 3> kPusherFields{"center", "radius", "depth"};
     static constexpr std::array<std::string_view, 2> kPanoramaFields{"layout", "size"};
@@ -103,7 +104,7 @@ class Graphics3DBinding final {
     // Returns the surface shader of the engine of the name with `surfaceShader(name)`, `'bend'`, `'effects'`, `'energy'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'retro'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes as its `shader`.
     static int surfaceShader(lua_State* L);
 
-    // Writes Gerstner waves into a material of the water surface shader with `setWaves(material, waves, time)`, the waves of `math.newGerstnerWaves3D` or a list of their tables, at the time in seconds of the waves of the physics.
+    // Writes Gerstner waves into a material of the water surface shader with `setWaves(material, waves, time[, {origin}])`, the waves of `math.newGerstnerWaves3D` or a list of their tables, at the time in seconds of the waves of the physics.
     static int setWaves(lua_State* L);
 
     // Writes the boxes where a material of the water surface shader never shows its water with `setWaterExclusions(material, boxes)`, a list of up to 8 `Obb3D`, such as those of `field:exclusionBoxes()`.
@@ -115,8 +116,11 @@ class Graphics3DBinding final {
     // Adds a hit to a material of the energy surface shader, such as a shield, with `addShieldHit(material, point, time)`, whose point lies in the space of the mesh and whose time is the time of the world in seconds.
     static int addShieldHit(lua_State* L);
 
-    // Writes a wind into a material of the foliage surface shader with `setWind(material, {direction, strength, frequency, gustLength, flutter, bendHeight, benders})`, whose benders are up to 4 tables `{center, radius}`.
+    // Writes a wind into a material of the foliage surface shader with `setWind(material, {direction, strength, frequency, gustLength, flutter, bendHeight, benders, phase})`, whose benders are up to 4 tables `{center, radius}`.
     static int setWind(lua_State* L);
+
+    // Moves the benders and the phase of the table of a wind with `shiftWind(wind, offset)` as the origin of its world moves.
+    static int shiftWind(lua_State* L);
     [[nodiscard]] static haylen::graphics3d::Wind3D readWind(lua_State* L, int index);
 
     // Writes the wind of the scene, which surfaces such as fur share, into the renderer with `setSceneWind(wind)`, a table as `setWind` takes it.

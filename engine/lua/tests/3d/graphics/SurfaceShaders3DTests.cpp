@@ -57,6 +57,20 @@ TEST_F(SurfaceShaders3DTest, WritesWavesOfWaterAndTheWindOfFoliage) {
     EXPECT_NE(lua("local foliage = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')}) local ok, message = pcall(graphics3d.setWind, foliage, {gusts = 1}) return message").find("Unknown option \"gusts\"."), std::string::npos);
 }
 
+// As the origin of a world moves, `setWaves` takes it with its waves, and `shiftWind` moves the benders and the phase that the table of a wind keeps.
+TEST_F(SurfaceShaders3DTest, KeepsTheWavesAndTheWindInPlaceAsTheOriginMoves) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local water = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water')})
+        graphics3d.setWaves(water, {{direction = {1, 0}, wavelength = 8, amplitude = 0.5}}, 0, {origin = m.dvec3(66, 0, 0)})
+        local wind = {direction = m.vec3(1, 0, 0), gustLength = 8, benders = {{center = m.vec3(70, 0, 1), radius = 2}}}
+        graphics3d.shiftWind(wind, m.dvec3(66, 0, 0))
+        local phase = water:get('water_waves')[7]
+        return string.format('%.3f %.3f %g', phase, wind.phase.x, wind.benders[1].center.x)
+    )"), "1.571 0.250 4");
+    // clang-format on
+}
+
 // The bend writes the place of its material along the curve and returns the box that holds the bent mesh.
 TEST_F(SurfaceShaders3DTest, BendsAMaterialAlongACurve) {
     // clang-format off

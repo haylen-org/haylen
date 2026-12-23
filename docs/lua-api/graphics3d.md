@@ -54,8 +54,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setSceneWind(wind)`](#graphics3dsetscenewindwind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaterExclusions(material, boxes)`](#graphics3dsetwaterexclusionsmaterial-boxes) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaterPushers(material, pushers)`](#graphics3dsetwaterpushersmaterial-pushers) | Nothing | [Surface shaders](#surface-shaders) |
-| [`graphics3d.setWaves(material, waves, time)`](#graphics3dsetwavesmaterial-waves-time) | Nothing | [Surface shaders](#surface-shaders) |
+| [`graphics3d.setWaves(material, waves, time, options)`](#graphics3dsetwavesmaterial-waves-time-options) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
+| [`graphics3d.shiftWind(wind, offset)`](#graphics3dshiftwindwind-offset) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setParameters(name, values)`](#graphics3dsetparametersname-values) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.parameters(name)`](#graphics3dparametersname) | A table or `nil` | [Surface shaders](#surface-shaders) |
 | [`graphics3d.removeParameters(name)`](#graphics3dremoveparametersname) | A boolean | [Surface shaders](#surface-shaders) |
@@ -1162,16 +1163,22 @@ A material of another shader raises `Only a material with the water surface shad
 graphics3d.setWaterPushers(sea, {{center = duck.position, radius = 0.4, depth = 0.05}})
 ```
 
-#### graphics3d.setWaves(material, waves, time)
+#### graphics3d.setWaves(material, waves, time, options)
 
 Writes up to 16 Gerstner waves into a material of the water surface with their time in seconds, a [`GerstnerWaves3D`](math.md#gerstnerwaves3d) or a list of its waves, so the water moves its grid as the water of [`haylen.physics3d`](physics3d.md#forcefield3d) moves what floats on it, when the time is the `time` of that field. It keeps the time it wrote before, so the motion of the water reaches the effects of the screen. A material of another shader raises `Only a material with the water surface shader of "graphics3d.surfaceShader" takes waves of water.`, more waves raise `The water surface draws at most 16 waves, while the waves hold <count>.`, and a time that is not finite raises `The time of the waves must be a finite number of seconds.`
+
+The table `options` is optional and holds one key:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `origin` | `DVec3` | `(0, 0, 0)` | Where the zero of the render world lies in the space of the waves. The [`origin`](nodes3d.md#treeorigin) of the tree of its nodes keeps the waves, the ripples and the foam in place as that origin moves. An origin that is not finite raises `The origin of the waves must be a finite place.`. |
 
 ```lua
 local m = require('haylen.math')
 
 local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}})
 function scene:update(dt)
-    graphics3d.setWaves(sea, waves, field.time)
+    graphics3d.setWaves(sea, waves, field.time, {origin = tree.origin})
 end
 ```
 
@@ -1188,12 +1195,24 @@ Writes a wind into a material of the foliage surface. The table `wind` takes the
 | `flutter` | number | `0.3` | The share of the sway that the leaves flutter, from 0 to 1. |
 | `bendHeight` | number | `1` | The height in the space of the mesh where the sway reaches its strength. |
 | `benders` | list | none | Up to 4 spheres, tables `{center, radius}` in the world, that push the stems inside them away from their centers, such as characters that walk through grass. |
+| `phase` | `Vec3` | `(0, 0, 0)` | Where the gusts, in waves, and the flutter of the leaves and of the fur, in radians, stand at the zero of the world, which `graphics3d.shiftWind` keeps. |
 
 A material of another shader raises `Only a material with the foliage surface shader of "graphics3d.surfaceShader" takes a wind.`, values out of range raise `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` or `A bender of a wind needs a finite center and a radius of 0 or more.`, more benders raise `A wind takes at most 4 benders, not <count>.`, and an unknown key raises `Unknown option "<key>".`
 
 ```lua
 local grassMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), alphaMode = 'mask', doubleSided = true})
 graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, benders = {{center = player.position, radius = 0.8}}})
+```
+
+#### graphics3d.shiftWind(wind, offset)
+
+Keeps the benders, the gusts and the flutter of a wind in place as the [origin](nodes3d.md#treeorigin) of the world moves by `offset`, a `DVec3`. It writes the `phase` and the centers of the `benders` of the table `wind`, which the next `graphics3d.setWind` or `graphics3d.setSceneWind` takes, and raises the errors of a table of a wind.
+
+```lua
+events.on('originShifted', function(event)
+    graphics3d.shiftWind(self.wind, event.offset)
+    graphics3d.setWind(grassMaterial, self.wind)
+end, {owner = self})
 ```
 
 #### graphics3d.setParameters(name, values)
@@ -6762,6 +6781,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `Only a material with the water surface shader of "graphics3d.surfaceShader" takes waves of water.` | Raised by `graphics3d.setWaves`, as its section explains. |
 | `The water surface draws at most 16 waves, while the waves hold <count>.` | Raised by `graphics3d.setWaves`, as its section explains. |
 | `The time of the waves must be a finite number of seconds.` | Raised by `graphics3d.setWaves`, as its section explains. |
+| `The origin of the waves must be a finite place.` | Raised by `graphics3d.setWaves`, as its section explains. |
 | `The name of a collection of parameters is made of letters, digits and underscores, as the uniform block of a shader that reads it writes it, not "<name>".` | Raised by `graphics3d.setParameters` and `camera:updateParameters`, as their sections explain. |
 | `The name of a parameter is made of letters, digits and underscores, as the uniform block of a shader that reads it writes it, not "<name>".` | Raised by `graphics3d.setParameters` and `camera:updateParameters`, as their sections explain. |
 | `The parameter "<name>" of the collection "<collection>" takes one finite number or more.` | Raised by `graphics3d.setParameters` and `camera:updateParameters`, as their sections explain. |

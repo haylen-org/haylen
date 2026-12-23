@@ -7,6 +7,7 @@ layout(binding=1) uniform scene_haylen_wind {
     vec4 wind_direction;
     vec4 wind_settings;
     vec4 wind_benders[4];
+    vec4 wind_phase;
 };
 
 // The length of the longest strands in meters of the mesh, how far gravity pulls them down, from 0 for stiff bristles, where 1 pulls the tips as hard as the skin holds them up, and how much of the wind of the scene they take.
@@ -19,9 +20,9 @@ void haylen_vertex(inout HaylenVertex v) {
     vec3 pull = vec3(0.0, -fur_shape.y, 0.0);
 
     // The gusts roll along the wind over the ground as they do over the foliage, and lean the strands as far as they lean a stem as tall as the bend height.
-    float along = dot(v.world_position, wind_direction.xyz) / max(wind_settings.y, 1e-3);
+    float along = dot(v.world_position, wind_direction.xyz) / max(wind_settings.y, 1e-3) + wind_phase.x;
     float gust = sin(6.2831853 * (v.time * wind_settings.x - along)) * 0.5 + 0.5;
-    float flutter = sin(v.time * wind_settings.x * 9.0 + dot(v.world_position, vec3(31.0, 17.0, 23.0))) * wind_settings.z;
+    float flutter = sin(v.time * wind_settings.x * 9.0 + dot(v.world_position, vec3(31.0, 17.0, 23.0)) + wind_phase.z) * wind_settings.z;
     float lean = wind_direction.w / max(wind_settings.w, 1e-3) * fur_shape.z;
     pull += wind_direction.xyz * lean * (0.35 + 0.65 * gust + 0.25 * flutter);
 
