@@ -212,7 +212,7 @@ The pipeline of a submesh follows its mesh and its material: whether the view dr
 
 ### Render state
 
-A material sets how its surfaces meet the image and the depth of a view, as a shader of a material would in a pipeline of its own. Its `blend` lays a blended surface over what lies behind it in one of the common ways, or by a `blendEquation` of its own, its `depthTest` picks which depth lets a point draw, its `depthBias` and `depthBiasSlope` move it toward the camera so it wins over the surface it lies on, its `colorWrite` picks the channels it writes, and its `renderOrder` draws it before or after the other surfaces of its queue. A surface that draws with a render state of its own takes pipelines of its own, which compile in the background as every other pipeline does, and a blended surface whose render state is not the default draws sorted from back to front, never through weighted transparency. The test and the bias of the depth also hold in the depth prepass and the G-buffer, so the depth they write is the depth that the color pass tests, while the shadows keep their own biases.
+A material sets how its surfaces meet the image and the depth of a view, as a shader of a material would in a pipeline of its own. Its `blend` lays a blended surface over what lies behind it in one of the common ways, or by a `blendEquation` of its own, its `depthTest` picks which depth lets a point draw, its `depthBias` and `depthBiasSlope` move it toward the camera so it wins over the surface it lies on, its `colorWrite` picks the channels it writes, its `stencil` marks pixels and tests their marks, as [the stencil](#stencil) explains, and its `renderOrder` draws it before or after the other surfaces of its queue. A surface that draws with a render state of its own takes pipelines of its own, which compile in the background as every other pipeline does, and a blended surface whose render state is not the default draws sorted from back to front, never through weighted transparency. The test and the bias of the depth also hold in the depth prepass and the G-buffer, so the depth they write is the depth that the color pass tests, while the shadows keep their own biases.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -222,6 +222,51 @@ local road = graphics3d.newMaterial({baseColor = {0.2, 0.2, 0.22, 1}, depthBias 
 local hidden = graphics3d.newMaterial({colorWrite = {red = false, green = false, blue = false, alpha = false}, renderOrder = -1})
 local gem = graphics3d.newMaterial({baseColor = {0.3, 0.8, 0.9, 1}, flatShading = true, tags = {'outlined'}})
 ```
+
+### Stencil
+
+The stencil is a whole number from 0 to 255 that every pixel of a view keeps beside its depth. It is 0 as the view begins. One surface marks the pixels it covers with a number, and another surface draws only where that number passes a comparison. That is how a surface shows through a window, a lens opens a hole in a wall, or the outline of a hero shows behind a house.
+
+The `stencil` of a material holds both sides. The field `compare` compares the `reference` of the material with the stencil of the pixel, with the reference on the left, and `'always'`, the default, passes everywhere. The fields `fail`, `depthFail` and `pass` say what becomes of the stencil where the comparison fails, where the depth hides the surface and where the surface draws: `'keep'`, the default, leaves it, `'replace'` writes the reference, and others count up or down or turn the bits over. The masks `readMask` and `writeMask` pick the bits that take part, so eight kinds of marks fit in one number. The table `backFaces` gives the back faces of a `doubleSided` surface a test of their own.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+-- The glass of a lens marks its pixels with 1, and draws neither color nor depth.
+local nothing = {red = false, green = false, blue = false, alpha = false}
+local mark = graphics3d.newMaterial({renderOrder = -1, depthWrite = 'never', colorWrite = nothing, stencil = {pass = 'replace', reference = 1}})
+
+-- The paper keeps out of the marked pixels, so what lies behind it shows through the lens.
+local paper = graphics3d.newMaterial({baseColor = '#FF9B6FE0', stencil = {compare = 'notEqual', reference = 1}})
+```
+
+The `renderOrder` makes the marks come first. Opaque surfaces draw before blended ones, and in each queue the lower order draws first.
+
+**A silhouette through walls.** The hero marks the pixels it shows in. A second instance of its mesh draws one flat color, only where something nearer hides it and only outside the marks, so no part of the hero shows through another part of it.
+
+```lua
+local hero = graphics3d.newMaterial({baseColorTexture = skin, stencil = {pass = 'replace', reference = 1}})
+local ghost = graphics3d.newMaterial({model = 'unlit', baseColor = '#FF59E6FF', depthTest = 'farther', depthWrite = 'never', renderOrder = 1, stencil = {compare = 'notEqual', reference = 1}})
+local body = world:add({mesh = heroMesh, materials = {hero}, transform = place})
+local shape = world:add({mesh = heroMesh, materials = {ghost}, transform = place, castsShadows = false})
+```
+
+**An outline.** The object marks its pixels, and a slightly larger copy of it draws one flat color with the comparison `'notEqual'`, so only its rim shows. The [contour of a material](materials.md#contours) draws a line of even width with less work, so take the stencil where the outline needs a shape of its own.
+
+**A portal.** The opening of the portal marks its pixels, everything of the other room compares with `'equal'`, and everything of the first room draws as it is. Give the opening the lowest order, the other room the next one and the first room the last. Between the two rooms, draw the opening once more with every channel of `colorWrite` off and `depthTest` set to `'always'`. It writes the depth of the opening over the other room, so nothing of the first room behind the opening draws over it.
+
+The renderer keeps these rules:
+
+- A view holds a stencil from the first frame that one of its surfaces has a `stencil`, and its depth then takes a format with one. A view without such a surface pays nothing. A camera whose `clear` keeps the image of the frame before starts that image over in the frame that brings the first stencil.
+- A surface with a stencil stays out of the depth prepass, hides no other surface from occlusion culling and is never hidden by it, since its pixels depend on what drew before it. The prepass still writes the depth of the other opaque surfaces first, so leave `depthPrepass` off in a view where a mark has to come before them.
+- A blended surface with a stencil draws sorted from back to front, never through weighted transparency.
+- A contour tests the stencil as the front faces of its material do and writes nothing to it.
+- Surfaces whose stencils differ only in the `reference` share their pipelines.
+- The shadows, the outlines of instances and the masks of post effects read no stencil of materials, so a wall with a hole still casts its whole shadow. The shadow volumes of a light keep a stencil of their own.
+- The `stencil` of an instance is something else: the number that the [masks of the post chain](post-processing.md#masks-of-effects) compare.
+- A device that draws no depth with a stencil that a view can use draws these surfaces as if they had none, and the log says so once.
+
+The test `M3D-006` of the [test project](../../samples/tests/README.md) opens a wrapped present with a lens.
 
 ## Light and color
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `67cc131f1af9faf71e9c4a81b2e05bb51bade8fc6a9a2dd4aadcc93d3604ea12`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5b554408e986cbb14be1e88a43b1c5d149ee0cf9130f2bc9c033cfa4adcacf06`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -188,6 +188,12 @@ enum HaylenGraphics3DMaterials3DBlendFactor { HAYLEN_GRAPHICS3D_MATERIALS3D_BLEN
 // How a blend combines the light of a surface with what lies behind it, each multiplied by its factor.
 enum HaylenGraphics3DMaterials3DBlendOperation { HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_ADD = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_SUBTRACT = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_REVERSE_SUBTRACT = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_MINIMUM = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_MAXIMUM = 4 };
 
+// Which stencil of a pixel lets a surface draw, with the reference of the surface on the left of the comparison.
+enum HaylenGraphics3DMaterials3DCompareFunction { HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_NEVER = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_LESS = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_EQUAL = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_LESS_EQUAL = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_GREATER = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_NOT_EQUAL = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_GREATER_EQUAL = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_COMPARE_FUNCTION_ALWAYS = 7 };
+
+// What becomes of the stencil of a pixel.
+enum HaylenGraphics3DMaterials3DStencilOperation { HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_KEEP = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_ZERO = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_REPLACE = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_INCREMENT_CLAMP = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_DECREMENT_CLAMP = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_INVERT = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_INCREMENT_WRAP = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_OPERATION_DECREMENT_WRAP = 7 };
+
 // The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.
 typedef struct HaylenGraphics3DMaterials3DBlendEquation {
     HaylenStruct header;
@@ -214,6 +220,33 @@ typedef struct HaylenGraphics3DMaterials3DColorWrite {
 // The id of the type of `HaylenGraphics3DMaterials3DColorWrite`, the hash of `haylen.graphics3d.Materials3D.ColorWrite`.
 static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_COLOR_WRITE_TYPE = 0xAF7E7665A1DCE099ULL;
 
+// The stencil test of the faces of one side of a surface and what it does to the stencil.
+typedef struct HaylenGraphics3DMaterials3DStencilFace {
+    HaylenStruct header;
+    uint32_t compare;
+    uint32_t fail;
+    uint32_t depthFail;
+    uint32_t pass;
+} HaylenGraphics3DMaterials3DStencilFace;
+
+// The id of the type of `HaylenGraphics3DMaterials3DStencilFace`, the hash of `haylen.graphics3d.Materials3D.StencilFace`.
+static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_FACE_TYPE = 0x23B8125D780F0D3CULL;
+
+// The stencil that a surface tests and writes in its views, a number from 0 to 255 beside the depth of each pixel, which is 0 as a view begins.
+typedef struct HaylenGraphics3DMaterials3DStencil {
+    HaylenStruct header;
+    bool enabled;
+    HaylenGraphics3DMaterials3DStencilFace front;
+    HaylenGraphics3DMaterials3DStencilFace back;
+    bool separatesBack;
+    uint32_t reference;
+    uint32_t readMask;
+    uint32_t writeMask;
+} HaylenGraphics3DMaterials3DStencil;
+
+// The id of the type of `HaylenGraphics3DMaterials3DStencil`, the hash of `haylen.graphics3d.Materials3D.Stencil`.
+static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_TYPE = 0x49EBF510E8CAD8C5ULL;
+
 // How a material draws.
 typedef struct HaylenGraphics3DMaterials3DOptions {
     HaylenStruct header;
@@ -233,6 +266,7 @@ typedef struct HaylenGraphics3DMaterials3DOptions {
     float depthBias;
     float depthBiasSlope;
     HaylenGraphics3DMaterials3DColorWrite colorWrite;
+    HaylenGraphics3DMaterials3DStencil stencil;
     int32_t renderOrder;
     int32_t shells;
     const HaylenString* tags;

@@ -127,6 +127,17 @@ class Material3D final {
         friend bool operator==(const ColorWrite&, const ColorWrite&) = default;
     };
 
+    // The stencil of a surface: a whole number from 0 to 255 that each pixel of a view holds beside its depth, 0 as the view begins, which surfaces compare with their reference before they draw and change as they do. The compare reads the reference on its left, so `Less` draws where the reference is less than the number of the pixel, and both sides take the read mask first. The operations say what becomes of the number where the compare fails, where it passes and the test of depth fails, and where the point draws, through the bits of the write mask. The back faces of a surface that draws both sides take a face of their own, or that of the front without one.
+    struct Stencil {
+        gpu::Device::StencilFace front{};
+        std::optional<gpu::Device::StencilFace> back{};
+        std::uint8_t reference = 0;
+        std::uint8_t readMask = 0xFF;
+        std::uint8_t writeMask = 0xFF;
+
+        friend bool operator==(const Stencil&, const Stencil&) = default;
+    };
+
     // The faces of the surface that cast the shadows of the lights: the faces it draws, the front faces alone, the back faces alone or both, so a mesh closed on every side can cast from its back faces and keep its lit faces from shadowing themselves, and a plane that the light sees from behind, such as a roof, still casts.
     enum class ShadowFaces : std::uint8_t {
         Auto,
@@ -239,6 +250,9 @@ class Material3D final {
 
         // The channels of the image of a view that the surface writes in its views.
         ColorWrite colorWrite{};
+
+        // The stencil that the surface tests and writes in its views, or none for a surface that leaves the stencil alone, so one surface marks the pixels that another draws in or keeps out of, as the glass of a portal, the silhouette of a hero behind a wall or a hole cut into the ground do. The shadows of the lights and the depth that a view draws into a target of its own ignore it.
+        std::optional<Stencil> stencil{};
 
         // The order of the surface among the surfaces of its queue, from `kMinRenderOrder` to `kMaxRenderOrder`, which draw by their order first, from the lowest, and then as their queue sorts them, so a road draws after the ground it lies on, or the glass of a bottle after the liquid inside it.
         int renderOrder = 0;

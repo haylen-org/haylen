@@ -133,6 +133,7 @@ Material3D VertexAnimation3D::makeMaterial(const graphics::Shader& surface, cons
     options.depthBias = look.depthBias;
     options.depthBiasSlope = look.depthBiasSlope;
     options.colorWrite = look.colorWrite;
+    options.stencil = look.stencil;
     options.renderOrder = look.renderOrder;
     options.tags = look.tags;
     options.flatShading = look.flatShading;

@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -12,12 +16,13 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::graphics3d {
 
-// The render state of materials: how their blended light lays over what lies behind it, their test and bias of depth, the channels they write and their order.
+// The render state of materials: how their blended light lays over what lies behind it, their test and bias of depth, the channels they write, their stencil and their order.
 class RenderState3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -43,6 +48,31 @@ class RenderState3DTest : public ::testing::Test {
         }
 
         return instances;
+    }
+
+    // How many times the passes of the frame that the device committed last changed their pipeline.
+    [[nodiscard]] std::size_t countPipelines() {
+        std::size_t pipelines = 0;
+        for (const gpu::NullDevice::PassRecord& pass : fixture.device().getGpu().getLastFrame().passes) {
+            pipelines += pass.masks.size();
+        }
+
+        return pipelines;
+    }
+
+    // The references of the stencil that the passes of the frame that the device committed last applied, in their order.
+    [[nodiscard]] std::vector<std::uint8_t> getStencilReferences() {
+        std::vector<std::uint8_t> references;
+        for (const gpu::NullDevice::PassRecord& pass : fixture.device().getGpu().getLastFrame().passes) {
+            references.insert(references.end(), pass.stencilReferences.begin(), pass.stencilReferences.end());
+        }
+
+        return references;
+    }
+
+    // The stencil of a surface that marks the pixels it covers with the reference.
+    [[nodiscard]] static Material3D::Stencil marking(std::uint8_t reference) {
+        return {.front = {.pass = gpu::Device::StencilOperation::Replace}, .reference = reference};
     }
 
     test::EngineFixture fixture;
@@ -77,6 +107,71 @@ TEST_F(RenderState3DTest, DrawsEveryBlendAndTestOfDepth) {
     fixture.frames(1);
     EXPECT_GE(countInstances(), 14);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// Each surface compares its stencil with its own reference, surfaces whose stencils differ only in the reference share a pipeline, and a view without such a surface applies none.
+TEST_F(RenderState3DTest, AppliesTheReferenceOfTheStencilOfEachMaterial) {
+    addBox(Material3D::create());
+    fixture.frames(1);
+    EXPECT_TRUE(getStencilReferences().empty());
+
+    addBox(Material3D::create({.stencil = marking(7), .renderOrder = 1}));
+    fixture.frames(1);
+    EXPECT_EQ(getStencilReferences(), std::vector<std::uint8_t>{7});
+    const std::size_t pipelines = countPipelines();
+
+    addBox(Material3D::create({.stencil = marking(9), .renderOrder = 2}));
+    fixture.frames(1);
+    EXPECT_EQ(getStencilReferences(), (std::vector<std::uint8_t>{7, 9}));
+    EXPECT_EQ(countPipelines(), pipelines);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// A stencil draws in every pass of a view that a surface joins, with a prepass of depth, a contour, several samples, images of the surfaces, antialiasing that keeps the frame before and each way to lay blended surfaces, and the device takes every pipeline and pass of them.
+TEST_F(RenderState3DTest, TestsTheStencilInEveryPassOfAView) {
+    const Material3D::Stencil masked{.front = {.compare = gpu::Device::CompareFunction::NotEqual}, .back = gpu::Device::StencilFace{.compare = gpu::Device::CompareFunction::Equal, .depthFail = gpu::Device::StencilOperation::Invert}, .reference = 3, .readMask = 0x0F, .writeMask = 0xF0};
+    addBox(Material3D::create());
+    addBox(Material3D::create({.stencil = marking(3), .contourWidth = 0.02F}));
+    addBox(Material3D::create({.alphaMode = Material3D::AlphaMode::Mask, .stencil = masked}));
+    addBox(Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .stencil = masked}));
+    addBox(Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Always, .stencil = masked}));
+    addBox(Material3D::create({.stencil = masked, .transmission = 1.0F}));
+
+    camera.depthPrepass = true;
+    camera.effects = {"ambientOcclusion"};
+    for (const Camera3D::Transparency transparency : {Camera3D::Transparency::Sorted, Camera3D::Transparency::Weighted}) {
+        for (const std::string& antialiasing : {std::string(), std::string("temporal")}) {
+            for (const int samples : {1, 4}) {
+                camera.transparency = transparency;
+                camera.antialiasing = antialiasing;
+                camera.samples = samples;
+                fixture.frames(3);
+
+                const std::vector<std::uint8_t> references = getStencilReferences();
+                EXPECT_NE(std::ranges::find(references, 3), references.end()) << "The view with " << samples << " samples and the antialiasing \"" << antialiasing << "\" tested no stencil.";
+                ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+            }
+        }
+    }
+}
+
+// A view keeps the stencil beside its depth from one frame to the next, so a frame that repeats allocates what a frame without a view does.
+TEST_F(RenderState3DTest, DrawsAStencilOfAFrameThatRepeatsWithoutAllocating) {
+    addBox(Material3D::create({.stencil = marking(5)}));
+    addBox(Material3D::create({.stencil = marking(6)}));
+    fixture.frames(5);
+    const test::AllocationTracker drawn;
+    fixture.frames(10);
+    const std::size_t stenciled = drawn.getTotal();
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([](core::Engine&) {}));
+    // clang-format on
+    fixture.frames(5);
+    const test::AllocationTracker empty;
+    fixture.frames(10);
+    EXPECT_EQ(stenciled, empty.getTotal());
 }
 
 } // namespace haylen::graphics3d

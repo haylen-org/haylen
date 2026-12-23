@@ -159,6 +159,10 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
         options.colorWrite = readColorWrite(*write);
     }
 
+    if (const std::optional<core::JsonReader> stencil = file.find("stencil")) {
+        options.stencil = readStencil(*stencil);
+    }
+
     if (const std::optional<core::JsonReader> tags = file.find("tags")) {
         options.tags = readTags(*tags);
     }
@@ -304,6 +308,30 @@ Material3D::ColorWrite MaterialFile3D::readColorWrite(const core::JsonReader& re
     reader.readInto("blue", write.blue);
     reader.readInto("alpha", write.alpha);
     return write;
+}
+
+// The fields of the front faces sit in the stencil itself, and those of the back faces, which draw as the front ones without them, in a table of their own.
+Material3D::Stencil MaterialFile3D::readStencil(const core::JsonReader& reader) {
+    reader.requireObject(kStencilKeys);
+    Material3D::Stencil stencil{.front = readStencilFace(reader)};
+    reader.readInto("reference", stencil.reference);
+    reader.readInto("readMask", stencil.readMask);
+    reader.readInto("writeMask", stencil.writeMask);
+    if (const std::optional<core::JsonReader> back = reader.find("backFaces")) {
+        back->requireObject(kStencilFaceKeys);
+        stencil.back = readStencilFace(*back);
+    }
+
+    return stencil;
+}
+
+gpu::Device::StencilFace MaterialFile3D::readStencilFace(const core::JsonReader& reader) {
+    gpu::Device::StencilFace face;
+    reader.readInto("compare", face.compare);
+    reader.readInto("fail", face.fail);
+    reader.readInto("depthFail", face.depthFail);
+    reader.readInto("pass", face.pass);
+    return face;
 }
 
 std::vector<std::string> MaterialFile3D::readTags(const core::JsonReader& reader) {

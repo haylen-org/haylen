@@ -57,6 +57,7 @@ TEST_F(MaterialFile3DTest, LoadsTheOptionsTexturesShaderAndValuesOfAFile) {
         "alphaMode": "blend",
         "blend": "additive",
         "renderOrder": 3,
+        "stencil": {"compare": "equal", "pass": "incrementClamp", "reference": 4, "writeMask": 15, "backFaces": {"compare": "never"}},
         "contourUnit": "points",
         "contourColor": "#2040FF",
         "tags": ["glowing"],
@@ -76,6 +77,7 @@ TEST_F(MaterialFile3DTest, LoadsTheOptionsTexturesShaderAndValuesOfAFile) {
     EXPECT_EQ(options.alphaMode, Material3D::AlphaMode::Blend);
     EXPECT_EQ(options.blend, Material3D::Blend::Additive);
     EXPECT_EQ(options.renderOrder, 3);
+    EXPECT_EQ(options.stencil, (Material3D::Stencil{.front = {.compare = gpu::Device::CompareFunction::Equal, .pass = gpu::Device::StencilOperation::IncrementClamp}, .back = gpu::Device::StencilFace{.compare = gpu::Device::CompareFunction::Never}, .reference = 4, .writeMask = 15}));
     EXPECT_EQ(options.contourUnit, Material3D::ContourUnit::Points);
     EXPECT_EQ(options.contourColor, math::Color::parse("#2040FF"));
     EXPECT_EQ(options.tags, std::vector<std::string>{"glowing"});
@@ -91,6 +93,12 @@ TEST_F(MaterialFile3DTest, NamesTheFileAndTheKeyOfAMistake) {
     write("materials/blend.material3d", R"({"blend": "glow"})");
     const std::string blend = failLoad("materials/blend.material3d");
     EXPECT_NE(blend.find(R"("blend" of "materials/blend.material3d")"), std::string::npos) << blend;
+
+    write("materials/stencil.material3d", R"({"stencil": {"reference": 256}})");
+    const std::string stencil = failLoad("materials/stencil.material3d");
+    EXPECT_NE(stencil.find("reference"), std::string::npos) << stencil;
+    write("materials/faces.material3d", R"({"stencil": {"backFaces": {"reference": 1}}})");
+    EXPECT_NE(failLoad("materials/faces.material3d").find(R"(has the unknown key "reference")"), std::string::npos) << failLoad("materials/faces.material3d");
 
     write("materials/values.material3d", R"({"values": {"glow_color": [1, 0, 0, 1]}})");
     EXPECT_NE(failLoad("materials/values.material3d").find(R"(so the material names its "shader")"), std::string::npos);

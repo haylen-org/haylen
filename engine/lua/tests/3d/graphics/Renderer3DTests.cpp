@@ -320,6 +320,14 @@ TEST_F(Renderer3DTest, TakesTheRenderStateOfAMaterial) {
     EXPECT_EQ(lua("return glow.blend"), "additive");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
 
+    fixture.runLua("glow.stencil = {compare = 'notEqual', pass = 'replace', reference = 2, backFaces = {compare = 'never'}}");
+    EXPECT_EQ(lua("return glow.stencil.compare .. ' ' .. glow.stencil.fail .. ' ' .. glow.stencil.pass .. ' ' .. glow.stencil.reference .. ' ' .. glow.stencil.readMask .. ' ' .. glow.stencil.backFaces.compare .. ' ' .. glow.stencil.backFaces.pass"), "notEqual keep replace 2 255 never keep");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    fixture.runLua("glow.stencil = nil");
+    EXPECT_EQ(lua("return tostring(glow.stencil)"), "nil");
+
+    EXPECT_NE(lua("graphics3d.newMaterial({stencil = {reference = 256}})").find("reference"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMaterial({stencil = {backFaces = {reference = 1}}})").find("Unknown option \"reference\"."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMaterial({blend = 'additive'})").find("Only a blended surface lays its light over what lies behind it"), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMaterial({renderOrder = 200})").find("The render order of a material must be a whole number from -128 to 127."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMaterial({blendEquation = {sourceColor = 'blendColor'}})").find("A material holds no blend color"), std::string::npos);

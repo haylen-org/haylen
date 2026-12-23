@@ -9,6 +9,7 @@
 #include <limits>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "gpu/support/GpuFixture.hpp"
@@ -20,6 +21,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -885,6 +887,61 @@ TEST_P(GpuMaterial3DTest, LowersATextureUnderAHeightMapByParallax) {
         }
         EXPECT_GT(compared, kSize / 3);
     }
+}
+
+// A surface draws only in the pixels whose stencil passes its comparison, with the reference on the left, where another surface that writes neither color nor depth marked the middle of the view with 5 and left 0 around it.
+TEST_P(GpuMaterial3DTest, DrawsWhereTheStencilOfAnotherSurfaceLetsIt) {
+    using Compare = Device::CompareFunction;
+    struct Case {
+        Compare compare = Compare::Always;
+        std::uint8_t reference = 0;
+        bool inside = false;
+        bool outside = false;
+    };
+
+    constexpr std::array<Case, 9> kCases{{
+        {Compare::Never, 5, false, false},
+        {Compare::Less, 3, true, false},
+        {Compare::Equal, 5, true, false},
+        {Compare::Equal, 3, false, false},
+        {Compare::LessEqual, 5, true, false},
+        {Compare::Greater, 3, false, true},
+        {Compare::NotEqual, 5, false, true},
+        {Compare::GreaterEqual, 5, true, true},
+        {Compare::Always, 3, true, true},
+    }};
+    const graphics3d::Material3D::Stencil mark{.front = {.pass = Device::StencilOperation::Replace}, .reference = 5};
+    const graphics3d::Material3D marker = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .depthWrite = graphics3d::Material3D::DepthWrite::Never, .colorWrite = {.red = false, .green = false, .blue = false, .alpha = false}, .stencil = mark, .renderOrder = -1});
+    for (const int samples : {1, 4}) {
+        camera.samples = samples;
+        for (const Case& entry : kCases) {
+            coverView({.model = graphics3d::Material3D::Model::Unlit, .stencil = graphics3d::Material3D::Stencil{.front = {.compare = entry.compare}, .reference = entry.reference}});
+            static_cast<void>(world->add({.mesh = makeQuad(2.0F), .materials = {marker}, .transform = placedAt({0.0F, 0.0F, 0.5F})}));
+
+            const graphics::Device::TargetLight light = readLight(3);
+            const std::string what = "The comparison \"" + std::string(core::EnumNames<Compare>::name(entry.compare)) + "\" with " + std::to_string(entry.reference) + " and " + std::to_string(samples) + " samples";
+            expectLight(getLight(light, kSize / 2, kSize / 2), makeGray(entry.inside ? 1.0F : 0.0F), 0.01F, kSize / 2, kSize / 2, what);
+            expectLight(getLight(light, 3, 3), makeGray(entry.outside ? 1.0F : 0.0F), 0.01F, 3, 3, what);
+        }
+    }
+}
+
+// A silhouette shows only where a wall hides the surface: the surface marks the pixels it shows in, and its copy, which draws behind what is nearer, keeps out of them.
+TEST_P(GpuMaterial3DTest, ShowsTheSilhouetteOfASurfaceThroughAWall) {
+    using Options = graphics3d::Material3D::Options;
+    using Model = graphics3d::Material3D::Model;
+    const Options walls{.model = Model::Unlit, .baseColor = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .renderOrder = -1};
+    const Options shown{.model = Model::Unlit, .baseColor = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .stencil = graphics3d::Material3D::Stencil{.front = {.pass = Device::StencilOperation::Replace}, .reference = 1}};
+    const Options hidden{.model = Model::Unlit, .baseColor = {.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F}, .depthWrite = graphics3d::Material3D::DepthWrite::Never, .depthTest = graphics3d::Material3D::DepthTest::Farther, .stencil = graphics3d::Material3D::Stencil{.front = {.compare = Device::CompareFunction::NotEqual}, .reference = 1}, .renderOrder = 1};
+
+    coverView(shown, 0.0F, 3.0F);
+    static_cast<void>(world->add({.mesh = makeQuad(3.0F), .materials = {graphics3d::Material3D::create(hidden)}}));
+    static_cast<void>(world->add({.mesh = makeQuad(2.0F), .materials = {graphics3d::Material3D::create(walls)}, .transform = placedAt({-1.0F, 0.0F, 1.0F})}));
+
+    const graphics::Device::TargetLight light = readLight(3);
+    expectLight(getLight(light, 42, 32), {1.0F, 0.0F, 0.0F}, 0.01F, 42, 32, "The surface beside the wall");
+    expectLight(getLight(light, 22, 32), {0.0F, 1.0F, 0.0F}, 0.01F, 22, 32, "The silhouette through the wall");
+    expectLight(getLight(light, 2, 32), {0.0F, 0.0F, 1.0F}, 0.01F, 2, 32, "The wall past the surface");
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuMaterial3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

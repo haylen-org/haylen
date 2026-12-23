@@ -234,7 +234,7 @@ class Renderer3D final : public graphics::FrameSource {
     void removeAnchor(const Anchor3D& anchor);
     [[nodiscard]] bool hasAnchor(const Anchor3D& anchor) const noexcept;
 
-    // The range and direction of depth that the views draw with, and the formats of their color and depth images: for the views of cameras without a color format, half floats where the device draws, blends and filters them and sRGB bytes elsewhere, and floats for depth where the device draws them.
+    // The range and direction of depth that the views draw with, and the formats of their color and depth images: for the views of cameras without a color format, half floats where the device draws, blends and filters them and sRGB bytes elsewhere, and floats for depth where the device draws them. A view that draws a surface with a stencil holds its depth in a format with one instead.
     [[nodiscard]] const DepthConvention3D& getDepthConvention() const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getColorFormat() const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getDepthFormat() const noexcept;

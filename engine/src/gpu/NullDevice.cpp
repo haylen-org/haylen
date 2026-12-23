@@ -519,6 +519,7 @@ void NullDevice::recordPass(const PassDesc& desc) {
     record.views = desc.views;
     record.format = firstColor ? std::optional(findImage(desc.colors.front().image)->format) : std::nullopt;
     record.masks.clear();
+    record.stencilReferences.clear();
     record.draws = 0;
     record.indirectDraws = 0;
     record.bundles = 0;
@@ -605,12 +606,13 @@ void NullDevice::applyUniforms(int slot, std::span<const std::byte> data) {
     }
 }
 
-void NullDevice::applyStencilReference(std::uint8_t) {
+void NullDevice::applyStencilReference(std::uint8_t value) {
     if (isLost()) {
         return;
     }
 
     rules.applyPassState();
+    currentFrame.passes[recordedPasses - 1].stencilReferences.push_back(value);
 }
 
 void NullDevice::applyBlendColor(math::Color) {

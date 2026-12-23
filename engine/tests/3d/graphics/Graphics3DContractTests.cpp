@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
@@ -154,6 +156,33 @@ TEST_F(Graphics3DContractTest, DrawsThePassOfAPluginWithItsMaterial) {
     EXPECT_THROW(passes.remove(pass), core::ContractError);
     EXPECT_THROW(materials.release(material), core::ContractError);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// A material of a plugin takes a stencil with a test of its own for the back faces, and a number that no stencil holds fails with the sentence that names it.
+TEST_F(Graphics3DContractTest, TestsTheStencilOfTheMaterialOfAPlugin) {
+    using Compare = Materials3DClient::CompareFunction;
+    using Operation = Materials3DClient::StencilOperation;
+    Materials3DClient::Options options{.baseColor = math::Color::white(), .roughness = 0.5F};
+    options.stencil = {.enabled = true, .front = {.compare = Compare::Always, .pass = Operation::Replace}, .back = {.compare = Compare::Never}, .separatesBack = true, .reference = 12, .readMask = 255, .writeMask = 255};
+    const HaylenHandle material = materials.create(0, options);
+    const HaylenHandle pass = passes.add("mark", {.material = material, .layers = 1}, 0);
+    fixture.frames(1);
+
+    const std::vector<gpu::NullDevice::PassRecord>& drawn = fixture.device().getGpu().getLastFrame().passes;
+    const auto marks = [](const gpu::NullDevice::PassRecord& record) { return record.stencilReferences == std::vector<std::uint8_t>{12}; };
+    EXPECT_TRUE(std::ranges::any_of(drawn, marks));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+
+    options.stencil.reference = 256;
+    try {
+        static_cast<void>(materials.create(0, options));
+        FAIL() << "The material took a reference that no stencil holds.";
+    } catch (const core::ContractError& error) {
+        EXPECT_NE(std::string_view(error.what()).find("The reference of the stencil of a material must be a whole number from 0 to 255, not 256."), std::string_view::npos) << error.what();
+    }
+
+    passes.remove(pass);
+    materials.release(material);
 }
 
 // The antialiasing method of a plugin smooths the views whose cameras name it, with the images of the G-buffer that it asks for as ids of the native interop, the jitter that it chooses and the history of the slot of the view, and runs no more once the plugin removes it.

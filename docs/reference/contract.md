@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 255 of the contract.
+The engine follows version 256 of the contract.
 
 ## The context ai
 
@@ -3975,6 +3975,36 @@ How a blend combines the light of a surface with what lies behind it, each multi
 | `minimum` | The smaller of both. |
 | `maximum` | The larger of both. |
 
+#### The enum `Materials3D.CompareFunction` of graphics3d
+
+Which stencil of a pixel lets a surface draw, with the reference of the surface on the left of the comparison.
+
+| Value | Description |
+| --- | --- |
+| `never` | No stencil. |
+| `less` | A stencil that the reference is less than. |
+| `equal` | A stencil equal to the reference. |
+| `lessEqual` | A stencil that the reference is less than or equal to. |
+| `greater` | A stencil that the reference is greater than. |
+| `notEqual` | A stencil that differs from the reference. |
+| `greaterEqual` | A stencil that the reference is greater than or equal to. |
+| `always` | Any stencil. |
+
+#### The enum `Materials3D.StencilOperation` of graphics3d
+
+What becomes of the stencil of a pixel.
+
+| Value | Description |
+| --- | --- |
+| `keep` | It stays as it is. |
+| `zero` | It becomes 0. |
+| `replace` | It becomes the reference. |
+| `incrementClamp` | It grows by one, up to 255. |
+| `decrementClamp` | It shrinks by one, down to 0. |
+| `invert` | Each of its bits turns over. |
+| `incrementWrap` | It grows by one, and 255 becomes 0. |
+| `decrementWrap` | It shrinks by one, and 0 becomes 255. |
+
 #### The struct `Materials3D.BlendEquation` of graphics3d
 
 The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.
@@ -3999,6 +4029,31 @@ The channels of the image of a view that a surface writes.
 | `blue` | `bool` | Whether the surface writes the blue channel. |
 | `alpha` | `bool` | Whether the surface writes the alpha channel. |
 
+#### The struct `Materials3D.StencilFace` of graphics3d
+
+The stencil test of the faces of one side of a surface and what it does to the stencil.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `compare` | `enum<CompareFunction>` | Which stencil lets the surface draw. |
+| `fail` | `enum<StencilOperation>` | What becomes of the stencil where the comparison fails. |
+| `depthFail` | `enum<StencilOperation>` | What becomes of the stencil where the comparison passes and the test of depth fails. |
+| `pass` | `enum<StencilOperation>` | What becomes of the stencil where the surface draws. |
+
+#### The struct `Materials3D.Stencil` of graphics3d
+
+The stencil that a surface tests and writes in its views, a number from 0 to 255 beside the depth of each pixel, which is 0 as a view begins.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `enabled` | `bool` | Whether the surface tests and writes the stencil, and the other fields are read only then. |
+| `front` | `struct<StencilFace>` | The test and the operations of the front faces. |
+| `back` | `struct<StencilFace>` | The test and the operations of the back faces, read only when `separatesBack` is true. |
+| `separatesBack` | `bool` | Whether the back faces take a test and operations of their own instead of those of the front faces. |
+| `reference` | `u32` | The number that the comparison and the operation `replace` read, from 0 to 255. |
+| `readMask` | `u32` | The bits of the reference and of the stencil that the comparison reads, from 0 to 255. |
+| `writeMask` | `u32` | The bits of the stencil that the operations write, from 0 to 255. |
+
 #### The struct `Materials3D.Options` of graphics3d
 
 How a material draws.
@@ -4021,6 +4076,7 @@ How a material draws.
 | `depthBias` | `f32` | How many of the smallest steps of depth of the view move the surface toward the camera. |
 | `depthBiasSlope` | `f32` | How far the surface moves toward the camera for each step of its slope. |
 | `colorWrite` | `struct<ColorWrite>` | The channels of the image of a view that the surface writes, each one that the plugin sets to true. |
+| `stencil` | `struct<Stencil>` | The stencil that the surface tests and writes in its views. |
 | `renderOrder` | `i32` | The order of the surface among the surfaces of its queue, from -128 to 127, lowest first. |
 | `shells` | `i32` | How many times a surface shader that draws in shells, such as fur, draws the surface from the skin outward, from 1 to 64, and 0 for one. |
 | `tags` | `list<string>` | The names that the passes of `Passes3D` pick the surfaces they draw by. |

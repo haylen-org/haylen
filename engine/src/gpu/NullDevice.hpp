@@ -68,7 +68,7 @@ class NullDevice final : public Device {
     static constexpr int kPipelinePoolSize = 2048;
     static constexpr int kBundlePoolSize = 1024;
 
-    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, its draws with the instances they drew, the indirect draws among them, the bundles it ran, whose draws count among its draws, and the debug groups open as it began, from the outermost, joined with slashes.
+    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, the stencil references it applied in their order, its draws with the instances they drew, the indirect draws among them, the bundles it ran, whose draws count among its draws, and the debug groups open as it began, from the outermost, joined with slashes.
     struct PassRecord {
         bool swapchain = false;
         int surface = 0;
@@ -78,6 +78,7 @@ class NullDevice final : public Device {
         int views = 1;
         std::optional<PixelFormat> format;
         std::vector<ColorMask> masks;
+        std::vector<std::uint8_t> stencilReferences;
         int draws = 0;
         int instances = 0;
         int indirectDraws = 0;

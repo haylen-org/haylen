@@ -342,7 +342,13 @@ void Material3D::prepareContour(const graphics::Shader& shader) const {
         return;
     }
 
-    // The line tests and writes the depth as the surface does, in the same queue and order, and a hidden channel hides it too.
+    // The line tests and writes the depth as the surface does, in the same queue and order, and a hidden channel hides it too. It draws only where the stencil of the front faces of the surface lets it, though it is drawn from back faces, and leaves the stencil to the surface.
+    std::optional<Stencil> stencil = options.stencil;
+    if (stencil) {
+        stencil->back.reset();
+        stencil->writeMask = 0;
+    }
+
     const Options line{
         .model = Model::Unlit,
         .alphaMode = options.alphaMode,
@@ -352,6 +358,7 @@ void Material3D::prepareContour(const graphics::Shader& shader) const {
         .depthBias = options.depthBias,
         .depthBiasSlope = options.depthBiasSlope,
         .colorWrite = options.colorWrite,
+        .stencil = stencil,
         .renderOrder = options.renderOrder,
         .toneMapped = options.toneMapped,
         .shader = shader,

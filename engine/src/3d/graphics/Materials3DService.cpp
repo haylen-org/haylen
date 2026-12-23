@@ -1,6 +1,8 @@
 #include "3d/graphics/Materials3DService.hpp"
 
+#include <cstdint>
 #include <format>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -52,6 +54,10 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
     made.depthBias = options.depthBias;
     made.depthBiasSlope = options.depthBiasSlope;
     made.colorWrite = {.red = options.colorWrite.red, .green = options.colorWrite.green, .blue = options.colorWrite.blue, .alpha = options.colorWrite.alpha};
+    if (options.stencil.enabled) {
+        made.stencil = readStencil(options.stencil);
+    }
+
     made.renderOrder = options.renderOrder;
     made.shells = options.shells == 0 ? 1 : options.shells;
     made.tags = readTags(options.tags);
@@ -67,6 +73,32 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
+}
+
+Material3D::Stencil Materials3DService::readStencil(const Materials3DClient::Stencil& stencil) {
+    Material3D::Stencil made{.front = readStencilFace(stencil.front), .reference = readStencilNumber(stencil.reference, "reference"), .readMask = readStencilNumber(stencil.readMask, "read mask"), .writeMask = readStencilNumber(stencil.writeMask, "write mask")};
+    if (stencil.separatesBack) {
+        made.back = readStencilFace(stencil.back);
+    }
+
+    return made;
+}
+
+gpu::Device::StencilFace Materials3DService::readStencilFace(const Materials3DClient::StencilFace& face) {
+    return {
+        .compare = core::ContractEnums::convert<gpu::Device::CompareFunction>(face.compare, "compare function"),
+        .fail = core::ContractEnums::convert<gpu::Device::StencilOperation>(face.fail, "stencil operation"),
+        .depthFail = core::ContractEnums::convert<gpu::Device::StencilOperation>(face.depthFail, "stencil operation"),
+        .pass = core::ContractEnums::convert<gpu::Device::StencilOperation>(face.pass, "stencil operation"),
+    };
+}
+
+std::uint8_t Materials3DService::readStencilNumber(std::uint32_t number, std::string_view name) {
+    if (number > std::numeric_limits<std::uint8_t>::max()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The {} of the stencil of a material must be a whole number from 0 to 255, not {}.", name, number));
+    }
+
+    return static_cast<std::uint8_t>(number);
 }
 
 std::vector<std::string> Materials3DService::readTags(std::span<const HaylenString> tags) {

@@ -211,7 +211,7 @@ struct Renderer3D::State {
         Weighted,
     };
 
-    // The render state that a material sets on its pipelines: how its blended light lays over what lies behind it, its test and bias of depth and the channels it writes. The equation is the one of the mode `Custom` alone, so materials that blend the same way share their pipelines.
+    // The render state that a material sets on its pipelines: how its blended light lays over what lies behind it, its test and bias of depth, the channels it writes and its stencil, with whether the view that it draws in holds a stencil beside its depth, whose format every pipeline of the view takes. The equation is the one of the mode `Custom` alone, so materials that blend the same way share their pipelines, and the reference of the stencil stays out, since each draw applies its own.
     struct RenderState {
         Material3D::Blend blend = Material3D::Blend::Normal;
         Material3D::BlendEquation equation{};
@@ -219,8 +219,15 @@ struct Renderer3D::State {
         float depthBias = 0.0F;
         float depthBiasSlope = 0.0F;
         Material3D::ColorWrite colorWrite{};
+        std::optional<Material3D::Stencil> stencil{};
+        bool stencilDepth = false;
 
         [[nodiscard]] static RenderState of(const Material3D::Options& options) noexcept {
+            std::optional<Material3D::Stencil> stencil = options.stencil;
+            if (stencil) {
+                stencil->reference = 0;
+            }
+
             return {
                 .blend = options.blend,
                 .equation = options.blend == Material3D::Blend::Custom ? options.blendEquation : Material3D::BlendEquation{},
@@ -228,6 +235,7 @@ struct Renderer3D::State {
                 .depthBias = options.depthBias,
                 .depthBiasSlope = options.depthBiasSlope,
                 .colorWrite = options.colorWrite,
+                .stencil = stencil,
             };
         }
 
@@ -238,11 +246,16 @@ struct Renderer3D::State {
         friend bool operator==(const RenderState&, const RenderState&) = default;
     };
 
-    // A pipeline of a render state that differs from the default, under the key it would take with the default and the key that the renderer hands it in its place.
+    // A pipeline of a render state that differs from the default: the key it would take with the default and the state, by which the renderer finds the key that it hands it in its place.
     struct StateKey {
         std::uint64_t key = 0;
         RenderState state{};
-        std::uint64_t given = 0;
+
+        friend bool operator==(const StateKey&, const StateKey&) = default;
+    };
+
+    struct StateKeyHash {
+        [[nodiscard]] std::size_t operator()(const StateKey& entry) const noexcept;
     };
 
     struct View;
@@ -275,6 +288,7 @@ struct Renderer3D::State {
         std::uint32_t version = 0;
         float outline = -1.0F;
         std::uint32_t receiver = kEveryLayer;
+        std::optional<std::uint8_t> stencilReference{};
     };
 
     // The record of an instance in the vertex stream of the instances of its world, or of a copy in the stream of its batch: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, its custom data, the texel of the directory of its palette and morph weights in the deformation image of its world, which the copies of a batch share with their instance, and the first texel of its attributes in the image of the attributes of its world with their count.
@@ -683,6 +697,12 @@ struct Renderer3D::State {
         ViewBlock steadyBlock{};
         gpu::Device::Image untoned;
 
+        // The count of the draws of surfaces with a stencil in the frame, whether the depth of the view holds a stencil beside it, which it keeps while the view draws frame after frame, so surfaces with a stencil that come and go make no image again, the format of that depth, and the format of the depth that the image of the view was made with.
+        std::size_t stencilDraws = 0;
+        bool stencilDepth = false;
+        gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
+        gpu::Device::PixelFormat targetDepthFormat = gpu::Device::PixelFormat::Depth32Float;
+
         // The count of the draws of transmissive surfaces in the frame, whether the device lets them transmit, and the copy of the light of the view behind them, with its mip levels and a layer for each eye that the view draws.
         std::size_t transmissiveDraws = 0;
         bool transmits = false;
@@ -848,6 +868,7 @@ struct Renderer3D::State {
         int surfaceWidth = 0;
         int surfaceHeight = 0;
         int surfaceViews = 1;
+        gpu::Device::PixelFormat surfaceDepthFormat = gpu::Device::PixelFormat::Depth32Float;
 
         // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, whether the frame jittered, and whether an effect or the antialiasing of the view still settles.
         std::uint64_t drawnFrame = 0;
@@ -900,6 +921,7 @@ struct Renderer3D::State {
         int stereoWidth = 0;
         int stereoHeight = 0;
         gpu::Device::PixelFormat stereoFormat = gpu::Device::PixelFormat::Rgba16Float;
+        gpu::Device::PixelFormat stereoDepthFormat = gpu::Device::PixelFormat::Depth32Float;
         StereoViewBlock stereoBlock;
 
         // The count of the views of the images of the steps between the surfaces of the view and its output, its antialiasing, its effects of the lens and the display and its scale, which hold a layer for each eye of a view of two eyes, so the view makes them again when the count changes.
@@ -1845,13 +1867,18 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint64_t getViewBits(const View& view) noexcept;
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, bool contourNormals = false) const;
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view);
-    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View* prepass, bool adds, const RenderState& render);
+    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, bool prepass, bool adds, const RenderState& render);
     [[nodiscard]] std::uint64_t getStateKey(std::uint64_t key, const RenderState& render);
+    [[nodiscard]] static std::uint64_t foldStencilFace(const gpu::Device::StencilFace& face) noexcept;
+    [[nodiscard]] static RenderState getViewState(const View& view, const RenderState& render) noexcept;
+    [[nodiscard]] std::optional<gpu::Device::PixelFormat> findStencilDepthFormat() const noexcept;
+    [[nodiscard]] static bool testsStencil(const View& view, const Material3D& material) noexcept;
+    void applyStencilReference(const View& view, const Material3D& material, Applied& applied);
     [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState& render) const noexcept;
     [[nodiscard]] static gpu::Device::Blend getBlend(const RenderState& render) noexcept;
     [[nodiscard]] static gpu::Device::ColorMask getWriteMask(Material3D::ColorWrite write) noexcept;
-    [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format, SkyProgram program, bool stereo);
-    [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(int samples, gpu::Device::PixelFormat format, bool showsImage, bool stereo);
+    [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(const View& view, SkyProgram program);
+    [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(const View& view, bool showsImage);
     [[nodiscard]] math::Mat4 getSkyToWorld(const View& view) const;
     [[nodiscard]] SkyStereoDepthBlock makeSkyStereoBlock(const View& view) const;
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
@@ -1895,6 +1922,10 @@ struct Renderer3D::State {
     DepthConvention3D depth;
     gpu::Device::PixelFormat colorFormat = gpu::Device::PixelFormat::Rgba8Srgb;
     gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
+
+    // The format of the depth of the views that draw surfaces with a stencil, none on a device that draws no depth with a stencil the way the views need theirs, and whether the log told that the device draws none.
+    std::optional<gpu::Device::PixelFormat> stencilDepthFormat;
+    bool stencilWarned = false;
     Tier3D tier = Tier3D::Portable;
 
     // Whether compute programs list the lights of the clusters of the views on the GPU, which the modern tier does on a device with compute, through the programs of `clusters3d`.
@@ -2019,7 +2050,7 @@ struct Renderer3D::State {
     std::unordered_map<std::uint64_t, std::uint8_t> programBlocks;
 
     // The keys handed to the pipelines of render states that differ from the default.
-    std::vector<StateKey> stateKeys;
+    std::unordered_map<StateKey, std::uint64_t, StateKeyHash> stateKeys;
 
     // The pairs of eyes of the frame, the first eye before the second, and the shaders of surfaces that the views of two eyes met, whether each draws them.
     std::vector<std::pair<std::size_t, std::size_t>> eyePairs;
@@ -2062,6 +2093,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
         depthFormat = gpu::Device::PixelFormat::Depth24Stencil8;
     }
 
+    stencilDepthFormat = findStencilDepthFormat();
     tier = capabilities.hasStorageBuffers() ? Tier3D::Modern : Tier3D::Portable;
     computesClusters = tier == Tier3D::Modern && capabilities.compute;
     if (drawsLight(gpu::Device::PixelFormat::Rgba16Float)) {
@@ -3269,7 +3301,7 @@ void Renderer3D::State::prepareTarget(View& view) {
     const bool memoryless = view.samples > 1 && !weighted && cleared;
     const bool transientDepth = weighted && cleared;
     const std::size_t colors = 1 + (view.blendsAdded ? 1U : 0U) + (view.untonedDraws > 0 ? 1U : 0U);
-    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth && view.target.getColorCount() == colors;
+    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.targetDepthFormat == view.depthFormat && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth && view.target.getColorCount() == colors;
     if (kept) {
         return;
     }
@@ -3282,20 +3314,44 @@ void Renderer3D::State::prepareTarget(View& view) {
     view.weighted = weighted;
     view.transientDepth = transientDepth;
     view.targetFormat = view.format;
+    view.targetDepthFormat = view.depthFormat;
     std::vector<gpu::Device::PixelFormat> formats(colors, view.format);
     if (!weighted) {
         view.sampleDepth = {};
-        view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .depthFormat = depthFormat, .samples = view.samples, .memoryless = memoryless});
+        view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .depthFormat = view.depthFormat, .samples = view.samples, .memoryless = memoryless});
         return;
     }
 
     view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .samples = view.samples});
-    view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
+    view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
+}
+
+// A stencil takes the place of the depth of the views on a device whose format with a stencil draws, samples and multisamples wherever that of the views does, so a view that draws surfaces with a stencil loses nothing else.
+std::optional<gpu::Device::PixelFormat> Renderer3D::State::findStencilDepthFormat() const noexcept {
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    const gpu::Device::FormatSupport& plain = capabilities.getFormat(depthFormat);
+    for (const gpu::Device::PixelFormat candidate : {gpu::Device::PixelFormat::Depth32FloatStencil8, gpu::Device::PixelFormat::Depth24Stencil8}) {
+        const gpu::Device::FormatSupport& support = capabilities.getFormat(candidate);
+        const bool samples = support.sample || !plain.sample;
+        const bool multisamples = (support.sampleCounts & plain.sampleCounts) == plain.sampleCounts;
+        if (support.render && samples && multisamples) {
+            return candidate;
+        }
+    }
+
+    return std::nullopt;
 }
 
 // A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency and clouds of splats do, and the images of a pair of eyes follow them.
 void Renderer3D::State::measureSurfaces(View& view) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    view.stencilDepth = stencilDepthFormat.has_value() && (view.stencilDraws > 0 || (view.stencilDepth && view.history));
+    view.depthFormat = view.stencilDepth ? *stencilDepthFormat : depthFormat;
+    if (view.stencilDraws > 0 && !view.stencilDepth && !stencilWarned) {
+        stencilWarned = true;
+        core::Log::warning("This device draws no depth image with a stencil that 3D views can use, so the materials with a stencil draw as if they had none.");
+    }
+
     const bool depthOnly = view.camera.clear == Camera3D::Clear::Depth;
     view.blendsAdded = depthOnly && view.blendedDraws > 0;
     view.keepsAdded = view.blendsAdded || (depthOnly && view.postNeeds.added);
@@ -3337,7 +3393,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
 
     gpu::Device& gpu = device.getGpu();
     const int layers = getViews(view);
-    const bool resized = view.surfaceWidth != view.width || view.surfaceHeight != view.height || view.surfaceViews != layers;
+    const bool resized = view.surfaceWidth != view.width || view.surfaceHeight != view.height || view.surfaceViews != layers || view.surfaceDepthFormat != view.depthFormat;
     if (resized) {
         view.surfaceDepths = {};
         view.surfaceNormals = {};
@@ -3349,6 +3405,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
         view.surfaceWidth = view.width;
         view.surfaceHeight = view.height;
         view.surfaceViews = layers;
+        view.surfaceDepthFormat = view.depthFormat;
     }
 
     bool made = false;
@@ -3365,8 +3422,8 @@ void Renderer3D::State::prepareSurfaces(View& view) {
 
     const bool motion = (view.needs.motion || view.antialiasingNeeds.motion || view.postNeeds.motion) && gpu.getCapabilities().getFormat(ViewEffect3D::kMotionFormat).render;
     constexpr auto kTarget = gpu::Device::ImageKind::RenderTarget;
-    keep(view.surfaceDepths[0], true, depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
-    keep(view.surfaceDepths[1], motion, depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
+    keep(view.surfaceDepths[0], true, view.depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
+    keep(view.surfaceDepths[1], motion, view.depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
     keep(view.surfaceNormals, true, ViewEffect3D::kNormalsFormat, kTarget, "haylen-gbuffer3d-normals");
     keep(view.motion, motion, ViewEffect3D::kMotionFormat, kTarget, "haylen-gbuffer3d-motion");
     keep(view.previousLight, view.needs.previousLight, ViewEffect3D::kLightFormat, kTarget, "haylen-history3d");
@@ -4083,6 +4140,7 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld
     view.weightedDraws += isWeighted(view, instances, draw, material) ? listed : 0U;
     view.blendedDraws += getQueue(material) == Queue::Blend && !isUntoned(material) ? listed : 0U;
     view.untonedDraws += isUntoned(material) ? listed : 0U;
+    view.stencilDraws += material.getOptions().stencil ? listed : 0U;
     view.transmissiveDraws += Material3D::isTransmissive(material.getOptions()) ? listed : 0U;
     view.readsTime = view.readsTime || readsTime(material);
     view.softDraws += isSoft(material) ? listed : 0U;
@@ -4254,6 +4312,7 @@ void Renderer3D::State::cull(View& view) const {
     view.weightedDraws = 0;
     view.blendedDraws = 0;
     view.untonedDraws = 0;
+    view.stencilDraws = 0;
     view.transmissiveDraws = 0;
     view.softDraws = 0;
     view.splatDraws = 0;
@@ -4415,7 +4474,7 @@ bool Renderer3D::State::hidesCopies(const View& view) const noexcept {
     return view.camera.occlusionCulling && !view.grouped && capabilities.maxComputeStorageBuffers >= 5 && capabilities.getFormat(depthFormat).sample;
 }
 
-// The surfaces that hide the most of a view are its opaque ones that write their depth as they stand and cover a large share of it, the largest first, each with the level of detail that the view draws, so the depth they leave is the depth of the frame itself.
+// The surfaces that hide the most of a view are its opaque ones that write their depth as they stand, whatever the stencil holds, and cover a large share of it, the largest first, each with the level of detail that the view draws, so the depth they leave is the depth of the frame itself.
 void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instances& instances) const {
     std::vector<std::pair<float, std::uint32_t>>& shares = view.occluderShares;
     shares.clear();
@@ -4429,7 +4488,7 @@ void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instan
         const Material3D& material = getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
         const bool plain = draw.pass == 0 && !draw.contour && draw.shells == 0 && !instances.batches[draw.place].batched && !instances.splats[draw.place];
-        if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || isUntoned(material) || !writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer) {
+        if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || isUntoned(material) || !writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
             continue;
         }
 
@@ -4481,7 +4540,9 @@ void Renderer3D::State::listCulling(View& view, const RenderWorld3D::Instances& 
             break;
         }
 
-        const bool hides = !view.occluderDraws.empty() && getDrawMaterial(view, instances, draw).getOptions().depthTest == Material3D::DepthTest::Nearer;
+        // A hidden surface with a stencil still changes the stencil where its test of depth fails.
+        const Material3D::Options& options = getDrawMaterial(view, instances, draw).getOptions();
+        const bool hides = !view.occluderDraws.empty() && options.depthTest == Material3D::DepthTest::Nearer && !options.stencil;
         cullDraw(draw, view.stream, instances, frustum.getPlanes(), hides ? InstanceCulling3D::Test::Occluders : InstanceCulling3D::Test::Planes, false);
     }
 
@@ -4577,6 +4638,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.lodDraws = leader.lodDraws;
     view.blendedDraws = leader.blendedDraws;
     view.untonedDraws = leader.untonedDraws;
+    view.stencilDraws = leader.stencilDraws;
     view.transmissiveDraws = leader.transmissiveDraws;
     view.softDraws = leader.softDraws;
     view.splatDraws = leader.splatDraws;
@@ -4664,7 +4726,7 @@ void Renderer3D::State::orderSplats() {
         }
 
         if (!splatDrawer) {
-            splatDrawer.emplace(device, shaders, depthFormat, depth.reversedDepth);
+            splatDrawer.emplace(device, shaders, depth.reversedDepth);
         }
 
         const SplatOrders3D::Sorts sorts = splatDrawer->getSorts(composer, jobs);
@@ -4766,7 +4828,7 @@ void Renderer3D::State::drawSplats(const View& view, std::size_t first, std::siz
     device.getGpu().applyViewport(pixels);
     device.getGpu().applyScissor(pixels);
     const SplatDrawer3D::Look look = getSplatLook(view);
-    const SplatDrawer3D::Target target{.format = getSplatFormat(view.samples), .samples = view.samples};
+    const SplatDrawer3D::Target target{.format = getSplatFormat(view.samples), .depthFormat = view.depthFormat, .samples = view.samples};
     for (std::size_t index = first; index < end; ++index) {
         drawCloud(view, view.draws[index], look, SplatDrawer3D::Part::Color, target);
     }
@@ -4789,7 +4851,7 @@ void Renderer3D::State::drawCloud(const View& view, const Draw& draw, const Spla
 
 // The layer covers the light of the view, or of both eyes at once, in the pass of its blended surfaces that runs.
 void Renderer3D::State::laySplats(const View& view, SplatData3D::ColorSpace colorSpace, bool adds) {
-    splatDrawer->lay({.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .samples = view.samples, .views = getViews(view)});
+    splatDrawer->lay({.image = view.splatLayer.get(), .colorSpace = colorSpace, .compresses = view.compresses, .adds = adds, .format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .views = getViews(view)});
     ++stats.drawCalls;
     ++stats.pipelineChanges;
 }
@@ -6616,7 +6678,7 @@ void Renderer3D::State::drawSurfaces(View& view) {
     composer.endPass();
 }
 
-// Draws the surfaces of the draws of a view up to the last queue with the program of the G-buffer: into the G-buffer, or into the depth of the view for its depth prepass, whose pipelines write no color and which leaves out the surfaces that write no depth. Both leave out the surfaces without tone mapping, which take no effect of the screen. The draws sort the queues in order, so the list stops at the first draw past the last queue.
+// Draws the surfaces of the draws of a view up to the last queue with the program of the G-buffer: into the G-buffer, or into the depth of the view for its depth prepass, whose pipelines write no color and which leaves out the surfaces that write no depth and those that test a stencil, which the pass of the view fills in the order of its draws. Both leave out the surfaces without tone mapping, which take no effect of the screen. The draws sort the queues in order, so the list stops at the first draw past the last queue.
 void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
@@ -6626,7 +6688,7 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uin
             break;
         }
 
-        if (isUntoned(material) || (prepass && !writesDepth(material.getOptions()))) {
+        if (isUntoned(material) || (prepass && (!writesDepth(material.getOptions()) || testsStencil(view, material)))) {
             continue;
         }
 
@@ -6651,7 +6713,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(draw, mesh) | passBits;
-    const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, prepass ? &view : nullptr, adds, RenderState::of(material.getOptions()));
+    const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, view, prepass, adds, RenderState::of(material.getOptions()));
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
             return;
@@ -6680,6 +6742,8 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         gpu.applyBindings(bindings);
         applied.bindings = bindings;
     }
+
+    applyStencilReference(view, material, applied);
 
     // A surface of the G-buffer cuts its alpha as one sample does, against its cutoff or the noise of hashed alpha.
     if (applied.material != &material || applied.version != material.getVersion()) {
@@ -7009,7 +7073,7 @@ void Renderer3D::State::drawMaskClouds(const View& view, const PostMaskPass& pas
     }
 
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
+    const SplatDrawer3D::Target target{.format = SurfaceMask3D::kFormat, .depthFormat = depthFormat, .samples = pass.mask.getSamples(), .sceneDepth = view.surfaceDepths[view.depthIndex].get(), .tolerance = Outline3D::kDepthTolerance};
     for (const Draw& draw : pass.draws) {
         if (isCloud(instances, draw)) {
             drawCloud(view, draw, look, SplatDrawer3D::Part::Seen, target);
@@ -7599,7 +7663,7 @@ void Renderer3D::State::drawView(const View& view) {
         if (drawQueue == Queue::Overlay) {
             meshState.depthTest = DepthTest::Always;
             meshState.writesDepth = false;
-        } else if (prepassed && drawQueue == Queue::Opaque && meshState.writesDepth) {
+        } else if (prepassed && drawQueue == Queue::Opaque && meshState.writesDepth && !testsStencil(view, material)) {
             meshState.depthTest = DepthTest::Equal;
             meshState.writesDepth = false;
         }
@@ -7654,7 +7718,13 @@ void Renderer3D::State::drawUntoned(View& view) {
     }
 
     const bool keeps = view.camera.clear == Camera3D::Clear::None;
-    const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment(), .depthLoad = gpu::Device::Load::Keep, .depthStore = keeps ? gpu::Device::Store::Store : gpu::Device::Store::Discard};
+    const gpu::Device::Store store = keeps ? gpu::Device::Store::Store : gpu::Device::Store::Discard;
+    gpu::Device::DepthStencilAttachment depthAttachment{.image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment(), .depthLoad = gpu::Device::Load::Keep, .depthStore = store};
+    if (view.stencilDepth) {
+        depthAttachment.stencilLoad = gpu::Device::Load::Keep;
+        depthAttachment.stencilStore = store;
+    }
+
     composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-untoned3d-pass", .views = getViews(view)});
     ++stats.passes;
 
@@ -7767,14 +7837,15 @@ void Renderer3D::State::prepareStereoImages(View& view) {
 
     gpu::Device& gpu = device.getGpu();
     constexpr auto kArray = gpu::Device::TextureType::Array;
-    const bool kept = view.stereoColor.isValid() && view.stereoWidth == view.width && view.stereoHeight == view.height && view.stereoFormat == view.format;
+    const bool kept = view.stereoColor.isValid() && view.stereoWidth == view.width && view.stereoHeight == view.height && view.stereoFormat == view.format && view.stereoDepthFormat == view.depthFormat;
     if (!kept) {
         view.stereoColor = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-view3d-stereo"}));
-        view.stereoDepth = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-view3d-stereo-depth"}));
+        view.stereoDepth = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-view3d-stereo-depth"}));
         view.stereoAdded = {};
         view.stereoWidth = view.width;
         view.stereoHeight = view.height;
         view.stereoFormat = view.format;
+        view.stereoDepthFormat = view.depthFormat;
     }
 
     if (!view.blendsAdded) {
@@ -7951,7 +8022,7 @@ gpu::Device::ColorAttachment Renderer3D::State::getViewColor(const View& view, b
     return color;
 }
 
-// The depth of the pass of a view: cleared in its first pass unless the camera keeps it, and kept for the passes after it, for the pass of its surfaces without tone mapping and for a camera that clears nothing.
+// The depth of the pass of a view, with the stencil of a view that holds one: cleared in its first pass unless the camera keeps it, and kept for the passes after it, for the pass of its surfaces without tone mapping and for a camera that clears nothing.
 gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& view, bool first, bool last) const {
     const bool keeps = view.camera.clear == Camera3D::Clear::None;
     gpu::Device::Image image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment();
@@ -7959,12 +8030,18 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
         image = view.stereoDepth.get();
     }
 
-    return {
+    gpu::Device::DepthStencilAttachment attachment{
         .image = image,
         .depthLoad = first && !keeps ? gpu::Device::Load::Clear : gpu::Device::Load::Keep,
         .depthStore = keeps || !last || view.untonedDraws > 0 ? gpu::Device::Store::Store : gpu::Device::Store::Discard,
         .clearDepth = depth.reversedDepth ? 0.0F : 1.0F,
     };
+    if (view.stencilDepth) {
+        attachment.stencilLoad = attachment.depthLoad;
+        attachment.stencilStore = attachment.depthStore;
+    }
+
+    return attachment;
 }
 
 // A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as overlays do after the weighted surfaces.
@@ -8109,7 +8186,7 @@ void Renderer3D::State::drawReactive(const View& view) {
     Applied applied;
     for (const Draw& draw : view.draws) {
         if (isCloud(instances, draw)) {
-            drawCloud(view, draw, getSplatLook(view), SplatDrawer3D::Part::Coverage, {.format = kRevealageFormat});
+            drawCloud(view, draw, getSplatLook(view), SplatDrawer3D::Part::Coverage, {.format = kRevealageFormat, .depthFormat = view.depthFormat});
             applied = {};
             continue;
         }
@@ -8197,7 +8274,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
 gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, Revealed revealed) {
     const bool reactive = revealed == Revealed::Reactive;
     const int samples = reactive ? 1 : view.samples;
-    const std::uint64_t key = (reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U);
+    const std::uint64_t key = getStateKey((reactive ? kReactiveKey : kRevealKey) | bits | (static_cast<std::uint64_t>(samples) << 21U), getViewState(view, {}));
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -8209,7 +8286,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
     const Factor source = reactive ? Factor::One : Factor::Zero;
     const gpu::Device::ColorTarget color{.format = kRevealageFormat, .blend = {.enabled = true, .sourceColor = source, .destinationColor = Factor::OneMinusSourceColor, .sourceAlpha = source, .destinationAlpha = Factor::OneMinusSourceAlpha}};
     const bool doubleSided = ((bits >> 8U) & 1U) != 0;
-    const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = false};
+    const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = false};
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
@@ -8251,13 +8328,13 @@ void Renderer3D::State::layWeighted(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const bool adds = view.blendsAdded;
     const bool stereo = view.eyeLayer == 0;
-    const std::uint64_t key = static_cast<std::uint64_t>(view.format) | (static_cast<std::uint64_t>(view.samples) << 8U) | (adds ? 1ULL << 16U : 0U) | (stereo ? 1ULL << 17U : 0U);
+    const std::uint64_t key = static_cast<std::uint64_t>(view.format) | (static_cast<std::uint64_t>(view.samples) << 8U) | (adds ? 1ULL << 16U : 0U) | (stereo ? 1ULL << 17U : 0U) | (view.stencilDepth ? 1ULL << 18U : 0U);
     gpu::Device::Pipeline pipeline = weightedShader->findPipeline(key);
     if (!pipeline.isValid()) {
         using Factor = gpu::Device::BlendFactor;
         const gpu::Device::ColorTarget color{.format = view.format, .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha}};
         const std::array<gpu::Device::ColorTarget, 2> colors{color, color};
-        const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
+        const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
         std::array<std::string_view, 2> features{};
         std::size_t count = 0;
         if (adds) {
@@ -8350,6 +8427,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         ++stats.pipelineChanges;
     }
 
+    applyStencilReference(view, material, applied);
     gpu::Device::Bindings bindings;
     const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances, joins);
     const ReflectionEnvironment* reflection = findReflectionEnvironment(view, material);
@@ -8529,7 +8607,8 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     const int samples = view.samples;
     const gpu::Device::PixelFormat format = meshState.alpha == AlphaDraw::Weighted ? kSumsFormat : view.format;
     const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
-    const std::uint64_t key = getStateKey(bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), meshState.render);
+    const RenderState render = getViewState(view, meshState.render);
+    const std::uint64_t key = getStateKey(bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -8544,7 +8623,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     gpu::Device::ColorTarget& color = colors[0];
     color.format = format;
     if (meshState.alpha == AlphaDraw::Blend) {
-        color.blend = getBlend(meshState.render);
+        color.blend = getBlend(render);
     } else if (meshState.alpha == AlphaDraw::Coverage) {
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::Zero, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     } else if (meshState.alpha == AlphaDraw::Weighted) {
@@ -8552,12 +8631,12 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     }
 
     if (meshState.alpha != AlphaDraw::Weighted) {
-        color.writeMask = getWriteMask(meshState.render.colorWrite);
+        color.writeMask = getWriteMask(render.colorWrite);
     }
 
     colors[1] = color;
     using Compare = gpu::Device::CompareFunction;
-    gpu::Device::DepthStencil depthStencil = getDepthState(meshState.render);
+    gpu::Device::DepthStencil depthStencil = getDepthState(render);
     depthStencil.depthWrite = meshState.writesDepth;
     if (meshState.depthTest == DepthTest::Always) {
         depthStencil.depthCompare = Compare::Always;
@@ -8589,17 +8668,59 @@ std::uint64_t Renderer3D::State::getStateKey(std::uint64_t key, const RenderStat
         return key;
     }
 
-    const auto found = std::ranges::find_if(stateKeys, [key, &render](const StateKey& entry) { return entry.key == key && entry.state == render; });
-    if (found != stateKeys.end()) {
-        return found->given;
-    }
-
-    const std::uint64_t given = kStateKey | stateKeys.size();
-    stateKeys.push_back({.key = key, .state = render, .given = given});
-    return given;
+    const auto [found, made] = stateKeys.try_emplace(StateKey{.key = key, .state = render}, kStateKey | stateKeys.size());
+    return found->second;
 }
 
-// The test of depth of a material compares the nearness that it names, which the reversed depth of a device turns around, and its bias moves the surface toward the camera, which raises a reversed depth and lowers a plain one.
+std::size_t Renderer3D::State::StateKeyHash::operator()(const StateKey& entry) const noexcept {
+    const RenderState& render = entry.state;
+    const Material3D::BlendEquation& equation = render.equation;
+    std::uint64_t digest = fold(entry.key, static_cast<std::uint64_t>(render.blend) | (static_cast<std::uint64_t>(render.depthTest) << 8U) | (static_cast<std::uint64_t>(getWriteMask(render.colorWrite)) << 16U) | (render.stencilDepth ? 1ULL << 24U : 0U));
+    digest = fold(digest, static_cast<std::uint64_t>(equation.colorOperation) | (static_cast<std::uint64_t>(equation.sourceColor) << 8U) | (static_cast<std::uint64_t>(equation.destinationColor) << 16U) | (static_cast<std::uint64_t>(equation.alphaOperation) << 24U) | (static_cast<std::uint64_t>(equation.sourceAlpha) << 32U) | (static_cast<std::uint64_t>(equation.destinationAlpha) << 40U));
+    digest = fold(fold(digest, std::bit_cast<std::uint32_t>(render.depthBias)), std::bit_cast<std::uint32_t>(render.depthBiasSlope));
+    if (render.stencil) {
+        const Material3D::Stencil& stencil = *render.stencil;
+        digest = fold(digest, foldStencilFace(stencil.front) | (static_cast<std::uint64_t>(stencil.readMask) << 16U) | (static_cast<std::uint64_t>(stencil.writeMask) << 24U) | (1ULL << 32U));
+        digest = stencil.back ? fold(digest, foldStencilFace(*stencil.back)) : digest;
+    }
+
+    return static_cast<std::size_t>(digest);
+}
+
+// The test and the operations of a face as one number, of three bits each.
+std::uint64_t Renderer3D::State::foldStencilFace(const gpu::Device::StencilFace& face) noexcept {
+    return static_cast<std::uint64_t>(face.compare) | (static_cast<std::uint64_t>(face.fail) << 3U) | (static_cast<std::uint64_t>(face.depthFail) << 6U) | (static_cast<std::uint64_t>(face.pass) << 9U);
+}
+
+// Every pipeline of a view that holds a stencil draws into its format, and a surface tests its stencil only there.
+Renderer3D::State::RenderState Renderer3D::State::getViewState(const View& view, const RenderState& render) noexcept {
+    RenderState drawn = render;
+    drawn.stencilDepth = view.stencilDepth;
+    if (!view.stencilDepth) {
+        drawn.stencil.reset();
+    }
+
+    return drawn;
+}
+
+bool Renderer3D::State::testsStencil(const View& view, const Material3D& material) noexcept {
+    return view.stencilDepth && material.getOptions().stencil.has_value();
+}
+
+// The reference of a stencil goes with every pipeline, as the blocks of a draw do, and with every draw whose material names another.
+void Renderer3D::State::applyStencilReference(const View& view, const Material3D& material, Applied& applied) {
+    if (!testsStencil(view, material)) {
+        return;
+    }
+
+    const std::uint8_t reference = material.getOptions().stencil->reference;
+    if (applied.stencilReference != reference) {
+        device.getGpu().applyStencilReference(reference);
+        applied.stencilReference = reference;
+    }
+}
+
+// The test of depth of a material compares the nearness that it names, which the reversed depth of a device turns around, and its bias moves the surface toward the camera, which raises a reversed depth and lowers a plain one. Its stencil goes as the material gives it, with the back faces as the front ones unless they have their own.
 gpu::Device::DepthStencil Renderer3D::State::getDepthState(const RenderState& render) const noexcept {
     using Compare = gpu::Device::CompareFunction;
     using Test = Material3D::DepthTest;
@@ -8633,7 +8754,17 @@ gpu::Device::DepthStencil Renderer3D::State::getDepthState(const RenderState& re
     }
 
     const float toward = reversed ? 1.0F : -1.0F;
-    return {.format = depthFormat, .depthCompare = compare, .depthBias = render.depthBias * toward, .depthBiasSlope = render.depthBiasSlope * toward};
+    gpu::Device::DepthStencil depthStencil{.format = render.stencilDepth ? stencilDepthFormat : depthFormat, .depthCompare = compare, .depthBias = render.depthBias * toward, .depthBiasSlope = render.depthBiasSlope * toward};
+    if (render.stencil) {
+        const Material3D::Stencil& stencil = *render.stencil;
+        depthStencil.stencilEnabled = true;
+        depthStencil.stencilFront = stencil.front;
+        depthStencil.stencilBack = stencil.back.value_or(stencil.front);
+        depthStencil.stencilReadMask = stencil.readMask;
+        depthStencil.stencilWriteMask = stencil.writeMask;
+    }
+
+    return depthStencil;
 }
 
 // A blended surface hands the blend its light multiplied by its alpha. Over it keeps what its alpha leaves of what lies behind, added and taken away it leaves the alpha behind as it is, multiplied it scales what lies behind by its color where its alpha covers it, and premultiplied it blends as over, since its light already carries its alpha.
@@ -8666,10 +8797,14 @@ gpu::Device::ColorMask Renderer3D::State::getWriteMask(Material3D::ColorWrite wr
 }
 
 // The pipelines of the G-buffer live with the surface shader, one for each set of surface bits, and draw the folded normal and the roughness with depth, one sample each, and the motion into a second image where the bits ask for it. Those of the depth prepass of a view draw depth alone into the samples and the format of the view, one for each set of surface bits, samples and format.
-gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View* prepass, bool adds, const RenderState& render) {
-    // The depth passes take the test and the bias of the depth of the material, so the depth they write is the one that its color pass tests, and none of its blending or channels.
-    RenderState depthState{.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope};
-    const std::uint64_t plain = prepass != nullptr ? kPrepassKey | bits | (static_cast<std::uint64_t>(prepass->samples) << 23U) | (static_cast<std::uint64_t>(prepass->format) << 32U) | (adds ? kAddsKey : 0U) : kSurfaceKey | bits;
+gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view, bool prepass, bool adds, const RenderState& render) {
+    // The depth passes take the test and the bias of the depth of the material and its stencil, so the depth they write is the one that its color pass tests, and none of its blending or channels. The stencil of the view changes only where the color of the surface draws, so the depth that comes first leaves it.
+    RenderState depthState = getViewState(view, {.depthTest = render.depthTest, .depthBias = render.depthBias, .depthBiasSlope = render.depthBiasSlope, .stencil = render.stencil});
+    if (prepass && depthState.stencil) {
+        depthState.stencil->writeMask = 0;
+    }
+
+    const std::uint64_t plain = prepass ? kPrepassKey | bits | (static_cast<std::uint64_t>(view.samples) << 23U) | (static_cast<std::uint64_t>(view.format) << 32U) | (adds ? kAddsKey : 0U) : kSurfaceKey | bits;
     const std::uint64_t key = getStateKey(plain, depthState);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
@@ -8680,8 +8815,8 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
     const VertexInputs inputs = getVertexInputs(shader, name, mesh, (bits & kContourNormalsBit) != 0);
     std::array<gpu::Device::ColorTarget, 2> colors{{{.format = ViewEffect3D::kNormalsFormat}, {.format = ViewEffect3D::kMotionFormat}}};
     std::size_t count = (bits & kMotionBit) != 0 ? 2 : 1;
-    if (prepass != nullptr) {
-        colors[0] = {.format = prepass->format, .writeMask = gpu::Device::ColorMask::None};
+    if (prepass) {
+        colors[0] = {.format = view.format, .writeMask = gpu::Device::ColorMask::None};
         colors[1] = colors[0];
         count = adds ? 2 : 1;
     }
@@ -8698,9 +8833,9 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
         .depthStencil = depthStencil,
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = getFrontFace(bits),
-        .sampleCount = prepass != nullptr ? prepass->samples : 1,
+        .sampleCount = prepass ? view.samples : 1,
         .compileQueue = &device.getPipelineQueue(),
-        .label = prepass != nullptr ? "haylen-prepass3d" : "haylen-gbuffer3d",
+        .label = prepass ? "haylen-prepass3d" : "haylen-gbuffer3d",
     }));
     return keepPipeline(shader, key, program, std::move(made));
 }
@@ -8785,7 +8920,7 @@ void Renderer3D::State::drawBackground(const View& view) {
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
 
     const bool stereo = view.eyeLayer == 0;
-    gpu.applyPipeline(getSkyPipeline(view.samples, view.format, SkyProgram::Image, stereo));
+    gpu.applyPipeline(getSkyPipeline(view, SkyProgram::Image));
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
     if (!stereo) {
@@ -8821,7 +8956,7 @@ void Renderer3D::State::drawBackgroundDepth(const View& view) {
     const bool stereo = view.eyeLayer == 0;
     const BackgroundDepthBlock block = getBackgroundDepthBlock(view);
 
-    gpu.applyPipeline(getBackgroundDepthPipeline(view.samples, view.format, showsImage, stereo));
+    gpu.applyPipeline(getBackgroundDepthPipeline(view, showsImage));
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
     bindTexture(bindings, 1, background.depth);
@@ -8905,7 +9040,7 @@ void Renderer3D::State::drawPanoramaBackground(const View& view) {
     const Camera3D::Background& background = view.camera.background;
     const SkyBlock image = getSkyBlock(view, background.transform);
     const bool stereo = view.eyeLayer == 0;
-    gpu.applyPipeline(getSkyPipeline(view.samples, view.format, SkyProgram::Panorama, stereo));
+    gpu.applyPipeline(getSkyPipeline(view, SkyProgram::Panorama));
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
     if (!stereo) {
@@ -8979,7 +9114,7 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
 
     const bool stereo = view.eyeLayer == 0;
-    gpu.applyPipeline(getSkyPipeline(view.samples, view.format, SkyProgram::Environment, stereo));
+    gpu.applyPipeline(getSkyPipeline(view, SkyProgram::Environment));
     gpu::Device::Bindings bindings;
     bindings.textures[0] = bake.cube;
     bindings.samplers[0] = linearSampler;
@@ -9059,32 +9194,34 @@ Renderer3D::State::SkyStereoDepthBlock Renderer3D::State::makeSkyStereoBlock(con
     return block;
 }
 
-// The pipelines of the background image, of the panorama of the background and of the background of the environment live with the sky program, one for each program, count of samples, format and count of views, and pass only at the farthest depth, which they do not write.
-gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device::PixelFormat format, SkyProgram program, bool stereo) {
-    const std::uint64_t key = static_cast<std::uint64_t>(samples) | (static_cast<std::uint64_t>(format) << 8U) | (stereo ? 1ULL << 17U : 0U) | (static_cast<std::uint64_t>(program) << 20U);
+// The pipelines of the background image, of the panorama of the background and of the background of the environment live with the sky program, one for each program, count of samples, format, whether the view holds a stencil and count of views, and pass only at the farthest depth, which they do not write.
+gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const View& view, SkyProgram program) {
+    const bool stereo = view.eyeLayer == 0;
+    const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? 1ULL << 16U : 0U) | (stereo ? 1ULL << 17U : 0U) | (static_cast<std::uint64_t>(program) << 20U);
     if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
         return found;
     }
 
     using Factor = gpu::Device::BlendFactor;
-    gpu::Device::ColorTarget color{.format = format};
+    gpu::Device::ColorTarget color{.format = view.format};
     color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
-    const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
+    const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
     const std::string_view name = kSkyPrograms[static_cast<std::size_t>(program) * 2 + (stereo ? 1 : 0)];
     const graphics::Shader::Program& skyProgram = skyShader->getProgram(device, name, stereo ? gpu::Device::kMultiviewViews : 1);
-    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = skyProgram.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = samples, .label = "haylen-sky3d"}));
+    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = skyProgram.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-sky3d"}));
     return skyShader->keepPipeline(key, std::move(pipeline));
 }
 
-// The pipelines of the depth of the background write the depths that stand nearer than the depth of the view, every one after a clear, and the color of the background image only where the view clears to it, one for each count of samples, format, whether it shows the image and count of views. A device that loses the depth of a draw without color writes keeps the color of the view through a blend that takes none of the draw.
-gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(int samples, gpu::Device::PixelFormat format, bool showsImage, bool stereo) {
-    const std::uint64_t key = static_cast<std::uint64_t>(samples) | (static_cast<std::uint64_t>(format) << 8U) | (1ULL << 19U) | (showsImage ? 1ULL << 18U : 0U) | (stereo ? 1ULL << 17U : 0U);
+// The pipelines of the depth of the background write the depths that stand nearer than the depth of the view, every one after a clear, and the color of the background image only where the view clears to it, one for each count of samples, format, whether the view holds a stencil, whether it shows the image and count of views. A device that loses the depth of a draw without color writes keeps the color of the view through a blend that takes none of the draw.
+gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const View& view, bool showsImage) {
+    const bool stereo = view.eyeLayer == 0;
+    const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? 1ULL << 16U : 0U) | (1ULL << 19U) | (showsImage ? 1ULL << 18U : 0U) | (stereo ? 1ULL << 17U : 0U);
     if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
         return found;
     }
 
     using Factor = gpu::Device::BlendFactor;
-    gpu::Device::ColorTarget color{.format = format};
+    gpu::Device::ColorTarget color{.format = view.format};
     if (showsImage) {
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     } else if (device.getGpu().getCapabilities().colorlessFragmentDepth) {
@@ -9093,9 +9230,9 @@ gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(int samples,
         color.blend = {.enabled = true, .sourceColor = Factor::Zero, .destinationColor = Factor::One, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::One};
     }
 
-    const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = true};
+    const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = true};
     const graphics::Shader::Program& program = skyShader->getProgram(device, stereo ? "sky3d_depth_stereo" : "sky3d_depth", stereo ? gpu::Device::kMultiviewViews : 1);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = samples, .label = "haylen-sky3d-depth"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-sky3d-depth"}));
     return skyShader->keepPipeline(key, std::move(made));
 }
 

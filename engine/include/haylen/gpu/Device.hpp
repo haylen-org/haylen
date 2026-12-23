@@ -828,6 +828,8 @@ class Device {
         StencilOperation fail = StencilOperation::Keep;
         StencilOperation depthFail = StencilOperation::Keep;
         StencilOperation pass = StencilOperation::Keep;
+
+        friend bool operator==(const StencilFace&, const StencilFace&) = default;
     };
 
     // The depth and stencil tests of a pipeline, which draw into the depth stencil attachment of the format, or into none when it has no format.
@@ -1296,6 +1298,32 @@ template <> struct EnumNames<haylen::gpu::Device::BlendOperation> : EnumTable<ha
         {"reverseSubtract", Value::ReverseSubtract},
         {"minimum", Value::Minimum},
         {"maximum", Value::Maximum},
+    }};
+};
+
+template <> struct EnumNames<haylen::gpu::Device::CompareFunction> : EnumTable<haylen::gpu::Device::CompareFunction> {
+    static constexpr std::array<Entry, 8> kNames{{
+        {"never", Value::Never},
+        {"less", Value::Less},
+        {"equal", Value::Equal},
+        {"lessEqual", Value::LessEqual},
+        {"greater", Value::Greater},
+        {"notEqual", Value::NotEqual},
+        {"greaterEqual", Value::GreaterEqual},
+        {"always", Value::Always},
+    }};
+};
+
+template <> struct EnumNames<haylen::gpu::Device::StencilOperation> : EnumTable<haylen::gpu::Device::StencilOperation> {
+    static constexpr std::array<Entry, 8> kNames{{
+        {"keep", Value::Keep},
+        {"zero", Value::Zero},
+        {"replace", Value::Replace},
+        {"incrementClamp", Value::IncrementClamp},
+        {"decrementClamp", Value::DecrementClamp},
+        {"invert", Value::Invert},
+        {"incrementWrap", Value::IncrementWrap},
+        {"decrementWrap", Value::DecrementWrap},
     }};
 };
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
@@ -40,6 +41,12 @@ class Materials3DService final : public Materials3DProvider {
     void set(HaylenHandle material, std::string_view name, std::span<const float> values) override;
 
   private:
+    [[nodiscard]] static Material3D::Stencil readStencil(const Materials3DClient::Stencil& stencil);
+    [[nodiscard]] static gpu::Device::StencilFace readStencilFace(const Materials3DClient::StencilFace& face);
+
+    // Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a number of the stencil past 255, which a stencil of eight bits cannot hold.
+    [[nodiscard]] static std::uint8_t readStencilNumber(std::uint32_t number, std::string_view name);
+
     core::Engine* engine = nullptr;
     core::OwnedEntries<Material3D> materials{[](const Material3D&) {}};
 };

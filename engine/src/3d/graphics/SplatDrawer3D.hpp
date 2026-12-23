@@ -51,9 +51,10 @@ class SplatDrawer3D final {
         std::array<float, 4> logDepth{};
     };
 
-    // The image that a pass draws into, with the depth of the G-buffer that the part `Seen` reads and the share of a distance that a splat may lie behind a surface and still count as in sight.
+    // The image that a pass draws into, with the format of its depth, and the depth of the G-buffer that the part `Seen` reads and the share of a distance that a splat may lie behind a surface and still count as in sight.
     struct Target {
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
         int samples = 1;
         gpu::Device::Image sceneDepth{};
         float tolerance = 0.0F;
@@ -66,12 +67,13 @@ class SplatDrawer3D final {
         bool compresses = false;
         bool adds = false;
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
         int samples = 1;
         int views = 1;
     };
 
-    // The depth of the views tells whether nearer surfaces hold the larger depth, and its format is that of every pass.
-    SplatDrawer3D(graphics::Device& device, const Shaders3D& shaders, gpu::Device::PixelFormat depthFormat, bool reversedDepth);
+    // The depth of the views tells whether nearer surfaces hold the larger depth.
+    SplatDrawer3D(graphics::Device& device, const Shaders3D& shaders, bool reversedDepth);
 
     // What orders the clouds of the views of the frame.
     [[nodiscard]] SplatOrders3D::Sorts getSorts(graphics::FrameComposer& composer, core::JobSystem& jobs);
@@ -79,7 +81,7 @@ class SplatDrawer3D final {
     // Draws the splats of the order with the matrix and the tint of its instance in the pass that runs, and returns whether it did, `false` while the pipeline of the draw still compiles.
     [[nodiscard]] bool draw(const SplatOrders3D::Entry& entry, const math::Mat4& model, math::Color tint, const Look& look, Part part, const Target& target);
 
-    // Lays the layer over the view in the pass that runs, whose depth attachment has the format of the views.
+    // Lays the layer over the view in the pass that runs, whose depth attachment has the format that the layer names.
     void lay(const Layer& layer);
 
   private:
@@ -114,7 +116,6 @@ class SplatDrawer3D final {
 
     graphics::Device& device;
     graphics::Shader shader;
-    gpu::Device::PixelFormat depthFormat;
     bool reversedDepth;
     graphics::Buffer indices;
     SplatOrder3D order;

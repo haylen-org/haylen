@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `39b24da5297d067948d0042696158dbeda462327a52076a57332def0e31304d7`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `81177e54ae683f35e32dbb4e5c9b6ab2956cdbb9df852ba1cfc0ba448a4a6732`.
 #pragma once
 
 #include <array>
@@ -95,6 +95,30 @@ class Materials3DClient final {
         Maximum,
     };
 
+    // Which stencil of a pixel lets a surface draw, with the reference of the surface on the left of the comparison.
+    enum class CompareFunction : std::uint32_t {
+        Never,
+        Less,
+        Equal,
+        LessEqual,
+        Greater,
+        NotEqual,
+        GreaterEqual,
+        Always,
+    };
+
+    // What becomes of the stencil of a pixel.
+    enum class StencilOperation : std::uint32_t {
+        Keep,
+        Zero,
+        Replace,
+        IncrementClamp,
+        DecrementClamp,
+        Invert,
+        IncrementWrap,
+        DecrementWrap,
+    };
+
     // The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.
     struct BlendEquation {
         Materials3DClient::BlendOperation colorOperation{};
@@ -159,6 +183,73 @@ class Materials3DClient final {
         }
     };
 
+    // The stencil test of the faces of one side of a surface and what it does to the stencil.
+    struct StencilFace {
+        Materials3DClient::CompareFunction compare{};
+        Materials3DClient::StencilOperation fail{};
+        Materials3DClient::StencilOperation depthFail{};
+        Materials3DClient::StencilOperation pass{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DMaterials3DStencilFace toC(const StencilFace& value) noexcept {
+            HaylenGraphics3DMaterials3DStencilFace result{};
+            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_FACE_TYPE;
+            result.header.next = value.next;
+            result.compare = static_cast<std::uint32_t>(value.compare);
+            result.fail = static_cast<std::uint32_t>(value.fail);
+            result.depthFail = static_cast<std::uint32_t>(value.depthFail);
+            result.pass = static_cast<std::uint32_t>(value.pass);
+            return result;
+        }
+        [[nodiscard]] static StencilFace fromC(const HaylenGraphics3DMaterials3DStencilFace& value) noexcept {
+            StencilFace result;
+            result.compare = static_cast<Materials3DClient::CompareFunction>(value.compare);
+            result.fail = static_cast<Materials3DClient::StencilOperation>(value.fail);
+            result.depthFail = static_cast<Materials3DClient::StencilOperation>(value.depthFail);
+            result.pass = static_cast<Materials3DClient::StencilOperation>(value.pass);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The stencil that a surface tests and writes in its views, a number from 0 to 255 beside the depth of each pixel, which is 0 as a view begins.
+    struct Stencil {
+        bool enabled{};
+        Materials3DClient::StencilFace front{};
+        Materials3DClient::StencilFace back{};
+        bool separatesBack{};
+        std::uint32_t reference{};
+        std::uint32_t readMask{};
+        std::uint32_t writeMask{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DMaterials3DStencil toC(const Stencil& value) noexcept {
+            HaylenGraphics3DMaterials3DStencil result{};
+            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_TYPE;
+            result.header.next = value.next;
+            result.enabled = value.enabled;
+            result.front = Materials3DClient::StencilFace::toC(value.front);
+            result.back = Materials3DClient::StencilFace::toC(value.back);
+            result.separatesBack = value.separatesBack;
+            result.reference = value.reference;
+            result.readMask = value.readMask;
+            result.writeMask = value.writeMask;
+            return result;
+        }
+        [[nodiscard]] static Stencil fromC(const HaylenGraphics3DMaterials3DStencil& value) noexcept {
+            Stencil result;
+            result.enabled = value.enabled;
+            result.front = Materials3DClient::StencilFace::fromC(value.front);
+            result.back = Materials3DClient::StencilFace::fromC(value.back);
+            result.separatesBack = value.separatesBack;
+            result.reference = value.reference;
+            result.readMask = value.readMask;
+            result.writeMask = value.writeMask;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // How a material draws.
     struct Options {
         std::span<const std::byte> shader{};
@@ -177,6 +268,7 @@ class Materials3DClient final {
         float depthBias{};
         float depthBiasSlope{};
         Materials3DClient::ColorWrite colorWrite{};
+        Materials3DClient::Stencil stencil{};
         std::int32_t renderOrder{};
         std::int32_t shells{};
         std::span<const HaylenString> tags{};
@@ -208,6 +300,7 @@ class Materials3DClient final {
             result.depthBias = value.depthBias;
             result.depthBiasSlope = value.depthBiasSlope;
             result.colorWrite = Materials3DClient::ColorWrite::toC(value.colorWrite);
+            result.stencil = Materials3DClient::Stencil::toC(value.stencil);
             result.renderOrder = value.renderOrder;
             result.shells = value.shells;
             result.tags = value.tags.data();
@@ -238,6 +331,7 @@ class Materials3DClient final {
             result.depthBias = value.depthBias;
             result.depthBiasSlope = value.depthBiasSlope;
             result.colorWrite = Materials3DClient::ColorWrite::fromC(value.colorWrite);
+            result.stencil = Materials3DClient::Stencil::fromC(value.stencil);
             result.renderOrder = value.renderOrder;
             result.shells = value.shells;
             result.tags = value.tagsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.tags, value.tagsCount);
@@ -320,6 +414,14 @@ template <> struct EnumNames<haylen::graphics3d::Materials3DClient::BlendFactor>
 
 template <> struct EnumNames<haylen::graphics3d::Materials3DClient::BlendOperation> : EnumTable<haylen::graphics3d::Materials3DClient::BlendOperation> {
     static constexpr std::array<Entry, 5> kNames{{{"add", Value::Add}, {"subtract", Value::Subtract}, {"reverseSubtract", Value::ReverseSubtract}, {"minimum", Value::Minimum}, {"maximum", Value::Maximum}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Materials3DClient::CompareFunction> : EnumTable<haylen::graphics3d::Materials3DClient::CompareFunction> {
+    static constexpr std::array<Entry, 8> kNames{{{"never", Value::Never}, {"less", Value::Less}, {"equal", Value::Equal}, {"lessEqual", Value::LessEqual}, {"greater", Value::Greater}, {"notEqual", Value::NotEqual}, {"greaterEqual", Value::GreaterEqual}, {"always", Value::Always}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Materials3DClient::StencilOperation> : EnumTable<haylen::graphics3d::Materials3DClient::StencilOperation> {
+    static constexpr std::array<Entry, 8> kNames{{{"keep", Value::Keep}, {"zero", Value::Zero}, {"replace", Value::Replace}, {"incrementClamp", Value::IncrementClamp}, {"decrementClamp", Value::DecrementClamp}, {"invert", Value::Invert}, {"incrementWrap", Value::IncrementWrap}, {"decrementWrap", Value::DecrementWrap}}};
 };
 
 } // namespace haylen::core

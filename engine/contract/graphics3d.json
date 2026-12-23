@@ -432,6 +432,82 @@
               "documentation": "The larger of both."
             }
           ]
+        },
+        {
+          "name": "CompareFunction",
+          "documentation": "Which stencil of a pixel lets a surface draw, with the reference of the surface on the left of the comparison.",
+          "values": [
+            {
+              "name": "never",
+              "documentation": "No stencil."
+            },
+            {
+              "name": "less",
+              "documentation": "A stencil that the reference is less than."
+            },
+            {
+              "name": "equal",
+              "documentation": "A stencil equal to the reference."
+            },
+            {
+              "name": "lessEqual",
+              "documentation": "A stencil that the reference is less than or equal to."
+            },
+            {
+              "name": "greater",
+              "documentation": "A stencil that the reference is greater than."
+            },
+            {
+              "name": "notEqual",
+              "documentation": "A stencil that differs from the reference."
+            },
+            {
+              "name": "greaterEqual",
+              "documentation": "A stencil that the reference is greater than or equal to."
+            },
+            {
+              "name": "always",
+              "documentation": "Any stencil."
+            }
+          ]
+        },
+        {
+          "name": "StencilOperation",
+          "documentation": "What becomes of the stencil of a pixel.",
+          "values": [
+            {
+              "name": "keep",
+              "documentation": "It stays as it is."
+            },
+            {
+              "name": "zero",
+              "documentation": "It becomes 0."
+            },
+            {
+              "name": "replace",
+              "documentation": "It becomes the reference."
+            },
+            {
+              "name": "incrementClamp",
+              "documentation": "It grows by one, up to 255."
+            },
+            {
+              "name": "decrementClamp",
+              "documentation": "It shrinks by one, down to 0."
+            },
+            {
+              "name": "invert",
+              "documentation": "Each of its bits turns over."
+            },
+            {
+              "name": "incrementWrap",
+              "documentation": "It grows by one, and 255 becomes 0."
+            },
+            {
+              "name": "decrementWrap",
+              "documentation": "It shrinks by one, and 0 becomes 255."
+            }
+          ]
         }
       ],
       "structs": [
@@ -494,6 +570,73 @@
               "name": "alpha",
               "type": "bool",
               "documentation": "Whether the surface writes the alpha channel."
+            }
+          ]
+        },
+        {
+          "name": "StencilFace",
+          "documentation": "The stencil test of the faces of one side of a surface and what it does to the stencil.",
+          "fields": [
+            {
+              "name": "compare",
+              "type": "enum<CompareFunction>",
+              "documentation": "Which stencil lets the surface draw."
+            },
+            {
+              "name": "fail",
+              "type": "enum<StencilOperation>",
+              "documentation": "What becomes of the stencil where the comparison fails."
+            },
+            {
+              "name": "depthFail",
+              "type": "enum<StencilOperation>",
+              "documentation": "What becomes of the stencil where the comparison passes and the test of depth fails."
+            },
+            {
+              "name": "pass",
+              "type": "enum<StencilOperation>",
+              "documentation": "What becomes of the stencil where the surface draws."
+            }
+          ]
+        },
+        {
+          "name": "Stencil",
+          "documentation": "The stencil that a surface tests and writes in its views, a number from 0 to 255 beside the depth of each pixel, which is 0 as a view begins.",
+          "fields": [
+            {
+              "name": "enabled",
+              "type": "bool",
+              "documentation": "Whether the surface tests and writes the stencil, and the other fields are read only then."
+            },
+            {
+              "name": "front",
+              "type": "struct<StencilFace>",
+              "documentation": "The test and the operations of the front faces."
+            },
+            {
+              "name": "back",
+              "type": "struct<StencilFace>",
+              "documentation": "The test and the operations of the back faces, read only when `separatesBack` is true."
+            },
+            {
+              "name": "separatesBack",
+              "type": "bool",
+              "documentation": "Whether the back faces take a test and operations of their own instead of those of the front faces."
+            },
+            {
+              "name": "reference",
+              "type": "u32",
+              "documentation": "The number that the comparison and the operation `replace` read, from 0 to 255."
+            },
+            {
+              "name": "readMask",
+              "type": "u32",
+              "documentation": "The bits of the reference and of the stencil that the comparison reads, from 0 to 255."
+            },
+            {
+              "name": "writeMask",
+              "type": "u32",
+              "documentation": "The bits of the stencil that the operations write, from 0 to 255."
             }
           ]
         },
@@ -580,6 +723,11 @@
               "name": "colorWrite",
               "type": "struct<ColorWrite>",
               "documentation": "The channels of the image of a view that the surface writes, each one that the plugin sets to true."
+            },
+            {
+              "name": "stencil",
+              "type": "struct<Stencil>",
+              "documentation": "The stencil that the surface tests and writes in its views."
             },
             {
               "name": "renderOrder",

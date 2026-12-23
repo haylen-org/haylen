@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -201,6 +202,19 @@ TEST_F(Contour3DTest, DrawsTheContourOfEverySurfaceThatTakesOne) {
             }
         }
     }
+}
+
+// The line of a surface tests the stencil as the front faces of the surface do and leaves its values alone, so the line shows where its surface shows and marks no pixel.
+TEST_F(Contour3DTest, TestsTheStencilOfItsSurfaceWithoutWritingIt) {
+    const Material3D::Stencil stencil{.front = {.compare = gpu::Device::CompareFunction::Equal, .pass = gpu::Device::StencilOperation::IncrementClamp}, .back = gpu::Device::StencilFace{}, .reference = 2, .readMask = 0x0F};
+    const Material3D material = Material3D::create({.stencil = stencil, .contourWidth = 0.02F});
+    const std::optional<Material3D::Stencil>& line = material.getContour().getOptions().stencil;
+    ASSERT_TRUE(line.has_value());
+    EXPECT_EQ(line->front, stencil.front);
+    EXPECT_FALSE(line->back.has_value());
+    EXPECT_EQ(line->reference, 2);
+    EXPECT_EQ(line->readMask, 0x0F);
+    EXPECT_EQ(line->writeMask, 0);
 }
 
 // A static mesh without normals makes them for its contours, while a dynamic one, whose contours follow the normals that its updates bring, names what it lacks.

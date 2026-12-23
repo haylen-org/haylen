@@ -16,7 +16,7 @@
 
 namespace haylen::graphics3d {
 
-SplatDrawer3D::SplatDrawer3D(graphics::Device& graphics, const Shaders3D& shaders, gpu::Device::PixelFormat format, bool reversed) : device(graphics), shader(shaders.get("splat3d")), depthFormat(format), reversedDepth(reversed) {
+SplatDrawer3D::SplatDrawer3D(graphics::Device& graphics, const Shaders3D& shaders, bool reversed) : device(graphics), shader(shaders.get("splat3d")), reversedDepth(reversed) {
     std::vector<std::uint16_t> corners;
     corners.reserve(std::size_t{kQuads} * 6);
     for (int quad = 0; quad < kQuads; ++quad) {
@@ -134,7 +134,7 @@ void SplatDrawer3D::lay(const Layer& layer) {
 // The splats blend premultiplied over the ones behind them, tested against the depth of the pass without writing it, while the masks of the post chain test the depth of the G-buffer in the shader and draw over the surfaces of the mask.
 gpu::Device::Pipeline SplatDrawer3D::getPipeline(const Look& look, Part part, const Target& target) {
     const bool logarithmic = look.logDepth[0] > 0.0F && part != Part::Seen;
-    const std::uint64_t key = static_cast<std::uint64_t>(target.format) | (static_cast<std::uint64_t>(target.samples) << 8U) | (static_cast<std::uint64_t>(part) << 16U) | (logarithmic ? 1ULL << 20U : 0U) | (static_cast<std::uint64_t>(look.views) << 24U);
+    const std::uint64_t key = static_cast<std::uint64_t>(target.format) | (static_cast<std::uint64_t>(target.samples) << 8U) | (static_cast<std::uint64_t>(part) << 16U) | (logarithmic ? 1ULL << 20U : 0U) | (static_cast<std::uint64_t>(look.views) << 24U) | (static_cast<std::uint64_t>(target.depthFormat) << 32U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -154,12 +154,12 @@ gpu::Device::Pipeline SplatDrawer3D::getPipeline(const Look& look, Part part, co
     const gpu::Device::ColorTarget color{.format = target.format, .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha}};
     using Compare = gpu::Device::CompareFunction;
     const Compare compare = part == Part::Seen ? Compare::Always : (reversedDepth ? Compare::Greater : Compare::Less);
-    const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = compare, .depthWrite = false};
+    const gpu::Device::DepthStencil depthStencil{.format = target.depthFormat, .depthCompare = compare, .depthWrite = false};
     return shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .indexType = gpu::Device::IndexType::Uint16, .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = target.samples, .compileQueue = &device.getPipelineQueue(), .label = "haylen-splat3d"})));
 }
 
 gpu::Device::Pipeline SplatDrawer3D::getLayPipeline(const Layer& layer) {
-    const std::uint64_t key = kLayKey | static_cast<std::uint64_t>(layer.format) | (static_cast<std::uint64_t>(layer.samples) << 8U) | (layer.adds ? 1ULL << 16U : 0U) | (static_cast<std::uint64_t>(layer.views) << 24U);
+    const std::uint64_t key = kLayKey | static_cast<std::uint64_t>(layer.format) | (static_cast<std::uint64_t>(layer.samples) << 8U) | (layer.adds ? 1ULL << 16U : 0U) | (static_cast<std::uint64_t>(layer.views) << 24U) | (static_cast<std::uint64_t>(layer.depthFormat) << 32U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -170,7 +170,7 @@ gpu::Device::Pipeline SplatDrawer3D::getLayPipeline(const Layer& layer) {
     using Factor = gpu::Device::BlendFactor;
     const gpu::Device::ColorTarget color{.format = layer.format, .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha}};
     const std::array<gpu::Device::ColorTarget, 2> colors{color, color};
-    const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
+    const gpu::Device::DepthStencil depthStencil{.format = layer.depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
     return shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(colors).first(layer.adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = layer.samples, .label = "haylen-splatlay3d"})));
 }
 
