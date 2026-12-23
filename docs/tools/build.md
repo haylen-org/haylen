@@ -812,7 +812,7 @@ The Java of the Android library builds with every warning of `javac` and fails o
 
 | Call | Where | Why it stays |
 | --- | --- | --- |
-| `PackageManager.getPackageInfo` and `queryIntentActivities` with integer flags | `HaylenRequirements` | Android 13 brings `PackageInfoFlags` and `ResolveInfoFlags`, so Android 12L and older take the integer flags alone. |
+| `PackageManager.getPackageInfo` and `queryIntentActivities` with integer flags | `HaylenRuntimeRequirements` | Android 13 brings `PackageInfoFlags` and `ResolveInfoFlags`, so Android 12L and older take the integer flags alone. |
 | `InputDevice.getVibrator` | `HaylenGamepads`, for the rumble of controllers | Android 12 brings `getVibratorManager`, so Android 11 and older reach the motors of a controller only as one vibrator. |
 | The trim levels `TRIM_MEMORY_RUNNING_CRITICAL` and `TRIM_MEMORY_COMPLETE` | `HaylenActivity`, for the low-memory warnings | The SDK of API level 37 deprecates every level but the hidden interface and the background with no replacement, which the SDK of API level 38 brings. |
 | `CameraDevice.createCaptureSession` with a list of surfaces | `NativeDemoDevice` of the demo plugin of the test project, for the camera | Android 9 brings `SessionConfiguration`, so Android 8.1 opens a capture session only from a list of surfaces. |
