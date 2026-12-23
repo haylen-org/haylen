@@ -2,10 +2,13 @@
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/text/Style.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::graphics2d {
 
-debug::DrawingDestination DebugDraw2D::getDestination() noexcept {
+DebugDraw2D::DebugDraw2D(Renderer2D& drawing, text::Font& labels, const DrawOrder& drawOrder) : renderer(drawing), font(labels), order(drawOrder), destination(findDestination(drawing)), unitSize(drawing.getCanvasUnitSize()) {}
+
+debug::DrawingDestination DebugDraw2D::findDestination(const Renderer2D& renderer) {
     switch (renderer.getCanvasKind()) {
     case Renderer2D::CanvasKind::Screen:
         return debug::DrawingDestination::Screen;
@@ -18,20 +21,30 @@ debug::DrawingDestination DebugDraw2D::getDestination() noexcept {
     return debug::DrawingDestination::World;
 }
 
-float DebugDraw2D::getUnitSize() noexcept {
-    return renderer.getCanvasUnitSize();
+// The functions of a debug drawing answer nothing, so a refusal goes to the log once instead of to the code that draws.
+template <std::invocable Draw> void DebugDraw2D::run(std::string_view entry, const Draw& draw) noexcept {
+    if (refused) {
+        return;
+    }
+
+    // clang-format off
+    refused = platform::BoundaryGuard::run(entry, true, [&draw] {
+        draw();
+        return false;
+    });
+    // clang-format on
 }
 
 void DebugDraw2D::drawLine(math::Vec3 from, math::Vec3 to, float thickness, math::Color color) noexcept {
-    renderer.drawLine({from.x, from.y}, {to.x, to.y}, thickness, color, order);
+    run(__func__, [&] { renderer.drawLine({from.x, from.y}, {to.x, to.y}, thickness, color, order); });
 }
 
 void DebugDraw2D::drawPolyline(std::span<const HaylenVec3> points, float thickness, math::Color color) noexcept {
-    drawPoints(points, false, thickness, color);
+    run(__func__, [&] { drawPoints(points, false, thickness, color); });
 }
 
 void DebugDraw2D::drawOutline(std::span<const HaylenVec3> points, float thickness, math::Color color) noexcept {
-    drawPoints(points, true, thickness, color);
+    run(__func__, [&] { drawPoints(points, true, thickness, color); });
 }
 
 void DebugDraw2D::drawPoints(std::span<const HaylenVec3> points, bool closed, float thickness, math::Color color) {
@@ -44,19 +57,19 @@ void DebugDraw2D::drawPoints(std::span<const HaylenVec3> points, bool closed, fl
 }
 
 void DebugDraw2D::drawCircle(math::Vec3 center, float radius, math::Color color) noexcept {
-    renderer.drawCircle({center.x, center.y}, radius, color, order);
+    run(__func__, [&] { renderer.drawCircle({center.x, center.y}, radius, color, order); });
 }
 
 void DebugDraw2D::drawRing(math::Vec3 center, float radius, float thickness, math::Color color) noexcept {
-    renderer.drawRing({center.x, center.y}, radius, thickness, color, order);
+    run(__func__, [&] { renderer.drawRing({center.x, center.y}, radius, thickness, color, order); });
 }
 
 void DebugDraw2D::drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) noexcept {
-    renderer.drawArc({center.x, center.y}, radius, thickness, startAngle, endAngle, color, order);
+    run(__func__, [&] { renderer.drawArc({center.x, center.y}, radius, thickness, startAngle, endAngle, color, order); });
 }
 
 void DebugDraw2D::drawText(math::Vec3 position, std::string_view text, float size, math::Color color) noexcept {
-    renderer.drawText(font, text, {position.x, position.y}, {.size = size, .color = color, .anchor = {0.5F, 1.0F}}, order);
+    run(__func__, [&] { renderer.drawText(font, text, {position.x, position.y}, {.size = size, .color = color, .anchor = {0.5F, 1.0F}}, order); });
 }
 
 } // namespace haylen::graphics2d

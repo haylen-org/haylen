@@ -77,6 +77,7 @@ TEST(Physics2DTest, SimulatesWorldsFromLua) {
     EXPECT_EQ(fixture.lua("joint:destroy() return tostring(joint.valid)"), "false");
     EXPECT_EQ(fixture.lua("world.gravity = {0, 10} return world.gravity.y"), "10.0");
 
+    EXPECT_NE(fixture.lua("world:debugDraw()").find("No canvas is active."), std::string::npos);
     fixture.runLua("require('haylen.scene').push({render = function() require('haylen.graphics2d').beginWorld(require('haylen.graphics2d').newCamera()) world:debugDraw({layer = 5}) end})");
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

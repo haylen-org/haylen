@@ -17,6 +17,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/BoxTests.cpp
   2d/graphics/CameraRig2DTests.cpp
   2d/graphics/CameraTests.cpp
+  2d/graphics/DebugDraw2DTests.cpp
   2d/graphics/DistanceField2DTests.cpp
   2d/graphics/DrawList2DTests.cpp
   2d/graphics/DrawLists2DTests.cpp
