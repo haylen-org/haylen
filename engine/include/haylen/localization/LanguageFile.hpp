@@ -12,6 +12,9 @@ struct LanguageFile {
     std::string language;
     core::Json texts;
 
+    // Returns the language that the file at a path is named after, and throws `std::runtime_error` for a name that is no language tag.
+    [[nodiscard]] static std::string getLanguage(std::string_view path);
+
     // Reads the text of the file at a path relative to `content`, and throws `std::runtime_error` for a file that is no JSON or whose name is no language tag.
     [[nodiscard]] static LanguageFile read(std::string_view path, std::string_view text);
 };

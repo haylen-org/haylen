@@ -56,7 +56,7 @@ The section `localization` of `haylen.json` loads the folder of the languages be
 - The `fallback` gives every text that another language lacks. Without it, the first file in the folder, in the order of the names, is the fallback.
 - The `language` picks the language of the app from the start, such as `"pt-BR"`. Most apps leave it out, so they follow the device.
 
-The folder is content, so a protected release may not hold it on the device when the app starts, as on a web page, which downloads its content after the page opens. The engine never reads a language file that is not on the device. It holds the start of the app while the [content manager](../content/content.md#what-the-manager-does-on-its-own) brings the folder, behind the update screen, and loads the languages once their files are there, still before any Lua runs. Files that ship with the app load at once. A rule of `content.delivery` may deliver the folder later, such as `{"match": "locale/**", "mode": "onDemand"}`, and the folder still comes down before the app starts.
+The folder is content, so a protected release may not hold it on the device when the app starts, as on a web page, which downloads its content after the page opens. The engine never reads a language file that is not on the device. It holds the start of the app while the [content manager](../content/content.md#what-the-manager-does-on-its-own) brings the folder, behind the update screen, and loads each language once its file is there, still before any Lua runs. Files that ship with the app load at once, so the update screen already speaks the language of the app, as [Texts of the update screen](#texts-of-the-update-screen) describes. A rule of `content.delivery` may deliver the folder later, such as `{"match": "locale/**", "mode": "onDemand"}`, and the folder still comes down before the app starts.
 
 The engine checks the section when the app starts, so a misspelled tag, a fallback without its file or an empty folder shows on the error screen with a sentence that says what to fix. The [`haylen.json` reference](../reference/haylen-json.md#localization) lists the fields and their messages. A folder that the app loads later joins the same catalog through `localization.loadFolder`. A folder that downloads when the app asks for it, such as the dialogue of an expansion that a rule delivers on demand, loads through `localization.loadFolderAsync`, which brings its files first, since a synchronous load never waits for a download.
 
@@ -302,6 +302,28 @@ The interface writes a few texts by itself, such as the commands of the edit men
 A [`keyCapture`](../lua-api/ui.md#uikeycaptureproperties) names the key or the button that the person picked, such as `Left shift`. The key of each name is `haylen.ui.controls.` with the binding, whose colon becomes a dot, such as `haylen.ui.controls.key.leftShift`, `haylen.ui.controls.mouse.right` and `haylen.ui.controls.button.dpadUp`. The binding of an axis goes without its sign, such as `haylen.ui.controls.axis.leftX`, and the field writes the sign after the name. A face button of a gamepad goes by what the gamepad prints on it, such as `haylen.ui.controls.button.a` and `haylen.ui.controls.button.cross`, and by its place, such as `haylen.ui.controls.button.south`, while its labels are unknown. A control without a key keeps its English name, so an app translates only the controls that its players use.
 
 In C++, `haylen::ui::EngineTexts` of `haylen/ui/EngineTexts.hpp` lists these texts, and a component of a plugin that needs one, such as a close button, takes it with `getText(haylen::ui::EngineTexts::Id::Close)` of its `ui::Context`.
+
+### Texts of the update screen
+
+The [update screen](../content/content.md#the-update-screen), which shows while an app downloads the content it needs to start, takes its texts from the catalog in the same way. No Lua ran yet, so only the files of the `localization` section can translate it. Keep them in the package of the app, since a language that still downloads leaves the screen in English until it arrives.
+
+| Key | English text | Where it appears |
+| --- | --- | --- |
+| `haylen.content.browserFull` | `The browser keeps no more content for this site. Free some of its storage and try again.` | A browser refused more storage. |
+| `haylen.content.bytes` | `{count} bytes` | A size under a kilobyte. It may be a plural form. |
+| `haylen.content.checking` | `Checking the content on the device.` | The screen waits for the size of the download. |
+| `haylen.content.deviceFull` | `The device ran out of room while the content downloaded. Free some room and try again.` | The disk filled during the download. |
+| `haylen.content.downloadFailed` | `The content of the app could not be downloaded. Try again later.` | Every other failure, whose reason the log names. |
+| `haylen.content.downloading` | `Downloading the content of the app, {received} of {total}.` | The bar fills. Both placeholders are sizes, such as `12.4 MB`. |
+| `haylen.content.gigabytes` | `{size} GB` | A size in gigabytes, whose number has the decimal mark of the language. |
+| `haylen.content.kilobytes` | `{size} KB` | A size in kilobytes. |
+| `haylen.content.megabytes` | `{size} MB` | A size in megabytes. |
+| `haylen.content.missing` | `The content that the app needs is not on the device. Install the app again.` | The app lacks content and names no server that has it. |
+| `haylen.content.offline` | `The device is offline or the server cannot be reached. Connect to the internet and try again.` | The network failed. |
+| `haylen.content.quit` | `Quit` | The button that closes the app, where the platform allows it. |
+| `haylen.content.roomNeeded` | `The device needs {size} of free room for the content. Free some room and try again.` | The device lacks room before the download starts. |
+| `haylen.content.terabytes` | `{size} TB` | A size in terabytes. |
+| `haylen.content.tryAgain` | `Try again` | The button that starts the download again. |
 
 The debug windows, the inspector and the error screen speak to the developer and stay in English.
 

@@ -1,8 +1,8 @@
 #include "content/UpdateScreen.hpp"
 
 #include <algorithm>
-#include <array>
-#include <format>
+#include <cstddef>
+#include <string>
 
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -16,7 +16,7 @@
 
 namespace haylen::content {
 
-UpdateScreen::UpdateScreen(core::Engine& owner) : engine(owner), content(owner.getContent()) {}
+UpdateScreen::UpdateScreen(core::Engine& owner) : engine(owner), content(owner.getContent()), texts(owner) {}
 
 bool UpdateScreen::canQuit() const {
     return engine.getWindow().canQuit();
@@ -34,54 +34,6 @@ math::Color UpdateScreen::getTextColor() const {
     const math::Color background = engine.getConfig().splash.background;
     const float luminance = 0.299F * background.r + 0.587F * background.g + 0.114F * background.b;
     return luminance > 0.6F ? math::Color::fromHex(0x1B1F2AFFU) : math::Color::fromHex(0xF2F4F8FFU);
-}
-
-std::string UpdateScreen::formatBytes(std::uint64_t bytes) {
-    constexpr std::array<std::string_view, 4> kUnits = {"KB", "MB", "GB", "TB"};
-
-    if (bytes < 1000) {
-        return std::format("{} bytes", bytes);
-    }
-
-    auto value = static_cast<double>(bytes) / 1000.0;
-    std::size_t unit = 0;
-    while (value >= 1000.0 && unit + 1 < kUnits.size()) {
-        value /= 1000.0;
-        ++unit;
-    }
-
-    return std::format("{:.1f} {}", value, kUnits[unit]);
-}
-
-std::string UpdateScreen::getStatus(const ContentManager& content) {
-    if (content.getStatus() == ContentManager::Status::Failed) {
-        const std::optional<Error>& error = content.getError();
-        if (!error) {
-            return "The content could not be downloaded.";
-        }
-
-        switch (error->getCode()) {
-        case Error::Code::NetworkOffline:
-        case Error::Code::NetworkTimeout:
-        case Error::Code::UpdateInterrupted:
-            return "The device is offline or the server cannot be reached. Connect to the internet and try again.";
-        case Error::Code::InsufficientStorage:
-            return std::format("The device needs {} of free room for the content. Free some room and try again.", formatBytes(error->getDetails().requiredBytes.value()));
-        case Error::Code::DiskFull:
-            return "The device ran out of room while the content downloaded. Free some room and try again.";
-        case Error::Code::QuotaExceeded:
-            return "The browser keeps no more content for this site. Free some of its storage and try again.";
-        default:
-            return error->what();
-        }
-    }
-
-    const ContentManager::Progress& progress = content.getProgress();
-    if (progress.totalBytes == 0) {
-        return "Checking the content on the device.";
-    }
-
-    return std::format("Downloading the content of the app, {} of {}.", formatBytes(progress.receivedBytes), formatBytes(progress.totalBytes));
 }
 
 void UpdateScreen::render() {
@@ -111,7 +63,7 @@ void UpdateScreen::render() {
     y = bar.getBottom() + kGap * unit;
 
     const text::Style status{.size = kBodySize * unit, .color = hasFailed() ? kErrorColor : textColor, .align = text::Alignment::Center, .maxWidth = safe.width - kMargin * 2.0F * unit};
-    const std::string statusText = getStatus(content);
+    const std::string statusText = getStatus();
     canvas.drawText(font, statusText, {center.x, y}, status);
     y += font.measure(statusText, status).y + kGap * 1.5F * unit;
 
@@ -122,23 +74,33 @@ void UpdateScreen::render() {
         return;
     }
 
-    const float half = canQuit() ? (kGap * 0.5F + 80.0F) * unit : 0.0F;
-    retryButton = drawButton(canvas, font, {center.x - half, y}, "Try again", Action::Retry, unit);
-
-    if (canQuit()) {
-        quitButton = drawButton(canvas, font, {center.x + half, y}, "Quit", Action::Quit, unit);
+    // The buttons stand side by side around the center, each as wide as its label in the language of the app needs.
+    const std::string retryLabel = texts.get(UpdateTexts::Id::TryAgain);
+    const float retryWidth = getButtonWidth(font, retryLabel, unit);
+    const float height = kButtonHeight * unit;
+    if (!canQuit()) {
+        retryButton = {center.x - retryWidth * 0.5F, y, retryWidth, height};
+        drawButton(canvas, font, retryButton, retryLabel, Action::Retry, unit);
+        return;
     }
+
+    const std::string quitLabel = texts.get(UpdateTexts::Id::Quit);
+    const float quitWidth = getButtonWidth(font, quitLabel, unit);
+    retryButton = {center.x - (retryWidth + kGap * unit + quitWidth) * 0.5F, y, retryWidth, height};
+    quitButton = {retryButton.getRight() + kGap * unit, y, quitWidth, height};
+    drawButton(canvas, font, retryButton, retryLabel, Action::Retry, unit);
+    drawButton(canvas, font, quitButton, quitLabel, Action::Quit, unit);
 }
 
-math::Rect2D UpdateScreen::drawButton(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const {
+float UpdateScreen::getButtonWidth(text::Font& font, std::string_view label, float unit) {
+    return std::max(font.measure(label, {.size = kBodySize * unit}).x + kGap * 2.0F * unit, kButtonWidth * unit);
+}
+
+void UpdateScreen::drawButton(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& button, std::string_view label, Action action, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = math::Color::fromHex(0xF2F4F8FFU)};
     const math::Vec2 size = font.measure(label, style);
-    const float width = std::max(size.x + kGap * 2.0F * unit, 140.0F * unit);
-    const math::Rect2D button{center.x - width * 0.5F, center.y, width, kButtonHeight * unit};
-    const float radius = kButtonRadius * unit;
-    canvas.drawPanel({.bounds = button, .radius = radius, .color = kButtonColor, .borderWidth = action == focused ? std::max(2.0F, 2.0F * unit) : 0.0F, .borderColor = kBarColor});
-    canvas.drawText(font, label, {button.x + (width - size.x) * 0.5F, button.y + (button.height - size.y) * 0.5F}, style);
-    return button;
+    canvas.drawPanel({.bounds = button, .radius = kButtonRadius * unit, .color = kButtonColor, .borderWidth = action == focused ? std::max(2.0F, 2.0F * unit) : 0.0F, .borderColor = kBarColor});
+    canvas.drawText(font, label, {button.x + (button.width - size.x) * 0.5F, button.y + (button.height - size.y) * 0.5F}, style);
 }
 
 void UpdateScreen::run(Action action) {

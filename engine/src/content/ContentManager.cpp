@@ -116,6 +116,11 @@ std::string ContentManager::locate(const ShardReference& pack) const {
 void ContentManager::fail(const Error& failure) {
     status = Status::Failed;
     error = failure;
+
+    // The update screen tells the person what they can do, and the log what happened.
+    if (holdingStart) {
+        core::Log::warning("The content that the app needs to start did not come: {}", failure.what());
+    }
 }
 
 void ContentManager::start(Transport& network) {

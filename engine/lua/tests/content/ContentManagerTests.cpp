@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "content/HttpTransportPlugin.hpp"
-#include "content/UpdateScreen.hpp"
+#include "content/UpdateTexts.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
@@ -208,7 +208,7 @@ TEST_F(ContentManagerTest, ShowsTheWaitOnTheUpdateScreenOfAPlugin) {
     ASSERT_TRUE(frameUntil([&screen] { return screen->failed; }));
     EXPECT_TRUE(screen->showing);
     EXPECT_GT(screen->renders, 0);
-    EXPECT_EQ(screen->status, haylen::content::UpdateScreen::getStatus(engine->getContent()));
+    EXPECT_EQ(screen->status, haylen::content::UpdateTexts(*engine).getStatus(engine->getContent()));
 
     setPacksStatus(0);
     screen->getScreens().perform(haylen::content::UpdateScreensClient::Action::Retry);
@@ -244,8 +244,9 @@ TEST_F(ContentManagerTest, RefusesToDownloadTheRequiredContentWithoutRoomForIt) 
     EXPECT_EQ(error->getCode(), haylen::content::Error::Code::InsufficientStorage) << error->what();
     ASSERT_TRUE(error->getDetails().requiredBytes);
 
-    const std::string status = haylen::content::UpdateScreen::getStatus(engine->getContent());
-    const std::string expected = "The device needs " + haylen::content::UpdateScreen::formatBytes(*error->getDetails().requiredBytes) + " of free room";
+    const haylen::content::UpdateTexts texts(*engine);
+    const std::string status = texts.getStatus(engine->getContent());
+    const std::string expected = "The device needs " + texts.getSize(*error->getDetails().requiredBytes) + " of free room";
     EXPECT_NE(status.find(expected), std::string::npos) << status;
 }
 

@@ -53,7 +53,7 @@ void LocalizationPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&LocalizationPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
-// The languages of the configuration load before the scripts, once the content manager has their files on the device, which a release may download first, as a web page does. The system decides the language unless the app names one.
+// The languages of the configuration load before the scripts. Those on the device load at once, so what the engine shows before the app starts reads in the language of the app, and the others as the content manager brings their files, which a release may download first, as a web page does.
 void LocalizationPlugin::start(core::Engine& engine) {
     owner = &engine;
     languageChangedType = CatalogsClient::LanguageChanged::addType(core::TypesClient(typesObject));
@@ -61,9 +61,11 @@ void LocalizationPlugin::start(core::Engine& engine) {
     sources->start(engine.getKernel().getLifetimes(), [&engine] { engine.requestRedraw(); });
     pluralRules->start(engine.getKernel().getLifetimes());
     engine.getEvents().on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { loadNewFiles(changed.paths); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
-    const std::string& folder = engine.getConfig().localization.folder;
-    std::vector<std::string> configured = folder.empty() ? std::vector<std::string>() : getLanguageFiles(folder);
-    engine.getContent().bringBeforeStart(std::move(configured), [this] { loadConfiguredLanguages(); });
+    addConfiguredLanguages();
+    loadArrivedLanguages();
+    if (!awaited.empty()) {
+        engine.getContent().bringBeforeStart(awaited, [this] { loadArrivedLanguages(); });
+    }
 }
 
 // A language file reloads in place, and a file of a loaded folder joins the catalog again at once, so its new texts show in the next frame. A text the file no longer has stays until the app restarts.
@@ -88,12 +90,18 @@ void LocalizationPlugin::addCatalogType(core::Engine& engine) {
     // clang-format on
 }
 
-void LocalizationPlugin::loadConfiguredLanguages() {
+// Every language of the folder joins the catalog before its texts, so the choice of the language and the order of the languages never depend on which file arrives first. The system decides the language unless the app names one.
+void LocalizationPlugin::addConfiguredLanguages() {
     const core::AppConfig::Localization& configured = owner->getConfig().localization;
     if (!configured.folder.empty()) {
-        const std::vector<std::string> loaded = loadFolder(configured.folder);
-        if (loaded.empty()) {
+        awaited = getLanguageFiles(configured.folder);
+        if (awaited.empty()) {
             throw std::runtime_error("The folder \"" + configured.folder + "\" of \"localization.folder\" in \"haylen.json\" holds no language file. Add a file such as \"" + configured.folder + "/en.json\".");
+        }
+
+        const core::Json noTexts = core::Json::object();
+        for (const std::string& path : awaited) {
+            catalog.add(LanguageFile::getLanguage(path), core::JsonReader(noTexts, path));
         }
     }
 
@@ -116,15 +124,36 @@ void LocalizationPlugin::loadConfiguredLanguages() {
     sources->ask();
 }
 
+void LocalizationPlugin::loadArrivedLanguages() {
+    const std::string& folder = owner->getConfig().localization.folder;
+    const std::vector<std::string> waiting = awaited;
+    for (const std::string& path : waiting) {
+        if (!owner->getContent().isLocal(path)) {
+            continue;
+        }
+
+        const File loaded = owner->getAssets().load<File>("catalog", path);
+        addFiles(folder, std::span<const std::string>(&path, 1), std::span<const File>(&loaded, 1));
+        std::erase(awaited, path);
+        owner->requestRedraw();
+    }
+}
+
 // The files of the catalog go before the assets do, and a folder that still loads answers no one.
 void LocalizationPlugin::stop(core::Engine&) {
     sources->clear();
     folderLoads.clear();
     loadedFiles.clear();
+    awaited.clear();
 }
 
 // The list of the system is compared, not copied, on frames where nothing changed.
 void LocalizationPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (!awaited.empty()) {
+        const core::Engine::PhaseScope scope(engine, core::Engine::Phase::Lifecycle);
+        loadArrivedLanguages();
+    }
+
     const std::vector<std::string>& reported = engine.getSystem().getLanguages();
     if (reported != catalog.getSystemLanguages()) {
         catalog.setSystemLanguages(reported);

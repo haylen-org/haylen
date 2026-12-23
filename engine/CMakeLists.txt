@@ -415,6 +415,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/StoresService.cpp
   src/content/UpdateScreen.cpp
   src/content/UpdateScreensService.cpp
+  src/content/UpdateTexts.cpp
   src/content/Updater.cpp
   src/conversation/Conversation.cpp
   src/conversation/ConversationPlugin.cpp
@@ -696,6 +697,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/localization/Catalog.cpp
   src/localization/CatalogSourcesService.cpp
   src/localization/CatalogsService.cpp
+  src/localization/EngineText.cpp
   src/localization/FormatterRules.cpp
   src/localization/LanguageFile.cpp
   src/localization/LanguageTag.cpp

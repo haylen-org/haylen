@@ -102,7 +102,7 @@ void ContentPlugin::update(core::Engine& engine, const core::Plugin::StageContex
     }
 
     if (screens.isShowing()) {
-        const std::string status = UpdateScreen::getStatus(manager);
+        const std::string status = screen->getStatus();
         screens.update(describe(engine, status));
     } else {
         screen->update();

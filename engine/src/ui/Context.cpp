@@ -14,7 +14,6 @@
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/input/VirtualInput.hpp"
-#include "haylen/localization/Catalog.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -25,6 +24,7 @@
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
+#include "localization/EngineText.hpp"
 #include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
@@ -374,10 +374,8 @@ std::string_view Context::getText(const TextValue& value) {
 // A key of the UI itself that the app never wrote shows its English text, and any other missing key shows as it is.
 void Context::translate(const TextValue& value) const {
     std::string& text = value.translation.text;
-    if (catalogs.isPresent() && catalogs.has(value.key)) {
-        text.assign(catalogs.getText(value.key, value.arguments));
-    } else if (const std::optional<std::string_view> english = EngineTexts::findDefault(value.key)) {
-        text = localization::Catalog::format(*english, value.arguments);
+    if (const std::optional<std::string_view> english = EngineTexts::findDefault(value.key)) {
+        localization::EngineText::write(text, catalogs, value.key, *english, value.arguments);
     } else {
         text.assign(catalogs.isPresent() ? catalogs.getText(value.key, value.arguments) : std::string_view(value.key));
     }

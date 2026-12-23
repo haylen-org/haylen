@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
 #include <string>
+#include <vector>
 
+#include "content/UpdateTexts.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -63,6 +65,26 @@ TEST_F(ContentStartTest, ShowsWhyTheLanguagesCannotDownloadAndTriesAgain) {
     engine->getContent().retry();
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
     EXPECT_EQ(getGlobalText("greeting"), "Play");
+}
+
+// The Portuguese texts ship with the app and the English ones download, so the person reads why the download failed in the language of the system.
+TEST_F(ContentStartTest, TellsWhatHappensInTheLanguageOfTheAppWhileItsOtherLanguagesDownload) {
+    game["content/locale/pt-BR.json"] = test::TestFiles::bytes(R"({"menu": {"play": "Jogar"}, "haylen": {"content": {"downloadFailed": "Não foi possível baixar o conteúdo."}}})");
+    rebuild(R"("localization": {"folder": "locale", "fallback": "en"}, "content": {)" + getServer() + R"(, "delivery": [{"match": "locale/en.json", "mode": "onDemand"}]})");
+    setPacksStatus(503);
+    run(ship());
+    app->device().setLanguages(std::vector<std::string>{"pt-PT"});
+
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == haylen::content::ContentManager::Status::Failed; }));
+    EXPECT_FALSE(hasStarted());
+    const haylen::content::UpdateTexts texts(*engine);
+    EXPECT_EQ(texts.getStatus(engine->getContent()), "Não foi possível baixar o conteúdo.");
+    EXPECT_EQ(texts.get(haylen::content::UpdateTexts::Id::TryAgain), "Try again") << "A text that no language of the app holds reads in English.";
+
+    setPacksStatus(0);
+    engine->getContent().retry();
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); })) << (engine->getError() != nullptr ? engine->getError()->getMessage() : "");
+    EXPECT_EQ(getGlobalText("greeting"), "Jogar");
 }
 
 TEST_F(ContentStartTest, ExpandsTheGroupsOfItsRulesOnceTheGroupManifestDownloads) {
