@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <system_error>
+#include <utility>
 
 #include <fast_float/fast_float.h>
 
@@ -34,12 +36,33 @@ void NumberField::completeProperties(const PropertyReader& reader) {
         reader.fail("min", "must not be greater than \"max\"");
     }
 
-    // The text in the middle follows every change of the number, its range and its decimals.
+    // The text in the middle follows every change of the number, its range and its decimals, while the person who types a number keeps it as typed when the app sets that same number, such as the one that the last change reported.
     value = std::clamp(value, minimum, maximum);
     if (reader.has("value") || reader.has("min") || reader.has("max") || reader.has("decimals")) {
-        text.clear();
-        Typography::appendNumber(text, value, decimals);
+        std::string shown;
+        Typography::appendNumber(shown, value, decimals);
+        std::string typed;
+        if (const std::optional<double> number = parseText(); number && field.isEditing()) {
+            Typography::appendNumber(typed, *number, decimals);
+        }
+
+        if (typed != shown) {
+            text = std::move(shown);
+        }
     }
+}
+
+// The number that the text stands for, or nothing for a text that is no finite number. The keypads of many regions write decimals after a comma, which counts as the point.
+std::optional<double> NumberField::parseText() const {
+    std::string written = text;
+    if (const std::size_t comma = written.find(','); decimals > 0 && comma != std::string::npos && written.find('.') == std::string::npos) {
+        written[comma] = '.';
+    }
+
+    double parsed = 0.0;
+    const auto [end, error] = fast_float::from_chars(written.data(), written.data() + written.size(), parsed);
+    const bool number = error == std::errc{} && end == written.data() + written.size() && std::isfinite(parsed);
+    return number ? std::optional(parsed) : std::nullopt;
 }
 
 math::Vec2 NumberField::measureContent(LayoutContext& layout, const Constraints& constraints) {
@@ -138,11 +161,9 @@ void NumberField::render(Context& context, const math::Rect2D& bounds) {
         context.playSound(Theme::Sound::Step);
     } else if (typed.changed || committed) {
         // A typed number inside the range counts at once, and one outside it waits until the editing ends, which brings it into the range.
-        double parsed = 0.0;
-        const auto [end, error] = fast_float::from_chars(text.data(), text.data() + text.size(), parsed);
-        const bool number = error == std::errc{} && end == text.data() + text.size() && std::isfinite(parsed);
-        if (number && (committed || (parsed >= minimum && parsed <= maximum))) {
-            next = std::clamp(parsed, minimum, maximum);
+        const std::optional<double> parsed = parseText();
+        if (parsed && (committed || (*parsed >= minimum && *parsed <= maximum))) {
+            next = std::clamp(*parsed, minimum, maximum);
         }
     }
 

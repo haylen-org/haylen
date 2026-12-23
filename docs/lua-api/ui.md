@@ -1212,7 +1212,7 @@ end})
 
 A number field holds a number between a minimum and a maximum. Its minus and plus buttons change it, and the player can also type it in the middle. The number shows centered between the buttons, however wide the field is. The buttons are as wide as a control of the theme is high, however tall the field is, and give up width on a narrow field, so the number always keeps two fifths of it. A number too long for the room scrolls from its start as the player types. The signs of the buttons are strokes of one weight. A number that rounds to zero shows without a sign, as the values of sliders do. A change reports `change`, with the number as `value`.
 
-A typed number inside the range reports at once. A number outside the range waits until the player submits or leaves the field, which brings it into the range. Text that is not a finite number, such as `nan`, changes nothing, and the field shows the number again once the editing ends.
+A typed number inside the range reports at once. A number outside the range waits until the player submits or leaves the field, which brings it into the range. Text that is not a finite number, such as `nan`, changes nothing, and the field shows the number again once the editing ends. A field with `decimals` also reads them after a comma, such as `1,5`, which the keypads of many regions write.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

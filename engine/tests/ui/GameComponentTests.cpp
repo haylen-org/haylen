@@ -990,6 +990,28 @@ TEST_F(GameComponentTest, CentersTheValueOfANumberField) {
     EXPECT_NEAR(value->origin.x + width * 0.5F, field.getCenter().x, 1.0F);
 }
 
+// The keypads of many regions write decimals after a comma, and an app that sets the number it hears changes nothing under the caret of the person who types it.
+TEST_F(GameComponentTest, TypesDecimalsAfterACommaWhileTheAppSetsTheNumberItHears) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "numberField", "id": "count", "width": 600, "value": 7, "decimals": 2}]})");
+    frames(2);
+    click(getBounds(*gui, "count").getCenter());
+    key(input::Key::End);
+    for (int count = 0; count < 4; ++count) {
+        key(input::Key::Backspace);
+    }
+
+    for (const std::u32string_view letter : {U"1", U",", U"5"}) {
+        type(letter);
+        frames();
+        if (const std::vector<std::string> names = getEventNames(); !names.empty()) {
+            gui->set("count", {{"value", findLastEvent("change").value.at("value")}});
+        }
+    }
+
+    frames();
+    EXPECT_EQ(gui->getProperties("count")->at("value").get<double>(), 1.5);
+}
+
 // The buttons of a value take their width from the theme and never from a stretched height, and give up width on a narrow control, so the value always keeps room to show.
 TEST_F(GameComponentTest, KeepsRoomForAValueBetweenItsButtonsAtAnySize) {
     // clang-format off

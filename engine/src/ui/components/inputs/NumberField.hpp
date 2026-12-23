@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -67,6 +68,7 @@ class NumberField final : public Component {
     static constexpr float kSignWeight = 1.5F;
 
     static void paintSign(Painter& painter, Context& context, const math::Rect2D& button, bool plus);
+    [[nodiscard]] std::optional<double> parseText() const;
     void recordSelection(Context& context);
     void recordCaret(Context& context);
 
