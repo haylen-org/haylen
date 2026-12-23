@@ -2699,6 +2699,16 @@ if hit then
 end
 ```
 
+### world:raycastAll(ray, options)
+
+Casts the ray as [`world:raycast`](#worldraycastray-options) does, with the same options and errors, and returns the list of the nearest hit of every instance that the ray meets, and of every copy of a batch, from the start of the ray. The list is empty where the ray meets nothing.
+
+```lua
+for _, hit in ipairs(world:raycastAll(camera:ray(input.mousePosition()))) do
+    print(hit.instance, hit.distance)
+end
+```
+
 ### world:contains(instance)
 
 Returns whether the mesh instance, the [`Sprite3D`](#sprite3d) or the [`Text3D`](#text3d) is in this world.

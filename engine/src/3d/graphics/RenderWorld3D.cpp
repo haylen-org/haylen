@@ -495,7 +495,28 @@ std::uint32_t RenderWorld3D::getLodLevel(MeshInstance3D instance) const {
 }
 
 std::optional<RenderWorld3D::Hit> RenderWorld3D::raycast(const math::Ray3D& ray, const RaycastOptions& options) const {
-    std::optional<Hit> nearest{};
+    std::optional<Hit> nearest;
+    // clang-format off
+    visitHits(ray, options, [&nearest](const Hit& hit) {
+        nearest = hit;
+        return hit.distance;
+    });
+    // clang-format on
+    return nearest;
+}
+
+void RenderWorld3D::raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits, const RaycastOptions& options) const {
+    hits.clear();
+    // clang-format off
+    visitHits(ray, options, [&hits, &ray](const Hit& hit) {
+        hits.push_back(hit);
+        return ray.length;
+    });
+    // clang-format on
+    std::ranges::stable_sort(hits, {}, &Hit::distance);
+}
+
+void RenderWorld3D::visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const {
     float reach = ray.length;
     for (std::uint32_t place = 0; place < meshes.size(); ++place) {
         const Mesh3D& mesh = meshes[place];
@@ -524,11 +545,9 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::raycast(const math::Ray3D& ray,
 
             hit->instance = instance;
             hit->copy = static_cast<std::uint32_t>(copy);
-            reach = hit->distance;
-            nearest = hit;
+            reach = visit(*hit);
         }
     }
-    return nearest;
 }
 
 bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere3D& sphere, float reach) noexcept {

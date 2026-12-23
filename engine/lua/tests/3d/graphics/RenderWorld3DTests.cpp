@@ -280,6 +280,8 @@ TEST_F(RenderWorld3DTest, CastsRaysAgainstPickableMeshes) {
 
     EXPECT_EQ(lua("local hit = world:raycast(ray) return tostring(hit.instance == near) .. ' ' .. f(hit.distance, hit.point.z) .. ' ' .. hit.triangle .. ' ' .. hit.copy .. ' ' .. tostring(hit.front)"), "true 3.00 -2.00 1 1 true");
     EXPECT_EQ(lua("return tostring(world:raycast(ray, {layers = 1}).instance == far)"), "true");
+    EXPECT_EQ(lua("local hits = world:raycastAll(ray) return #hits .. ' ' .. tostring(hits[1].instance == near) .. ' ' .. tostring(hits[2].instance == far) .. ' ' .. f(hits[2].distance)"), "2 true true 5.00");
+    EXPECT_EQ(lua("return #world:raycastAll(ray, {layers = 1}) .. ' ' .. #world:raycastAll(m.ray3d(m.vec3(9, 0, 1), m.vec3(0, 0, -1)))"), "1 0");
     EXPECT_EQ(lua("near.visible = false return tostring(world:raycast(ray).instance == far) .. ' ' .. tostring(world:raycast(ray, {hidden = true}).instance == near)"), "true true");
     EXPECT_EQ(lua("local hit = pickable:raycast(m.ray3d(m.vec3(0, 0, 2), m.vec3(0, 0, -1))) return f(hit.distance) .. ' ' .. tostring(pickable.pickable)"), "2.00 true");
     EXPECT_NE(lua("mesh:raycast(ray)").find("The mesh is not pickable."), std::string::npos);

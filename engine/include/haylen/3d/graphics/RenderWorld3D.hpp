@@ -21,6 +21,7 @@
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
@@ -385,6 +386,9 @@ class RenderWorld3D final {
     // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. The instances of meshes that are not pickable stay out, and the ray meets a skinned or morphed mesh as it was made, whatever its palette and weights.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const RaycastOptions& options) const;
 
+    // Casts the ray as `raycast` does and fills `hits` with the nearest hit of every instance that it meets, and of every copy of a batch, from the start of the ray.
+    void raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits, const RaycastOptions& options) const;
+
     // Draws the mesh of the instance once for each matrix, placed by the matrix in the space of the instance, so the transform of the instance moves the whole batch, and tinted by the tint of each copy times the tint of the instance, or by the tint of the instance alone without tints. The copies take the palette and the morph weights of the instance, so every copy of a skinned or morphed mesh shows the same pose, as a crowd that moves in step does. The float forms take 16 floats for each matrix by columns and 4 floats for each tint, as float buffers shared with Lua hold them. Throws `std::invalid_argument` for a handle that names no instance, more than `kMaxBatchSize` copies, a count of tints that is neither 0 nor the count of matrices, numbers that are not finite, or an instance that draws a cloud of splats.
     void setBatch(MeshInstance3D instance, std::span<const math::Mat4> copies, std::span<const math::Color> copyTints = {});
     void setBatch(MeshInstance3D instance, std::span<const float> copies, std::span<const float> copyTints = {});
@@ -571,6 +575,8 @@ class RenderWorld3D final {
     [[nodiscard]] static bool isSquare(math::Vec3 first, math::Vec3 second, float lengths) noexcept;
     static void checkPlacement(std::span<const float> values);
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
+    // Hands the nearest hit of every instance and copy that the options reach to `visit`, which returns how far the rest of the cast reaches.
+    void visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const;
     [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere3D& sphere, float reach) noexcept;
     [[nodiscard]] static std::optional<Hit> hitMesh(const Mesh3D& mesh, const math::Mat4& transform, const math::Ray3D& ray, float reach);
     [[nodiscard]] static math::Sphere3D placeBounds(const math::Sphere3D& local, const math::Mat4& transform) noexcept;

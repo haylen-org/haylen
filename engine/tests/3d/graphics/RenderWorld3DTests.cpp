@@ -511,7 +511,17 @@ TEST_F(RenderWorld3DTest, RaycastFindsTheNearestInstanceThatItsOptionsReach) {
     ASSERT_TRUE(firstLayer.has_value());
     EXPECT_EQ(firstLayer->instance, far);
 
+    std::vector<RenderWorld3D::Hit> hits;
+    world.raycastAll(ray, hits, {});
+    ASSERT_EQ(hits.size(), 2U);
+    EXPECT_EQ(hits[0].instance, near);
+    EXPECT_EQ(hits[1].instance, far);
+    EXPECT_NEAR(hits[1].distance, 5.0F, 1e-5F);
+
     world.setVisible(near, false);
+    world.raycastAll(ray, hits, {});
+    ASSERT_EQ(hits.size(), 1U);
+    EXPECT_EQ(hits[0].instance, far);
     const std::optional<RenderWorld3D::Hit> visible = world.raycast(ray, {});
     ASSERT_TRUE(visible.has_value());
     EXPECT_EQ(visible->instance, far);
