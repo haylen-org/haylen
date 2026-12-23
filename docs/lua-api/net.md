@@ -2520,6 +2520,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | Message | Cause |
 | --- | --- |
 | `The WebSocket address "<url>" must start with "ws://" or "wss://".` | The address of `net.connectWebSocket` has another scheme. |
+| `The WebSocket address holds a space, a line break or another control character. Write it percent-encoded, such as "%20" for a space.` | The address of `net.connectWebSocket` holds text that was not encoded. |
 | `The WebSocket subprotocol "<name>" is not a token, which is one or more visible ASCII characters other than ( ) < > @ , ; : \ " / [ ] ? = { }.` | A name of the option `protocols` is empty or holds a space, a line break, a separator or a character outside ASCII. |
 | `The WebSocket subprotocol "<name>" is listed twice.` | The option `protocols` names a subprotocol twice. |
 | `A WebSocket needs a maximum message size between 1 and 2147483647 bytes.` | The option `maxMessageSize` is `0` or above `2147483647`. |

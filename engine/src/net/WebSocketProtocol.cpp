@@ -23,6 +23,10 @@ WebSocketProtocol::Address WebSocketProtocol::parseAddress(std::string_view url)
         throw std::invalid_argument("The WebSocket address \"" + std::string(url) + "\" must start with \"ws://\" or \"wss://\".");
     }
 
+    if (std::ranges::any_of(rest, [](unsigned char character) { return character <= ' ' || character == 0x7F; })) {
+        throw std::invalid_argument("The WebSocket address holds a space, a line break or another control character. Write it percent-encoded, such as \"%20\" for a space.");
+    }
+
     if (rest.find('#') != std::string_view::npos) {
         throw std::invalid_argument("The WebSocket address \"" + std::string(url) + "\" has a fragment, which a WebSocket cannot carry.");
     }

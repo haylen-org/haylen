@@ -72,6 +72,7 @@ TEST_F(WebSocketProtocolTest, ReadsTheHostPortAndTargetOfAnAddress) {
 TEST_F(WebSocketProtocolTest, RefusesAddressesThatAWebSocketCannotOpen) {
     expectInvalidAddress("http://example.com", "The WebSocket address \"http://example.com\" must start with \"ws://\" or \"wss://\".");
     expectInvalidAddress("ws://example.com/#top", "The WebSocket address \"ws://example.com/#top\" has a fragment, which a WebSocket cannot carry.");
+    expectInvalidAddress("ws://example.com/chat?name=a\r\nHost: b", "The WebSocket address holds a space, a line break or another control character. Write it percent-encoded, such as \"%20\" for a space.");
     expectInvalidAddress("ws://user@example.com", "The WebSocket address \"ws://user@example.com\" names a user, which a WebSocket cannot carry.");
     expectInvalidAddress("ws://[::1/", "The WebSocket address \"ws://[::1/\" opens a bracket around its host and never closes it.");
     expectInvalidAddress("ws://:80/", "The WebSocket address \"ws://:80/\" names no host.");
