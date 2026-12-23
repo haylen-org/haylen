@@ -6,6 +6,8 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/procedural/manifold/ManifoldBoolean3D.hpp"
+#include "haylen/3d/graphics/MeshBooleans3D.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/3d/procedural/Erosion3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
@@ -16,7 +18,9 @@
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
 #include "haylen/3d/procedural/WaveFunctionCollapse3D.hpp"
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Noise2D.hpp"
+#include "haylen/math/PoissonDisk3D.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::procedural3d {
@@ -72,6 +76,49 @@ class GeneratorHashes3DTest : public ::testing::Test {
         core::Fnv1a<std::uint64_t> hash;
         for (const spatial3d::Cell& chunk : volume.takeChanges()) {
             hash.mix(hashGeometry(VoxelMesher3D::build(volume.copySection(chunk), {.kinds = kinds})));
+        }
+        return hash.getValue();
+    }
+
+    // Carves a rough solid of the engine with twelve others, joins it with one and keeps what a last one shares with it.
+    static std::uint64_t hashBooleans() {
+        // clang-format off
+        const auto solidOf = [](float radius, std::uint64_t seed) {
+            DistanceField3D field({.width = 17, .height = 17, .depth = 17, .spacing = radius * 0.18F, .origin = {radius * -1.44F, radius * -1.44F, radius * -1.44F}, .band = radius});
+            field.apply({.shape = {.kind = DistanceField3D::ShapeKind::Sphere, .radius = radius, .relief = DistanceField3D::Relief{.seed = seed, .frequency = 1.0F / radius, .amplitude = radius * 0.2F}}});
+            return graphics3d::MeshData3D::fromGeometry(SurfaceExtraction3D::extract(field, {.method = SurfaceExtraction3D::Method::MarchingCubes}));
+        };
+        const auto placeOf = [](math::Vec3 position, float angle) {
+            return math::Mat4::compose(position, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, angle), {1.0F, 1.0F, 1.0F});
+        };
+        // clang-format on
+
+        manifold::ManifoldBoolean3D boolean;
+        graphics3d::MeshData3D rock = solidOf(2.0F, 3);
+        const graphics3d::MeshData3D tool = solidOf(0.7F, 4);
+        for (int dig = 0; dig < 12; ++dig) {
+            const auto step = static_cast<float>(dig);
+            rock = graphics3d::MeshBooleans3D::combine(rock, tool, {.operation = Boolean3DClient::Operation::Subtract, .transform = placeOf({2.0F - 0.33F * step, 0.2F * static_cast<float>(dig % 5), 1.3F - 0.21F * step}, step), .material = 1}, boolean.getClient());
+        }
+        rock = graphics3d::MeshBooleans3D::combine(rock, tool, {.transform = placeOf({0.0F, 2.0F, 0.0F}, 0.5F)}, boolean.getClient());
+        rock = graphics3d::MeshBooleans3D::combine(rock, solidOf(2.2F, 5), {.operation = Boolean3DClient::Operation::Intersect, .transform = placeOf({0.4F, 0.3F, 0.0F}, 1.0F)}, boolean.getClient());
+
+        core::Fnv1a<std::uint64_t> hash;
+        for (std::size_t vertex = 0; vertex < rock.positions.size(); ++vertex) {
+            mix(hash, rock.positions[vertex]);
+            mix(hash, rock.normals[vertex]);
+        }
+        for (const std::uint32_t index : rock.indices) {
+            hash.mix(std::uint64_t{index});
+        }
+        return hash.getValue();
+    }
+
+    static std::uint64_t hashPoissonPoints() {
+        math::Random random(18);
+        core::Fnv1a<std::uint64_t> hash;
+        for (const math::Vec3 point : math::PoissonDisk3D::sample({.volume = {.min = {-4.0F, 0.0F, -4.0F}, .max = {4.0F, 3.0F, 4.0F}}, .minimumDistance = 0.7F}, random)) {
+            mix(hash, point);
         }
         return hash.getValue();
     }
@@ -148,6 +195,8 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"voxels", 13189266123697929146U, [] { return hashVoxels(); }},
         {"erosion", 11247796265540141460U, [] { return hashErosion(); }},
         {"waveFunctionCollapse", 10648397272044988424U, [] { return hashTiles(); }},
+        {"booleans", 8652213577118404526U, [] { return hashBooleans(); }},
+        {"poissonPoints", 14449569768481244521U, [] { return hashPoissonPoints(); }},
         {"scatter", 17758116603083315317U, [] { return hashScatter(); }},
         {"randomPlaces", 10640086064328489547U, [] { return hashRandomPlaces(); }},
     };

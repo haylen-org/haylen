@@ -75,6 +75,14 @@ class BuiltInPlugins:
             (Module("haylen.procedural3d", "haylen::lua::modules::Procedural3DModule", "haylen/lua/modules/Procedural3DModule.hpp"),),
         ),
         Plugin(
+            "haylen.procedural3d.manifold",
+            "haylen::procedural3d::manifold::Manifold3DPlugin",
+            "haylen/3d/procedural/manifold/Manifold3DPlugin.hpp",
+            ("haylen.procedural3d",),
+            (),
+            off_by_default=True,
+        ),
+        Plugin(
             "haylen.physics3d",
             "haylen::physics3d::Physics3DPlugin",
             "haylen/3d/physics/Physics3DPlugin.hpp",

@@ -1781,6 +1781,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshPicking3D.cpp
     src/3d/graphics/MeshPool3D.cpp
     src/3d/graphics/MeshStream3D.cpp
+    src/3d/graphics/MeshBooleans3D.cpp
     src/3d/graphics/MeshTools3D.cpp
     src/3d/graphics/Mirror3D.cpp
     src/3d/graphics/Model3D.cpp
@@ -1909,6 +1910,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/XrRuntimeModels3D.cpp
 )
 haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPlugin HEADER haylen/3d/procedural/Procedural3DPlugin.hpp NEEDS haylen.graphics3d SOURCES
+    src/3d/procedural/Booleans3DService.cpp
     src/3d/procedural/DistanceField3D.cpp
     src/3d/procedural/Erosion3D.cpp
     src/3d/procedural/Geometry3D.cpp
@@ -1919,6 +1921,9 @@ haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPl
     src/3d/procedural/VoxelMesher3D.cpp
     src/3d/procedural/VoxelVolume3D.cpp
     src/3d/procedural/WaveFunctionCollapse3D.cpp)
+haylen_add_plugin(haylen.procedural3d.manifold CLASS haylen::procedural3d::manifold::Manifold3DPlugin HEADER haylen/3d/procedural/manifold/Manifold3DPlugin.hpp NEEDS haylen.procedural3d LIBRARIES haylen-manifold SOURCES
+    src/3d/procedural/manifold/Manifold3DPlugin.cpp
+    src/3d/procedural/manifold/ManifoldBoolean3D.cpp)
 haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEADER haylen/3d/physics/Physics3DPlugin.hpp NEEDS haylen.gltf haylen.animation3d SOURCES
     src/3d/physics/Articulation3D.cpp
     src/3d/physics/ArticulationContacts3D.cpp

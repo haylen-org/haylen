@@ -2213,6 +2213,7 @@ An engine part reaches 3D and XR through the same registries that the parts of t
 | A physics engine, or hooks and queries of the worlds of 3D physics | `haylen.physics3d.Backends3D` and `Worlds3D` | [3D physics](../3d/physics.md#backends-of-the-plugin-contract) |
 | A path finder and its meshes | `haylen.navigation3d.Backends3D` | [3D navigation](../3d/navigation.md) |
 | Spatial structures | `haylen.spatial3d.Indexes3D` | [3D spatial structures](../3d/spatial.md#indexes-from-plugins) |
+| Booleans that join, cut and intersect meshes | `haylen.procedural3d.Booleans3D` | [Procedural generation 3D](../3d/procedural.md#booleans-from-plugins) |
 | A headset, the augmented reality of a phone or a feature of every session | `haylen.xr.Runtimes` and `Extensions` | [XR in plugins](../xr/plugins.md) |
 
 The native part of the same plugin brings what the system needs, such as the frameworks, the permission of the camera or the entries of the manifest, through its [contributions](../reference/plugin-json.md).

@@ -1,6 +1,6 @@
 # 🎲 Procedural generation 3D
 
-This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, buildings of tiles that fit together, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, buildings of tiles that fit together, meshes that cut and join each other, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
 
 ## What the generators give
 
@@ -322,6 +322,57 @@ A set of pieces can run into a corner where nothing fits. The generator then sta
 
 Names suit a set that an artist makes with rules in mind. The option `sample` suits a set that already has an example: paint a small [`TileGrid3D`](../lua-api/procedural3d.md#tilegrid3d), and the generator learns which pieces touch and how often each one appears. With `turned`, it also learns the sample as it looks from the other three sides.
 
+## Cutting and joining meshes
+
+A level needs a window in a wall, a tunnel through a cliff or a column that grows out of the floor without a seam. A boolean makes them from meshes that already exist. The function `procedural3d.combine` joins two closed meshes with `'union'`, cuts one out of the other with `'subtract'` or keeps what both share with `'intersect'`.
+
+Few apps cut meshes while they run, so the code lives in the optional plugin `haylen.procedural3d.manifold`, which is off by default. An app that needs it adds it in `haylen.json`:
+
+```json
+{
+    "engine": {
+        "add": ["haylen.procedural3d.manifold"]
+    }
+}
+```
+
+The call then works with the primitives, the surfaces of the generators and the closed meshes of a model:
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local House = {}
+
+-- Cuts the openings into a wall one after the other, and gives their inner faces the second material.
+function House.wall(size, openings, done)
+    async.spawn(function()
+        local wall = graphics3d.primitives.box({size = size})
+        for _, opening in ipairs(openings) do
+            local hole = graphics3d.primitives.box({size = {opening.width, opening.height, size[3] * 2}})
+            wall = procedural3d.combineAsync(wall, hole, {operation = 'subtract', transform = m.compose({opening.x, opening.y, 0}), material = 2}):await()
+        end
+
+        done(graphics3d.newMesh(wall))
+    end)
+end
+```
+
+Each face of the result keeps the attributes of the triangle that it comes from, so the wall keeps its texture and its hard edges around the hole. The faces that the cut makes come from the second mesh. The option `material` gives them a slot of their own, such as raw brick inside a painted wall.
+
+A boolean needs to know what is inside, so both meshes must be closed. An open mesh raises an error that says how many edges are open and where one of them is. The engine never closes a hole by itself, because it cannot know what the artist meant. A plane becomes a box with a small thickness, and a model with separate vertices at its seams counts as closed as long as the positions meet.
+
+A boolean and a [distance field](#solids-that-players-dig) both cut holes, and each suits another job:
+
+| Content | What suits it |
+| --- | --- |
+| Walls, doors, machines and other shapes with sharp edges, cut a few times | A boolean. It keeps the edges and the texture coordinates, and flat faces stay a few triangles. |
+| Ground that players dig all the time | A distance field. Each edit costs the same however many came before, while every boolean adds triangles that the next one has to cut. |
+
+A shape that never changes while the app runs needs no plugin in the app at all.
+
 ## Costs
 
 | Work | What it costs |
@@ -342,6 +393,7 @@ The generators have their own costs:
 | Rain | The drops times their steps, whatever the size of the grid, in one job. |
 | Slides | The heights of the grid times the passes. |
 | A scatter | The draws, which are the things for `'random'` and the area over the square of the `spacing` times the `attempts` for `'poisson'`. Each thing takes 64 bytes. |
+| A boolean | The triangles of both meshes. Two meshes of 1000 triangles took 5 milliseconds on an Apple silicon Mac, and two of 16000 took 49. |
 | Wave Function Collapse | The cells times the tiles with their turns, and again for each start over. It also needs 25 bytes for each cell and tile. |
 
 ## From C++
@@ -360,5 +412,22 @@ DistanceField3D rock({.width = 41, .height = 41, .depth = 41, .origin = {-5.0F, 
 rock.apply({.shape = {.radius = 4.0F}});
 const auto mesh = haylen::graphics3d::MeshData3D::fromGeometry(SurfaceExtraction3D::extract(rock, {}));
 ```
+
+The class `graphics3d::MeshBooleans3D` combines meshes through a boolean of the registry `haylen.procedural3d.Booleans3D`. The function `combine` takes the one that the engine picks:
+
+```cpp
+#include "haylen/3d/graphics/MeshBooleans3D.hpp"
+#include "haylen/3d/procedural/Booleans3DClient.hpp"
+#include "haylen/core/Engine.hpp"
+
+using haylen::graphics3d::MeshBooleans3D;
+
+const auto boolean = engine.getClient<haylen::procedural3d::Booleans3DClient>().getLatest();
+const auto open = MeshBooleans3D::combine(wall, door, {.operation = MeshBooleans3D::Operation::Subtract, .material = 1}, boolean);
+```
+
+### Booleans from plugins
+
+A plugin that brings a boolean of its own implements the interface `Boolean3D` of the plugin contract and adds it to the registry `haylen.procedural3d.Booleans3D` under an owner. The one added last answers, and the one before it answers again once it leaves. The app then needs no `haylen.procedural3d.manifold`. The boolean takes the points and the corners of two closed solids and writes the points and the faces of the result, each face with the number of the triangle that it comes from. The engine checks both meshes before the call and carries over the attributes and the materials after it, so a plugin only cuts triangles. It runs on worker threads, as the [reference of the contract](../reference/contract.md) says.
 
 The generators are the optional plugin `haylen.procedural3d`, which the `engine.remove` of `haylen.json` leaves out of an app that makes no content of its own, as the [plugins guide](../core/plugins.md) describes.

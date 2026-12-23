@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 281 of the contract.
+The engine follows version 282 of the contract.
 
 ## The context ai
 
@@ -11640,6 +11640,72 @@ How the cells of one terrain turn into the variants of an autotile.
 | `value` | `i32` | The value of the cells of the terrain that take a variant. |
 | `corners` | `bool` | Whether the variants also look at the corners, as the 47 tiles of a blob set do, instead of the 16 of the four sides. |
 | `edgesMatch` | `bool` | Whether the cells beyond the grid count as the terrain. |
+
+## The context procedural3d
+
+The generators of 3D content of the engine, which the built-in plugin `haylen.procedural3d` provides: the booleans that join, cut and intersect closed meshes, which plugins add.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.procedural3d`.
+
+### `haylen.procedural3d.Boolean3D`
+
+An interface. Joins, cuts and intersects closed meshes. The engine checks both solids before it calls the boolean and gives the result its materials, normals and texture coordinates afterwards, from the triangle that each face of it comes from. The C++ layer calls it through `procedural3d::Boolean3DClient` and implements it through `procedural3d::Boolean3DProvider`.
+
+In Lua: Booleans run on the workers of the task pool, where Lua never runs, and scripts combine meshes with `procedural3d.combine` and `procedural3d.combineAsync`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `combine(first: struct<Solid>, second: struct<Solid>, operation: enum<Operation>, points: sink<Point>, faces: sink<Face>)` | Nothing | `any` | `invalid`, `unsupported` | Combines two solids and writes the points and the faces of the result, which are none for an empty one. The same solids give the same result on every platform. It runs on a worker, several at once, and fails with `invalid` for solids that it cannot combine. |
+
+#### The enum `Boolean3D.Operation` of procedural3d
+
+What a boolean keeps of two solids.
+
+| Value | Description |
+| --- | --- |
+| `union` | The space that either of them fills. |
+| `subtract` | The space of the first one that the second one leaves free. |
+| `intersect` | The space that both of them fill. |
+
+#### The struct `Boolean3D.Solid` of procedural3d
+
+A closed mesh that the engine checked: every edge joins as many triangles in one direction as in the other, no triangle names a point twice, no two points share a position and the triangles face out of a space with a volume.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `points` | `list<vec3>` | The points, in meters. |
+| `corners` | `list<u32>` | The points of the triangles, three for each triangle, whose corners run counter-clockwise seen from outside. |
+
+#### The struct `Boolean3D.Point` of procedural3d
+
+A point of the result.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | Where the point lies, in meters. |
+
+#### The struct `Boolean3D.Face` of procedural3d
+
+A triangle of the result, whose corners run counter-clockwise seen from outside.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `a` | `u32` | The first corner, as the place of its point among the points of the result. |
+| `b` | `u32` | The second corner. |
+| `c` | `u32` | The third corner. |
+| `source` | `u32` | The triangle that the face is a part of, counted over the triangles of the first solid and then over those of the second one. |
+
+### `haylen.procedural3d.Booleans3D`
+
+A registry service. The booleans of meshes that plugins add, such as the optional built-in plugin `haylen.procedural3d.manifold`. The one added last combines the meshes of the app. The C++ layer calls it through `procedural3d::Booleans3DClient` and implements it through `procedural3d::Booleans3DProvider`.
+
+In Lua: Booleans run on the workers of the task pool, where Lua never runs, and scripts combine meshes with `procedural3d.combine` and `procedural3d.combineAsync`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(boolean: object<Boolean3D>, owner: owner)` | `handle<Boolean>` | `frame` | `invalid`, `stale` | Adds a boolean under the owner, which combines the meshes of the app until another one is added or it leaves. |
+| `remove(boolean: handle<Boolean>)` | Nothing | `frame` | `stale` | Removes a boolean. |
+| `getLatest()` | `object<Boolean3D>` | `frame` | `notFound` | Returns the boolean that combines the meshes of the app, which is the one added last, such as one that a boolean of a plugin wraps. |
 
 ## The context scenes
 

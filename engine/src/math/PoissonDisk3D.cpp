@@ -5,6 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::math {
@@ -83,7 +84,7 @@ std::vector<Vec3> PoissonDisk3D::sample(const Options& options, Random& random) 
         const Vec3 origin = samples[active[slot]];
         bool placed = false;
         for (int attempt = 0; attempt < options.attempts; ++attempt) {
-            const float radius = options.minimumDistance * std::cbrt(random.range(1.0F, 8.0F));
+            const float radius = options.minimumDistance * Math::pow(random.range(1.0F, 8.0F), 1.0F / 3.0F);
             const Vec3 candidate = origin + random.onSphere(radius);
             if (accepted(candidate) && isFarEnough(candidate)) {
                 addSample(candidate);

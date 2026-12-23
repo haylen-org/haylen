@@ -423,6 +423,16 @@ The optional built-in plugin `haylen.gltf.draco` brings the encoder of Draco, wh
 | x86-64 | 250 KB |
 | arm64 | 248 KB |
 
+### The size of the booleans of meshes
+
+The optional built-in plugin `haylen.procedural3d.manifold` brings Manifold, which joins, cuts and intersects meshes for `procedural3d.combine`. An app carries it only when its `engine.add` names the plugin. These are the bytes of code and data that the library adds to a program, compiled with `-O2` and linked without the code that nothing reaches, on macOS and in a module of the web.
+
+| Architecture | Manifold |
+| --- | --- |
+| x86-64 | 439 KB |
+| arm64 | 284 KB |
+| wasm32 | 308 KB, 105 KB with gzip |
+
 ## Build trees
 
 The tooling keeps every build tree of the engine under `build/engine/`, apart from the trees of apps:
@@ -769,6 +779,7 @@ A patched package, such as SDL, keys its place in the cache with `haylen_patched
 | MikkTSpace | commit `3e895b4` | zlib license. The tangents of the 3D meshes of `graphics3d::MeshData3D`, in the convention that normal maps are baked in, compiled from its one source as `haylen-mikktspace`. It publishes no releases, so it is pinned to a commit of its default branch. |
 | meshoptimizer | v1.3 | MIT license. The simplification of the levels of detail, the order of triangles and vertices for the GPU and the meshlets of `graphics3d::MeshTools3D`, the decoders of the compressed streams of glTF files of `gltf::Reader`, and the encoders of those streams and the quantization of the vertices that the model tool `haylen-model` writes, compiled from its sources as `haylen-meshoptimizer`. |
 | Draco | 1.5.9 | Apache 2.0. The sources of its decoder of meshes, which its own build lists among the sources of the decoder, compiled as `haylen-draco-decoder` with the features of its default build, so `gltf::Reader` decodes the meshes of `KHR_draco_mesh_compression`. Its build writes the header of its features when it configures, so the engine writes that header with the features of the default build. The sources of its encoder of meshes compile as `haylen-draco-encoder`, which only the optional built-in plugin `haylen.gltf.draco` links, so an app carries them only when its `engine.add` names the plugin. |
+| Manifold | 4.0.0 | Apache 2.0. The booleans of closed meshes, compiled from its sources as `haylen-manifold` without the warnings of the engine, since its project also builds bindings of other languages. `MANIFOLD_PAR` is -1, so it starts no thread of its own, and it compiles without its streams and its files. CMake writes its header `version.h` from its template when it configures, as its own build does. Only the optional built-in plugin `haylen.procedural3d.manifold` links it, so an app carries it only when its `engine.add` names the plugin. |
 | xatlas | commit `f700c77` | MIT license. The charts of lightmaps that `graphics3d::MeshTools3D::unwrap` packs, compiled from its one source as `haylen-xatlas` with `XA_MULTITHREADED` at 0, since the unwrap runs on the job system of the engine and a page runs one thread. It publishes no releases, so it is pinned to a commit of its default branch. A patch includes the header `stdlib.h`, which its source uses for `realloc` and `qsort` and which the standard library of Emscripten does not bring in through another header. |
 | Basis Universal | v2_50_final_snapshot | Apache 2.0. Its transcoder, whose one source compiles as `haylen-basis-transcoder` without the warnings of the engine and without the tables of PVRTC, ATC, FXT1 and the two channels of EAC, which no device of the engine samples. `graphics::BasisTexture` transcodes the KTX2 textures of Basis Universal with it, in ETC1S, UASTC, UASTC HDR 4x4, ASTC HDR 6x6 and UASTC HDR 6x6, into the compressed format that the device samples. Its encoder compiles as `haylen-basis-encoder` without the warnings of the engine, without OpenCL and without its readers of image files, on that transcoder, and links into the model tool `haylen-model` alone, which writes the textures of apps in ETC1S, UASTC and UASTC HDR 4x4 with it, in BC7 with its encoder of BC7 and in BC6H with the encoder of BC6H of its transcoder. Two [patches](#patches) of `engine/cmake/patches` build both on the Zstandard of the engine and leave the readers of image files out of the encoder. |
 | zstd | v1.6.0 | A static library for compressed Tiled layers and for the chunks of protected content. |

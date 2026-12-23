@@ -68,6 +68,7 @@ class LuaReachTest:
             "haylen/3d/physics/jolt/Jolt3DPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua names its backend `jolt` in the options of a world.",
             "haylen/3d/physics/PortableStateError3D.hpp": "A state that a 3D world refuses reaches Lua as the sentence of its error.",
             "haylen/3d/procedural/Procedural3DPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua makes its content with `haylen.procedural3d`.",
+            "haylen/3d/procedural/manifold/Manifold3DPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua combines meshes with `procedural3d.combine`.",
             "haylen/animation/AnimationPlugin.hpp": "Lua names the tracks and the blend nodes that the plugin keeps in the clips of its skeletons and on its animators.",
             "haylen/audio/AudioPlugin.hpp": "Lua reaches the audio through the mixer and the decoders that the plugin provides.",
             "haylen/audio/MiniaudioPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua plays the WAV, FLAC and MP3 sounds that its decoder reads with `haylen.audio`.",

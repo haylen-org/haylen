@@ -180,4 +180,30 @@ TEST_F(Procedural3DTest, ScattersOverAGroundAndOverAMesh) {
     EXPECT_NE(lua("procedural3d.scatter({})").find("A scatter stands on a \"mesh\" or on a \"ground\", one of the two."), std::string::npos);
 }
 
+// An app without the plugin reads which key of its `haylen.json` brings it.
+TEST_F(Procedural3DTest, NamesThePluginThatCombinesMeshes) {
+    fixture.runLua("box = require('haylen.graphics3d').primitives.box()");
+    EXPECT_NE(lua("procedural3d.combine(box, box)").find("Combining meshes needs the plugin \"haylen.procedural3d.manifold\", which is off by default. Add it to \"engine.add\" in \"haylen.json\" to use it."), std::string::npos);
+    EXPECT_NE(lua("procedural3d.combineAsync(box, box)").find("\"haylen.procedural3d.manifold\""), std::string::npos);
+}
+
+// A game cuts a door into a wall with a material of its own, at once and in a job.
+TEST(Procedural3DBooleansTest, CutsADoorIntoAWall) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Booleans", "identifier": "com.haylen.app.booleans", "engine": {"add": ["haylen.procedural3d.manifold"]}})"}});
+    // clang-format off
+    fixture.runLua(R"(
+        procedural3d, primitives, m = require('haylen.procedural3d'), require('haylen.graphics3d').primitives, require('haylen.math')
+        wall, door = primitives.box({size = {4, 3, 0.5}}), primitives.box({size = {1, 2, 1}})
+        cut = {operation = 'subtract', transform = m.compose({0, -0.5, 0}), material = 2}
+        open = procedural3d.combine(wall, door, cut)
+        gone = procedural3d.combine(door, primitives.box({size = {9, 9, 9}}), {operation = 'subtract'})
+        require('async').spawn(function() done = procedural3d.combineAsync(wall, door, cut):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done ~= nil") == "true"; }, std::chrono::seconds(10)));
+    EXPECT_EQ(fixture.lua("return tostring(open.vertexCount > wall.vertexCount) .. ' ' .. tostring(done.vertexCount == open.vertexCount) .. ' ' .. tostring(gone)"), "true true nil");
+    EXPECT_NE(fixture.lua("procedural3d.combine(wall, door, {material = 0})").find("counts the material slots of the mesh from 1"), std::string::npos);
+    EXPECT_NE(fixture.lua("procedural3d.combine(primitives.plane(), door)").find("first mesh"), std::string::npos);
+}
+
 } // namespace haylen::lua::procedural3d

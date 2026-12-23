@@ -135,6 +135,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/LightComponent3DTests.cpp
   3d/graphics/MeshComponent3DTests.cpp
   3d/graphics/MeshData3DTests.cpp
+  3d/graphics/MeshBooleans3DTests.cpp
   3d/graphics/MeshTools3DTests.cpp
   3d/graphics/Model3DTests.cpp
   3d/graphics/ModelExport3DTests.cpp
@@ -239,6 +240,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/WorldTests.cpp
   3d/physics/jolt/LibraryTests.cpp
   3d/physics/jolt/SimulationTests.cpp
+  3d/procedural/Booleans3DServiceTests.cpp
   3d/procedural/DistanceField3DTests.cpp
   3d/procedural/Erosion3DTests.cpp
   3d/procedural/GeneratorHashes3DTests.cpp

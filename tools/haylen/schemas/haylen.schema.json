@@ -336,7 +336,7 @@
             "properties": {
                 "add": {
                     "type": "array",
-                    "description": "The ids of the optional built-in plugins that are off by default and that the app takes, such as \"haylen.gltf.draco\", which compresses the exported 3D models with Draco. Every other plugin of the engine is there without it.",
+                    "description": "The ids of the optional built-in plugins that are off by default and that the app takes, such as \"haylen.gltf.draco\", which compresses the exported 3D models with Draco, and \"haylen.procedural3d.manifold\", which joins, cuts and intersects meshes. Every other plugin of the engine is there without it.",
                     "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"},
                     "uniqueItems": true
                 },

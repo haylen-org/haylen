@@ -253,13 +253,15 @@ class MeshTools3D final {
 
     [[nodiscard]] static ByteSize getByteSize(const MeshData3D& mesh);
 
+    // Appends a vertex at the position whose attributes blend the vertices of the parts by their weights, where the skin and the sign of the tangent come from the heaviest part, since joints do not blend. The parts name vertices of the mesh, one or more, and the mesh has no barycentric coordinates.
+    static void blendVertex(MeshData3D& mesh, std::span<const std::pair<std::uint32_t, float>> parts, math::Vec3 position);
+
   private:
     static void checkCount(std::size_t vertices, const char* what);
     [[nodiscard]] static bool anyHas(std::span<const MeshData3D> meshes, MeshData3D::Semantic semantic) noexcept;
     [[nodiscard]] static std::vector<std::uint32_t> getIndices(const MeshData3D& mesh);
     [[nodiscard]] static MeshData3D gather(const MeshData3D& mesh, std::span<const std::uint32_t> vertices);
     static void copyVertex(const MeshData3D& from, std::uint32_t vertex, MeshData3D& to);
-    static void blendVertex(MeshData3D& mesh, std::span<const std::pair<std::uint32_t, float>> parts, math::Vec3 position);
     [[nodiscard]] static std::vector<MeshData3D::Submesh> getRanges(const MeshData3D& mesh);
     [[nodiscard]] static std::vector<std::byte> packVertices(const MeshData3D& mesh, std::size_t& stride);
     [[nodiscard]] static bool isLightmapSeam(const MeshData3D& mesh, const std::array<std::uint32_t, 2>& first, const std::array<std::uint32_t, 2>& second, float leastCosine) noexcept;

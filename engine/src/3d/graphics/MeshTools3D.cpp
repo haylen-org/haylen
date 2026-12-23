@@ -93,7 +93,6 @@ void MeshTools3D::copyVertex(const MeshData3D& from, std::uint32_t vertex, MeshD
     }
 }
 
-// Appends a vertex whose attributes blend the vertices of the parts by their weights at the position, where the skin and the sign of the tangent come from the heaviest part, since joints do not blend.
 void MeshTools3D::blendVertex(MeshData3D& mesh, std::span<const std::pair<std::uint32_t, float>> parts, math::Vec3 position) {
     // clang-format off
     const auto blend = [parts](auto& values) {

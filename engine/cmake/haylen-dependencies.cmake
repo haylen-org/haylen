@@ -494,6 +494,14 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
+# Manifold joins, cuts and intersects the closed meshes of 3D for the plugin `haylen.procedural3d.manifold`, which only an app that adds it carries. Its project also brings bindings of other languages, so its sources compile in a library of the engine.
+CPMAddPackage(
+  NAME manifold
+  URL "https://github.com/elalish/manifold/archive/refs/tags/v4.0.0.tar.gz"
+  URL_HASH SHA256=9de660d74004d2fd0ee13f5c05638069130e3ca9afc4ef75d2089283788ab13e
+  DOWNLOAD_ONLY YES
+)
+
 # The library `xatlas` unwraps the meshes of 3D into the charts of lightmaps for `graphics3d::MeshTools3D`. It publishes no releases, so it is pinned to a commit of its default branch. Its source calls `realloc` and `qsort` without the header `stdlib.h` that declares them, which the standard library of Emscripten does not bring in through another header, so a patch includes it.
 set(xatlas_patches "${CMAKE_CURRENT_LIST_DIR}/patches/xatlas-standard-library.patch")
 set(xatlas_hash 57b56dbedab3bf0a487e4c0ed3cc3fe79210d4a008d59a8326af59196a3487eb)
@@ -852,6 +860,46 @@ add_library(haylen-draco-encoder STATIC
 target_link_libraries(haylen-draco-encoder PUBLIC haylen-draco-decoder)
 haylen_disable_warnings(haylen-draco-encoder)
 
+# A boolean runs on one worker of the job system, so Manifold starts no threads of its own, which keeps the order of its triangles the same on every machine, and it reads and writes no files.
+add_library(haylen-manifold STATIC
+  "${manifold_SOURCE_DIR}/src/boolean2.cpp"
+  "${manifold_SOURCE_DIR}/src/boolean2_diagnostics.cpp"
+  "${manifold_SOURCE_DIR}/src/boolean2_offset.cpp"
+  "${manifold_SOURCE_DIR}/src/boolean2_predicates.cpp"
+  "${manifold_SOURCE_DIR}/src/boolean2_sweep.cpp"
+  "${manifold_SOURCE_DIR}/src/boolean3.cpp"
+  "${manifold_SOURCE_DIR}/src/boolean_result.cpp"
+  "${manifold_SOURCE_DIR}/src/constructors.cpp"
+  "${manifold_SOURCE_DIR}/src/cross_section.cpp"
+  "${manifold_SOURCE_DIR}/src/csg_tree.cpp"
+  "${manifold_SOURCE_DIR}/src/edge_op.cpp"
+  "${manifold_SOURCE_DIR}/src/execution_impl.cpp"
+  "${manifold_SOURCE_DIR}/src/face_op.cpp"
+  "${manifold_SOURCE_DIR}/src/impl.cpp"
+  "${manifold_SOURCE_DIR}/src/manifold.cpp"
+  "${manifold_SOURCE_DIR}/src/minkowski.cpp"
+  "${manifold_SOURCE_DIR}/src/polygon.cpp"
+  "${manifold_SOURCE_DIR}/src/properties.cpp"
+  "${manifold_SOURCE_DIR}/src/quickhull.cpp"
+  "${manifold_SOURCE_DIR}/src/sdf.cpp"
+  "${manifold_SOURCE_DIR}/src/smoothing.cpp"
+  "${manifold_SOURCE_DIR}/src/sort.cpp"
+  "${manifold_SOURCE_DIR}/src/subdivision.cpp"
+  "${manifold_SOURCE_DIR}/src/tree2d.cpp"
+)
+# The build of Manifold writes the header of its version when it configures, so the engine writes it from the same template with the version that the package is pinned to.
+set(MANIFOLD_VERSION_MAJOR 4)
+set(MANIFOLD_VERSION_MINOR 0)
+set(MANIFOLD_VERSION_PATCH 0)
+set(MANIFOLD_VERSION "${MANIFOLD_VERSION_MAJOR}.${MANIFOLD_VERSION_MINOR}.${MANIFOLD_VERSION_PATCH}")
+configure_file("${manifold_SOURCE_DIR}/cmake/version.h.in" "${CMAKE_CURRENT_BINARY_DIR}/manifold/manifold/version.h" @ONLY)
+target_include_directories(haylen-manifold SYSTEM PUBLIC "${manifold_SOURCE_DIR}/include" "${CMAKE_CURRENT_BINARY_DIR}/manifold")
+target_compile_definitions(haylen-manifold PUBLIC MANIFOLD_PAR=-1 MANIFOLD_NO_IOSTREAM MANIFOLD_NO_FILESYSTEM)
+if(MSVC)
+  target_compile_options(haylen-manifold PRIVATE /bigobj)
+endif()
+haylen_disable_warnings(haylen-manifold)
+
 # The unwrap runs on the job system of the engine, so xatlas starts no threads of its own, which also keeps it building where a page runs one thread.
 add_library(haylen-xatlas STATIC "${xatlas_SOURCE_DIR}/source/xatlas/xatlas.cpp")
 target_include_directories(haylen-xatlas SYSTEM PUBLIC "${xatlas_SOURCE_DIR}/source/xatlas")
@@ -867,7 +915,7 @@ target_compile_definitions(haylen-basis-transcoder PRIVATE BASISD_SUPPORT_PVRTC1
 target_compile_definitions(haylen-basis-transcoder PUBLIC BASISU_DISABLE_ANDROID_ASTC_DECOMP=1)
 haylen_disable_warnings(haylen-basis-transcoder)
 
-haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-draco-decoder haylen-xatlas haylen-basis-transcoder)
+haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-draco-decoder haylen-manifold haylen-xatlas haylen-basis-transcoder)
 
 # The loader of volk declares the functions of the surfaces of the windows of each platform, which the Vulkan device makes its swapchains on.
 if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)

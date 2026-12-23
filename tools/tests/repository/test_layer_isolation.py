@@ -10,7 +10,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class LayerIsolationTest:
-    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, in their shaders as in their code, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store, while the library of the engine compiles no code of a platform and includes no header of the runtime of the platforms, which reaches the engine only through the setup of each engine and the services of the contract. Only the QUIC of the engine reaches the headers of ngtcp2, which the engine builds only where Varn builds its TLS."""
+    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D and Manifold behind the booleans of meshes, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, in their shaders as in their code, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store, while the library of the engine compiles no code of a platform and includes no header of the runtime of the platforms, which reaches the engine only through the setup of each engine and the services of the contract. Only the QUIC of the engine reaches the headers of ngtcp2, which the engine builds only where Varn builds its TLS."""
 
     ENGINE_SOURCES = re.compile(r"set\(HAYLEN_ENGINE_SOURCES\n(.*?)\n\)|list\(APPEND HAYLEN_ENGINE_SOURCES ([^)]*)\)", re.DOTALL)
     SYSTEM_APIS = ("posix", "windows", "web")
@@ -36,6 +36,7 @@ class LayerIsolationTest:
         "the 3D renderer depends on no physics or navigation": (r"engine/(?:include/haylen|src)/3d/graphics/", r'#\s*include\s*"(?:haylen/)?3d/(?:physics|navigation)/'),
         # The contexts of 3D reach the node tree through its component types, so the tree itself never includes one of them.
         "the 3D node tree includes no other context of 3D": (r"engine/(?:include/haylen|src)/3d/nodes/", r'#\s*include\s*"(?:haylen/)?3d/(?!nodes/)'),
+        "only the booleans of 3D meshes reach Manifold": (r"(?!engine/src/3d/procedural/manifold/)", r'#\s*include\s*[<"]manifold/'),
         "only the private parts of 3D navigation reach Recast and Detour": (r"(?!engine/src/3d/navigation/)", r'#\s*include\s*[<"](?:Recast|Detour)\w*\.h[>"]'),
         "the public headers of XR include no framework of a platform": (
             r"engine/include/haylen/xr/",

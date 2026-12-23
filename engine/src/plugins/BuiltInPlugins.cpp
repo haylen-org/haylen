@@ -51,7 +51,8 @@
 
 namespace haylen::plugins {
 
-const std::array<BuiltInPlugins::Optional, 18> BuiltInPlugins::kOptional{{
+// clang-format off
+const std::array<BuiltInPlugins::Optional, 19> BuiltInPlugins::kOptional{{
     {.id = "haylen.physics2d"},
     {.id = "haylen.physics2d.box2d", .needs = {"haylen.physics2d"}},
     {.id = "haylen.particles2d", .needs = {"haylen.physics2d"}},
@@ -62,6 +63,7 @@ const std::array<BuiltInPlugins::Optional, 18> BuiltInPlugins::kOptional{{
     {.id = "haylen.animation3d", .needs = {"haylen.gltf"}},
     {.id = "haylen.graphics3d", .needs = {"haylen.gltf", "haylen.animation3d"}},
     {.id = "haylen.procedural3d", .needs = {"haylen.graphics3d"}},
+    {.id = "haylen.procedural3d.manifold", .needs = {"haylen.procedural3d"}, .offByDefault = true},
     {.id = "haylen.physics3d", .needs = {"haylen.gltf", "haylen.animation3d"}},
     {.id = "haylen.physics3d.jolt", .needs = {"haylen.physics3d"}},
     {.id = "haylen.particles3d", .needs = {"haylen.graphics3d", "haylen.physics3d"}},
@@ -71,6 +73,7 @@ const std::array<BuiltInPlugins::Optional, 18> BuiltInPlugins::kOptional{{
     {.id = "haylen.audio.vorbis"},
     {.id = "haylen.net.webrtc"},
 }};
+// clang-format on
 
 void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& setup, std::span<const core::AppPlugins::BuiltIn> linked, std::span<const std::string> added) {
     for (const core::AppPlugins::BuiltIn& builtIn : linked) {
@@ -125,6 +128,10 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     addLinked(set, linked, "haylen.graphics3d");
     addLinked(set, linked, "haylen.particles3d");
     addLinked(set, linked, "haylen.procedural3d");
+    if (std::ranges::find(added, "haylen.procedural3d.manifold") != added.end()) {
+        addLinked(set, linked, "haylen.procedural3d.manifold");
+    }
+
     set.addBuiltIn(std::make_unique<xr::XrPlugin>());
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));
     net::Quic::addPlugin(set);

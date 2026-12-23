@@ -549,6 +549,7 @@ The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage,
 | `haylen.graphics3d.ToneMappings3D` | Tone mappings. | `graphics3d.addToneMapping` | [`haylen.graphics3d`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options) |
 | `haylen.navigation3d.Backends3D` | Path finders. | - | [3D navigation](../3d/navigation.md#backends) |
 | `haylen.physics3d.Backends3D` | Physics engines. | - | [3D physics](../3d/physics.md#backends-of-the-plugin-contract) |
+| `haylen.procedural3d.Booleans3D` | Booleans that join, cut and intersect meshes. | - | [Procedural generation 3D](../3d/procedural.md#booleans-from-plugins) |
 
 The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials and set the numbers that they share, as the [native plugin](#a-native-plugin) does, `haylen.physics3d.Worlds3D` adds hooks to the steps of a world, and a plugin gives a spatial structure of its own through [`haylen.spatial3d.Indexes3D`](../3d/spatial.md#indexes-from-plugins).
 

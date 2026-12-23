@@ -1,6 +1,6 @@
 # 📖 `haylen.procedural3d`
 
-The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, buildings of tiles that fit together, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
+The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, buildings of tiles that fit together, meshes that cut and join each other, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')
@@ -12,6 +12,8 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
+| [`procedural3d.combine(first, second, options)`](#procedural3dcombinefirst-second-options) | The joined, cut or shared mesh of two meshes, or `nil` | [Combining meshes](#combining-meshes) |
+| [`procedural3d.combineAsync(first, second, options)`](#procedural3dcombineasyncfirst-second-options) | A promise of the same mesh, or of `nil` | [Combining meshes](#combining-meshes) |
 | [`procedural3d.erode(ground)`](#procedural3derodeground) | Worn heights with their marks | [Erosion](#erosion) |
 | [`procedural3d.erodeAsync(ground)`](#procedural3derodeasyncground) | A promise of the same heights | [Erosion](#erosion) |
 | [`procedural3d.newDistanceField(options)`](#procedural3dnewdistancefieldoptions) | A solid on a grid of samples | [DistanceField3D](#distancefield3d) |
@@ -693,12 +695,65 @@ local rules = procedural3d.waveFunctionCollapseRules({tiles = {{}, {turns = 4}},
 print(rules:allowed(0, 1, 'right'), rules:allowed(0, 1, 'forward', 0, 1), rules:allowed(1, 0, 'right')) -- true true false
 ```
 
+## Combining meshes
+
+These functions join, cut and intersect closed meshes, such as a door in a wall or a tunnel through a hill. They need the plugin `haylen.procedural3d.manifold`, which is off by default, so the app names it in `engine.add` of `haylen.json`. The [guide](../3d/procedural.md#cutting-and-joining-meshes) shows when to use them and when to dig a distance field instead.
+
+### procedural3d.combine(first, second, options)
+
+Returns the [`MeshData3D`](graphics3d.md#meshdata3d) that the operation makes of two meshes, or `nil` when nothing is left. Both meshes stay as they are. Each face keeps the normals, the texture coordinates, the colors and the other attributes of the triangle that it comes from, and the result has one submesh for each material slot. The levels of detail, the morph targets and the barycentric coordinates stay behind.
+
+Both meshes must be closed, with all of their triangles facing out, as every closed primitive is, and together they have up to 1048576 triangles. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `operation` | string | `'union'` | `'union'` joins both meshes and drops the faces inside, `'subtract'` cuts the second mesh out of the first one, and `'intersect'` keeps only what both share. |
+| `transform` | `Mat4` | none | Places the second mesh in the space of the first one. |
+| `material` | integer | none | The material slot that the faces of the second mesh take, counted from 1. Without it, they keep their own slots, which follow those of the first mesh, as with `meshTools.merge`. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local wall = graphics3d.primitives.box({size = {4, 3, 0.3}})
+local door = graphics3d.primitives.box({size = {1, 2, 1}})
+local open = procedural3d.combine(wall, door, {operation = 'subtract', transform = m.compose({0, -0.5, 0}), material = 2})
+local mesh = graphics3d.newMesh(open)
+```
+
+### procedural3d.combineAsync(first, second, options)
+
+Combines the meshes on a worker thread, as [`procedural3d.combine`](#procedural3dcombinefirst-second-options) does, and resolves with the mesh or `nil`. The job works on copies, so both meshes can change after the call.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local rock = graphics3d.primitives.icosphere({radius = 2, subdivisions = 5})
+local drill = graphics3d.primitives.cylinder({topRadius = 0.4, bottomRadius = 0.4, height = 6})
+async.spawn(function()
+    local pierced = procedural3d.combineAsync(rock, drill, {operation = 'subtract'}):await()
+    local mesh = graphics3d.newMesh(pierced)
+end)
+```
+
 ## Errors
 
 A `MeshData3D` whose attributes, indices or submeshes do not fit together raises the sentence that names the problem, as the [errors of a mesh](graphics3d.md#errors) list it.
 
 | Message | When |
 | --- | --- |
+| `Combining meshes needs the plugin "haylen.procedural3d.manifold", which is off by default. Add it to "engine.add" in "haylen.json" to use it.` | `procedural3d.combine` in an app without the plugin, and without another plugin that combines meshes. |
+| `The option "material" counts the material slots of the mesh from 1.` | A `material` of 0. |
+| `A boolean takes 1048576 triangles at most for both meshes together, but these have <count>. Simplify them first.` | Meshes with too many triangles. |
+| `The transform of the second mesh of a boolean flattens it, so it has no inside. Give every axis a scale other than 0.` | A `transform` with a scale of 0. |
+| `The <first or second> mesh of a boolean must be closed, but <count> of its edges have no triangle on the other side, such as the one from <point> to <point>. Close its holes and turn its triangles so all of them face out.` | A mesh with a hole, such as a plane, or with triangles that face different ways. |
+| `The <first or second> mesh of a boolean has no triangle with an area, so it has no inside.` | A mesh without triangles, or with flat ones alone. |
+| `The triangles of the <first or second> mesh of a boolean must face out of a space that they close, but they face into it. Turn them around.` | A mesh that is inside out. |
+| `The triangles of the <first or second> mesh of a boolean must face out of a space that they close, but they close none. Give the mesh a thickness.` | A flat mesh with two sides. |
+| `These two meshes make more triangles together than a mesh holds. Simplify them before you combine them.` | A result that is too large. |
 | `A distance field needs at least 2 samples along each axis.` | A `width`, `height` or `depth` below 2. |
 | `A distance field holds up to 33554432 samples. Split a larger world into several fields, or make the spacing larger.` | Too many samples together. |
 | `The spacing of a distance field must be above 0 and finite, and its origin finite.` | A `spacing` that is not above 0. |
