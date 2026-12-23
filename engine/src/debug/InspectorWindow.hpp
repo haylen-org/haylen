@@ -77,6 +77,9 @@ class InspectorWindow final : public Window {
 
     [[nodiscard]] static bool isSame(const std::vector<Inspector::Entry>& first, const std::vector<Inspector::Entry>& second) noexcept;
 
+    // Appends the key of the entry at the index to the id of the branch that lists it, as the id of a row that no other row of the table has.
+    static void appendId(std::string& id, std::span<const Inspector::Entry> entries, std::size_t index);
+
     // Lists the values at the first `depth` keys of the path into the branch of the id, and the branches of its open rows below it, and returns whether any of them changed.
     bool listBranch(std::size_t depth, const std::string& id);
 

@@ -97,8 +97,9 @@ void ScriptInspector::collect(lua_State* L, std::span<const std::string> path, s
         lua_pushnil(L);
         while (lua_next(L, value) != 0 && count < haylen::debug::Inspector::kMaxEntries) {
             haylen::debug::Inspector::Entry& entry = takeEntry(found, count);
-            describeKey(L, -2, entry.key);
-            describe(L, lua_gettop(L), true, entry);
+            const bool named = describeKey(L, -2, entry.key);
+            describe(L, lua_gettop(L), named, entry);
+            entry.expandable = entry.expandable && named;
             lua_pop(L, 1);
         }
 
@@ -379,19 +380,19 @@ void ScriptInspector::appendNumber(lua_State* L, int index, std::string& text) {
     text.append(digits.data(), written.ptr);
 }
 
-// Keys are read without converting them in place, which would break the traversal of the table.
-void ScriptInspector::describeKey(lua_State* L, int index, std::string& text) {
+// Keys are read without converting them in place, which would break the traversal of the table. A path names only whole numbers and texts, so a value under any other key, such as a table, shows without opening.
+bool ScriptInspector::describeKey(lua_State* L, int index, std::string& text) {
     text.clear();
     switch (lua_type(L, index)) {
     case LUA_TSTRING:
         appendText(L, index, std::numeric_limits<std::size_t>::max(), text);
-        break;
+        return text == std::string_view(lua_tostring(L, index), static_cast<std::size_t>(lua_rawlen(L, index)));
     case LUA_TNUMBER:
         appendNumber(L, index, text);
-        break;
+        return lua_isinteger(L, index) != 0;
     default:
         std::format_to(std::back_inserter(text), "({})", luaL_typename(L, index));
-        break;
+        return false;
     }
 }
 

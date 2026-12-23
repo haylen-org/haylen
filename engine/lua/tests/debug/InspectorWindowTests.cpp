@@ -230,6 +230,20 @@ TEST_F(InspectorWindowTest, SetsTheFieldsOfTheSelectedValueAndSaysWhatAnEditChan
     EXPECT_EQ(getFixture().lua("return values.speed"), "52");
 }
 
+// Every value of a table shows in a row of its own, also when their keys read the same, such as two tables or the keys `1` and `"1"`, or when a key holds the dot that joins a path.
+TEST_F(InspectorWindowTest, ShowsTheValuesWhoseKeysReadTheSame) {
+    getFixture().runLua("values = {[{}] = {}, [{}] = {}, [1] = 'one', ['1'] = 'text', ['a.b'] = 2, a = {b = 3}} require('haylen.debug').watch('values', values) require('haylen.scene').push({}) require('haylen.debug').setInspectorVisible(true)");
+    frames(2);
+    open("watched", 0);
+    const std::size_t count = getWindow().getCollection("values").getCount();
+    open("watched.values", 1);
+    EXPECT_EQ(getWindow().getCollection("values").getCount(), count + 6);
+
+    open("watched.values.a", 2);
+    EXPECT_EQ(getWindow().getCollection("values").getCount(), count + 7);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 // The editor shows the fields of a native object without a group first and then under the title of each group, with the hint, the range and the unit of each property, and an enum as a choice of the names of its values.
 TEST_F(InspectorWindowTest, ShowsTheGroupsHintsRangesAndChoicesOfTheFieldsOfNativeObjects) {
     Probe probe;

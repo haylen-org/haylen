@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -110,6 +111,26 @@ bool InspectorWindow::isSame(const std::vector<Inspector::Entry>& first, const s
     // clang-format on
 }
 
+// Keys may hold dots, and the values of one table may share the text of their keys, such as the keys `1` and `"1"` or several tables, so a backslash marks the dots of a key and the number of a key that came before.
+void InspectorWindow::appendId(std::string& id, std::span<const Inspector::Entry> entries, std::size_t index) {
+    if (!id.empty()) {
+        id += '.';
+    }
+
+    const std::string& key = entries[index].key;
+    for (const char character : key) {
+        if (character == '.' || character == '\\') {
+            id += '\\';
+        }
+
+        id += character;
+    }
+
+    if (const auto before = std::ranges::count(entries.first(index), key, &Inspector::Entry::key); before > 0) {
+        std::format_to(std::back_inserter(id), "\\{}", before);
+    }
+}
+
 // The map keeps every branch where it is while the branches of the open rows below it join.
 bool InspectorWindow::listBranch(std::size_t depth, const std::string& id) {
     auto found = branches.find(id);
@@ -133,7 +154,7 @@ bool InspectorWindow::listBranch(std::size_t depth, const std::string& id) {
     branch.ids.resize(entries.size());
     for (std::size_t index = 0; index < entries.size(); ++index) {
         branch.ids[index].assign(id);
-        Inspector::appendKey(branch.ids[index], entries[index].key);
+        appendId(branch.ids[index], entries, index);
     }
 
     if (path.size() == depth) {
@@ -190,8 +211,11 @@ void InspectorWindow::showEditor(ui::Gui& gui) {
     const auto found = rows.find(selected);
     fieldsBranch.clear();
     fieldKeys.clear();
+    std::span<const std::string> holder;
     if (found != rows.end()) {
-        fieldsBranch = found->second.entry.expandable && branches.contains(selected) ? selected : found->second.branch;
+        const bool open = found->second.entry.expandable && branches.contains(selected);
+        fieldsBranch = open ? selected : found->second.branch;
+        holder = std::span<const std::string>(found->second.path).first(found->second.path.size() - (open ? 0 : 1));
     }
 
     core::Json fields = core::Json::array();
@@ -209,7 +233,7 @@ void InspectorWindow::showEditor(ui::Gui& gui) {
         }
     }
 
-    gui.set("editing", {{"text", fieldKeys.empty() ? std::string(kEditorHint) : std::format("Fields of \"{}\"", fieldsBranch)}});
+    gui.set("editing", {{"text", fieldKeys.empty() ? std::string(kEditorHint) : std::format("Fields of \"{}\"", Inspector::joinPath(holder))}});
     if (fields != shownFields) {
         gui.set("fields", {{"properties", fields}, {"values", std::move(values)}});
         shownFields = std::move(fields);
