@@ -66,6 +66,7 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
@@ -83,9 +84,11 @@ namespace haylen::graphics3d {
 // Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the lights of a view, the order of the draws, what reaches the GPU, the skinned and morphed meshes, the effects of the views, the convention of depth of each device and the frames that repeat.
 class Renderer3DTest : public ::testing::Test {
   protected:
-    // The floats of an instance record that hold its custom data and that name the directory of its palette and morph weights in the deformation image of its world.
+    // The floats of an instance record that hold its place along x in this frame and in the one before, its custom data and that name the directory of its palette and morph weights in the deformation image of its world.
     static constexpr std::size_t kCustomDataFloat = 28;
     static constexpr std::size_t kDirectoryFloat = 32;
+    static constexpr std::size_t kPlaceFloat = 3;
+    static constexpr std::size_t kPreviousPlaceFloat = 19;
     static constexpr std::size_t kFirstAttributeFloat = 33;
     static constexpr std::size_t kAttributeCountFloat = 34;
 
@@ -113,6 +116,8 @@ class Renderer3DTest : public ::testing::Test {
             height = surfaces.height;
             view = surfaces.view;
             reconstruction = surfaces.eyes.front().reconstruction;
+            viewMatrix = surfaces.eyes.front().viewMatrix;
+            previousViewMatrix = surfaces.previousEyes.empty() ? math::Mat4::identity() : surfaces.previousEyes.front().viewMatrix;
             images = surfaces.depth.isValid() && surfaces.normals.isValid() && surfaces.occlusion.isValid();
             motion = surfaces.motion.isValid() && surfaces.previousDepth.isValid();
             previousLight = surfaces.previousLight.isValid();
@@ -140,6 +145,8 @@ class Renderer3DTest : public ::testing::Test {
         int height = 0;
         std::size_t view = 0;
         Reconstruction reconstruction;
+        math::Mat4 viewMatrix;
+        math::Mat4 previousViewMatrix;
         bool images = false;
         bool motion = false;
         bool previousLight = false;
@@ -3022,6 +3029,27 @@ TEST_F(Renderer3DTest, GivesItsEffectsTheMotionAndTheLightOfTheFrameBefore) {
     world->setTransform(instance, placedAt({0.0F, 0.5F, 0.0F}));
     fixture.frames(1);
     EXPECT_EQ(effect->stillFrames, 0U);
+}
+
+// A move of the origin of the world together with its camera is no motion: the view keeps its history, the camera of the frame before stands where the one of this frame does and an instance that stands still keeps its own matrix as that of the frame before.
+TEST_F(Renderer3DTest, SeesNoMotionAsTheOriginOfTheWorldMoves) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
+    const core::Connection connection = getRenderer().addEffect("recording", effect);
+    static_cast<void>(addAt({100.0F, 0.0F, 0.0F}, Material3D::create()));
+    camera.position = {100.0F, 0.0F, 6.0F};
+    camera.effects = {"recording"};
+    renderWorldEachFrame();
+    getGpu().setRecordingWrites(true);
+    fixture.frames(3);
+
+    const math::DVec3 offset{64.0, 0.0, 0.0};
+    world->setOrigin(world->getOrigin() + offset);
+    camera.shiftOrigin(offset);
+    fixture.frames(1);
+    EXPECT_TRUE(effect->history);
+    EXPECT_EQ(effect->previousViewMatrix, effect->viewMatrix);
+    EXPECT_EQ(getRecordFloats(1, kPlaceFloat), (std::vector<float>{36.0F}));
+    EXPECT_EQ(getRecordFloats(1, kPreviousPlaceFloat), (std::vector<float>{36.0F}));
 }
 
 // The frames in a row that a view holds still start over when a material, the visibility of an instance, the camera, a light, the pixels of a texture or the draw range of a mesh that the view reads change, and never count while the view reads a render target, which the GPU may draw in any frame, so a view that keeps its image never hides a change.

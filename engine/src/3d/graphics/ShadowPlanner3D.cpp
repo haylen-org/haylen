@@ -146,6 +146,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     const math::Vec3 forward = camera.getForward();
     const math::Mat4 lightView = lookFrom({}, light.direction);
     measureFootprints(plan, world, camera, viewProjection, lightView);
+
     const auto [nearDepth, farDepth] = math::Mat4::getDepthEnds(depth.depthRange, depth.reversedDepth);
     const float middleDepth = (nearDepth + farDepth) * 0.5F;
 
@@ -203,14 +204,14 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
             fit = part;
         }
 
-        // Each side takes a step of the square of the sphere and two texels to spare, and its first texel lies on the grid of its texels.
+        // Each side takes a step of the square of the sphere and two texels to spare, and its first texel lies on the grid of its texels, which stands in the world, so the edges of the shadows hold still as the origin moves.
         const auto size = static_cast<float>(cascadeSize);
         const float width = fitSide((fit.right - fit.left) * (1.0F + 2.0F / size), radius * 2.0F);
         const float height = fitSide((fit.top - fit.bottom) * (1.0F + 2.0F / size), radius * 2.0F);
         const float texelWidth = width / size;
         const float texelHeight = height / size;
-        const float left = std::floor(fit.left / texelWidth) * texelWidth;
-        const float bottom = std::floor(fit.bottom / texelHeight) * texelHeight;
+        const float left = snapSide(fit.left, texelWidth, world.getOrigin(), lightView.getRow(0));
+        const float bottom = snapSide(fit.bottom, texelHeight, world.getOrigin(), lightView.getRow(1));
         const float texel = std::max(texelWidth, texelHeight);
         const math::Vec3 placed{left + width * 0.5F, bottom + height * 0.5F, middle.z};
 
@@ -261,6 +262,12 @@ float ShadowPlanner3D::fitSide(float side, float most) noexcept {
 
     const float steps = std::ceil(std::log2(std::max(side, most * 1e-4F) / most) * kFitSteps);
     return most * std::exp2(steps / kFitSteps);
+}
+
+float ShadowPlanner3D::snapSide(float side, float texel, const math::DVec3& origin, math::Vec4 axis) noexcept {
+    const double along = origin.x * static_cast<double>(axis.x) + origin.y * static_cast<double>(axis.y) + origin.z * static_cast<double>(axis.z);
+    const auto rest = static_cast<float>(std::fmod(along, static_cast<double>(texel)));
+    return std::floor((side + rest) / texel) * texel - rest;
 }
 
 // The footprint of every instance that the view sees: the box of its mesh where its transform places it, in the space of the sun, and its sphere along the camera.

@@ -107,6 +107,7 @@
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/ColorSpace.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
@@ -431,6 +432,7 @@ struct Renderer3D::State {
         bool timed = false;
         double time = 0.0;
         double previousTime = 0.0;
+        math::DVec3 origin{};
         std::vector<math::Mat4> transforms{};
         std::vector<std::uint64_t> identities{};
         std::vector<std::uint32_t> moved{};
@@ -536,6 +538,7 @@ struct Renderer3D::State {
     struct SkyJob {
         std::shared_ptr<RenderWorld3D> world{};
         Camera3D camera{};
+        math::DVec3 origin{};
         lighting3d::Environment3D environment;
         int resolution = 1;
         SkyCallback done{};
@@ -546,6 +549,7 @@ struct Renderer3D::State {
     struct PreparationJob {
         std::shared_ptr<RenderWorld3D> world{};
         Camera3D camera{};
+        math::DVec3 origin{};
         graphics::RenderTarget target{};
         std::uint64_t number = 0;
         int ready = 0;
@@ -571,6 +575,7 @@ struct Renderer3D::State {
     struct PickJob {
         std::shared_ptr<RenderWorld3D> world{};
         Camera3D camera{};
+        math::DVec3 origin{};
         math::Ray3D ray{};
         math::Rect2D pixel{};
         int width = 1;
@@ -621,6 +626,7 @@ struct Renderer3D::State {
     struct CaptureJob {
         std::shared_ptr<RenderWorld3D> world{};
         Camera3D camera{};
+        math::DVec3 origin{};
         int width = 1;
         int height = 1;
         float scale = 1.0F;
@@ -1046,6 +1052,7 @@ struct Renderer3D::State {
         math::Mat4 previousProjection;
         math::Mat4 previousViewProjection;
         ViewEffect3D::Reconstruction previousReconstruction;
+        math::DVec3 origin{};
         bool history = false;
         std::uint64_t stillFrames = 0;
         std::uint64_t settledFrames = 0;
@@ -1851,6 +1858,9 @@ struct Renderer3D::State {
     [[nodiscard]] std::vector<std::string> describeCapture(const CaptureJob& job, const Camera3D& camera) const;
     static void planCapture(CaptureJob& job, int tileSize);
     void drawCapture(CaptureJob& job, graphics::FrameSource& source);
+
+    // Takes a camera that a job keeps along with every move of the origin of its world since the job last looked, and returns how far the origin moved.
+    static math::DVec3 followOrigin(const RenderWorld3D& world, math::DVec3& origin, Camera3D& camera);
     void readCapture(CaptureJob& job);
     void finishCaptureFrame(View& view);
     void finishPreparedFrame(const View& view);
@@ -1859,6 +1869,7 @@ struct Renderer3D::State {
     void drawPreparations(graphics::FrameSource& source);
     void drawPicks(graphics::FrameSource& source);
     void drawPick(PickJob& job, graphics::FrameSource& source);
+    static void followOrigin(PickJob& job);
     void collectPicked(View& view);
     void addPicked(View& view, PickJob& job, const Draw& draw, const RenderWorld3D::Instances& instances, const math::Frustum3D& frustum);
     void preparePickImages();
@@ -2011,6 +2022,7 @@ struct Renderer3D::State {
     void noteShadows();
     [[nodiscard]] std::size_t countCaustics(const ShadowPlanner3D::Tile& tile, const RenderWorld3D::Instances& instances) const;
     void writeInstances(WorldBuffer& buffer, RenderWorld3D& world);
+    static void followOrigin(WorldBuffer& buffer, const RenderWorld3D& world);
     void writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world);
     void writeLinks(WorldBuffer& buffer, const RenderWorld3D& world);
     template <typename Record> void writeRecords(const graphics::Buffer& buffer, std::span<const Record> records);
@@ -6687,6 +6699,7 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
         return;
     }
 
+    followOrigin(buffer, world);
     const RenderWorld3D::Instances instances = world.getInstances();
     buffer.transforms.resize(world.size());
     buffer.identities.resize(world.size(), kNoIdentity);
@@ -6730,6 +6743,25 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
     writeRecords<InstanceRecord3D>(buffer.buffer, buffer.records);
     std::swap(buffer.moved, buffer.moving);
     world.clearChanged();
+}
+
+// The world matrices of the frame before move with the origin of the world, so an instance that stands still in the world shows no motion.
+void Renderer3D::State::followOrigin(WorldBuffer& buffer, const RenderWorld3D& world) {
+    const math::DVec3 offset = world.getOrigin() - buffer.origin;
+    buffer.origin = world.getOrigin();
+    if (offset == math::DVec3{}) {
+        return;
+    }
+
+    for (math::Mat4& transform : buffer.transforms) {
+        transform = offset.rebase(transform);
+    }
+
+    for (BatchBuffer& batch : buffer.batches) {
+        for (math::Mat4& transform : batch.transforms) {
+            transform = offset.rebase(transform);
+        }
+    }
 }
 
 // The places whose records the frame writes, those of the instances that moved in the frame before and of those that changed, each of them once, so a batch that moves in every frame keeps the matrices of the frame before.
@@ -6803,6 +6835,7 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
     }
 
     const RenderWorld3D::Instances instances = world.getInstances();
+    buffer.origin = world.getOrigin();
     buffer.transforms.assign(instances.transforms.begin(), instances.transforms.end());
     buffer.identities.resize(world.size());
     for (std::size_t place = 0; place < world.size(); ++place) {
@@ -10684,6 +10717,16 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         view.previousJitter = view.jitter;
     }
 
+    // The matrices and the camera of the frame before look at the same places of the world from the origin that it has now.
+    const math::DVec3 moved = world->getOrigin() - view.origin;
+    view.origin = world->getOrigin();
+    if (view.history && moved != math::DVec3{}) {
+        const math::Mat4 back = math::Mat4::fromLinear(math::Mat3::identity(), moved.toVec3());
+        view.previousViewMatrix = view.previousViewMatrix * back;
+        view.previousViewProjection = view.previousViewProjection * back;
+        view.givenCamera.shiftOrigin(moved);
+    }
+
     // The renderer counts its frames from 1, so a slot that never drew holds the frame 0 and starts its own count at 0.
     view.slotFrame = view.drawnFrame == 0 ? 0 : view.slotFrame + 1;
     view.cuts = camera.cuts;
@@ -11314,6 +11357,7 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
         return;
     }
 
+    static_cast<void>(followOrigin(*job.world, job.origin, job.camera));
     const bool measures = job.step == CaptureStep::Measure;
     const CaptureTile whole{.core = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}, .part = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}};
     const CaptureTile& tile = measures ? whole : job.tiles[job.tile];
@@ -11412,6 +11456,7 @@ void Renderer3D::State::finishPreparedFrame(const View& view) {
 
 // The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and the environment takes them at once, so the bake that reads them in the next frame runs after they drew.
 void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
+    static_cast<void>(followOrigin(*job.world, job.origin, job.camera));
     const int side = job.resolution;
     const math::Vec2 size{static_cast<float>(side), static_cast<float>(side)};
     const auto [format, samples] = checkCamera(makeSkyCamera(job.camera, 0));
@@ -11436,6 +11481,7 @@ void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSour
         job.target = device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
     }
 
+    static_cast<void>(followOrigin(*job.world, job.origin, job.camera));
     constexpr auto kSide = static_cast<float>(kPreparedSide);
     const auto [format, samples] = checkCamera(job.camera);
     const Sight sight{
@@ -11517,7 +11563,8 @@ void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& c
     drawn.resolutionScale = scale;
     static_cast<void>(current.checkCamera(drawn));
 
-    State::CaptureJob job{.world = std::move(world), .camera = drawn, .width = options.width, .height = options.height, .scale = scale, .reach = static_cast<int>(std::lround(static_cast<float>(kGuardBand) * scale))};
+    const math::DVec3 origin = world->getOrigin();
+    State::CaptureJob job{.world = std::move(world), .camera = drawn, .origin = origin, .width = options.width, .height = options.height, .scale = scale, .reach = static_cast<int>(std::lround(static_cast<float>(kGuardBand) * scale))};
     job.step = State::CaptureStep::Measure;
     job.adapts = current.canAdapt(drawn);
     job.id = ++current.captureNumber;
@@ -11556,7 +11603,8 @@ void Renderer3D::captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D
     }
 
     static_cast<void>(current.checkCamera(State::makeSkyCamera(camera, 0)));
-    current.skies.push_back({.world = std::move(world), .camera = camera, .environment = std::move(environment), .resolution = options.resolution, .done = owner.guard(std::move(done)), .owner = owner});
+    const math::DVec3 origin = world->getOrigin();
+    current.skies.push_back({.world = std::move(world), .camera = camera, .origin = origin, .environment = std::move(environment), .resolution = options.resolution, .done = owner.guard(std::move(done)), .owner = owner});
     current.shaders.preload();
 }
 
@@ -11575,7 +11623,8 @@ void Renderer3D::prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera
     drawn.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     drawn.scissor.reset();
     static_cast<void>(current.checkCamera(drawn));
-    current.preparations.push_back({.world = std::move(world), .camera = std::move(drawn), .number = ++current.captureNumber, .done = owner.guard(std::move(done)), .owner = owner});
+    const math::DVec3 origin = world->getOrigin();
+    current.preparations.push_back({.world = std::move(world), .camera = std::move(drawn), .origin = origin, .number = ++current.captureNumber, .done = owner.guard(std::move(done)), .owner = owner});
     current.shaders.preload();
 }
 
@@ -11627,7 +11676,8 @@ void Renderer3D::pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& came
     static_cast<void>(current.checkCamera(drawn));
     const math::Rect2D area = camera.getViewArea(options.destination);
     const bool seen = area.contains(options.point) && (!camera.scissor || State::placePart(*camera.scissor, options.destination).contains(options.point));
-    State::PickJob job{.world = std::move(world), .camera = std::move(drawn), .minAlpha = options.minAlpha, .number = ++current.captureNumber, .step = seen ? State::PickStep::Drawing : State::PickStep::Ended, .done = owner.guard(std::move(done)), .owner = owner};
+    const math::DVec3 origin = world->getOrigin();
+    State::PickJob job{.world = std::move(world), .camera = std::move(drawn), .origin = origin, .minAlpha = options.minAlpha, .number = ++current.captureNumber, .step = seen ? State::PickStep::Drawing : State::PickStep::Ended, .done = owner.guard(std::move(done)), .owner = owner};
     if (seen) {
         job.ray = camera.getRay(options.point, options.destination);
         job.width = static_cast<int>(std::lround(options.pixels.x));
@@ -11693,9 +11743,25 @@ void Renderer3D::State::drawPicks(graphics::FrameSource& source) {
     composer.endCapture();
 }
 
+void Renderer3D::State::followOrigin(PickJob& job) {
+    const math::DVec3 offset = followOrigin(*job.world, job.origin, job.camera);
+    job.ray.origin = offset.rebase(job.ray.origin);
+}
+
+math::DVec3 Renderer3D::State::followOrigin(const RenderWorld3D& world, math::DVec3& origin, Camera3D& camera) {
+    const math::DVec3 offset = world.getOrigin() - origin;
+    origin = world.getOrigin();
+    if (offset != math::DVec3{}) {
+        camera.shiftOrigin(offset);
+    }
+
+    return offset;
+}
+
 // A pick adds a view of the one pixel around its point, whose projection is that of the whole view cut to the pixel, so the surfaces keep the levels of detail and the sizes on the screen that the whole view shows. A camera that cannot draw anymore ends the pick with the sentence that says why.
 void Renderer3D::State::drawPick(PickJob& job, graphics::FrameSource& source) {
     constexpr math::Rect2D kPixel{0.0F, 0.0F, 1.0F, 1.0F};
+    followOrigin(job);
     try {
         const auto [format, samples] = checkCamera(job.camera);
         const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, depth.depthRange, depth.reversedDepth);
@@ -11876,8 +11942,9 @@ void Renderer3D::State::answerPick(std::uint64_t number, const std::optional<gra
         return;
     }
 
-    const PickJob job = std::move(*found);
+    PickJob job = std::move(*found);
     picks.erase(found);
+    followOrigin(job);
     if (!texels) {
         job.done(std::nullopt, error);
         return;

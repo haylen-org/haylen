@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -8,6 +9,7 @@
 
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -17,8 +19,12 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
@@ -160,6 +166,34 @@ TEST_F(ShadowPlanner3DTest, DrawsATileAgainWhenTheCopiesOfABatchChange) {
     world.setBatch(crowd, copies);
     static_cast<void>(prepare(planner, tile, slot));
     EXPECT_TRUE(tile.casters.empty());
+}
+
+// The texels of the cascades of the sun stand in the world, so a move of the origin by any distance leaves every point on the same part of its texel and no edge of a shadow crawls.
+TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheOriginMoves) {
+    const lighting3d::Light3D sun{.type = lighting3d::Light3D::Type::Directional, .direction = {0.4F, -1.0F, 0.3F}, .castsShadows = true};
+    const math::DVec3 offset{37.31, 0.0, -11.77};
+    static_cast<void>(addAt(opaque, 40.0F));
+    Camera3D camera;
+    camera.position = {40.0F, 3.0F, 8.0F};
+    // clang-format off
+    const auto place = [&](math::Vec3 point) {
+        const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+        ShadowPlanner3D::Plan plan;
+        planner.begin(plan, camera);
+        EXPECT_GT(planner.addSun(plan, world, camera, view, view.getInverse(), sun), 0.0F);
+        const math::Vec4 clip = plan.cascades[0].viewProjection * math::Vec4{point.x, point.y, point.z, 1.0F};
+        return math::Vec2{clip.x, clip.y} * (static_cast<float>(planner.getAtlasHeight()) * 0.25F);
+    };
+    // clang-format on
+
+    const math::Vec2 before = place({40.0F, 0.0F, 0.0F});
+    world.setOrigin(world.getOrigin() + offset);
+    camera.shiftOrigin(offset);
+    const math::Vec2 after = place(offset.rebase(math::Vec3{40.0F, 0.0F, 0.0F}));
+    const float across = (after.x - before.x) - std::round(after.x - before.x);
+    const float up = (after.y - before.y) - std::round(after.y - before.y);
+    EXPECT_NEAR(across, 0.0F, 0.05F);
+    EXPECT_NEAR(up, 0.0F, 0.05F);
 }
 
 } // namespace haylen::graphics3d

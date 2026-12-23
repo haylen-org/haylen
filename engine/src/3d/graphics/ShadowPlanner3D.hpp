@@ -13,11 +13,13 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
@@ -240,6 +242,9 @@ class ShadowPlanner3D final {
     [[nodiscard]] static math::Mat4 lookFrom(math::Vec3 eye, math::Vec3 direction);
     [[nodiscard]] static math::Vec3 unproject(const math::Mat4& inverseViewProjection, float x, float y, float depth) noexcept;
     [[nodiscard]] static float fitSide(float side, float most) noexcept;
+
+    // The start of a side of a cascade on the grid of its texels, which runs along an axis of the light from the zero of the world.
+    [[nodiscard]] static float snapSide(float side, float texel, const math::DVec3& origin, math::Vec4 axis) noexcept;
     [[nodiscard]] static float measureTexels(const math::Sphere3D& reach, const math::Mat4& viewProjection, math::Vec3 up, float height) noexcept;
     [[nodiscard]] static math::Sphere3D getSpotReach(const lighting3d::Light3D& light) noexcept;
     void measureFootprints(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& lightView) const;
