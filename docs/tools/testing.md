@@ -1050,6 +1050,7 @@ The command `haylen app test <app> --target web` takes these steps:
 
 - It builds the site of the app and verifies it, and serves it on a free port of this machine.
 - It opens the page in a headless Chrome that draws through SwiftShader, as `haylen app check` does, so the tests need no GPU and no window.
+- The browser has a camera and a microphone that Chrome simulates in place of those of the machine, so no test opens the camera of a person or hears their room: the camera shows a moving picture and the microphone beeps. Only the devices are simulated. The permissions of the site stay real, so a test sets the answer of the person with `page.session.send("Browser.setPermission", {permission: {name: "camera"}, setting: "granted"})`, or `"denied"` for a refusal.
 - It runs the classes that the files `*-tests.mjs` of the folder `ui-tests/web` of the app export with `export default class`, in the order of their files, and `--ui-test` picks classes by name. Each method whose name starts with `test` is a test. It gets the page of the app, which opens again for each test with the `launchArguments` of its class. A test fails with what it throws, or with an exception that the page did not catch, and then shows the last lines of the console of the page.
 
 ```js

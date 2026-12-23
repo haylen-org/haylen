@@ -44,11 +44,12 @@ class WebUiTestsTest:
 
     def test_the_runner_takes_the_browser_the_page_and_the_classes_and_a_failed_test_still_stops_the_server_and_the_browser(self, tmp_path, monkeypatch):
         ended = []
+        flags = []
         monkeypatch.setattr(ServedSite, "__init__", lambda self, folder: None)
         monkeypatch.setattr(ServedSite, "__enter__", lambda self: self)
         monkeypatch.setattr(ServedSite, "__exit__", lambda self, *_: ended.append("server"))
         monkeypatch.setattr(ServedSite, "page", lambda self, query="", path="": f"http://127.0.0.1:8000/{query}")
-        monkeypatch.setattr(HeadlessBrowser, "__enter__", lambda self: 9222)
+        monkeypatch.setattr(HeadlessBrowser, "__enter__", lambda self: flags.extend(self.arguments) or 9222)
         monkeypatch.setattr(HeadlessBrowser, "__exit__", lambda self, *_: ended.append("browser"))
         monkeypatch.setattr(Emscripten, "node", staticmethod(lambda: Path("node")))
         output = tmp_path / "output"
@@ -66,4 +67,5 @@ class WebUiTestsTest:
         assert failure.value.message == f"node {WebUiTests.RUNNER} 9222 http://127.0.0.1:8000/ {tests} {output} MenuTests"
         assert WebUiTests.RUNNER.is_file()
         assert ended == ["browser", "server"]
+        assert "--use-fake-device-for-media-stream" in flags, "The tests of an app open the camera and the microphone of the person who runs them."
         assert WebUiTests.STARTED.search("Running 3 UI tests.")

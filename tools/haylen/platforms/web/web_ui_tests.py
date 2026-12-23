@@ -23,6 +23,8 @@ class WebUiTests:
     FOLDER = "web"
     LANGUAGE = "JavaScript"
     PATTERN = "*-tests.mjs"
+    # The flag that gives the pages a camera and a microphone that Chrome simulates in place of those of the machine, so no test opens the camera of a person or hears their room. The permissions of the site still decide whether a page reaches them, as they do for real devices.
+    SIMULATED_MEDIA = "--use-fake-device-for-media-stream"
     # The line of the runner that starts the tests, which the bound of the start of the run waits for.
     STARTED = re.compile(r"^Running \d+ UI tests\.")
 
@@ -46,7 +48,8 @@ class WebUiTests:
         output = UiTestFolder.output(folder, WebUiTests.FOLDER)
         name = product.prepared.product.app.name
         self.context.terminal.step(f'Running the UI tests of "{name}" in a headless browser')
-        with ServedSite(product.path) as served, HeadlessBrowser(self.context, HeadlessBrowser.software_gpu(), f'the UI tests of "{name}"') as port:
+        browser = HeadlessBrowser(self.context, (*HeadlessBrowser.software_gpu(), WebUiTests.SIMULATED_MEDIA), f'the UI tests of "{name}"')
+        with ServedSite(product.path) as served, browser as port:
             UiTestRun(self.context, WebUiTests.STARTED).run(WebUiTests.command(port, served.page(), tests, output, request.classes), self.context.environment)
         if any(output.iterdir()):
             self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
