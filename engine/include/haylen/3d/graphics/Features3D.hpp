@@ -32,7 +32,7 @@ class Features3D final {
         std::array<std::string_view, 2> keptBy{};
     };
 
-    static constexpr std::array<ShaderFeature, 29> kShaderFeatures{{
+    static constexpr std::array<ShaderFeature, 30> kShaderFeatures{{
         {"additive", {"transparentViews"}}, {"barycentric", {"wireframes"}}, {"caster", {"shadows"}}, {"caustics", {"transmission"}}, {"color", {"vertexColors"}}, {"depthmoments", {"softShadows"}}, {"displaced", {"materialDisplacement"}}, {"display", {"displayModels"}}, {"extensions", {"materialExtensions"}}, {"gbuffer", {"screenEffects", "transmission"}}, {"layer", {"stereoViews"}}, {"logdepth", {"logarithmicDepth"}}, {"maps", {"materialTextures"}}, {"mask", {"alphaMask"}}, {"moments", {"softShadows"}}, {"morph", {"morphTargets"}}, {"motion", {"screenEffects"}}, {"occlusion", {"screenEffects"}}, {"outline", {"outlines"}}, {"pcss", {"softShadows"}}, {"preskinned", {"morphTargets", "skinning"}}, {"projected", {"materialExtensions"}}, {"reveal", {"weightedTransparency"}}, {"shadows", {"shadows"}}, {"simple", {"simpleModels"}}, {"skin", {"skinning"}}, {"stereo", {"stereoViews"}}, {"tangent", {"materialTextures", "materialExtensions"}}, {"transmission", {"transmission"}}, {"transmittance", {"shadows"}},
     }};
 
