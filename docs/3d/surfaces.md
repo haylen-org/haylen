@@ -10,7 +10,7 @@ A surface shader is a source in the [Haylen shader language](../graphics/shaders
 
 ## Writing a surface shader
 
-A source includes the contract and defines up to two blocks. The block `surface_vertex` defines `void haylen_vertex(inout HaylenVertex v)`, which may move each vertex, and the block `surface_fragment` defines `void haylen_surface(HaylenFragment f, inout HaylenSurface s)`, which fills the surface of each point. Each block declares the uniform blocks and textures it reads. A source that leaves out a block keeps the vertex as the mesh places it, or the surface that the contract starts with, white and opaque.
+A source includes the contract and defines two blocks. The block `surface_vertex` defines `void haylen_vertex(inout HaylenVertex v)`, which may move each vertex, and the block `surface_fragment` defines `void haylen_surface(HaylenFragment f, inout HaylenSurface s)`, which fills the surface of each point. Each block declares the uniform blocks and textures it reads. A hook that a surface does not need stays empty: an empty vertex hook keeps the vertex as the mesh places it, and an empty surface hook keeps the surface that the contract starts with, white and opaque.
 
 This source makes a surface of lava that flows and glows:
 
@@ -18,6 +18,8 @@ This source makes a surface of lava that flows and glows:
 @include haylen/3d/surface3d.glsl
 
 @block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+}
 @end
 
 @block surface_fragment
