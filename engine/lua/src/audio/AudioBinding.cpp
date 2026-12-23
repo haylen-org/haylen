@@ -1064,7 +1064,6 @@ int AudioBinding::setVoicePanningModel(lua_State* L) {
     return 0;
 }
 
-// Returns the place of a positional voice, a `Vec2` on the plane of a 2D scene or a `Vec3` in the world of a 3D scene, or nil for a voice that is not positional.
 int AudioBinding::getVoiceOcclusion(lua_State* L) {
     const haylen::audio::MixerClient::Occlusion occlusion = getClient(L).getOcclusion(checkVoice(L));
     lua_createtable(L, 0, 2);
@@ -1131,6 +1130,7 @@ std::optional<haylen::audio::Emitter> AudioBinding::findEmitter(lua_State* L, Ha
     }
 }
 
+// Returns the place of a positional voice, a `Vec2` on the plane of a 2D scene or a `Vec3` in the world of a 3D scene, or nil for a voice that is not positional.
 int AudioBinding::getVoicePosition(lua_State* L) {
     const std::optional<haylen::audio::Emitter> found = findEmitter(L, checkVoice(L));
     if (!found) {

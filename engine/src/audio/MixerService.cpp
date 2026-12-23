@@ -441,7 +441,6 @@ SpatializerClient::Spatialization MixerService::getSpatialization(SpatializerCli
     return MixerValues::fromSpatialization(getMixer().getSpatialization(space));
 }
 
-// The built-in spatializer places the voices again once the owner of the spatializer of a plugin ends, unless another spatializer took its place before.
 void MixerService::setOcclusion(HaylenHandle voice, const MixerClient::Occlusion& occlusion) {
     refuseInvalid([&] { getMixer().setOcclusion(voice, {.direct = occlusion.direct, .reverb = occlusion.reverb}); });
 }
@@ -520,6 +519,7 @@ void MixerService::removeZone(HaylenHandle zone) {
     getMixer().removeZone(zone);
 }
 
+// The built-in spatializer places the voices again once the owner of the spatializer of a plugin ends, unless another spatializer took its place before.
 void MixerService::setSpatializer(SpatializerClient spatializer, HaylenOwner owner) {
     spatializerOwner.disconnect();
     std::shared_ptr<Spatializer> placed = std::make_shared<ContractSpatializer>(spatializer);
