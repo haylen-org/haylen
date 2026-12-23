@@ -33,11 +33,20 @@ struct SkyBodies3D {
     // Whether the sky of these bodies looks the same as that of the others: the same light from directions that lie closer together than a sky shows.
     [[nodiscard]] bool isNear(const SkyBodies3D& other) const noexcept;
 
+    // Whether a body came, left, moved farther than `kJumpAngle` or took another hue since the bodies of a moment before, as at a cut, while a sun that only runs fast moves less in a frame.
+    [[nodiscard]] bool hasJumpedFrom(const SkyBodies3D& before) const noexcept;
+
+    // The angle of a jump in radians, three degrees, and the share by which a channel of a hue, the numbers of an air or a height change in one.
+    static constexpr float kJumpAngle = 0.05235988F;
+    static constexpr float kJumpShare = 0.1F;
+
   private:
     // The distance between two directions under which a sky stays as it is, about a hundredth of a degree.
     static constexpr float kNearDirections = 2e-4F;
 
     [[nodiscard]] static bool isNear(const Body& first, const Body& second) noexcept;
+    [[nodiscard]] static bool hasJumped(const Body& before, const Body& now) noexcept;
+    [[nodiscard]] static math::Vec3 getHue(const Body& body) noexcept;
 };
 
 } // namespace haylen::graphics3d

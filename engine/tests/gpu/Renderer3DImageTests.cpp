@@ -8446,7 +8446,7 @@ TEST_P(GpuRenderer3DTest, LightsTheGroundOfAnAtmosphereByItsSunOnce) {
     EXPECT_LT(readLight(sky, 2, 2), 0.99F);
 }
 
-// A sun that moved leaves the surfaces and their reflections in the light that a world whose sun always stood there gives them, once the bake that follows it came to its end.
+// A sun that sank a little in each frame leaves the surfaces and their reflections in the light that a world whose sun always stood there gives them, once the bakes that follow it came to their end.
 TEST_P(GpuRenderer3DTest, LightsAWorldWhoseSunMovedAsOneWhoseSunStoodThere) {
     if (!bakesEnvironments()) {
         GTEST_SKIP() << kNoEnvironments;
@@ -8472,9 +8472,13 @@ TEST_P(GpuRenderer3DTest, LightsAWorldWhoseSunMovedAsOneWhoseSunStoodThere) {
 
     world = worlds[0];
     const graphics::Image high = readScene();
-    worlds[0]->setLight(suns[0], makeSun(heights[1]));
     const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
     static_cast<void>(drawScene({}, std::nullopt));
+    constexpr int kSteps = 22;
+    for (int step = 1; step <= kSteps; ++step) {
+        worlds[0]->setLight(suns[0], makeSun(std::lerp(heights[0], heights[1], static_cast<float>(step) / static_cast<float>(kSteps))));
+        fixture->frames(1);
+    }
     ASSERT_TRUE(fixture->frameUntil([&renderer] { return renderer.isSettling(); })) << "The light of the sky never followed the sun.";
     ASSERT_TRUE(fixture->frameUntil([&renderer] { return !renderer.isSettling(); })) << "The light of the sky never came to rest.";
     const graphics::Image moved = readTarget(target);

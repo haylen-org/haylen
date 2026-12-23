@@ -3457,8 +3457,16 @@ TEST_F(Renderer3DTest, FollowsTheSunOfAnAtmosphereWithoutHoldingItsFramesBack) {
     fixture.frames(1);
     EXPECT_FALSE(getRenderer().isSettling());
 
-    // The first frame of the bake draws the sky with its table and its harmonics, and each of the others one face of the two levels of the reflection.
+    // A sun that jumps bakes the whole sky in that frame: its table, its six faces, the twelve of the reflection and its harmonics.
     sun.direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized();
+    world->setLight(light, sun);
+    fixture.frames(1);
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+    EXPECT_EQ(countEnvironmentPasses(), 20);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isSettling(); }));
+
+    // A sun that moves on bakes over frames: the first one draws the sky with its table and its harmonics, and each of the others one face of the two levels of the reflection.
+    sun.direction = math::Vec3{1.0F, -1.02F, 0.0F}.getNormalized();
     world->setLight(light, sun);
     for (int frame = 0; frame < EnvironmentBaker3D::kFollowSteps; ++frame) {
         fixture.frames(1);
@@ -3472,7 +3480,7 @@ TEST_F(Renderer3DTest, FollowsTheSunOfAnAtmosphereWithoutHoldingItsFramesBack) {
     // A sun that moves in every frame lets each bake come to its end, so the light of its sky moves on too.
     int bakingFrames = 0;
     for (int frame = 0; frame < 3 * EnvironmentBaker3D::kFollowSteps; ++frame) {
-        sun.direction = math::Vec3{1.0F, -1.0F - 0.01F * static_cast<float>(frame + 1), 0.0F}.getNormalized();
+        sun.direction = math::Vec3{1.0F, -1.02F - 0.01F * static_cast<float>(frame + 1), 0.0F}.getNormalized();
         world->setLight(light, sun);
         fixture.frames(1);
         bakingFrames += countEnvironmentPasses() > 1 ? 1 : 0;

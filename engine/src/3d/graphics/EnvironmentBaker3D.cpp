@@ -62,16 +62,16 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         }
     }
 
-    // The light of an atmosphere follows the sun, the moon and the height of the eye: its brightness at once, and its cube and its harmonics through bakes that take the newest sky as they begin, so the light moves on while the sun moves in every frame. The sky of another world bakes at once.
+    // The light of an atmosphere follows the sun, the moon and the height of the eye: its brightness at once, and its cube and its harmonics through bakes that take the newest sky as they begin, so the light moves on while the sun moves in every frame. A sky that jumped, or that of another world, bakes whole in this frame, so no frame shows the hue of the old one at the brightness of the new one.
     if (!entry.sight.isNear(place, kNearMeters, kNearShare) || !entry.sight.bodies.isNear(place.bodies)) {
-        if (entry.sight.world == place.world) {
-            entry.skyMoved = true;
-        } else {
+        if (place.hasJumpedFrom(entry.sight)) {
             holdIrradiance(entry);
             entry.bakesSky = true;
             entry.bakesHarmonics = takesSkyLight(entry.baked);
             ++entry.harmonicsRequest;
             ++entry.revision;
+        } else {
+            entry.skyMoved = true;
         }
         takeSight(entry, place);
     }
@@ -216,7 +216,7 @@ bool EnvironmentBaker3D::canFollow(const Entry& entry, const lighting3d::Environ
     using Sky = lighting3d::Environment3D::Sky;
     const lighting3d::Environment3D::Options& baked = entry.baked;
     const bool sameSky = entry.bakedVersion != 0 && baked.sky == Sky::Atmosphere && options.sky == Sky::Atmosphere && entry.sight.world == sight.world;
-    return sameSky && options.resolution == baked.resolution && options.ambient == baked.ambient && options.ambientColor == baked.ambientColor && options.groundColor == baked.groundColor && options.ambientHarmonics == baked.ambientHarmonics;
+    return sameSky && !AirOptics3D(options.atmosphere).hasJumpedFrom(AirOptics3D(baked.atmosphere)) && options.resolution == baked.resolution && options.ambient == baked.ambient && options.ambientColor == baked.ambientColor && options.groundColor == baked.groundColor && options.ambientHarmonics == baked.ambientHarmonics;
 }
 
 bool EnvironmentBaker3D::isFollowing(const Entry& entry, std::uint64_t frame) noexcept {

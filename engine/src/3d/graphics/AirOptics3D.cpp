@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 #include "haylen/math/Color.hpp"
 
@@ -12,6 +13,20 @@ AirOptics3D::AirOptics3D(const lighting3d::Environment3D::Atmosphere& atmosphere
     numbers = {
         pack(gas, 1.0F / atmosphere.airHeight), pack(atmosphere.hazeScattering * atmosphere.hazeDensity, 1.0F / atmosphere.hazeHeight), pack(haze, atmosphere.hazeAnisotropy), pack(ozone, atmosphere.planetRadius), pack({ground.r, ground.g, ground.b}, atmosphere.thickness),
     };
+}
+
+bool AirOptics3D::hasJumpedFrom(const AirOptics3D& before) const noexcept {
+    for (std::size_t row = 0; row < numbers.size(); ++row) {
+        for (std::size_t column = 0; column < numbers[row].size(); ++column) {
+            const float now = numbers[row][column];
+            const float then = before.numbers[row][column];
+            if (std::abs(now - then) > SkyBodies3D::kJumpShare * std::max(std::abs(now), std::abs(then))) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 double AirOptics3D::getHorizon(double height) const noexcept {

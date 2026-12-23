@@ -14,4 +14,8 @@ bool SkySight3D::isNear(const SkySight3D& other, double meters, double share) co
     return world == other.world && std::abs(height - other.height) <= std::max(meters, height * share);
 }
 
+bool SkySight3D::hasJumpedFrom(const SkySight3D& before) const noexcept {
+    return !before.isNear(*this, kJumpMeters, SkyBodies3D::kJumpShare) || bodies.hasJumpedFrom(before.bodies);
+}
+
 } // namespace haylen::graphics3d

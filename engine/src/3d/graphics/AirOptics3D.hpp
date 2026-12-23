@@ -20,6 +20,9 @@ class AirOptics3D final {
         return numbers;
     }
 
+    // Whether a number of the air changed by more than `SkyBodies3D::kJumpShare` of itself since the air of a moment before.
+    [[nodiscard]] bool hasJumpedFrom(const AirOptics3D& before) const noexcept;
+
     // How far a direction that looks at the horizon from a height climbs in each meter, 0 at the sea level and below 0 above it.
     [[nodiscard]] double getHorizon(double height) const noexcept;
 

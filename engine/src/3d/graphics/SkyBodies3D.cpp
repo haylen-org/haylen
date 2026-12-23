@@ -1,5 +1,7 @@
 #include "3d/graphics/SkyBodies3D.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <span>
 
 #include "haylen/3d/lighting/Light3D.hpp"
@@ -59,6 +61,29 @@ bool SkyBodies3D::isNear(const Body& first, const Body& second) noexcept {
     }
 
     return !first.shines() || (first.light == second.light && first.edge == second.edge && math::Vec3::distanceSquared(first.toward, second.toward) <= kNearDirections * kNearDirections);
+}
+
+bool SkyBodies3D::hasJumpedFrom(const SkyBodies3D& before) const noexcept {
+    return hasJumped(before.sun, sun) || hasJumped(before.moon, moon);
+}
+
+bool SkyBodies3D::hasJumped(const Body& before, const Body& now) noexcept {
+    if (before.shines() != now.shines()) {
+        return true;
+    }
+
+    if (!now.shines()) {
+        return false;
+    }
+
+    const math::Vec3 change = getHue(now) - getHue(before);
+    const float strongest = std::max({std::abs(change.x), std::abs(change.y), std::abs(change.z)});
+    return strongest > kJumpShare || math::Vec3::distanceSquared(before.toward, now.toward) > kJumpAngle * kJumpAngle;
+}
+
+// The light of a body that shines, with its strongest channel at 1.
+math::Vec3 SkyBodies3D::getHue(const Body& body) noexcept {
+    return body.light / std::max({body.light.x, body.light.y, body.light.z});
 }
 
 } // namespace haylen::graphics3d

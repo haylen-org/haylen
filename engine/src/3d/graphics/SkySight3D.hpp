@@ -18,6 +18,11 @@ struct SkySight3D {
 
     // Whether another eye of the same world sees the same sky, at a height within the meters and the share of this one.
     [[nodiscard]] bool isNear(const SkySight3D& other, double meters, double share) const noexcept;
+
+    // Whether the sky changed at once since the sight of a moment before, as at a cut: another world, a body that jumped or an eye that rose or sank by more than `kJumpMeters` and a tenth of its height.
+    [[nodiscard]] bool hasJumpedFrom(const SkySight3D& before) const noexcept;
+
+    static constexpr double kJumpMeters = 500.0;
 };
 
 } // namespace haylen::graphics3d
