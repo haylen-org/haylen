@@ -3450,15 +3450,15 @@ TEST_F(Renderer3DTest, DrawsBothLevelsOfDetailWhileOneTakesThePlaceOfTheOther) {
 
 // A group shows its parts up close and its joined mesh from far away, with a group inside it that shows its own levels only while the outer one shows it. A change draws both levels for its duration.
 TEST_F(Renderer3DTest, ShowsOneLevelOfAGroupAtATimeAndFadesBetweenThem) {
-    const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}));
+    const Mesh3D cube = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}));
     const Material3D material = Material3D::create();
     const LodGroups3D::Options near{.screenSizes = {0.5F}, .lodBias = 1000.0F};
     const LodGroups3D::Options distant{.screenSizes = {0.5F}, .lodBias = 0.001F};
     const LodGroup3D block = world->addLodGroup(near);
     const LodGroup3D house = world->addLodGroup({.screenSizes = {0.5F}, .lodBias = 1000.0F, .lodGroup = block});
-    const MeshInstance3D wall = world->add({.mesh = mesh, .materials = {material}, .lodGroup = house});
-    const MeshInstance3D plain = world->add({.mesh = mesh, .materials = {material}, .lodGroup = house, .lodGroupLevel = 1});
-    const MeshInstance3D joined = world->add({.mesh = mesh, .materials = {material}, .lodGroup = block, .lodGroupLevel = 1});
+    const MeshInstance3D wall = world->add({.mesh = cube, .materials = {material}, .lodGroup = house});
+    const MeshInstance3D plain = world->add({.mesh = cube, .materials = {material}, .lodGroup = house, .lodGroupLevel = 1});
+    const MeshInstance3D joined = world->add({.mesh = cube, .materials = {material}, .lodGroup = block, .lodGroupLevel = 1});
     renderWorldEachFrame();
     fixture.frames(2);
     EXPECT_EQ(getRenderer().getStats().instances, 1U);

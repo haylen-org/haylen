@@ -938,10 +938,10 @@ TEST_P(GpuMaterial3DTest, DrawsWhereTheStencilOfAnotherSurfaceLetsIt) {
 // A silhouette shows only where a wall hides the surface: the surface marks the pixels it shows in, and its copy, which draws behind what is nearer, keeps out of them.
 TEST_P(GpuMaterial3DTest, ShowsTheSilhouetteOfASurfaceThroughAWall) {
     using Options = graphics3d::Material3D::Options;
-    using Model = graphics3d::Material3D::Model;
-    const Options walls{.model = Model::Unlit, .baseColor = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .renderOrder = -1};
-    const Options shown{.model = Model::Unlit, .baseColor = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .stencil = graphics3d::Material3D::Stencil{.front = {.pass = Device::StencilOperation::Replace}, .reference = 1}};
-    const Options hidden{.model = Model::Unlit, .baseColor = {.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F}, .depthWrite = graphics3d::Material3D::DepthWrite::Never, .depthTest = graphics3d::Material3D::DepthTest::Farther, .stencil = graphics3d::Material3D::Stencil{.front = {.compare = Device::CompareFunction::NotEqual}, .reference = 1}, .renderOrder = 1};
+    constexpr graphics3d::Material3D::Model kUnlit = graphics3d::Material3D::Model::Unlit;
+    const Options walls{.model = kUnlit, .baseColor = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .renderOrder = -1};
+    const Options shown{.model = kUnlit, .baseColor = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .stencil = graphics3d::Material3D::Stencil{.front = {.pass = Device::StencilOperation::Replace}, .reference = 1}};
+    const Options hidden{.model = kUnlit, .baseColor = {.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F}, .depthWrite = graphics3d::Material3D::DepthWrite::Never, .depthTest = graphics3d::Material3D::DepthTest::Farther, .stencil = graphics3d::Material3D::Stencil{.front = {.compare = Device::CompareFunction::NotEqual}, .reference = 1}, .renderOrder = 1};
 
     coverView(shown, 0.0F, 3.0F);
     static_cast<void>(world->add({.mesh = makeQuad(3.0F), .materials = {graphics3d::Material3D::create(hidden)}}));

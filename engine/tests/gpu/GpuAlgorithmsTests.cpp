@@ -137,7 +137,7 @@ TEST_P(GpuAlgorithmsTest, SortsKeysOfEveryTypeWithTheirValues) {
 TEST_P(GpuAlgorithmsTest, SortsCellsAndTellsWhereEachOneStarts) {
     constexpr std::size_t kCells = 3000;
     for (const std::size_t count : kCounts) {
-        const Words cells = makeNumbers(count, [](std::uint32_t word) { return word % kCells; });
+        const Words cells = makeNumbers(count, [](std::uint32_t word) { return static_cast<std::uint32_t>(word % kCells); });
         const Buffer keys = makeBuffer(cells);
         const Buffer values = makeBuffer(makeIndices(count));
         const Buffer starts = makeBuffer(Words(kCells + 1));
