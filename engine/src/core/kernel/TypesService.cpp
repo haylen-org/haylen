@@ -137,12 +137,15 @@ const Variant& TypesService::invoke(HaylenInstance target, std::uint32_t method,
         throw ContractError(HAYLEN_RESULT_INVALID, std::format("The method \"{}\" of \"{}\" takes {} arguments, not {}.", found.getName(), found.getOwner().getName(), found.getArity(), arguments.size()));
     }
 
-    given.clear();
+    // The method may invoke another one through the service while its arguments are in use, so the storage of the arguments leaves the service for the call.
+    std::vector<Variant> values = std::exchange(given, {});
+    values.clear();
     for (const HaylenVariant& argument : arguments) {
-        given.push_back(ContractValues::fromC(argument));
+        values.push_back(ContractValues::fromC(argument));
     }
 
-    result = type.invoke(target.pointer, found, given);
+    result = type.invoke(target.pointer, found, values);
+    given = std::move(values);
     return result;
 }
 
