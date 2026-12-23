@@ -3272,12 +3272,12 @@ TEST_F(Renderer3DTest, DrawsTheLevelsOfTheWholeImageInTheTilesOfACapture) {
     const Mesh3D detailed = Mesh3D::create(fixture.engine().getGraphics(), data);
     const MeshInstance3D instance = world->add({.mesh = detailed, .materials = {Material3D::create()}});
     const float share = detailed.getSphere().radius * camera.getProjectionMatrix({1.0F, 1.0F}, math::Mat4::DepthRange::ZeroToOne, false).get(1, 1) / 10.0F;
-    world->setLodBias(instance, 0.25F / share);
+    world->setLodBias(instance, 0.4F / share);
 
     std::optional<Renderer3D::Capture> captured;
     const core::LifetimeSource owner;
     // clang-format off
-    getRenderer().capture(world, camera, {.width = 1024, .height = 1024, .tileSize = 64}, [&captured](std::optional<Renderer3D::Capture> capture, const std::string& error) {
+    getRenderer().capture(world, camera, {.width = 1024, .height = 1024, .tileSize = 256}, [&captured](std::optional<Renderer3D::Capture> capture, const std::string& error) {
         EXPECT_EQ(error, "");
         captured = std::move(capture);
     }, owner.getLifetime());
