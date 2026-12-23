@@ -13,6 +13,8 @@ class PluginScaffold:
     TEMPLATE = Repository.TEMPLATES / "plugin"
     ID = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
     IGNORED = frozenset({".DS_Store"})
+    # The words that Kotlin reserves and Java does not, which a Kotlin source writes between backticks in the name of a package, such as `in` for an identifier under the domain of India.
+    KOTLIN_WORDS = frozenset({"as", "fun", "in", "is", "object", "typealias", "typeof", "val", "when"})
 
     @staticmethod
     def tokens(identifier: str, package: str | None = None) -> dict[str, str]:
@@ -29,6 +31,12 @@ class PluginScaffold:
             # The template quotes the version of the contract, so it stays a JSON document, and the plugin takes it as a number.
             '"{{CONTRACT}}"': str(ContractDescription.recorded_version(Repository.ENGINE / "contract")),
         }
+
+    @staticmethod
+    def kotlin_tokens(tokens: dict[str, str]) -> dict[str, str]:
+        """The tokens as a Kotlin source takes them, with the reserved words of the package between backticks."""
+        parts = tokens["{{KOTLIN_PACKAGE}}"].split(".")
+        return {**tokens, "{{KOTLIN_PACKAGE}}": ".".join(f"`{part}`" if part in PluginScaffold.KOTLIN_WORDS else part for part in parts)}
 
     @staticmethod
     def substitute(text: str, tokens: dict[str, str]) -> str:
@@ -51,5 +59,6 @@ class PluginScaffold:
                 continue
             target = folder / PluginScaffold.substitute(source.relative_to(PluginScaffold.TEMPLATE).as_posix(), tokens)
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(PluginScaffold.substitute(source.read_text(encoding="utf-8"), tokens), encoding="utf-8")
+            written = PluginScaffold.kotlin_tokens(tokens) if source.suffix == ".kt" else tokens
+            target.write_text(PluginScaffold.substitute(source.read_text(encoding="utf-8"), written), encoding="utf-8")
         return PluginManifest.load(folder)

@@ -43,6 +43,12 @@ class AppScaffoldTest:
         assert all((app / name).read_bytes() == (AppScaffoldTest.COMMON / name).read_bytes() for name in AppScaffoldTest.SETTINGS)
         assert AppManifest.load(app).kind is kind
 
+    def test_the_kotlin_package_of_an_app_under_the_domain_of_india_keeps_the_reserved_word_between_backticks(self, tmp_path: Path):
+        app = AppScaffoldTest.new(tmp_path, [str(tmp_path / "notes"), "--identifier", "in.example.notes"])
+        android = app / "plugins" / AppScaffold.PLUGIN / "android"
+        assert next(android.rglob("*.kt")).read_text(encoding="utf-8").startswith("package `in`.example.notes.app\n")
+        assert 'namespace = "in.example.notes.app"' in (android / "build.gradle.kts").read_text(encoding="utf-8")
+
     def test_a_new_cpp_app_takes_the_keys_of_the_fragment_of_its_layer_and_runs_no_lua(self, tmp_path: Path):
         app = AppScaffoldTest.new(tmp_path, [str(tmp_path / "game"), "--kind", "cpp"])
         document = json.loads((app / AppManifest.FILE).read_text(encoding="utf-8"))
