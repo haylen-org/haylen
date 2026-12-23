@@ -2087,6 +2087,26 @@ TEST_P(GpuRenderer3DTest, CastsHardShadowsThroughStencilVolumesAndOntoAPlane) {
     }
 }
 
+// A blended pane between the camera and a wall in the shadow of a volume shows its own light, as it does with nothing behind it, since the images of the shadows of the screen tell of the wall alone.
+TEST_P(GpuRenderer3DTest, LightsABlendedSurfaceApartFromTheShadowBehindIt) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}, .castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Volume}));
+    const graphics3d::Material3D glass = graphics3d::Material3D::create({.baseColor = {.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 0.5F}, .roughness = 1.0F, .alphaMode = graphics3d::Material3D::AlphaMode::Blend});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glass}, .transform = math::Mat4::compose({0.0F, 0.0F, 2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const float alone = readLight(readScene(), kSize / 2, kSize / 2);
+    ASSERT_GT(alone, 0.05F);
+
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}), {.shadowVolume = true});
+    static_cast<void>(world->add({.mesh = box, .materials = {graphics3d::Material3D::create({})}, .shadowOnly = true}));
+    addLit(makeWall(true), math::Mat4::compose({0.0F, 0.0F, -1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    const graphics::Image image = readScene();
+    EXPECT_NEAR(readLight(image, kSize / 2, kSize / 2), alone, kLightTolerance);
+    EXPECT_GT(readLight(image, 2, kSize / 2), alone + 0.05F);
+}
+
 // A ball of clear glass floats over a lit floor under the sun straight above, with its focus at the floor. Without caustics its shadow is a little darker than the floor beside it, and with them the ball gathers the light it lets through into a spot under it brighter than the floor beside it, on the modern tier, while the portable tier keeps the plain shadow.
 TEST_P(GpuRenderer3DTest, FocusesTheLightThatAGlassBallLetsThroughIntoACaustic) {
     if (!castsShadows()) {
@@ -8428,7 +8448,9 @@ TEST_P(GpuRenderer3DTest, ShowsTheValuesOfItsSurfacesInTheDebugViews) {
     expectColor(wires, 15, kRow, math::Color::black());
 
     // The panel moves up by 4 of the 16 pixels at the top of the scale in each frame, which is a quarter of the light of the hue that points up, and the others stand still.
+    // The view draws once before the panel moves, so no frame that waits for its pipelines moves the panel further.
     camera.debugView = DebugView3D::Velocity;
+    static_cast<void>(readScene());
     float height = 0.0F;
     // clang-format off
     playScene([&](core::Engine& engine) {
@@ -8448,7 +8470,6 @@ TEST_P(GpuRenderer3DTest, ShowsTheValuesOfItsSurfacesInTheDebugViews) {
 TEST_P(GpuRenderer3DTest, DrawsEachFeatureAsTheCapabilitiesTell) {
     test::FeatureViews3D views(*fixture);
     for (const std::string& disagreement : views.findDisagreements()) {
-    // The view draws once before the panel moves, so no frame that waits for its pipelines moves the panel further.
         ADD_FAILURE() << disagreement;
     }
 }

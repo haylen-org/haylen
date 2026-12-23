@@ -2230,7 +2230,7 @@ struct Renderer3D::State {
     void applyTransmissionBlock(const View& view);
     void prepareShadowSampler();
     void prepareScaleShader();
-    void prepareBlackTexel();
+    void prepareScreenTexels();
     void loadSkyShader();
     void drawBackground(const View& view);
     void drawBackgroundDepth(const View& view);
@@ -2254,6 +2254,7 @@ struct Renderer3D::State {
     void drawScreenShadows(View& view);
     void drawShadowVolumes(const View& view, const lighting3d::Light3D& light);
     void drawPlanarCasters(View& view, const lighting3d::Light3D& light);
+    [[nodiscard]] bool castsDepth(const RenderWorld3D::Instances& instances, std::size_t place) const;
     [[nodiscard]] ViewEffect3D::Reconstruction makeReconstruction(const View& view) const noexcept;
     [[nodiscard]] static int getViews(const View& view) noexcept;
     [[nodiscard]] std::span<const ViewEffect3D::Eye> makeEyes(const View& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
@@ -2437,6 +2438,8 @@ struct Renderer3D::State {
     graphics::Buffer ltcBuffer;
     graphics::GpuObject<gpu::Device::Image> blackTexel;
     graphics::GpuObject<gpu::Device::Image> blackLayers;
+    graphics::GpuObject<gpu::Device::Image> whiteTexel;
+    graphics::GpuObject<gpu::Device::Image> whiteLayers;
     gpu::Device::Sampler linearSampler{};
     std::vector<View> views;
     std::size_t viewCount = 0;
@@ -4068,7 +4071,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
         view.indirect = {};
     }
 
-    prepareBlackTexel();
+    prepareScreenTexels();
     view.history = view.history && !resized && !made;
 }
 
@@ -6811,7 +6814,7 @@ void Renderer3D::State::prepareShadows() {
     }
 
     if (planned) {
-        prepareBlackTexel();
+        prepareScreenTexels();
     }
 
     noteShadows();
@@ -6894,17 +6897,27 @@ void Renderer3D::State::prepareShadowLayers() {
     }
 }
 
-// The black texel takes the place of an image of the light of the screen that no effect of a view writes, and an array of a black texel for each eye takes it in a pass of two views.
-void Renderer3D::State::prepareBlackTexel() {
+// A texel takes the place of each image of the light of the screen that a surface has none of: black for reflections and indirect light that nothing found, and white for shares that hold no light back. An array of a texel for each eye takes it in a pass of two views.
+void Renderer3D::State::prepareScreenTexels() {
     if (blackTexel.isValid()) {
         return;
     }
 
-    constexpr std::array<std::byte, 4 * gpu::Device::kMultiviewViews> kBlack{};
-    const std::array<std::span<const std::byte>, 1> texel{std::span<const std::byte>(kBlack).first(4)};
-    const std::array<std::span<const std::byte>, 1> layers{std::span<const std::byte>(kBlack)};
-    blackTexel = device.makeImage({.width = 1, .height = 1, .format = ViewEffect3D::kOcclusionFormat, .levels = texel, .label = "haylen-light3d-black"});
-    blackLayers = device.makeImage({.type = gpu::Device::TextureType::Array, .width = 1, .height = 1, .layers = gpu::Device::kMultiviewViews, .format = ViewEffect3D::kOcclusionFormat, .levels = layers, .label = "haylen-light3d-black-layers"});
+    constexpr std::size_t kTexelBytes = 4;
+    constexpr std::array<std::byte, kTexelBytes * gpu::Device::kMultiviewViews> kBlack{};
+    std::array<std::byte, kBlack.size()> white{};
+    white.fill(std::byte{0xFF});
+    // clang-format off
+    const auto make = [&](std::span<const std::byte> layers, std::string_view label) {
+        const std::array<std::span<const std::byte>, 1> levels{layers};
+        const auto count = static_cast<int>(layers.size() / kTexelBytes);
+        return device.makeImage({.type = count > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat, .width = 1, .height = 1, .layers = count, .format = ViewEffect3D::kOcclusionFormat, .levels = levels, .label = label});
+    };
+    // clang-format on
+    blackTexel = make(std::span(kBlack).first(kTexelBytes), "haylen-light3d-black");
+    blackLayers = make(kBlack, "haylen-light3d-black-layers");
+    whiteTexel = make(std::span(white).first(kTexelBytes), "haylen-light3d-white");
+    whiteLayers = make(white, "haylen-light3d-white-layers");
 }
 
 void Renderer3D::State::prepareScaleShader() {
@@ -8377,6 +8390,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
         .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
+        .primitive = lines ? gpu::Device::Primitive::Lines : gpu::Device::Primitive::Triangles,
         .indexType = mesh.getIndexType(),
         .colors = std::span(&color, 1),
         .depthStencil = depthStencil,
@@ -8390,7 +8404,6 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
 }
 
 // Effects that name the same layers and stencil share one mask, apart from the effects of the scene, whose mask follows the jitter of the frame, as their light does. A frame that draws the masks of the frame before allocates nothing.
-        .primitive = lines ? gpu::Device::Primitive::Lines : gpu::Device::Primitive::Triangles,
 void Renderer3D::State::collectPostMasks(View& view) {
     view.postMaskCount = 0;
     view.postMaskOfEffect.assign(view.postEntries.size(), kNoMask);
@@ -9026,7 +9039,16 @@ void Renderer3D::State::drawScreenShadows(View& view) {
     }
 }
 
-// Every instance that casts shadows with a mesh that keeps a shadow volume draws its volume unless its materials show their wireframes alone, each copy of a batch with its own matrix, away from a directional light by its shadow distance and from a spot or point light by its range, which a spot or point light skips for an instance that lies past it. The first eye of a pair that draws both eyes in one pass draws each volume for both eyes through the matrix and the row of each eye.
+// Whether a surface of the instance casts its depth into the maps of the lights, unlike the blended ones, which let light through, and those that never cast.
+bool Renderer3D::State::castsDepth(const RenderWorld3D::Instances& instances, std::size_t place) const {
+    // clang-format off
+    return std::ranges::any_of(instances.meshes[place].getSubmeshes(0), [&](const MeshData3D::Submesh& submesh) {
+        return planner.getCast(getMaterial(instances.materials[place], submesh.material)) == ShadowPlanner3D::Cast::Depth;
+    });
+    // clang-format on
+}
+
+// Every instance that casts shadows with a mesh that keeps a shadow volume draws its volume while a surface of it holds back the whole light, as an opaque or a masked one does, each copy of a batch with its own matrix, away from a directional light by its shadow distance and from a spot or point light by its range, which a spot or point light skips for an instance that lies past it. The first eye of a pair that draws both eyes in one pass draws each volume for both eyes through the matrix and the row of each eye.
 void Renderer3D::State::drawShadowVolumes(const View& view, const lighting3d::Light3D& light) {
     gpu::Device& gpu = device.getGpu();
     const bool positional = light.type != lighting3d::Light3D::Type::Directional;
@@ -9045,7 +9067,7 @@ void Renderer3D::State::drawShadowVolumes(const View& view, const lighting3d::Li
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
         const std::optional<Mesh3D::ShadowVolume>& volume = instances.meshes[place].getShadowVolume();
-        if (!volume || !ShadowPlanner3D::isCasting(instances, place) || std::ranges::none_of(instances.materials[place], &Material3D::drawsSurface)) {
+        if (!volume || !ShadowPlanner3D::isCasting(instances, place) || !castsDepth(instances, place)) {
             continue;
         }
 
@@ -9769,7 +9791,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
 
         prepareShadowSampler();
         prepareScaleShader();
-        prepareBlackTexel();
+        prepareScreenTexels();
     }
 
     if (view.weightedDraws == 0) {
@@ -10191,13 +10213,16 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
         bindings.samplers[kNearestSamplerSlot] = clusterSampler;
     }
 
-    // The images of reflections and indirect light read through the sampler of single texels, and an image that no effect of the view writes is the black texel, or its array in a pass of two views, which a transmissive surface also reads for the occlusion of a view without effects, whose lights read none of it.
+    // The images of the light of the screen read through the sampler of single texels, and one that no effect of the view writes is a texel, or an array of a texel for each eye in a pass of two views. The images tell the surfaces of the G-buffer, so a surface that stays out of it, such as a blended one, takes its whole light instead of the shadows and the reflections of the surface behind it.
     if ((bits & kOcclusionBit) != 0) {
-        const gpu::Device::Image black = (bits & kStereoBit) != 0 ? blackLayers.get() : blackTexel.get();
-        bindings.textures[kOcclusionSlot] = view.occlusion.isValid() ? view.occlusion.get() : black;
+        const bool stereo = (bits & kStereoBit) != 0;
+        const bool measured = getDrawQueue(draw) <= Queue::Mask;
+        const gpu::Device::Image black = stereo ? blackLayers.get() : blackTexel.get();
+        const gpu::Device::Image white = stereo ? whiteLayers.get() : whiteTexel.get();
+        bindings.textures[kOcclusionSlot] = measured && view.occlusion.isValid() ? view.occlusion.get() : white;
         bindings.samplers[kNearestSamplerSlot] = clusterSampler;
-        bindings.textures[kReflectionsSlot] = view.reflections.isValid() ? view.reflections.get() : black;
-        bindings.textures[kIndirectSlot] = view.indirect.isValid() ? view.indirect.get() : black;
+        bindings.textures[kReflectionsSlot] = measured && view.reflections.isValid() ? view.reflections.get() : black;
+        bindings.textures[kIndirectSlot] = measured && view.indirect.isValid() ? view.indirect.get() : black;
     }
 
     // A soft surface reads the depth and the normals of the G-buffer through the sampler of single texels.

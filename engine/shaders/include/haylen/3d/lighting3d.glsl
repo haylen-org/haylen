@@ -1282,7 +1282,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     vec3 sky = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
 #ifdef HAYLEN_OCCLUSION
-    haylen_screen_shares = haylen_screen_texel(haylen_view_occlusion, ivec2(gl_FragCoord.xy));
+    haylen_screen_shares = haylen_screen_texel(haylen_view_occlusion, min(ivec2(gl_FragCoord.xy), haylen_screen_last(haylen_view_occlusion)));
 #endif
 
     for (int index = 0; index < 2048; ++index) {

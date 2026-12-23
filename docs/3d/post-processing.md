@@ -578,13 +578,13 @@ An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](.
 
 An effect of the screen is a step that a view runs on what it sees before its surfaces light themselves, such as ambient occlusion, contact shadows, reflections or the light that surfaces bounce onto each other. A camera names its effects in `effects`, in the order they run. A view whose camera names effects first draws its opaque and masked surfaces once more, one sample each, into a thin G-buffer: a depth image and an image of their normals, folded onto an octahedron in two channels, with their roughness. Blended surfaces stay out of it. A view whose camera names no effect draws no G-buffer and costs nothing more.
 
-Each effect reads the G-buffer and writes the light of the screen of the view, which every lit surface of the view then reads at its pixel:
+Each effect reads the G-buffer and writes the light of the screen of the view, which every lit surface of the G-buffer then reads at its pixel:
 
 - The occlusion image keeps in its red channel the share of the light of the sky, the ambient and hemisphere lights, that reaches each pixel, and in its green, blue and alpha channels the share of the direct light of each of the first three lights of the view that ask for `contactShadows`.
 - The image of reflections keeps the light that the surfaces mirror, which replaces their reflection of the sky by the share that the effect found.
 - The image of indirect light keeps the light that other surfaces bounce onto each pixel, which the surfaces add to their diffuse light, taking the light of the sky only for the share that found nothing.
 
-The lit surfaces of a view whose effects write the light of its screen read all three images at their pixel, through programs of their own, while a view without such effects keeps the programs that read none. An image that no effect of the view writes is an image of one black texel in its place, so a view with ambient occlusion alone pays two more reads of one texel that stays in the cache for each lit pixel, and no image of the size of the view.
+The lit surfaces of a view whose effects write the light of its screen read all three images at their pixel, through programs of their own, while a view without such effects keeps the programs that read none. An image that no effect of the view writes is an image of one black texel in its place, so a view with ambient occlusion alone pays two more reads of one texel that stays in the cache for each lit pixel, and no image of the size of the view. Blended and transmissive surfaces stay out of the G-buffer, so the images tell of the surface behind them, and they take the light of the sky and of the lights without the occlusion, the contact shadows and the reflections of the screen.
 
 ### History and motion
 
