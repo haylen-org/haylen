@@ -209,7 +209,8 @@ void GpuAlgorithms::checkOffset(const Buffer& buffer, std::string_view name, std
 
 void GpuAlgorithms::checkApart(std::span<const Buffer> buffers) {
     for (std::size_t index = 0; index < buffers.size(); ++index) {
-        if (buffers[index].isValid() && std::ranges::find(buffers.subspan(index + 1), buffers[index]) != buffers.end()) {
+        const std::span<const Buffer> others = buffers.subspan(index + 1);
+        if (buffers[index].isValid() && std::ranges::find(others, buffers[index]) != others.end()) {
             throw std::invalid_argument("An algorithm takes a buffer of its own for each of its options, and one buffer serves two of them.");
         }
     }
