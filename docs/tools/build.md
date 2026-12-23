@@ -988,6 +988,10 @@ TinyEXR brings a copy of Zstandard of its own in its folder `deps/zstd`, with ev
 
 The MSVC compiler refuses three places of the sources of TinyEXR, so the library failed to compile on Windows. Its header `src/safec.h` asks `__has_c_attribute` about an attribute of Clang by its name with the prefix `clang::`, and MSVC takes only a plain name in that question, so the patch asks only Clang, the one compiler that has the attribute. The macro `_Take` of that header, which moves a pointer out of its place and leaves null there, is a statement expression, which MSVC does not have, so with MSVC the patch gives the macro a function that does the same. The count of threads in `src/exr_thread.c` is an `_Atomic int`, which MSVC takes only as an experimental option, so the patch declares it with `exr_atomic_long`, the atomic type that the library has for every compiler.
 
+#### ngtcp2-secure-clear.patch
+
+The library ngtcp2 clears the secrets of a connection on Windows with `SecureZeroMemory`, which `windows.h` declares. Its own header brings the headers of Windows only for the socket addresses of the system, and the engine builds the library with its generic addresses, so nothing declared that function and no program that holds QUIC linked on Windows. The patch includes `windows.h` in `lib/ngtcp2_str.c`, the one source that calls it.
+
 #### basis-universal-engine-zstd.patch
 
 The transcoder and the encoder of Basis Universal include the header of the copy of Zstandard that the project bundles in its folder `zstd`, for the KTX2 files whose levels Zstandard supercompresses. The engine already links Zstandard, so the patch includes the header of the Zstandard of the engine in `transcoder/basisu_transcoder.cpp` and in the three sources of the encoder that compress with it, and both libraries compile without the copy and link `libzstd_static`.

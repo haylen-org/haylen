@@ -106,12 +106,18 @@ haylen_disable_warnings(${varn_compiled_targets})
 haylen_check_dependency_memory(varn-runtime varn-core)
 
 # QUIC carries the WebTransport clients and servers of the platforms that open UDP sockets, through ngtcp2 and its crypto backend on the OpenSSL that Varn builds with TLS, whose API of QUIC the backend needs. Only the static library builds, and its addresses are the generic ones of ngtcp2, since the engine hands it addresses that it reads itself and never a socket of the system. The OpenSSL of Varn builds after the configure, so the checks of its symbols of QUIC take their answers from the options. A build without the TLS of Varn, such as the web, has no QUIC.
+# The library clears its secrets on Windows with a function whose header comes only with the socket addresses of the system, so a patch includes that header.
 if(VARN_ENABLE_TLS)
+  set(ngtcp2_patches "${CMAKE_CURRENT_LIST_DIR}/patches/ngtcp2-secure-clear.patch")
+  set(ngtcp2_hash 47a45831928b84f6829834326820b25ecc5728a4971dd1b0cbd7dd4aed99c4d7)
+  haylen_patched_package_key(ngtcp2_cache_key ${ngtcp2_hash} ${ngtcp2_patches})
   CPMAddPackage(
     NAME ngtcp2
     VERSION 1.27.0
     URL "https://github.com/ngtcp2/ngtcp2/releases/download/v1.27.0/ngtcp2-1.27.0.tar.xz"
-    URL_HASH SHA256=47a45831928b84f6829834326820b25ecc5728a4971dd1b0cbd7dd4aed99c4d7
+    URL_HASH SHA256=${ngtcp2_hash}
+    PATCHES ${ngtcp2_patches}
+    CUSTOM_CACHE_KEY ${ngtcp2_cache_key}
     OPTIONS "ENABLE_LIB_ONLY ON" "ENABLE_SHARED_LIB OFF" "ENABLE_STATIC_LIB ON" "ENABLE_OPENSSL ON" "ENABLE_GNUTLS OFF" "ENABLE_BORINGSSL OFF" "ENABLE_PICOTLS OFF" "ENABLE_WOLFSSL OFF"
       "HAVE_SSL_PROVIDE_QUIC_DATA OFF" "HAVE_SSL_SET_QUIC_TLS_CBS ON"
     EXCLUDE_FROM_ALL YES

@@ -1,0 +1,14 @@
+Includes the header that declares `SecureZeroMemory`, which the header of the library brings only with the socket addresses of the system.
+
+--- a/lib/ngtcp2_str.c
++++ b/lib/ngtcp2_str.c
+@@ -26,6 +26,9 @@
+ 
+ #include <string.h>
+ #include <assert.h>
++#ifdef WIN32
++#  include <windows.h>
++#endif /* defined(WIN32) */
+ 
+ #include "ngtcp2_macro.h"
+ #include "ngtcp2_unreachable.h"
