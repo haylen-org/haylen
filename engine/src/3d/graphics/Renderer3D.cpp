@@ -1292,6 +1292,7 @@ struct Renderer3D::State {
         math::Mat4 previousViewMatrix;
         math::Mat4 previousProjection;
         math::Mat4 previousViewProjection;
+        math::Quat skyRotation = math::Quat::identity();
         ViewEffect3D::Reconstruction previousReconstruction;
         math::DVec3 origin{};
         bool continues = false;
@@ -1592,6 +1593,17 @@ struct Renderer3D::State {
     struct SkyStereoDepthBlock {
         std::array<float, 4> farDepth{};
         std::array<std::array<float, 16>, 2> eyeToWorld{};
+    };
+
+    // The block of the motion of the sky, whose numbers `skymotion3d.glsl` describes, and the block of a pass of two views, with the matrix of each eye.
+    struct SkyMotionBlock {
+        std::array<float, 4> pixels{};
+        std::array<float, 16> toPrevious{};
+    };
+
+    struct SkyMotionStereoBlock {
+        std::array<float, 4> pixels{};
+        std::array<std::array<float, 16>, 2> toPrevious{};
     };
 
     struct SkyEnvironmentBlock {
@@ -2565,6 +2577,19 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(const View& view, SkyProgram program);
     [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(const View& view, bool showsImage);
     [[nodiscard]] math::Mat4 getSkyToWorld(const View& view) const;
+
+    // The matrix of a view without the position of its camera.
+    [[nodiscard]] static math::Mat4 getTurn(const math::Mat4& viewMatrix) noexcept;
+
+    // The rotation of the background of a view in its world, whose turn shows, or nothing for a background that stands still in the view, such as a color or a flat image.
+    [[nodiscard]] static std::optional<math::Quat> getSkyRotation(const View& view);
+    [[nodiscard]] static math::Quat getStarRotation(const View& view);
+
+    // The motion of the sky of a view since the frame before, which the G-buffer keeps for the pixels without a surface. The matrix takes a point of the view in clip space to where the frame before showed that point of the sky, and is empty for a sky that stayed where it was.
+    void drawSkyMotion(View& view);
+    [[nodiscard]] std::optional<math::Mat4> findSkyMotion(View& view) const;
+    [[nodiscard]] math::Mat4 getSkyMotion(const View& view, const math::Quat& turned) const;
+    [[nodiscard]] gpu::Device::Pipeline getSkyMotionPipeline(const View& view);
     [[nodiscard]] SkyStereoDepthBlock makeSkyStereoBlock(const View& view) const;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
     void resolveView(const View& view, std::size_t index);
@@ -3948,6 +3973,16 @@ void Renderer3D::State::foldCamera(View& view) const {
     device.requestLevels(view.camera.background.image);
     device.requestLevels(view.camera.background.depth);
     view.digest = fold(view.digest, view.environment ? view.environment->revision : 0U);
+    if (view.camera.clear == Camera3D::Clear::Environment && view.environment) {
+        view.digest = fold(view.digest, getEnvironment(view)->getVersion());
+    }
+
+    if (const std::optional<math::Quat> rotation = getSkyRotation(view)) {
+        for (const float value : {rotation->x, rotation->y, rotation->z, rotation->w}) {
+            view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(value));
+        }
+    }
+
     const Camera3D& sight = getSightCamera(view);
     view.digest = fold(view.digest, static_cast<std::uint64_t>(sight.clipMode));
     for (const math::Plane3D& plane : sight.clipPlanes) {
@@ -9190,6 +9225,9 @@ void Renderer3D::State::drawSurfaces(View& view) {
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     drawDepthSurfaces(view, Queue::Mask, getViewBits(view) | (moving ? kMotionBit : 0U), false);
+    if (moving) {
+        drawSkyMotion(view);
+    }
     composer.endPass();
 }
 
@@ -12227,7 +12265,7 @@ Renderer3D::State::SkyBodiesBlock Renderer3D::State::makeBodiesBlock(const View&
     }
 
     const math::Vec3 overhead = optics.getThrough(height, 1.0);
-    block.starTurn = getSkyTurn((view.camera.environment ? options.rotation : view.world->getEnvironmentRotation() * options.rotation).getNormalized());
+    block.starTurn = getSkyTurn(getStarRotation(view));
     block.starAir = {-std::log(std::max(overhead.x, kDarkestShare)), -std::log(std::max(overhead.y, kDarkestShare)), -std::log(std::max(overhead.z, kDarkestShare)), options.starIntensity * light * optics.getDarkness(view.sight)};
     return block;
 }
@@ -12348,14 +12386,101 @@ std::array<float, 4> Renderer3D::State::getBackgroundFit(const Camera3D::Backgro
 
 // The matrix from the corners of the view to the near plane in the world, through the projection and the turn of the view without its position, so the camera of the matrix stands at the origin.
 math::Mat4 Renderer3D::State::getSkyToWorld(const View& view) const {
-    math::Mat4 turn = view.viewMatrix;
-    turn.values[12] = 0.0F;
-    turn.values[13] = 0.0F;
-    turn.values[14] = 0.0F;
     const float nearDepth = depth.reversedDepth ? 1.0F : depth.depthRange == math::Mat4::DepthRange::ZeroToOne ? 0.0F : -1.0F;
     math::Mat4 nearPlane = math::Mat4::identity();
     nearPlane.values[10] = nearDepth;
-    return (view.projection * turn).getInverse() * nearPlane;
+    return (view.projection * getTurn(view.viewMatrix)).getInverse() * nearPlane;
+}
+
+math::Mat4 Renderer3D::State::getTurn(const math::Mat4& viewMatrix) noexcept {
+    math::Mat4 turn = viewMatrix;
+    turn.values[12] = 0.0F;
+    turn.values[13] = 0.0F;
+    turn.values[14] = 0.0F;
+    return turn;
+}
+
+// The sky of an atmosphere stands still in its world while its stars turn, and the stars are what shows where the sky moved to.
+std::optional<math::Quat> Renderer3D::State::getSkyRotation(const View& view) {
+    const Camera3D::Background& background = view.camera.background;
+    if (view.camera.clear == Camera3D::Clear::Image && background.projection != Camera3D::BackgroundProjection::Flat) {
+        return math::Quat::fromAxisAngle(math::Vec3::up(), background.rotation);
+    }
+
+    if (view.camera.clear != Camera3D::Clear::Environment || !view.environment) {
+        return std::nullopt;
+    }
+
+    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
+    return holdsAir ? getStarRotation(view) : (view.environmentRotation * options.background.rotation).getNormalized();
+}
+
+// The stars of an atmosphere turn with the rotation of its environment, and with that of the world where the world names it.
+math::Quat Renderer3D::State::getStarRotation(const View& view) {
+    const math::Quat& rotation = getEnvironment(view)->getOptions().rotation;
+    return (view.camera.environment ? rotation : view.world->getEnvironmentRotation() * rotation).getNormalized();
+}
+
+// The clear values of the G-buffer already say that a sky without motion stayed, so a view whose camera and sky hold still draws nothing here.
+void Renderer3D::State::drawSkyMotion(View& view) {
+    const bool stereo = view.eyeLayer == 0;
+    const std::optional<math::Mat4> first = findSkyMotion(view);
+    const std::optional<math::Mat4> second = stereo ? findSkyMotion(views[*view.partner]) : std::nullopt;
+    if (!first && !second) {
+        return;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    gpu.applyPipeline(getSkyMotionPipeline(view));
+    const std::array<float, 4> pixels{static_cast<float>(view.width), static_cast<float>(view.height), depth.reversedDepth ? 0.0F : 1.0F, 0.0F};
+    if (stereo) {
+        const math::Mat4 still = math::Mat4::identity();
+        const SkyMotionStereoBlock block{.pixels = pixels, .toPrevious = {first.value_or(still).values, second.value_or(still).values}};
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+    } else {
+        const SkyMotionBlock block{.pixels = pixels, .toPrevious = first->values};
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+    }
+
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+    ++stats.pipelineChanges;
+}
+
+std::optional<math::Mat4> Renderer3D::State::findSkyMotion(View& view) const {
+    const std::optional<math::Quat> rotation = getSkyRotation(view);
+    if (!rotation) {
+        return std::nullopt;
+    }
+
+    const math::Quat before = std::exchange(view.skyRotation, *rotation);
+    const bool turned = view.continues && before != *rotation;
+    if (!turned && view.steadyProjection == view.previousSteadyProjection && getTurn(view.viewMatrix) == getTurn(view.previousViewMatrix)) {
+        return std::nullopt;
+    }
+
+    return getSkyMotion(view, turned ? (before * rotation->getInverse()).getNormalized() : math::Quat::identity());
+}
+
+// The way back goes from the view to a direction of the world, turns it to where the sky stood in the frame before and looks at it through the camera of that frame, with the jitter of this one, as the surfaces do.
+math::Mat4 Renderer3D::State::getSkyMotion(const View& view, const math::Quat& turned) const {
+    const math::Mat4 before = applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * getTurn(view.previousViewMatrix);
+    return before * math::Mat4::compose({}, turned, {1.0F, 1.0F, 1.0F}) * getSkyToWorld(view);
+}
+
+gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const View& view) {
+    const graphics::Shader& shader = shaders.get("skymotion3d");
+    const bool stereo = view.eyeLayer == 0;
+    const std::uint64_t key = static_cast<std::uint64_t>(view.depthFormat) | (stereo ? std::uint64_t{1} << 8U : 0U);
+    if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
+        return found;
+    }
+
+    const std::array<gpu::Device::ColorTarget, 2> colors{{{.format = ViewEffect3D::kNormalsFormat}, {.format = ViewEffect3D::kMotionFormat}}};
+    const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
+    const graphics::Shader::Program& program = shader.getProgram(device, stereo ? "skymotion3d_stereo" : "skymotion3d", stereo ? gpu::Device::kMultiviewViews : 1);
+    return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors), .depthStencil = depthStencil, .label = "haylen-skymotion3d"}));
 }
 
 // The sky of a pass of two views takes the matrix of each eye in its vertex stage, the first eye from its view and the second from the view of the other eye.

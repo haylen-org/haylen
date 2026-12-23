@@ -8993,6 +8993,58 @@ TEST_P(GpuRenderer3DTest, ShowsTheStarsOfTheNightAlone) {
     EXPECT_EQ(countChanges(readSky(1.0F, math::Quat::identity()), readSky(0.0F, math::Quat::identity())), 0);
 }
 
+// The stars stay as sharp under temporal antialiasing while the camera turns below them, or the sky above it, by more than two pixels in each frame as they are once both stand still, since the history follows where each star was. A history that stays in its pixel loses nearly all of their light.
+TEST_P(GpuRenderer3DTest, KeepsTheStarsSharpWhileTheViewTurnsUnderTemporalAntialiasing) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    camera.position = {0.0F, 2.0F, 0.0F};
+    camera.fieldOfView = math::Math::radians(40.0F);
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.samples = 1;
+    camera.antialiasing = "temporal";
+    static_cast<void>(world->addLight({.intensity = 1.0F, .direction = {0.0F, 0.5F, 1.0F}}));
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16}));
+
+    // The view draws while it turns and keeps its last image after that, so the read shows the last frame of the turn.
+    int frame = 0;
+    // clang-format off
+    const auto measureStars = [this, &frame](float cameraTurn, float skyTurn) {
+        frame = 0;
+        camera.cut();
+        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &frame, cameraTurn, skyTurn](core::Engine& engine) {
+            if (frame >= kSettleFrames) {
+                return;
+            }
+
+            const auto left = static_cast<float>(kSettleFrames - ++frame);
+            camera.rotation = math::Quat::fromAxisAngle(math::Vec3::right(), 0.8F + left * cameraTurn);
+            world->setEnvironmentRotation(math::Quat::fromAxisAngle(math::Vec3::right(), left * skyTurn));
+            engine.getFrameComposer().beginCapture(target);
+            engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            engine.getFrameComposer().endCapture();
+        }));
+        EXPECT_TRUE(fixture->frameUntil([&frame] { return frame >= kSettleFrames; }));
+        const graphics::Image image = readTarget(target);
+        float light = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float star = readLight(image, x, y);
+                light += star * star;
+            }
+        }
+        return light;
+    };
+    // clang-format on
+
+    constexpr float kTurn = 0.025F;
+    const float still = measureStars(0.0F, 0.0F);
+    ASSERT_GT(still, 0.0F);
+    EXPECT_GT(measureStars(kTurn, 0.0F), still * 0.4F);
+    EXPECT_GT(measureStars(0.0F, kTurn), still * 0.4F);
+}
+
 // A sun that sank a little in each frame leaves the surfaces and their reflections in the light that a world whose sun always stood there gives them, once the bakes that follow it came to their end.
 TEST_P(GpuRenderer3DTest, LightsAWorldWhoseSunMovedAsOneWhoseSunStoodThere) {
     if (!bakesEnvironments()) {
