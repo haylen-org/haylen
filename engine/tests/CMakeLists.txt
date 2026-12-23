@@ -198,6 +198,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/TextureLevels3DTests.cpp
   3d/graphics/TimeOfDayComponent3DTests.cpp
   3d/graphics/VertexAnimation3DTests.cpp
+  3d/graphics/Volume3DTests.cpp
   3d/graphics/Water3DTests.cpp
   3d/graphics/WorldInspector3DTests.cpp
   3d/graphics/XrControllers3DTests.cpp

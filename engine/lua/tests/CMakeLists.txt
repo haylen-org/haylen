@@ -83,6 +83,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/SurfaceShaders3DTests.cpp
   3d/graphics/VertexAnimation3DTests.cpp
   3d/graphics/Visibility3DTests.cpp
+  3d/graphics/Volume3DTests.cpp
   3d/graphics/Water3DTests.cpp
   3d/lighting/Environment3DTests.cpp
   3d/lighting/LightProbes3DTests.cpp

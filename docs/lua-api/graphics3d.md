@@ -66,6 +66,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setFont(component, font)`](#graphics3dsetfontcomponent-font) | Nothing | [The text component](#the-text-component) |
 | [`graphics3d.setLineData(component, data)`](#graphics3dsetlinedatacomponent-data) | Nothing | [The line component](#the-line-component) |
 | [`graphics3d.setPointData(component, data)`](#graphics3dsetpointdatacomponent-data) | Nothing | [The point component](#the-point-component) |
+| [`graphics3d.setVolumeData(component, data)`](#graphics3dsetvolumedatacomponent-data) | Nothing | [The volume component](#the-volume-component) |
+| [`graphics3d.newVolumeData(options)`](#graphics3dnewvolumedataoptions) | New values of a volume | [VolumeData3D](#volumedata3d) |
+| [`graphics3d.newVolumeDataAsync(options, control)`](#graphics3dnewvolumedataasyncoptions-control) | A promise of new values of a volume | [VolumeData3D](#volumedata3d) |
 | [`graphics3d.guiPanel(component)`](#graphics3dguipanelcomponent) | The panel of a component | [The panel component](#the-panel-component) |
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setMorphWeights(component, weights)`](#graphics3dsetmorphweightscomponent-weights) | Nothing | [The mesh component](#the-mesh-component) |
@@ -909,6 +912,56 @@ The properties of the `points3d` component, which `node:addComponent('points3d',
 | `castsShadows` | boolean | `false` | Whether they cast shadows. |
 | `receivesShadows` | boolean | `true` | Whether shadows fall on them while they are `lit`. |
 | `visible` | boolean | `true` | Whether they show while their node is on. |
+
+### The volume component
+
+The `volume3d` component of a [3D node](nodes.md#component) shows a [`Volume3D`](#volume3d) at the world transform of its node in the render world of the [world](nodes.md#world) of its tree, as the [volumes guide](../3d/volumes.md#on-nodes) explains. The volume leaves the render world while its node is off, and a component without values shows nothing.
+
+```lua
+local engine = tree:add({name = 'engine'}):addComponent('volume3d', {volume = 'scans/engine.ktx2', density = 40})
+engine:set('cropMax', m.vec3(0.5, 1, 1))
+```
+
+#### graphics3d.setVolumeData(component, data)
+
+Shows the [`VolumeData3D`](#volumedata3d) `data` in a [`Component`](nodes.md#component) of the type `volume3d` in place of the values of its path, so a save of the node leaves the data out. A component of another type raises `The volume of a node needs a component of the type "volume3d".`.
+
+```lua
+graphics3d.setVolumeData(tree:add({name = 'heat'}):addComponent('volume3d', {lit = false}), data)
+```
+
+#### Volume component properties
+
+The properties of the `volume3d` component, which `node:addComponent('volume3d', options)` takes and `component:set` changes, with the meanings and the errors of [`Volume3D`](#volume3d). Tweens animate `windowStart`, `windowEnd`, `density`, `color`, `emission`, `noiseAmount`, `noiseFrequency`, `noiseGain`, `cropMin` and `cropMax`. Lists of `transferValues` and `transferColors` that differ in length raise `The transfer function of a "volume3d" component needs one color in "transferColors" for each value in "transferValues".`.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `volume` | string | `''` | The package path of the KTX2 file of the values, or `''` for none. |
+| `size` | `Vec3` or `nil` | `nil` | The sides of the box in meters of the node. |
+| `transferValues` | list of numbers | `{0, 1}` | The values of the points of `transfer`. |
+| `transferColors` | list of `Color` | from clear to white | The colors of the points of `transfer`, one for each value. |
+| `windowStart` | number | `0` | The first value of `window`. |
+| `windowEnd` | number | `1` | The second value of `window`. |
+| `density` | number | `10` | How much light a value with an alpha of 1 takes in each meter of the world. |
+| `color` | Color | white | The color that multiplies the light of the volume, whose alpha multiplies the `density`. |
+| `emission` | number | `0` | The light that each value adds in its own color. |
+| `noiseAmount` | number | `0` | The `amount` of the noise. |
+| `noiseFrequency` | number | `2` | The `frequency` of the noise. |
+| `noiseSpeed` | `Vec3` | `{0, 0, 0}` | The `speed` of the noise. |
+| `noiseOctaves` | integer | `3` | The `octaves` of the noise. |
+| `noiseGain` | number | `0.5` | The `gain` of the noise. |
+| `noiseSeed` | integer | `0` | The `seed` of the noise. |
+| `cropMin` | `Vec3` | `{0, 0, 0}` | The lower corner of `crop`. |
+| `cropMax` | `Vec3` | `{1, 1, 1}` | The upper corner of `crop`. |
+| `stepSize` | number | `1` | The size of a step of a ray in cells of the data. |
+| `maxSteps` | integer | `512` | The most steps of a ray, from 1 to 1024. A box that needs more takes longer steps. |
+| `lit` | boolean | `true` | Whether the lights of the world shine on it. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see it. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
+| `visible` | boolean | `true` | Whether it shows while its node is on. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet it. |
 
 ### The panel component
 
@@ -1867,7 +1920,7 @@ The table holds these fields, which say the same as those of [`world:raycast`](#
 | `submesh` | integer | The submesh, counted from 1. |
 | `point` | `Vec3` | The point of the surface in the world. |
 | `distance` | number | The meters from the start of the ray of the camera to the point. |
-| `part` | userdata | The [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, absent for every other instance. |
+| `part` | userdata | The [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, absent for every other instance. |
 
 An unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
 
@@ -4405,9 +4458,17 @@ world:add({mesh = grid, materials = {surface}, castsShadows = false})
 local sea = world:addWater({material = surface, spectrum = {direction = {1, 0.4}, windSpeed = 9}})
 ```
 
+### world:addVolume(options)
+
+Adds a [`Volume3D`](#volume3d) and returns it. The table `options` takes the `data`, which is required, and every property of the volume besides `clipGroup` and `valid`. A table without `data` raises `A volume needs its values in "data", which "graphics3d.newVolumeData" makes and the asset type "volume3d" loads.`, an unknown key raises `Unknown option "<key>".`, and a value that no volume takes raises one of the errors of [Volume3D](#volume3d).
+
+```lua
+local heat = world:addVolume({data = data, lit = false, density = 20, transform = m.compose({0, 1, 0})})
+```
+
 ### world:remove(instance)
 
-Removes an instance or a part of the world, which is a [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d), [`Captions3D`](#captions3d), [`Water3D`](#water3d) or what [`haylen.particles3d`](particles3d.md) makes. A part of another world raises `This part belongs to another render world. Remove it from the world that you added it to.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
+Removes an instance or a part of the world, which is a [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`GuiPanel3D`](#guipanel3d), [`Captions3D`](#captions3d), [`Water3D`](#water3d) or what [`haylen.particles3d`](particles3d.md) makes. A part of another world raises `This part belongs to another render world. Remove it from the world that you added it to.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
 
 ```lua
 local m = require('haylen.math')
@@ -4443,7 +4504,7 @@ Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances wh
 | `threshold` | number | `0` | The meters past the edge of a line of [`Lines3D`](#lines3d) or a point of [`Points3D`](#points3d) within which the ray still meets it. |
 | `screenThreshold` | number | `0` | The same distance in points of the screen, which stays the same at any distance and density, for a tap or a click. It needs `camera`. |
 
-The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. The field `part` holds the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, and is absent for every other instance. For lines and points, `triangle` is the number of the point that the segment starts at or that the ray met, counted from 1, and `uv.x` how far along the segment the ray met it, from 0 to 1. The `uv` of a sprite is the place in its texture, and that of a text the place in its block, from `(0, 0)` at the top left to `(1, 1)` at the bottom right. An unknown option raises `Unknown option "<key>".`
+The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. The field `part` holds the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, and is absent for every other instance. For lines and points, `triangle` is the number of the point that the segment starts at or that the ray met, counted from 1, and `uv.x` how far along the segment the ray met it, from 0 to 1. The `uv` of a sprite is the place in its texture, and that of a text the place in its block, from `(0, 0)` at the top left to `(1, 1)` at the bottom right. An unknown option raises `Unknown option "<key>".`
 
 ```lua
 local input = require('haylen.input')
@@ -4504,7 +4565,7 @@ end
 
 ### world:contains(instance)
 
-Returns whether the mesh instance, or the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d), is in this world.
+Returns whether the mesh instance, or the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d), is in this world.
 
 ```lua
 local m = require('haylen.math')
@@ -5305,6 +5366,139 @@ local detail = sea:support().detail
 if detail.state == 'fallback' then
     print(detail.reason)
 end
+```
+
+## Volume3D
+
+A box of values that rays march through, which [`world:addVolume`](#worldaddvolumeoptions) adds to a render world and which keeps its world alive, such as a scan or a fire, as the [volumes guide](../3d/volumes.md) explains. Its properties read and write the volume, and `valid` only reads:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `data` | [`VolumeData3D`](#volumedata3d) | required | The values that it shows. Many volumes may show the same data. |
+| `size` | `Vec3` or `nil` | `nil` | The sides of its box in meters before the transform. With `nil` every cell is a cube and the longest side is one meter, and the property then reads those sides. |
+| `transfer` | list of tables | from clear to white | The points that turn a value into a color, each `{value, color}` with a `value` from 0 to 1, in order. The colors blend between two points, and an alpha of 0 hides a value. |
+| `window` | list of two numbers | `{0, 1}` | The two values of the data that the points at 0 and at 1 of `transfer` stand for. |
+| `density` | number | `10` | How much light a value with an alpha of 1 takes in each meter of the world. |
+| `color` | Color | white | The color that multiplies the light of the volume, whose alpha multiplies the `density`. |
+| `emission` | number | `0` | The light that each value adds in its own color. |
+| `noise` | table | no noise | The [noise](#the-noise-of-a-volume) that eats into the values. |
+| `crop` | `Box3D` | from `{0, 0, 0}` to `{1, 1, 1}` | The part of the box that shows, in shares of its sides. |
+| `stepSize` | number | `1` | The size of a step of a ray in cells of the data. |
+| `maxSteps` | integer | `512` | The most steps of a ray, from 1 to 1024. A box that needs more takes longer steps. |
+| `lit` | boolean | `true` | Whether the lights of the world shine on it. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see it. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
+| `visible` | boolean | `true` | Whether it shows. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet it. |
+| `transform` | `Mat4` | identity | Its world matrix, with the center of its box at the origin. |
+| `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut it. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two values of the same volume are `==`. The property `transfer` returns a new list and `noise` a new table, so give them back to change them. A value that a property refuses leaves the volume as it was and raises one of these sentences:
+
+- `The transfer function of a volume needs at least one point with a value and a color.`
+- `The values of the points of a transfer function must run from 0 to 1 in their order.`
+- `A color of a volume needs finite numbers of 0 or more and an alpha from 0 to 1.`
+- `The window of a volume needs two finite values of its data, the second one above the first.`
+- `The crop of a volume is a box inside the one from 0 to 1, in shares of the sides of the volume.`
+- `The amount and the gain of the noise of a volume must be from 0 to 1.`
+- `The noise of a volume needs a finite frequency above 0 and a finite speed.`
+- `The noise of a volume has from 1 to 8 octaves.`
+- `The density of a volume must be a finite number of 0 or more.`
+- `The size of a volume must be three finite numbers of meters above 0. Leave it out for a longest side of one meter.`
+- `The emission of a volume must be a finite number of 0 or more.`
+- `A volume needs a step size above 0 and from 1 to 1024 steps at most.`
+- `The render order of a volume must be from <least> to <most>.`
+- `The volume has <width> by <height> by <depth> values, but this device holds at most <count> along each side. Make the volume of fewer values.`
+
+```lua
+local scan = world:addVolume({data = assets.load('scans/head.ktx2', 'volume3d'), size = {0.2, 0.25, 0.2}, window = {300, 1500}, density = 200})
+scan.crop = m.box3d({0, 0, 0}, {0.5, 1, 1})
+```
+
+### The noise of a volume
+
+The table `noise` takes these fields:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `amount` | number | `0` | The largest share of a value that the noise takes away, from 0 to 1. |
+| `frequency` | number | `2` | The cells of the noise in each meter of the box. |
+| `speed` | `Vec3` | `{0, 0, 0}` | How fast the noise drifts through the box, in meters per second of the time of the world. |
+| `octaves` | integer | `3` | How many layers of finer noise join, from 1 to 8. |
+| `gain` | number | `0.5` | The strength of each finer layer beside the one before, from 0 to 1. |
+| `seed` | integer | `0` | Picks another noise, from 0 to 65535. |
+
+### volume:support()
+
+Returns a table that tells how the parts of a volume draw that no device draws as they are, with one entry for `castShadows` and one for `pathTracing`. Each entry holds a `state`, `'supported'`, `'fallback'` or `'unsupported'`, and the `reason`. A volume casts no shadow, and a view that traces paths draws it over the traced image.
+
+```lua
+print(scan:support().castShadows.reason)
+```
+
+## VolumeData3D
+
+The values of a volume, one number for each cell of a grid in space, which any number of [`Volume3D`](#volume3d) show, as the [volumes guide](../3d/volumes.md#the-values) explains. The asset type `volume3d` of [`haylen.assets`](assets.md) loads it from a KTX2 file.
+
+### graphics3d.newVolumeData(options)
+
+Returns a new [`VolumeData3D`](#volumedata3d) from the table `options`:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height`, `depth` | integer | required | How many values lie along `x`, `y` and `z`. |
+| `values` | list of numbers or [`FloatBuffer`](collections.md#floatbuffer) | none | One number for each cell, along `x` first, then along `y` and then along `z`, kept as half floats. |
+| `bytes` | string or `DataView` | none | One byte for each cell in the same order, which counts from 0 to 1. |
+
+An unknown key raises `Unknown option "<key>".`, and these raise their sentences:
+
+- `A volume needs either its "values", a list or a float buffer with one number for each cell, or its "bytes", a string or a data view with one byte for each cell.`
+- `A volume needs from 1 to 65535 values along each side, not <width> by <height> by <depth>.`
+- `A volume of <width> by <height> by <depth> takes <count> values, not <count>.`
+- `The values of a volume must be finite numbers from -65504 to 65504.`
+
+```lua
+local data = graphics3d.newVolumeData({width = 2, height = 2, depth = 2, values = {0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1}})
+```
+
+### graphics3d.newVolumeDataAsync(options, control)
+
+Returns a promise of a new [`VolumeData3D`](#volumedata3d) from the options of [`graphics3d.newVolumeData`](#graphics3dnewvolumedataoptions). A worker thread prepares the values. The optional table `control` takes the `owner` whose end cancels the work and the `cancel` that ends it, as every asynchronous function of Haylen does.
+
+```lua
+local data = graphics3d.newVolumeDataAsync({width = 256, height = 256, depth = 256, bytes = scan}, {owner = self}):await()
+```
+
+### VolumeData3D properties
+
+Every property only reads:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `width`, `height`, `depth` | integer | How many values lie along each axis. |
+| `format` | string | How the GPU keeps a value, `'byte'` or `'half'`. |
+| `range` | list of two numbers | The lowest and the highest value, such as for a `window` that shows them all. |
+
+### data:update(options)
+
+Changes a box of the values, which every volume of the data shows in its next frame. The table `options` takes the new `values`, a list or a float buffer in the order of `graphics3d.newVolumeData`, the first cell of the box in `x`, `y` and `z`, which count from 0 and start at 0, and its `width`, `height` and `depth`, which reach the end of the data by default. A float buffer is read in place. The data stays as it was when a value or the box does not fit, which raises the sentences of `graphics3d.newVolumeData` or one of these:
+
+- `The function "data:update" needs the new "values", a list or a float buffer with one number for each cell of the box.`
+- `The box of values reaches past the volume, which has <width> by <height> by <depth> of them.`
+
+```lua
+data:update({x = 1, y = 1, z = 1, values = {0.5}})
+```
+
+### data:sample(place)
+
+Returns the value at the `Vec3` `place` of the box, from 0 at its first corner to 1 at the opposite one along each axis, blended from the values around it. A place past the box takes the value of its edge.
+
+```lua
+local middle = data:sample({0.5, 0.5, 0.5})
 ```
 
 ## GuiPanel3D
@@ -7742,6 +7936,30 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `Points with "data" share everything about the points of others, so they take no "<option>" of their own.` | Raised by `world:addPoints`, as its section explains. |
 | `The lines of a node need a component of the type "lines3d".` | Raised by `graphics3d.setLineData`, as its section explains. |
 | `The points of a node need a component of the type "points3d".` | Raised by `graphics3d.setPointData`, as its section explains. |
+| `The transfer function of a volume needs at least one point with a value and a color.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The values of the points of a transfer function must run from 0 to 1 in their order.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `A color of a volume needs finite numbers of 0 or more and an alpha from 0 to 1.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The window of a volume needs two finite values of its data, the second one above the first.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The crop of a volume is a box inside the one from 0 to 1, in shares of the sides of the volume.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The amount and the gain of the noise of a volume must be from 0 to 1.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The noise of a volume needs a finite frequency above 0 and a finite speed.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The noise of a volume has from 1 to 8 octaves.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The density of a volume must be a finite number of 0 or more.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The size of a volume must be three finite numbers of meters above 0. Leave it out for a longest side of one meter.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The emission of a volume must be a finite number of 0 or more.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `A volume needs a step size above 0 and from 1 to 1024 steps at most.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The render order of a volume must be from <least> to <most>.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `The volume has <width> by <height> by <depth> values, but this device holds at most <count> along each side. Make the volume of fewer values.` | Raised by [Volume3D](#volume3d), as its section explains. |
+| `A volume needs either its "values", a list or a float buffer with one number for each cell, or its "bytes", a string or a data view with one byte for each cell.` | Raised by [VolumeData3D](#volumedata3d), as its section explains. |
+| `A volume needs from 1 to 65535 values along each side, not <width> by <height> by <depth>.` | Raised by [VolumeData3D](#volumedata3d), as its section explains. |
+| `A volume of <width> by <height> by <depth> takes <count> values, not <count>.` | Raised by [VolumeData3D](#volumedata3d), as its section explains. |
+| `The values of a volume must be finite numbers from -65504 to 65504.` | Raised by [VolumeData3D](#volumedata3d), as its section explains. |
+| `The function "data:update" needs the new "values", a list or a float buffer with one number for each cell of the box.` | Raised by `data:update`, as its section explains. |
+| `The box of values reaches past the volume, which has <width> by <height> by <depth> of them.` | Raised by `data:update`, as its section explains. |
+| `A volume needs its values in "data", which "graphics3d.newVolumeData" makes and the asset type "volume3d" loads.` | Raised by `world:addVolume`, as its section explains. |
+| `The volume of a node needs a component of the type "volume3d".` | Raised by `graphics3d.setVolumeData`, as its section explains. |
+| `The transfer function of a "volume3d" component needs one color in "transferColors" for each value in "transferValues".` | Raised by the [volume component](#the-volume-component), as its section explains. |
+| `The file "<file>" holds no volume of one number for each cell. Save it as a KTX2 file of a 3D texture in the format "r8", "r16Float" or "r32Float".` | Raised by a load of a `volume3d` asset from any other image. |
 | `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addGuiPanel`, as its section explains. |
 | `The size of a panel of the world must be two finite numbers of meters above 0.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
 | `The radius of a panel of the world must be a finite number of meters, 0 for a flat panel, whose whole turn is at least as long as the width of the panel.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |

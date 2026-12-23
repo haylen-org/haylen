@@ -509,6 +509,8 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/VertexAnimationData3DBinding.cpp
   src/3d/graphics/ViewEffect3DBinding.cpp
   src/3d/graphics/ViewGizmo3DBinding.cpp
+  src/3d/graphics/Volume3DBinding.cpp
+  src/3d/graphics/VolumeData3DBinding.cpp
   src/3d/graphics/Water3DBinding.cpp
   src/3d/graphics/XrControllers3DBinding.cpp
   src/3d/graphics/XrHands3DBinding.cpp

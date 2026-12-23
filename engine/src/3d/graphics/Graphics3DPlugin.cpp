@@ -53,6 +53,8 @@
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "3d/graphics/VideoTrack3D.hpp"
 #include "3d/graphics/VisibilityComponent3D.hpp"
+#include "3d/graphics/VolumeComponent3D.hpp"
+#include "3d/graphics/VolumeKit3D.hpp"
 #include "3d/graphics/WaterKit3D.hpp"
 #include "3d/graphics/WorldInspector3D.hpp"
 #include "3d/graphics/WorldPointers3D.hpp"
@@ -89,6 +91,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/io/Path.hpp"
@@ -215,8 +218,10 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets());
     strokes = std::make_shared<StrokeKit3D>(engine.getGraphics(), *shaders);
     waters = std::make_shared<WaterKit3D>(engine.getGraphics(), engine.getFrameComposer(), *shaders);
+    volumeKit = std::make_shared<VolumeKit3D>(engine.getGraphics(), *shaders);
     lines = std::make_shared<LineComponent3D>(engine.getTypes(), mesh, strokes);
     points = std::make_shared<PointComponent3D>(engine.getTypes(), mesh, strokes, engine.getAssets());
+    volumes = std::make_shared<VolumeComponent3D>(engine.getTypes(), mesh, volumeKit, engine.getAssets());
     fonts = engine.findService<text::FontLibrary>();
     if (fonts != nullptr) {
         texts = std::make_shared<TextComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets(), *fonts);
@@ -246,6 +251,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(sprites);
         plugin->getComponentTypes().add(lines);
         plugin->getComponentTypes().add(points);
+        plugin->getComponentTypes().add(volumes);
         plugin->getComponentTypes().add(nodePointers);
         plugin->getComponentTypes().add(visibility);
         if (texts) {
@@ -288,6 +294,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     addVertexAnimationType(engine);
     addMaterialType(engine, getLifetime());
     addSplatsType(engine);
+    addVolumeType(engine);
     addModelViews(engine);
 }
 
@@ -488,6 +495,22 @@ void Graphics3DPlugin::addSplatsType(core::Engine& engine) {
     // clang-format on
 }
 
+// A volume keeps its values on the CPU, which the volumes that show it, their rays and scripts read.
+void Graphics3DPlugin::addVolumeType(core::Engine& engine) {
+    const graphics::ImageDecoders& decoders = engine.getService<graphics::ImageDecoders>();
+    // clang-format off
+    engine.getAssets().addType<std::shared_ptr<VolumeData3D>, std::shared_ptr<VolumeData3D>, VolumeData3D>({
+        .name = "volume3d",
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders](assets::Manager::Request& request) {
+            return VolumeData3D::fromImage(graphics::TextureImage::decode(request.bytes, {}, capabilities, decoders, request.path), request.path);
+        },
+        .finalize = [](std::shared_ptr<VolumeData3D> data, const assets::Manager::Request&) { return data; },
+        .view = [](std::shared_ptr<VolumeData3D> data) { return data; },
+    }, getLifetime());
+    // clang-format on
+}
+
 bool Graphics3DPlugin::readsInRanges(const core::Json& options) {
     bool stream = false;
     core::JsonReader::fromSubject(options, "options of the asset type \"model3d\"").readInto("stream", stream);
@@ -672,6 +695,10 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         waters->stop();
     }
 
+    if (volumeKit) {
+        volumeKit->stop();
+    }
+
     renderer.setPicking(nullptr);
     renderer.stop();
     shaders.reset();
@@ -764,7 +791,8 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
     const double elapsed = time - std::exchange(linesTime, time);
     const bool ended = renderer.getDebugDraw().advance(static_cast<float>(elapsed));
     renderer.advanceProbes(elapsed);
-    if (settled || ended || isMoving() || visibility->hasNews()) {
+    const bool drifted = volumeKit->takeDrift();
+    if (settled || ended || drifted || isMoving() || visibility->hasNews()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }
@@ -1092,6 +1120,23 @@ std::shared_ptr<Points3D> Graphics3DPlugin::createPoints(Points3D::Options optio
 std::shared_ptr<Water3D> Graphics3DPlugin::createWater(Water3D::Options options) const {
     checkRunning();
     return std::make_shared<Water3D>(waters, std::move(options));
+}
+
+std::shared_ptr<Volume3D> Graphics3DPlugin::createVolume(Volume3D::Options options) const {
+    checkRunning();
+    return std::make_shared<Volume3D>(volumeKit, std::move(options));
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getVolumeType() const noexcept {
+    return volumes;
+}
+
+void Graphics3DPlugin::setVolumeData(const nodes::Component& component, std::shared_ptr<VolumeData3D> data) const {
+    if (component.getType() != volumes) {
+        throw std::invalid_argument("The volume of a node needs a component of the type \"volume3d\".");
+    }
+
+    VolumeComponent3D::setData(component, std::move(data));
 }
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLinesType() const noexcept {

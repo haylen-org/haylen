@@ -35,6 +35,8 @@
 #include "haylen/3d/graphics/Sprite3D.hpp"
 #include "haylen/3d/graphics/SvgExport3D.hpp"
 #include "haylen/3d/graphics/Text3D.hpp"
+#include "haylen/3d/graphics/Volume3D.hpp"
+#include "haylen/3d/graphics/VolumeData3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
@@ -79,6 +81,8 @@ class StrokeKit3D;
 class TextComponent3D;
 class TimeOfDayComponent3D;
 class VisibilityComponent3D;
+class VolumeComponent3D;
+class VolumeKit3D;
 class WaterKit3D;
 class WorldInspector3D;
 class WorldPointers3D;
@@ -279,6 +283,13 @@ class Graphics3DPlugin final : public core::Plugin {
     // Makes the water that moves the surfaces of a material, once `RenderWorld3D::addPart` adds it to a render world, and which moves no more once the plugin stops. Throws as the constructor of `Water3D` does, and `std::logic_error` before the plugin starts and after it stops.
     [[nodiscard]] std::shared_ptr<Water3D> createWater(Water3D::Options options) const;
 
+    // Makes a volume of values, which shows once `RenderWorld3D::addPart` adds it to a render world, and which draws no more once the plugin stops. Throws as the constructor of `Volume3D` does, and `std::logic_error` before the plugin starts and after it stops.
+    [[nodiscard]] std::shared_ptr<Volume3D> createVolume(Volume3D::Options options) const;
+
+    // The `volume3d` component type, and showing data in a component of it, which the components that show the same data share and which takes the place of the volume of its path, so saving leaves it out. Throws `std::invalid_argument` for a component of another type and as `Volume3D::setOptions` does, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getVolumeType() const noexcept;
+    void setVolumeData(const nodes::Component& component, std::shared_ptr<VolumeData3D> data) const;
+
     // The `lines3d` and `points3d` component types, and showing data in a component of them, which the components that show the same data share and which takes the place of the points of its values, so saving leaves it out. Throw `std::invalid_argument` for a component of another type and for data that `validate` of the data refuses, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLinesType() const noexcept;
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getPointsType() const noexcept;
@@ -425,6 +436,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void addVertexAnimationType(core::Engine& engine);
     void addMaterialType(core::Engine& engine, core::Lifetime owner);
     void addSplatsType(core::Engine& engine);
+    void addVolumeType(core::Engine& engine);
     void addModelViews(core::Engine& engine);
 
     // Adds the debug drawings `skeletons3d`, `cameras3d`, `paths3d` and `markers3d` of what the nodes of the worlds hold.
@@ -483,6 +495,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<BillboardKit3D> billboards;
     std::shared_ptr<StrokeKit3D> strokes;
     std::shared_ptr<WaterKit3D> waters;
+    std::shared_ptr<VolumeKit3D> volumeKit;
     nodes3d::BehaviorOperations3D behaviorOperations;
     std::shared_ptr<BehaviorComponent3D> behavior;
     std::vector<RenderWorld3D::Hit> hits;
@@ -495,6 +508,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<WorldPointers3D> worldPointers;
     std::shared_ptr<PointerComponent3D> nodePointers;
     std::shared_ptr<VisibilityComponent3D> visibility;
+    std::shared_ptr<VolumeComponent3D> volumes;
     std::shared_ptr<GuiPanels3D> panels;
     std::shared_ptr<GuiPanelComponent3D> guiPanels;
     std::shared_ptr<WorldInspector3D> worldInspector;

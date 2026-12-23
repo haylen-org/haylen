@@ -1960,6 +1960,14 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VertexAnimationBaker3D.cpp
     src/3d/graphics/VertexAnimationData3D.cpp
     src/3d/graphics/VertexAnimationFile3D.cpp
+    src/3d/graphics/Volume3D.cpp
+    src/3d/graphics/VolumeComponent3D.cpp
+    src/3d/graphics/VolumeData3D.cpp
+    src/3d/graphics/VolumeImage3D.cpp
+    src/3d/graphics/VolumeKit3D.cpp
+    src/3d/graphics/VolumeSpaces3D.cpp
+    src/3d/graphics/VolumeTables3D.cpp
+    src/3d/graphics/VolumeTransfer3D.cpp
     src/3d/graphics/VertexCodec3D.cpp
     src/3d/graphics/ViewLight3D.cpp
     src/3d/graphics/Water3D.cpp
@@ -2286,7 +2294,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" S
 if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d octahedral3d particle3d trail3d vertexanimation3d sprite3d text3d line3d point3d wire3d retro3d values3d)
+  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d octahedral3d particle3d trail3d vertexanimation3d volume3d sprite3d text3d line3d point3d wire3d retro3d values3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   foreach(material effects3d energy3d)

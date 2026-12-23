@@ -120,7 +120,7 @@ Some surfaces have no form that paths can meet. The view draws them as usual, ov
 - The models `shadowOnly`, `normal`, `depth`, `distance` and `matcap`, and materials with an environment mapping, a blend besides `normal`, a stencil, [clip planes](materials.md#cutting-surfaces-with-planes), an overlay or lines alone.
 - Instances that a [clip group](materials.md#clip-groups) with planes cuts.
 - Skinned meshes and meshes with morph targets, which move on the GPU.
-- Sprites, texts, lines, points, particles, splats and decals.
+- Sprites, texts, lines, points, particles, splats, [volumes](volumes.md) and decals.
 
 A blended surface or glass that the paths see writes no depth, so a surface of this list draws over the glass that stands in front of it.
 

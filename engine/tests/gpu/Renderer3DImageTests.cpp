@@ -100,6 +100,8 @@
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/graphics/VertexAnimation3D.hpp"
 #include "haylen/3d/graphics/VertexAnimationData3D.hpp"
+#include "haylen/3d/graphics/Volume3D.hpp"
+#include "haylen/3d/graphics/VolumeData3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
@@ -9558,6 +9560,111 @@ TEST_P(GpuRenderer3DTest, ShowsTheValuesOfItsSurfacesInTheDebugViews) {
     const graphics::Image moved = readTarget(target);
     expectColor(moved, kColumns[0], kRow - 8, math::Color::fromLinear({0.125F, 0.0F, 0.25F, 1.0F}));
     expectColor(moved, kColumns[1], kRow, math::Color::black());
+}
+
+// A volume lets through the share of the light that its density and the meters of the ray inside it leave, by the exponential law of a medium, whatever the step of the march, the camera, the transform and the cuts are, so the light of a wall behind it tells how far each ray went. A thin band of the transfer function shows whole between two steps too.
+TEST_P(GpuRenderer3DTest, TakesTheLightOfTheMetersThatARayPassesInAVolume) {
+    using Volume3D = graphics3d::Volume3D;
+    using VolumeData3D = graphics3d::VolumeData3D;
+    struct Case {
+        std::string_view name;
+        float depth;
+        std::function<void(Volume3D::Options&)> change;
+        bool walled = false;
+    };
+
+    constexpr int kCells = 32;
+    constexpr VolumeData3D::Size kSizes{.width = 4, .height = 4, .depth = kCells};
+    const std::vector<std::uint8_t> ones(static_cast<std::size_t>(4 * 4 * kCells), 255);
+    const std::shared_ptr<VolumeData3D> full = VolumeData3D::fromBytes(kSizes, ones);
+    std::vector<float> rising(ones.size());
+    for (std::size_t index = 0; index < rising.size(); ++index) {
+        rising[index] = static_cast<float>(index / 16) / static_cast<float>(kCells - 1);
+    }
+
+    const std::shared_ptr<VolumeData3D> ramp = VolumeData3D::fromValues(kSizes, rising);
+    const auto place = [](math::Vec3 position, float turn, math::Vec3 scale) { return math::Mat4::compose(position, math::Quat::fromAxisAngle(math::Vec3::up(), turn), scale); };
+
+    // The ray leaves the turned box through its thin sides, half a meter from the middle along them. The band is a triangle two columns of the table wide at each side, over the cells between the first and the last value.
+    const float turned = 1.0F / std::cos(math::Math::kPi / 6.0F);
+    const float band = 2.0F / 255.0F * static_cast<float>(kCells - 1) / static_cast<float>(kCells) * 100.0F;
+    const float inside = 0.75F - camera.nearPlane;
+    // clang-format off
+    const std::array<Case, 12> cases{{
+        {"a box of one meter", 1.0F, [](Volume3D::Options&) {}},
+        {"an orthographic camera", 1.0F, [this](Volume3D::Options&) { camera.projection = graphics3d::Camera3D::Projection::Orthographic; }},
+        {"an uneven scale that a turn follows", turned, [&place](Volume3D::Options& options) { options.transform = place({}, math::Math::kPi / 6.0F, {4.0F, 1.0F, 1.0F}); }},
+        {"a mirrored box around the camera", inside, [&place](Volume3D::Options& options) { options.transform = place({0.0F, 0.0F, 3.75F}, 0.0F, {-1.0F, 1.0F, 1.0F}); }},
+        {"a wall in the middle", 0.5F, [](Volume3D::Options&) {}, true},
+        {"a wall in the middle with logarithmic depth", 0.5F, [this](Volume3D::Options&) { camera.logarithmicDepth = true; }, true},
+        {"a wall in the middle and an orthographic camera", 0.5F, [this](Volume3D::Options&) { camera.projection = graphics3d::Camera3D::Projection::Orthographic; }, true},
+        {"a crop", 0.5F, [](Volume3D::Options& options) { options.crop = {{0.0F, 0.0F, 0.25F}, {1.0F, 1.0F, 0.75F}}; }},
+        {"a clip plane of the camera", 0.75F, [this](Volume3D::Options&) { camera.clipPlanes = {{.normal = {0.0F, 0.0F, -1.0F}, .distance = -0.25F}}; }},
+        {"fewer steps than cells", 1.0F, [](Volume3D::Options& options) { options.maxSteps = 5; }},
+        {"a thin band of values", band, [&ramp](Volume3D::Options& options) {
+            constexpr math::Color kClear{1.0F, 0.0F, 0.0F, 0.0F};
+            options.data = ramp;
+            options.density = 100.0F;
+            options.transfer = {{126.0F / 255.0F, kClear}, {128.0F / 255.0F, {1.0F, 0.0F, 0.0F, 1.0F}}, {130.0F / 255.0F, kClear}};
+        }},
+        {"a window above every value", 0.0F, [](Volume3D::Options& options) {
+            options.window = {2.0F, 3.0F};
+            options.transfer = {{0.0F, {1.0F, 0.0F, 0.0F, 0.0F}}, {1.0F, {1.0F, 0.0F, 0.0F, 1.0F}}};
+        }},
+    }};
+    // clang-format on
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Camera3D plain = camera;
+    for (const Case& each : cases) {
+        if (each.walled && !samplesViewDepth()) {
+            continue;
+        }
+
+        for (const float step : {0.5F, 4.0F}) {
+            world = std::make_shared<graphics3d::RenderWorld3D>();
+            camera = plain;
+            addAt(wall, each.walled ? 0.0F : -1.0F, math::Color{0.0F, 1.0F, 0.0F, 1.0F});
+            Volume3D::Options options{.data = full, .size = math::Vec3{1.0F, 1.0F, 1.0F}, .transfer = {{.value = 0.0F, .color = {1.0F, 0.0F, 0.0F, 1.0F}}}, .density = 1.0F, .stepSize = step, .lit = false};
+            each.change(options);
+            world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createVolume(std::move(options)));
+
+            const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+            const float through = std::exp(-each.depth);
+            EXPECT_NEAR(seen.g, through, kLightTolerance) << "through " << each.name << " with steps of " << step << " cells";
+            EXPECT_NEAR(seen.r, 1.0F - through, kLightTolerance) << "through " << each.name << " with steps of " << step << " cells";
+        }
+    }
+}
+
+// The skin of a ball of values takes the sun as a surface does, bright toward it and dark away from it, and a wall between the ball and the sun shades it.
+TEST_P(GpuRenderer3DTest, LightsTheSkinOfAVolumeAndShadesItBehindAWall) {
+    using VolumeData3D = graphics3d::VolumeData3D;
+    constexpr int kCells = 24;
+    std::vector<float> values;
+    for (int cell = 0; cell < kCells * kCells * kCells; ++cell) {
+        const auto measure = [](int step) { return (static_cast<float>(step) + 0.5F) / static_cast<float>(kCells) - 0.5F; };
+        const math::Vec3 at{measure(cell % kCells), measure(cell / kCells % kCells), measure(cell / kCells / kCells)};
+        values.push_back(std::clamp((0.4F - at.getLength()) * 10.0F + 0.5F, 0.0F, 1.0F));
+    }
+
+    const std::shared_ptr<VolumeData3D> ball = VolumeData3D::fromValues({.width = kCells, .height = kCells, .depth = kCells}, values);
+    world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createVolume({.data = ball, .size = math::Vec3{2.0F, 2.0F, 2.0F}, .density = 60.0F}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {-1.0F, 0.0F, 0.0F}, .castsShadows = true}));
+    const graphics::Image open = readScene();
+    // clang-format off
+    const auto readAt = [this](const graphics::Image& image, float x) {
+        const math::Vec3 pixel = camera.project({x, 0.0F, 0.0F}, {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)});
+        return readLight(image, static_cast<int>(pixel.x), kSize / 2);
+    };
+    // clang-format on
+    EXPECT_GT(readAt(open, 0.6F), 0.4F);
+    EXPECT_LT(readAt(open, -0.6F), 0.05F);
+    if (!castsShadows()) {
+        return;
+    }
+
+    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {makeWhite()}, .transform = math::Mat4::compose({3.5F, 0.0F, 0.0F}, math::Quat::identity(), {0.1F, 4.0F, 4.0F})}));
+    EXPECT_LT(readAt(readScene(), 0.6F), 0.05F);
 }
 
 // What the renderer tells of the device before a view draws is what the views then draw, for every feature, effect and antialiasing.
