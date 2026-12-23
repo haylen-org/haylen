@@ -39,7 +39,7 @@ class TileBaker final {
     NavMeshSettings3D settings;
     TileGrid grid;
     rcConfig config{};
-    float slopeDegrees = 0.0F;
+    float slopeCosine = 1.0F;
     rcContext context{false};
     std::vector<std::int32_t> corners;
     std::vector<std::uint8_t> areas;

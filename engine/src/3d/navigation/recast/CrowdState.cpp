@@ -11,6 +11,7 @@
 
 #include "3d/navigation/recast/DetourVector.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -54,6 +55,12 @@ CrowdState::CrowdState(std::shared_ptr<NavMeshState> navMesh, const Crowd3D::Opt
         params.adaptiveDivs = kSampling[level][0];
         params.adaptiveRings = kSampling[level][1];
         params.adaptiveDepth = kSampling[level][2];
+
+        const float step = math::Math::kTau / static_cast<float>(std::max<unsigned char>(params.adaptiveDivs, 1));
+        params.stepCos = math::Math::cos(step);
+        params.stepSin = math::Math::sin(step);
+        params.halfStepCos = math::Math::cos(step * 0.5F);
+        params.halfStepSin = math::Math::sin(step * 0.5F);
     }
 }
 

@@ -1,0 +1,97 @@
+--- a/DetourCrowd/Include/DetourObstacleAvoidance.h
++++ b/DetourCrowd/Include/DetourObstacleAvoidance.h
+@@ -92,6 +92,8 @@
+ 	unsigned char adaptiveDivs;	///< adaptive
+ 	unsigned char adaptiveRings;	///< adaptive
+ 	unsigned char adaptiveDepth;	///< adaptive
++	float stepCos, stepSin;	///< The cosine and sine of a turn divided by adaptiveDivs.
++	float halfStepCos, halfStepSin;	///< The cosine and sine of half that angle.
+ };
+ 
+ class dtObstacleAvoidanceQuery
+--- a/DetourCrowd/Source/DetourCrowd.cpp
++++ b/DetourCrowd/Source/DetourCrowd.cpp
+@@ -415,6 +415,10 @@
+ 		params->adaptiveDivs = 7;
+ 		params->adaptiveRings = 2;
+ 		params->adaptiveDepth = 5;
++		params->stepCos = 0.623489802f;
++		params->stepSin = 0.781831482f;
++		params->halfStepCos = 0.900968868f;
++		params->halfStepSin = 0.433883739f;
+ 	}
+ 	
+ 	// Allocate temp buffer for merging paths.
+--- a/DetourCrowd/Source/DetourObstacleAvoidance.cpp
++++ b/DetourCrowd/Source/DetourObstacleAvoidance.cpp
+@@ -494,10 +494,8 @@
+ }
+ 
+ // vector normalization that ignores the y-component.
+-inline void dtRorate2D(float* dest, const float* v, float ang)
++inline void dtRorate2D(float* dest, const float* v, float c, float s)
+ {
+-	float c = cosf(ang);
+-	float s = sinf(ang);
+ 	dest[0] = v[0]*c - v[2]*s;
+ 	dest[2] = v[0]*s + v[2]*c;
+ 	dest[1] = v[1];
+@@ -531,15 +529,14 @@
+ 	
+ 	const int nd = dtClamp(ndivs, 1, DT_MAX_PATTERN_DIVS);
+ 	const int nr = dtClamp(nrings, 1, DT_MAX_PATTERN_RINGS);
+-	const float da = (1.0f/nd) * DT_PI*2;
+-	const float ca = cosf(da);
+-	const float sa = sinf(da);
++	const float ca = m_params.stepCos;
++	const float sa = m_params.stepSin;
+ 
+ 	// desired direction
+ 	float ddir[6];
+ 	dtVcopy(ddir, dvel);
+ 	dtNormalize2D(ddir);
+-	dtRorate2D (ddir+3, ddir, da*0.5f); // rotated by da/2
++	dtRorate2D (ddir+3, ddir, m_params.halfStepCos, m_params.halfStepSin); // rotated by half a step
+ 
+ 	// Always add sample at zero
+ 	pat[npat*2+0] = 0;
+--- a/Recast/Include/Recast.h
++++ b/Recast/Include/Recast.h
+@@ -882,14 +882,14 @@
+ /// 
+ /// @ingroup recast
+ /// @param[in,out]	context				The build context to use during the operation.
+-/// @param[in]		walkableSlopeAngle	The maximum slope that is considered walkable.
+-/// 									[Limits: 0 <= value < 90] [Units: Degrees]
++/// @param[in]		walkableSlopeCos	The cosine of the maximum slope that is considered walkable.
++/// 									[Limits: 0 < value <= 1]
+ /// @param[in]		verts				The vertices. [(x, y, z) * @p nv]
+ /// @param[in]		numVerts			The number of vertices.
+ /// @param[in]		tris				The triangle vertex indices. [(vertA, vertB, vertC) * @p nt]
+ /// @param[in]		numTris				The number of triangles.
+ /// @param[out]		triAreaIDs			The triangle area ids. [Length: >= @p nt]
+-void rcClearUnwalkableTriangles(rcContext* context, float walkableSlopeAngle, const float* verts, int numVerts,
++void rcClearUnwalkableTriangles(rcContext* context, float walkableSlopeCos, const float* verts, int numVerts,
+ 								const int* tris, int numTris, unsigned char* triAreaIDs); 
+ 
+ /// Adds a span to the specified heightfield.
+--- a/Recast/Source/Recast.cpp
++++ b/Recast/Source/Recast.cpp
+@@ -357,7 +357,7 @@
+ 	}
+ }
+ 
+-void rcClearUnwalkableTriangles(rcContext* context, const float walkableSlopeAngle,
++void rcClearUnwalkableTriangles(rcContext* context, const float walkableSlopeCos,
+                                 const float* verts, int numVerts,
+                                 const int* tris, int numTris,
+                                 unsigned char* triAreaIDs)
+@@ -366,7 +366,7 @@
+ 	rcIgnoreUnused(numVerts);
+ 
+ 	// The minimum Y value for a face normal of a triangle with a walkable slope.
+-	const float walkableLimitY = cosf(walkableSlopeAngle / 180.0f * RC_PI);
++	const float walkableLimitY = walkableSlopeCos;
+ 
+ 	float faceNormal[3];
+ 	for (int i = 0; i < numTris; ++i)

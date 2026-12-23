@@ -5,22 +5,21 @@
 #include <cmath>
 #include <limits>
 #include <memory>
-#include <numbers>
 #include <stdexcept>
 #include <string>
 
 #include "3d/navigation/recast/LayerCodec.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::navigation3d::recast {
 
 TileBaker::TileBaker(const NavMeshSettings3D& bakeSettings, const TileGrid& tileGrid) : settings(bakeSettings), grid(tileGrid) {
     const float cellSize = settings.cellSize;
     const float cellHeight = settings.cellHeight;
-    slopeDegrees = settings.agentMaxSlope * 180.0F / std::numbers::pi_v<float>;
+    slopeCosine = math::Math::cos(settings.agentMaxSlope);
 
     config.cs = cellSize;
     config.ch = cellHeight;
-    config.walkableSlopeAngle = slopeDegrees;
     config.walkableHeight = static_cast<int>(std::ceil(settings.agentHeight / cellHeight));
     config.walkableClimb = static_cast<int>(std::floor(settings.agentMaxClimb / cellHeight));
     config.walkableRadius = static_cast<int>(std::ceil(settings.agentRadius / cellSize));
@@ -88,7 +87,7 @@ TileBaker::Column TileBaker::bake(const SourceGeometry3D& source, std::span<cons
     const std::unique_ptr<rcHeightfield, decltype(&rcFreeHeightField)> solid(rcAllocHeightfield(), &rcFreeHeightField);
     require(solid != nullptr, x, z);
     require(rcCreateHeightfield(&context, *solid, config.width, config.height, minimum.data(), maximum.data(), config.cs, config.ch), x, z);
-    rcClearUnwalkableTriangles(&context, slopeDegrees, vertices.data(), vertexCount, corners.data(), triangleCount, areas.data());
+    rcClearUnwalkableTriangles(&context, slopeCosine, vertices.data(), vertexCount, corners.data(), triangleCount, areas.data());
     require(rcRasterizeTriangles(&context, vertices.data(), vertexCount, corners.data(), areas.data(), triangleCount, *solid, config.walkableClimb), x, z);
 
     if (settings.filterLowObstacles) {
