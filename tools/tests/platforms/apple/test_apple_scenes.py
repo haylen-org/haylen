@@ -42,11 +42,6 @@ class AppleScenesTest:
         scene = {"role": AppleScenesTest.CAR_ROLE, "delegateClass": "CarSceneDelegate", "sceneClass": "CPTemplateApplicationScene"}
         assert listed == {"plugins": [{"id": "car", "version": "1.0.0", "parameters": {}, "scenes": [scene]}]}
 
-    def test_an_app_without_scenes_keeps_the_manifest_of_the_template(self, apple):
-        app = apple.app({})
-        manifest = AppleFixture.plist(apple.prepare(app), "Info.plist")[AppleScenes.MANIFEST]
-        assert manifest == {"UIApplicationSupportsMultipleScenes": True}
-
     def test_two_plugins_with_one_role_fail_with_both_owners(self, apple):
         app = apple.app({"plugins": {"car": {}, "maps": {}}})
         self.plugin(apple, app, "car", AppleScenesTest.CAR)

@@ -108,6 +108,8 @@ Frame Time: 0.5
         assert BlenderConversionTest.corners(document) == [(0.0, 2.0, -3.0), (2.0, 4.0, -1.0)]
         moving = next(node["name"] for node in document["nodes"] if "mesh" in node)
         assert BlenderConversionTest.moves(document, moving)
+        if name == "crate.fbx":
+            assert BlenderConversionTest.times(document) == pytest.approx((0, 1))
         # Alembic holds no materials.
         if not name.endswith(".abc"):
             assert document["materials"][0]["pbrMetallicRoughness"]["roughnessFactor"] == pytest.approx(0.25, abs=0.01)
@@ -162,11 +164,6 @@ Frame Time: 0.5
         # The motion lasts as long as its frames say, and its skeleton is a skin, so a profile finds the joint that carries it.
         assert BlenderConversionTest.times(document) == pytest.approx((0, 0.5))
         assert [document["nodes"][joint]["name"] for joint in document["skins"][0]["joints"]] == ["Hips", "Leg"]
-
-    def test_the_motion_of_an_fbx_file_keeps_its_times(self, tooling: ToolingFixture):
-        document, _ = BlenderConversionTest.convert(tooling, "crate.fbx")
-
-        assert BlenderConversionTest.times(document) == pytest.approx((0, 1))
 
     def test_a_gltf_file_of_specular_and_glossiness_becomes_one_of_metal_and_roughness(self, tooling: ToolingFixture):
         archived = "KHR_materials_pbrSpecularGlossiness"

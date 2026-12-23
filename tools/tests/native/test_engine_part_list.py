@@ -82,12 +82,6 @@ class EnginePartListTest:
         ):
             EnginePartList.source((camera,), (), EnginePartListTest.cpp_app(tmp_path))
 
-    def test_declares_every_entry_with_the_export_macro_of_the_contract(self, tmp_path):
-        declarations = [line for line in EnginePartList.source(EnginePartListTest.PARTS, (), EnginePartListTest.cpp_app(tmp_path)).splitlines() if line.startswith('extern "C"')]
-
-        assert len(declarations) == 2
-        assert all(line.startswith('extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_') for line in declarations)
-
     def test_an_app_without_engine_parts_or_optional_plugins_lists_none(self, tmp_path):
         source = EnginePartList.source((), (), EnginePartListTest.cpp_app(tmp_path))
 

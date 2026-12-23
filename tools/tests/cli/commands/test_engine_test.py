@@ -39,10 +39,14 @@ class EngineTestCommandTest:
         ran.append(name)
         return {}
 
-    def test_the_simulators_mac_catalyst_android_and_devices_take_only_the_gpu_tests(self, tmp_path):
-        for target in ("ios-simulator", "tvos-simulator", "visionos-simulator", "catalyst", "android", "ios", "tvos", "visionos"):
-            with pytest.raises(UnsupportedTargetError, match=f'The target "{target}" runs only the GPU tests'):
-                EngineTestCommandTest.run(tmp_path, "--target", target)
+    def test_a_target_or_an_option_that_a_run_cannot_take_stops_it_with_the_reason(self, tmp_path):
+        devices = ("ios-simulator", "tvos-simulator", "visionos-simulator", "catalyst", "android", "ios", "tvos", "visionos")
+        refusals = [(["--target", target], f'The target "{target}" runs only the GPU tests') for target in devices]
+        refusals.append((["--target", "web", "--graphics-api", "metal"], 'draw through "webGpu" or "webGl2", not "metal"'))
+        refusals.append((["--port", "--gpu"], 'The option "--port" builds the test port for this machine, so it takes neither "--gpu"'))
+        for words, reason in refusals:
+            with pytest.raises(UnsupportedTargetError, match=reason):
+                EngineTestCommandTest.run(tmp_path, *words)
 
     def test_a_desktop_that_is_not_this_machine_runs_nothing(self, tmp_path, monkeypatch):
         other = next(name for name in EngineTestCommand.DESKTOPS if name != Host.system())
@@ -58,10 +62,6 @@ class EngineTestCommandTest:
         EngineTestCommandTest.run(tmp_path, "--target", "web", "--graphics-api", "webGl2")
         EngineTestCommandTest.run(tmp_path, "--gpu", "--target", "web", "--graphics-api", "webGl2")
         assert called == [("checks", "webGl2"), ("gpu", "webGl2")]
-
-    def test_the_checks_of_the_web_draw_only_through_the_apis_of_the_web(self, tmp_path):
-        with pytest.raises(UnsupportedTargetError, match='draw through "webGpu" or "webGl2", not "metal"'):
-            EngineTestCommandTest.run(tmp_path, "--target", "web", "--graphics-api", "metal")
 
     def test_firefox_and_safari_run_the_checks_of_the_web_in_their_own_browser(self, tmp_path, monkeypatch):
         called = []
@@ -89,10 +89,6 @@ class EngineTestCommandTest:
         for extra in (["--target", Host.system()], ["--target", "android", "--gpu"]):
             with pytest.raises(UnsupportedTargetError, match='The option "--libraries" runs the tests of the Android libraries of the engine alone'):
                 EngineTestCommandTest.run(tmp_path, "--libraries", *extra)
-
-    def test_the_port_takes_no_gpu_tests(self, tmp_path):
-        with pytest.raises(UnsupportedTargetError, match='The option "--port" builds the test port for this machine, so it takes neither "--gpu"'):
-            EngineTestCommandTest.run(tmp_path, "--port", "--gpu")
 
     def test_the_engine_tests_build_every_target_of_the_tree_and_run_both_programs_in_one_run_of_ctest(self, tmp_path, monkeypatch):
         built = []

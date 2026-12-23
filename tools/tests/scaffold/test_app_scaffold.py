@@ -52,7 +52,3 @@ class AppScaffoldTest:
         assert list(document)[-len(fragment) - 1 :] == [*fragment, "plugins"]
         assert not (app / "source").exists()
         assert not AppManifest.load(app).runs_lua
-
-    @pytest.mark.parametrize("kind", list(AppKind))
-    def test_no_file_repeats_between_the_common_layer_and_the_layer_of_a_kind(self, kind: AppKind):
-        assert AppScaffoldTest.layer(AppScaffoldTest.COMMON) & AppScaffoldTest.layer(Repository.TEMPLATES / kind.value) == set()

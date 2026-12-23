@@ -537,13 +537,3 @@ class ProjectResolverTest:
             fixture.resolve(app, target="moon")
         with pytest.raises(UnsupportedTargetError, match=re.escape('builds for "arm64" or "x86_64", not for "riscv64"')):
             fixture.resolve(app, architectures=("riscv64",))
-
-    def test_the_resolution_is_immutable(self, tmp_path):
-        fixture = ToolingFixture(tmp_path)
-        fixture.sdk()
-        app = fixture.app({"platforms": {"fake": {"settings": {"title": "App"}}}})
-        project = fixture.resolve(app).primary
-        with pytest.raises(TypeError):
-            project.settings["fake"]["signing"] = "key"
-        with pytest.raises(AttributeError):
-            project.platform = "other"

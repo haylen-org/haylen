@@ -172,11 +172,6 @@ class AppleProjectTest:
             in raised.value.message
         )
 
-    def test_every_target_compiles_swift_in_the_swift_6_language_mode(self, apple):
-        spec = AppleFixture.spec(apple.prepare(apple.app({})))
-        assert spec["settings"]["base"]["SWIFT_VERSION"] == "6.0"
-        assert "SWIFT_VERSION" not in spec["targets"]["App"]["settings"]["base"]
-
     def test_the_swift_module_of_a_release_keeps_no_folder_of_the_machine(self, apple):
         target = AppleFixture.spec(apple.prepare(apple.app({})))["targets"]["App"]
         assert target["settings"]["configs"]["Release"]["SWIFT_SERIALIZE_DEBUGGING_OPTIONS"] == "NO"

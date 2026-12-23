@@ -71,19 +71,14 @@ class AndroidGpuTestsTest:
         """Answers `pm list packages` with the packages of `listed`, which holds every package whose name contains the text that the command asks for."""
         return listed if command[-4:-1] == ["pm", "list", "packages"] else ""
 
-    def test_the_test_app_that_an_earlier_run_left_is_uninstalled_before_the_install(self, tmp_path):
+    def test_only_the_test_app_that_an_earlier_run_left_is_uninstalled_before_the_install(self, tmp_path):
         apk = tmp_path / "haylen-gpu-tests.apk"
-        listed = f"package:{AndroidGpuTests.APP}.helper\npackage:{AndroidGpuTests.APP}\n"
-        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, functools.partial(AndroidGpuTestsTest.packages, listed))
-        AndroidGpuTests(recorded.context).bridge.install_test_app("SERIAL", AndroidGpuTests.APP, apk)
-        assert [command[3:] for command in recorded.commands] == [["shell", "pm", "list", "packages", AndroidGpuTests.APP], ["uninstall", AndroidGpuTests.APP], ["install", str(apk)]]
-
-    def test_a_device_without_the_test_app_only_installs_it(self, tmp_path):
-        apk = tmp_path / "haylen-gpu-tests.apk"
-        listed = f"package:{AndroidGpuTests.APP}.helper\n"
-        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, functools.partial(AndroidGpuTestsTest.packages, listed))
-        AndroidGpuTests(recorded.context).bridge.install_test_app("SERIAL", AndroidGpuTests.APP, apk)
-        assert [command[3:] for command in recorded.commands] == [["shell", "pm", "list", "packages", AndroidGpuTests.APP], ["install", str(apk)]]
+        helper = f"package:{AndroidGpuTests.APP}.helper\n"
+        environment = {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}
+        for listed, uninstalls in ((f"{helper}package:{AndroidGpuTests.APP}\n", [["uninstall", AndroidGpuTests.APP]]), (helper, [])):
+            recorded = RecordedCommands(tmp_path, environment, functools.partial(AndroidGpuTestsTest.packages, listed))
+            AndroidGpuTests(recorded.context).bridge.install_test_app("SERIAL", AndroidGpuTests.APP, apk)
+            assert [command[3:] for command in recorded.commands] == [["shell", "pm", "list", "packages", AndroidGpuTests.APP], *uninstalls, ["install", str(apk)]]
 
     @staticmethod
     def device_without_results(command: list, **_: object) -> Process.Answer:
@@ -184,7 +179,6 @@ class AndroidGpuTestsTest:
         assert command[command.index("-cores") + 1] == "2"
         assert 'Starting the emulator of "Phone" with 2 cores without a window' in recorded.output.getvalue()
 
-    def test_an_emulator_on_a_machine_of_one_core_takes_that_core(self, monkeypatch):
         monkeypatch.setattr(os, "cpu_count", lambda: 1)
         assert AndroidTestDevice.emulator_cores() == 1
 

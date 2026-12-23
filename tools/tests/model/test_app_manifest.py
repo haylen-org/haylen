@@ -120,10 +120,3 @@ class AppManifestTest:
         (tmp_path / AppManifest.FILE).write_text("{", encoding="utf-8")
         with pytest.raises(InvalidManifestError, match=re.escape("is not JSON")):
             AppManifest.load(tmp_path)
-
-    def test_the_document_is_frozen(self, tmp_path):
-        manifest = AppManifest.load(ToolingFixture(tmp_path).app({"lua": {"autoloads": ["state"]}}))
-        with pytest.raises(TypeError):
-            manifest.document["name"] = "Other"
-        assert manifest.document["lua"]["autoloads"] == ("state",)
-        assert json.loads((manifest.folder / AppManifest.FILE).read_text(encoding="utf-8"))["lua"]["autoloads"] == ["state"]

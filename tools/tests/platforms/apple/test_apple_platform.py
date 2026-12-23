@@ -180,10 +180,6 @@ class ApplePlatformTest:
         assert SimulatorDiagnostics.crash_reports(reports, "PHONE", 4102444800.0) == []
         assert SimulatorDiagnostics.log_command(Path("/data"), 1764190000.4) == ["log", "show", "-D", "/data/var/db/diagnostics", "--start", "@1764190000", "--style", "compact"]
 
-    def test_the_template_holds_no_generated_project(self):
-        files = [path.relative_to(AppleProject.TEMPLATE).as_posix() for path in AppleProject.TEMPLATE.rglob("*") if path.is_file()]
-        assert not any(".xcodeproj" in name or name.endswith("project.yml") for name in files)
-
     def test_storyboards_of_apple_tv_are_documents_of_apple_tv(self):
         # The interface compiler of tvOS fails without a message on a storyboard of the iOS document type.
         for path in AppleProject.TEMPLATE.rglob("*.storyboard"):

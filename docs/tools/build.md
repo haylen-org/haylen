@@ -123,7 +123,7 @@ Every backend of `tools/haylen/platforms/<name>/` has the same shape, so a reade
 | `<name>_app_check.py` | `<Name>AppCheck`, which checks for `app check` that an app starts and ends as it should. |
 | One module for each package format | Such as `desktop_installer.py` and `desktop_steam.py`, each with the `FORMAT` that `app package --format` takes. |
 
-The other modules of a folder hold the pieces that those parts share, such as the bundle of an Apple app, the tools that only this backend runs and the readers of the files of its platform. The tests `BackendShapeTest` of `tools/tests/test_backend_shape.py` check the names, the entry points, the methods of each backend and that a backend and its port never import each other.
+The other modules of a folder hold the pieces that those parts share, such as the bundle of an Apple app, the tools that only this backend runs and the readers of the files of its platform.
 
 ```python
 class WebBackend(PlatformBackend):
