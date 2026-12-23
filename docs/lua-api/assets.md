@@ -99,7 +99,7 @@ Atlases, skeletons, particle effects and Tiled maps share their images with text
 
 Loads an asset at once and returns it. The `type` is optional, and the file extension picks it when it is `nil`. The `options` are optional.
 
-A synchronous load never waits for a download. So an asset that [downloads later](../content/loading.md#delivery) and is not on the device yet raises `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.`. The functions `assets.json`, `assets.text` and `assets.bytes` raise the same. An asset that is on the device and names a file that is not, such as a map whose tileset downloads later, raises `The asset "<path>" needs the file "<file>", which is not on the device yet, since it downloads when the app asks for it. Load the asset with "loadAsync" or a preload group, which bring its files first.`. A file whose extension no type handles raises `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.`, and an unknown type raises `The asset type "<type>" does not exist.`.
+A synchronous load never waits for a download. So an asset that [downloads later](../content/loading.md#delivery) and is not on the device yet raises `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.`. The functions `assets.json`, `assets.text` and `assets.bytes` raise the same. An asset that is on the device and names a file that is not, such as a map whose tileset downloads later, raises `The asset "<path>" needs the file "<file>", which is not on the device yet, since it downloads when the app asks for it. Load the asset with "loadAsync" or a preload group, which bring its files first.`. A file whose extension no type handles raises `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.`, and an unknown type raises `The asset type "<type>" does not exist. Load the asset with a type that the engine or a plugin of the app adds.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1085,7 +1085,7 @@ end)
 | `The range of <count> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.` | The function `assets.bytesAsync` reads a range of more than one gibibyte of a file. |
 | `The file of the asset "<path>" ended before its size, so it changed while the app read it.` | An asynchronous load or read finds fewer bytes than the size of its file. |
 | `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.` | The extension belongs to no asset type, and no type was given. |
-| `The asset type "<type>" does not exist.` | The type argument names no asset type. |
+| `The asset type "<type>" does not exist. Load the asset with a type that the engine or a plugin of the app adds.` | The type argument names no asset type. |
 | `No asset type is named "<type>", so no extension can load as it.` | The function `assets.addExtensions` names no asset type. |
 | `The extension "<extension>" of the asset type "<type>" is not the end of a file name. Name it with its one dot, such as ".opus".` | An extension of `assets.addExtensions` or of an asset type has no dot at its start or more than one dot. |
 | `Unknown option "<key>".` | An options table has a key that the asset type does not accept. |
@@ -1112,11 +1112,6 @@ end)
 | `The asset source let go of its request without calling "done", so the assets it was asked for did not arrive.` | A script dropped the `done` of a request without calling it, which fails the loads that wait for it. |
 | `The upload budget must be a number of seconds from 0.` | The budget of `assets.setUploadBudget` is below `0` or not a number. |
 | `The asset group "<name>" is not defined.` | A group function names a group that was never defined. |
-| `Unknown key "<key>" in the asset group manifest.` | A manifest has a key other than `groups`. |
-| `Unknown key "<key>" in an asset group entry.` | A group entry has a key other than `path`, `type` and `options`. |
-| `The asset group manifest needs "groups", which maps each group name to its list of entries.` | A manifest has no `groups` table. |
-| `The asset group "<name>" must be a list of entries.` | A group of a manifest is not a list. |
-| `The asset group "<name>" has the entry <entry>, which is not a path or an object with a "path" string, an optional "type" string and optional "options".` | An entry is not a path or a table with a `path` string, an optional `type` string and an optional `options` table. |
 | `The asset group "<name>" was unloaded before it finished loading.` | The one error that a preload resolves with when its group unloads while it loads. |
 
 Decoding errors, such as an image that is not a valid PNG, raise from `assets.load()` and come back as the second value of `:await()` for `assets.loadAsync()`.
