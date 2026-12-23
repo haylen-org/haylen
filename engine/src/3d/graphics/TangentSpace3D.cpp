@@ -2,6 +2,7 @@
 
 #include <mikktspace.h>
 
+#include <cmath>
 #include <new>
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -25,7 +26,34 @@ std::vector<math::Vec4> TangentSpace3D::compute(const MeshData3D& mesh) {
         throw std::bad_alloc();
     }
 
+    // A tangent of length 0 or along the normal spans no plane for a normal map.
+    for (std::size_t corner = 0; corner < tangents.size(); ++corner) {
+        const math::Vec3 normal = mesh.normals[mesh.getCorner(corner)];
+        const math::Vec3 tangent{tangents[corner].x, tangents[corner].y, tangents[corner].z};
+        if (tangent.isZero() || math::Vec3::cross(tangent, normal).getLengthSquared() < 1e-6F * normal.getLengthSquared()) {
+            const math::Vec3 across = findAcross(normal);
+            tangents[corner] = {across.x, across.y, across.z, 1.0F};
+        }
+    }
+
     return tangents;
+}
+
+// The axis of the world farthest from the normal gives the most exact vector across it.
+math::Vec3 TangentSpace3D::findAcross(math::Vec3 normal) noexcept {
+    if (normal.isZero()) {
+        return {1.0F, 0.0F, 0.0F};
+    }
+
+    const math::Vec3 size{std::abs(normal.x), std::abs(normal.y), std::abs(normal.z)};
+    math::Vec3 axis{0.0F, 0.0F, 1.0F};
+    if (size.x <= size.y && size.x <= size.z) {
+        axis = {1.0F, 0.0F, 0.0F};
+    } else if (size.y <= size.z) {
+        axis = {0.0F, 1.0F, 0.0F};
+    }
+
+    return math::Vec3::cross(axis, normal).getNormalized();
 }
 
 const TangentSpace3D::Work& TangentSpace3D::getWork(const SMikkTSpaceContext* context) noexcept {

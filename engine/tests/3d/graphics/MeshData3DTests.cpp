@@ -137,6 +137,24 @@ TEST_F(MeshData3DTest, ComputesTangentsInTheConventionOfNormalMaps) {
     EXPECT_THROW(bare.generateTangents(), std::invalid_argument);
 }
 
+// A part of a model that takes one texel for all its triangles has no direction in the texture, and a tangent of length 0 would turn its lighting into numbers that are not finite.
+TEST_F(MeshData3DTest, GivesTrianglesWithoutAnAreaInTheTextureTangentsAcrossTheirNormals) {
+    for (const math::Vec3 normal : {math::Vec3{0.0F, 0.0F, 1.0F}, math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.6F, 0.0F, -0.8F}}) {
+        MeshData3D mesh = square();
+        mesh.uv0 = std::vector<math::Vec2>(4, {0.25F, 0.25F});
+        mesh.normals = std::vector<math::Vec3>(4, normal);
+        mesh.generateTangents();
+
+        ASSERT_EQ(mesh.tangents.size(), mesh.getVertexCount());
+        for (const math::Vec4& tangent : mesh.tangents) {
+            const math::Vec3 direction{tangent.x, tangent.y, tangent.z};
+            EXPECT_NEAR(direction.getLength(), 1.0F, 1e-5F);
+            EXPECT_NEAR(math::Vec3::dot(direction, normal), 0.0F, 1e-5F);
+            EXPECT_EQ(tangent.w, 1.0F);
+        }
+    }
+}
+
 TEST_F(MeshData3DTest, BoundsEveryPosition) {
     MeshData3D mesh = corner();
     mesh.recomputeBounds();

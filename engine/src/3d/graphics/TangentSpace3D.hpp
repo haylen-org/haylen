@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 
 struct SMikkTSpaceContext;
@@ -10,7 +11,7 @@ namespace haylen::graphics3d {
 
 class MeshData3D;
 
-// Computes tangents in the MikkTSpace convention, the one that normal maps are baked in, for each corner of the triangles of a mesh with positions, normals and first texture coordinates, with the handedness of the bitangent in `w`.
+// Computes tangents in the MikkTSpace convention, the one that normal maps are baked in, for each corner of the triangles of a mesh with positions, normals and first texture coordinates, with the handedness of the bitangent in `w`. A corner whose triangles have no area in the texture has no such tangent, so it takes a unit vector across its normal with a handedness of 1.
 class TangentSpace3D final {
   public:
     [[nodiscard]] static std::vector<math::Vec4> compute(const MeshData3D& mesh);
@@ -28,6 +29,7 @@ class TangentSpace3D final {
     static void getPosition(const SMikkTSpaceContext* context, float* position, int face, int corner);
     static void getNormal(const SMikkTSpaceContext* context, float* normal, int face, int corner);
     static void getUv(const SMikkTSpaceContext* context, float* uv, int face, int corner);
+    [[nodiscard]] static math::Vec3 findAcross(math::Vec3 normal) noexcept;
     static void setTangent(const SMikkTSpaceContext* context, const float* tangent, float sign, int face, int corner);
 };
 
