@@ -72,14 +72,19 @@ void TextView::describeRuns(std::size_t selectionStart, std::size_t selectionEnd
             }
         }
 
+        // The characters and the lines of a layout stand in reading order, so each search goes on from where the one before it stopped.
         const text::Layout& layout = paragraph.layout.getLayout();
+        auto shape = layout.characters.begin();
+        auto line = layout.lines.begin();
         std::size_t offset = paragraph.byteBegin;
         for (std::size_t index = paragraph.begin; index < paragraph.end; ++index) {
             const std::size_t local = index - paragraph.begin;
             const std::size_t before = offset;
             const char32_t codePoint = core::Utf8::decode(shown, offset);
             const auto bytes = static_cast<std::uint32_t>(offset - before);
-            const bool starts = local == 0 || std::ranges::any_of(layout.characters, [local](const text::Layout::Character& shape) { return shape.begin == local; });
+            shape = std::ranges::find_if(shape, layout.characters.end(), [local](const text::Layout::Character& laid) { return laid.begin >= local; });
+            line = std::ranges::find_if(line, layout.lines.end(), [local](const text::Layout::Line& laid) { return laid.begin >= local; });
+            const bool starts = local == 0 || (shape != layout.characters.end() && shape->begin == local);
             const std::uint32_t current = starts ? character : character - 1;
             runs.selectionStart = index == selectionStart ? current : runs.selectionStart;
             runs.selectionEnd = index == selectionEnd ? current : runs.selectionEnd;
@@ -88,7 +93,7 @@ void TextView::describeRuns(std::size_t selectionStart, std::size_t selectionEnd
                 continue;
             }
 
-            if (std::ranges::any_of(layout.lines, [local](const text::Layout::Line& line) { return line.begin == local; })) {
+            if (line != layout.lines.end() && line->begin == local) {
                 runs.lineStarts.push_back(character);
             }
 
