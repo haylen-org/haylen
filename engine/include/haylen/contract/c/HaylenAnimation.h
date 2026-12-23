@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `13d77ac4b61d862d6c2c2945cdef9f84d65e82bee4ecd8c2cb8a761eeb348de7`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `203a9ed49a1b8aa980fcd37f4ad88659909059058333453bc5ae03060f8b420c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -13,6 +13,7 @@ extern "C" {
 // The value of one target of the track that an animator reached in an update, which stays valid for the call alone.
 typedef struct HaylenAnimationTrackSample {
     HaylenStruct header;
+    uint64_t tree;
     uint64_t node;
     HaylenString target;
     HaylenVec4 value;
@@ -24,6 +25,7 @@ static const uint64_t HAYLEN_ANIMATION_TRACK_SAMPLE_TYPE = 0x5175F64380D72477ULL
 // The layers of one animator in one update, with the view of their weights that the blend node writes, which stays valid for the call alone.
 typedef struct HaylenAnimationBlendNodeStep {
     HaylenStruct header;
+    uint64_t tree;
     uint64_t node;
     HaylenVec2 parameter;
     float deltaSeconds;
@@ -39,7 +41,7 @@ typedef struct HaylenAnimationTrackTable {
     // Applies the value of a target of the track for one update of an animator.
     HaylenResult (*apply)(void* self, const HaylenAnimationTrackSample* sample, HaylenError* error);
     // Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play.
-    HaylenResult (*getRest)(void* self, uint64_t node, HaylenString target, HaylenVec4* result, HaylenError* error);
+    HaylenResult (*getRest)(void* self, uint64_t tree, uint64_t node, HaylenString target, HaylenVec4* result, HaylenError* error);
 } HaylenAnimationTrackTable;
 
 // A blend node that a plugin adds by name, which an animator asks in every update for the weights of the layers that it blends, from the parameter that the app moves, such as a blend of walking and running by the speed of a character.

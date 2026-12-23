@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -11,6 +10,7 @@
 #include <vector>
 
 #include "3d/graphics/ModelInstancer3D.hpp"
+#include "3d/graphics/ModelRoot3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
@@ -42,14 +42,14 @@ class ModelCopies3D final {
     // The variant of the materials that a copy shows, empty for the materials of the file. Throws as `setVariant` does.
     [[nodiscard]] const std::string& getVariant(const nodes3d::Node3D& root) const;
 
-    // The material of the copy whose root has the key `root` that takes the place of a material of its file, which a clip or a behavior graph of the file animates in that copy alone: the first call makes it from the material of the file and puts it in every slot of the meshes of the copy that shows that material, in every variant, and it keeps the last values it took until hot reload reads the file again. Throws `std::invalid_argument` for a key that is no root of a copy of a model that lives and for a material that the file lacks.
-    [[nodiscard]] Material3D getAnimatedMaterial(std::uint64_t root, std::size_t material);
+    // The material of the copy of a root that takes the place of a material of its file, which a clip or a behavior graph of the file animates in that copy alone: the first call makes it from the material of the file and puts it in every slot of the meshes of the copy that shows that material, in every variant, and it keeps the last values it took until hot reload reads the file again. Throws `std::invalid_argument` for a root of no copy of a model that lives and for a material that the file lacks.
+    [[nodiscard]] Material3D getAnimatedMaterial(const ModelRoot3D& root, std::size_t material);
 
     // The material of the file that a material of `getAnimatedMaterial` takes the place of in a copy, whose values are the rest of what clips animate, and which this call never makes. Throws as `getAnimatedMaterial` does.
-    [[nodiscard]] Material3D getFileMaterial(std::uint64_t root, std::size_t material);
+    [[nodiscard]] Material3D getFileMaterial(const ModelRoot3D& root, std::size_t material);
 
     // The material that a copy shows in place of a material of its file: the one of `getAnimatedMaterial` once something animates it, and the material of the file before. Throws as `getAnimatedMaterial` does.
-    [[nodiscard]] Material3D getShownMaterial(std::uint64_t root, std::size_t material);
+    [[nodiscard]] Material3D getShownMaterial(const ModelRoot3D& root, std::size_t material);
 
     // The model of the copy whose root is the node and the node of the tree of each node of its file, or none for a node that is no root of a copy of a model that lives.
     struct Placed {
@@ -64,6 +64,9 @@ class ModelCopies3D final {
         std::weak_ptr<Model3D::State> alive;
         nodes3d::Node3D root;
         std::vector<nodes3d::Node3D> nodes;
+
+        // The keys of the root, which `add` reads while the tree lives.
+        ModelRoot3D keys{};
         std::string variant{};
 
         // The name of the scene that the copy shows, or none for the scene that the file shows.
@@ -115,11 +118,11 @@ class ModelCopies3D final {
     // Keeps the clone of the root of a copy as a copy of its own, whose nodes stand at the same places under the clone, with materials of its own for those that something animates.
     void addClone(const nodes::Node& from, const nodes::Node& clone);
 
-    // The copy whose root has a key, or null for a key that is no root of a copy of a model that lives.
-    [[nodiscard]] Copy* findByKey(std::uint64_t root);
+    // The copy of a root, or null for one that is no root of a copy of a model that lives.
+    [[nodiscard]] Copy* find(const ModelRoot3D& root);
 
-    // The copy whose root has a key, for what animates its materials. Throws as `getAnimatedMaterial` does.
-    [[nodiscard]] Copy& findAnimatedCopy(std::uint64_t root);
+    // The copy of a root, for what animates its materials. Throws as `getAnimatedMaterial` does.
+    [[nodiscard]] Copy& findAnimatedCopy(const ModelRoot3D& root);
     [[nodiscard]] static Material3D getFileMaterial(const Copy& copy, std::size_t material);
 
     // The place of the copy of a root among the copies. Throws as `setVariant` does.
@@ -136,8 +139,8 @@ class ModelCopies3D final {
     ModelInstancer3D::Types types;
     std::vector<Copy> copies;
 
-    // The place of each copy by the key of its root, which the copies that leave the list make again.
-    std::unordered_map<std::uint64_t, std::size_t> roots;
+    // The place of each copy by its root, which the copies that leave the list make again.
+    std::unordered_map<ModelRoot3D, std::size_t, ModelRoot3D::Hash> roots;
     bool rootsCurrent = true;
 
     // The trees that hold copies, with what hears the clones of each one while it lives.

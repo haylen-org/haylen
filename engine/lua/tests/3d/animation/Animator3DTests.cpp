@@ -342,7 +342,7 @@ class Animator3DPluginsTest : public ::testing::Test {
             value = sample.value.x;
         }
 
-        [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t, std::string_view) override {
+        [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t, std::uint64_t, std::string_view) override {
             return {};
         }
 

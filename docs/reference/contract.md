@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 258 of the contract.
+The engine follows version 259 of the contract.
 
 ## The context ai
 
@@ -345,7 +345,7 @@ In Lua: Every animator hands its tracks their values in every update, which a ca
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `apply(sample: struct<Sample>)` | Nothing | `frame` | `failed`, `unsupported` | Applies the value of a target of the track for one update of an animator. |
-| `getRest(node: u64, target: string)` | `vec4` | `frame` | `failed`, `unsupported` | Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play. |
+| `getRest(tree: u64, node: u64, target: string)` | `vec4` | `frame` | `failed`, `unsupported` | Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play. |
 
 #### The struct `Track.Sample` of animation
 
@@ -353,7 +353,8 @@ The value of one target of the track that an animator reached in an update, whic
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `node` | `u64` | The key of the node of the animator, which tells the characters that play the track apart. |
+| `tree` | `u64` | The key of the tree of the node, which no other tree of the process shares. |
+| `node` | `u64` | The key of the node of the animator in its tree, which with the key of the tree tells the characters that play the track apart. |
 | `target` | `string` | The target of the track that the clips key, such as `aura`. |
 | `value` | `vec4` | The value of the target, whose four numbers the plugin reads as it needs, which blends toward the rest of the target that `getRest` returns where a clip, a layer or a crossfade leaves it unkeyed. |
 
@@ -373,7 +374,8 @@ The layers of one animator in one update, with the view of their weights that th
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `node` | `u64` | The key of the node of the animator. |
+| `tree` | `u64` | The key of the tree of the node, which no other tree of the process shares. |
+| `node` | `u64` | The key of the node of the animator in its tree. |
 | `parameter` | `vec2` | The parameter of the blend that the app moves, such as the speed in its first number, or a direction in both. |
 | `deltaSeconds` | `f32` | The seconds of the update. |
 | `count` | `u32` | How many layers the animator blends, which is how many weights the blend node writes. |

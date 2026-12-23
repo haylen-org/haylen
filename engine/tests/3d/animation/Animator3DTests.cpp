@@ -124,7 +124,7 @@ class Animator3DTest : public ::testing::Test {
             value = sample.value;
         }
 
-        [[nodiscard]] math::Vec4 getRest(std::uint64_t, std::string_view) override {
+        [[nodiscard]] math::Vec4 getRest(std::uint64_t, std::uint64_t, std::string_view) override {
             return rest;
         }
 

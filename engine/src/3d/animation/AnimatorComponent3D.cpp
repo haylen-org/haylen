@@ -1179,7 +1179,7 @@ void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector
         if (!part) {
             if (animation->hasTrack(track.getProperty())) {
                 animation::AnimationPlugin::Track plugin = animation->findTrack(track.getProperty());
-                const math::Vec4 rest = plugin.client.getRest(node.getKey(), track.getTarget());
+                const math::Vec4 rest = plugin.client.getRest(node.getTree().getKey(), node.getKey(), track.getTarget());
                 plugins.push_back({.offset = offset, .components = componentsOf(played, track), .target = track.getTarget(), .track = std::move(plugin), .rest = rest});
             } else if (std::optional<PropertyTrack> bound = bindProperty(played, track, offset)) {
                 properties.push_back(std::move(*bound));
@@ -1362,7 +1362,7 @@ void AnimatorComponent3D::Animator::runBlend(float deltaSeconds) {
         throw std::logic_error(std::format("The blend node \"{}\" left its registry while the animator of \"{}\" still blended with it. Remove a blend node once the animators that blend with it ended.", blendNode->name, node.getPath()));
     }
 
-    blendNode->client.evaluate({.node = node.getKey(), .parameter = blendParameter, .deltaSeconds = deltaSeconds, .count = static_cast<std::uint32_t>(blendWeights.size()), .weights = blendView.handle()});
+    blendNode->client.evaluate({.tree = node.getTree().getKey(), .node = node.getKey(), .parameter = blendParameter, .deltaSeconds = deltaSeconds, .count = static_cast<std::uint32_t>(blendWeights.size()), .weights = blendView.handle()});
     for (std::size_t index = 0; index < blendWeights.size(); ++index) {
         const float weight = blendWeights[index];
         const std::string& name = blend->layers[index];
@@ -1407,7 +1407,7 @@ void AnimatorComponent3D::Animator::restTracks() {
         // clang-format on
         const bool keyed = std::ranges::any_of(pluginTracks, keys) || std::ranges::any_of(fadingPluginTracks, keys);
         if (!keyed && !resting.track.lifetime.isEnded()) {
-            resting.track.client.apply({.node = node.getKey(), .target = resting.target, .value = resting.rest});
+            resting.track.client.apply({.tree = node.getTree().getKey(), .node = node.getKey(), .target = resting.target, .value = resting.rest});
         }
     }
 
@@ -1430,7 +1430,7 @@ void AnimatorComponent3D::Animator::apply(const nodes3d::Node3D& node, const Plu
         throw std::logic_error(std::format("The animation track \"{}\" left its registry while the animator of \"{}\" still played it. Remove a track once the animators that play it ended.", track.track.name, node.getPath()));
     }
 
-    track.track.client.apply({.node = node.getKey(), .target = track.target, .value = value});
+    track.track.client.apply({.tree = node.getTree().getKey(), .node = node.getKey(), .target = track.target, .value = value});
 }
 
 std::optional<AnimatorComponent3D::Part> AnimatorComponent3D::Animator::partOf(const Track3D& track) noexcept {

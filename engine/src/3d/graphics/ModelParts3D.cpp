@@ -9,6 +9,7 @@
 #include "3d/graphics/LightComponent3D.hpp"
 #include "3d/graphics/MaterialPointer3D.hpp"
 #include "3d/graphics/ModelCopies3D.hpp"
+#include "3d/graphics/ModelRoot3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -27,7 +28,7 @@ ModelParts3D::ModelParts3D(Model3D source, const ModelNodes3D& tree, const Model
 math::Vec4 ModelParts3D::read(const gltf::AnimationPointer& pointer) const {
     using Property = gltf::AnimationPointer::Property;
     if (pointer.object == gltf::AnimationPointer::Object::Material) {
-        return MaterialPointer3D::read(copies.getShownMaterial(nodes.getRoot().getKey(), pointer.index).getOptions(), pointer);
+        return MaterialPointer3D::read(copies.getShownMaterial(ModelRoot3D::of(nodes.getRoot()), pointer.index).getOptions(), pointer);
     }
 
     if (pointer.object == gltf::AnimationPointer::Object::Camera) {
@@ -198,7 +199,7 @@ bool ModelParts3D::writeLight(gltf::Light& light, const gltf::AnimationPointer& 
 
 // The material of this copy alone takes the value, and what the material refuses leaves it as it was.
 bool ModelParts3D::writeMaterial(const gltf::AnimationPointer& pointer, math::Vec4 value) const {
-    Material3D material = copies.getAnimatedMaterial(nodes.getRoot().getKey(), pointer.index);
+    Material3D material = copies.getAnimatedMaterial(ModelRoot3D::of(nodes.getRoot()), pointer.index);
     Material3D::Options options = material.getOptions();
     MaterialPointer3D::write(options, pointer, value);
     if (options == material.getOptions()) {

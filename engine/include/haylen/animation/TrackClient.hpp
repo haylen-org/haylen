@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `9c43b0fb60f375be9f9707c916cf520e6c286fc4762b79ae2c8b7fe15b25dd3b`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `77a78b6cac0fd02cc3f799fc9c377e7f49b68190754f78c41c19306e5b1ce1d5`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,7 @@ class TrackClient final {
   public:
     // The value of one target of the track that an animator reached in an update, which stays valid for the call alone.
     struct Sample {
+        std::uint64_t tree{};
         std::uint64_t node{};
         std::string_view target{};
         haylen::math::Vec4 value{};
@@ -26,6 +27,7 @@ class TrackClient final {
             HaylenAnimationTrackSample result{};
             result.header.type = HAYLEN_ANIMATION_TRACK_SAMPLE_TYPE;
             result.header.next = value.next;
+            result.tree = value.tree;
             result.node = value.node;
             result.target = haylen::core::ContractValues::toC(value.target);
             result.value = haylen::core::ContractValues::toC(value.value);
@@ -33,6 +35,7 @@ class TrackClient final {
         }
         [[nodiscard]] static Sample fromC(const HaylenAnimationTrackSample& value) noexcept {
             Sample result;
+            result.tree = value.tree;
             result.node = value.node;
             result.target = haylen::core::ContractValues::fromC(value.target);
             result.value = haylen::core::ContractValues::fromC(value.value);
@@ -60,10 +63,10 @@ class TrackClient final {
         failure.check(code, kName, "apply");
     }
 
-    [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t node, std::string_view target) const {
+    [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t tree, std::uint64_t node, std::string_view target) const {
         HaylenVec4 result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getRest(self, node, haylen::core::ContractValues::toC(target), &result, failure.getError());
+        const HaylenResult code = table->getRest(self, tree, node, haylen::core::ContractValues::toC(target), &result, failure.getError());
         failure.check(code, kName, "getRest");
         return haylen::core::ContractValues::fromC(result);
     }

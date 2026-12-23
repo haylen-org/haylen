@@ -16,7 +16,7 @@ class MaterialTrack3D final : public animation::TrackProvider {
     explicit MaterialTrack3D(ModelCopies3D& models) noexcept : copies(models) {}
 
     void apply(const animation::TrackClient::Sample& sample) override;
-    [[nodiscard]] math::Vec4 getRest(std::uint64_t node, std::string_view target) override;
+    [[nodiscard]] math::Vec4 getRest(std::uint64_t tree, std::uint64_t node, std::string_view target) override;
 
   private:
     [[nodiscard]] static gltf::AnimationPointer parse(std::string_view target);

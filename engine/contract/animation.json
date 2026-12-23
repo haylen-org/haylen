@@ -12,7 +12,8 @@
           "name": "Sample",
           "documentation": "The value of one target of the track that an animator reached in an update, which stays valid for the call alone.",
           "fields": [
-            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator, which tells the characters that play the track apart."},
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree of the node, which no other tree of the process shares."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator in its tree, which with the key of the tree tells the characters that play the track apart."},
             {"name": "target", "type": "string", "documentation": "The target of the track that the clips key, such as `aura`."},
             {"name": "value", "type": "vec4", "documentation": "The value of the target, whose four numbers the plugin reads as it needs, which blends toward the rest of the target that `getRest` returns where a clip, a layer or a crossfade leaves it unkeyed."}
           ]
@@ -34,7 +35,8 @@
           "thread": "frame",
           "errors": ["failed", "unsupported"],
           "parameters": [
-            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator."},
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree of the node, which no other tree of the process shares."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator in its tree."},
             {"name": "target", "type": "string", "documentation": "The target of the track that the clips key."}
           ],
           "returns": {"type": "vec4", "documentation": "The rest of the target."}
@@ -50,7 +52,8 @@
           "name": "Step",
           "documentation": "The layers of one animator in one update, with the view of their weights that the blend node writes, which stays valid for the call alone.",
           "fields": [
-            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator."},
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree of the node, which no other tree of the process shares."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator in its tree."},
             {"name": "parameter", "type": "vec2", "documentation": "The parameter of the blend that the app moves, such as the speed in its first number, or a direction in both."},
             {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the update."},
             {"name": "count", "type": "u32", "documentation": "How many layers the animator blends, which is how many weights the blend node writes."},

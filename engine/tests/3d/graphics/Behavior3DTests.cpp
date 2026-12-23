@@ -278,6 +278,19 @@ TEST_F(Behavior3DTest, TellsWhyAGraphDoesNotRun) {
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
 }
 
+// The first nodes of two trees have the same keys, such as those of a scene and of a view beside it, and a copy in each keeps its own materials.
+TEST_F(Behavior3DTest, KeepsTheMaterialsOfTheCopiesOfTwoTreesApart) {
+    constexpr std::string_view kRoughness = "/materials/0/pbrMetallicRoughness/roughnessFactor";
+    const std::shared_ptr<nodes::World> beside = app.engine().getService<nodes::NodesPlugin>().createWorld();
+    const nodes3d::Node3D first = place("house.glb");
+    const nodes3d::Node3D second = graphics().instantiate(app.engine().getAssets().load<Model3D>("model3d", "house.glb"), *beside->getTree<nodes3d::NodeTree3D>(), {}, {});
+    ASSERT_EQ(first.getKey(), second.getKey());
+
+    behaviorOf(first).setProperty(kRoughness, Value::fromFloat(0.1));
+    EXPECT_EQ(behaviorOf(first).getProperty(kRoughness), Value::fromFloat(0.1F));
+    EXPECT_EQ(behaviorOf(second).getProperty(kRoughness), Value::fromFloat(0.5));
+}
+
 // A clone of a copy is a copy of the model too, with variables and materials of its own.
 TEST_F(Behavior3DTest, RunsInAClone) {
     const nodes3d::Node3D root = place("house.glb");

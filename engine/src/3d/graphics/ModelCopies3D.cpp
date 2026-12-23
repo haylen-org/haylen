@@ -40,7 +40,8 @@ void ModelCopies3D::add(Copy copy) {
 
     // The listener holds the model until the root goes or its tree does, so an app that keeps the root alone still runs the graphs, the clips and the variants of the file.
     static_cast<void>(copy.root.on(nodes::NodeEvent::Destroyed, [model = copy.alive.lock()](const nodes::Node&) {}, {.owner = lifetime.getLifetime()}));
-    roots.insert_or_assign(copy.root.getKey(), copies.size());
+    copy.keys = ModelRoot3D::of(copy.root);
+    roots.insert_or_assign(copy.keys, copies.size());
     copies.push_back(std::move(copy));
 }
 
@@ -57,8 +58,8 @@ void ModelCopies3D::follow(nodes3d::NodeTree3D& tree) {
 
 // The clone holds the nodes that the copy had when the tree copied it, so a clone placed inside its own source stands after the children that both share.
 void ModelCopies3D::addClone(const nodes::Node& from, const nodes::Node& clone) {
-    const Copy* source = findByKey(from.getKey());
-    if (source == nullptr || !(source->root == from)) {
+    const Copy* source = find(ModelRoot3D::of(nodes3d::Node3D::from(from)));
+    if (source == nullptr) {
         return;
     }
 
@@ -192,7 +193,7 @@ void ModelCopies3D::showVariant(const Copy& copy, const Model3D& model, std::opt
     }
 }
 
-Material3D ModelCopies3D::getAnimatedMaterial(std::uint64_t root, std::size_t material) {
+Material3D ModelCopies3D::getAnimatedMaterial(const ModelRoot3D& root, std::size_t material) {
     Copy& copy = findAnimatedCopy(root);
     if (const auto animated = std::ranges::find(copy.animated, material, &std::pair<std::size_t, Material3D>::first); animated != copy.animated.end()) {
         return animated->second;
@@ -205,30 +206,30 @@ Material3D ModelCopies3D::getAnimatedMaterial(std::uint64_t root, std::size_t ma
     return own;
 }
 
-Material3D ModelCopies3D::getFileMaterial(std::uint64_t root, std::size_t material) {
+Material3D ModelCopies3D::getFileMaterial(const ModelRoot3D& root, std::size_t material) {
     return getFileMaterial(findAnimatedCopy(root), material);
 }
 
-Material3D ModelCopies3D::getShownMaterial(std::uint64_t root, std::size_t material) {
+Material3D ModelCopies3D::getShownMaterial(const ModelRoot3D& root, std::size_t material) {
     const Copy& copy = findAnimatedCopy(root);
     const auto animated = std::ranges::find(copy.animated, material, &std::pair<std::size_t, Material3D>::first);
     return animated != copy.animated.end() ? animated->second : getFileMaterial(copy, material);
 }
 
 std::optional<ModelCopies3D::Placed> ModelCopies3D::findPlaced(const nodes3d::Node3D& root) {
-    const Copy* copy = findByKey(root.getKey());
-    if (copy == nullptr || copy->root != root) {
+    const Copy* copy = root.isValid() ? find(ModelRoot3D::of(root)) : nullptr;
+    if (copy == nullptr) {
         return std::nullopt;
     }
 
     return Placed{.model = Model3D(copy->alive.lock()), .nodes = copy->nodes};
 }
 
-ModelCopies3D::Copy* ModelCopies3D::findByKey(std::uint64_t root) {
+ModelCopies3D::Copy* ModelCopies3D::find(const ModelRoot3D& root) {
     if (!rootsCurrent) {
         roots.clear();
         for (std::size_t index = 0; index < copies.size(); ++index) {
-            roots.insert_or_assign(copies[index].root.getKey(), index);
+            roots.insert_or_assign(copies[index].keys, index);
         }
 
         rootsCurrent = true;
@@ -239,8 +240,8 @@ ModelCopies3D::Copy* ModelCopies3D::findByKey(std::uint64_t root) {
     return lives ? &copies[found->second] : nullptr;
 }
 
-ModelCopies3D::Copy& ModelCopies3D::findAnimatedCopy(std::uint64_t root) {
-    Copy* copy = findByKey(root);
+ModelCopies3D::Copy& ModelCopies3D::findAnimatedCopy(const ModelRoot3D& root) {
+    Copy* copy = find(root);
     if (copy == nullptr) {
         throw std::invalid_argument("A clip animates a material of a model on a node that is no root of a copy of a model that lives. Play the clips of a model on the animator of the copy that \"instantiate\" places.");
     }

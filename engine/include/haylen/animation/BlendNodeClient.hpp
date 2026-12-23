@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `3476cb765d205a7a98126e4038a3997e12ab2b544d75da3cb5866ca05389be85`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `bc21659553d63b6f18afe669b174110e59d41a6a019238325212670d9a74162b`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,7 @@ class BlendNodeClient final {
   public:
     // The layers of one animator in one update, with the view of their weights that the blend node writes, which stays valid for the call alone.
     struct Step {
+        std::uint64_t tree{};
         std::uint64_t node{};
         haylen::math::Vec2 parameter{};
         float deltaSeconds{};
@@ -28,6 +29,7 @@ class BlendNodeClient final {
             HaylenAnimationBlendNodeStep result{};
             result.header.type = HAYLEN_ANIMATION_BLEND_NODE_STEP_TYPE;
             result.header.next = value.next;
+            result.tree = value.tree;
             result.node = value.node;
             result.parameter = haylen::core::ContractValues::toC(value.parameter);
             result.deltaSeconds = value.deltaSeconds;
@@ -37,6 +39,7 @@ class BlendNodeClient final {
         }
         [[nodiscard]] static Step fromC(const HaylenAnimationBlendNodeStep& value) noexcept {
             Step result;
+            result.tree = value.tree;
             result.node = value.node;
             result.parameter = haylen::core::ContractValues::fromC(value.parameter);
             result.deltaSeconds = value.deltaSeconds;

@@ -362,7 +362,7 @@ class Glow final : public haylen::animation::TrackProvider {
         }
     }
 
-    haylen::math::Vec4 getRest(std::uint64_t, std::string_view) override {
+    haylen::math::Vec4 getRest(std::uint64_t, std::uint64_t, std::string_view) override {
         return {0.0F, 0.0F, 0.0F, 1.0F};
     }
 

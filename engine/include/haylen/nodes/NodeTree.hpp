@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -67,6 +68,11 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     NodeTree& operator=(const NodeTree&) = delete;
 
     [[nodiscard]] virtual Dimension getDimension() const noexcept = 0;
+
+    // A number that no other tree of the process shares, which with the key of a node tells the nodes of every tree apart.
+    [[nodiscard]] std::uint64_t getKey() const noexcept {
+        return key;
+    }
 
     // Copies a node of this tree and its descendants under the parent, or at the root with an invalid parent, after the children the parent has: their names, local state, tags, data and components, not their listeners. The copy is made from the subtree as it was, so a parent inside the subtree works. The tree emits `cloned` for every node it copied, parents first.
     Node clone(const Node& source, const Node& parent);
@@ -373,6 +379,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Splits the ranges into pieces of at most the grain, updating the root of each range it splits, and gathers the pieces into chunks of about the grain.
     void splitRanges();
 
+    static inline std::atomic<std::uint64_t> nextKey{1};
+
+    std::uint64_t key = nextKey.fetch_add(1, std::memory_order_relaxed);
     std::vector<Link> links;
     std::vector<Detail> details;
     std::vector<std::int32_t> freeSlots;
