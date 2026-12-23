@@ -3792,7 +3792,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Auditoria do código em 2026-12-22: não começado.
+- **Progress:** No `main`: a exportação pelo Blender para USDZ, FBX, OBJ, STL e PLY, e a gravação de um documento glTF como um só GLB, em C++, em Lua e na ferramenta de modelos. Em correção: a textura WebP que o build converteu para KTX2 sai com o nome errado no arquivo gravado. Falta: exportar uma árvore de nós, a quantização e a compressão opcionais, `graphics.writeImage` e `graphics3d.writeSvg`.
 
 #### Description
 
@@ -3805,6 +3805,13 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+- [ ] **macOS, Linux sem tela e Windows, cada um com Blender 4.2 ou mais novo:** `uv run pytest tools/tests/content/test_blender_conversion.py`, suíte `BlenderConversionTest`, nos testes de exportação. Esperado: Nenhum teste é pulado e todos passam: USDZ, FBX, OBJ, STL e PLY exportados voltam pelo Blender com o lugar, a textura, o esqueleto e a animação que cada formato guarda.
+- [ ] **Simulador de iOS, e iPhone só para a câmera de AR:** `haylen app export --format usdz` de um GLB com textura e animação, e abrir o arquivo na prévia de AR do sistema. Esperado: O modelo aparece em pé, no tamanho em metros do GLB, com a textura, e a primeira animação toca.
+- [ ] **Qualquer desktop com um fatiador de impressão 3D:** `haylen app export --format stl --scale 1000` de um GLB de 10 centímetros, e o mesmo em PLY. Esperado: O fatiador mostra a peça com 100 milímetros, em pé e fechada.
+- [ ] **macOS, Linux e Windows, na máquina de build:** `haylen engine test` com as suítes `WriterTest`, `GltfTest`, `ModelPreparerTest`, `ClipPreparerTest`, `CollisionBakerTest` e `FractureBakerTest`. Esperado: Todas passam: cada arquivo glTF dos testes volta igual depois de escrito como GLB, em C++ e em Lua, e a ferramenta de modelos grava os mesmos arquivos.
 
 #### Attachments
 
