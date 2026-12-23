@@ -5278,6 +5278,10 @@ void Renderer3D::State::cull(View& view) const {
         }
     }
 
+    for (std::size_t index = 0; index < view.lightCandidates.size() - view.lightsCut; ++index) {
+        foldTexture(view.digest, getLights(view)[view.lightCandidates[index].place].cookie);
+    }
+
     if (view.prepares) {
         view.verdicts.clear();
         listPrepared(view, instances, shadowed);
