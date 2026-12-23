@@ -272,10 +272,12 @@ TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
     std::size_t plainStart = 0;
     std::size_t at = 0;
     char32_t last = 0;
+    bool typedOver = false;
     while (at < typed.size()) {
         const std::size_t start = at;
         const char32_t codePoint = core::Utf8::decode(typed, at);
         last = codePoint;
+        typedOver = false;
         const bool ascii = codePoint < 0x80U;
         const bool shaped = codePoint == U'\n' || codePoint == U'\t' || (ascii && (CodeTyping::findCloser(static_cast<char>(codePoint)) || CodeTyping::isCloser(static_cast<char>(codePoint))));
         if (!shaped) {
@@ -292,7 +294,7 @@ TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
             continue;
         }
 
-        const bool typedOver = edit->changes.empty();
+        typedOver = edit->changes.empty();
         result.merge(typedOver ? edits.select(edit->after) : edits.replace(std::move(edit->changes), edit->after, text::Transaction::Kind::Typing, getNow()));
         plainStart = at;
     }
@@ -301,7 +303,7 @@ TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
         result.merge(edits.insert(typed.substr(plainStart), getNow()));
     }
 
-    if (result.textChanged) {
+    if (result.textChanged || typedOver) {
         services.noteTyped(last);
     }
 

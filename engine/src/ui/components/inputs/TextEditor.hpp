@@ -97,6 +97,10 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     bool handleAction(InputContext& input, const ActionEvent& event) override;
 
   protected:
+    // An editor that takes the place of one that edited goes on with its selection.
+    void saveKeptState(NodeStateStore::State& state) const override;
+    void restoreKeptState(const NodeStateStore::State& state) override;
+
     // What a kind over the editor starts with: whether the lines wrap, whether the gutter numbers them and the font of the lines.
     struct Defaults {
         bool wrap = true;
@@ -261,7 +265,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         return editingNow;
     }
 
-    // The box of the caret at a position of the document, in UI coordinates, and the position under the pointer while it rests over the lines, which a finger never does.
+    // The box of the caret at a position of the document, in UI coordinates, and the position under the pointer while it rests over the text of a line, which a finger never does.
     [[nodiscard]] math::Rect2D getCaretBox(std::size_t offset) const;
     [[nodiscard]] std::optional<std::size_t> findRestingOffset(Context& context) const;
 
@@ -473,6 +477,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     ItemStack::Id item = 0;
     TextEditing::Keys keys = TextEditing::Keys::Standard;
     bool editingNow = false;
+    std::optional<text::Selection> keptSelection;
     bool nativeInput = false;
     double now = 0.0;
     double blinkStart = 0.0;

@@ -10,6 +10,7 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/NodeStateStore.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/editing/EditableText.hpp"
@@ -50,6 +51,14 @@ class TextEntry : public Component {
     bool handleAction(InputContext& input, const ActionEvent& event) override;
 
   protected:
+    // A field that takes the place of one that edited goes on with its selection.
+    void saveKeptState(NodeStateStore::State& state) const override {
+        state.textSelection = field.getEditedSelection();
+    }
+    void restoreKeptState(const NodeStateStore::State& state) override {
+        field.keepSelection(state.textSelection);
+    }
+
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }

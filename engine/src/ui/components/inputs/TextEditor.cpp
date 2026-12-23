@@ -1,6 +1,7 @@
 #include "ui/components/inputs/TextEditor.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <iterator>
 #include <stdexcept>
@@ -322,7 +323,11 @@ std::optional<std::size_t> TextEditor::findRestingOffset(Context& context) const
         return std::nullopt;
     }
 
-    return hitTest(*position);
+    // The hit test answers the nearest character, which a pointer below the last line or beside the end of its line is far from.
+    const std::size_t offset = hitTest(*position);
+    const math::Rect2D caret = getCaretBox(offset);
+    const bool beside = position->y < caret.y || position->y > caret.getBottom() || std::fabs(position->x - caret.x) > caret.height;
+    return beside ? std::nullopt : std::optional(offset);
 }
 
 void TextEditor::begin(Context& context, ItemStack::Id target, const math::Rect2D& bounds, bool pressed) {
@@ -335,6 +340,21 @@ void TextEditor::begin(Context& context, ItemStack::Id target, const math::Rect2
     context.getItems().setActive(target);
     blinkStart = now;
     editingNow = true;
+
+    const std::optional<text::Selection> kept = std::exchange(keptSelection, std::nullopt);
+    if (!pressed && kept && kept->fits(editing.getDocument())) {
+        note(context, editing.select(*kept));
+    }
+}
+
+void TextEditor::saveKeptState(NodeStateStore::State& state) const {
+    if (editingNow) {
+        state.textSelection = editing.getSelection();
+    }
+}
+
+void TextEditor::restoreKeptState(const NodeStateStore::State& state) {
+    keptSelection = state.textSelection;
 }
 
 void TextEditor::end(Context& context) {

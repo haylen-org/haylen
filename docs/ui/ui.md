@@ -634,7 +634,7 @@ Every node of a GUI has three names. Its id is the one the app gives it, for `gu
 
 When `gui:replaceChildren` builds nodes again, each new node takes over what the person did to the node of its key: the focus, the place of its scroll, the sections of an `accordion` or the items of a `tree` that the person opened, and the item at the start of the view, the focused item and the selection of a `collection`. Values that the app names in the new tree win, so a new `accordion` with `expanded = {}` starts closed and a `collection` with `selected` takes that selection.
 
-A hot reload does the same for whole GUIs. A module that mounts a GUI as it runs mounts it again when it reloads, and the new GUI takes over what the person did to the GUI that showed as the reload began, whose root has the same key. So a HUD that you edit keeps its focus, its scrolls and its selections while you work on it. In C++, `ui::Context::getHandover` returns the `ui::GuiHandover` that keeps the GUIs and gives their state to the GUIs that mount before the next frame.
+A hot reload does the same for whole GUIs. A module that mounts a GUI as it runs mounts it again when it reloads, and the new GUI takes over what the person did to the GUI that showed as the reload began, whose root has the same key. So a HUD that you edit keeps its focus, its scrolls and its selections while you work on it. A text field that is being edited goes on being edited, with the same text selected. In C++, `ui::Context::getHandover` returns the `ui::GuiHandover` that keeps the GUIs and gives their state to the GUIs that mount before the next frame.
 
 ```lua
 local ui = require('haylen.ui')

@@ -243,10 +243,18 @@ void EditableText::begin(Context& context, ItemStack::Id id, const math::Rect2D&
     blinkStart = now;
     editingNow = true;
 
-    // A field that the keyboard, a gamepad or the app starts selects its text, so what the person types replaces it, while a press places the caret where it lands.
-    if (!pressed) {
-        note(context, editing.select(text::Selection({{.anchor = 0, .head = editing.getDocument().size()}})));
+    const std::optional<text::Selection> replaced = std::exchange(keptSelection, std::nullopt);
+    if (pressed) {
+        return;
     }
+
+    // A field that the keyboard, a gamepad or the app starts selects its text, so what the person types replaces it, while a press places the caret where it lands and a field that takes the place of one goes on with its selection.
+    const text::Document& document = editing.getDocument();
+    note(context, editing.select(replaced && replaced->fits(document) ? *replaced : text::Selection({{.anchor = 0, .head = document.size()}})));
+}
+
+std::optional<text::Selection> EditableText::getEditedSelection() const {
+    return editingNow ? std::optional(editing.getSelection()) : std::nullopt;
 }
 
 void EditableText::end(Context& context) {

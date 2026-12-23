@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "haylen/text/Selection.hpp"
 #include "haylen/ui/NodeKey.hpp"
 
 namespace haylen::ui {
@@ -15,7 +16,7 @@ namespace haylen::ui {
 class PlatformView;
 class RuntimeFocus;
 
-// Keeps what the person did to the nodes of a GUI that the app did not set, by the keys of the nodes, while the GUI builds a part of its tree again or a hot reload builds the GUI again, so a node that takes the place of one that left goes on where that one was: the place of its scroll, the items it shows open and the items it selects.
+// Keeps what the person did to the nodes of a GUI that the app did not set, by the keys of the nodes, while the GUI builds a part of its tree again or a hot reload builds the GUI again, so a node that takes the place of one that left goes on where that one was: the place of its scroll, the items it shows open, the items it selects and the text it selects while it edits.
 class NodeStateStore final {
   public:
     // The state of one node, where what a kind does not keep stays empty.
@@ -32,6 +33,9 @@ class NodeStateStore final {
         std::optional<Place> place;
         std::optional<std::vector<std::string>> selection;
 
+        // The selection of the text of a field that edits.
+        std::optional<text::Selection> textSelection;
+
         // The view of the platform that a `nativeView` node shows, which the node that takes its place shows on.
         std::shared_ptr<PlatformView> nativeView;
 
@@ -39,7 +43,7 @@ class NodeStateStore final {
         std::shared_ptr<RuntimeFocus> runtimeFocus;
 
         [[nodiscard]] bool isEmpty() const noexcept {
-            return !scrollOffset && !expanded && !place && !selection && nativeView == nullptr && runtimeFocus == nullptr;
+            return !scrollOffset && !expanded && !place && !selection && !textSelection && nativeView == nullptr && runtimeFocus == nullptr;
         }
     };
 

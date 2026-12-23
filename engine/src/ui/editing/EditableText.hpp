@@ -131,6 +131,12 @@ class EditableText final : public LoupeSource {
         return editingNow;
     }
 
+    // The selection of a field that edits, and nothing otherwise, which the field that takes its place starts its editing with while its text holds it.
+    [[nodiscard]] std::optional<text::Selection> getEditedSelection() const;
+    void keepSelection(std::optional<text::Selection> value) noexcept {
+        keptSelection = std::move(value);
+    }
+
     [[nodiscard]] const Look& getLook() const noexcept {
         return look;
     }
@@ -270,6 +276,7 @@ class EditableText final : public LoupeSource {
     ItemStack::Id item = 0;
     TextEditing::Keys keys = TextEditing::Keys::Standard;
     bool editingNow = false;
+    std::optional<text::Selection> keptSelection;
     bool multiline = false;
     bool nativeInput = false;
 
