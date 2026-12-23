@@ -111,7 +111,7 @@ Besides the pools of every device, the Direct3D 12 device reports the views that
 
 ## Lost devices
 
-A device is lost when the GPU is removed or reset, or when its driver fails or updates. The device notices it when it presents a frame or checks the GPU at the end of each frame, and it logs the reason that Windows gives. A Direct3D 12 command list that fails to close, or a queue that refuses to signal the end of a frame, loses the device the same way, since the GPU cannot run that frame. The platform then makes a new device, on which the app goes on. A lost device never blocks: every wait for the GPU ends at once. A present that fails for another reason makes the commit throw `std::runtime_error` with the reason, once every surface presented and the frame ended.
+A device is lost when the GPU is removed or reset, or when its driver fails or updates. The device notices it when it presents a frame or checks the GPU at the end of each frame, and it logs the reason that Windows gives. A Direct3D 12 command list that fails to close, or a queue that refuses to signal the end of a frame, loses the device the same way, since the GPU cannot run that frame. So does any call that fails because the GPU went away, such as the one that makes a texture between two frames: the device asks Windows whether the GPU was removed, whatever the error of the call was, and the call then ends as every call of a lost device does instead of throwing. The platform then makes a new device, on which the app goes on. A lost device never blocks: every wait for the GPU ends at once. A present that fails for another reason makes the commit throw `std::runtime_error` with the reason, once every surface presented and the frame ended.
 
 ## Limits
 

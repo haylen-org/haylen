@@ -51,8 +51,9 @@
 #include "haylen/gpu/Devices.hpp"
 
 namespace haylen::gpu::direct3d {
+class CallFailure;
 class ShaderCompiler;
-}
+} // namespace haylen::gpu::direct3d
 
 namespace haylen::gpu::d3d12 {
 
@@ -392,7 +393,6 @@ class Device final : public gpu::Device {
     void openFrame();
     void resolveQueries();
     void collectQueries();
-    void checkFrame(HRESULT result, std::string_view action);
     void submit(ID3D12GraphicsCommandList& list);
     [[nodiscard]] ID3D12GraphicsCommandList4& getTransferList();
     void moveInTransfers(ID3D12GraphicsCommandList4& list, BufferRecord& record, D3D12_RESOURCE_STATES state) const noexcept;
@@ -402,10 +402,12 @@ class Device final : public gpu::Device {
     void retire(Microsoft::WRL::ComPtr<IUnknown> object);
     void releaseGarbage(Garbage& entry);
     void loseDevice(HRESULT reason);
+    void takeFailure(const direct3d::CallFailure& failure);
     void describeRemoval();
     void setHeaps();
     [[nodiscard]] int getSwapchainSampleCount() const noexcept;
-    [[nodiscard]] std::unique_ptr<SurfaceChain> makeChain(const std::optional<Surface>& target);
+    void allocateChainViews(SurfaceChain& chain);
+    void openChain(SurfaceChain& chain);
     [[nodiscard]] SurfaceChain* findChain(int number) const noexcept;
     [[nodiscard]] SurfaceChain& requireChain(int number) const;
     [[nodiscard]] SurfaceChain& requireAddedChain(int number) const;

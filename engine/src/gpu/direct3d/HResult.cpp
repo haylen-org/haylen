@@ -3,9 +3,10 @@
 #include <dxgi.h>
 
 #include <format>
-#include <stdexcept>
 
 #include "gpu/Desktop.hpp"
+#include "gpu/ImageRules.hpp"
+#include "gpu/direct3d/CallFailure.hpp"
 
 namespace haylen::gpu::direct3d {
 
@@ -14,7 +15,16 @@ void HResult::check(HRESULT result, std::string_view action) {
         return;
     }
 
-    throw std::runtime_error(std::format("The graphics device could not {}, because {}.", action, describe(result)));
+    throw CallFailure(result, std::format("The graphics device could not {}, because {}.", action, describe(result)));
+}
+
+void HResult::checkShared(HRESULT result, HRESULT removal) {
+    if (SUCCEEDED(result)) {
+        return;
+    }
+
+    check(removal, "open a video frame");
+    ImageRules::refuseFrame();
 }
 
 std::string HResult::describe(HRESULT result) {

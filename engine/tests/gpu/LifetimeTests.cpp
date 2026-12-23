@@ -450,6 +450,7 @@ TEST_P(GpuLifetimeTest, StopsWithoutThrowingOnceItsGpuIsTakenAway) {
         GTEST_SKIP() << "The graphics API lets no program take the GPU away from its device.";
     }
 
+    EXPECT_NO_THROW(static_cast<void>(device().makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-at-loss"})));
     const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
     while (!device().isLost() && std::chrono::steady_clock::now() < deadline) {
         drawFrame(target, pipeline, buffer, math::Color::white());

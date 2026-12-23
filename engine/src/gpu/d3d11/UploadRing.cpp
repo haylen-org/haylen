@@ -17,7 +17,7 @@ UploadRing::UploadRing(ID3D11Device& owner, UINT bytes, UINT bindFlags, UINT pie
     buffer->SetPrivateData(WKPDID_D3DDebugObjectName, static_cast<UINT>(label.size()), label.data());
 }
 
-std::optional<UploadRing::Piece> UploadRing::write(ID3D11DeviceContext& context, std::span<const std::byte> data) {
+UploadRing::Piece UploadRing::write(ID3D11DeviceContext& context, std::span<const std::byte> data) {
     const auto room = static_cast<UINT>((data.size() + alignment - 1) / alignment * alignment);
 
     // The first piece after a wrap discards the buffer, and the others leave what the GPU reads untouched.
@@ -29,12 +29,7 @@ std::optional<UploadRing::Piece> UploadRing::write(ID3D11DeviceContext& context,
     }
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
-    const HRESULT result = context.Map(buffer.Get(), 0, mode, 0, &mapped);
-    if (direct3d::HResult::isDeviceLoss(result)) {
-        return std::nullopt;
-    }
-
-    direct3d::HResult::check(result, "map the ring of dynamic data");
+    direct3d::HResult::check(context.Map(buffer.Get(), 0, mode, 0, &mapped), "map the ring of dynamic data");
     std::memcpy(static_cast<std::byte*>(mapped.pData) + piece.offset, data.data(), data.size());
     context.Unmap(buffer.Get(), 0);
 

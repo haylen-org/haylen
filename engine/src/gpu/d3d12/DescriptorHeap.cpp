@@ -28,7 +28,9 @@ D3D12_CPU_DESCRIPTOR_HANDLE DescriptorHeap::allocate() {
 }
 
 void DescriptorHeap::free(D3D12_CPU_DESCRIPTOR_HANDLE handle) {
-    freed.push_back(handle);
+    if (handle.ptr != 0) {
+        freed.push_back(handle);
+    }
 }
 
 } // namespace haylen::gpu::d3d12

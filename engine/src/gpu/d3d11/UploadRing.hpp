@@ -4,7 +4,6 @@
 #include <wrl/client.h>
 
 #include <cstddef>
-#include <optional>
 #include <span>
 #include <string_view>
 
@@ -21,8 +20,8 @@ class UploadRing final {
 
     UploadRing(ID3D11Device& owner, UINT size, UINT bindFlags, UINT alignment, std::string_view label);
 
-    // Copies the data, which the ring always has room for, and returns where it went, or nothing when the GPU stopped working. Throws `std::runtime_error` when the driver refuses to map the buffer for another reason.
-    [[nodiscard]] std::optional<Piece> write(ID3D11DeviceContext& context, std::span<const std::byte> data);
+    // Copies the data, which the ring always has room for, and returns where it went. Throws a `direct3d::CallFailure` when the driver refuses to map the buffer.
+    [[nodiscard]] Piece write(ID3D11DeviceContext& context, std::span<const std::byte> data);
 
     [[nodiscard]] ID3D11Buffer* get() const noexcept {
         return buffer.Get();

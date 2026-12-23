@@ -24,6 +24,7 @@
 #include "gpu/d3d12/StateDescriptions.hpp"
 #include "gpu/d3d12/ViewInstancing.hpp"
 #include "gpu/direct3d/Adapter.hpp"
+#include "gpu/direct3d/CallFailure.hpp"
 #include "gpu/direct3d/ExtendedRange.hpp"
 #include "gpu/direct3d/Formats.hpp"
 #include "gpu/direct3d/HResult.hpp"
@@ -36,6 +37,7 @@
 
 namespace haylen::gpu::d3d12 {
 
+using direct3d::CallFailure;
 using direct3d::Formats;
 using direct3d::HResult;
 using Microsoft::WRL::ComPtr;
@@ -108,7 +110,8 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     }
 
     timer = std::make_unique<GpuTimer>(*device.Get(), *queue.Get(), kFramesInFlight);
-    chains.push_back(makeChain(target));
+    chains.push_back(std::make_unique<SurfaceChain>(SurfaceChain{.surface = target}));
+    allocateChainViews(*chains.front());
     pipelineSampleCount = getSwapchainSampleCount();
 
     // A window that has a drawable takes its swapchain now, so a window that Direct3D 12 cannot draw into fails the device while the platform can still try another API.
@@ -322,7 +325,7 @@ Device::NativeBuffer Device::getNativeBuffer(Buffer buffer) const {
 }
 
 // Between passes the scope records into the list of the passes after a barrier over every unordered access, with each image of its uses moved out of the state it rests in and each buffer that the device writes between passes out of its state in the list. Inside a pass it records into the render pass, whose targets stay bound. With validation, the debug layer checks that every resource is in the state that the scope says it leaves it in.
-Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
+Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) try {
     if (isLost()) {
         return {};
     }
@@ -342,6 +345,9 @@ Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
 
     moveNativeUses(uses, false);
     return {.commands = list};
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {};
 }
 
 void Device::endNativeScope(std::span<const NativeUse> left) {
@@ -491,6 +497,16 @@ void Device::describeRemoval() {
     }
 }
 
+// A call that failed because the GPU went away ends as every call of a lost device does, whatever the result that Direct3D gave it, and any other failure goes on to the caller.
+void Device::takeFailure(const CallFailure& failure) {
+    const bool removed = HResult::isDeviceLoss(failure.getResult()) || FAILED(device->GetDeviceRemovedReason());
+    if (!lost && !removed) {
+        throw;
+    }
+
+    loseDevice(failure.getResult());
+}
+
 void Device::setName(ID3D12Object& object, std::string_view label) {
     if (!label.empty()) {
         object.SetName(core::WideText::toWide(label).c_str());
@@ -609,9 +625,9 @@ void Device::openFrame() {
     timer->collect(frameIndex);
     collectQueries();
 
-    checkFrame(frame.commands->Reset(), "reuse the command memory of a frame");
-    checkFrame(frame.transfers->Reset(), "reuse the transfer memory of a frame");
-    checkFrame(commands->Reset(frame.commands.Get(), nullptr), "start the commands of a frame");
+    HResult::check(frame.commands->Reset(), "reuse the command memory of a frame");
+    HResult::check(frame.transfers->Reset(), "reuse the transfer memory of a frame");
+    HResult::check(commands->Reset(frame.commands.Get(), nullptr), "start the commands of a frame");
     frameOpen = true;
     transfersOpen = false;
     bound = {};
@@ -626,7 +642,7 @@ ID3D12GraphicsCommandList4& Device::getTransferList() {
     openFrame();
 
     if (!transfersOpen) {
-        checkFrame(transfers->Reset(frames[frameIndex].transfers.Get(), nullptr), "start the transfers of a frame");
+        HResult::check(transfers->Reset(frames[frameIndex].transfers.Get(), nullptr), "start the transfers of a frame");
         transfersOpen = true;
         timer->beginTransfers(*transfers.Get(), frameIndex);
     }
@@ -713,7 +729,7 @@ void Device::moveInTransfers(ID3D12GraphicsCommandList4& list, BufferRecord& rec
 }
 
 // A buffer that copies or the list of the passes write, and storage, which stages read as shader resources, take resources of their own, whose states no other buffer shares. A dynamic storage buffer also takes the flag of unordered access, through which compute programs write it.
-gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
+gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) try {
     if (isLost()) {
         return {buffers.reserve()};
     }
@@ -748,6 +764,9 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     const Buffer made{buffers.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {buffers.reserve()};
 }
 
 // A view reads the mip levels and layers of its description from the first ones it names, which are the first of the image for an image itself, and a cube array reads whole cubes from its first face.
@@ -866,7 +885,7 @@ void Device::stagePixels(const ImageRecord& image, std::span<const std::span<con
 }
 
 // A dynamic or storage image of more than one mip level of a format whose mip levels the device generates takes the render target flag, since `MipmapGenerator` draws its smaller levels, and a storage image takes the flag of unordered access, through whose views compute programs write it. Cubes and cube arrays are arrays of faces that views read as cubes, and depth images are typeless resources that depth stencil views write and shader resource views sample.
-gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
+gpu::Device::Image Device::makeImage(const ImageDesc& desc) try {
     if (isLost()) {
         return {images.reserve()};
     }
@@ -909,10 +928,13 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     const Image made{images.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {images.reserve()};
 }
 
 // The image is the texture of a runtime, which keeps it in the state of a render target or of depth writes between the frames that draw into it, so the image rests in that state, and its one attachment writes the layer or the face of the texture that the runtime names.
-gpu::Device::Image Device::importImage(const ExternalImage& desc) {
+gpu::Device::Image Device::importImage(const ExternalImage& desc) try {
     if (isLost()) {
         return {images.reserve()};
     }
@@ -956,10 +978,13 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     const Image made{images.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {images.reserve()};
 }
 
 // A video frame in a shared texture of Direct3D 11 opens on the device by its NT handle, and the queue waits for the shared fence of the producer before the commands after it. The texture rests in the common state, from which the draws that sample it promote it to a state of shader resources that decays back once their list ran, as Direct3D 12 does for textures that other devices share. The release of the frame runs once the GPU finished the last frame that may read it.
-gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
+gpu::Device::Image Device::importFrame(ExternalFrame&& desc) try {
     FrameHold hold(std::move(desc.release));
     const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
     if (isLost()) {
@@ -969,9 +994,8 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     RetireQueue<Garbage>::Hold room = garbage.hold();
     ImageRecord record{.description = description, .home = D3D12_RESOURCE_STATE_COMMON, .frameHold = std::move(hold)};
     const auto sharedTexture = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(desc.handle));
-    if (FAILED(device->OpenSharedHandle(sharedTexture, IID_PPV_ARGS(record.resource.GetAddressOf())))) {
-        ImageRules::refuseFrame();
-    }
+    const HRESULT openedTexture = device->OpenSharedHandle(sharedTexture, IID_PPV_ARGS(record.resource.GetAddressOf()));
+    HResult::checkShared(openedTexture, device->GetDeviceRemovedReason());
 
     const D3D12_RESOURCE_DESC shared = record.resource->GetDesc();
     const bool sized = shared.Width == static_cast<UINT64>(desc.width) && shared.Height == static_cast<UINT>(desc.height) && shared.DepthOrArraySize == 1 && shared.SampleDesc.Count == 1;
@@ -982,9 +1006,8 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
 
     if (desc.fence != -1) {
         const auto sharedFence = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(desc.fence));
-        if (FAILED(device->OpenSharedHandle(sharedFence, IID_PPV_ARGS(record.frameFence.GetAddressOf())))) {
-            ImageRules::refuseFrame();
-        }
+        const HRESULT openedFence = device->OpenSharedHandle(sharedFence, IID_PPV_ARGS(record.frameFence.GetAddressOf()));
+        HResult::checkShared(openedFence, device->GetDeviceRemovedReason());
 
         HResult::check(queue->Wait(record.frameFence.Get(), desc.fenceValue), "wait for the fence of a video frame");
     }
@@ -1002,6 +1025,9 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     const Image made{images.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {images.reserve()};
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE Device::makePlaneView(ID3D12Resource& resource, DXGI_FORMAT format, UINT plane) {
@@ -1024,7 +1050,7 @@ bool Device::samplesPlanes(DXGI_FORMAT format) const {
 }
 
 // The view shares the resource of its image and rests in its state, and the image keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
-gpu::Device::Image Device::makeView(const ViewDesc& desc) {
+gpu::Device::Image Device::makeView(const ViewDesc& desc) try {
     if (isLost()) {
         return {images.reserve()};
     }
@@ -1040,9 +1066,12 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     room.keep();
     image.views.push_back(id);
     return {id};
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {images.reserve()};
 }
 
-gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
+gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) try {
     if (isLost()) {
         return {samplers.reserve()};
     }
@@ -1055,9 +1084,12 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     const Sampler made{samplers.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {samplers.reserve()};
 }
 
-gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
+gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) try {
     if (isLost()) {
         return {programs.reserve()};
     }
@@ -1072,6 +1104,9 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     record.vertexCode = compiler->compile(desc.vertex, desc.label);
     record.fragmentCode = compiler->compile(desc.fragment, desc.label);
     return {programs.add(std::move(record), desc.kept.id)};
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {programs.reserve()};
 }
 
 std::vector<Device::FrameSlot> Device::readFrames(const ProgramDesc& desc) {
@@ -1097,7 +1132,7 @@ int Device::getSwapchainSampleCount() const noexcept {
     return window ? std::max(1, window->sampleCount) : 1;
 }
 
-gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
+gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) try {
     if (isLost()) {
         return {pipelines.reserve()};
     }
@@ -1126,9 +1161,12 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const Pipeline made{pipelines.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {pipelines.reserve()};
 }
 
-// No frame drew with a pipeline that was destroyed while it compiled, so its state goes at once.
+// No frame drew with a pipeline that was destroyed while it compiled, so its state goes at once. A pipeline that failed because the GPU went away loses the device.
 void Device::landPipelines() {
     // clang-format off
     compiles.land([this](Compiles::Compiled& compiled) {
@@ -1140,6 +1178,12 @@ void Device::landPipelines() {
         record->compile = compiled.state ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
         if (compiled.state) {
             record->state = std::move(*compiled.state);
+            return;
+        }
+
+        const HRESULT removal = device->GetDeviceRemovedReason();
+        if (FAILED(removal)) {
+            loseDevice(removal);
         } else if (!compiled.error.empty()) {
             core::Log::error("{}", compiled.error);
         }
@@ -1172,7 +1216,7 @@ void Device::keepPipelines(core::SerialQueue& writes) {
     compiler->keep(writes);
 }
 
-gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
+gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) try {
     if (isLost()) {
         return {pipelines.reserve()};
     }
@@ -1188,6 +1232,9 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     const Pipeline made{pipelines.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {pipelines.reserve()};
 }
 
 void Device::rebuildSwapchainPipelines() {
@@ -1206,7 +1253,7 @@ void Device::rebuildSwapchainPipelines() {
     bound.state = nullptr;
 }
 
-gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
+gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) try {
     if (isLost()) {
         return {querySets.reserve()};
     }
@@ -1224,6 +1271,9 @@ gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     // The heap and the buffer each take a room of their own among the objects that wait for the GPU.
     garbage.hold(2).keep();
     return {querySets.add(std::move(record), desc.kept.id)};
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {querySets.reserve()};
 }
 
 std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
@@ -1352,7 +1402,7 @@ void Device::destroy(Bundle bundle) noexcept {
 }
 
 // A stream buffer takes the bytes in the transfer list, before the passes of the frame that read them, and the other buffers take them in the list of the passes at the place of the write.
-void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
+void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) try {
     if (isLost()) {
         return;
     }
@@ -1374,10 +1424,12 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     }
 
     copyIntoBuffer(record, offset, *staged.memory->resource.Get(), staged.offset, data.size());
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 // A copy promotes its source from the state that the list gave it, as a draw does, and a source that a write of the list left in its read states reads as it is.
-void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
+void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) try {
     if (isLost()) {
         return;
     }
@@ -1394,10 +1446,12 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     }
 
     copyIntoBuffer(to, destinationOffset, *from.resource.Get(), from.range.offset + sourceOffset, size);
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 // The buffer is the footprint of a texture of the size of the level in whole blocks, and only the subresource of the mip level and layer leaves its state for the copy.
-void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
+void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) try {
     if (isLost()) {
         return;
     }
@@ -1435,6 +1489,8 @@ void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, in
 
     const D3D12_RESOURCE_BARRIER toHome = makeTransition(image.resource.Get(), D3D12_RESOURCE_STATE_COPY_DEST, image.home, subresource);
     commands->ResourceBarrier(1, &toHome);
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 // The buffer goes from the state that the list gave it to the copy and on to the read states of its usages, so the passes and copies before the copy read the old bytes, those after it the new ones, and two writes of one range land in their order.
@@ -1447,7 +1503,7 @@ void Device::copyIntoBuffer(BufferRecord& record, std::size_t offset, ID3D12Reso
     setListState(record, record.readState);
 }
 
-void Device::writeImages(std::span<const ImageWrite> writes) {
+void Device::writeImages(std::span<const ImageWrite> writes) try {
     if (isLost()) {
         return;
     }
@@ -1462,6 +1518,8 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
     for (const ImageWrite& write : writes) {
         stageRegion(images.get(write.image.id), write);
     }
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 // The pixels of a region go into upload memory at the footprint that Direct3D 12 lays out for a subresource of its size, and the transfer list copies them into the region of the subresource of the mip level and layer, or of the slice of a volume at its depth, which alone it moves out of its state and back.
@@ -1543,7 +1601,7 @@ D3D12_GPU_DESCRIPTOR_HANDLE Device::writeTextureTable(D3D12_CPU_DESCRIPTOR_HANDL
 }
 
 // Each smaller level moves alone into the state of a render target while the level above it rests in the state that shaders read, and returns once its draws end, so the next level reads what they wrote. The draws set their own pipeline, root signature and tables, which the next draws of the frame set again.
-void Device::generateMipmaps(Image image) {
+void Device::generateMipmaps(Image image) try {
     if (isLost()) {
         return;
     }
@@ -1578,6 +1636,8 @@ void Device::generateMipmaps(Image image) {
     bound.topology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
     bound.tablesSet = {};
     bound.tableCounts = {};
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 // The drawn image moves into the state that shaders read and the buffer of the swapchain into the state of a render target for the pass, and both return to where they rest. The pass sets its own pipeline, root signature and table, which the next draws of the frame set again.
@@ -1602,17 +1662,31 @@ void Device::showExtendedRange(SurfaceChain& chain, ID3D12Resource& backBuffer) 
     bound.tableCounts = {};
 }
 
-std::unique_ptr<Device::SurfaceChain> Device::makeChain(const std::optional<Surface>& target) {
-    auto chain = std::make_unique<SurfaceChain>(SurfaceChain{.surface = target});
-    for (D3D12_CPU_DESCRIPTOR_HANDLE& view : chain->backBufferViews) {
+void Device::allocateChainViews(SurfaceChain& chain) {
+    for (D3D12_CPU_DESCRIPTOR_HANDLE& view : chain.backBufferViews) {
         view = targetViews->allocate();
     }
 
-    chain->multisampleView = targetViews->allocate();
-    chain->extendedView = targetViews->allocate();
-    chain->extendedSource = textureViews->allocate();
-    chain->depthView = depthViews->allocate();
-    return chain;
+    chain.multisampleView = targetViews->allocate();
+    chain.extendedView = targetViews->allocate();
+    chain.extendedSource = textureViews->allocate();
+    chain.depthView = depthViews->allocate();
+}
+
+// A surface of a lost device stays without a swapchain until the platform adds it to the device that replaces the lost one.
+void Device::openChain(SurfaceChain& chain) try {
+    if (isLost()) {
+        return;
+    }
+
+    allocateChainViews(chain);
+    const Surface& target = *chain.surface;
+    if (target.size.width > 0 && target.size.height > 0) {
+        chain.swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *queue.Get(), target, extendedRange);
+        makeSwapchainTargets(chain);
+    }
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 Device::SurfaceChain* Device::findChain(int number) const noexcept {
@@ -1650,13 +1724,7 @@ bool Device::prepareSwapchain(SurfaceChain& chain) {
     // The buffers resize only once the GPU let go of them and the device holds no reference to them.
     waitIdle();
     releaseSwapchainTargets(chain);
-    const HRESULT result = chain.swapchain->resize(chain.surface->size);
-    if (HResult::isDeviceLoss(result)) {
-        loseDevice(result);
-        return false;
-    }
-
-    HResult::check(result, "resize the swapchain");
+    HResult::check(chain.swapchain->resize(chain.surface->size), "resize the swapchain");
     makeSwapchainTargets(chain);
     return true;
 }
@@ -1723,7 +1791,8 @@ void Device::setViewportAndScissor(int width, int height) {
 }
 
 // The rules check the pass before the device records anything, and a pass whose recording fails closes again, so it leaves no pass open. The surfaces beyond the window draw with the samples of the window.
-void Device::beginPass(const PassDesc& desc) {
+void Device::beginPass(const PassDesc& desc) try {
+    landPipelines();
     if (isLost()) {
         return;
     }
@@ -1731,12 +1800,13 @@ void Device::beginPass(const PassDesc& desc) {
     const std::optional<int> samples = findChain(desc.surface) != nullptr ? std::optional<int>(pipelineSampleCount) : std::nullopt;
     const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
     try {
-        landPipelines();
         recordPass(desc, extent);
     } catch (...) {
         rules.abandonPass();
         throw;
     }
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 const ImageRules::Description* Device::findImage(Image image) const noexcept {
@@ -2048,7 +2118,7 @@ void Device::applyPipeline(Pipeline pipeline) {
     }
 }
 
-void Device::applyBindings(const Bindings& bindings) {
+void Device::applyBindings(const Bindings& bindings) try {
     if (isLost()) {
         return;
     }
@@ -2100,6 +2170,8 @@ void Device::applyBindings(const Bindings& bindings) {
         retire(full->grow());
         setHeaps();
     }
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 const BufferRules::Description* Device::findBuffer(Buffer buffer) const noexcept {
@@ -2286,7 +2358,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE Device::getStorageView(ImageRecord& image, int mipLe
     return view;
 }
 
-void Device::applyUniforms(int slot, std::span<const std::byte> data) {
+void Device::applyUniforms(int slot, std::span<const std::byte> data) try {
     if (isLost()) {
         return;
     }
@@ -2297,6 +2369,8 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
     }
 
     writeBlock(pipelines.get(bound.pipeline), static_cast<std::size_t>(slot), data);
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 void Device::writeBlock(const PipelineRecord& pipeline, std::size_t index, std::span<const std::byte> data) {
@@ -2354,7 +2428,7 @@ void Device::draw(int first, int count, int instances) {
 }
 
 // One command runs every record through the command signature of its kind and stride, and reads its count from the count buffer when the draw names one.
-void Device::drawIndirect(const IndirectDraws& indirect) {
+void Device::drawIndirect(const IndirectDraws& indirect) try {
     if (isLost()) {
         return;
     }
@@ -2382,6 +2456,8 @@ void Device::drawIndirect(const IndirectDraws& indirect) {
 
     promoteArguments(*count);
     commands->ExecuteIndirect(signature, static_cast<UINT>(indirect.count), arguments.resource.Get(), offset, count->resource.Get(), count->range.offset + indirect.countOffset);
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 // A buffer that the list writes keeps the state of the arguments that an indirect draw promotes it to, as the draws promote the buffers of their bindings.
@@ -2488,7 +2564,7 @@ void Device::runBundle(Bundle bundle) {
 }
 
 // Each compute pass sets its tables again, as each pass does, and opens with no level of a storage image out of its rest and no buffer that a dispatch wrote.
-void Device::beginComputePass(std::string_view label) {
+void Device::beginComputePass(std::string_view label) try {
     if (isLost()) {
         return;
     }
@@ -2506,6 +2582,8 @@ void Device::beginComputePass(std::string_view label) {
         beginMarker(label);
         pass.labeled = true;
     }
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 // The compute root signature and its arguments are apart from those of the draws, so a new one drops only the tables of compute.
@@ -2536,7 +2614,7 @@ void Device::applyComputePipeline(Pipeline pipeline) {
     }
 }
 
-void Device::applyComputeBindings(const ComputeBindings& bindings) {
+void Device::applyComputeBindings(const ComputeBindings& bindings) try {
     if (isLost()) {
         return;
     }
@@ -2551,6 +2629,8 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) {
         retire(full->grow());
         setHeaps();
     }
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 // Each uniform block reads its range of a uniform buffer through a root constant buffer view, each storage buffer that the program reads its raw buffer through a root shader resource view and each one that it writes through a root unordered access view.
@@ -2769,7 +2849,7 @@ void Device::endMarker() {
 }
 
 // A lost device ends its frame wherever it stood and records nothing.
-void Device::commit() {
+void Device::commit() try {
     if (isLost()) {
         rules.abandonFrame();
         return;
@@ -2855,6 +2935,8 @@ void Device::commit() {
 
     drainMessages();
     HResult::check(failedPresent, "present the swapchain of a window");
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 // Windows moves the child windows of native views through its window manager, which takes no part in the presents of DXGI, so the frame presents as always.
@@ -2912,15 +2994,6 @@ void Device::submit(ID3D12GraphicsCommandList& list) {
     queue->ExecuteCommandLists(1, &submitted);
 }
 
-// A failure of the work of a frame throws, and one that says the GPU stopped working also loses the device, so the platform replaces it.
-void Device::checkFrame(HRESULT result, std::string_view action) {
-    if (HResult::isDeviceLoss(result)) {
-        loseDevice(result);
-    }
-
-    HResult::check(result, action);
-}
-
 void Device::drainMessages() {
     if (messages != nullptr) {
         messages->drain<ID3D12InfoQueue, D3D12_MESSAGE>(*infoQueue.Get(), "Direct3D 12");
@@ -2945,7 +3018,7 @@ void Device::detachSurface() {
 }
 
 // A window that comes back with another sample count makes the pipelines of the swapchain and the attachments of every surface beyond it again, which the GPU let go of as the window went.
-void Device::attachSurface(const Surface& target) {
+void Device::attachSurface(const Surface& target) try {
     rules.requireNoPass();
     detachSurface();
     chains.front()->surface = target;
@@ -2963,9 +3036,11 @@ void Device::attachSurface(const Surface& target) {
             makeSwapchainTargets(*chain);
         }
     }
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
-std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) try {
     if (isLost()) {
         return MappedReadback::lostImage();
     }
@@ -2993,10 +3068,13 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
     retire(buffer);
     auto copy = std::make_unique<Staging>(std::move(buffer), fence, fenceValue + 1, static_cast<std::size_t>(pitch) * static_cast<std::size_t>(height), pitch);
     return std::make_unique<MappedReadback>(std::move(copy), MappedReadback::Pixels{.format = description.format, .layout = layout, .width = width, .height = height});
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return MappedReadback::lostImage();
 }
 
 // The copy runs in the transfer list of the frame that the next commit submits, before its passes, so it reads what the committed frames left in the buffer, and the device keeps the copy until that frame finished, as it does for the copy of an image.
-std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
+std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) try {
     if (isLost()) {
         return MappedReadback::lostBuffer();
     }
@@ -3011,17 +3089,17 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
     retire(copy);
     auto staging = std::make_unique<Staging>(std::move(copy), fence, fenceValue + 1, size, size);
     return std::make_unique<MappedReadback>(std::move(staging), size);
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return MappedReadback::lostBuffer();
 }
 
 // A surface beyond the window draws through the pipelines of the swapchain, so its attachments take their sample count, and it makes its swapchain now, so a surface that Direct3D 12 cannot draw into fails at once and gives back the views it took.
 int Device::addSurface(const Surface& added) {
     rules.requireNoPass();
-    std::unique_ptr<SurfaceChain> chain = makeChain(added);
+    auto chain = std::make_unique<SurfaceChain>(SurfaceChain{.surface = added});
     try {
-        if (added.size.width > 0 && added.size.height > 0) {
-            chain->swapchain = std::make_unique<direct3d::Swapchain>(*factory.Get(), *queue.Get(), added, extendedRange);
-            makeSwapchainTargets(*chain);
-        }
+        openChain(*chain);
     } catch (...) {
         releaseChainViews(*chain);
         throw;

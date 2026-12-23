@@ -42,6 +42,7 @@
 #include "haylen/gpu/Devices.hpp"
 
 namespace haylen::gpu::direct3d {
+class CallFailure;
 class ShaderCompiler;
 class Swapchain;
 } // namespace haylen::gpu::direct3d
@@ -365,12 +366,14 @@ class Device final : public gpu::Device {
     void openFrame();
     void collectQueries();
     void loseDevice(HRESULT reason);
+    void takeFailure(const direct3d::CallFailure& failure);
     void makeExtendedRangePass();
     void showExtendedRange(SurfaceChain& chain);
     [[nodiscard]] SurfaceChain* findChain(int number) const noexcept;
     [[nodiscard]] SurfaceChain& requireChain(int number) const;
     [[nodiscard]] SurfaceChain& requireAddedChain(int number) const;
     [[nodiscard]] bool prepareSwapchain(SurfaceChain& chain);
+    void openChain(SurfaceChain& chain);
     void makeSwapchainTargets(SurfaceChain& chain);
     void releaseSwapchainTargets(SurfaceChain& chain);
     void releaseChain(SurfaceChain& chain);
