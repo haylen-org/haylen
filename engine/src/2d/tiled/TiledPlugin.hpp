@@ -20,10 +20,6 @@ class Image;
 class ImageDecoders;
 } // namespace haylen::graphics
 
-namespace haylen::io {
-class Package;
-}
-
 namespace haylen::tiled {
 
 // Registers the `tiled` asset type for `.tmj` maps, the `tiledWorld` type for `.world` files and the `tiledRules` type for automapping rules, and provides the maps of `haylen.tiled.Maps2D` to plugins of every language.
@@ -41,9 +37,12 @@ class TiledPlugin final : public core::Plugin {
     // Clears every pixel that matches the transparent color, the way Tiled shows images without an alpha channel.
     static void applyColorKey(graphics::Image& image, math::Color key);
 
+    // Reads a map, a tileset or a template beside the file of a request, and names the files that it needs itself.
+    [[nodiscard]] static core::Json readDocument(const assets::Manager::Request& request, const std::string& path);
+
     // Decodes the keyed images of the tilesets and image layers of a map on a worker thread, names the others as dependencies, and hands the map its textures on the frame thread.
     [[nodiscard]] static std::vector<Map2D::Image> getDrawnImages(const Map2D& map);
-    static void decodeKeyedImages(const Map2D& map, const io::Package& package, const graphics::ImageDecoders& decoders, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images);
+    static void decodeKeyedImages(const Map2D& map, const assets::Manager::Request& request, const graphics::ImageDecoders& decoders, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images);
     static void addImageDependencies(const Map2D& map, const core::Json& textureJson, std::vector<assets::Manager::Dependency>& needed);
     static void attachImages(Map2D& map, const std::map<std::string, graphics::TextureImage>& keyed, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson);
 

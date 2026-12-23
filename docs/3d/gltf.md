@@ -41,7 +41,7 @@ A read runs in three steps, so the files beside a document can come onto the dev
 2. **Load** reads the buffers and the images: the binary chunk of a GLB file by range, the files beside a `.gltf` file, and the `data:` URIs. It checks that each image holds the format it names.
 3. **Finish** decodes the compressed buffer views and meshes, checks the data of every accessor in one pass and hands the document out.
 
-Opening and loading read files, so they belong on the I/O pool, and finishing is CPU work for the task pool. The function `gltf.readAsync` of Lua runs the steps that way. It brings the file onto the device, opens it on the I/O pool, brings the files beside it, loads them on the I/O pool and finishes on the task pool, and its promise resolves on the frame thread. The function `gltf.read` runs the steps at once on the frame thread, and fails for a file that is not on the device yet, as a synchronous load always does.
+Opening and loading read files, so they belong on the I/O pool, and finishing is CPU work for the task pool. The function `gltf.readAsync` of Lua runs the steps that way. It brings the file onto the device and opens it on the I/O pool. The files beside it that are not on the device come down together, and then it opens and loads the document on the I/O pool and finishes it on the task pool. Its promise resolves on the frame thread. The function `gltf.read` runs the steps at once on the frame thread, and fails for a file that is not on the device yet, as a synchronous load always does.
 
 ```lua
 local async = require('async')

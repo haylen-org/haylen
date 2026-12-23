@@ -105,9 +105,7 @@ class GltfBinding final {
     // Reads the limits of a read, `maxJsonBytes`, `maxJsonDepth`, `maxBufferBytes`, `maxDataUriBytes`, `maxImageBytes`, `maxAudioBytes`, `maxLightProfileBytes`, `maxShaderBytes` and `maxObjects`, from the options at the index, which may also hold the names of the extra list, such as the owner and the cancellation of a read in the background.
     [[nodiscard]] static haylen::gltf::Limits readLimits(lua_State* L, int index, Table::FieldNames extra);
 
-    // The steps of `readAsync` after the file is on the device: opening it on the I/O pool, bringing the files beside it and loading them on the I/O pool, and checking the data on the task pool.
-    static void openAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const haylen::gltf::Limits& limits, const std::shared_ptr<const std::vector<std::string>>& extensions);
-    static void loadAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
+    // The steps of `readAsync` after the file and the files beside it were read on the I/O pool: checking the data on the task pool, and running the readers of the extensions on the frame thread.
     static void finishAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
     static void resolveDocument(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, std::shared_ptr<haylen::gltf::Document> document);
 

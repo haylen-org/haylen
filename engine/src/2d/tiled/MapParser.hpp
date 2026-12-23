@@ -32,6 +32,9 @@ class MapParser final {
   public:
     [[nodiscard]] static Map2D parse(const core::Json& document, std::string_view file, const Map2D::FileReader& reader);
 
+    // The files that the document of a map, a tileset or a template names and that the parser reads: the tilesets and the templates of the objects.
+    [[nodiscard]] static std::vector<std::string> listFiles(const core::Json& document, std::string_view file);
+
     // Resolves a path relative to the file in `directory`, keeping an empty path empty.
     [[nodiscard]] static std::string resolve(std::string_view directory, std::string_view relative);
 

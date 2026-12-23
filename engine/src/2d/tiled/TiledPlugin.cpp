@@ -1,6 +1,7 @@
 #include "2d/tiled/TiledPlugin.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <ranges>
@@ -10,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/tiled/MapParser.hpp"
 #include "haylen/2d/tiled/AutoMapper.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/PropertyTypes.hpp"
@@ -80,14 +82,25 @@ std::vector<Map2D::Image> TiledPlugin::getDrawnImages(const Map2D& map) {
     return drawn;
 }
 
+core::Json TiledPlugin::readDocument(const assets::Manager::Request& request, const std::string& path) {
+    core::Json document = core::JsonValidator::parse(request.package->readAssetText(path), path);
+    request.expect(MapParser::listFiles(document, path));
+    return document;
+}
+
 // Only the images with a color key decode with the map, since their pixels differ from the file, and the others load through the texture cache as dependencies.
-void TiledPlugin::decodeKeyedImages(const Map2D& map, const io::Package& package, const graphics::ImageDecoders& decoders, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images) {
-    for (const Map2D::Image& entry : getDrawnImages(map)) {
-        if (!entry.transparentColor || images.contains(entry.path)) {
+void TiledPlugin::decodeKeyedImages(const Map2D& map, const assets::Manager::Request& request, const graphics::ImageDecoders& decoders, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images) {
+    std::vector<Map2D::Image> keyed = getDrawnImages(map);
+    std::erase_if(keyed, [](const Map2D::Image& entry) { return !entry.transparentColor; });
+    std::vector<std::string> files;
+    std::ranges::transform(keyed, std::back_inserter(files), &Map2D::Image::path);
+    request.expect(files);
+    for (const Map2D::Image& entry : keyed) {
+        if (images.contains(entry.path)) {
             continue;
         }
 
-        graphics::Image pixels = decoders.decode(package.readAsset(entry.path), graphics::Image::kMaxSide, entry.path);
+        graphics::Image pixels = decoders.decode(request.package->readAsset(entry.path), graphics::Image::kMaxSide, entry.path);
         applyColorKey(pixels, *entry.transparentColor);
         if (options.blendsPixels()) {
             pixels.bleed();
@@ -161,16 +174,17 @@ void TiledPlugin::start(core::Engine& engine) {
             return normalized;
         },
         .decode = [&decoders](assets::Manager::Request& request) {
-            const io::Package& package = *request.package;
-            const auto reader = [&package](const std::string& path) { return core::JsonValidator::parse(package.readAssetText(path), path); };
+            const auto reader = [&request](const std::string& path) { return readDocument(request, path); };
             auto decoded = std::make_shared<DecodedMap>();
             const graphics::Texture::Options options = graphics::TextureAssetOptions::read(getTextureOptions(request.options));
-            decoded->map = Map2D::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.path, reader);
+            const core::Json document = core::Json::parse(request.bytes.begin(), request.bytes.end());
+            request.expect(MapParser::listFiles(document, request.path));
+            decoded->map = Map2D::parse(document, request.path, reader);
             if (request.options.contains("project")) {
                 decoded->map.applyPropertyTypes(PropertyTypes::parse(reader(request.options.at("project").get<std::string>())));
             }
 
-            decodeKeyedImages(decoded->map, package, decoders, options, decoded->keyed);
+            decodeKeyedImages(decoded->map, request, decoders, options, decoded->keyed);
             return decoded;
         },
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<DecodedMap> decoded, const assets::Manager::Request& request) {
@@ -188,14 +202,13 @@ void TiledPlugin::start(core::Engine& engine) {
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
         .normalize = [&manager = engine.getAssets()](const core::Json& options) { return manager.normalizeOptions("texture", options); },
         .decode = [&decoders](assets::Manager::Request& request) {
-            const io::Package& package = *request.package;
-            const auto readText = [&package](const std::string& path) { return package.readAssetText(path); };
-            const auto readJson = [&package](const std::string& path) { return core::JsonValidator::parse(package.readAssetText(path), path); };
+            const auto readText = [&request](const std::string& path) { return request.package->readAssetText(path); };
+            const auto readJson = [&request](const std::string& path) { return readDocument(request, path); };
             auto decoded = std::make_shared<DecodedRules>();
             decoded->mapper = std::make_shared<AutoMapper>(AutoMapper::load(request.path, readText, readJson));
             const graphics::Texture::Options options = graphics::TextureAssetOptions::read(request.options);
             for (const AutoMapper::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
-                decodeKeyedImages(*ruleMap.map, package, decoders, options, decoded->keyed);
+                decodeKeyedImages(*ruleMap.map, request, decoders, options, decoded->keyed);
             }
 
             return decoded;

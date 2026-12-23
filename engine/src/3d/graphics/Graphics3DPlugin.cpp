@@ -463,12 +463,15 @@ bool Graphics3DPlugin::readsInRanges(const core::Json& options) {
 
 // A model that streams its textures reads its file in ranges and leaves the images of KTX2 there.
 gltf::Document Graphics3DPlugin::readDocument(const assets::Manager::Request& request) {
-    if (request.reader == nullptr) {
-        return gltf::Reader::read(*request.package, request.path, request.bytes);
+    const bool streamed = request.reader != nullptr;
+    gltf::Reader reader = streamed ? gltf::Reader::open(*request.package, request.path, request.reader) : gltf::Reader::open(*request.package, request.path, request.bytes);
+    request.expect(reader.getExternalFiles());
+    if (streamed) {
+        reader.loadResources({.images = true, .meshes = !readModelOptions(request.options, Features3D{}).keepData});
+    } else {
+        reader.loadResources();
     }
 
-    gltf::Reader reader = gltf::Reader::open(*request.package, request.path, request.reader);
-    reader.loadResources({.images = true, .meshes = !readModelOptions(request.options, Features3D{}).keepData});
     return reader.finish();
 }
 

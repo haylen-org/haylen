@@ -378,7 +378,15 @@ void Manager::Uses::take(const std::string& key, const Request& request) {
     }
 }
 
-// Every request that decodes reads through a package that keeps the files it opened. The addresses of the file systems of plugins are the paths of their assets already, and a file outside the content folders is no asset, so nothing reloads it.
+// Every request that decodes reads through a package that keeps the files it opened.
+void Manager::Request::expect(const std::vector<std::string>& paths) const {
+    const auto& recording = static_cast<const io::RecordingPackage&>(*package);
+    for (const std::string& file : paths) {
+        recording.expect(io::Path::asset(file));
+    }
+}
+
+// The addresses of the file systems of plugins are the paths of their assets already, and a file outside the content folders is no asset, so nothing reloads it.
 std::vector<std::string> Manager::listCompanions(const Request& request) {
     std::vector<std::string> companions;
     for (const std::string& file : static_cast<const io::RecordingPackage&>(*request.package).getFiles()) {
@@ -389,6 +397,18 @@ std::vector<std::string> Manager::listCompanions(const Request& request) {
     }
 
     return companions;
+}
+
+std::optional<std::string> Manager::findLacking(const Request& request) const {
+    std::vector<std::string> companions = listCompanions(request);
+    const auto lacking = std::ranges::find_if(companions, [this](const std::string& file) { return !isLocal(file); });
+    return lacking == companions.end() ? std::nullopt : std::optional(std::move(*lacking));
+}
+
+void Manager::requireCompanions(const Request& request) const {
+    if (const std::optional<std::string> lacking = findLacking(request)) {
+        throw LoadError(LoadError::Problem::NotLocal, "The asset \"" + request.path + "\" needs the file \"" + *lacking + "\", which is not on the device yet, since it downloads when the app asks for it. Load the asset with \"loadAsync\" or a preload group, which bring its files first.");
+    }
 }
 
 void Manager::restore() {
@@ -479,7 +499,15 @@ std::shared_ptr<void> Manager::decodeResource(Request request) {
 std::shared_ptr<void> Manager::makeResource(Request& request, const Loader& loader, Uses& uses) {
     const Recording recording(recordings, uses);
     request.package = std::make_shared<const io::RecordingPackage>(package);
-    std::shared_ptr<void> decoded = decode(request, loader);
+    std::shared_ptr<void> decoded;
+    try {
+        decoded = decode(request, loader);
+    } catch (const LoadError&) {
+        requireCompanions(request);
+        throw;
+    }
+
+    requireCompanions(request);
 
     // The dependencies stay cached while the finalizer takes them.
     std::vector<std::shared_ptr<void>> held;
@@ -603,9 +631,7 @@ std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request&
 void Manager::startLoad(Request request, Waiter waiter) {
     if (request.isApart()) {
         const std::shared_ptr<const TypeEntry> source = getType(request.type);
-        const std::string key = std::string(kApartKey) + std::to_string(++loadsApart);
-        pending[key].waiters.push_back(std::move(waiter));
-        bringAndDecode(std::make_shared<Request>(std::move(request)), key, source);
+        startApart(std::move(request), source, std::move(waiter));
         return;
     }
 
@@ -628,6 +654,12 @@ void Manager::startLoad(Request request, Waiter waiter) {
     bringAndDecode(std::make_shared<Request>(std::move(request)), key, source);
 }
 
+void Manager::startApart(Request request, const std::shared_ptr<const TypeEntry>& source, Waiter waiter) {
+    const std::string key = std::string(kApartKey) + std::to_string(++loadsApart);
+    pending[key].waiters.push_back(std::move(waiter));
+    bringAndDecode(std::make_shared<Request>(std::move(request)), key, source);
+}
+
 // An asset whose bytes are not on the device comes down first, and then loads like any other.
 void Manager::bringAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source) {
     loading->package = std::make_shared<const io::RecordingPackage>(package);
@@ -636,9 +668,26 @@ void Manager::bringAndDecode(const std::shared_ptr<Request>& loading, const std:
         return;
     }
 
+    bringFiles(loading, key, source, {loading->path});
+}
+
+// A load that nothing waits for anymore by the time its files arrived ends here.
+void Manager::bringFiles(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source, const std::vector<std::string>& files) {
+    std::string beside;
+    for (const std::string& file : files) {
+        if (file != loading->path) {
+            beside += (beside.empty() ? "\"" : ", \"") + file + "\"";
+        }
+    }
+
     // clang-format off
-    acquire({loading->path}, {}, [this, owner = lifetime.getLifetime(), loading, key, source](const std::string& error) {
+    acquire(files, {}, [this, owner = lifetime.getLifetime(), loading, key, source, beside](const std::string& error) {
         if (owner.isEnded()) {
+            return;
+        }
+
+        if (!isWanted(key)) {
+            pending.erase(key);
             return;
         }
 
@@ -647,9 +696,10 @@ void Manager::bringAndDecode(const std::shared_ptr<Request>& loading, const std:
             return;
         }
 
-        jobs.postToFrame([this, owner, key, loading, source, error] {
+        const std::string message = beside.empty() ? error : "The asset \"" + loading->path + "\" needs files that did not come down: " + beside + ". " + error;
+        jobs.postToFrame([this, owner, key, loading, source, message] {
             if (!owner.isEnded()) {
-                uploads.push_back({.key = key, .request = loading, .source = source, .error = LoadError(LoadError::Problem::Download, error)});
+                uploads.push_back({.key = key, .request = loading, .source = source, .error = LoadError(LoadError::Problem::Download, message)});
             }
         });
     });
@@ -662,7 +712,7 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
     const auto deliver = [this, owner = lifetime.getLifetime(), key, loading, source](std::shared_ptr<void> decoded, std::optional<LoadError> error) {
         jobs.postToFrame([this, owner, key, loading, source, decoded = std::move(decoded), error = std::move(error)]() mutable {
             if (!owner.isEnded()) {
-                queueUpload({.key = key, .request = loading, .source = source, .decoded = std::move(decoded), .error = std::move(error)});
+                finishDecode({.key = key, .request = loading, .source = source, .decoded = std::move(decoded), .error = std::move(error)});
             }
         });
     };
@@ -704,14 +754,61 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
     // clang-format on
 }
 
-// The dependencies load like direct loads, whose callbacks run later on the frame thread, and the asset waits for the last of them, failing with the error of the first one that fails.
-void Manager::queueUpload(Upload upload) {
-    // A load that nothing waits for anymore is given up before it loads its dependencies or makes its asset.
+// A load that nothing waits for anymore is given up before it brings more files, loads its dependencies or makes its asset. A file that a source brought and that is still not on the device fails the load, whatever the decoder made without it.
+void Manager::finishDecode(Upload upload) {
     if (!isWanted(upload.key)) {
         pending.erase(upload.key);
         return;
     }
 
+    if (bringCompanions(upload)) {
+        return;
+    }
+
+    if (const std::optional<std::string> lacking = findLacking(*upload.request)) {
+        upload.decoded.reset();
+        upload.error = LoadError(LoadError::Problem::Download, "The asset \"" + upload.request->path + "\" needs the file \"" + *lacking + "\", which did not reach the device.");
+    }
+
+    queueUpload(std::move(upload));
+}
+
+// Only the decoder knows the files that an asset names, so they come down after it asked for them, and what it made without them is dropped, since a decoder may go on without a file that it could not read. The list of the files decides and never the error, which a decoder may wrap. A file that arrived while the decoder ran may have failed it as well, so the decoder runs again then too. A file that no package holds counts as on the device, and every round adds a file, so the rounds end.
+bool Manager::bringCompanions(const Upload& upload) {
+    if (findSource() == nullptr) {
+        return false;
+    }
+
+    std::vector<std::string>& known = pending.at(upload.key).companions;
+    std::vector<std::string> missing;
+    bool grew = false;
+    for (std::string& file : listCompanions(*upload.request)) {
+        if (std::ranges::find(known, file) != known.end()) {
+            continue;
+        }
+
+        grew = true;
+        known.push_back(file);
+        if (!isLocal(file)) {
+            missing.push_back(std::move(file));
+        }
+    }
+
+    if (!missing.empty()) {
+        bringFiles(upload.request, upload.key, upload.source, missing);
+        return true;
+    }
+
+    if (grew && upload.error) {
+        readAndDecode(upload.request, upload.key, upload.source);
+        return true;
+    }
+
+    return false;
+}
+
+// The dependencies load like direct loads, whose callbacks run later on the frame thread, and the asset waits for the last of them, failing with the error of the first one that fails.
+void Manager::queueUpload(Upload upload) {
     const Loader& assetType = upload.source->type;
     std::vector<Dependency> needed;
     if (assetType.dependencies && upload.decoded) {
@@ -1027,14 +1124,14 @@ std::vector<std::uint8_t> Manager::bytes(std::string_view path, std::uint64_t of
 }
 
 void Manager::bytesAsync(std::string_view path, BytesCallback callback, core::Lifetime owner) {
-    readAsync(locate(path), std::nullopt, owner.guard(std::move(callback)));
+    readBytes(locate(path), std::nullopt, owner.guard(std::move(callback)));
 }
 
 void Manager::bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback, core::Lifetime owner) {
-    readAsync(locate(path), std::pair(offset, size), owner.guard(std::move(callback)));
+    readBytes(locate(path), std::pair(offset, size), owner.guard(std::move(callback)));
 }
 
-void Manager::readAsync(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback) {
+void Manager::readBytes(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback) {
     auto done = std::make_shared<BytesCallback>(std::move(callback));
     // clang-format off
     auto read = [this, owner = lifetime.getLifetime(), path, range, done] {

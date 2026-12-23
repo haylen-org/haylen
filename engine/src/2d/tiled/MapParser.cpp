@@ -4,6 +4,7 @@
 #include <zstd.h>
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -102,6 +103,35 @@ Map2D MapParser::parse(const core::Json& document, std::string_view file, const 
     }
 
     return result;
+}
+
+// A value of a kind that the format does not give it names no file here, and the parser refuses it with its own sentence.
+std::vector<std::string> MapParser::listFiles(const core::Json& document, std::string_view file) {
+    const std::string directory{io::Path::directory(file)};
+    std::vector<std::string> files;
+    std::vector<const core::Json*> reached{&document};
+    for (std::size_t next = 0; next < reached.size(); ++next) {
+        const core::Json& value = *reached[next];
+        if (!value.is_object()) {
+            continue;
+        }
+
+        for (const char* key : {"source", "template"}) {
+            const auto named = value.find(key);
+            if (named != value.end() && named->is_string() && !named->get_ref<const std::string&>().empty()) {
+                files.push_back(resolve(directory, named->get_ref<const std::string&>()));
+            }
+        }
+
+        for (const char* key : {"tilesets", "layers", "objects"}) {
+            const auto list = value.find(key);
+            if (list != value.end() && list->is_array()) {
+                std::ranges::transform(*list, std::back_inserter(reached), [](const core::Json& item) { return &item; });
+            }
+        }
+    }
+
+    return files;
 }
 
 std::string MapParser::resolve(std::string_view directory, std::string_view relative) {

@@ -27,9 +27,13 @@ namespace haylen::test {
 
 // An app that runs a protected release on the player with a content server: the required content that the app waits for, the files that download in the background or when the app asks for them, and the updates of its channel, all served by a local server.
 class ContentAppFixture : public ::testing::Test {
-  protected:
+  public:
     using Files = std::map<std::string, std::vector<std::uint8_t>>;
 
+    // A map of Tiled in the levels that download on demand, its tileset and the image of the tileset, whose color key makes the decoder of the map read it.
+    [[nodiscard]] static Files getForest();
+
+  protected:
     ContentAppFixture();
 
     [[nodiscard]] Files makeGame() const;

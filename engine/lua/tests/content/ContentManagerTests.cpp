@@ -134,6 +134,22 @@ class ContentManagerTest : public test::ContentAppFixture {
         HaylenObject screensObject{};
     };
 
+    // Runs a release with a map that downloads on demand, whose tileset names an image that the decoder of the map reads, and brings the map alone.
+    void runForest() {
+        for (auto& [path, bytes] : getForest()) {
+            game[path] = std::move(bytes);
+        }
+
+        release.build(haylen::io::MemoryPackage("source", game));
+        run(ship());
+        ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+        std::optional<std::optional<haylen::content::Error>> brought;
+        engine->getContent().acquire({"levels/forest.tmj"}, {}, [&brought](std::optional<haylen::content::Error> error) { brought = std::move(error); });
+        ASSERT_TRUE(frameUntil([&brought] { return brought.has_value(); }));
+        ASSERT_FALSE(*brought) << (*brought)->what();
+        ASSERT_FALSE(engine->getContent().isLocal("levels/trees.tsj"));
+    }
+
     CountingTransportPlugin* countingTransport = nullptr;
 };
 
@@ -330,6 +346,38 @@ TEST_F(ContentManagerTest, PreloadsAGroupWhoseAssetsDownload) {
     EXPECT_FLOAT_EQ(fractions.back(), 1.0F);
     EXPECT_TRUE(std::ranges::is_sorted(fractions));
     EXPECT_TRUE(engine->getContent().isLocal("levels/forest.json"));
+}
+
+// Only the map tells its tileset and only the tileset tells its image, so the files come down in rounds, while a synchronous load of the map fails with the name of the file that it lacks.
+TEST_F(ContentManagerTest, BringsTheFilesThatAnAssetNamesWithIt) {
+    runForest();
+    haylen::assets::Manager& assets = engine->getAssets();
+    try {
+        static_cast<void>(assets.hold("tiled", "levels/forest.tmj"));
+        FAIL() << "A synchronous load never waits for the files that its asset names.";
+    } catch (const haylen::assets::LoadError& error) {
+        EXPECT_EQ(error.getProblem(), haylen::assets::LoadError::Problem::NotLocal);
+        EXPECT_NE(std::string(error.what()).find("The asset \"levels/forest.tmj\" needs the file \"levels/trees.tsj\""), std::string::npos) << error.what();
+    }
+
+    assets.defineGroup("forest", {{.path = "levels/forest.tmj"}});
+    std::optional<std::vector<std::string>> errors;
+    assets.preload("forest", {}, [&errors](std::vector<std::string> failed) { errors = std::move(failed); });
+    ASSERT_TRUE(frameUntil([&errors] { return errors.has_value(); }));
+    EXPECT_EQ(*errors, std::vector<std::string>{});
+    EXPECT_TRUE(engine->getContent().isLocal("levels/trees.tsj"));
+    EXPECT_TRUE(engine->getContent().isLocal("levels/trees.png"));
+    EXPECT_NO_THROW(static_cast<void>(assets.hold("tiled", "levels/forest.tmj")));
+}
+
+TEST_F(ContentManagerTest, NamesTheFileOfAnAssetThatDoesNotComeDown) {
+    runForest();
+    setPacksStatus(503);
+    const auto forest = engine->getAssets().holdAsync("tiled", "levels/forest.tmj", {});
+    ASSERT_TRUE(frameUntil([&forest] { return forest.getState() != haylen::assets::LoadState::Loading; }));
+    ASSERT_NE(forest.getError(), nullptr);
+    EXPECT_EQ(forest.getError()->getProblem(), haylen::assets::LoadError::Problem::Download);
+    EXPECT_NE(std::string(forest.getError()->what()).find("The asset \"levels/forest.tmj\" needs files that did not come down: \"levels/trees.tsj\"."), std::string::npos) << forest.getError()->what();
 }
 
 TEST_F(ContentManagerTest, DownloadsPrefetchedContentInTheBackground) {
@@ -567,6 +615,7 @@ TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomething
     files.emplace("source/main.lua", test::TestFiles::bytes("started = true"));
     files.emplace("content/levels/forest.json", test::TestFiles::bytes(R"({"trees": 12})"));
     files.emplace("content/data/config.json", test::TestFiles::bytes(R"({"level": 1})"));
+    files.merge(test::ContentAppFixture::getForest());
     auto package = std::make_shared<haylen::io::MemoryPackage>("development", std::move(files), "https://example.com/apps/development");
     test::LuaFixture fixture({}, nullptr, {.wrapPackage = [&package](const std::shared_ptr<haylen::io::Package>&) { return package; }});
     haylen::core::Engine& engine = fixture.engine();
@@ -585,6 +634,18 @@ TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomething
     engine.frame(1.0 / 60.0);
     EXPECT_TRUE(brought);
     EXPECT_EQ(engine.getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")->at("trees"), 12);
+
+    // The files that an asset names follow the same rule, although the folder of the app holds them.
+    brought = false;
+    content.acquire({"levels/forest.tmj"}, {}, [&brought](std::optional<haylen::content::Error> error) { brought = !error; });
+    engine.frame(1.0 / 60.0);
+    ASSERT_TRUE(brought);
+    EXPECT_THROW(static_cast<void>(engine.getAssets().hold("tiled", "levels/forest.tmj")), haylen::assets::LoadError);
+
+    const auto forest = engine.getAssets().holdAsync("tiled", "levels/forest.tmj", {});
+    ASSERT_TRUE(fixture.frameUntil([&forest] { return forest.getState() != haylen::assets::LoadState::Loading; }));
+    ASSERT_EQ(forest.getError(), nullptr) << forest.getError()->what();
+    EXPECT_TRUE(content.isLocal("levels/trees.png"));
 }
 
 // Development plays the folder of the app with the delivery of a release, so languages that a rule delivers later hold the start until they are brought.

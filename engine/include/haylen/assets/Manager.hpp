@@ -60,9 +60,12 @@ class Manager final {
         bool inMemory = false;
         bool restores = false;
 
-        // Whether the asset stays out of the cache and its events.
+        // Names files beside its own that the decoder reads later, as paths of assets, so the ones that are not on the device come down in one download. A decoder that names none reads its files all the same, and each one comes down once the decoder asked for it.
+        void expect(const std::vector<std::string>& paths) const;
+
+        // Whether the asset stays out of the cache and its events, as one from memory, one that restores another and a read of `readAsync`, which has no type.
         [[nodiscard]] bool isApart() const noexcept {
-            return inMemory || restores;
+            return inMemory || restores || type.empty();
         }
     };
 
@@ -87,6 +90,8 @@ class Manager final {
     // How the assets of one type load, which the plugin that owns the kind of object adds, such as the textures of the graphics plugin. A load hands out `T`, which `view` makes from the `Resource` that the cache keeps alive, such as a `graphics::Texture` around its `graphics::TextureResource`, so every load of one asset shares one resource. A type whose `T` is `std::shared_ptr<Resource>` needs no `view`.
     //
     // The manager accepts only the options that `options` names, and `normalize` validates their values and returns their canonical form, so equal options share one cached asset. The function `decode` runs on a worker thread with the file bytes and builds plain data that only its result holds, and `finalize` and `reload` run on the frame thread, where GPU resources may be created and the asset may reach the graphics device. An asset for whose normalized options `streams` returns true never has its file read whole: its decoder receives a reader of the file instead and runs on the I/O pool, since it reads as it decodes, so files of any size, such as long music, load in bounded memory.
+    //
+    // A decoder reads the files beside its own, such as the tilesets of a map, through the package of the request. An asynchronous load brings the files that the decoder asked for and that are not on the device, and decodes again until the decoder asks for no new one, while a synchronous load fails with the name of the file. A decoder may therefore run several times for one load, so it leaves the bytes of its request as they are when it reads other files.
     template <typename T, typename Decoded, typename Resource> struct Type {
         std::string name;
         std::vector<std::string> extensions{};
@@ -310,6 +315,24 @@ class Manager final {
         return restoring > 0;
     }
 
+    // Reads a file in the background with a function of the caller instead of the decoder of a type, such as a tool that walks through a document, outside the cache and its events. The function runs on the I/O pool as the decoder of a type that streams does, with a reader of the file, and the files beside it come down as for any asset. Calls back on the frame thread with what the function returned, or with the error that ended the read, and never after the owner ended.
+    template <typename T> void readAsync(std::string_view path, std::function<std::shared_ptr<T>(Request&)> read, std::function<void(std::shared_ptr<T>, const std::optional<LoadError>&)> callback, core::Lifetime owner = {}) {
+        auto source = std::make_shared<TypeEntry>();
+        // clang-format off
+        source->type.streams = [](const core::Json&) { return true; };
+        source->type.decode = [read = std::move(read)](Request& request) -> std::shared_ptr<void> { return read(request); };
+        source->type.finalize = [](std::shared_ptr<void> decoded, const Request&) { return decoded; };
+        const auto done = [callback = std::move(callback), owner](const std::shared_ptr<void>& decoded, const std::optional<LoadError>& error) {
+            if (!owner.isEnded()) {
+                callback(std::static_pointer_cast<T>(decoded), error);
+            }
+        };
+        // clang-format on
+        Request request;
+        request.path = locate(path);
+        startApart(std::move(request), source, {.done = done, .isWanted = [owner] { return !owner.isEnded(); }});
+    }
+
     // Brings the files of the content folder that are not on the device, such as the files that a model names beside it, and calls back on the frame thread with an error message, empty once every file is on the device. Files that are all on the device call back at once.
     void acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner = {});
 
@@ -511,10 +534,11 @@ class Manager final {
         std::function<bool()> isWanted{};
     };
 
-    // A load that has not finished, with the parts that wait for it and the keys of the loads that it waits for itself.
+    // A load that has not finished, with the parts that wait for it, the keys of the loads that it waits for itself and the files beside its own that were on the device or came down before its decoder last ran.
     struct Pending {
         std::vector<Waiter> waiters{};
         std::vector<std::string> needs{};
+        std::vector<std::string> companions{};
     };
 
     // A cached asset with the type, path and options it was loaded with and what it used, so a changed file finds every asset that it reaches.
@@ -617,8 +641,14 @@ class Manager final {
     // Counts an asset as a use of the one being made, if any.
     void recordUse(const std::string& key, const Request& request);
 
-    // The files that the decoder of a request read beside its own, as paths of assets.
+    // The files that the decoder of a request read or expects beside its own, as paths of assets.
     [[nodiscard]] static std::vector<std::string> listCompanions(const Request& request);
+
+    // The first of those files that is not on the device, or nothing.
+    [[nodiscard]] std::optional<std::string> findLacking(const Request& request) const;
+
+    // Throws for a file beside an asset that is not on the device, which a synchronous load never waits for.
+    void requireCompanions(const Request& request) const;
 
     // Reloads what the changed files reach, the used assets before the ones that use them, and returns what it did for each file.
     [[nodiscard]] std::vector<Outcome> reloadFiles(std::span<const std::string> changed);
@@ -685,15 +715,27 @@ class Manager final {
     [[nodiscard]] std::shared_ptr<void> findCached(const std::string& key) const;
     [[nodiscard]] std::shared_ptr<void> findResource(std::string_view type, std::string_view path) const;
     [[nodiscard]] std::vector<GroupManifest::Entry> expand(const std::vector<GroupManifest::Entry>& entries) const;
-    void readAsync(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback);
+    void readBytes(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback);
     void startLoad(Request request, Waiter waiter);
+
+    // Starts a load that stays out of the cache, so no other load ever waits for it.
+    void startApart(Request request, const std::shared_ptr<const TypeEntry>& source, Waiter waiter);
 
     // Whether a part still waits for the load of the key, so a load that nothing wants is given up before its asset is made.
     [[nodiscard]] bool isWanted(const std::string& key) const;
     void bringAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source);
+
+    // Brings files that a load needs, its own or those beside it, and then decodes its asset.
+    void bringFiles(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source, const std::vector<std::string>& files);
     void restartUpload();
     void finishRestore(const Restore& restore, const std::shared_ptr<void>& made, const std::optional<LoadError>& error) const;
     void readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source);
+
+    // Takes what a decoder made to its finalizer, or brings the files that it lacked and decodes again.
+    void finishDecode(Upload upload);
+
+    // Whether the decoder asked for files that it may have lacked, so the load goes on to bring them and to decode again.
+    [[nodiscard]] bool bringCompanions(const Upload& upload);
 
     // Queues a decoded asset for its finalizer once the assets it needs are loaded.
     void queueUpload(Upload upload);

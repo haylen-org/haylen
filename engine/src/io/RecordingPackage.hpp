@@ -13,7 +13,7 @@
 
 namespace haylen::io {
 
-// Reads another package and keeps the paths of the files that opened through it, so a load knows every file that its asset came from. The readers that it opens belong to the other package and may outlive it.
+// Reads another package and keeps the paths of the files that opened through it and of the files that its reader expects to open, so a load knows every file that its asset comes from. The readers that it opens belong to the other package and may outlive it.
 class RecordingPackage final : public Package {
   public:
     explicit RecordingPackage(const Package& value) noexcept : source(value) {}
@@ -41,7 +41,10 @@ class RecordingPackage final : public Package {
         return source.isLuaBytecode(path);
     }
 
-    // The package paths of the files that opened or that the package failed to open, each once, in the order of their first read.
+    // Adds a file that the reader opens later, by its package path.
+    void expect(std::string_view path) const;
+
+    // The package paths of the files that opened, that the package failed to open or that the reader expects, each once, in the order in which they came up.
     [[nodiscard]] std::vector<std::string> getFiles() const;
 
   private:
