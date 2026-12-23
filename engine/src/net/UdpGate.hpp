@@ -8,10 +8,9 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 
 #include "haylen/net/ConnectToken.hpp"
-#include "net/RateLimit.hpp"
+#include "net/HostLimits.hpp"
 #include "net/UdpProtocol.hpp"
 
 namespace haylen::net {
@@ -25,16 +24,15 @@ class UdpGate final {
         double maxHandshakesPerSecond = 10.0;
     };
 
-    // The seconds that a cookie holds, which the gate takes in its window and the window after it, and the addresses whose handshakes it counts at most.
+    // The seconds that a cookie holds, which the gate takes in its window and the window after it.
     static constexpr double kCookieLife = 10.0;
-    static constexpr std::size_t kMaxHosts = 4096;
 
     explicit UdpGate(Options settings);
 
     [[nodiscard]] UdpProtocol::Cookie makeCookie(const UdpProtocol::Key& ephemeral, std::string_view host, int port, double now) const noexcept;
     [[nodiscard]] bool hasCookie(const UdpProtocol::Hello& hello, std::string_view host, int port, double now) const noexcept;
 
-    // Counts a handshake of the address and answers whether its rate leaves room for it. An address that the gate does not count yet while it counts as many as it may finds no room.
+    // Counts a handshake of the address and answers whether its rate leaves room for it.
     [[nodiscard]] bool takeHandshake(std::string_view host, double now);
 
     [[nodiscard]] bool checksTokens() const noexcept {
@@ -52,7 +50,7 @@ class UdpGate final {
 
     Options options;
     UdpProtocol::Key cookieSecret{};
-    std::unordered_map<std::string, RateLimit> handshakes;
+    HostLimits handshakes;
     std::map<std::array<std::uint8_t, ConnectToken::kNonceSize>, std::int64_t> usedTokens;
 };
 

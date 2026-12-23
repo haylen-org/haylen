@@ -11,7 +11,7 @@
 #include <format>
 #include <stdexcept>
 
-#include "net/quic/QuicAddress.hpp"
+#include "net/NetworkAddress.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "varn/tls/SystemTrust.h"
 
@@ -203,7 +203,7 @@ QuicTls::Session QuicTls::newSession(ngtcp2_crypto_conn_ref& reference, std::str
     // A client names the server it reaches and checks that the certificate names it too, by its name or by its address.
     SSL_set_connect_state(ssl);
     const std::string name(serverName);
-    const bool numeric = QuicAddress::parse(name).has_value();
+    const bool numeric = NetworkAddress::parse(name).has_value();
     const bool named = numeric || SSL_set_tlsext_host_name(ssl, name.c_str()) == 1;
     const bool checked = numeric ? X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(ssl), name.c_str()) == 1 : SSL_set1_host(ssl, name.c_str()) == 1;
     if (SSL_set_alpn_protos(ssl, kProtocols.data(), static_cast<unsigned int>(kProtocols.size())) != 0 || !named || !checked) {

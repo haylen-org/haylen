@@ -69,9 +69,9 @@ ngtcp2_callbacks QuicConnection::makeCallbacks(bool client) {
 }
 
 // The addresses of ngtcp2 are the generic ones, which only compare, so the port keeps its value and the family its constant of ngtcp2.
-void QuicConnection::writeAddress(const QuicAddress& address, int port, ngtcp2_sockaddr_union& storage, ngtcp2_addr& target) {
+void QuicConnection::writeAddress(const NetworkAddress& address, int port, ngtcp2_sockaddr_union& storage, ngtcp2_addr& target) {
     storage = {};
-    if (address.family == QuicAddress::Family::V4) {
+    if (address.family == NetworkAddress::Family::V4) {
         storage.in.sin_family = NGTCP2_AF_INET;
         storage.in.sin_port = static_cast<ngtcp2_in_port>(port);
         std::memcpy(&storage.in.sin_addr, address.bytes.data(), sizeof(storage.in.sin_addr));
@@ -107,7 +107,7 @@ void QuicConnection::writeSettings(ngtcp2_settings& settings) {
     settings.no_pmtud = 1;
 }
 
-std::unique_ptr<QuicConnection> QuicConnection::connect(const QuicTls& tls, std::string_view serverName, const QuicAddress& address, int port, Listener& listener) {
+std::unique_ptr<QuicConnection> QuicConnection::connect(const QuicTls& tls, std::string_view serverName, const NetworkAddress& address, int port, Listener& listener) {
     std::unique_ptr<QuicConnection> quic(new QuicConnection(listener, nullptr));
     ngtcp2_cid destination{};
     ngtcp2_cid source{};
@@ -131,7 +131,7 @@ std::unique_ptr<QuicConnection> QuicConnection::connect(const QuicTls& tls, std:
     return quic;
 }
 
-std::unique_ptr<QuicConnection> QuicConnection::accept(const QuicTls& tls, const QuicAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, Routes& routes) {
+std::unique_ptr<QuicConnection> QuicConnection::accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, Routes& routes) {
     ngtcp2_pkt_hd header{};
     if (ngtcp2_accept(&header, reinterpret_cast<const std::uint8_t*>(datagram.data()), datagram.size()) != 0) {
         return nullptr;
@@ -177,8 +177,8 @@ bool QuicConnection::readDestination(std::span<const std::byte> datagram, std::s
     return true;
 }
 
-void QuicConnection::setPath(const QuicAddress& address, int port) {
-    const QuicAddress local{.family = address.family};
+void QuicConnection::setPath(const NetworkAddress& address, int port) {
+    const NetworkAddress local{.family = address.family};
     writeAddress(local, 0, path.local_addrbuf, path.path.local);
     writeAddress(address, port, path.remote_addrbuf, path.path.remote);
     remoteAddress = address;
@@ -197,7 +197,7 @@ void QuicConnection::addRoute(std::span<const std::uint8_t> id) {
     routes->addRoute(id, *this);
 }
 
-void QuicConnection::receive(const QuicAddress& address, int port, std::span<const std::byte> datagram) {
+void QuicConnection::receive(const NetworkAddress& address, int port, std::span<const std::byte> datagram) {
     if (state == State::Closing || state == State::Closed) {
         return;
     }
@@ -328,7 +328,7 @@ void QuicConnection::dropDatagram() noexcept {
 // The path of each packet is the one that ngtcp2 wrote it for, which moves when the other side moves to another address, so the text of the host follows it.
 void QuicConnection::deliver(Send send, std::span<const std::byte> bytes) {
     const ngtcp2_addr& remote = path.path.remote;
-    QuicAddress address;
+    NetworkAddress address;
     int port = 0;
     if (remote.addr->sa_family == NGTCP2_AF_INET) {
         const ngtcp2_sockaddr_in& in = path.remote_addrbuf.in;
@@ -336,7 +336,7 @@ void QuicConnection::deliver(Send send, std::span<const std::byte> bytes) {
         port = in.sin_port;
     } else {
         const ngtcp2_sockaddr_in6& in6 = path.remote_addrbuf.in6;
-        address.family = QuicAddress::Family::V6;
+        address.family = NetworkAddress::Family::V6;
         std::memcpy(address.bytes.data(), &in6.sin6_addr, sizeof(in6.sin6_addr));
         port = in6.sin6_port;
     }

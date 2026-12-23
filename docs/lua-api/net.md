@@ -485,6 +485,56 @@ for _, info in ipairs(found or {}) do
 end
 ```
 
+### net.newLobbyServer(options)
+
+Makes a [`LobbyServer`](#lobbyserver), the meeting place of the players of a game, which an app serves itself, usually as a [dedicated server](../network/dedicated-server.md#a-lobby-server). The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxLobbies` | integer | `1000` | The lobbies that the server holds at once. |
+| `maxMembers` | integer | `64` | The members that one lobby may ask for. |
+| `maxLobbiesPerPlayer` | integer | `4` | The lobbies that one player is in at once. |
+| `maxRequestsPerSecond` | number | `100` | The requests that one player makes in a second, `10` or more, where a search counts as ten. A player that asks for more loses its connection. |
+| `maxBytesPerSecond` | number | `1048576` | The bytes that the server carries for one player in a second, `262144` or more. A message and a signal of a direct connection count their bytes, and new data of a lobby counts its bytes once for each member. Beyond them an unreliable message or a signal is lost, and a player that sends a reliable message or new data leaves its lobby. |
+| `maxFailedJoinsPerMinute` | number | `10` | The joins of one player that name no lobby, `1` or more, at once and then in each minute. Beyond them the server refuses every join of the player until time makes room. |
+| `maxAddressFailedJoinsPerMinute` | number | `60` | The same limit for all the players of one address together, so nobody tries invite codes over many connections. The addresses of one IPv6 network count as one, and players behind one router or one proxy share an address. |
+
+```lua
+local net = require('haylen.net')
+
+local sockets = net.newWebSocketServer({port = 7400})
+local lobbies = net.newLobbyServer({maxMembers = 8})
+lobbies:addPeer(sockets:addPeer())
+```
+
+### net.connectLobbies(name, options)
+
+Connects the player to a lobby server and returns a [`LobbyConnection`](#lobbyconnection). While it lasts, the lobbies of the server are a matchmaker of the name `name`, which [`net.hostLobby`](#nethostlobbymatchmaker-options), [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) and [`net.findLobbiesAsync`](#netfindlobbiesasyncmatchmaker-options) take, and a transport of the same name, whose peers join the members of a lobby through [`net.newPeer`](#netnewpeertransport-role-options). The name is the id of the app or of a plugin, a dot and a word, such as `'my-game.Lobbies'`. The functions work at once, and what they ask waits for the connection.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `peer` | `haylen.Peer` | Required | The peer of a client that reaches the server, of any transport. The connection takes it, so the app no longer uses it. |
+| `playerName` | string | `''` | The name of the player that the other members of a lobby see, up to 128 bytes. |
+| `direct` | boolean | `true` | Whether the peers of a lobby look for a direct WebRTC connection to each player, where the platform has them. |
+| `iceServers` | table | none | The STUN and TURN servers that help direct connections open, as in [`net.newWebRtcSession`](#netnewwebrtcsessionoptions). |
+| `owner` | table or userdata | The app | An object, such as a scene, whose end closes the connection. |
+
+The transport takes the option `lobby` with the ID of a lobby that the player entered. Any member opens a peer with the role `'member'`, which reaches every other one, or the owner opens the `'server'` and the others the `'client'`. The ID of each player is the number of its member, so `peer.localPlayer` is `tonumber(lobby.localMember)`. A message goes through the server until a direct connection to its player opens, and again if that connection ends, without being lost or reordered.
+
+```lua
+local net = require('haylen.net')
+
+local socket = net.connectWebSocket('wss://play.example.com')
+net.connectLobbies('my-game.Lobbies', {peer = socket:addPeer(), playerName = 'Ana', owner = self})
+self.lobby = net.hostLobby('my-game.Lobbies', {maxMembers = 4, data = {mode = 'race'}})
+
+function scene:update(dt)
+    if not self.peer and self.lobby.state == 'entered' then
+        self.peer = net.newPeer('my-game.Lobbies', 'member', {lobby = self.lobby.id})
+    end
+end
+```
+
 ### net.signInAsync(authenticator, options)
 
 Signs the player in with the authenticator that a plugin added under the name `authenticator`, such as `'store-network.Account'`, and returns a promise of the account, a table with `account`, its ID, `name`, the name that the service shows, and `ticket`, a string of bytes that a server of the game checks with the service. The table `options` is optional.
@@ -989,7 +1039,7 @@ Returns the list of the events that arrived since the last call, in the order th
 
 | Kind | Meaning |
 | --- | --- |
-| `'joined'` | The player `player` became reachable. |
+| `'joined'` | The player `player` became reachable. The server of WebSockets, of WebTransport or of a UDP session also names the numeric `address` that it sees the player at, such as `'203.0.113.7'`, for a limit or a ban of its own. Behind a proxy it is the address of the proxy. |
 | `'left'` | The player `player` is no longer reachable, and a send to it raises an error. |
 | `'received'` | A message of the player `player` arrived on `channel` with the bytes `data`. |
 
@@ -1011,7 +1061,7 @@ print(client:maxMessageSize('unreliable')) -- 1200
 
 ### peer:stats(player)
 
-Returns how the connection to a player performs, as a table with `roundTrip`, the seconds that a message and its answer take, `loss`, the share of the packets lost from `0` to `1`, and `sentBytes` and `receivedBytes`. A peer of WebRTC reports the round trip that the browser measures, and a loss of `0`, since its reliable channels send again what was lost. A peer of a WebSocket loses nothing, and its round trip is the one of the last ping of the socket of a client, and `0` on the server.
+Returns how the connection to a player performs, as a table with `roundTrip`, the seconds that a message and its answer take, `loss`, the share of the packets lost from `0` to `1`, and `sentBytes` and `receivedBytes`, and `relayed`, whether a server between the two players carries the messages, as a [lobby server](#netconnectlobbiesname-options) does while no direct connection is open. A peer of WebRTC reports the round trip that the browser measures, and a loss of `0`, since its reliable channels send again what was lost. A peer of a WebSocket loses nothing, and its round trip is the one of the last ping of the socket of a client, and `0` on the server.
 
 ```lua
 local stats = client:stats(server.localPlayer)
@@ -1687,6 +1737,7 @@ Adds a player that packets travel to and from. The authority adds every other pl
 | --- | --- | --- | --- |
 | `groups` | integer | `0` | The groups that the player is in, one for each bit, such as `1 << 2` for the third one. |
 | `bytesPerStep` | number | `0` | The bytes that the packets to the player take in a step on average, or `0` for no bound. |
+| `objects` | list of integers | none | The objects that the player shows already, which it had from an earlier authority as [`state:objects`](#stateobjects) lists them there. The player hears which of them it no longer has. |
 
 ```lua
 state:addPlayer(event.player, {groups = team, bytesPerStep = 400})
@@ -1707,6 +1758,19 @@ Returns whether packets travel to and from the player.
 ```lua
 if not state:hasPlayer(2) then
     state:addPlayer(2)
+end
+```
+
+### state:changeAuthority(player)
+
+Goes on with another authority after the one of this player left the match, such as the player that hosted it, and returns a list of events like [`state:update`](#stateupdatestep). Every player that stays calls it with the same `player`. When that is the `localPlayer` of this replicator, it becomes the authority: it decides the newest state that arrived, with the same objects, owners and subjects, and adds the others with the `objects` that they show. The objects of the authority that left have no owner, and groups, priorities and radii are those of a new object. Every other player follows the new authority, which this call adds, and keeps showing what it has until the new state arrives. The [network architecture guide](../network/architecture.md#replicated-state) explains the whole change.
+
+```lua
+local events = state:changeAuthority(host)
+if state.authority then
+    for player, objects in pairs(shown) do
+        state:addPlayer(player, {objects = objects})
+    end
 end
 ```
 
@@ -1735,7 +1799,6 @@ local slow = peer:stats(player).loss > 0.1
 state:setBytesPerStep(player, slow and 150 or 400)
 ```
 
-| `objects` | list of integers | none | The objects that the player shows already, which it had from an earlier authority as [`state:objects`](#stateobjects) lists them there. The player hears which of them it no longer has. |
 ### state:stats(player)
 
 Returns a table of what travelled between this player and another one: `sentBytes`, `receivedBytes`, `sentPackets` and `receivedPackets`, the `rejectedPackets` that arrived but build on a state that this player no longer has, which their sender repeats, the states of objects in `sentObjects` and `receivedObjects`, the `waitingObjects` whose change waits for the next step and the `roundTripSteps` between a packet and its confirmation.
@@ -1759,19 +1822,6 @@ Adds an object of a type, which only the authority does, and returns the integer
 ```lua
 local soldier = state:addObject('soldier', {owner = player})
 state:setValue(soldier, 'position', m.vec3(0, 0, 4))
-### state:changeAuthority(player)
-
-Goes on with another authority after the one of this player left the match, such as the player that hosted it, and returns a list of events like [`state:update`](#stateupdatestep). Every player that stays calls it with the same `player`. When that is the `localPlayer` of this replicator, it becomes the authority: it decides the newest state that arrived, with the same objects, owners and subjects, and adds the others with the `objects` that they show. The objects of the authority that left have no owner, and groups, priorities and radii are those of a new object. Every other player follows the new authority, which this call adds, and keeps showing what it has until the new state arrives. The [network architecture guide](../network/architecture.md#replicated-state) explains the whole change.
-
-```lua
-local events = state:changeAuthority(host)
-if state.authority then
-    for player, objects in pairs(shown) do
-        state:addPlayer(player, {objects = objects})
-    end
-end
-```
-
 ```
 
 ### state:removeObject(object)
@@ -2019,6 +2069,21 @@ for _, event in ipairs(lobby:receive()) do
 end
 ```
 
+The lobbies of a [lobby server](#lobbyserver) fail or close with these sentences.
+
+| Sentence | Cause |
+| --- | --- |
+| `No lobby has this ID or invite code.` | The lobby ended, or the text was typed wrong. |
+| `The lobby is full.` | The lobby holds its `maxMembers`. |
+| `The player is in this lobby already.` | The player joined the lobby twice. |
+| `The lobby asks for more members than its server takes.` | The `maxMembers` of the lobby is above the one of the server. |
+| `The player is in as many lobbies as the server lets one player join.` | The player is in `maxLobbiesPerPlayer` lobbies. |
+| `The server holds as many lobbies as it takes.` | The server holds `maxLobbies` lobbies. |
+| `The player sent more bytes than the lobby server carries for one player, so it left the lobby.` | What the player sent passed `maxBytesPerSecond`. |
+| `Too many joins named no lobby. Wait a moment, check the invite code and join again.` | The failed joins of the player or of its address passed `maxFailedJoinsPerMinute` or `maxAddressFailedJoinsPerMinute`. |
+| `The connection to the lobby server ended.` | The server closed, the network went away or the player broke the limits of the server. |
+| `The app closed the connection to the lobby server.` | The connection closed or its owner ended. |
+
 ### lobby:replaceData(data)
 
 Replaces the data of the lobby with the map `data` of strings, numbers and booleans. Only the owner changes it, and every member hears `dataChanged` once the matchmaker took it. A lobby that has not entered, failed or closed raises `The player is not in the lobby, which has not entered yet, failed or closed.`, and a matchmaker that refuses the change raises its sentence.
@@ -2110,6 +2175,73 @@ Read-only string with the reason of a lobby that failed or that the matchmaker c
 ```lua
 if lobby.state == 'failed' then
     print(lobby.message)
+end
+```
+
+## LobbyServer
+
+A `LobbyServer`, named `haylen.LobbyServer` in messages, is the server that [`net.newLobbyServer`](#netnewlobbyserveroptions) makes. It holds its lobbies in memory alone and works at the start of every frame. It ends with its last reference, so the app keeps it.
+
+### server:addPeer(peer)
+
+Serves the lobbies to the clients of `peer` too, the peer of a server of any transport, such as the one of [`net.newWebSocketServer`](#netnewwebsocketserveroptions) for pages and the one of [`net.newUdpSession`](#netnewudpsessionoptions) for native apps, whose players then share the lobbies. The server takes the peer, so the app no longer uses it. The peers of one server need the same `maxMessageSize`.
+
+```lua
+lobbies:addPeer(net.newUdpSession({role = 'server', port = 7401, maxClients = 500}):addPeer())
+```
+
+### server:stats()
+
+Returns a table with the `players` that are connected, the `lobbies`, the `members` of all of them and the `relayedBytes` that the server carried between players since it started.
+
+```lua
+local stats = lobbies:stats()
+print(stats.players .. ' players in ' .. stats.lobbies .. ' lobbies.')
+```
+
+### server:close()
+
+Ends every lobby and the connections of the players. Closing a closed server does nothing.
+
+```lua
+lobbies:close()
+```
+
+## LobbyConnection
+
+A `LobbyConnection`, named `haylen.LobbyConnection` in messages, is the connection of the player to a lobby server, which [`net.connectLobbies`](#netconnectlobbiesname-options) makes. It lasts until it closes, its owner ends or the app stops, whether or not the app holds it. When it ends, the lobbies of the player turn `'closed'`, every player leaves the peers of those lobbies, the direct ones too, and the name is free again.
+
+### connection:close()
+
+Leaves every lobby and ends the connection. Closing a closed connection does nothing.
+
+```lua
+connection:close()
+```
+
+### Properties
+
+#### connection.state
+
+Read-only string: `'connecting'` until the server answers, `'connected'` and `'closed'`.
+
+```lua
+print(connection.state) -- connected
+```
+
+#### connection.message
+
+Read-only string with the reason of a connection that closed, or an empty string. Besides the last two sentences that [`lobby:receive`](#lobbyreceive) lists, it is one of these.
+
+| Sentence | Cause |
+| --- | --- |
+| `The lobby server did not answer.` | The peer never reached a server. |
+| `The lobby server runs another version of Haylen. Build the server and the app with the same one.` | The two speak different versions of the protocol of lobbies. |
+| `The lobby server sent a message that this version of Haylen does not understand.` | The server of the address is no lobby server. |
+
+```lua
+if connection.state == 'closed' then
+    print(connection.message)
 end
 ```
 
@@ -2319,6 +2451,26 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The step that the authority of a match answers is finite and 0 or more.` | The second value of `clock:addSample` is negative or not finite. |
 | `No transport is named "<name>". Add the plugin that provides it to the app.` | The function `net.newPeer` named a transport that no plugin of the app added. |
 | `No matchmaker is named "<name>". Add the plugin that provides it to the app.` | The functions `net.hostLobby`, `net.joinLobby` or `net.findLobbiesAsync` named a matchmaker that no plugin of the app added. |
+| `The options "maxLobbies", "maxMembers" and "maxLobbiesPerPlayer" of a lobby server are above 0.` | An option of `net.newLobbyServer` is `0`. |
+| `The option "maxRequestsPerSecond" of a lobby server is a number of 10 or more.` | The option is below `10` or not finite. |
+| `The option "maxBytesPerSecond" of a lobby server is a number of 262144 or more.` | The option is below the largest message or not finite. |
+| `The options "maxFailedJoinsPerMinute" and "maxAddressFailedJoinsPerMinute" of a lobby server are numbers of 1 or more.` | One of the options is below `1` or not finite. |
+| `A lobby server serves its lobbies on the peer of a server, such as the one of "net.newWebSocketServer".` | The method `server:addPeer` of a lobby server got a peer with another role. |
+| `The lobby server is closed, so it serves no other peer.` | The method `server:addPeer` ran after `server:close`. |
+| `The option "peer" of "connectLobbies" is missing. Give it the peer that reaches the lobby server, such as the one of "newUdpSession" or "connectWebSocket".` | The function `net.connectLobbies` got no `peer`. |
+| `A player reaches a lobby server through the peer of a client, such as the one of a WebSocket.` | The option `peer` of `net.connectLobbies` has another role. |
+| `The name of a player in a lobby has up to 128 bytes of UTF-8.` | The option `playerName` is longer or no UTF-8. |
+| `Every ICE server of a lobby connection needs one address or more in "urls".` | An item of the option `iceServers` has no `urls`. |
+| `The connection to the lobby server is closed. Connect to the server again.` | A function named the lobbies of a connection in the moment that it closed, with the code `failed`. |
+| `A lobby holds at least one member.` | The option `maxMembers` of `net.hostLobby` is `0` on a lobby server. |
+| `The ID or the invite code of a lobby has from 1 to 128 bytes of UTF-8.` | The function `net.joinLobby` got an empty or longer text for a lobby server, or one that is no UTF-8. |
+| `The data of a lobby is a map of texts in UTF-8, finite numbers and booleans.` | The option `data` of `net.hostLobby` or the data of `lobby:replaceData` holds another value. The filter of a search has the same rule and a sentence that starts with `The filter of a search`. |
+| `The data of a lobby takes <size> bytes, and a lobby server takes up to 2048.` | The data, or the filter of a search, is too large for a lobby server. |
+| `Only the owner of the lobby changes its data.` | The method `lobby:replaceData` ran on another member, with the code `failed`. |
+| `The peer of a lobby takes the ID of a lobby that the player entered in the option "lobby", and no other option.` | The options of `net.newPeer` for the lobbies of a server hold no `lobby` or another key. |
+| `The player is in no lobby with the ID "<lobby>". Host or join the lobby first, and open its peer once the player entered.` | The option `lobby` of `net.newPeer` names a lobby whose state is not `'entered'`. |
+| `The player holds a peer of this lobby already. Close it before another one opens.` | A second `net.newPeer` named the lobby. |
+| `Only the owner of the lobby opens the peer of its server.` | Another member asked `net.newPeer` for the role `'server'`. |
 | `No authenticator is named "<name>". Add the plugin that provides it to the app.` | The functions `net.signInAsync` or `net.signOut` named an authenticator that no plugin of the app added. |
 | `The player is not in the lobby, which has not entered yet, failed or closed.` | The method `lobby:replaceData` ran on a lobby whose state is not `'entered'`. |
 | The sentence of the plugin | A transport, a matchmaker or an authenticator of a plugin refused a call, such as a role that a transport does not serve or data that a matchmaker does not take. |
@@ -2369,6 +2521,8 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The type "<type>" has no field "<field>".` | A method named a field that the type does not describe. |
 | `The state replicator has no type of objects named "<type>".` | The method `state:addObject` named a type that `types` does not describe. |
 | `The state replicator has no object <object>.` | A method named an object that left or that this player does not show. |
+| `This player is the authority of the state, and only a player whose authority left goes on with another one.` | The method `state:changeAuthority` ran on the authority. |
+| `The objects that a player shows already are up to <count> identifiers above 0.` | The option `objects` of `state:addPlayer` holds `0` or more than twice `maxObjects`. |
 | `The state replicator has no player <player>.` | A method named a player that `state:addPlayer` did not add. |
 | `The state replicator already has the player <player>.` | The method `state:addPlayer` ran twice for a player. |
 | `A state replicator that is not the authority takes one player, the authority.` | The method `state:addPlayer` ran a second time on a client. |
@@ -2412,5 +2566,3 @@ These messages reach the `error` event of a socket. A connection that did not op
 | `The WebSocket connection to "<url>" failed.` | The browser build failed to connect. Browsers hide the cause from pages, and when the browser refuses the address itself, its own reason follows. |
 
 On Android, the message of an app that lacks the permission `android.permission.INTERNET` ends with a sentence that names the permission and how to add it, as [Android permissions](system.md#android-permissions) describes.
-| `This player is the authority of the state, and only a player whose authority left goes on with another one.` | The method `state:changeAuthority` ran on the authority. |
-| `The objects that a player shows already are up to <count> identifiers above 0.` | The option `objects` of `state:addPlayer` holds `0` or more than twice `maxObjects`. |

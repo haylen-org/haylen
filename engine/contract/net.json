@@ -89,6 +89,11 @@
               "name": "data",
               "type": "bytes",
               "documentation": "The bytes of a message that arrived, which stay valid while the sink runs."
+            },
+            {
+              "name": "address",
+              "type": "string",
+              "documentation": "The numeric address of a player that joined, which a server hears where its transport knows it and which stays valid while the sink runs, or an empty text."
             }
           ]
         },
@@ -115,6 +120,11 @@
               "name": "receivedBytes",
               "type": "u64",
               "documentation": "The bytes of the messages received from the player."
+            },
+            {
+              "name": "relayed",
+              "type": "bool",
+              "documentation": "Whether a server between the two players carries the messages, such as the one of their lobby, where the transport knows it."
             }
           ]
         }

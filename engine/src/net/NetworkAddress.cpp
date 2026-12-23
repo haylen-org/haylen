@@ -1,14 +1,15 @@
-#include "net/quic/QuicAddress.hpp"
+#include "net/NetworkAddress.hpp"
 
 #include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <format>
+#include <span>
 #include <tuple>
 
 namespace haylen::net {
 
-std::optional<QuicAddress> QuicAddress::parse(std::string_view text) noexcept {
+std::optional<NetworkAddress> NetworkAddress::parse(std::string_view text) noexcept {
     if (text.find(':') != std::string_view::npos) {
         return parseV6(text);
     }
@@ -16,7 +17,7 @@ std::optional<QuicAddress> QuicAddress::parse(std::string_view text) noexcept {
     return parseV4(text);
 }
 
-std::string QuicAddress::toText() const {
+std::string NetworkAddress::toText() const {
     if (family == Family::V4) {
         return std::format("{}.{}.{}.{}", bytes[0], bytes[1], bytes[2], bytes[3]);
     }
@@ -34,8 +35,24 @@ std::string QuicAddress::toText() const {
     return text;
 }
 
-std::optional<QuicAddress> QuicAddress::parseV4(std::string_view text) noexcept {
-    QuicAddress address;
+NetworkAddress NetworkAddress::getNetwork() const noexcept {
+    if (family == Family::V4) {
+        return *this;
+    }
+
+    NetworkAddress network;
+    if (std::ranges::equal(std::span(bytes).first(kMappedPrefix.size()), kMappedPrefix)) {
+        std::copy_n(bytes.begin() + kMappedPrefix.size(), 4, network.bytes.begin());
+        return network;
+    }
+
+    network.family = Family::V6;
+    std::copy_n(bytes.begin(), 8, network.bytes.begin());
+    return network;
+}
+
+std::optional<NetworkAddress> NetworkAddress::parseV4(std::string_view text) noexcept {
+    NetworkAddress address;
     std::size_t index = 0;
     const char* cursor = text.data();
     const char* const end = text.data() + text.size();
@@ -64,9 +81,9 @@ std::optional<QuicAddress> QuicAddress::parseV4(std::string_view text) noexcept 
 }
 
 // The zone of a link-local address, such as "%en0", names an interface of this machine and no part of the address.
-std::optional<QuicAddress> QuicAddress::parseV6(std::string_view text) noexcept {
+std::optional<NetworkAddress> NetworkAddress::parseV6(std::string_view text) noexcept {
     text = text.substr(0, text.find('%'));
-    QuicAddress address{.family = Family::V6};
+    NetworkAddress address{.family = Family::V6};
 
     const std::size_t gap = text.find("::");
     const std::string_view head = gap == std::string_view::npos ? text : text.substr(0, gap);
@@ -86,7 +103,7 @@ std::optional<QuicAddress> QuicAddress::parseV6(std::string_view text) noexcept 
             const std::size_t colon = rest.find(':');
             const std::string_view group = rest.substr(0, colon);
             if (colon == std::string_view::npos && group.find('.') != std::string_view::npos) {
-                const std::optional<QuicAddress> embedded = parseV4(group);
+                const std::optional<NetworkAddress> embedded = parseV4(group);
                 if (!embedded || *size + 4 > bytes->size()) {
                     return std::nullopt;
                 }
@@ -120,7 +137,7 @@ std::optional<QuicAddress> QuicAddress::parseV6(std::string_view text) noexcept 
     return address;
 }
 
-std::optional<std::uint16_t> QuicAddress::parseGroup(std::string_view text) noexcept {
+std::optional<std::uint16_t> NetworkAddress::parseGroup(std::string_view text) noexcept {
     if (text.empty() || text.size() > 4) {
         return std::nullopt;
     }

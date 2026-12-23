@@ -232,6 +232,8 @@ set(HAYLEN_LUA_SOURCES
   src/net/CommandHistoryBinding.cpp
   src/net/ConnectTokenBinding.cpp
   src/net/LobbyBinding.cpp
+  src/net/LobbyConnectionBinding.cpp
+  src/net/LobbyServerBinding.cpp
   src/net/MatchClockBinding.cpp
   src/net/MessagePackBinding.cpp
   src/net/MessagePackCodec.cpp

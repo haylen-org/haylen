@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `594a26cb0626d9b57eabbba3b74b7bfd3e134ea8f411c87e993168cda2502fce`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b68f7a3f4462eba74c9c09f4f7c65c84f01838611c8a68c00a8d88b88ecfca05`.
 #pragma once
 
 #include <array>
@@ -131,7 +131,7 @@ class PeerClientBinding final {
     }
 
     static void pushNetPeerEvent(lua_State* L, const haylen::net::PeerClient::Event& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.player);
@@ -140,10 +140,12 @@ class PeerClientBinding final {
         lua_setfield(L, -2, "channel");
         haylen::lua::ContractValues::pushBytes(L, value.data);
         lua_setfield(L, -2, "data");
+        haylen::lua::Stack::push(L, value.address);
+        lua_setfield(L, -2, "address");
     }
 
     static void pushNetPeerStats(lua_State* L, const haylen::net::PeerClient::Stats& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.roundTrip);
         lua_setfield(L, -2, "roundTrip");
         haylen::lua::Stack::push(L, value.loss);
@@ -152,6 +154,8 @@ class PeerClientBinding final {
         lua_setfield(L, -2, "sentBytes");
         haylen::lua::Stack::push(L, value.receivedBytes);
         lua_setfield(L, -2, "receivedBytes");
+        haylen::lua::Stack::push(L, value.relayed);
+        lua_setfield(L, -2, "relayed");
     }
 };
 

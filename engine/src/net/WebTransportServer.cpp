@@ -107,9 +107,9 @@ std::uint32_t WebTransportServer::admit() noexcept {
     return nextPlayer++;
 }
 
-void WebTransportServer::join(std::uint32_t player, std::uint64_t datagramSize) {
+void WebTransportServer::join(std::uint32_t player, std::uint64_t datagramSize, std::string_view address) {
     clients.emplace(player, Client{.ordered = MessageFraming::StreamReader(options.maxMessageSize), .unordered = MessageFraming::StreamReader(options.maxMessageSize), .datagramSize = datagramSize});
-    events->add(Peer::EventKind::Joined, player, Peer::Channel::ReliableOrdered, {});
+    events->addJoin(player, address);
     heard = true;
 }
 

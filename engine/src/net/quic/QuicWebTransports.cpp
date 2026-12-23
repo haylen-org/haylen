@@ -82,7 +82,7 @@ void QuicWebTransports::Connection::start(const platform::WebTransportsClient::R
         return;
     }
 
-    if (const std::optional<QuicAddress> numeric = QuicAddress::parse(target.host)) {
+    if (const std::optional<NetworkAddress> numeric = NetworkAddress::parse(target.host)) {
         bind(*numeric);
         return;
     }
@@ -170,7 +170,7 @@ void QuicWebTransports::Connection::hearResolved(bool found, const std::vector<s
 
     if (found) {
         for (const std::string& text : addresses) {
-            if (const std::optional<QuicAddress> numeric = QuicAddress::parse(text)) {
+            if (const std::optional<NetworkAddress> numeric = NetworkAddress::parse(text)) {
                 bind(*numeric);
                 return;
             }
@@ -182,11 +182,11 @@ void QuicWebTransports::Connection::hearResolved(bool found, const std::vector<s
 }
 
 // The socket binds a port that the system picks, on the family of the address of the server.
-void QuicWebTransports::Connection::bind(const QuicAddress& value) {
+void QuicWebTransports::Connection::bind(const NetworkAddress& value) {
     address = value;
     state = State::Binding;
     UdpSocket::Options options;
-    options.host = address.family == QuicAddress::Family::V6 ? "::" : "0.0.0.0";
+    options.host = address.family == NetworkAddress::Family::V6 ? "::" : "0.0.0.0";
     options.failureHint = transports.failureHint;
     socket = std::make_unique<UdpSocket>(*transports.jobs, std::move(options));
 
@@ -220,7 +220,7 @@ void QuicWebTransports::Connection::connect() {
 }
 
 void QuicWebTransports::Connection::receive(std::span<const std::uint8_t> datagram, std::string_view host, int port) {
-    const std::optional<QuicAddress> sender = QuicAddress::parse(host);
+    const std::optional<NetworkAddress> sender = NetworkAddress::parse(host);
     if (!http || !sender) {
         return;
     }

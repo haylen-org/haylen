@@ -1,6 +1,6 @@
 # 🖥️ Dedicated server
 
-This guide shows how the same app, in Lua or in C++, runs as a dedicated server: a program without a window that a person sees, without a GPU and without an audio device, which plays the app at a fixed tick rate for the players of a match. It explains how to start the server, its options and variables, the ticks, how it stops, its health checks and metrics, its log and how the app knows that it runs as a server.
+This guide shows how the same app, in Lua or in C++, runs as a dedicated server: a program without a window that a person sees, without a GPU and without an audio device, which plays the app at a fixed tick rate for the players of a match. It explains how to start the server, its options and variables, the ticks, how it stops, its health checks and metrics, its log, how the app knows that it runs as a server and how a small app serves the lobbies of a game.
 
 ## What the server is
 
@@ -122,6 +122,51 @@ haylen app run my-game --target web --open
 ```
 
 The run hands the server no arguments of its own, so the server takes its options from the environment, as the table of options lists.
+
+## A lobby server
+
+A game whose players host their own matches still needs a place where they meet. The [lobby server](architecture.md#the-lobby-server) of the engine is that place, and a small app serves it. This is its whole `source/main.lua`, which pages reach over WebSocket and native apps over UDP, in the same lobbies.
+
+```lua
+local events = require('haylen.events')
+local haylen = require('haylen')
+local log = require('haylen.log')
+local net = require('haylen.net')
+local timer = require('haylen.timer')
+
+-- Serves the lobbies of the game until the server stops.
+local LobbyApp = {}
+
+function LobbyApp.start()
+    LobbyApp.sockets = net.newWebSocketServer({port = 7400})
+    LobbyApp.session = net.newUdpSession({role = 'server', port = 7401, maxClients = 500})
+    LobbyApp.lobbies = net.newLobbyServer({maxLobbies = 2000, maxMembers = 8})
+    LobbyApp.lobbies:addPeer(LobbyApp.sockets:addPeer())
+    LobbyApp.lobbies:addPeer(LobbyApp.session:addPeer())
+    timer.every(60, LobbyApp.report, {owner = LobbyApp})
+    events.on('appQuitRequested', LobbyApp.stop, {owner = LobbyApp})
+end
+
+function LobbyApp.report()
+    local stats = LobbyApp.lobbies:stats()
+    log.info(stats.players .. ' players are in ' .. stats.lobbies .. ' lobbies.')
+end
+
+function LobbyApp.stop()
+    LobbyApp.lobbies:close()
+    haylen.quit()
+end
+
+LobbyApp.start()
+```
+
+Start it like any server and open both ports, `7400` of TCP and `7401` of UDP. A page that comes from an `https://` address connects only to a `wss://` address, so the WebSocket server takes the `certificateFile` and the `keyFile` of the host or stands behind a proxy that holds them. Behind a proxy every page has the address of the proxy, so give `maxAddressFailedJoinsPerMinute` of the [lobby server](../lua-api/net.md#netnewlobbyserveroptions) room for all of them.
+
+```sh
+haylen-server lobbies --tick-rate 30 --health-port 8081
+```
+
+The lobbies live in the memory of one server, so every player of a region connects to the same one, and a server that starts again starts empty. The messages between players without a direct connection pass through it too, so its host pays for that traffic, which `relayedBytes` of [`server:stats`](../lua-api/net.md#serverstats) counts.
 
 ## Building and publishing the server
 

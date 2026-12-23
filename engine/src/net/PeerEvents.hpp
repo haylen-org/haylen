@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -14,6 +15,9 @@ namespace haylen::net {
 class PeerEvents final {
   public:
     void add(Peer::EventKind kind, std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data);
+
+    // Adds the join of a player with the numeric address that the transport of a server sees it at.
+    void addJoin(std::uint32_t player, std::string_view address);
 
     // Writes every event added before the call to the sink in its order, while the events that the sink causes wait for the next call.
     void read(HaylenSink sink);

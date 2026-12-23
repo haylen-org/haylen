@@ -31,8 +31,8 @@ WebSocketListener::WebSocketListener(core::JobSystem& jobs, const WebSocketServe
         response->setHeader("Upgrade", "websocket");
         response->end("This server takes WebSocket connections alone.");
     };
-    const varn::http::WebSocketHandler acceptConnection = [owner](const varn::http::HttpRequest&, std::shared_ptr<varn::http::WebSocketConnection> connection) {
-        accept(owner, connection);
+    const varn::http::WebSocketHandler acceptConnection = [owner](const varn::http::HttpRequest& request, std::shared_ptr<varn::http::WebSocketConnection> connection) {
+        accept(owner, getHost(request.remoteAddress), connection);
     };
     // clang-format on
 
@@ -81,7 +81,7 @@ WebSocketListener* WebSocketListener::findOpen(const std::weak_ptr<WebSocketServ
 }
 
 // A server without its peer holds no listener, so a connection that arrives once it stopped is refused.
-void WebSocketListener::accept(const std::weak_ptr<WebSocketServer>& owner, const std::shared_ptr<varn::http::WebSocketConnection>& connection) {
+void WebSocketListener::accept(const std::weak_ptr<WebSocketServer>& owner, std::string_view address, const std::shared_ptr<varn::http::WebSocketConnection>& connection) {
     const std::shared_ptr<WebSocketServer> server = owner.lock();
     WebSocketListener* listener = server ? server->listener.get() : nullptr;
     if (listener == nullptr) {
@@ -104,7 +104,12 @@ void WebSocketListener::accept(const std::weak_ptr<WebSocketServer>& owner, cons
     });
     // clang-format on
 
-    server->join(player);
+    server->join(player, address);
+}
+
+std::string_view WebSocketListener::getHost(std::string_view address) noexcept {
+    const std::string_view host = address.substr(0, address.rfind(':'));
+    return host.starts_with('[') && host.ends_with(']') ? host.substr(1, host.size() - 2) : host;
 }
 
 void WebSocketListener::deliver(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t player, const std::string& message, bool binary) {

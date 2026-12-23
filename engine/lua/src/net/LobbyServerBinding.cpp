@@ -1,0 +1,69 @@
+#include "net/LobbyServerBinding.hpp"
+
+#include <optional>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/net/NetPlugin.hpp"
+#include "net/Failures.hpp"
+#include "net/PeerBinding.hpp"
+
+namespace haylen::lua::net {
+
+// Makes a lobby server with `newLobbyServer({maxLobbies = count, maxMembers = count, maxLobbiesPerPlayer = count, maxRequestsPerSecond = number, maxBytesPerSecond = bytes, maxFailedJoinsPerMinute = number, maxAddressFailedJoinsPerMinute = number})`, which serves the peers that it is given and ends with the last reference to it.
+int LobbyServerBinding::newLobbyServer(lua_State* L) {
+    haylen::net::LobbyServer::Options options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions})) {
+        fields->read("maxLobbies", options.maxLobbies);
+        fields->read("maxMembers", options.maxMembers);
+        fields->read("maxLobbiesPerPlayer", options.maxLobbiesPerPlayer);
+        fields->read("maxRequestsPerSecond", options.maxRequestsPerSecond);
+        fields->read("maxBytesPerSecond", options.maxBytesPerSecond);
+        fields->read("maxFailedJoinsPerMinute", options.maxFailedJoinsPerMinute);
+        fields->read("maxAddressFailedJoinsPerMinute", options.maxAddressFailedJoinsPerMinute);
+    }
+
+    lua::Userdata::emplace<haylen::net::LobbyServer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createLobbyServer(options));
+    return 1;
+}
+
+int LobbyServerBinding::addPeer(lua_State* L) {
+    haylen::net::LobbyServer& server = lua::Userdata::check<haylen::net::LobbyServer>(L, 1);
+    server.addPeer(PeerBinding::take(L, 2));
+    return 0;
+}
+
+int LobbyServerBinding::stats(lua_State* L) {
+    const haylen::net::LobbyServer::Stats figures = lua::Userdata::check<haylen::net::LobbyServer>(L, 1).getStats();
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, figures.players);
+    lua_setfield(L, -2, "players");
+    lua::Stack::push(L, figures.lobbies);
+    lua_setfield(L, -2, "lobbies");
+    lua::Stack::push(L, figures.members);
+    lua_setfield(L, -2, "members");
+    lua::Stack::push(L, figures.relayedBytes);
+    lua_setfield(L, -2, "relayedBytes");
+    return 1;
+}
+
+int LobbyServerBinding::close(lua_State* L) {
+    lua::Userdata::check<haylen::net::LobbyServer>(L, 1).close();
+    return 0;
+}
+
+void LobbyServerBinding::addFunctions(lua_State* L) {
+    lua_pushcfunction(L, (&lua::Binding::native<&Failures::coded<&newLobbyServer>>));
+    lua_setfield(L, -2, "newLobbyServer");
+}
+
+void LobbyServerBinding::install(lua_State* L) {
+    lua::ClassBuilder<haylen::net::LobbyServer>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addPeer>>).function("stats", &lua::Binding::native<&Failures::coded<&stats>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).install();
+}
+
+} // namespace haylen::lua::net

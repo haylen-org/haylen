@@ -529,7 +529,7 @@ void UdpSession::join(const Key& ephemeral, bool staticKey, std::uint32_t player
     header.writeBytes(sealed);
     remote.accept.assign(header.getBytes().begin(), header.getBytes().end());
 
-    events->add(Peer::EventKind::Joined, player, Peer::Channel::ReliableOrdered, {});
+    events->addJoin(player, host);
     sendPacket(host, port, remote.accept);
 }
 

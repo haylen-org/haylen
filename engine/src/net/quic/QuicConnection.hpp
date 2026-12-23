@@ -13,7 +13,7 @@
 #include <ngtcp2/ngtcp2_crypto.h>
 
 #include "haylen/core/FunctionRef.hpp"
-#include "net/quic/QuicAddress.hpp"
+#include "net/NetworkAddress.hpp"
 #include "net/quic/QuicTls.hpp"
 
 namespace haylen::net {
@@ -75,10 +75,10 @@ class QuicConnection final {
     static constexpr int kMaxPacketsPerFlush = 256;
 
     // Opens a connection to the server at the address and the port, whose certificate names the server name. Throws `std::runtime_error` when the TLS or QUIC cannot start.
-    [[nodiscard]] static std::unique_ptr<QuicConnection> connect(const QuicTls& tls, std::string_view serverName, const QuicAddress& address, int port, Listener& listener);
+    [[nodiscard]] static std::unique_ptr<QuicConnection> connect(const QuicTls& tls, std::string_view serverName, const NetworkAddress& address, int port, Listener& listener);
 
     // Accepts the connection that the first datagram of a client starts, and answers none for a datagram that starts no connection. Throws `std::runtime_error` when the TLS or QUIC cannot start.
-    [[nodiscard]] static std::unique_ptr<QuicConnection> accept(const QuicTls& tls, const QuicAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, Routes& routes);
+    [[nodiscard]] static std::unique_ptr<QuicConnection> accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, Routes& routes);
 
     // Reads the version and the destination connection ID of a datagram, which a server routes it by, and answers whether the datagram holds them.
     [[nodiscard]] static bool readDestination(std::span<const std::byte> datagram, std::span<const std::uint8_t>& id);
@@ -88,7 +88,7 @@ class QuicConnection final {
     ~QuicConnection();
 
     // Reads a datagram that the other side sent from the address and the port.
-    void receive(const QuicAddress& address, int port, std::span<const std::byte> datagram);
+    void receive(const NetworkAddress& address, int port, std::span<const std::byte> datagram);
 
     // Runs the timers that expired, such as those that send again what the network lost, and writes every packet that waits, until the congestion window is full.
     void flush(Send send);
@@ -116,6 +116,11 @@ class QuicConnection final {
 
     [[nodiscard]] bool isClosed() const noexcept {
         return state == State::Closed;
+    }
+
+    // The numeric address that the packets go to.
+    [[nodiscard]] const std::string& getRemoteHost() const noexcept {
+        return remoteHost;
     }
 
     // The most bytes that one datagram of the other side takes, or 0 while the connection opens or when it takes none.
@@ -154,12 +159,12 @@ class QuicConnection final {
 
     [[nodiscard]] static ngtcp2_tstamp now() noexcept;
     [[nodiscard]] static ngtcp2_callbacks makeCallbacks(bool client);
-    static void writeAddress(const QuicAddress& address, int port, ngtcp2_sockaddr_union& storage, ngtcp2_addr& target);
+    static void writeAddress(const NetworkAddress& address, int port, ngtcp2_sockaddr_union& storage, ngtcp2_addr& target);
     static void writeParameters(ngtcp2_transport_params& parameters);
     static void writeSettings(ngtcp2_settings& settings);
     static void fillRandom(std::span<std::uint8_t> bytes);
 
-    void setPath(const QuicAddress& address, int port);
+    void setPath(const NetworkAddress& address, int port);
     void start(const QuicTls& tls, std::string_view serverName, ngtcp2_conn* value);
     void addRoute(std::span<const std::uint8_t> id);
     void writePackets(Send send);
@@ -198,7 +203,7 @@ class QuicConnection final {
     std::size_t datagramCount = 0;
     std::vector<std::byte> packet;
     std::string remoteHost;
-    QuicAddress remoteAddress;
+    NetworkAddress remoteAddress;
     int remotePort = 0;
     std::string closingReason;
     bool reportsClose = true;

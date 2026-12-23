@@ -75,6 +75,9 @@ class WebRtcSession final : public std::enable_shared_from_this<WebRtcSession> {
     // Hands every event that the session has for the app since the last call to the visitor, in their order, without allocating once warm. The text of an event stays valid while the visitor runs.
     void receive(core::FunctionRef<void(const Event&)> visitor);
 
+    // Whether the connection to the player is open now, even while events of its end wait for their reader.
+    [[nodiscard]] bool reaches(std::uint32_t player) const noexcept;
+
     // Whether events of the session or of its peer wait for their reader.
     [[nodiscard]] bool hasEvents() const noexcept {
         return !notices.waiting.empty() || !arrivals.waiting.empty();

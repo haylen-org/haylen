@@ -10,8 +10,8 @@
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/UdpSocket.hpp"
+#include "net/NetworkAddress.hpp"
 #include "net/quic/Http3Connection.hpp"
-#include "net/quic/QuicAddress.hpp"
 #include "net/quic/QuicConnection.hpp"
 #include "net/quic/QuicTls.hpp"
 
@@ -187,7 +187,7 @@ void WebTransportListener::Connections::removeRoute(std::span<const std::uint8_t
 void WebTransportListener::Connections::receive(std::span<const std::uint8_t> datagram, std::string_view host, int port) {
     const std::span<const std::byte> bytes = std::as_bytes(datagram);
     std::span<const std::uint8_t> id;
-    const std::optional<QuicAddress> sender = QuicAddress::parse(host);
+    const std::optional<NetworkAddress> sender = NetworkAddress::parse(host);
     if (!sender || !QuicConnection::readDestination(bytes, id)) {
         return;
     }
@@ -254,7 +254,7 @@ void WebTransportListener::Connections::Session::streamOpened(std::int64_t strea
     orderedStream = std::min(first, stream);
     player = owner.server.admit();
     owner.players.emplace(player, this);
-    owner.server.join(player, http->getMaxDatagramSize());
+    owner.server.join(player, http->getMaxDatagramSize(), http->getQuic().getRemoteHost());
     if (!early.empty()) {
         hear(first, early);
         early = {};

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `17db5fb6673311b7a223c29666712219e4c3d43dabc6ca3bbb94b34b96bba5d3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6239f9ffdcd7f5dca35348c8edd97459e2946baa9c26065d42ea7404203653ab`.
 #pragma once
 
 #include <exception>
@@ -137,6 +137,7 @@ class ScriptedPeerProvider final : public haylen::net::PeerProvider, public hayl
         haylen::lua::ContractValues::readField(L, table, "player", [&] { result.player = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "channel", [&] { result.channel = haylen::lua::Stack::read<haylen::net::PeerClient::Channel>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "address", [&] { result.address = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
@@ -148,6 +149,7 @@ class ScriptedPeerProvider final : public haylen::net::PeerProvider, public hayl
         haylen::lua::ContractValues::readField(L, table, "loss", [&] { result.loss = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "sentBytes", [&] { result.sentBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "receivedBytes", [&] { result.receivedBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "relayed", [&] { result.relayed = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

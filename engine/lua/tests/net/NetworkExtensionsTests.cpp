@@ -71,6 +71,57 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The lobbies of a server of the app are a matchmaker and a transport like those of a store, and end with the owner of the connection.
+TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        holder = {}
+        lobbies = net.newLobbyServer({maxMembers = 8})
+        lobbies:addPeer(net.newPeer('test.Local', 'server'))
+        first = net.connectLobbies('test.First', {peer = net.newPeer('test.Local', 'client'), playerName = 'Ana', owner = holder})
+        second = net.connectLobbies('test.Second', {peer = net.newPeer('test.Local', 'client'), playerName = 'Bruno'})
+        host = net.hostLobby('test.First', {maxMembers = 2, data = {mode = 'race'}})
+    )");
+    const auto playUntil = [this](const std::string& condition) {
+        return fixture.frameUntil([this, &condition] {
+            network->advance(0.1);
+            return fixture.lua("return tostring(" + condition + ")") == "true";
+        });
+    };
+    // clang-format on
+    ASSERT_TRUE(playUntil("host.state == 'entered'"));
+    fixture.runLua("guest = net.joinLobby('test.Second', host.code)");
+    ASSERT_TRUE(playUntil("#host.members == 2 and #guest.members == 2"));
+    EXPECT_EQ(fixture.lua("return host.members[1].name .. ' ' .. host.members[2].name .. ' ' .. guest.data.mode .. ' ' .. first.state"), "Ana Bruno race connected");
+    EXPECT_NE(fixture.lua("net.newPeer('test.Second', 'server', {lobby = guest.id})").find("Only the owner of the lobby opens the peer of its server."), std::string::npos);
+
+    // clang-format off
+    fixture.runLua(R"(
+        server = net.newPeer('test.First', 'server', {lobby = host.id})
+        client = net.newPeer('test.Second', 'client', {lobby = guest.id})
+        heard = {}
+        function listen()
+            for _, event in ipairs(server:receive()) do heard[#heard + 1] = event end
+            return #heard
+        end
+    )");
+    // clang-format on
+    ASSERT_TRUE(playUntil("listen() == 1"));
+    fixture.runLua("client:send(server.localPlayer, 'Move left.')");
+    ASSERT_TRUE(playUntil("listen() == 2"));
+    EXPECT_EQ(fixture.lua("return heard[1].kind .. ' ' .. heard[2].data .. ' ' .. tostring(client:stats(server.localPlayer).relayed)"), "joined Move left. true");
+    EXPECT_EQ(fixture.lua("local stats = lobbies:stats() return stats.players .. ' ' .. stats.lobbies .. ' ' .. stats.members .. ' ' .. tostring(stats.relayedBytes > 0)"), "2 1 2 true");
+
+    fixture.runLua("holder = nil collectgarbage() collectgarbage()");
+    ASSERT_TRUE(playUntil("first.state == 'closed'"));
+    fixture.runLua("lobbies:close()");
+    ASSERT_TRUE(playUntil("second.state == 'closed'"));
+    EXPECT_EQ(fixture.lua("return second.message .. ' ' .. guest.state"), "The connection to the lobby server ended. closed");
+    EXPECT_NE(fixture.lua("net.connectLobbies('test.Third', {playerName = 'Ana'})").find("The option \"peer\" of \"connectLobbies\" is missing."), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(NetworkExtensionsTest, SignsThePlayerInAndOutFromLua) {
     // clang-format off
     fixture.runLua(R"(

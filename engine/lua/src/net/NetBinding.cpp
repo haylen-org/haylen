@@ -25,6 +25,8 @@
 #include "net/ConnectTokenBinding.hpp"
 #include "net/Failures.hpp"
 #include "net/LobbyBinding.hpp"
+#include "net/LobbyConnectionBinding.hpp"
+#include "net/LobbyServerBinding.hpp"
 #include "net/MatchClockBinding.hpp"
 #include "net/MessagePackBinding.hpp"
 #include "net/PeerBinding.hpp"
@@ -245,6 +247,8 @@ int NetBinding::open(lua_State* L) {
     PeerBinding::addFunctions(L);
     ConnectTokenBinding::addFunctions(L);
     LobbyBinding::addFunctions(L);
+    LobbyConnectionBinding::addFunctions(L);
+    LobbyServerBinding::addFunctions(L);
     CommandHistoryBinding::addFunctions(L);
     MatchClockBinding::addFunctions(L);
     SignInBinding::addFunctions(L);
@@ -265,6 +269,8 @@ void NetBinding::install(lua_State* L) {
     MessagePackBinding::install(L);
     PeerBinding::install(L);
     LobbyBinding::install(L);
+    LobbyConnectionBinding::install(L);
+    LobbyServerBinding::install(L);
     CommandHistoryBinding::install(L);
     MatchClockBinding::install(L);
     StateReplicatorBinding::install(L);

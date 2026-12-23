@@ -187,9 +187,14 @@ WebRtcSession::Link& WebRtcSession::open(std::uint32_t player) {
     return link;
 }
 
+bool WebRtcSession::reaches(std::uint32_t player) const noexcept {
+    const auto found = links.find(player);
+    return found != links.end() && found->second.joined && !found->second.closed;
+}
+
 WebRtcSession::Link& WebRtcSession::getJoinedLink(std::uint32_t player) {
     const auto found = links.find(player);
-    if (found == links.end() || !found->second.joined || found->second.closed) {
+    if (found == links.end() || !reaches(player)) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The player {} does not reach the player {}.", localPlayer, player));
     }
 

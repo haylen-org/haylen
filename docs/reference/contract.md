@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 263 of the contract.
+The engine follows version 264 of the contract.
 
 ## The context ai
 
@@ -5958,6 +5958,7 @@ What happened in the session, with what it carries.
 | `player` | `u32` | The player that joined, left or sent the message. |
 | `channel` | `enum<Channel>` | The channel of a message that arrived. |
 | `data` | `bytes` | The bytes of a message that arrived, which stay valid while the sink runs. |
+| `address` | `string` | The numeric address of a player that joined, which a server hears where its transport knows it and which stays valid while the sink runs, or an empty text. |
 
 #### The struct `Peer.Stats` of net
 
@@ -5969,6 +5970,7 @@ How the connection to a player performs.
 | `loss` | `f32` | The share of the packets to the player that the network lost, from 0 to 1. |
 | `sentBytes` | `u64` | The bytes of the messages sent to the player. |
 | `receivedBytes` | `u64` | The bytes of the messages received from the player. |
+| `relayed` | `bool` | Whether a server between the two players carries the messages, such as the one of their lobby, where the transport knows it. |
 
 ### `haylen.net.Transport`
 

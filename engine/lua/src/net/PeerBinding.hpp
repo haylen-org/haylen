@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
@@ -69,6 +70,12 @@ class PeerBinding final {
     // Sets `newPeer`, `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession`, `newWebSocketServer`, `newWebTransportServer`, `newUdpSession` and `sessionKeys` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
+    // Takes the peer at index out of its Lua value, which then acts as a closed one, for what holds the peer from then on. Throws for a peer that is closed.
+    [[nodiscard]] static haylen::net::Peer take(lua_State* L, int index);
+
+    // Reads the STUN and TURN servers of the option `iceServers`, or an empty list without the option.
+    [[nodiscard]] static std::vector<haylen::net::WebRtcSession::IceServer> readIceServers(lua_State* L, const lua::Options& fields);
+
   private:
     // A copy of an event that a peer received, which the binding turns into a table once the peer handed every event over.
     struct Received {
@@ -76,6 +83,7 @@ class PeerBinding final {
         std::uint32_t player = 0;
         haylen::net::Peer::Channel channel = haylen::net::Peer::Channel::ReliableOrdered;
         std::string data;
+        std::string address;
     };
 
     // A copy of an event of a WebRTC session, which the binding turns into a table once the session handed every event over.
@@ -102,7 +110,7 @@ class PeerBinding final {
     static constexpr std::array<std::string_view, 7> kTransportServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificate", "certificateFile", "keyFile"};
     static constexpr std::array<std::string_view, 14> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxClients", "timeout", "resumeWindow", "secretKey", "serverKey", "tokenKey", "serverName", "token", "maxHandshakesPerSecond", "maxPacketsPerSecond"};
 
-    [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L);
+    [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L, int index = 1);
     static void pushEvent(lua_State* L, const Received& event);
 
     static int newPeer(lua_State* L);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b61b464d78a19e5270dde6eee08191808f5679989f1380b9fae2848408c0d104`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d03aa4de9628492c02b326e861705830e6a585ee43a025fe761abf1cbfada31a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -26,6 +26,7 @@ typedef struct HaylenNetPeerEvent {
     uint32_t player;
     uint32_t channel;
     HaylenBytes data;
+    HaylenString address;
 } HaylenNetPeerEvent;
 
 // The id of the type of `HaylenNetPeerEvent`, the hash of `haylen.net.Peer.Event`.
@@ -38,6 +39,7 @@ typedef struct HaylenNetPeerStats {
     float loss;
     uint64_t sentBytes;
     uint64_t receivedBytes;
+    bool relayed;
 } HaylenNetPeerStats;
 
 // The id of the type of `HaylenNetPeerStats`, the hash of `haylen.net.Peer.Stats`.

@@ -18,8 +18,8 @@
 #include "haylen/platform/WebTransportConnectionProvider.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
 #include "haylen/platform/WebTransportsProvider.hpp"
+#include "net/NetworkAddress.hpp"
 #include "net/quic/Http3Connection.hpp"
-#include "net/quic/QuicAddress.hpp"
 #include "net/quic/QuicTls.hpp"
 
 namespace haylen::core {
@@ -131,7 +131,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
 
         void resolve();
         void hearResolved(bool found, const std::vector<std::string>& addresses);
-        void bind(const QuicAddress& address);
+        void bind(const NetworkAddress& address);
         void connect();
         void receive(std::span<const std::uint8_t> bytes, std::string_view host, int port);
         void send(std::string_view host, int port, std::span<const std::byte> packet);
@@ -148,7 +148,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         core::LifetimeSource lifetime;
         State state = State::Resolving;
         Target target;
-        QuicAddress address;
+        NetworkAddress address;
         std::unique_ptr<QuicTls> tls;
         std::unique_ptr<UdpSocket> socket;
         std::unique_ptr<Http3Connection> http;

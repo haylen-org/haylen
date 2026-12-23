@@ -441,10 +441,12 @@ set(HAYLEN_TEST_SOURCES
   net/ContractWebSocketTests.cpp
   net/HttpServiceTests.cpp
   net/HttpTests.cpp
+  net/LobbyConnectionTests.cpp
   net/LocalNetworkTests.cpp
   net/MatchClockTests.cpp
   net/MessageFramingTests.cpp
   net/NetRedrawTests.cpp
+  net/NetworkAddressTests.cpp
   net/NetworkExtensionsTests.cpp
   net/PeerContractTests.cpp
   net/PeerMembersContractTests.cpp
@@ -776,7 +778,7 @@ endif()
 target_link_libraries(haylen-tests PRIVATE Jolt)
 # The tests of QUIC run where the engine builds it, and its private headers name the connections of ngtcp2 and the TLS of OpenSSL.
 if(HAYLEN_QUIC)
-  target_sources(haylen-tests PRIVATE net/quic/Http3ConnectionTests.cpp net/quic/QuicAddressTests.cpp net/quic/WebTransportServerTests.cpp)
+  target_sources(haylen-tests PRIVATE net/quic/Http3ConnectionTests.cpp net/quic/WebTransportServerTests.cpp)
   target_link_libraries(haylen-tests PRIVATE ngtcp2_crypto_ossl_static ngtcp2_static OpenSSL::SSL OpenSSL::Crypto)
 endif()
 # The tests of the OpenXR runtime run where the engine builds OpenXR, and check what needs no headset.
@@ -913,7 +915,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of the state packets of a match, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of the messages of lobby servers, of the state packets of a match, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -973,6 +975,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-udp-packet-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-udp-packet-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-udp-packet-fuzzer)
+
+  add_executable(haylen-lobby-message-fuzzer fuzz/LobbyMessageFuzzer.cpp)
+  set_target_properties(haylen-lobby-message-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-lobby-message-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-lobby-message-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-lobby-message-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-lobby-message-fuzzer)
 
   add_executable(haylen-highlight-rules-fuzzer fuzz/HighlightRulesFuzzer.cpp)
   set_target_properties(haylen-highlight-rules-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

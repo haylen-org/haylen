@@ -119,7 +119,7 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
 
     // The listener asks for the ID of a session that opens and then tells what reaches its player, while it pumps.
     [[nodiscard]] std::uint32_t admit() noexcept;
-    void join(std::uint32_t player, std::uint64_t datagramSize);
+    void join(std::uint32_t player, std::uint64_t datagramSize, std::string_view address);
     void hear(std::uint32_t player, Peer::Channel stream, std::span<const std::byte> data);
     void hearDatagram(std::uint32_t player, std::span<const std::byte> datagram);
     void leave(std::uint32_t player);

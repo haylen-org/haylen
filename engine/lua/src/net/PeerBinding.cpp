@@ -71,23 +71,31 @@ int PeerBinding::getTime(lua_State* L) {
 // Makes a session of WebRTC connections with `newWebRtcSession({iceServers = {{urls = {...}, username = text, credential = text}}})`.
 int PeerBinding::newWebRtcSession(lua_State* L) {
     haylen::net::WebRtcSession::Options options;
-    if (lua::Options::find(L, 1, {kSessionOptions})) {
-        if (lua_getfield(L, 1, "iceServers") != LUA_TNIL) {
-            lua::Table::requireType(L, "iceServers", LUA_TTABLE);
-            const int servers = lua_gettop(L);
-            const lua_Unsigned count = lua_rawlen(L, servers);
-            for (lua_Unsigned place = 1; place <= count; ++place) {
-                lua_rawgeti(L, servers, static_cast<lua_Integer>(place));
-                options.iceServers.push_back(readIceServer(L, lua_gettop(L)));
-                lua_pop(L, 1);
-            }
-        }
-
-        lua_pop(L, 1);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kSessionOptions})) {
+        options.iceServers = readIceServers(L, *fields);
     }
 
     lua::Userdata::emplace<haylen::net::WebRtcSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebRtcSession(options));
     return 1;
+}
+
+std::vector<haylen::net::WebRtcSession::IceServer> PeerBinding::readIceServers(lua_State* L, const lua::Options& fields) {
+    std::vector<haylen::net::WebRtcSession::IceServer> servers;
+    if (!fields.push("iceServers")) {
+        return servers;
+    }
+
+    lua::Table::requireType(L, "iceServers", LUA_TTABLE);
+    const int list = lua_gettop(L);
+    const lua_Unsigned count = lua_rawlen(L, list);
+    for (lua_Unsigned place = 1; place <= count; ++place) {
+        lua_rawgeti(L, list, static_cast<lua_Integer>(place));
+        servers.push_back(readIceServer(L, lua_gettop(L)));
+        lua_pop(L, 1);
+    }
+
+    lua_pop(L, 1);
+    return servers;
 }
 
 haylen::net::WebRtcSession::IceServer PeerBinding::readIceServer(lua_State* L, int index) {
@@ -311,13 +319,17 @@ int PeerBinding::getUdpPort(lua_State* L) {
     return 1;
 }
 
-haylen::net::Peer& PeerBinding::checkOpen(lua_State* L) {
-    haylen::net::Peer& peer = lua::Userdata::check<haylen::net::Peer>(L, 1);
+haylen::net::Peer& PeerBinding::checkOpen(lua_State* L, int index) {
+    haylen::net::Peer& peer = lua::Userdata::check<haylen::net::Peer>(L, index);
     if (!peer.getClient().isPresent()) {
         throw haylen::net::Failure::makeError(haylen::net::Failure::Code::NotOpen, "The peer is closed.");
     }
 
     return peer;
+}
+
+haylen::net::Peer PeerBinding::take(lua_State* L, int index) {
+    return std::move(checkOpen(L, index));
 }
 
 int PeerBinding::getLocalPlayer(lua_State* L) {
@@ -358,6 +370,11 @@ void PeerBinding::pushEvent(lua_State* L, const Received& event) {
     lua_setfield(L, -2, "kind");
     lua::Stack::push(L, event.player);
     lua_setfield(L, -2, "player");
+    if (!event.address.empty()) {
+        lua::Stack::push(L, std::string_view(event.address));
+        lua_setfield(L, -2, "address");
+    }
+
     if (event.kind != haylen::net::Peer::EventKind::Received) {
         return;
     }
@@ -375,7 +392,7 @@ int PeerBinding::receive(lua_State* L) {
     // clang-format off
     peer.receive([&events](const haylen::net::Peer::Event& event) {
         const std::string data(reinterpret_cast<const char*>(event.data.data()), event.data.size());
-        events.push_back(Received{.kind = event.kind, .player = event.player, .channel = event.channel, .data = data});
+        events.push_back(Received{.kind = event.kind, .player = event.player, .channel = event.channel, .data = data, .address = std::string(event.address)});
     });
     // clang-format on
 
@@ -391,7 +408,7 @@ int PeerBinding::receive(lua_State* L) {
 int PeerBinding::stats(lua_State* L) {
     const haylen::net::Peer& peer = checkOpen(L);
     const haylen::net::Peer::Stats figures = peer.getStats(lua::Stack::read<std::uint32_t>(L, 2));
-    lua_createtable(L, 0, 4);
+    lua_createtable(L, 0, 5);
     lua::Stack::push(L, figures.roundTrip);
     lua_setfield(L, -2, "roundTrip");
     lua::Stack::push(L, figures.loss);
@@ -400,6 +417,8 @@ int PeerBinding::stats(lua_State* L) {
     lua_setfield(L, -2, "sentBytes");
     lua::Stack::push(L, figures.receivedBytes);
     lua_setfield(L, -2, "receivedBytes");
+    lua::Stack::push(L, figures.relayed);
+    lua_setfield(L, -2, "relayed");
     return 1;
 }
 

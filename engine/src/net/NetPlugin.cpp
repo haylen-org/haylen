@@ -95,6 +95,60 @@ void NetPlugin::findLobbies(std::string_view matchmaker, const core::Variant& fi
     client.findLobbies(filter, core::ContractCallback::make(owner.guard(std::move(done))));
 }
 
+// The two entries share an owner of their own, which ends as soon as the connection closes.
+std::shared_ptr<LobbyConnection> NetPlugin::connectLobbies(std::string_view name, Peer peer, LobbyConnection::Options options, const core::Lifetime& owner) {
+    options.peerConnections = peerConnections;
+    std::shared_ptr<LobbyConnection> connection = LobbyConnection::create(std::move(peer), options);
+    const core::LifetimesClient lifetimes(lifetimesObject);
+    const HaylenOwner entries = lifetimes.create({.parent = 0, .next = nullptr});
+    try {
+        static_cast<void>(matchmakers->add(name, connection->getMatchmaker(), entries));
+        static_cast<void>(transports->add(name, connection->getTransport(), entries));
+    } catch (...) {
+        lifetimes.end(entries);
+        throw;
+    }
+
+    // clang-format off
+    static_cast<void>(connection->getLifetime().onEnd([lifetimes, entries] {
+        lifetimes.end(entries);
+    }));
+    static_cast<void>(owner.onEnd([weak = std::weak_ptr<LobbyConnection>(connection)] {
+        if (const std::shared_ptr<LobbyConnection> held = weak.lock()) {
+            held->close();
+        }
+    }));
+    // clang-format on
+    lobbyConnections.push_back(connection);
+    return connection;
+}
+
+std::shared_ptr<LobbyServer> NetPlugin::createLobbyServer(const LobbyServer::Options& options) {
+    std::shared_ptr<LobbyServer> server = LobbyServer::create(options);
+    lobbyServers.push_back(server);
+    return server;
+}
+
+// An event of a lobby may run the code of a plugin that connects again, so the connections are updated by their places, and the ones that it adds wait for the next frame.
+bool NetPlugin::updateLobbies(double now) {
+    bool heard = false;
+    std::erase_if(lobbyServers, [](const std::weak_ptr<LobbyServer>& server) { return server.expired(); });
+    for (const std::weak_ptr<LobbyServer>& server : lobbyServers) {
+        if (const std::shared_ptr<LobbyServer> held = server.lock()) {
+            heard = held->update(now) || heard;
+        }
+    }
+
+    const std::size_t count = lobbyConnections.size();
+    for (std::size_t index = 0; index < count; ++index) {
+        const std::shared_ptr<LobbyConnection> held = lobbyConnections[index];
+        heard = held->update(now) || heard;
+    }
+
+    std::erase_if(lobbyConnections, [](const std::shared_ptr<LobbyConnection>& connection) { return connection->getState() == LobbyConnection::State::Closed; });
+    return heard;
+}
+
 void NetPlugin::signIn(std::string_view authenticator, const core::Variant& options, core::Lifetime owner, std::function<void(const AuthenticatorClient::SignIn&)> done) {
     const AuthenticatorClient client = authenticators->find(authenticator);
     client.signIn(options, core::ContractCallback::make(owner.guard(std::move(done))));
@@ -203,6 +257,18 @@ void NetPlugin::publishEvents(WebSocket& socket) {
 }
 
 void NetPlugin::stop(core::Engine&) {
+    for (const std::shared_ptr<LobbyConnection>& connection : lobbyConnections) {
+        connection->close();
+    }
+
+    for (const std::weak_ptr<LobbyServer>& server : lobbyServers) {
+        if (const std::shared_ptr<LobbyServer> held = server.lock()) {
+            held->close();
+        }
+    }
+
+    lobbyConnections.clear();
+    lobbyServers.clear();
     for (const std::shared_ptr<WebSocket>& socket : sockets) {
         socket->dropListeners();
         socket->close();
@@ -289,6 +355,7 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
         }
     }
 
+    delivered = updateLobbies(now) || delivered;
     if (delivered || hasSessionEvents()) {
         engine.requestRedraw();
     }

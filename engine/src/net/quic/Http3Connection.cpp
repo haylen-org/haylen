@@ -13,14 +13,14 @@ Http3Connection::Http3Connection(Role value, Listener& owner) : role(value), lis
 
 Http3Connection::~Http3Connection() = default;
 
-std::unique_ptr<Http3Connection> Http3Connection::connect(const QuicTls& tls, std::string_view serverName, const QuicAddress& address, int port, Request request, Listener& listener) {
+std::unique_ptr<Http3Connection> Http3Connection::connect(const QuicTls& tls, std::string_view serverName, const NetworkAddress& address, int port, Request request, Listener& listener) {
     std::unique_ptr<Http3Connection> http(new Http3Connection(Role::Client, listener));
     http->request = std::move(request);
     http->quic = QuicConnection::connect(tls, serverName, address, port, *http);
     return http;
 }
 
-std::unique_ptr<Http3Connection> Http3Connection::accept(const QuicTls& tls, const QuicAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, QuicConnection::Routes& routes) {
+std::unique_ptr<Http3Connection> Http3Connection::accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, QuicConnection::Routes& routes) {
     std::unique_ptr<Http3Connection> http(new Http3Connection(Role::Server, listener));
     http->quic = QuicConnection::accept(tls, address, port, datagram, *http, routes);
     if (!http->quic) {

@@ -74,7 +74,7 @@ class WebSocketServer final : public std::enable_shared_from_this<WebSocketServe
 
     // The listener asks for the ID of a connection that opens and then tells what reaches its player.
     [[nodiscard]] std::uint32_t admit() noexcept;
-    void join(std::uint32_t player);
+    void join(std::uint32_t player, std::string_view address);
     void hear(std::uint32_t player, std::span<const std::byte> message, bool binary);
     void leave(std::uint32_t player);
 

@@ -19,6 +19,8 @@
 #include "haylen/net/HttpInterceptorClient.hpp"
 #include "haylen/net/HttpInterceptorsProvider.hpp"
 #include "haylen/net/Lobby.hpp"
+#include "haylen/net/LobbyConnection.hpp"
+#include "haylen/net/LobbyServer.hpp"
 #include "haylen/net/MatchmakerClient.hpp"
 #include "haylen/net/MatchmakersProvider.hpp"
 #include "haylen/net/Peer.hpp"
@@ -52,6 +54,7 @@ class HttpService;
 // The plugin ends the connections of its WebSocket and WebTransport servers and its UDP sessions when the app stops, and an app that redraws on change updates once something reached one of them.
 // The plugin reads `haylen.platform.Network` where the platform provides it: the failures of every socket end with the sentence that the platform reports while the project of the app lacks what network access needs, and a socket that the platform blocked, such as one that Local Network Protection of Android drops, fails with the reason the platform gives. Its WebSockets connect through `haylen.platform.WebSockets` where the platform provides it, such as the page of a browser. Its WebRTC sessions connect through `haylen.platform.PeerConnections` and its WebTransport sessions through `haylen.platform.WebTransports`, and an app that redraws on change updates once something reached one of them.
 // The plugin provides `haylen.net.Transports`, `haylen.net.Matchmakers` and `haylen.net.Authenticators`, where plugins add their transports, matchmakers and authenticators by name, such as those of a store or a cloud service, which the app then reaches by those names.
+// A `LobbyConnection` of the app joins the same registries under a name that the app picks, so the lobbies of its own server answer where those of a store do, and the plugin updates the connections and the lobby servers of the app after the peers that carry them.
 // The plugin owns the HTTP client of the engine, which the files of the network send through, and provides it to plugins of every language as `haylen.net.Http`, with `haylen.net.HttpInterceptors`, where plugins add by name the interceptors that every request of that client passes through, such as one that signs requests in.
 // A plugin that replaces a part of the network provides or wraps a service of the contract, such as `haylen.net.Sockets`, under an id of its own.
 class NetPlugin final : public core::Plugin, public SocketsProvider {
@@ -104,6 +107,12 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     // Searches the lobbies of the matchmaker that the data of every lobby found matches, and calls the function once on the frame thread while the owner lasts, with what it found, which stays valid while the function runs. Throws `core::ContractError` as `hostLobby` does.
     void findLobbies(std::string_view matchmaker, const core::Variant& filter, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done);
 
+    // Connects to a `LobbyServer` over the client peer and adds the connection to the matchmakers and the transports under the name, such as `my-game.Lobbies`, which `hostLobby`, `joinLobby`, `findLobbies` and `openPeer` then take. The plugin updates the connection until it closes, which its owner ends with itself, and then the name is free again. Throws `core::ContractError` with `invalid` for a name without an id and a dot or that another matchmaker or transport holds, and `std::invalid_argument` for options that `LobbyConnection::create` refuses.
+    [[nodiscard]] std::shared_ptr<LobbyConnection> connectLobbies(std::string_view name, Peer peer, LobbyConnection::Options options, const core::Lifetime& owner);
+
+    // Makes a lobby server that the plugin updates at the start of every frame. Throws `std::invalid_argument` for options out of their ranges.
+    [[nodiscard]] std::shared_ptr<LobbyServer> createLobbyServer(const LobbyServer::Options& options);
+
     // Signs the player in with the authenticator that a plugin added under the name, with the options that the authenticator documents, and calls the function once on the frame thread while the owner lasts, with how it ended, which stays valid while the function runs. Throws `core::ContractError` with `notFound` for a name that no authenticator holds, and with the failure of the authenticator when it refuses the options.
     void signIn(std::string_view authenticator, const core::Variant& options, core::Lifetime owner, std::function<void(const AuthenticatorClient::SignIn&)> done);
     void signOut(std::string_view authenticator);
@@ -126,6 +135,9 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     [[nodiscard]] bool hasSessionEvents();
 
     void publishEvents(WebSocket& socket);
+
+    // Updates the lobby servers and the lobby connections, once the sessions that carry their peers read what arrived, and tells whether anything reached one of them.
+    [[nodiscard]] bool updateLobbies(double now);
 
     HaylenObject networkObject{};
     platform::NetworkClient network;
@@ -164,6 +176,8 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     std::vector<std::weak_ptr<WebTransportServer>> webTransportServers;
     std::vector<std::weak_ptr<UdpSession>> udpSessions;
     std::vector<std::weak_ptr<Lobby>> lobbies;
+    std::vector<std::shared_ptr<LobbyConnection>> lobbyConnections;
+    std::vector<std::weak_ptr<LobbyServer>> lobbyServers;
 };
 
 } // namespace haylen::net

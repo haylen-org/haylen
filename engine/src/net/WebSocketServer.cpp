@@ -67,10 +67,10 @@ std::uint32_t WebSocketServer::admit() noexcept {
 }
 
 // The welcome comes first on the connection, so the client knows its ID before any message of the server.
-void WebSocketServer::join(std::uint32_t player) {
+void WebSocketServer::join(std::uint32_t player, std::string_view address) {
     listener->sendText(player, writeWelcome(player));
     clients.emplace(player, Client{});
-    events->add(Peer::EventKind::Joined, player, Peer::Channel::ReliableOrdered, {});
+    events->addJoin(player, address);
 }
 
 std::string WebSocketServer::writeWelcome(std::uint32_t player) const {

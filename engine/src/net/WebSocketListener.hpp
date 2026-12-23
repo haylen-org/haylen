@@ -42,7 +42,11 @@ class WebSocketListener final {
     // Finds the listener of the server while it still holds the connection of the player, so a connection that the server ended reaches it no more.
     [[nodiscard]] static WebSocketListener* findOpen(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t player);
 
-    static void accept(const std::weak_ptr<WebSocketServer>& owner, const std::shared_ptr<varn::http::WebSocketConnection>& connection);
+    static void accept(const std::weak_ptr<WebSocketServer>& owner, std::string_view address, const std::shared_ptr<varn::http::WebSocketConnection>& connection);
+
+    // The host of the address with its port that the HTTP server names, such as "192.168.0.2:4000" or "[::1]:4000".
+    [[nodiscard]] static std::string_view getHost(std::string_view address) noexcept;
+
     static void deliver(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t player, const std::string& message, bool binary);
     static void end(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t player);
 

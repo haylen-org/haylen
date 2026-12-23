@@ -15,8 +15,8 @@
 #include <utility>
 #include <vector>
 
+#include "net/NetworkAddress.hpp"
 #include "net/quic/Http3Connection.hpp"
-#include "net/quic/QuicAddress.hpp"
 #include "net/quic/QuicConnection.hpp"
 #include "net/quic/QuicTls.hpp"
 
@@ -82,7 +82,7 @@ class Http3ConnectionTest : public ::testing::Test {
     };
 
     void SetUp() override {
-        const std::optional<QuicAddress> loopback = QuicAddress::parse("127.0.0.1");
+        const std::optional<NetworkAddress> loopback = NetworkAddress::parse("127.0.0.1");
         ASSERT_TRUE(loopback.has_value());
         address = *loopback;
         serverTls = QuicTls::makeDevelopmentServer();
@@ -152,7 +152,7 @@ class Http3ConnectionTest : public ::testing::Test {
     static constexpr int kClientPort = 50000;
     static constexpr int kMaxSteps = 5000;
 
-    QuicAddress address;
+    NetworkAddress address;
     Routes routes;
     std::unique_ptr<QuicTls> serverTls;
     std::unique_ptr<QuicTls> clientTls;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9291ce4224cbf7f5abe2fbd0633e715d70902613ae90e212ab1ff07cd5fd1c61`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `afa8337fc94e1f6a629e016af5c6cf31c906ecabe7e3a9a13e8ad50a74e1a013`.
 #pragma once
 
 #include <array>
@@ -45,6 +45,7 @@ class PeerClient final {
         std::uint32_t player{};
         PeerClient::Channel channel{};
         std::span<const std::byte> data{};
+        std::string_view address{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetPeerEvent toC(const Event& value) noexcept {
@@ -55,6 +56,7 @@ class PeerClient final {
             result.player = value.player;
             result.channel = static_cast<std::uint32_t>(value.channel);
             result.data = haylen::core::ContractValues::toC(value.data);
+            result.address = haylen::core::ContractValues::toC(value.address);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenNetPeerEvent& value) noexcept {
@@ -63,6 +65,7 @@ class PeerClient final {
             result.player = value.player;
             result.channel = static_cast<PeerClient::Channel>(value.channel);
             result.data = haylen::core::ContractValues::fromC(value.data);
+            result.address = haylen::core::ContractValues::fromC(value.address);
             result.next = value.header.next;
             return result;
         }
@@ -74,6 +77,7 @@ class PeerClient final {
         float loss{};
         std::uint64_t sentBytes{};
         std::uint64_t receivedBytes{};
+        bool relayed{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetPeerStats toC(const Stats& value) noexcept {
@@ -84,6 +88,7 @@ class PeerClient final {
             result.loss = value.loss;
             result.sentBytes = value.sentBytes;
             result.receivedBytes = value.receivedBytes;
+            result.relayed = value.relayed;
             return result;
         }
         [[nodiscard]] static Stats fromC(const HaylenNetPeerStats& value) noexcept {
@@ -92,6 +97,7 @@ class PeerClient final {
             result.loss = value.loss;
             result.sentBytes = value.sentBytes;
             result.receivedBytes = value.receivedBytes;
+            result.relayed = value.relayed;
             result.next = value.header.next;
             return result;
         }

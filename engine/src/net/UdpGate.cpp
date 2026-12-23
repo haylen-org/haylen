@@ -1,5 +1,6 @@
 #include "net/UdpGate.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <utility>
@@ -8,7 +9,7 @@
 
 namespace haylen::net {
 
-UdpGate::UdpGate(Options settings) : options(std::move(settings)), cookieSecret(UdpHandshake::makeRandomKey()) {}
+UdpGate::UdpGate(Options settings) : options(std::move(settings)), cookieSecret(UdpHandshake::makeRandomKey()), handshakes(options.maxHandshakesPerSecond, std::max(options.maxHandshakesPerSecond, 1.0)) {}
 
 UdpProtocol::Cookie UdpGate::makeCookie(const UdpProtocol::Key& ephemeral, std::string_view host, int port, double now) const noexcept {
     const auto window = static_cast<std::uint64_t>(std::floor(now / kCookieLife));
@@ -21,26 +22,12 @@ bool UdpGate::hasCookie(const UdpProtocol::Hello& hello, std::string_view host, 
     return current || previous;
 }
 
-// Addresses whose buckets refilled count nothing, so the gate forgets them once it counts as many addresses as it may.
 bool UdpGate::takeHandshake(std::string_view host, double now) {
-    auto found = handshakes.find(std::string(host));
-    if (found == handshakes.end() && handshakes.size() >= kMaxHosts) {
-        std::erase_if(handshakes, [now](auto& entry) { return entry.second.isFull(now); });
-    }
-
-    if (found == handshakes.end() && handshakes.size() >= kMaxHosts) {
+    if (!handshakes.hasRoom(host, now)) {
         return false;
     }
 
-    if (found == handshakes.end()) {
-        found = handshakes.emplace(std::string(host), RateLimit(options.maxHandshakesPerSecond, now)).first;
-    }
-
-    if (!found->second.hasRoom(now)) {
-        return false;
-    }
-
-    found->second.take();
+    handshakes.take(host, now);
     return true;
 }
 

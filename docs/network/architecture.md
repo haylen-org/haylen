@@ -777,6 +777,48 @@ lobby->receive([](const haylen::net::Lobby::Event& event) {
 });
 ```
 
+### The lobby server
+
+A game without a store has lobbies too. A `net::LobbyServer`, `net.newLobbyServer` in Lua, is a meeting place that the game serves itself, usually as a [dedicated server](dedicated-server.md#a-lobby-server). It takes server peers of any transport, such as a WebSocket server for pages and a UDP session for native apps, so players of every platform meet in the same lobbies. A player connects with a `net::LobbyConnection`, `net.connectLobbies` in Lua, over a client peer. While the connection lasts, it is a matchmaker and a transport of the name that the app gives it, so the code of a match reads the same with the lobbies of a store and with those of its own server.
+
+```lua
+local net = require('haylen.net')
+
+-- Every member reaches every other one, wherever they play.
+net.connectLobbies('my-game.Lobbies', {peer = net.connectWebSocket('wss://play.example.com'):addPeer(), playerName = 'Ana', owner = self})
+local lobby = net.joinLobby('my-game.Lobbies', 'K7QX4M')
+
+-- Once the lobby entered:
+local peer = net.newPeer('my-game.Lobbies', 'member', {lobby = lobby.id})
+```
+
+- The server makes the ID of a lobby at random, so nobody guesses the one of a private lobby, and an invite code of six letters and digits that a person reads aloud. A code works in small letters and with spaces or dashes.
+- The server refuses the joins of a player that named too many lobbies that do not exist, and those of its address, so nobody finds a private lobby by trying codes. `maxFailedJoinsPerMinute` and `maxAddressFailedJoinsPerMinute` set how many.
+- When the owner leaves, the member that entered first among the others owns the lobby. A lobby that its last member left ends.
+- A lobby never has two owners. Only the server names the owner, and only when the last one left, so the member number of the owner, which grows with every change and never comes back, tells which owner is newer. The server ends the peer of the old owner before it names the next one, so the members drop whatever the old one still sends, over a direct connection too, even while it has not heard yet that it left.
+- A peer of a lobby reaches every player through the server at once, so a match starts without waiting. Where the platform has WebRTC connections, each two players then look for a direct connection, whose signals the server carries, and move their messages to it once it opens. `relayed` of `peer:stats` tells which way a player takes.
+- A direct connection that ends moves its two players back to the server. Every reliable message carries a number, both ways share the count, and the sender keeps what went directly until the other side confirmed it, so nothing is lost, doubled or put out of order. What waits for a confirmation is bounded: past 64 MB the connection of the two players ends, and the log says why.
+- The server takes a bounded number of lobbies, members, requests and bytes from every player, and a player that breaks the protocol loses its connection alone. It keeps no account of anyone, so a game that needs to know who a player is checks a [connect token](#connect-tokens) or its own backend first.
+- A player that loses its connection to the lobby server leaves its lobbies and their peers, those with a direct connection too.
+
+```cpp
+#include "haylen/net/LobbyConnection.hpp"
+#include "haylen/net/LobbyServer.hpp"
+#include "haylen/net/NetPlugin.hpp"
+
+using haylen::net::Peer;
+
+// On the server, which keeps the lobbies while it holds the object.
+const std::shared_ptr<haylen::net::LobbyServer> lobbies = net.createLobbyServer({.maxMembers = 8});
+lobbies->addPeer(sockets->addPeer());
+
+// On a player, whose connection lasts until the owner ends.
+const std::shared_ptr<haylen::net::LobbyConnection> connection = net.connectLobbies("my-game.Lobbies", socket->addPeer(), {.playerName = "Ana"}, lifetime);
+const std::shared_ptr<haylen::net::Lobby> lobby = net.hostLobby("my-game.Lobbies", {.maxMembers = 4});
+```
+
+The tests `LobbyConnectionTest` run the suites `PeerContractTest` and `PeerMembersContractTest` on the peers of a lobby, through the server and with direct connections, cut the direct connections in the middle of a stream and send the server broken messages, and the fuzzer `haylen-lobby-message-fuzzer` hands the server and a player hostile bytes.
+
 ## Authenticators of plugins
 
 An authenticator is the interface `haylen.net.Authenticator`, which signs the player in to a service, such as the account of a store, and which a plugin adds to `haylen.net.Authenticators` by name. A sign-in ends as `signedIn` with the ID of the account, the name that the service shows and a ticket of bytes that a server of the game checks with the service, as `cancelled` when the player turned it down or as `failed` with a sentence. `net.signInAsync` resolves with `{account, name, ticket}` and rejects with the code `cancelled` or `failed`, and `net.signOut` ends the session of the account.
