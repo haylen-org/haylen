@@ -68,6 +68,10 @@ std::unique_ptr<gpu::Device> GraphicsStartup::open(const WindowClient& window, c
 // A requester that fails is left out of the start of the device, which goes on without it, and an optional request whose library does not load is declined before the device sees it.
 const gpu::DeviceOptions& GraphicsStartup::gather(gpu::Api api, const gpu::DeviceOptions& options) {
     if (gathered && gathered->api == api) {
+        // Another app may take the place of the one that waited for the graphics API to prepare, and its device starts with its own options.
+        std::vector<std::shared_ptr<const gpu::DeviceRequest>> requests = std::move(gathered->options.requests);
+        gathered->options = options;
+        gathered->options.requests = std::move(requests);
         return gathered->options;
     }
 
