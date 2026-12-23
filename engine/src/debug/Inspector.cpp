@@ -137,6 +137,14 @@ void Inspector::appendInteger(std::string& output, std::int64_t value) {
 }
 
 void Inspector::appendTuple(std::string& output, std::span<const float> values) {
+    appendEach(output, values);
+}
+
+void Inspector::appendTuple(std::string& output, std::span<const double> values) {
+    appendEach(output, values);
+}
+
+template <typename Number> void Inspector::appendEach(std::string& output, std::span<const Number> values) {
     output += '(';
     for (std::size_t index = 0; index < values.size(); ++index) {
         if (index > 0) {
@@ -156,6 +164,14 @@ void Inspector::appendCount(std::string& output, std::size_t count, std::string_
 }
 
 bool Inspector::readNumbers(std::string_view text, std::span<float> values) noexcept {
+    return readEach(text, values);
+}
+
+bool Inspector::readNumbers(std::string_view text, std::span<double> values) noexcept {
+    return readEach(text, values);
+}
+
+template <typename Number> bool Inspector::readEach(std::string_view text, std::span<Number> values) noexcept {
     // clang-format off
     const auto trim = [](std::string_view part) {
         part.remove_prefix(std::min(part.find_first_not_of(' '), part.size()));

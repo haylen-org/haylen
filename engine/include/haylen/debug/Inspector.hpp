@@ -125,13 +125,19 @@ class Inspector final {
 
     // Appends numbers as `(1, 2.5, 3)`, and a count with its noun, such as `1 object` or `3 objects`.
     static void appendTuple(std::string& output, std::span<const float> values);
+    static void appendTuple(std::string& output, std::span<const double> values);
     static void appendCount(std::string& output, std::size_t count, std::string_view one, std::string_view many);
 
     // Reads as many finite numbers as `values` holds, apart by commas and inside parentheses or not, and returns `false` for any other text.
     [[nodiscard]] static bool readNumbers(std::string_view text, std::span<float> values) noexcept;
+    [[nodiscard]] static bool readNumbers(std::string_view text, std::span<double> values) noexcept;
 
     // Reads a key of digits alone, such as the place of an item that counts from 1, or returns nothing for any other key.
     [[nodiscard]] static std::optional<std::uint32_t> readIndex(std::string_view key) noexcept;
+
+  private:
+    template <typename Number> static void appendEach(std::string& output, std::span<const Number> values);
+    template <typename Number> [[nodiscard]] static bool readEach(std::string_view text, std::span<Number> values) noexcept;
 };
 
 } // namespace haylen::debug

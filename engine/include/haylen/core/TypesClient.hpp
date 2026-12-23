@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e3b559b466437d79ef577f2775229272749f2962b7c900a2ca871250fc29de93`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `07c63e2ad5aa30e8c1b3fde173499ea39e8b31e62c18a09e3d1127569cd03f2c`.
 #pragma once
 
 #include <array>
@@ -38,6 +38,7 @@ class TypesClient final {
         Color,
         List,
         Map,
+        Dvec3,
     };
 
     // Whether tools write a property.
@@ -256,7 +257,7 @@ template <> struct EnumNames<haylen::core::TypesClient::Category> : EnumTable<ha
 };
 
 template <> struct EnumNames<haylen::core::TypesClient::Kind> : EnumTable<haylen::core::TypesClient::Kind> {
-    static constexpr std::array<Entry, 11> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"list", Value::List}, {"map", Value::Map}}};
+    static constexpr std::array<Entry, 12> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"list", Value::List}, {"map", Value::Map}, {"dvec3", Value::Dvec3}}};
 };
 
 template <> struct EnumNames<haylen::core::TypesClient::Access> : EnumTable<haylen::core::TypesClient::Access> {

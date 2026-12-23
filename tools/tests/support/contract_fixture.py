@@ -25,6 +25,7 @@ class ContractFixture:
         ("vec2", "HaylenVec2 position", "haylen::math::Vec2 position{};"),
         ("vec3", "HaylenVec3 normal", "haylen::math::Vec3 normal{};"),
         ("vec4", "HaylenVec4 plane", "haylen::math::Vec4 plane{};"),
+        ("dvec3", "HaylenDVec3 place", "haylen::math::DVec3 place{};"),
         ("quat", "HaylenQuat rotation", "haylen::math::Quat rotation{};"),
         ("mat3", "HaylenMat3 basis", "haylen::math::Mat3 basis{};"),
         ("mat4", "HaylenMat4 transform", "haylen::math::Mat4 transform{};"),

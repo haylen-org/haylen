@@ -106,6 +106,15 @@ core::Variant PropertyInspector::readVector(const core::TypeDescriptor::Property
         }
     }
 
+    if (kind == core::Variant::Kind::Dvec3) {
+        std::array<double, 3> place{};
+        if (!Inspector::readNumbers(text, place)) {
+            throw std::invalid_argument(std::format("The property \"{}\" takes 3 numbers apart by commas, not \"{}\".", property.getName(), text));
+        }
+
+        return core::Variant::fromDVec3({place[0], place[1], place[2]});
+    }
+
     std::array<float, 4> values{};
     const std::size_t count = kind == core::Variant::Kind::Vec2 ? 2 : kind == core::Variant::Kind::Vec3 ? 3 : 4;
     if (!Inspector::readNumbers(text, std::span(values).first(count))) {
@@ -140,6 +149,7 @@ bool PropertyInspector::isEditable(const core::TypeDescriptor::Property& propert
     case core::Variant::Kind::Vec2:
     case core::Variant::Kind::Vec3:
     case core::Variant::Kind::Vec4:
+    case core::Variant::Kind::Dvec3:
     case core::Variant::Kind::Quat:
     case core::Variant::Kind::Color:
         return true;
@@ -224,6 +234,11 @@ void PropertyInspector::appendValue(std::string& output, const core::Variant& va
     case core::Variant::Kind::Vec4: {
         const math::Vec4 vector = value.getVec4();
         Inspector::appendTuple(output, std::array{vector.x, vector.y, vector.z, vector.w});
+        break;
+    }
+    case core::Variant::Kind::Dvec3: {
+        const math::DVec3 vector = value.getDVec3();
+        Inspector::appendTuple(output, std::array{vector.x, vector.y, vector.z});
         break;
     }
     case core::Variant::Kind::Quat: {

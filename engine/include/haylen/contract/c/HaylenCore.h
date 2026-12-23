@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d619108cc4dc8e67a2e93a96ca11bea406b860c733407b704354c9f60f2b753b`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `43cb8f37906a0e019b02f88f3f2982e0dabac58024e707f4d3d04e4ebc123569`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -174,7 +174,7 @@ static const uint64_t HAYLEN_CORE_LIFETIMES_ENDED_TYPE = 0x6059AA98F41E6CADULL;
 enum HaylenCoreTypesCategory { HAYLEN_CORE_TYPES_CATEGORY_OBJECT = 0, HAYLEN_CORE_TYPES_CATEGORY_EVENT = 1 };
 
 // The kind of the values of a property.
-enum HaylenCoreTypesKind { HAYLEN_CORE_TYPES_KIND_BOOL = 0, HAYLEN_CORE_TYPES_KIND_INTEGER = 1, HAYLEN_CORE_TYPES_KIND_NUMBER = 2, HAYLEN_CORE_TYPES_KIND_STRING = 3, HAYLEN_CORE_TYPES_KIND_VEC2 = 4, HAYLEN_CORE_TYPES_KIND_VEC3 = 5, HAYLEN_CORE_TYPES_KIND_VEC4 = 6, HAYLEN_CORE_TYPES_KIND_QUAT = 7, HAYLEN_CORE_TYPES_KIND_COLOR = 8, HAYLEN_CORE_TYPES_KIND_LIST = 9, HAYLEN_CORE_TYPES_KIND_MAP = 10 };
+enum HaylenCoreTypesKind { HAYLEN_CORE_TYPES_KIND_BOOL = 0, HAYLEN_CORE_TYPES_KIND_INTEGER = 1, HAYLEN_CORE_TYPES_KIND_NUMBER = 2, HAYLEN_CORE_TYPES_KIND_STRING = 3, HAYLEN_CORE_TYPES_KIND_VEC2 = 4, HAYLEN_CORE_TYPES_KIND_VEC3 = 5, HAYLEN_CORE_TYPES_KIND_VEC4 = 6, HAYLEN_CORE_TYPES_KIND_QUAT = 7, HAYLEN_CORE_TYPES_KIND_COLOR = 8, HAYLEN_CORE_TYPES_KIND_LIST = 9, HAYLEN_CORE_TYPES_KIND_MAP = 10, HAYLEN_CORE_TYPES_KIND_DVEC3 = 11 };
 
 // Whether tools write a property.
 enum HaylenCoreTypesAccess { HAYLEN_CORE_TYPES_ACCESS_READ_WRITE = 0, HAYLEN_CORE_TYPES_ACCESS_READ_ONLY = 1 };

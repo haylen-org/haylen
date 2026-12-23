@@ -50,6 +50,9 @@ void VariantConverter::push(lua_State* L, const haylen::core::Variant& value) {
     case haylen::core::Variant::Kind::Vec4:
         lua::Stack::push(L, value.getVec4());
         return;
+    case haylen::core::Variant::Kind::Dvec3:
+        lua::Stack::push(L, value.getDVec3());
+        return;
     case haylen::core::Variant::Kind::Quat:
         lua::Stack::push(L, value.getQuat());
         return;
@@ -104,6 +107,8 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::co
         return haylen::core::Variant::fromVec3(lua::Stack::read<haylen::math::Vec3>(L, index));
     case haylen::core::Variant::Kind::Vec4:
         return haylen::core::Variant::fromVec4(lua::Stack::read<haylen::math::Vec4>(L, index));
+    case haylen::core::Variant::Kind::Dvec3:
+        return haylen::core::Variant::fromDVec3(lua::Stack::read<haylen::math::DVec3>(L, index));
     case haylen::core::Variant::Kind::Quat:
         return haylen::core::Variant::fromQuat(lua::Stack::read<haylen::math::Quat>(L, index));
     case haylen::core::Variant::Kind::Color:
@@ -196,6 +201,9 @@ haylen::core::Variant VariantConverter::readValue(lua_State* L, int index, int d
     }
     if (const haylen::math::Vec4* value = lua::Userdata::test<haylen::math::Vec4>(L, index)) {
         return haylen::core::Variant::fromVec4(*value);
+    }
+    if (const haylen::math::DVec3* value = lua::Userdata::test<haylen::math::DVec3>(L, index)) {
+        return haylen::core::Variant::fromDVec3(*value);
     }
     if (const haylen::math::Quat* value = lua::Userdata::test<haylen::math::Quat>(L, index)) {
         return haylen::core::Variant::fromQuat(*value);

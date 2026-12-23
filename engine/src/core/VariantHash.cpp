@@ -74,6 +74,11 @@ void VariantHash::mix(Fnv1a<std::uint64_t>& hash, const Variant& value) {
 
         break;
     }
+    case Variant::Kind::Dvec3:
+        hash.mix(std::bit_cast<std::uint64_t>(value.getDVec3().x));
+        hash.mix(std::bit_cast<std::uint64_t>(value.getDVec3().y));
+        hash.mix(std::bit_cast<std::uint64_t>(value.getDVec3().z));
+        break;
     }
 }
 

@@ -55,6 +55,9 @@ struct DVec3 {
     [[nodiscard]] static double distance(DVec3 lhs, DVec3 rhs) noexcept {
         return (lhs - rhs).getLength();
     }
+    [[nodiscard]] static constexpr DVec3 lerp(DVec3 from, DVec3 to, double amount) noexcept {
+        return from * (1.0 - amount) + to * amount;
+    }
 };
 
 } // namespace haylen::math

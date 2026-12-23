@@ -19,6 +19,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -43,6 +44,7 @@ class Variant final {
         Object,
         List,
         Map,
+        Dvec3,
     };
 
     // A reference to an object of a C++ type that a value reads but never changes, such as the scene of an event. A null pointer refers to no object.
@@ -62,6 +64,7 @@ class Variant final {
     [[nodiscard]] static Variant fromVec2(math::Vec2 value) noexcept;
     [[nodiscard]] static Variant fromVec3(math::Vec3 value) noexcept;
     [[nodiscard]] static Variant fromVec4(math::Vec4 value) noexcept;
+    [[nodiscard]] static Variant fromDVec3(math::DVec3 value) noexcept;
     [[nodiscard]] static Variant fromQuat(math::Quat value) noexcept;
     [[nodiscard]] static Variant fromColor(math::Color value) noexcept;
     [[nodiscard]] static Variant fromObject(Object value) noexcept;
@@ -85,6 +88,7 @@ class Variant final {
     [[nodiscard]] math::Vec2 getVec2() const;
     [[nodiscard]] math::Vec3 getVec3() const;
     [[nodiscard]] math::Vec4 getVec4() const;
+    [[nodiscard]] math::DVec3 getDVec3() const;
     [[nodiscard]] math::Quat getQuat() const;
     [[nodiscard]] math::Color getColor() const;
     [[nodiscard]] Object getObject() const;
@@ -127,6 +131,8 @@ class Variant final {
             return Kind::Vec3;
         } else if constexpr (std::is_same_v<Plain, math::Vec4>) {
             return Kind::Vec4;
+        } else if constexpr (std::is_same_v<Plain, math::DVec3>) {
+            return Kind::Dvec3;
         } else if constexpr (std::is_same_v<Plain, math::Quat>) {
             return Kind::Quat;
         } else if constexpr (std::is_same_v<Plain, math::Color>) {
@@ -168,6 +174,8 @@ class Variant final {
             return fromVec3(value);
         } else if constexpr (std::is_same_v<Plain, math::Vec4>) {
             return fromVec4(value);
+        } else if constexpr (std::is_same_v<Plain, math::DVec3>) {
+            return fromDVec3(value);
         } else if constexpr (std::is_same_v<Plain, math::Quat>) {
             return fromQuat(value);
         } else if constexpr (std::is_same_v<Plain, math::Color>) {
@@ -213,6 +221,8 @@ class Variant final {
             return getVec3();
         } else if constexpr (std::is_same_v<Plain, math::Vec4>) {
             return getVec4();
+        } else if constexpr (std::is_same_v<Plain, math::DVec3>) {
+            return getDVec3();
         } else if constexpr (std::is_same_v<Plain, math::Quat>) {
             return getQuat();
         } else if constexpr (std::is_same_v<Plain, math::Color>) {
@@ -274,7 +284,7 @@ class Variant final {
         }
     };
 
-    using Data = std::variant<std::monostate, bool, std::int64_t, double, std::string, math::Vec2, math::Vec3, math::Vec4, math::Quat, math::Color, Object, List, Map>;
+    using Data = std::variant<std::monostate, bool, std::int64_t, double, std::string, math::Vec2, math::Vec3, math::Vec4, math::Quat, math::Color, Object, List, Map, math::DVec3>;
 
     explicit Variant(Data value) noexcept : data(std::move(value)) {}
 
@@ -307,7 +317,7 @@ class Variant final {
 };
 
 template <> struct EnumNames<haylen::core::Variant::Kind> : EnumTable<haylen::core::Variant::Kind> {
-    static constexpr std::array<Entry, 13> kNames{{
+    static constexpr std::array<Entry, 14> kNames{{
         {"null", Value::Null},
         {"bool", Value::Bool},
         {"integer", Value::Integer},
@@ -321,6 +331,7 @@ template <> struct EnumNames<haylen::core::Variant::Kind> : EnumTable<haylen::co
         {"object", Value::Object},
         {"list", Value::List},
         {"map", Value::Map},
+        {"dvec3", Value::Dvec3},
     }};
 };
 

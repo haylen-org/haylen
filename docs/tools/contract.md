@@ -97,7 +97,7 @@ Every field, parameter and return names one kind. A type of the same holder or c
 | `string` | `HaylenString`, a pointer and a size in UTF-8 | `std::string_view` |
 | `bytes` | `HaylenBytes` | `std::span<const std::byte>` |
 | `name` | `HaylenName`, a name that the kernel interns | `HaylenName` |
-| `vec2`, `vec3`, `vec4`, `quat`, `mat3`, `mat4`, `rect`, `color`, `transform2d`, `box3d` | `HaylenVec2` and the other math types | `math::Vec2` and the other math types |
+| `vec2`, `vec3`, `vec4`, `dvec3`, `quat`, `mat3`, `mat4`, `rect`, `color`, `transform2d`, `box3d` | `HaylenVec2` and the other math types | `math::Vec2` and the other math types |
 | `variant` | `HaylenVariant`, one value of a kind of `HaylenVariantKind`, with the borrowed items of a list and the borrowed keys and values of a map | `core::Variant` |
 | `view` | `varn_dataview*`, memory that every language shares | `varn_dataview*` |
 | `owner` | `HaylenOwner`, the lifetime that ends what a plugin registered | `HaylenOwner` |
@@ -149,7 +149,7 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - A function that takes a struct names the error `unsupported`, which a struct that the provider does not know and that is marked required fails it with.
 - A service with `absent` names the error `unsupported` in every function that can fail, which its client throws where no plugin provides the service.
 - Every documentation, and the sentence of `absent`, is a sentence that starts with a capital letter or a backtick and ends with a period.
-- Every field of an event takes a kind that a property of the type registry holds: `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64`, `string`, `vec2`, `vec3`, `vec4`, `quat` or `color`.
+- Every field of an event takes a kind that a property of the type registry holds: `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64`, `string`, `vec2`, `vec3`, `vec4`, `dvec3`, `quat` or `color`.
 - No two events of the description share a name, which names one type of the type registry, and no two contexts name one Lua module.
 
 ## The generated layers

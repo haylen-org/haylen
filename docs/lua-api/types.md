@@ -53,7 +53,7 @@ end
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `name` | string | The name of the property. |
-| `kind` | string | The kind of its value: `'null'`, `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'vec4'`, `'quat'`, `'color'`, `'object'`, or `'enum'` for an integer that names the values of an enum. |
+| `kind` | string | The kind of its value: `'null'`, `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'vec4'`, `'dvec3'`, `'quat'`, `'color'`, `'object'`, or `'enum'` for an integer that names the values of an enum. |
 | `readOnly` | boolean | Whether the property has no setter. |
 | `nullable` | boolean | Whether the property also holds `nil`, such as a value that may be missing. |
 | `serialize` | boolean | Whether the property is saved with the object. |

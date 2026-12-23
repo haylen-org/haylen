@@ -28,6 +28,8 @@ Json VariantJson::toJson(const Variant& value) {
         return Json::array({value.getVec3().x, value.getVec3().y, value.getVec3().z});
     case Variant::Kind::Vec4:
         return Json::array({value.getVec4().x, value.getVec4().y, value.getVec4().z, value.getVec4().w});
+    case Variant::Kind::Dvec3:
+        return Json::array({value.getDVec3().x, value.getDVec3().y, value.getDVec3().z});
     case Variant::Kind::Quat:
         return Json::array({value.getQuat().x, value.getQuat().y, value.getQuat().z, value.getQuat().w});
     case Variant::Kind::Color:

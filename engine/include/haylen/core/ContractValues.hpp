@@ -13,6 +13,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
@@ -52,6 +53,13 @@ class ContractValues final {
         return {value.x, value.y, value.z};
     }
     [[nodiscard]] static math::Vec3 fromC(HaylenVec3 value) noexcept {
+        return {value.x, value.y, value.z};
+    }
+
+    [[nodiscard]] static HaylenDVec3 toC(math::DVec3 value) noexcept {
+        return {value.x, value.y, value.z};
+    }
+    [[nodiscard]] static math::DVec3 fromC(HaylenDVec3 value) noexcept {
         return {value.x, value.y, value.z};
     }
 
@@ -187,6 +195,10 @@ class ContractValues final {
             result.kind = HAYLEN_VARIANT_MAP;
             result.value.map = value.getContractMap();
             break;
+        case Variant::Kind::Dvec3:
+            result.kind = HAYLEN_VARIANT_DVEC3;
+            result.value.dvec3 = toC(value.getDVec3());
+            break;
         case Variant::Kind::Object:
             break;
         }
@@ -219,6 +231,8 @@ class ContractValues final {
             return fromC(value.value.list);
         case HAYLEN_VARIANT_MAP:
             return fromC(value.value.map);
+        case HAYLEN_VARIANT_DVEC3:
+            return Variant::fromDVec3(fromC(value.value.dvec3));
         default:
             throw ContractError(HAYLEN_RESULT_INVALID, "A handle reaches C++ as an object only through the service \"haylen.core.Types\", which knows its registered type.");
         }

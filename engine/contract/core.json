@@ -680,6 +680,10 @@
             {
               "name": "map",
               "documentation": "Values by text keys."
+            },
+            {
+              "name": "dvec3",
+              "documentation": "A 3D point in 64 bits."
             }
           ]
         },

@@ -67,6 +67,11 @@ core::Variant PropertyJson::readKind(const Subject& subject, core::Variant::Kind
             return core::Variant::fromVec4({number(subject, value, 0), number(subject, value, 1), number(subject, value, 2), number(subject, value, 3)});
         }
         break;
+    case Kind::Dvec3:
+        if (value.is_array() && value.size() == 3) {
+            return core::Variant::fromDVec3({wideNumber(subject, value, 0), wideNumber(subject, value, 1), wideNumber(subject, value, 2)});
+        }
+        break;
     case Kind::Quat:
         if (value.is_array() && value.size() == 4) {
             return core::Variant::fromQuat({number(subject, value, 0), number(subject, value, 1), number(subject, value, 2), number(subject, value, 3)});
@@ -107,6 +112,16 @@ float PropertyJson::number(const Subject& subject, const core::Json& value, std:
     }
 
     return static_cast<float>(*number);
+}
+
+// A place in 64 bits is finite, and it keeps every digit that the file holds.
+double PropertyJson::wideNumber(const Subject& subject, const core::Json& value, std::size_t index) {
+    const double number = value[index].is_number() ? value[index].get<double>() : std::numeric_limits<double>::infinity();
+    if (!std::isfinite(number)) {
+        refuse(subject, "an array of finite numbers");
+    }
+
+    return number;
 }
 
 // A property that takes a value without end, such as the far plane of a camera, holds the infinity that a script or a file gives it, while a finite number past the range of floats has no float to become.
@@ -159,6 +174,7 @@ void PropertyJson::refuse(const Subject& subject, core::Variant::Kind kind) {
         expected = "an array of 2 numbers";
         break;
     case Kind::Vec3:
+    case Kind::Dvec3:
         expected = "an array of 3 numbers";
         break;
     case Kind::Vec4:
@@ -212,6 +228,10 @@ core::Json PropertyJson::writeValue(const core::TypeDescriptor::Property& proper
     case Kind::Vec4: {
         const math::Vec4 vector = value.getVec4();
         return core::Json::array({writeNumber(property, vector.x), writeNumber(property, vector.y), writeNumber(property, vector.z), writeNumber(property, vector.w)});
+    }
+    case Kind::Dvec3: {
+        const math::DVec3 vector = value.getDVec3();
+        return core::Json::array({writeNumber(property, vector.x), writeNumber(property, vector.y), writeNumber(property, vector.z)});
     }
     case Kind::Quat: {
         const math::Quat rotation = value.getQuat();

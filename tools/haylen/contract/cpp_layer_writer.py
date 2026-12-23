@@ -25,6 +25,7 @@ class CppLayerWriter:
         "vec2": ("Vec2", "fromVec2"),
         "vec3": ("Vec3", "fromVec3"),
         "vec4": ("Vec4", "fromVec4"),
+        "dvec3": ("Dvec3", "fromDVec3"),
         "quat": ("Quat", "fromQuat"),
         "color": ("Color", "fromColor"),
     }
@@ -32,6 +33,7 @@ class CppLayerWriter:
         "vec2": "Vec2",
         "vec3": "Vec3",
         "vec4": "Vec4",
+        "dvec3": "DVec3",
         "quat": "Quat",
         "mat3": "Mat3",
         "mat4": "Mat4",

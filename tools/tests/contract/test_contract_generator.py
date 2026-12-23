@@ -49,7 +49,7 @@ class ContractGeneratorTest:
             "services": [{"name": "Things", "kind": "singleton", "documentation": "Things.", "events": [{"name": "Moved", "documentation": "A thing moved.", "fields": []}], "functions": []}],
         }
         problems = ContractRules(ContractFixture.description(tmp_path, [first, second])).problems()
-        kinds = '"bool", "color", "f32", "f64", "i32", "i64", "quat", "string", "u32", "u64", "vec2", "vec3", "vec4"'
+        kinds = '"bool", "color", "dvec3", "f32", "f64", "i32", "i64", "quat", "string", "u32", "u64", "vec2", "vec3", "vec4"'
         assert problems == [
             'The events "Things.Moved" and "Shapes.Moved" of the description share the name "Moved", which names one type of the type registry. Give one of them another name.',
             'The files `other.json` and `test.json` both name the Lua module "haylen.shapes". Name it in the description of the one context that it binds.',

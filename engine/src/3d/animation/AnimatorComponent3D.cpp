@@ -1768,6 +1768,8 @@ core::Variant AnimatorComponent3D::Animator::mixValue(const core::Variant& from,
         return core::Variant::fromVec3(PoseBlend3D::overrideVector(from.getVec3(), to.getVec3(), share));
     case core::Variant::Kind::Vec4:
         return core::Variant::fromVec4(math::Vec4::lerp(from.getVec4(), to.getVec4(), share));
+    case core::Variant::Kind::Dvec3:
+        return core::Variant::fromDVec3(math::DVec3::lerp(from.getDVec3(), to.getDVec3(), static_cast<double>(share)));
     case core::Variant::Kind::Quat:
         return core::Variant::fromQuat(PoseBlend3D::overrideRotation(from.getQuat(), to.getQuat(), share));
     case core::Variant::Kind::Color:

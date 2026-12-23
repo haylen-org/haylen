@@ -27,6 +27,7 @@ TEST(VariantTest, HoldsOneValueOfEachKind) {
     EXPECT_EQ(Variant::of(std::string("text")).getString(), "text");
     EXPECT_EQ(Variant::of(math::Vec3{1.0F, 2.0F, 3.0F}).getVec3(), (math::Vec3{1.0F, 2.0F, 3.0F}));
     EXPECT_EQ(Variant::of(math::Vec4{1.0F, 2.0F, 3.0F, 4.0F}).getVec4(), (math::Vec4{1.0F, 2.0F, 3.0F, 4.0F}));
+    EXPECT_EQ(Variant::of(math::DVec3{100000.25, 2.0, -3.0}).getDVec3(), (math::DVec3{100000.25, 2.0, -3.0}));
     EXPECT_EQ(Variant::of(math::Quat::identity()).getQuat(), math::Quat::identity());
     EXPECT_EQ(Variant::of(math::Color::black()).getColor(), math::Color::black());
 

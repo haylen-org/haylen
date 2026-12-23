@@ -46,6 +46,10 @@ Variant Variant::fromVec4(math::Vec4 value) noexcept {
     return Variant(Data(std::in_place_type<math::Vec4>, value));
 }
 
+Variant Variant::fromDVec3(math::DVec3 value) noexcept {
+    return Variant(Data(std::in_place_type<math::DVec3>, value));
+}
+
 Variant Variant::fromQuat(math::Quat value) noexcept {
     return Variant(Data(std::in_place_type<math::Quat>, value));
 }
@@ -151,6 +155,14 @@ math::Vec4 Variant::getVec4() const {
     }
 
     throwWrongKind(Kind::Vec4);
+}
+
+math::DVec3 Variant::getDVec3() const {
+    if (const math::DVec3* value = std::get_if<math::DVec3>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::Dvec3);
 }
 
 math::Quat Variant::getQuat() const {

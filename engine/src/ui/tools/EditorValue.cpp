@@ -67,6 +67,7 @@ std::optional<core::Variant> EditorValue::read(const core::Json& value, std::str
     case Kind::Vec2:
     case Kind::Vec3:
     case Kind::Vec4:
+    case Kind::Dvec3:
     case Kind::Quat:
         return readVector(value, *kind);
     default:
@@ -76,18 +77,20 @@ std::optional<core::Variant> EditorValue::read(const core::Json& value, std::str
 
 std::optional<core::Variant> EditorValue::readVector(const core::Json& value, core::Variant::Kind kind) {
     using Kind = core::Variant::Kind;
-    const std::size_t count = kind == Kind::Vec2 ? 2 : kind == Kind::Vec3 ? 3 : 4;
+    const std::size_t count = kind == Kind::Vec2 ? 2 : kind == Kind::Vec3 || kind == Kind::Dvec3 ? 3 : 4;
     if (!value.is_array() || value.size() != count) {
         return std::nullopt;
     }
 
+    std::array<double, 4> wide{};
     std::array<float, 4> parts{};
     for (std::size_t index = 0; index < count; ++index) {
         if (!value[index].is_number()) {
             return std::nullopt;
         }
 
-        parts[index] = value[index].get<float>();
+        wide[index] = value[index].get<double>();
+        parts[index] = static_cast<float>(wide[index]);
     }
 
     switch (kind) {
@@ -95,6 +98,8 @@ std::optional<core::Variant> EditorValue::readVector(const core::Json& value, co
         return core::Variant::fromVec2({.x = parts[0], .y = parts[1]});
     case Kind::Vec3:
         return core::Variant::fromVec3({.x = parts[0], .y = parts[1], .z = parts[2]});
+    case Kind::Dvec3:
+        return core::Variant::fromDVec3({.x = wide[0], .y = wide[1], .z = wide[2]});
     case Kind::Vec4:
         return core::Variant::fromVec4({.x = parts[0], .y = parts[1], .z = parts[2], .w = parts[3]});
     default:

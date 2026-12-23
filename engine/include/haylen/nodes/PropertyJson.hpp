@@ -31,6 +31,7 @@ class PropertyJson final {
     [[nodiscard]] static core::Variant readKind(const Subject& subject, core::Variant::Kind kind, const core::Json& value);
     [[nodiscard]] static core::Json writeValue(const core::TypeDescriptor::Property& property, const core::Variant& value);
     [[nodiscard]] static float number(const Subject& subject, const core::Json& value, std::size_t index);
+    [[nodiscard]] static double wideNumber(const Subject& subject, const core::Json& value, std::size_t index);
     [[nodiscard]] static core::Json writeNumber(const core::TypeDescriptor::Property& property, double value);
 
     // A number of the range of floats or one without end, or nothing for a value that is neither.

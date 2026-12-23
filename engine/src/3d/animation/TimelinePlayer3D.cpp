@@ -147,6 +147,8 @@ bool TimelinePlayer3D::isEndless(const core::Variant& value) {
         return !value.getVec3().isFinite();
     case Kind::Vec4:
         return !value.getVec4().isFinite();
+    case Kind::Dvec3:
+        return !value.getDVec3().isFinite();
     case Kind::Quat: {
         const math::Quat rotation = value.getQuat();
         return !math::Vec4(rotation.x, rotation.y, rotation.z, rotation.w).isFinite();

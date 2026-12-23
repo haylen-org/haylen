@@ -42,7 +42,7 @@ void BuiltInEditors::addKinds(PropertyEditors& editors) {
     editors.add({.type = std::string(PropertyEditors::kChoice), .property = {}}, {.cell = {{"kind", "combo"}, {"grow", 1}, {"bind", {{"items", "choices"}, {"selected", "value"}}}}, .show = &showChoice, .read = &readChoice, .accepts = &acceptsChoice}, {});
     editors.add({.type = "color", .property = {}}, {.cell = {{"kind", "colorField"}, {"bind", {{"value", "value"}}}}, .show = &showColor, .read = &readColor, .accepts = &acceptsColor}, {});
 
-    for (const Kind kind : {Kind::Vec2, Kind::Vec3, Kind::Vec4, Kind::Quat}) {
+    for (const Kind kind : {Kind::Vec2, Kind::Vec3, Kind::Dvec3, Kind::Vec4, Kind::Quat}) {
         core::Json fields = core::Json::array();
         for (std::size_t axis = 0; axis < getAxisCount(kind); ++axis) {
             fields.push_back(makeNumberField(kAxes[axis], kNumberDecimals));
@@ -120,6 +120,7 @@ std::size_t BuiltInEditors::getAxisCount(Kind kind) noexcept {
     case Kind::Vec2:
         return 2;
     case Kind::Vec3:
+    case Kind::Dvec3:
         return 3;
     default:
         return 4;
@@ -323,7 +324,8 @@ core::Variant BuiltInEditors::readVector(const Field&, const core::Variant& curr
         throw std::invalid_argument("The editor of a vector changed a field that the vector does not have.");
     }
 
-    const auto number = static_cast<float>(requireNumber(value));
+    const double wide = requireNumber(value);
+    const auto number = static_cast<float>(wide);
     switch (current.getKind()) {
     case Kind::Vec2: {
         math::Vec2 vector = current.getVec2();
@@ -335,6 +337,12 @@ core::Variant BuiltInEditors::readVector(const Field&, const core::Variant& curr
         std::array<float*, 3> components{&vector.x, &vector.y, &vector.z};
         *components[index] = number;
         return core::Variant::fromVec3(vector);
+    }
+    case Kind::Dvec3: {
+        math::DVec3 vector = current.getDVec3();
+        std::array<double*, 3> components{&vector.x, &vector.y, &vector.z};
+        *components[index] = wide;
+        return core::Variant::fromDVec3(vector);
     }
     case Kind::Vec4: {
         math::Vec4 vector = current.getVec4();

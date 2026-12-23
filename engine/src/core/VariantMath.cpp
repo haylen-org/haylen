@@ -80,6 +80,8 @@ Variant VariantMath::mix(const Variant& from, const Variant& to, float t, Interp
         return Variant::fromVec3(math::Vec3::lerp(from.getVec3(), to.getVec3(), t));
     case Variant::Kind::Vec4:
         return Variant::fromVec4(math::Vec4::lerp(from.getVec4(), to.getVec4(), t));
+    case Variant::Kind::Dvec3:
+        return Variant::fromDVec3(math::DVec3::lerp(from.getDVec3(), to.getDVec3(), static_cast<double>(t)));
     case Variant::Kind::Color:
         return Variant::fromColor(interpolation == Interpolation::Hsv ? math::Color::lerpHsv(from.getColor(), to.getColor(), t) : math::Color::lerp(from.getColor(), to.getColor(), t));
     case Variant::Kind::String:
@@ -111,6 +113,8 @@ Variant VariantMath::add(const Variant& value, const Variant& offset, float time
         return Variant::fromVec3(value.getVec3() + offset.getVec3() * times);
     case Variant::Kind::Vec4:
         return Variant::fromVec4(value.getVec4() + offset.getVec4() * times);
+    case Variant::Kind::Dvec3:
+        return Variant::fromDVec3(value.getDVec3() + offset.getDVec3() * static_cast<double>(times));
     case Variant::Kind::Color: {
         const math::Color base = value.getColor();
         const math::Color delta = offset.getColor();
@@ -152,6 +156,8 @@ Variant VariantMath::difference(const Variant& end, const Variant& start) {
         return Variant::fromVec3(end.getVec3() - start.getVec3());
     case Variant::Kind::Vec4:
         return Variant::fromVec4(end.getVec4() - start.getVec4());
+    case Variant::Kind::Dvec3:
+        return Variant::fromDVec3(end.getDVec3() - start.getDVec3());
     case Variant::Kind::Color: {
         const math::Color last = end.getColor();
         const math::Color first = start.getColor();
@@ -184,6 +190,8 @@ float VariantMath::distance(const Variant& from, const Variant& to, Interpolatio
         return math::Vec2::distance(from.getVec2(), to.getVec2());
     case Variant::Kind::Vec3:
         return math::Vec3::distance(from.getVec3(), to.getVec3());
+    case Variant::Kind::Dvec3:
+        return static_cast<float>(math::DVec3::distance(from.getDVec3(), to.getDVec3()));
     case Variant::Kind::Vec4: {
         const math::Vec4 delta = to.getVec4() - from.getVec4();
         return std::sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z + delta.w * delta.w);

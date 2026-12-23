@@ -27,6 +27,7 @@ class ContractType:
         "vec2": "HaylenVec2",
         "vec3": "HaylenVec3",
         "vec4": "HaylenVec4",
+        "dvec3": "HaylenDVec3",
         "quat": "HaylenQuat",
         "mat3": "HaylenMat3",
         "mat4": "HaylenMat4",
@@ -56,6 +57,7 @@ class ContractType:
         "vec2": "math::Vec2",
         "vec3": "math::Vec3",
         "vec4": "math::Vec4",
+        "dvec3": "math::DVec3",
         "quat": "math::Quat",
         "mat3": "math::Mat3",
         "mat4": "math::Mat4",
@@ -70,7 +72,7 @@ class ContractType:
         "kernel": "const HaylenKernel*",
     }
     # The kinds whose C and C++ forms differ, which `core::ContractValues` converts.
-    CONVERTED: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "transform2d", "box3d", "variant"})
+    CONVERTED: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "vec2", "vec3", "vec4", "dvec3", "quat", "mat3", "mat4", "rect", "color", "transform2d", "box3d", "variant"})
     # The kinds that take the name of a type or an interface of the description.
     NAMED: ClassVar[frozenset[str]] = frozenset({"enum", "struct", "object", "handle", "callback", "sink"})
     PATTERN = re.compile(r"^(\w+)(?:<(.+)>)?$")

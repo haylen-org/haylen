@@ -24,7 +24,7 @@ class ContractRules:
     # The kinds of the fields of an event, which the type registry holds as the values of its properties.
     # The keys whose text becomes a comment, a cell of the reference or a message, by what each one says.
     SENTENCES: ClassVar[dict[str, str]] = {"documentation": "documentation", "absent": "answer without a provider"}
-    EVENT_KINDS: ClassVar[frozenset[str]] = frozenset({"bool", "i32", "u32", "i64", "u64", "f32", "f64", "string", "vec2", "vec3", "vec4", "quat", "color"})
+    EVENT_KINDS: ClassVar[frozenset[str]] = frozenset({"bool", "i32", "u32", "i64", "u64", "f32", "f64", "string", "vec2", "vec3", "vec4", "dvec3", "quat", "color"})
 
     def __init__(self, description: ContractDescription) -> None:
         self.description = description

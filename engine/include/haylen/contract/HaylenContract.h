@@ -69,6 +69,13 @@ typedef struct HaylenVec3 {
     float z;
 } HaylenVec3;
 
+// A point of 3D in numbers of 64 bits, such as a place in a world of many kilometers.
+typedef struct HaylenDVec3 {
+    double x;
+    double y;
+    double z;
+} HaylenDVec3;
+
 typedef struct HaylenVec4 {
     float x;
     float y;
@@ -126,7 +133,7 @@ typedef struct HaylenBox3D {
 } HaylenBox3D;
 
 // The kinds of value that a variant holds.
-enum HaylenVariantKind { HAYLEN_VARIANT_NULL = 0, HAYLEN_VARIANT_BOOL = 1, HAYLEN_VARIANT_INTEGER = 2, HAYLEN_VARIANT_NUMBER = 3, HAYLEN_VARIANT_STRING = 4, HAYLEN_VARIANT_VEC2 = 5, HAYLEN_VARIANT_VEC3 = 6, HAYLEN_VARIANT_VEC4 = 7, HAYLEN_VARIANT_QUAT = 8, HAYLEN_VARIANT_COLOR = 9, HAYLEN_VARIANT_HANDLE = 10, HAYLEN_VARIANT_LIST = 11, HAYLEN_VARIANT_MAP = 12 };
+enum HaylenVariantKind { HAYLEN_VARIANT_NULL = 0, HAYLEN_VARIANT_BOOL = 1, HAYLEN_VARIANT_INTEGER = 2, HAYLEN_VARIANT_NUMBER = 3, HAYLEN_VARIANT_STRING = 4, HAYLEN_VARIANT_VEC2 = 5, HAYLEN_VARIANT_VEC3 = 6, HAYLEN_VARIANT_VEC4 = 7, HAYLEN_VARIANT_QUAT = 8, HAYLEN_VARIANT_COLOR = 9, HAYLEN_VARIANT_HANDLE = 10, HAYLEN_VARIANT_LIST = 11, HAYLEN_VARIANT_MAP = 12, HAYLEN_VARIANT_DVEC3 = 13 };
 
 struct HaylenVariant;
 
@@ -160,6 +167,7 @@ typedef struct HaylenVariant {
         HaylenHandle handle;
         HaylenVariantList list;
         HaylenVariantMap map;
+        HaylenDVec3 dvec3;
     } value;
 } HaylenVariant;
 
