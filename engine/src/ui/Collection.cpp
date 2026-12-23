@@ -1773,6 +1773,40 @@ void Collection::drawCells(Context& context, const Range& window, std::optional<
     }
 
     drawProxy(context, focusDrawn, reveal);
+    passFocusOn(context, window);
+}
+
+// An item without a target, such as a header or a disabled item, passes the focus that waits for it on to the nearest item in view that has one, the item after it before the one as far before it. An item of a page that still loads keeps the focus waiting.
+void Collection::passFocusOn(Context& context, const Range& window) {
+    if (!pendingFocus || pendingScroll) {
+        return;
+    }
+
+    const std::size_t waited = *pendingFocus;
+    const CollectionCell* pending = findCell(waited);
+    if (pending == nullptr || pending->waiting || pending->focusable || pending->item.empty()) {
+        return;
+    }
+
+    std::optional<std::size_t> nearest;
+    std::size_t shortest = 0;
+    for (const std::shared_ptr<CollectionCell>& cell : cells) {
+        if (cell->index < window.first || cell->index > window.last || cell->waiting || !cell->focusable) {
+            continue;
+        }
+
+        const bool after = cell->index > waited;
+        const std::size_t distance = after ? cell->index - waited : waited - cell->index;
+        if (!nearest || distance < shortest || (distance == shortest && after)) {
+            nearest = cell->index;
+            shortest = distance;
+        }
+    }
+
+    if (nearest) {
+        pendingFocus = nearest;
+        context.requestFrame();
+    }
 }
 
 // The sticky item stays at the start of the view until the next sticky item reaches it and pushes it out.
@@ -1859,6 +1893,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
         focus.markShownSince(firstTarget);
     }
 
+    cell.focusable = focus.getTargetCount() > firstTarget;
     if (pendingFocus == index && focus.focusFirstSince(firstTarget)) {
         pendingFocus.reset();
     }

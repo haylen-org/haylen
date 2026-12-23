@@ -95,6 +95,9 @@ class CollectionCell final : public std::enable_shared_from_this<CollectionCell>
     bool waiting = false;
     bool stale = false;
 
+    // Whether the cell gave the focus a target as it drew last, which a header or a disabled item does not.
+    bool focusable = false;
+
     // Where the cell drew last, where it drew before a change of the items, how far it still lies from its place while it slides there, and how much it shows while it fades in or out.
     math::Rect2D placed;
     std::optional<math::Vec2> origin;

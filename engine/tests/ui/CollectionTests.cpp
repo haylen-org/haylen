@@ -1160,6 +1160,48 @@ TEST_F(CollectionTest, PagesWithPageKeysAndShoulderButtons) {
     EXPECT_EQ(getFocusedItem(), "i1");
 }
 
+// The focus that a page key or a removed item leaves on a header goes on to the item after it.
+TEST_F(CollectionTest, PassesTheFocusOnFromAHeaderToTheItemAfterIt) {
+    // clang-format off
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "types": {
+        "header": {"template": {"kind": "label", "part": "heading", "bind": {"text": "title"}, "height": 60}, "interactive": false},
+        "row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}
+    }})");
+    // clang-format on
+    Collection& list = gui->getCollection("list");
+    std::vector<CollectionItems::Item> items = makeItems(100, 1, "row");
+    items[0].type = "header";
+    items[21].type = "header";
+    const std::shared_ptr<CountingSource> source = show(list, items);
+
+    list.focusItem(50);
+    frames(40);
+    showRing();
+    ASSERT_EQ(getFocusedItem(), "i51");
+    key(input::Key::Home);
+    frames(60);
+    EXPECT_EQ(getFocusedItem(), "i2");
+
+    list.focusItem(20);
+    frames(40);
+    ASSERT_EQ(getFocusedItem(), "i21");
+    source->remove(20);
+    frames(5);
+    EXPECT_EQ(getFocusedItem(), "i23");
+}
+
+// A focused item longer than the view shows its start and stays there.
+TEST_F(CollectionTest, RestsAtTheStartOfAFocusedItemLongerThanTheView) {
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 900}}}})");
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(10));
+    list.focusItem(1);
+    frames(90);
+    EXPECT_NEAR(list.getScrollOffset(), 900.0, 0.5);
+    frames();
+    EXPECT_NEAR(list.getScrollOffset(), 900.0, 0.5);
+}
+
 TEST_F(CollectionTest, MovesTheFocusWhenTheFocusedItemIsRemoved) {
     auto gui = mountCollection(kRows);
     Collection& list = gui->getCollection("list");

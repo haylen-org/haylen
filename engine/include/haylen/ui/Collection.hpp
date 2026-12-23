@@ -523,6 +523,7 @@ class Collection : public Component {
     bool drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ItemStack::Id reveal);
     [[nodiscard]] bool drawInteractive(Context& context, CollectionCell& cell, const math::Rect2D& rect);
     void select(std::size_t index, bool value);
+    void passFocusOn(Context& context, const Range& window);
     void drawProxy(Context& context, bool focusDrawn, ItemStack::Id reveal);
     void drawFaded(Context& context, CollectionCell& cell, const math::Rect2D& rect);
     void drawLeaving(Context& context);
