@@ -731,8 +731,8 @@ TEST_F(InputTest, GivesEachPlayerAnActionMapWithItsOwnDevices) {
 
 // The mapping added last that names a gamepad by the USB ids of its maker and product gives it its labels, before the labels that its system reports, until the mapping is removed.
 TEST_F(InputTest, MappingsNameTheFaceButtonsOfGamepadsByTheirUsbIds) {
-    fixture.device().setGamepad(1, {.connected = true, .name = "Arcade Stick", .labels = haylen::input::GamepadLabels::Letters, .vendor = 0x2DC8, .product = 0x3106});
-    fixture.device().setGamepad(2, {.connected = true, .name = "Other Stick", .vendor = 0x2DC8, .product = 0x0001});
+    fixture.device().setGamepad(0, {.connected = true, .name = "Arcade Stick", .labels = haylen::input::GamepadLabels::Letters, .vendor = 0x2DC8, .product = 0x3106});
+    fixture.device().setGamepad(1, {.connected = true, .name = "Other Stick", .vendor = 0x2DC8, .product = 0x0001});
     lua("maker = input.addGamepadMapping({vendor = 0x2DC8, labels = 'swappedLetters'}) product = input.addGamepadMapping({vendor = 0x2DC8, product = 0x3106, labels = 'shapes'})");
     fixture.frames(1);
     EXPECT_EQ(lua("return input.gamepadLabels(1) .. ' ' .. input.gamepadLabels(2)"), "shapes swappedLetters");

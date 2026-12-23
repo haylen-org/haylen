@@ -477,6 +477,7 @@ TEST(SceneTest, ATaskThatEndsItsSceneStillReportsItsErrors) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
+        haylen = require('haylen')
         scene = require('haylen.scene')
         scene.push({enter = function(self)
             haylen.spawn(function()
@@ -496,7 +497,7 @@ TEST(SceneTest, AFailingCloseOfACancelledTaskShowsTheError) {
         test::LuaFixture fixture;
         // clang-format off
         fixture.runLua(R"(
-            scene = require('haylen.scene')
+            haylen = require('haylen')
             async = require('async')
             owner = {}
             haylen.spawn(function()
@@ -517,7 +518,7 @@ TEST(SceneTest, AFailingCloseOfACancelledTaskShowsTheError) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
-        scene = require('haylen.scene')
+        haylen = require('haylen')
         async = require('async')
         owner = {}
         haylen.spawn(function()

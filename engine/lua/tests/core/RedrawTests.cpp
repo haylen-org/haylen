@@ -132,7 +132,7 @@ TEST_F(RedrawTest, TimedRequestRefusesSecondsThatAreNegativeOrNotFinite) {
 // The caret of a field that edits asks only for the frames where it shows or hides, so an app that rests with a field open draws a few frames each second.
 TEST_F(RedrawTest, CaretOfAFieldThatEditsDrawsOnlyTheFramesOfItsBlink) {
     const std::unique_ptr<test::LuaFixture> fixture = makeIdle({{"source/main.lua", "local ui = require('haylen.ui') gui = ui.mount(ui.column{ui.textField{id = 'name'}})"}});
-    fixture->runLua("gui:command('name', 'focus')");
+    fixture->runLua("gui:command('name', 'focus') require('haylen.window').requestRedraw()");
     fixture->frames(30);
     ASSERT_EQ(fixture->lua("return require('haylen.ui').focused().id"), "name");
 
