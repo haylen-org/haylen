@@ -208,6 +208,11 @@ TEST_F(Contour3DTest, DrawsTheContourOfEverySurfaceThatTakesOne) {
 TEST_F(Contour3DTest, TestsTheStencilOfItsSurfaceWithoutWritingIt) {
     const Material3D::Stencil stencil{.front = {.compare = gpu::Device::CompareFunction::Equal, .pass = gpu::Device::StencilOperation::IncrementClamp}, .back = gpu::Device::StencilFace{}, .reference = 2, .readMask = 0x0F};
     const Material3D material = Material3D::create({.stencil = stencil, .contourWidth = 0.02F});
+    static_cast<void>(world->add({.mesh = box, .materials = {material}}));
+    renderEachFrame();
+    static_cast<void>(drawFrame());
+    ASSERT_TRUE(material.getContour().isValid());
+
     const std::optional<Material3D::Stencil>& line = material.getContour().getOptions().stencil;
     ASSERT_TRUE(line.has_value());
     EXPECT_EQ(line->front, stencil.front);
