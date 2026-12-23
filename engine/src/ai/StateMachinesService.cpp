@@ -13,70 +13,85 @@ namespace haylen::ai {
 
 // The machines whose owners ended leave with every new one, so the handles never pile up.
 HaylenHandle StateMachinesService::create(HaylenOwner owner, const StateMachinesClient::Options& options) {
-    std::erase_if(machines, [](const auto& entry) { return entry.second.owner.isEnded(); });
+    std::erase_if(machines, [](const auto& entry) { return !entry.second->isLive(); });
     const HaylenHandle handle = next++;
-    machines.emplace(handle, Held{.machine = std::make_unique<StateMachine>(), .owner = engine->getKernel().getLifetimes().toLifetime(owner), .initial = std::string(options.initial)});
+    machines.emplace(handle, std::make_shared<Held>(Held{.machine = {}, .owner = engine->getKernel().getLifetimes().toLifetime(owner), .initial = std::string(options.initial)}));
     return handle;
 }
 
 void StateMachinesService::release(HaylenHandle machine) {
-    static_cast<void>(find(machine));
+    find(machine)->released = true;
     machines.erase(machine);
 }
 
 void StateMachinesService::addState(HaylenHandle machine, std::string_view name, MachineStateClient state) {
-    StateMachine& found = *find(machine).machine;
+    const std::shared_ptr<Held> found = find(machine);
+    const Held& held = *found;
+    // clang-format off
     const StateMachine::Callbacks callbacks{
-        .enter = [state] { state.enter(); },
-        .update = [state](float deltaSeconds) { state.update(deltaSeconds); },
-        .exit = [state] { state.exit(); },
+        .enter = [&held, state] {
+            if (held.isLive()) {
+                state.enter();
+            }
+        },
+        .update = [&held, state](float deltaSeconds) {
+            if (held.isLive()) {
+                state.update(deltaSeconds);
+            }
+        },
+        .exit = [&held, state] {
+            if (held.isLive()) {
+                state.exit();
+            }
+        },
     };
+    // clang-format on
 
     try {
-        found.add(std::string(name), callbacks);
+        found->machine.add(std::string(name), callbacks);
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
 }
 
 void StateMachinesService::change(HaylenHandle machine, std::string_view name) {
-    StateMachine& found = *find(machine).machine;
-    if (!found.has(name)) {
+    const std::shared_ptr<Held> found = find(machine);
+    if (!found->machine.has(name)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The state machine {} has no state named \"{}\".", machine, name));
     }
 
-    found.change(name);
+    found->machine.change(name);
 }
 
 // A machine whose first update comes before any change enters its initial state first.
 void StateMachinesService::update(HaylenHandle machine, float deltaSeconds) {
-    Held& found = find(machine);
-    if (found.machine->getCurrent().empty() && !found.initial.empty()) {
-        if (!found.machine->has(found.initial)) {
-            throw std::logic_error(std::format("The state machine {} starts in the state \"{}\", which it lacks. Add the state before the first update of the machine.", machine, found.initial));
+    const std::shared_ptr<Held> found = find(machine);
+    if (found->machine.getCurrent().empty() && !found->initial.empty()) {
+        if (!found->machine.has(found->initial)) {
+            throw std::logic_error(std::format("The state machine {} starts in the state \"{}\", which it lacks. Add the state before the first update of the machine.", machine, found->initial));
         }
 
-        found.machine->change(found.initial);
+        found->machine.change(found->initial);
     }
 
-    found.machine->update(deltaSeconds);
+    found->machine.update(deltaSeconds);
 }
 
 std::string_view StateMachinesService::getCurrent(HaylenHandle machine) {
-    return find(machine).machine->getCurrent();
+    return find(machine)->machine.getCurrent();
 }
 
 std::string_view StateMachinesService::getPrevious(HaylenHandle machine) {
-    return find(machine).machine->getPrevious();
+    return find(machine)->machine.getPrevious();
 }
 
 float StateMachinesService::getElapsed(HaylenHandle machine) {
-    return find(machine).machine->getElapsed();
+    return find(machine)->machine.getElapsed();
 }
 
-StateMachinesService::Held& StateMachinesService::find(HaylenHandle machine) {
+std::shared_ptr<StateMachinesService::Held> StateMachinesService::find(HaylenHandle machine) {
     const auto found = machines.find(machine);
-    if (found == machines.end() || found->second.owner.isEnded()) {
+    if (found == machines.end() || !found->second->isLive()) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The state machine {} was released or its owner ended.", machine));
     }
 

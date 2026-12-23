@@ -34,18 +34,23 @@ class StateMachinesService final : public StateMachinesProvider {
     [[nodiscard]] float getElapsed(HaylenHandle machine) override;
 
   private:
-    // A machine with the owner that ends it and the state that its first update enters.
+    // A machine with the owner that ends it and the state that its first update enters. A state may release its machine or end its owner while it runs, so the call that runs keeps the machine until it returns, and no other state of it runs from then on.
     struct Held {
-        std::unique_ptr<StateMachine> machine;
+        StateMachine machine;
         core::Lifetime owner;
         std::string initial;
+        bool released = false;
+
+        [[nodiscard]] bool isLive() const noexcept {
+            return !released && !owner.isEnded();
+        }
     };
 
     // Returns the machine of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended.
-    [[nodiscard]] Held& find(HaylenHandle machine);
+    [[nodiscard]] std::shared_ptr<Held> find(HaylenHandle machine);
 
     core::Engine* engine = nullptr;
-    std::map<HaylenHandle, Held> machines;
+    std::map<HaylenHandle, std::shared_ptr<Held>> machines;
     HaylenHandle next = 1;
 };
 

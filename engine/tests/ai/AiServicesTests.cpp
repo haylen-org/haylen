@@ -63,6 +63,25 @@ class AiServicesTest : public ::testing::Test {
         }
     };
 
+    // A state that asks for the state "idle" and releases its machine as it enters, as the last state of an enemy that dies does.
+    class Dying final : public MachineStateProvider {
+      public:
+        explicit Dying(StateMachinesClient service) noexcept : machines(service) {}
+
+        void enter() override {
+            machines.change(machine, "idle");
+            machines.release(machine);
+        }
+
+        void update(float) override {}
+        void exit() override {}
+
+        HaylenHandle machine = 0;
+
+      private:
+        StateMachinesClient machines;
+    };
+
     // A state that records when the machine enters, updates and exits it, such as "+idle", "idle" and "-idle".
     class Recorder final : public MachineStateProvider {
       public:
@@ -228,6 +247,20 @@ TEST_F(AiServicesTest, ATreeTicksTheNodesThatAPluginAddsWithTheirMemoryChildrenA
 }
 
 // A state machine of a plugin runs the objects of its states and enters its initial state at its first update, and a utility selector scores its considerations with the shapes of the engine and of plugins.
+TEST_F(AiServicesTest, AStateThatReleasesItsMachineIsTheLastThatRuns) {
+    const StateMachinesClient machines = fixture.engine().getClient<StateMachinesClient>();
+    std::string journal;
+    Recorder idle("idle", journal);
+    Dying dying(machines);
+    dying.machine = machines.create(0, {.initial = "dying", .next = nullptr});
+    machines.addState(dying.machine, "dying", dying.getClient());
+    machines.addState(dying.machine, "idle", idle.getClient());
+
+    machines.update(dying.machine, 0.5F);
+    EXPECT_EQ(journal, "");
+    EXPECT_EQ(resultOf([&] { machines.update(dying.machine, 0.5F); }), HAYLEN_RESULT_STALE);
+}
+
 TEST_F(AiServicesTest, MachinesRunTheStatesOfPluginsAndSelectorsScoreWithTheShapesOfPlugins) {
     const StateMachinesClient machines = fixture.engine().getClient<StateMachinesClient>();
     std::string journal;

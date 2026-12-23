@@ -65,9 +65,9 @@ class BehaviorTreesService final : public BehaviorTreesProvider {
     void setNodeValue(std::uint64_t node, std::string_view key, const core::Variant& value) override;
 
   private:
-    // A tree with the owner that ends it.
+    // A tree with the owner that ends it. A node may release its tree while it ticks, so the tick keeps the tree until it returns.
     struct Held {
-        std::unique_ptr<BehaviorTree> tree;
+        std::shared_ptr<BehaviorTree> tree;
         core::Lifetime owner;
     };
 
@@ -90,7 +90,7 @@ class BehaviorTreesService final : public BehaviorTreesProvider {
     [[nodiscard]] static const core::Variant& readValue(const Blackboard& blackboard, std::string_view key);
 
     // Returns the tree of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended.
-    [[nodiscard]] BehaviorTree& find(HaylenHandle tree);
+    [[nodiscard]] const std::shared_ptr<BehaviorTree>& find(HaylenHandle tree);
     // Returns the node of the key while it ticks, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a node that does not tick.
     [[nodiscard]] Active& findActive(std::uint64_t node);
 

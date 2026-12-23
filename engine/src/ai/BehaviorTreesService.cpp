@@ -31,9 +31,9 @@ HaylenHandle BehaviorTreesService::create(HaylenOwner owner, const BehaviorTrees
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The blackboard of a behavior tree starts from a map of its values or from null.");
     }
 
-    std::unique_ptr<BehaviorTree> made;
+    std::shared_ptr<BehaviorTree> made;
     try {
-        made = std::make_unique<BehaviorTree>(readNode(options.description, 1));
+        made = std::make_shared<BehaviorTree>(readNode(options.description, 1));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
@@ -57,19 +57,20 @@ void BehaviorTreesService::release(HaylenHandle tree) {
 }
 
 BehaviorStatus BehaviorTreesService::tick(HaylenHandle tree, float deltaSeconds) {
-    return find(tree).tick(deltaSeconds);
+    const std::shared_ptr<BehaviorTree> found = find(tree);
+    return found->tick(deltaSeconds);
 }
 
 void BehaviorTreesService::reset(HaylenHandle tree) {
-    find(tree).reset();
+    find(tree)->reset();
 }
 
 const core::Variant& BehaviorTreesService::getValue(HaylenHandle tree, std::string_view key) {
-    return readValue(find(tree).getBlackboard(), key);
+    return readValue(find(tree)->getBlackboard(), key);
 }
 
 void BehaviorTreesService::setValue(HaylenHandle tree, std::string_view key, const core::Variant& value) {
-    find(tree).getBlackboard().set(std::string(key), value);
+    find(tree)->getBlackboard().set(std::string(key), value);
 }
 
 BehaviorStatus BehaviorTreesService::tickChild(std::uint64_t node, std::uint32_t index, float deltaSeconds) {
@@ -209,13 +210,13 @@ const core::Variant& BehaviorTreesService::readValue(const Blackboard& blackboar
     return *value;
 }
 
-BehaviorTree& BehaviorTreesService::find(HaylenHandle tree) {
+const std::shared_ptr<BehaviorTree>& BehaviorTreesService::find(HaylenHandle tree) {
     const auto found = trees.find(tree);
     if (found == trees.end() || found->second.owner.isEnded()) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The behavior tree {} was released or its owner ended.", tree));
     }
 
-    return *found->second.tree;
+    return found->second.tree;
 }
 
 BehaviorTreesService::Active& BehaviorTreesService::findActive(std::uint64_t node) {
