@@ -121,7 +121,9 @@ class RenderWorld3DTest : public ::testing::Test {
         }
 
         void leave(RenderWorld3D& shownWorld) noexcept override {
-            shownWorld.remove(*std::exchange(instance, std::nullopt));
+            if (instance) {
+                shownWorld.remove(*std::exchange(instance, std::nullopt));
+            }
         }
 
         Mesh3D mesh;
