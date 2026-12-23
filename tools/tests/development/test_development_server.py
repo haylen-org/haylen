@@ -58,6 +58,13 @@ class DevelopmentServerTest:
         app.send = functools.partial(DevelopmentServerTest.send, server, app, answer, report, sent)
         return app, sent
 
+    @staticmethod
+    def take_answers(app: mock.Mock) -> list[dict]:
+        """The messages that the server sent the app since the last call."""
+        sent = [json.loads(call.args[1]) for call in app.send.call_args_list]
+        app.send.reset_mock()
+        return sent
+
     # An importer of models that writes a GLB file in place of each `.obj` file it takes.
     MODEL_IMPORTER = """
 import json, pathlib, sys
@@ -179,7 +186,7 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         layout = fixture.resolve(app).package
         server = DevelopmentServer(fixture.context, layout, DevelopmentServer.hash_files(layout.files()), RecordingContentTool(fixture.context), ModelTool(fixture.context, Path("haylen-model")))
         sent: list[dict] = []
-        monkeypatch.setattr(server, "send_all", lambda message: sent.append(json.loads(message)) or 1)
+        monkeypatch.setattr(server, "send_all", lambda message, besides=(): sent.append(json.loads(message)) or 1)
         shader = app / "content" / "shaders" / "glow.glsl"
         shader.parent.mkdir(parents=True)
 
@@ -193,6 +200,49 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         shader.write_text("@program glow\nfixed\n", encoding="utf-8")
         assert server.compile_shaders(), "The compilation that passes after a failure tells the apps to resume."
         assert not server.compile_shaders()
+
+    def test_a_material_graph_that_an_app_saves_compiles_and_answers_that_app_alone(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
+        monkeypatch.setattr(ShaderCompiler, "identity", staticmethod(lambda context: b"pinned"))
+        monkeypatch.setattr(AppShaders, "compile", DevelopmentServerTest.compile_shader)
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({})
+        layout = fixture.resolve(app).package
+        server = DevelopmentServer(fixture.context, layout, DevelopmentServer.hash_files(layout.files()), RecordingContentTool(fixture.context), ModelTool(fixture.context, Path("haylen-model")))
+        editor, viewer = mock.Mock(), mock.Mock()
+        server.clients = [editor, viewer]
+        graph = app / "content" / "shaders" / "lava.materialgraph"
+
+        server.receive(editor, {"type": "saveSource", "id": 1, "path": "content/shaders/lava.materialgraph", "text": "{}"})
+        server.update()
+        assert graph.read_text(encoding="utf-8") == "{}"
+        assert layout.files()["content/shaders/lava.shader"].read_text(encoding="utf-8") == "shader:{}"
+        assert DevelopmentServerTest.take_answers(editor) == [{"type": "sourceSaved", "id": 1}]
+        assert DevelopmentServerTest.take_answers(viewer) == []
+
+        server.receive(editor, {"type": "saveSource", "id": 2, "path": "content/shaders/lava.materialgraph", "text": "broken"})
+        server.update()
+        failure = {"path": "content/shaders/lava.materialgraph", "line": 3, "message": "The name is unknown."}
+        assert DevelopmentServerTest.take_answers(editor) == [{"type": "sourceSaved", "id": 2, "failure": failure}], (
+            "The app that edits the graph hears of its mistake from the save alone, so no error screen covers its editor."
+        )
+        assert DevelopmentServerTest.take_answers(viewer) == [{"type": "shaderError", **failure}]
+        assert layout.files()["content/shaders/lava.shader"].read_text(encoding="utf-8") == "shader:{}", "The package keeps the graph that compiled last."
+
+        for path in (
+            "content/shaders/../../source/main.materialgraph",
+            "content/shaders/main.lua",
+            "content/lava.materialgraph",
+            "/etc/lava.materialgraph",
+            "content/shaders/.hidden.materialgraph",
+            None,
+        ):
+            server.receive(editor, {"type": "saveSource", "id": 3, "path": path, "text": "{}"})
+        server.update()
+        refused = DevelopmentServerTest.take_answers(editor)
+        assert len(refused) == 6
+        assert all("An app saves only material graphs" in answer["refused"] for answer in refused)
 
     def test_only_files_of_the_package_count(self):
         for path in ("haylen.json", "haylen-asset-ids.json", "source/scenes/level.lua", "content/hero.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "plugins/ads/content/banner.png"):

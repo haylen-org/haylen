@@ -8,7 +8,7 @@ import posixpath
 import threading
 import urllib.parse
 import zipfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import BinaryIO
 
@@ -26,6 +26,7 @@ from haylen.development.debug_relay import DebugRelay
 from haylen.development.development_client import DevelopmentClient
 from haylen.development.development_record import DevelopmentRecord
 from haylen.development.source_import import SourceImport
+from haylen.development.source_save import SourceSave
 from haylen.development.websocket import WebSocket
 from haylen.model.package_layout import PackageLayout
 from haylen.model.selected_sdk import SelectedSdk
@@ -35,7 +36,7 @@ from haylen.shaders.app_shaders import AppShaders
 
 
 class DevelopmentServer:
-    """Watches the package of an app in development and pushes every file the developer saves, in the app folder and in the folders of its plugins, to every connected app, as a JSON message of the batch followed by the bytes of each file. A connection needs the token of the run, the shaders compile again as their sources change, and an app that connects late catches up: a fresh app gets the files that changed since the package it loaded was made, an app of an earlier run of the server gets every file, and an app that only lost its connection gets what changed since the package was made again. The server carries the developer console, the GPU captures and the debugger between the terminal, the editor and the apps."""
+    """Watches the package of an app in development and pushes every file the developer saves, in the app folder and in the folders of its plugins, to every connected app, as a JSON message of the batch followed by the bytes of each file. A connection needs the token of the run, the shaders compile again as their sources change, and an app that connects late catches up: a fresh app gets the files that changed since the package it loaded was made, an app of an earlier run of the server gets every file, and an app that only lost its connection gets what changed since the package was made again. The server writes the material graphs that an app saves into the folder of the app, and carries the developer console, the GPU captures and the debugger between the terminal, the editor and the apps."""
 
     PATH = "/haylen/development"
     # The path that asks the connected apps for a GPU capture, which `haylen app capture` reaches from another terminal through the record of the run.
@@ -83,6 +84,11 @@ class DevelopmentServer:
         self.revision = 0
         # Whether the last compilation of the shaders failed, so the next one that passes tells the apps to resume.
         self.shaders_failed = False
+        # The first failure of the last compilation of the shaders, as the path, the line and the message that the apps receive, or none when every shader compiled.
+        self.shader_failure: dict | None = None
+        # The sources that the apps asked to save and the watcher has not written yet, and the written ones whose apps wait for the compilation that takes them.
+        self.saves: list[SourceSave] = []
+        self.written: list[SourceSave] = []
         self.clients: list[DevelopmentClient] = []
         # The revision of the last reload report of each app, so a report of an earlier revision that arrives late never prints over a newer one.
         self.reported: dict[DevelopmentClient, int] = {}
@@ -328,6 +334,7 @@ class DevelopmentServer:
         """Runs one pass of the watcher. It runs the tool extensions of the plugins on the files that they take, compiles the shaders, converts the models of other formats, prepares the assets of the profiles of `haylen.json` and joins the ids of the assets, each step only once its files changed, and pushes what the developer saved with what the steps wrote, the compiled packages, the converted models, the prepared assets, the index of the ids and the files of the extensions."""
         if self.assets is not None:
             self.extension_import.update(self.layout)
+        self.write_saves()
         recovered = self.shader_import.update(self.layout)
         self.model_import.update(self.layout)
         self.asset_import.update(self.layout)
@@ -337,27 +344,59 @@ class DevelopmentServer:
             if changed or removed:
                 self.broadcast(changed, removed)
 
+        self.answer_saves()
+
         # The apps resume once they hold the packages that compiled again.
         if recovered:
             self.send_all(json.dumps({"type": "shadersCompiled"}).encode())
 
     def compile_shaders(self) -> bool:
-        """Compiles the shaders whose sources changed, shows the apps the file and line of a shader that does not compile, and returns whether every shader compiled after a compilation that failed."""
+        """Compiles the shaders and material graphs whose sources changed, shows the apps the file and line of one that does not compile, and returns whether every shader compiled after a compilation that failed."""
         try:
             AppShaders(self.context, self.content_tool.shader_features(self.folder), self.sdk).update(self.layout)
         except ShaderError as error:
-            self.terminal.error(error.message, error.details)
-            self.shaders_failed = True
-            self.send_all(json.dumps({"type": "shaderError", "path": error.path, "line": error.line, "message": error.problem}).encode())
+            self.fail_shaders(error, {"path": error.path, "line": error.line, "message": error.problem})
             return False
         except HaylenError as error:
-            self.terminal.error(error.message, error.details)
-            self.shaders_failed = True
-            self.send_all(json.dumps({"type": "shaderError", "path": "content/shaders", "line": 0, "message": error.message}).encode())
+            self.fail_shaders(error, {"path": "content/shaders", "line": 0, "message": error.message})
             return False
         recovered = self.shaders_failed
         self.shaders_failed = False
+        self.shader_failure = None
         return recovered
+
+    def fail_shaders(self, error: HaylenError, failure: dict) -> None:
+        """Shows a compilation that failed in the terminal and in the apps, besides the app that saved the source itself, whose save answers with the failure."""
+        self.terminal.error(error.message, error.details)
+        self.shaders_failed = True
+        self.shader_failure = failure
+        savers = [save.client for save in self.written if save.path == failure["path"]]
+        self.send_all(json.dumps({"type": "shaderError", **failure}).encode(), savers)
+
+    def write_saves(self) -> None:
+        """Writes the sources that the apps asked to save into the folder of the app, and answers at once the ones that it refuses or cannot write."""
+        with self.lock:
+            saves, self.saves = self.saves, []
+        for save in saves:
+            try:
+                save.write(self.folder)
+            except HaylenError as error:
+                self.answer(save, {"refused": error.message})
+                continue
+            self.written.append(save)
+            self.terminal.info(f"An app saved `{Repository.shown(self.folder / save.path)}`.")
+
+    def answer_saves(self) -> None:
+        """Answers the saves whose sources the last compilation took, once the apps hold what it wrote."""
+        if not self.written or self.shader_import.imported != AppShaders.source_stamp(self.layout):
+            return
+        answered, self.written = self.written, []
+        for save in answered:
+            self.answer(save, {} if self.shader_failure is None else {"failure": self.shader_failure})
+
+    def answer(self, save: SourceSave, result: Mapping[str, object]) -> None:
+        if not save.client.send(WebSocket.TEXT, json.dumps({"type": "sourceSaved", "id": save.number, **result}).encode()):
+            self.drop(save.client)
 
     def extension_stamp(self, layout: PackageLayout) -> str:
         return self.assets.source_stamp(layout) if self.assets is not None else ""
@@ -514,10 +553,10 @@ class DevelopmentServer:
                 continue
             self.receive(client, received)
 
-    def send_all(self, message: bytes) -> int:
-        """Sends a text message to every connected app and returns how many it reached, dropping the apps whose connection ended."""
+    def send_all(self, message: bytes, besides: Collection[DevelopmentClient] = ()) -> int:
+        """Sends a text message to every connected app besides the ones given and returns how many it reached, dropping the apps whose connection ended."""
         with self.lock:
-            clients = list(self.clients)
+            clients = [client for client in self.clients if client not in besides]
         reached = 0
         for client in clients:
             if client.send(WebSocket.TEXT, message):
@@ -621,6 +660,10 @@ class DevelopmentServer:
             return
         if kind == "reloadRules":
             self.take_rules(message)
+            return
+        if kind == "saveSource":
+            with self.lock:
+                self.saves.append(SourceSave(client, message.get("id"), message.get("path"), message.get("text")))
             return
         if kind == "hello":
             self.welcome(client, message)

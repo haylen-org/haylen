@@ -1,0 +1,109 @@
+# 🕸️ Material graphs
+
+This guide explains material graphs: materials of 3D made of nodes and links in place of code. It covers the file of a graph, its nodes, parameters and outputs, how a graph becomes a shader, and how a tool or an editor inside an app builds a graph and saves it while the app runs. The [materials guide](materials.md) covers the options that every material has, and the [surface shaders guide](surfaces.md) the shaders that a person writes by hand.
+
+A graph is a `.materialgraph` file under `content/shaders/`. Each node does one small step, such as reading a texture or multiplying two values, and the links carry the value of a node into the inputs of others. The last node is the output, such as a surface. The shader compiler turns the file into a `.shader` package, just as it does with a `.glsl` source, so a graph costs what the same shader written by hand costs and the app never compiles anything on the device of the person.
+
+## A first graph
+
+The file is one JSON object. Its `parameters` are the values that the app sets, and its `nodes` hold every node under its id:
+
+```json
+{
+  "parameters": {
+    "tint": {"type": "vec3", "color": true, "group": "Look"},
+    "albedo": {"type": "texture"}
+  },
+  "nodes": {
+    "color": {"type": "texture", "texture": "albedo"},
+    "tinted": {"type": "multiply", "inputs": {"a": {"node": "color", "channels": "rgb"}, "b": {"parameter": "tint"}}},
+    "out": {"type": "surface", "inputs": {"baseColor": {"node": "tinted"}, "roughness": 0.6}}
+  }
+}
+```
+
+Saved as `content/shaders/tinted.materialgraph`, it reaches the app as the shader `shaders/tinted.shader`, and a material sets its parameters by their names:
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local material = graphics3d.newMaterial({shader = assets.shader('shaders/tinted.shader')})
+material:set('tint', {r = 1, g = 0.6, b = 0.3, a = 1})
+material:set('albedo', assets.texture('textures/crate.png'))
+```
+
+An input takes a number, a list of 2 to 4 numbers, the value of a node, `{"node": "color"}`, or the value of a parameter, `{"parameter": "tint"}`. A link picks parts of the value with `channels`, such as `"rgb"` or `"x"`, and names the `output` it reads of a node that gives several values. An input that the graph leaves out takes its default.
+
+## Nodes and outputs
+
+The compiler has nodes for math, textures, patterns and noise, coordinates, the time, the view and the scene behind a surface, and a march of rays through shapes. The page [material graphs of the shader compiler](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/material-graphs.md) lists every kind with its inputs, their defaults and the stages it runs in. A graph also holds two things of its own:
+
+- A function in `functions` is a few lines of the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language) that a node calls by its name, for what no node does.
+- A subgraph in `subgraphs` is a group of nodes that the graph uses as one node, such as a pattern that appears twice.
+
+Every graph has exactly one output, which decides what the graph is:
+
+| Output | What it makes |
+| --- | --- |
+| `surface` | A surface lit like the material of the engine, with its base color, metal, roughness, normal, emission, transmission and vertices that move. |
+| `unlit` | A surface that shows its color as it is. |
+| `toon` | A surface lit in flat steps. |
+| `hair` | Strands with two highlights across them. |
+| `particle` | The look of the particles of 3D. |
+| `sky` | A sky around the camera. |
+| `fog` | A volume of fog inside a box. |
+| `post` | A [post material](post-processing.md#post-materials), which changes the image of a view. |
+
+## Compiling and reloading
+
+The tooling compiles every graph with the shaders of the app, as [compiling](../graphics/shaders.md#compiling) explains, and leaves out the variants of the features that `graphics3d.features` of `haylen.json` leaves out. The package takes the name of the graph, so a graph and a `.glsl` source of one folder never share a name, and the tooling stops with a sentence that names both when they do. A graph compiles alone, so a change to one graph compiles only that graph.
+
+A mistake names the file, the line and the node:
+
+```text
+content/shaders/tinted.materialgraph:9:53: error: The input "emission" of the node "out" takes a vec3, while its value is a vec2.
+```
+
+In development, a saved graph compiles again and its new package reaches the running app, whose materials draw with it from the next frame and keep their values. A graph that does not compile shows its mistake on the error screen and in the terminal of `haylen app run`. The app keeps the last program that worked and resumes once the graph compiles.
+
+## Graphs that an app builds
+
+A tool or an editor that runs as a Haylen app builds graphs with [`graphics3d.newMaterialGraph`](../lua-api/graphics3d.md#materialgraph3d), or with `graphics3d::MaterialGraph3D` in C++. The method `problems` lists the mistakes that need no compiler, each with its node, so an editor marks the node at once:
+
+```lua
+local async = require('async')
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local graph = graphics3d.newMaterialGraph()
+graph:addParameter('tint', {type = 'vec3', color = true})
+graph:addParameter('albedo', {type = 'texture'})
+local color = graph:addNode('texture', {texture = 'albedo'})
+local tinted = graph:addNode('multiply', {inputs = {a = {node = color, channels = 'rgb'}, b = {parameter = 'tint'}}})
+graph:addNode('surface', {id = 'out', inputs = {baseColor = {node = tinted}, roughness = 0.6}})
+
+for _, problem in ipairs(graph:problems()) do
+    print(problem.node, problem.message)
+end
+
+async.spawn(function()
+    local saved, message, failure = graph:saveAsync('shaders/tinted.materialgraph'):await()
+    if saved then
+        material = graphics3d.newMaterial({shader = assets.shader('shaders/tinted.shader')})
+    elseif failure.code == 'shaderFailed' then
+        print('Line ' .. failure.data.line .. ' does not compile. ' .. message)
+    end
+end)
+```
+
+```cpp
+graphics3d::MaterialGraph3D graph;
+graph.addParameter("tint", {.type = graphics3d::MaterialGraph3D::ValueType::Vec3, .color = true});
+graph.addNode("surface", {.id = "out", .inputs = {{"baseColor", graphics3d::MaterialGraph3D::Link{.parameter = "tint"}}, {"roughness", 0.6F}}});
+if (graphics3d::MaterialGraph3D::canSave(engine)) {
+    graph.save(engine, "shaders/tinted.materialgraph", [](const std::optional<core::AppError>& failure) { report(failure); }, owner);
+}
+```
+
+Saving is part of development. The app sends the graph to the development server of `haylen app run`, which writes it into the folder of the app on the machine of the developer, compiles it and pushes the new package. Only then does the save end, so the shader is ready to load. The server writes nothing but `.materialgraph` files under `content/shaders/`. An app that ships has no server and no compiler, so its save fails with the code `unsupported`. The text of a graph, `graph.text`, is always there, for an editor that keeps its files elsewhere.

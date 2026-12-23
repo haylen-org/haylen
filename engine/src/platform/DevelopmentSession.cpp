@@ -62,6 +62,14 @@ bool DevelopmentSession::pumpHaltedEvents() {
     return window.pumpHaltedEvents();
 }
 
+void DevelopmentSession::saveSource(std::string path, std::string text, SaveHandler done, core::Lifetime owner) {
+    if (!connection) {
+        throw std::logic_error(R"(A source of the app saves only through the development server. Run the app with "haylen app run".)");
+    }
+
+    connection->saveSource(std::move(path), std::move(text), owner.guard(std::move(done)));
+}
+
 void DevelopmentSession::pump() {
     if (connection) {
         connection->pump();

@@ -353,6 +353,10 @@ world:add({mesh = box, materials = {crate}})
 crate.roughness = 0.8
 ```
 
+### Material graphs
+
+A `.materialgraph` file builds the look of a material from nodes and links in place of code, and compiles into a surface shader that the option `shader` takes. The [material graphs guide](material-graphs.md) explains the file and how an editor inside an app builds and saves one.
+
 ## Transparency
 
 A surface shows what lies behind it in one of three ways, which its `alphaMode` picks. A masked surface cuts its alpha against `alphaCutoff`, as leaves and fences do. A hashed surface draws each point where its alpha passes a threshold of noise, so the share of its points that draws follows its alpha. A blended surface mixes its color with what lies behind it by its alpha, as glass and smoke do. Masked and hashed surfaces write their depth and draw in any order, so they cost no more than opaque ones, cast shadows and reach the effects of the screen. Blended surfaces sort from back to front, draw after the sky and cast the lighter [shadows of transparent surfaces](lighting.md#shadows-of-transparent-surfaces).

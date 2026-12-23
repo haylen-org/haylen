@@ -44,6 +44,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.primitives`](#primitives) | The generators of meshes on the CPU | [Primitives](#primitives) |
 | [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
+| [`graphics3d.newMaterialGraph(text)`](#graphics3dnewmaterialgraphtext) | A new graph of a material | [MaterialGraph3D](#materialgraph3d) |
 | [`graphics3d.newMapTexture(images)`](#graphics3dnewmaptextureimages) | The texture array of the maps of a material | [Material3D](#material3d) |
 | [`graphics3d.surfaceShader(name)`](#graphics3dsurfaceshadername) | A surface shader of the engine | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setBend(material, box, curve, options)`](#graphics3dsetbendmaterial-box-curve-options) | A `Box3D` | [Surface shaders](#surface-shaders) |
@@ -3212,6 +3213,106 @@ Returns the value of a uniform of the surface shader or the raw shader, zero unt
 local hot = lava:get('lava_hot')
 print(hot.r) -- 4
 ```
+
+## MaterialGraph3D
+
+The graph of a material that a tool builds, whose [guide](../3d/material-graphs.md) explains nodes, links and outputs. The names of its parameters, functions, subgraphs and their values need letters, digits and single underscores, start with a letter and do not start with `haylen_`, `graph_` or `gl_`. The types of values are `'float'`, `'vec2'`, `'vec3'` and `'vec4'`, and a parameter is also `'texture'`.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `text` | string | Read | The text of the `.materialgraph` file, the same for the same graph in whatever order its parts came. |
+
+### graphics3d.newMaterialGraph(text)
+
+Returns a new `MaterialGraph3D`, empty or read from the `text` of a `.materialgraph` file. A text that is no graph raises a sentence that starts with `The material graph "newMaterialGraph"` and says what it needs.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local graph = graphics3d.newMaterialGraph()
+graph:addParameter('glow', {type = 'float', range = {0, 10}})
+local rim = graph:addNode('fresnel', {inputs = {power = 3}})
+local light = graph:addNode('multiply', {inputs = {a = {node = rim}, b = {parameter = 'glow'}}})
+graph:addNode('surface', {id = 'out', inputs = {emission = {node = light, channels = 'xxx'}}})
+print(graph.text)
+```
+
+### graph:addParameter(name, options)
+
+Adds a value that the app sets with [`material:set`](#materialsetname-value), or puts it in the place of the parameter of that name. The options describe it for the editors of materials:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | `'float'` | The type of the value. |
+| `color` | boolean | `false` | Whether a `'vec3'` or a `'vec4'` is a color. |
+| `range` | table | `nil` | The smallest and the largest value that an editor offers, as `{min, max}`. |
+| `unit` | string | `nil` | The unit of the number, such as `'m'`. |
+| `group` | string | `nil` | The group that an editor shows the parameter in. |
+
+### graph:addNode(type, options)
+
+Adds a node and returns its id. The `type` is a kind of node of the compiler, the name of a function or the name of a subgraph:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | string | The type and a number, such as `'multiply2'` | The name of the node in the links. |
+| `inputs` | table | `{}` | The inputs by name, each a value as [`graph:setInput`](#graphsetinputid-input-value-options) takes it. |
+| `texture` | string | `nil` | The parameter that a node of a texture reads. |
+| `steps` | integer | `nil` | The steps of a node that marches. |
+| `name` | string | `nil` | The input of the subgraph that a node of the type `'input'` gives. |
+| `subgraph` | string | `nil` | The subgraph that holds the node, in place of the graph. |
+
+### graph:setInput(id, input, value, options)
+
+Sets an input of the node `id`. The `value` is a number, a `Vec2`, a `Vec3`, a `Vec4`, a list of 2 to 4 numbers or a link, a table with either the `node` or the `parameter` that the value comes from, the `output` it reads of a node of several outputs and the `channels` it picks, such as `'rgb'`. A `nil` gives the input its default again. The options take the `subgraph` that holds the node.
+
+### graph:removeNode(id, options)
+
+Removes the node with every link that reads it. The options take the `subgraph` that holds the node.
+
+### graph:addFunction(name, options)
+
+Adds a function that nodes call by its name, or puts it in the place of the function of that name. The options take the `inputs`, a table of types by name, the type that it `returns`, `'float'` by default, and the `code` of its body in the Haylen shader language.
+
+```lua
+graph:addFunction('stripes', {inputs = {x = 'float'}, returns = 'float', code = 'return step(0.5, fract(x * 8.0));'})
+```
+
+### graph:addSubgraph(name, options)
+
+Adds an empty group of nodes that a node uses as one, whose options take the types of its `inputs` and `outputs` by name. The nodes join it with the option `subgraph` of `graph:addNode`, one of the type `'input'` for each input and one of the type `'return'` with an input for each output.
+
+### graph:removeParameter(name)
+
+Removes the parameter. The links that read it stay, and `graph:problems` names them.
+
+### graph:removeFunction(name)
+
+Removes the function.
+
+### graph:removeSubgraph(name)
+
+Removes the subgraph with its nodes.
+
+### graph:document()
+
+Returns a copy of the graph as the table of its file, with `parameters`, `nodes`, `functions` and `subgraphs`.
+
+### graph:problems()
+
+Returns the list of the mistakes that need no compiler: a link to a node or a parameter that the graph lacks, a texture that no parameter gives, wrong channels, nodes that form a cycle and a graph without exactly one output. Each one is a table with its `message`, the `node` it belongs to and the `subgraph` of that node, without the keys that do not apply. The types of the nodes and the sizes of their values are checked by the compiler.
+
+### graph:saveAsync(path, options)
+
+Saves the graph into the content of the app under the `path`, such as `'shaders/lava.materialgraph'`, through the development server, and returns a promise of `true` once the graph compiled and its package reached the app. The options take an `owner` and a `cancel`. The promise rejects with one of these codes:
+
+| Code | Cause |
+| --- | --- |
+| `unsupported` | The app runs without a development server, as every app that ships does. |
+| `shaderFailed` | The graph is saved and does not compile. The `data` holds the `path` and the `line` of the mistake. |
+| `failed` | The server did not write the file, or the connection to it ended. |
+
+A path outside `shaders/` or without the extension raises `A material graph saves under a path of the content such as "shaders/lava.materialgraph", not "<path>".`, and a graph with problems raises the first one.
 
 ## RenderWorld3D
 

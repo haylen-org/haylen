@@ -63,6 +63,8 @@ void DevelopmentConnection::open() {
         if (DevelopmentSession::Extension* debugger = session.getDebugger()) {
             debugger->disconnect();
         }
+
+        failSaves();
     });
     // clang-format on
 }
@@ -108,6 +110,35 @@ void DevelopmentConnection::sendDebug(const core::Json& value) {
     if (socket && socket->getState() == net::WebSocket::State::Open) {
         socket->send(core::Json{{"type", "debug"}, {"message", value}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
     }
+}
+
+void DevelopmentConnection::saveSource(std::string path, std::string text, DevelopmentSession::SaveHandler done) {
+    saves.emplace(++lastSave, std::move(done));
+    if (!socket || socket->getState() != net::WebSocket::State::Open) {
+        failSaves();
+        return;
+    }
+
+    socket->send(core::Json{{"type", "saveSource"}, {"id", lastSave}, {"path", std::move(path)}, {"text", std::move(text)}}.dump());
+}
+
+// A handler may save again, which starts a save of its own.
+void DevelopmentConnection::failSaves() {
+    for (const auto& [id, done] : std::exchange(saves, {})) {
+        done(core::AppError("The development server is out of reach, so the source was not saved. Check that \"haylen app run\" still runs."));
+    }
+}
+
+// The answer names the save, and holds why the server did not write the source, or the first shader that does not compile once it did.
+DevelopmentConnection::SaveAnswer DevelopmentConnection::readSaveAnswer(const core::JsonReader& reader) {
+    SaveAnswer answer{.id = reader.at("id").readInteger()};
+    if (const std::optional<core::JsonReader> refused = reader.find("refused")) {
+        answer.failure.emplace(refused->readText());
+    } else if (const std::optional<core::JsonReader> broken = reader.find("failure")) {
+        answer.failure = readShaderError(*broken);
+    }
+
+    return answer;
 }
 
 void DevelopmentConnection::receive(std::string_view data, bool binary) {
@@ -164,6 +195,15 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
 
     if (type == "shadersCompiled") {
         session.addBuildResult(std::nullopt);
+        return;
+    }
+
+    if (type == "sourceSaved") {
+        const std::optional<SaveAnswer> answer = readMessage([&] { return readSaveAnswer(reader); });
+        if (auto save = answer ? saves.extract(answer->id) : decltype(saves)::node_type{}) {
+            save.mapped()(answer->failure);
+        }
+
         return;
     }
 

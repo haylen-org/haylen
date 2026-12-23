@@ -447,6 +447,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/LightShafts3DBinding.cpp
   src/3d/graphics/LodGroup3DBinding.cpp
   src/3d/graphics/Material3DBinding.cpp
+  src/3d/graphics/MaterialGraph3DBinding.cpp
   src/3d/graphics/Mesh3DBinding.cpp
   src/3d/graphics/MeshComponent3DBinding.cpp
   src/3d/graphics/MeshData3DBinding.cpp

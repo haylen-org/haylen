@@ -19,7 +19,7 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AppShaders:
-    """Compiles the shaders under `content/shaders` of an app and of every plugin of its package, wherever the plugin comes from, into `.shader` packages in the import cache of the app with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/3d/surface3d.glsl` or a library of particles, skies or fog on it, whose library declares its program, or a raw shader of 3D that includes `haylen/3d/raw3d.glsl` and declares the program `raw3d`, for every shader language of the engine, a surface or raw shader without the variants of the features of 3D that the app leaves out and none at all for an app that draws nothing in 3D, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the features of 3D of the app, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
+    """Compiles the shaders under `content/shaders` of an app and of every plugin of its package, wherever the plugin comes from, into `.shader` packages in the import cache of the app with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/3d/surface3d.glsl` or a library of particles, skies or fog on it, whose library declares its program, or a raw shader of 3D that includes `haylen/3d/raw3d.glsl` and declares the program `raw3d`, or a material graph of 3D, a `.materialgraph` file that the compiler turns into a shader on the library of its output, for every shader language of the engine, a surface, a raw shader or a graph without the variants of the features of 3D that the app leaves out and none at all for an app that draws nothing in 3D, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the features of 3D of the app, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
     # The vertex stages that name the kinds of sources, a material of 2D, a tone mapping of 3D and a post material of 3D, whose libraries declare the variants of the program of a source.
@@ -30,6 +30,8 @@ class AppShaders:
     # The include of the raw shaders of 3D, whose sources declare the program `raw3d`.
     RAW = re.compile(r"^\s*@include\s+haylen/3d/raw3d\.glsl\s*$", re.MULTILINE)
     RAW_PROGRAM = "raw3d"
+    # The suffix of the material graphs, which declare no program, since the compiler writes the shader of their output.
+    GRAPH = ".materialgraph"
     # The name of the shader tool among the host tools of the SDK of a port, whatever the suffix of its file, and the file of the SDK that names the shader languages of the port, the first of which the tool reads.
     PORT_TOOL = "port-shaders"
     PORT_FILE = Path("share") / "haylen" / "haylen-port.json"
@@ -54,19 +56,21 @@ class AppShaders:
 
     @staticmethod
     def sources(package: PackageLayout) -> list[Path]:
-        """Lists the sources that declare a program or include the surface contract of 3D, which compile, while the other sources are files they include."""
+        """Lists the material graphs and the sources that declare a program or include the surface contract of 3D, which compile, while the other sources are files they include."""
         sources = []
         for _, folder in AppShaders.folders(package):
-            for path in sorted(folder.rglob("*.glsl")):
+            for path in AppShaders.files(folder):
                 with contextlib.suppress(FileNotFoundError):
                     text = path.read_text(encoding="utf-8")
-                    if re.search(r"^\s*@program\b", text, re.MULTILINE) or AppShaders.SURFACE.search(text):
+                    if path.suffix == AppShaders.GRAPH or re.search(r"^\s*@program\b", text, re.MULTILINE) or AppShaders.SURFACE.search(text):
                         sources.append(path)
         return sources
 
     @staticmethod
     def is_3d(source: Path) -> bool:
-        """Whether a source is a surface or a raw shader of 3D, whose variants follow the features of 3D of the app."""
+        """Whether a source is a material graph, a surface or a raw shader of 3D, whose variants follow the features of 3D of the app."""
+        if source.suffix == AppShaders.GRAPH:
+            return True
         try:
             text = source.read_text(encoding="utf-8")
         except FileNotFoundError:
@@ -78,7 +82,12 @@ class AppShaders:
         """Every source of the shaders of the app, of its plugins and of the shader library, which any source may include, by a name that tells them apart."""
         folders = [(f"app:{prefix}", folder) for prefix, folder in AppShaders.folders(package)]
         folders.append(("library:", AppShaders.LIBRARY))
-        return {f"{name}{path.relative_to(folder).as_posix()}": path for name, folder in folders for path in sorted(folder.rglob("*.glsl"))}
+        return {f"{name}{path.relative_to(folder).as_posix()}": path for name, folder in folders for path in AppShaders.files(folder)}
+
+    @staticmethod
+    def files(folder: Path) -> list[Path]:
+        """The sources of the shader language and the material graphs of a folder, in the order of their paths."""
+        return sorted([*folder.rglob("*.glsl"), *folder.rglob(f"*{AppShaders.GRAPH}")])
 
     @staticmethod
     def source_stamp(package: PackageLayout) -> str:
@@ -87,18 +96,20 @@ class AppShaders:
 
     @staticmethod
     def source_digest(package: PackageLayout) -> str:
-        """Hashes the name and the content of every source of the shaders, so a digest changes exactly when one of them changes."""
+        """Hashes the name and the content of every source of the shader language, which any source may include, so a digest changes exactly when one of them changes. No source includes a material graph, so a graph that changes compiles alone."""
         hashed = hashlib.sha256()
         for name, path in AppShaders.source_files(package).items():
+            if path.suffix == AppShaders.GRAPH:
+                continue
             with contextlib.suppress(FileNotFoundError):
                 hashed.update(name.encode() + b"\0" + path.read_bytes() + b"\0")
         return hashed.hexdigest()
 
     @staticmethod
-    def package_digest(output: Path) -> str | None:
-        if not output.is_file():
+    def file_digest(path: Path) -> str | None:
+        if not path.is_file():
             return None
-        return hashlib.sha256(output.read_bytes()).hexdigest()
+        return hashlib.sha256(path.read_bytes()).hexdigest()
 
     def port_tool(self) -> Path | None:
         """The shader tool of the SDK of the target for this machine, or nothing when the SDK is no port SDK with one."""
@@ -144,11 +155,12 @@ class AppShaders:
                 continue
             # The package of a shader of 3D also follows the features of 3D that the app leaves out.
             left_out = ",".join(self.features.left_out) if is_3d else ""
-            inputs = hashlib.sha256(f"{shared}:{name}:{left_out}".encode()).hexdigest()
-            entry = {"inputs": inputs, "package": AppShaders.package_digest(output)}
+            graph = AppShaders.file_digest(source) if source.suffix == AppShaders.GRAPH else ""
+            inputs = hashlib.sha256(f"{shared}:{name}:{left_out}:{graph}".encode()).hexdigest()
+            entry = {"inputs": inputs, "package": AppShaders.file_digest(output)}
             if entry["package"] is None or record.get(name) != entry:
                 self.write(package, source, port_tool, prefix)
-                entry["package"] = AppShaders.package_digest(output)
+                entry["package"] = AppShaders.file_digest(output)
                 compiled.append(source)
                 fresh.append(name)
             if entry["package"] is not None:
@@ -217,10 +229,13 @@ class AppShaders:
                 StagedFiles.place(staged, output)
                 self.context.terminal.success(f"Compiled `{Repository.shown(source)}` into `{Repository.shown(output)}`.")
 
-    def compile(self, source: Path, output: Path, port_tool: Path | None, owner: str, path: str) -> None:
-        try:
-            text = source.read_text(encoding="utf-8")
-        except FileNotFoundError:
+    @staticmethod
+    def check_source(source: Path, text: str, owner: str, path: str) -> None:
+        """Refuses a source that declares no program of a kind that the engine draws with, or another program than its library asks for, and a material graph beside a source of the same name, which would write the same package."""
+        if source.suffix == AppShaders.GRAPH:
+            if source.with_suffix(".glsl").is_file():
+                rule = f'writes the same package as "{source.stem}.glsl" beside it. Give one of them another name.'
+                raise ShaderError(f"The material graph `{Repository.shown(source)}`{owner} {rule}", path=path, line=0, problem=f"The material graph {rule}")
             return
         declared = AppShaders.PROGRAM.findall(text)
         if AppShaders.SURFACE.search(text) and declared:
@@ -233,16 +248,24 @@ class AppShaders:
         if not raw and not AppShaders.SURFACE.search(text) and (len(declared) != 1 or declared[0][1] not in AppShaders.KINDS):
             kinds = 'exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/3d/output3d.glsl" or "haylen_post3d_vs" from "haylen/3d/post3d.glsl", include "haylen/3d/surface3d.glsl" for a surface of 3D, or include "haylen/3d/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.'
             raise ShaderError(f"The shader `{Repository.shown(source)}`{owner} must declare {kinds}", path=path, line=0, problem=f"The shader must declare {kinds}")
+
+    def compile(self, source: Path, output: Path, port_tool: Path | None, owner: str, path: str) -> None:
+        try:
+            text = source.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return
+        AppShaders.check_source(source, text, owner, path)
         port = self.port_arguments(port_tool) if port_tool is not None else []
-        # A surface or raw shader leaves out the variants of the features of 3D that the app does not draw with, as the content tool keeps the shaders of 3D of the engine.
-        without = [part for feature in self.features.left_out for part in ("--without", feature)] if raw or AppShaders.SURFACE.search(text) else []
+        # A graph, a surface or a raw shader leaves out the variants of the features of 3D that the app does not draw with, as the content tool keeps the shaders of 3D of the engine.
+        without = [part for feature in self.features.left_out for part in ("--without", feature)] if AppShaders.is_3d(source) else []
         stages = ["--cache", str(ShaderCompiler.stages(self.context))]
         command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *stages, *port, *without]
         compiled = self.context.process.attempt(command, seconds=AppShaders.COMPILE_SECONDS)
         if compiled.code != 0:
             output_text = f"{compiled.text}{compiled.error_text}".strip()
             line, problem = AppShaders.problem(source, path, output_text)
-            message = f"The shader `{Repository.shown(source)}`{owner} does not compile, and the Haylen shader compiler names the lines below."
+            kind = "material graph" if source.suffix == AppShaders.GRAPH else "shader"
+            message = f"The {kind} `{Repository.shown(source)}`{owner} does not compile, and the Haylen shader compiler names the lines below."
             raise ShaderError(message, path=path, line=line, problem=problem, details=output_text)
 
     def port_arguments(self, tool: Path) -> list[str]:

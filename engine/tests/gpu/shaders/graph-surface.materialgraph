@@ -1,0 +1,11 @@
+{
+  "parameters": {
+    "tint": {"type": "vec3", "color": true},
+    "polish": {"type": "float", "range": [0, 1]}
+  },
+  "nodes": {
+    "half": {"type": "multiply", "inputs": {"a": {"parameter": "polish"}, "b": 0.5}},
+    "whole": {"type": "add", "inputs": {"a": {"node": "half"}, "b": {"node": "half"}}},
+    "out": {"type": "surface", "inputs": {"baseColor": {"parameter": "tint"}, "metallic": 0.25, "roughness": {"node": "whole"}}}
+  }
+}

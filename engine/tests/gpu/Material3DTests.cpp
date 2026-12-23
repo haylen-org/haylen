@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
@@ -949,6 +951,31 @@ TEST_P(GpuMaterial3DTest, ShowsTheSilhouetteOfASurfaceThroughAWall) {
     expectLight(getLight(light, 42, 32), {1.0F, 0.0F, 0.0F}, 0.01F, 42, 32, "The surface beside the wall");
     expectLight(getLight(light, 22, 32), {0.0F, 1.0F, 0.0F}, 0.01F, 22, 32, "The silhouette through the wall");
     expectLight(getLight(light, 2, 32), {0.0F, 0.0F, 1.0F}, 0.01F, 2, 32, "The wall past the surface");
+}
+
+// The surface that a material graph gives, whose roughness its nodes compute from a parameter, takes the light of a sun and of the sky as the material of the engine with the same values does.
+TEST_P(GpuMaterial3DTest, LightsTheSurfaceOfAMaterialGraphAsTheMaterialOfTheEngine) {
+    constexpr math::Color kTint{0.9F, 0.5F, 0.2F, 1.0F};
+    constexpr float kRoughness = 0.4F;
+    const math::Vec3 toward{0.3F, 0.4F, 1.0F};
+    coverView({.baseColor = kTint, .metallic = 0.25F, .roughness = kRoughness});
+    addSun(toward);
+    addSky();
+    const graphics::Device::TargetLight expected = readLight(3);
+
+    graphics3d::Material3D::Options options;
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getGraphSurfaceShader());
+    graphics3d::Material3D material = graphics3d::Material3D::create(options);
+    material.set("tint", getLinear(kTint));
+    material.set("polish", kRoughness);
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = makeQuad(20.0F), .materials = {material}, .transform = placedAt({})}));
+    addSun(toward);
+    addSky();
+    const graphics::Device::TargetLight drawn = readLight(3);
+    for (const std::array<int, 2>& pixel : kPixels) {
+        expectLight(getLight(drawn, pixel[0], pixel[1]), getLight(expected, pixel[0], pixel[1]), 0.002F, pixel[0], pixel[1], "The surface of the graph");
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuMaterial3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

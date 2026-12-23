@@ -294,6 +294,27 @@ class AppShadersTest:
         )
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    def test_a_material_graph_compiles_alone_into_the_package_of_its_name_and_shares_it_with_no_shader(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = AppShadersTest.app(fixture, monkeypatch)
+        graph = app / "content" / "shaders" / "lava.materialgraph"
+        graph.write_text("{}", encoding="utf-8")
+        package = PackageLayout.of(app, {}, True)
+        shaders = AppShaders(fixture.context, ShaderFeatures(draws3d=True, left_out=("skin",)))
+
+        assert shaders.update(package) == [graph.with_name("glow.glsl"), graph]
+        arguments = json.loads(AppShadersTest.compiled(app, "lava").read_text(encoding="utf-8"))
+        assert arguments[0] == str(graph.resolve())
+        assert arguments[arguments.index("--without") + 1] == "skin"
+
+        graph.write_text('{"nodes": {}}', encoding="utf-8")
+        assert shaders.update(package) == [graph], "No other source includes a graph, so a saved graph compiles alone."
+
+        graph.with_name("lava.glsl").write_text("@program lava haylen_vs lava_fs\n", encoding="utf-8")
+        with pytest.raises(ShaderError, match=re.escape('writes the same package as "lava.glsl" beside it.')):
+            shaders.update(package)
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
     def test_an_app_that_draws_nothing_in_3d_compiles_and_carries_none_of_its_shaders_of_3d(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)

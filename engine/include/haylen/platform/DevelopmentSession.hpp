@@ -15,6 +15,7 @@
 
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/platform/WindowClient.hpp"
 
@@ -36,6 +37,9 @@ class DevelopmentSession final {
   public:
     // Hears the report of every batch of changes, such as the page or the development server.
     using Reporter = std::function<void(const core::Json& report)>;
+
+    // Hears on the frame thread how the save of a source ended: without a failure once the app holds what the development server built from it, with a syntax error of the source or of another one for a source that was written and does not compile, and with a runtime error for one that was not written.
+    using SaveHandler = std::function<void(const std::optional<core::AppError>& failure)>;
 
     // The part of development that the runtime of the scripts of the app brings, such as the debugger of Lua with the execution budget of its code, which the session keeps for every app that restarts under it. The first app that runs scripts in the session gives it the extension.
     class Extension {
@@ -136,6 +140,9 @@ class DevelopmentSession final {
 
     // Hands a message of the debugger to its client through the development server, while one is connected.
     void sendDebug(const core::Json& message) const;
+
+    // Saves the text of a source of the app, such as a material graph that an editor inside the app made, into the folder of the app on the machine of the developer through the development server, which builds it like a source that the developer saves. The path is a package path, and the server writes only the kinds of sources that it knows. The handler hears nothing once its owner ended, and a session without a connection throws `std::logic_error`.
+    void saveSource(std::string path, std::string text, SaveHandler done, core::Lifetime owner = {});
 
     // Watches the files that the rules name besides those of the package, in the scans of the package folder and on the development server, such as the folders and extensions of the reload handlers of plugins.
     void setReloadRules(const std::vector<io::PackageWatcher::Rule>& rules);
