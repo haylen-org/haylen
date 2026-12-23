@@ -3653,7 +3653,7 @@ print(batch:bake():size())
 
 ### staticBatch:bounds()
 
-Returns a `Rect2D` that covers every sprite before rotation.
+Returns a `Rect2D` that covers every sprite with its rotation and its tilt.
 
 ```lua
 local graphics = require('haylen.graphics')

@@ -45,6 +45,8 @@
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Spline2D.hpp"
 #include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Font.hpp"
@@ -291,6 +293,20 @@ TEST(Renderer2DTest, RendersLitWorldsTargetsAndStaticBatches) {
     EXPECT_EQ(StaticSpriteBatch{}.size(), 0U);
     EXPECT_EQ(StaticSpriteBatch{}.getBounds(), math::Rect2D{});
     EXPECT_FALSE(StaticSpriteBatch{}.getTexture().isValid());
+}
+
+// Glass and the blurs of groups read the pixels that the bounds of a baked batch name, so the bounds hold what a turned sprite covers.
+TEST(Renderer2DTest, CoversTurnedSpritesWithTheBoundsOfABakedBatch) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(8, 8, math::Color::white()));
+    const std::array<SpriteInstance, 1> beam{{{.position = {10.0F, 20.0F}, .size = {100.0F, 4.0F}, .rotation = math::Math::kPi * 0.5F}}};
+
+    const math::Rect2D bounds = engine.getService<Renderer2D>().createStaticBatch(texture, beam).getBounds();
+    EXPECT_NEAR(bounds.x, 8.0F, 1.0e-3F);
+    EXPECT_NEAR(bounds.y, -30.0F, 1.0e-3F);
+    EXPECT_NEAR(bounds.width, 4.0F, 1.0e-3F);
+    EXPECT_NEAR(bounds.height, 100.0F, 1.0e-3F);
 }
 
 TEST(Renderer2DTest, RejectsInvalidUse) {

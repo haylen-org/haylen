@@ -1787,10 +1787,8 @@ StaticSpriteBatch Renderer2D::createStaticBatch(const graphics::Texture& texture
     std::vector<GpuInstance> packed(sprites.size());
     math::Rect2D bounds = math::Rect2D::fromCenter(sprites.front().position, math::Vec2{});
     for (std::size_t index = 0; index < sprites.size(); ++index) {
-        const SpriteInstance& sprite = sprites[index];
-        packed[index] = GpuInstance::make(*texture.getResource(), sprite);
-        const math::Vec2 topLeft = sprite.position - sprite.size * sprite.pivot;
-        bounds = bounds.merged(math::Rect2D{topLeft.x, topLeft.y, sprite.size.x, sprite.size.y});
+        packed[index] = GpuInstance::make(*texture.getResource(), sprites[index]);
+        bounds = bounds.merged(packed[index].getBounds());
     }
 
     auto resource = std::make_shared<StaticBatchResource>();
