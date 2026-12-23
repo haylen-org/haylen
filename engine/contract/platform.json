@@ -592,7 +592,7 @@
     },
     {
       "name": "VideoReader",
-      "documentation": "A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that.",
+      "documentation": "A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. A file may store its pictures turned, as phones record them. A reader hands them over as the file stores them, with their stored size, and tells in `turn` and `mirrored` how they show upright, and the engine turns them, so the size of the video and its texture are always upright. A reader whose platform turns the pictures itself, such as the video element of a browser, hands them over upright and leaves both fields as they start, so no picture turns twice. The one who receives a reader lets it go once with `release`, and no call reaches it after that.",
       "lua": {"module": "haylen.video"},
       "enums": [
         {
@@ -603,6 +603,16 @@
             {"name": "waiting", "documentation": "No frame yet, as a reader with a clock of its own answers until it shows another frame."},
             {"name": "end", "documentation": "The end of the video."}
           ]
+        },
+        {
+          "name": "Turn",
+          "documentation": "How far a stored picture turns clockwise until it shows upright.",
+          "values": [
+            {"name": "none", "documentation": "The picture is upright as it is."},
+            {"name": "quarter", "documentation": "A quarter turn clockwise."},
+            {"name": "half", "documentation": "A half turn."},
+            {"name": "threeQuarters", "documentation": "Three quarter turns clockwise, which are one counterclockwise."}
+          ]
         }
       ],
       "structs": [
@@ -611,11 +621,13 @@
           "documentation": "What the reader knows of its video.",
           "fields": [
             {"name": "duration", "type": "f64", "documentation": "The length of the video in seconds."},
-            {"name": "width", "type": "i32", "documentation": "The width of the frames in pixels, or 0 while a reader with a clock of its own does not know it yet."},
-            {"name": "height", "type": "i32", "documentation": "The height of the frames in pixels."},
+            {"name": "width", "type": "i32", "documentation": "The width of the frames that `readFrame` hands over in pixels, or 0 while a reader with a clock of its own does not know it yet."},
+            {"name": "height", "type": "i32", "documentation": "The height of the frames that `readFrame` hands over in pixels."},
             {"name": "sampleRate", "type": "u32", "documentation": "The samples per second of the audio of the video."},
             {"name": "channels", "type": "u32", "documentation": "The channels of the audio, or 0 for a video without sound."},
-            {"name": "clocked", "type": "bool", "documentation": "Whether the reader plays by itself on a clock of its own."}
+            {"name": "clocked", "type": "bool", "documentation": "Whether the reader plays by itself on a clock of its own."},
+            {"name": "turn", "type": "enum<Turn>", "documentation": "How far the pictures of `readFrame` turn clockwise until they show upright, after they mirrored."},
+            {"name": "mirrored", "type": "bool", "documentation": "Whether the pictures of `readFrame` mirror left to right before they turn."}
           ]
         },
         {

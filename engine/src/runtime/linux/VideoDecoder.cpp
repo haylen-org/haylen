@@ -1,6 +1,7 @@
 #include "runtime/linux/VideoDecoder.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <exception>
 #include <format>
@@ -128,6 +129,7 @@ void VideoDecoder::readFormats() {
         throw std::runtime_error(std::format("The video \"{}\" could not be played, since its picture has no size.", path));
     }
 
+    readTurn();
     void* sound = soundSink != nullptr ? gst.pullPreroll(soundSink, 0) : nullptr;
     if (sound == nullptr) {
         return;
@@ -143,6 +145,28 @@ void VideoDecoder::readFormats() {
     info.channels = static_cast<std::uint32_t>(std::clamp(channels, 0, 2));
     hasSound = info.sampleRate != 0 && info.channels != 0;
     soundEnded = !hasSound;
+}
+
+// The tag reads as `rotate-90` or `flip-rotate-90`, a mirroring left to right before a clockwise turn in degrees. A pad keeps a tag event for the stream and one for the file, and the one of the stream names the turn.
+void VideoDecoder::readTurn() {
+    void* pad = gst.getStaticPad(pictureSink, "sink");
+    for (unsigned int index = 0; void* event = gst.getStickyEvent(pad, Gstreamer::kEventTag, index); ++index) {
+        void* tags = nullptr;
+        gst.parseTags(event, &tags);
+        const char* orientation = nullptr;
+        if (tags != nullptr && gst.peekTag(tags, Gstreamer::kOrientationTag, 0, &orientation) != 0 && orientation != nullptr) {
+            const std::string_view name = orientation;
+            const std::string_view angle = name.substr(name.rfind('-') + 1);
+            int degrees = 0;
+            std::from_chars(angle.data(), angle.data() + angle.size(), degrees);
+            info.mirrored = name.starts_with("flip");
+            info.turn = toTurn(degrees);
+        }
+
+        gst.unrefMiniObject(event);
+    }
+
+    gst.unrefObject(pad);
 }
 
 void VideoDecoder::needData(void*, unsigned int length, void* data) {

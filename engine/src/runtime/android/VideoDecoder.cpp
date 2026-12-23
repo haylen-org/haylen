@@ -52,6 +52,9 @@ void VideoDecoder::open() {
     AMediaFormat_getInt32(pictureFormat, AMEDIAFORMAT_KEY_WIDTH, &info.width);
     AMediaFormat_getInt32(pictureFormat, AMEDIAFORMAT_KEY_HEIGHT, &info.height);
     info.duration = static_cast<double>(duration) / 1000000.0;
+    std::int32_t rotation = 0;
+    AMediaFormat_getInt32(pictureFormat, kRotation, &rotation);
+    info.turn = toTurn(rotation);
     if (AImageReader_new(info.width, info.height, AIMAGE_FORMAT_YUV_420_888, 2, &images) != AMEDIA_OK) {
         AMediaFormat_delete(pictureFormat);
         throw std::runtime_error("The video \"" + path + "\" needs an image reader that this device could not make.");

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bda885b07188caebae4de98223d344237643cfa1b48c689c362c7e123b2cd50d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e47f458dba8367237979bb5583526c1ff09547f8da029ca0dca5f35cbd8a3fa8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -179,6 +179,9 @@ static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_MAKER_REQUEST_TYPE = 0x1E3EDE1
 // What a read of a frame found.
 enum HaylenPlatformVideoReaderRead { HAYLEN_PLATFORM_VIDEO_READER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_READER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_READER_READ_END = 2 };
 
+// How far a stored picture turns clockwise until it shows upright.
+enum HaylenPlatformVideoReaderTurn { HAYLEN_PLATFORM_VIDEO_READER_TURN_NONE = 0, HAYLEN_PLATFORM_VIDEO_READER_TURN_QUARTER = 1, HAYLEN_PLATFORM_VIDEO_READER_TURN_HALF = 2, HAYLEN_PLATFORM_VIDEO_READER_TURN_THREE_QUARTERS = 3 };
+
 // What the reader knows of its video.
 typedef struct HaylenPlatformVideoReaderInfo {
     HaylenStruct header;
@@ -188,6 +191,8 @@ typedef struct HaylenPlatformVideoReaderInfo {
     uint32_t sampleRate;
     uint32_t channels;
     bool clocked;
+    uint32_t turn;
+    bool mirrored;
 } HaylenPlatformVideoReaderInfo;
 
 // The id of the type of `HaylenPlatformVideoReaderInfo`, the hash of `haylen.platform.VideoReader.Info`.
@@ -1402,7 +1407,7 @@ typedef struct HaylenPlatformNativeViewContentTable {
     void (*release)(void* self);
 } HaylenPlatformNativeViewContentTable;
 
-// A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that.
+// A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. A file may store its pictures turned, as phones record them. A reader hands them over as the file stores them, with their stored size, and tells in `turn` and `mirrored` how they show upright, and the engine turns them, so the size of the video and its texture are always upright. A reader whose platform turns the pictures itself, such as the video element of a browser, hands them over upright and leaves both fields as they start, so no picture turns twice. The one who receives a reader lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoReaderTable {
     // Answers what the reader knows of its video.
     void (*getInfo)(void* self, HaylenPlatformVideoReaderInfo* result);

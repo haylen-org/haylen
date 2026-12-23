@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3180fc423e58a50e937dcad3f345221e1954a734e0822b8a9016a6ff0638fa9c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a9618bdf474727977f2b10e2697a3d0dd3ed6270ff3aa25d153e95eaf6b21582`.
 #pragma once
 
 #include <array>
@@ -13,7 +13,7 @@
 
 namespace haylen::lua::platform {
 
-// The client of the interface `haylen.platform.VideoReader` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that.
+// The client of the interface `haylen.platform.VideoReader` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. A file may store its pictures turned, as phones record them. A reader hands them over as the file stores them, with their stored size, and tells in `turn` and `mirrored` how they show upright, and the engine turns them, so the size of the video and its texture are always upright. A reader whose platform turns the pictures itself, such as the video element of a browser, hands them over upright and leaves both fields as they start, so no picture turns twice. The one who receives a reader lets it go once with `release`, and no call reaches it after that.
 class VideoReaderClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.platform.VideoReader";
@@ -153,7 +153,7 @@ class VideoReaderClientBinding final {
     }
 
     static void pushPlatformVideoReaderInfo(lua_State* L, const haylen::platform::VideoReaderClient::Info& value) {
-        lua_createtable(L, 0, 6);
+        lua_createtable(L, 0, 8);
         haylen::lua::Stack::push(L, value.duration);
         lua_setfield(L, -2, "duration");
         haylen::lua::Stack::push(L, value.width);
@@ -166,6 +166,10 @@ class VideoReaderClientBinding final {
         lua_setfield(L, -2, "channels");
         haylen::lua::Stack::push(L, value.clocked);
         lua_setfield(L, -2, "clocked");
+        haylen::lua::Stack::push(L, value.turn);
+        lua_setfield(L, -2, "turn");
+        haylen::lua::Stack::push(L, value.mirrored);
+        lua_setfield(L, -2, "mirrored");
     }
 };
 

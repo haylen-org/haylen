@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <exception>
 #include <format>
 #include <mutex>
@@ -12,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "graphics/PictureTurn.hpp"
 #include "haylen/audio/LiveStream.hpp"
 #include "haylen/audio/MixerValues.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -155,7 +155,7 @@ void Video::open(Opener opener) {
 
         const std::scoped_lock lock(alive->mutex);
         if (decoder.isPresent()) {
-            alive->info = decoder.getInfo();
+            alive->info = PictureTurn::makeUpright(decoder.getInfo());
         }
 
         alive->decoder = decoder;
@@ -364,11 +364,11 @@ void Video::update(double seconds, bool running) {
             try {
                 if (shared->decoder.getInfo().width == 0) {
                     ExternalTexture::Frame& probe = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
-                    static_cast<void>(readFrame(shared->decoder, probe));
+                    static_cast<void>(readFrame(*shared, probe));
                     return;
                 }
 
-                shared->info = shared->decoder.getInfo();
+                shared->info = PictureTurn::makeUpright(shared->decoder.getInfo());
             } catch (const std::exception& exception) {
                 failure = exception.what();
             }
@@ -552,7 +552,7 @@ void Video::updateClocked() {
 
     time = decoder.getTime();
     ExternalTexture::Frame& frame = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
-    const Read read = readFrame(decoder, frame);
+    const Read read = readFrame(*shared, frame);
     if (read == Read::Frame) {
         shownTime = frame.timestamp;
         present(frame);
@@ -663,7 +663,7 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
                     state.spare.pop_back();
                 }
             }
-            const Read read = readFrame(state.decoder, frame);
+            const Read read = readFrame(state, frame);
             const bool last = read != Read::Frame;
             if (sounded && !soundEnded) {
                 soundEnded = !readAudio(state.decoder, state.samples, last ? state.info.duration : frame.timestamp + kSoundAhead);
@@ -695,16 +695,13 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
     state.busy = false;
 }
 
-Read Video::readFrame(const platform::VideoReaderClient& decoder, ExternalTexture::Frame& frame) {
-    const platform::VideoReaderClient::Frame read = decoder.readFrame();
+Read Video::readFrame(const Shared& shared, ExternalTexture::Frame& frame) {
+    const platform::VideoReaderClient::Frame read = shared.decoder.readFrame();
     if (read.read != Read::Frame) {
         return read.read;
     }
 
-    frame.pixels.resize(read.pixels.size());
-    std::memcpy(frame.pixels.data(), read.pixels.data(), read.pixels.size());
-    frame.width = read.width;
-    frame.height = read.height;
+    PictureTurn::write(shared.info, read, frame);
     frame.timestamp = read.time;
     return read.read;
 }

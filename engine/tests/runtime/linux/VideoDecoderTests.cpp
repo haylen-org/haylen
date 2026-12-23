@@ -5,6 +5,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
@@ -12,6 +13,7 @@
 #include "runtime/linux/Gstreamer.hpp"
 #include "runtime/linux/VideoDecoder.hpp"
 #include "support/TestPaths.hpp"
+#include "support/TurnedVideo.hpp"
 
 namespace haylen::platform::linux {
 
@@ -81,6 +83,16 @@ TEST_F(LinuxVideoDecoderTest, DecodesPicturesAndSoundOfAClip) {
     }
 
     EXPECT_EQ(decoder->readFrame(frame), NativeVideoDecoder::Read::End);
+}
+
+TEST_F(LinuxVideoDecoderTest, ShowsAVideoThatAPhoneRecordedTurnedUpright) {
+    if (const std::optional<std::string> missing = openDecoder(test::TurnedVideo::kFile)) {
+        GTEST_SKIP() << *missing;
+    }
+
+    std::shared_ptr<io::PackageReader> file = test::TurnedVideo::open();
+    auto turned = std::make_unique<VideoDecoder>(gstreamer, file, "turned.mp4");
+    test::TurnedVideo::expectUpright(std::move(turned), std::move(file));
 }
 
 // A file of sound alone opens through GStreamer and fails, since a video needs a picture.

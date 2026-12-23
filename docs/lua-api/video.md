@@ -99,7 +99,7 @@ A `Video` is a video file that plays into a texture. The functions `video.load` 
 | --- | --- | --- | --- |
 | `texture` | Texture | read | The picture, transparent until the first frame shows, or the `target` of the options. It keeps its handle when the video loops or seeks. |
 | `file` | [`VideoFile`](#videofile) or `nil` | read | The file the video plays, or `nil` while the asset of its path still loads in the background. |
-| `width`, `height` | integer | read | The size of the picture in pixels, 0 until the video is ready. |
+| `width`, `height` | integer | read | The size of the upright picture in pixels, whichever way the file stores it, 0 until the video is ready. |
 | `duration` | number | read | The length in seconds, 0 until the video is ready. |
 | `time` | number | read and write | The time the playback is at, in seconds. It stops at the duration, where the video waits for its last frame before it ends, so it never depends on how fast the decoder runs. Setting it seeks. |
 | `playing` | boolean | read | Whether the video plays. |

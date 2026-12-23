@@ -3,11 +3,13 @@
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "io/FileReader.hpp"
 #include "runtime/windows/VideoDecoder.hpp"
 #include "support/TestPaths.hpp"
+#include "support/TurnedVideo.hpp"
 
 namespace haylen::platform::windows {
 
@@ -55,6 +57,12 @@ TEST_F(WindowsVideoDecoderTest, DecodesPicturesAndSoundOfAClip) {
     }
 
     EXPECT_EQ(decoder.readFrame(frame), NativeVideoDecoder::Read::End);
+}
+
+TEST_F(WindowsVideoDecoderTest, ShowsAVideoThatAPhoneRecordedTurnedUpright) {
+    std::shared_ptr<io::PackageReader> file = test::TurnedVideo::open();
+    auto turned = std::make_unique<VideoDecoder>(file, "turned.mp4");
+    test::TurnedVideo::expectUpright(std::move(turned), std::move(file));
 }
 
 TEST_F(WindowsVideoDecoderTest, RefusesFilesThatAreNoVideo) {

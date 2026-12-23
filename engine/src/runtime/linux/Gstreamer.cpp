@@ -67,6 +67,9 @@ bool Gstreamer::findCore(void* core, Library& loading) {
     complete = Glib::find(core, loading.linkPads, "gst_pad_link") && complete;
     complete = Glib::find(core, loading.isPadLinked, "gst_pad_is_linked") && complete;
     complete = Glib::find(core, loading.getCurrentCaps, "gst_pad_get_current_caps") && complete;
+    complete = Glib::find(core, loading.getStickyEvent, "gst_pad_get_sticky_event") && complete;
+    complete = Glib::find(core, loading.parseTags, "gst_event_parse_tag") && complete;
+    complete = Glib::find(core, loading.peekTag, "gst_tag_list_peek_string_index") && complete;
     complete = Glib::find(core, loading.capsFromString, "gst_caps_from_string") && complete;
     complete = Glib::find(core, loading.getStructure, "gst_caps_get_structure") && complete;
     complete = Glib::find(core, loading.getStructureName, "gst_structure_get_name") && complete;

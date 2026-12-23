@@ -55,6 +55,8 @@ class VideoDecoder final : public NativeVideoDecoder {
     void link(void* pad);
     [[nodiscard]] void* addBranch(const char* convertName, const char* caps, unsigned int samples, void* pad);
     void readFormats();
+    // Reads the way that the pictures show upright from the tags of their stream, which reach the sink before its first picture.
+    void readTurn();
     [[nodiscard]] void* pull(void* sink);
     void checkPipeline(std::uint64_t timeout);
     void checkStreaming();

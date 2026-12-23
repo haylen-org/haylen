@@ -74,7 +74,7 @@ end)
 
 ## Drawing the picture
 
-The [`texture`](../lua-api/video.md#properties) of a video stays the same object for the whole life of the video, through loops and seeks, so the app may keep it in a variable or hand it to the UI once. It is transparent until the first frame shows. The properties `width` and `height` give the size of the picture in pixels once the video is ready, which the app uses to keep the shape of the picture when it fits it into an area.
+The [`texture`](../lua-api/video.md#properties) of a video stays the same object for the whole life of the video, through loops and seeks, so the app may keep it in a variable or hand it to the UI once. It is transparent until the first frame shows. The properties `width` and `height` give the size of the picture in pixels once the video is ready, which the app uses to keep the shape of the picture when it fits it into an area. A phone held upright records its pictures lying on their side and notes in the file how far they turn. Haylen turns them on every platform, so the texture and its size are always those of the upright picture.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

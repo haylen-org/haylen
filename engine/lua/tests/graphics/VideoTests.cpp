@@ -102,6 +102,16 @@ TEST_F(VideoTest, LoadsInTheBackgroundAndShowsTheFirstFrame) {
     EXPECT_LE(log->framesRead, 6);
 }
 
+// A phone stores an upright video of 2 by 4 pixels as turned pictures of 4 by 2.
+TEST_F(VideoTest, ShowsAVideoThatItsFileStoresTurnedInItsUprightSize) {
+    test::FakeVideoDecoder::Settings settings;
+    settings.info.turn = haylen::platform::NativeVideoDecoder::Turn::Quarter;
+    useDecoder(settings);
+    loadIntro();
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return intro.frameCount") == "1"; }));
+    EXPECT_EQ(fixture.lua("return intro.width .. 'x' .. intro.height .. ' ' .. intro.texture.width .. 'x' .. intro.texture.height"), "2x4 2x4");
+}
+
 TEST_F(VideoTest, PlaysToItsEndOnceAndPlaysAgainFromTheStart) {
     loadIntro("{autoplay = true}");
     EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. tostring(intro.playing)"), "ready true");

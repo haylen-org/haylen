@@ -4,8 +4,10 @@
 #import <CoreVideo/CoreVideo.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <numbers>
 #include <stdexcept>
 #include <utility>
 
@@ -51,13 +53,14 @@ VideoDecoder::VideoDecoder(std::shared_ptr<io::PackageReader> file, std::string_
     audioTrack = sounds.firstObject;
     [asset loadValuesAsynchronouslyForKeys:@[ @"duration" ] completionHandler:^{ dispatch_semaphore_signal(loaded); }];
     dispatch_semaphore_wait(loaded, DISPATCH_TIME_FOREVER);
-    [videoTrack loadValuesAsynchronouslyForKeys:@[ @"naturalSize" ] completionHandler:^{ dispatch_semaphore_signal(loaded); }];
+    [videoTrack loadValuesAsynchronouslyForKeys:@[ @"naturalSize", @"preferredTransform" ] completionHandler:^{ dispatch_semaphore_signal(loaded); }];
     dispatch_semaphore_wait(loaded, DISPATCH_TIME_FOREVER);
 
     const CGSize size = videoTrack.naturalSize;
     info.duration = CMTimeGetSeconds(asset.duration);
     info.width = static_cast<int>(size.width);
     info.height = static_cast<int>(size.height);
+    readTurn(videoTrack.preferredTransform);
     if (audioTrack != nil) {
         [audioTrack loadValuesAsynchronouslyForKeys:@[ @"formatDescriptions" ] completionHandler:^{ dispatch_semaphore_signal(loaded); }];
         dispatch_semaphore_wait(loaded, DISPATCH_TIME_FOREVER);
@@ -73,6 +76,14 @@ VideoDecoder::VideoDecoder(std::shared_ptr<io::PackageReader> file, std::string_
 
 VideoDecoder::~VideoDecoder() {
     [reader cancelReading];
+}
+
+// The transform maps the stored picture to the shown one with `y` down, and one that mirrors has a determinant below zero, whose first column holds the turn of the mirrored picture with its sign changed.
+void VideoDecoder::readTurn(const CGAffineTransform& transform) noexcept {
+    info.mirrored = transform.a * transform.d - transform.b * transform.c < 0.0;
+    const double side = info.mirrored ? -1.0 : 1.0;
+    const double angle = std::atan2(transform.b * side, transform.a * side);
+    info.turn = toTurn(static_cast<int>(std::lround(angle * 180.0 / std::numbers::pi)));
 }
 
 // Pictures come as BGRA and sound as interleaved floats at the rate of the track, with at most two channels.

@@ -423,6 +423,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/FrameSourcesTests.cpp
   graphics/ImageComparisonTests.cpp
   graphics/ImageDecodersTests.cpp
+  graphics/PictureTurnTests.cpp
   graphics/VideoDecodersTests.cpp
   graphics/NativeInteropTests.cpp
   graphics/PresenterServiceTests.cpp
@@ -803,6 +804,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/LoopbackWebSocket.cpp
   support/EventLoop.cpp
   support/FakeVideoDecoder.cpp
+  support/TurnedVideo.cpp
   support/FeatureViews3D.cpp
   support/GltfFiles.cpp
   support/HeldAuthenticator.cpp
@@ -904,9 +906,11 @@ if(APPLE)
   set_source_files_properties(runtime/apple/StringsTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Strings.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_sources(haylen-tests PRIVATE runtime/apple/FormatterTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Formatter.mm")
   set_source_files_properties(runtime/apple/FormatterTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Formatter.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(haylen-tests PRIVATE runtime/apple/VideoDecoderTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/VideoDecoder.mm" "${HAYLEN_ENGINE_DIR}/src/runtime/apple/HaylenVideoLoader.mm")
+  set_source_files_properties(runtime/apple/VideoDecoderTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/VideoDecoder.mm" "${HAYLEN_ENGINE_DIR}/src/runtime/apple/HaylenVideoLoader.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_sources(haylen-tests PRIVATE runtime/apple/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/HaylenVideoStream.mm")
   set_source_files_properties(runtime/apple/HaylenVideoStreamTests.mm "${HAYLEN_ENGINE_DIR}/src/runtime/apple/HaylenVideoStream.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-  target_link_libraries(haylen-tests PRIVATE "-framework CoreText" "-framework CoreVideo" "-framework Foundation")
+  target_link_libraries(haylen-tests PRIVATE "-framework AVFoundation" "-framework CoreMedia" "-framework CoreText" "-framework CoreVideo" "-framework Foundation" "-framework UniformTypeIdentifiers")
 endif()
 haylen_enable_warnings(haylen-tests)
 haylen_enable_coverage(haylen-tests)

@@ -64,6 +64,12 @@ void VideoDecoder::chooseFormats() {
     check(reader->SetCurrentMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), nullptr, picture.Get()), "it holds no picture that this platform plays");
     readPictureFormat();
 
+    // The format that the file stores tells how far its pictures were turned counterclockwise, which the source reader leaves as they are.
+    ComPtr<IMFMediaType> stored;
+    if (SUCCEEDED(reader->GetNativeMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), 0, &stored))) {
+        info.turn = toTurn(static_cast<int>(MFGetAttributeUINT32(stored.Get(), MF_MT_VIDEO_ROTATION, MFVideoRotationFormat_0)));
+    }
+
     PROPVARIANT duration;
     PropVariantInit(&duration);
     if (SUCCEEDED(reader->GetPresentationAttribute(static_cast<DWORD>(MF_SOURCE_READER_MEDIASOURCE), MF_PD_DURATION, &duration)) && duration.vt == VT_UI8) {

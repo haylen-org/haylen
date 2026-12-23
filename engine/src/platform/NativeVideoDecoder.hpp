@@ -8,6 +8,14 @@ namespace haylen::platform {
 // Decodes one video file with the decoder of a platform of the engine, which `VideoReaderService` hands the video through `haylen.platform.VideoReader`. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play at a rate, to pause and to seek, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and reports a width of 0 until it knows them, while its reads of frames report its errors.
 class NativeVideoDecoder {
   public:
+    // How far a stored picture turns clockwise until it shows upright.
+    enum class Turn : std::uint8_t {
+        None,
+        Quarter,
+        Half,
+        ThreeQuarters,
+    };
+
     struct Info {
         double duration = 0.0;
         int width = 0;
@@ -17,6 +25,10 @@ class NativeVideoDecoder {
         std::uint32_t sampleRate = 0;
         std::uint32_t channels = 0;
         bool clocked = false;
+
+        // How the pictures that the file stores show upright, which the engine turns them by: they mirror left to right and then turn. A decoder whose platform turns them itself leaves both as they are.
+        Turn turn = Turn::None;
+        bool mirrored = false;
     };
 
     // A picture as RGBA8 rows without padding, with its time from the start of the video in seconds.
@@ -55,6 +67,12 @@ class NativeVideoDecoder {
 
   protected:
     NativeVideoDecoder() = default;
+
+    // The quarter turn next to the clockwise angle that a file names in degrees.
+    [[nodiscard]] static constexpr Turn toTurn(int degrees) noexcept {
+        const int within = (degrees % 360 + 360) % 360;
+        return static_cast<Turn>((within + 45) / 90 % 4);
+    }
 };
 
 } // namespace haylen::platform

@@ -31,6 +31,8 @@ class VideoDecoder final : public NativeVideoDecoder {
     void seek(double seconds) override;
 
   private:
+    // Reads how the pictures show upright from the transform of their track.
+    void readTurn(const CGAffineTransform& transform) noexcept;
     void startReading(double seconds);
     [[noreturn]] void failReading() const;
 

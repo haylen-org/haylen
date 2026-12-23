@@ -65,6 +65,9 @@ class Gstreamer final {
         int (*linkPads)(void* source, void* sink) = nullptr;
         int (*isPadLinked)(void* pad) = nullptr;
         void* (*getCurrentCaps)(void* pad) = nullptr;
+        void* (*getStickyEvent)(void* pad, int type, unsigned int index) = nullptr;
+        void (*parseTags)(void* event, void** tags) = nullptr;
+        int (*peekTag)(const void* tags, const char* name, unsigned int index, const char** value) = nullptr;
         void* (*capsFromString)(const char* text) = nullptr;
         void* (*getStructure)(const void* caps, unsigned int index) = nullptr;
         const char* (*getStructureName)(const void* structure) = nullptr;
@@ -114,6 +117,10 @@ class Gstreamer final {
     static constexpr int kSeekFlush = 1 << 0;
     static constexpr int kSeekAccurate = 1 << 1;
     static constexpr int kStreamRandomAccess = 2;
+
+    // The `GST_EVENT_TAG` of `GstEventType` and the tag of the way that a picture shows upright, `GST_TAG_IMAGE_ORIENTATION`.
+    static constexpr int kEventTag = (80 << 8) | 0x1E;
+    static constexpr const char* kOrientationTag = "image-orientation";
 
     // The values of `GstCoreError` and `GstStreamError` for an element or a codec that the system lacks.
     static constexpr int kCoreMissingPlugin = 12;

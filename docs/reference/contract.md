@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 292 of the contract.
+The engine follows version 293 of the contract.
 
 ## The context ai
 
@@ -9222,7 +9222,7 @@ In Lua: the module `haylen.ui` reaches it.
 
 ### `haylen.platform.VideoReader`
 
-An interface. A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoReaderClient` and implements it through `platform::VideoReaderProvider`.
+An interface. A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. A file may store its pictures turned, as phones record them. A reader hands them over as the file stores them, with their stored size, and tells in `turn` and `mirrored` how they show upright, and the engine turns them, so the size of the video and its texture are always upright. A reader whose platform turns the pictures itself, such as the video element of a browser, hands them over upright and leaves both fields as they start, so no picture turns twice. The one who receives a reader lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoReaderClient` and implements it through `platform::VideoReaderProvider`.
 
 In Lua: the module `haylen.video` reaches it.
 
@@ -9247,6 +9247,17 @@ What a read of a frame found.
 | `waiting` | No frame yet, as a reader with a clock of its own answers until it shows another frame. |
 | `end` | The end of the video. |
 
+#### The enum `VideoReader.Turn` of platform
+
+How far a stored picture turns clockwise until it shows upright.
+
+| Value | Description |
+| --- | --- |
+| `none` | The picture is upright as it is. |
+| `quarter` | A quarter turn clockwise. |
+| `half` | A half turn. |
+| `threeQuarters` | Three quarter turns clockwise, which are one counterclockwise. |
+
 #### The struct `VideoReader.Info` of platform
 
 What the reader knows of its video.
@@ -9254,11 +9265,13 @@ What the reader knows of its video.
 | Field | Type | Description |
 | --- | --- | --- |
 | `duration` | `f64` | The length of the video in seconds. |
-| `width` | `i32` | The width of the frames in pixels, or 0 while a reader with a clock of its own does not know it yet. |
-| `height` | `i32` | The height of the frames in pixels. |
+| `width` | `i32` | The width of the frames that `readFrame` hands over in pixels, or 0 while a reader with a clock of its own does not know it yet. |
+| `height` | `i32` | The height of the frames that `readFrame` hands over in pixels. |
 | `sampleRate` | `u32` | The samples per second of the audio of the video. |
 | `channels` | `u32` | The channels of the audio, or 0 for a video without sound. |
 | `clocked` | `bool` | Whether the reader plays by itself on a clock of its own. |
+| `turn` | `enum<Turn>` | How far the pictures of `readFrame` turn clockwise until they show upright, after they mirrored. |
+| `mirrored` | `bool` | Whether the pictures of `readFrame` mirror left to right before they turn. |
 
 #### The struct `VideoReader.Frame` of platform
 

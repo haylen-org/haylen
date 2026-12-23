@@ -144,7 +144,7 @@ class Video final {
         return atEnd;
     }
 
-    // The length and the size of the video, which are 0 until it is ready.
+    // The length and the size of the video, which are 0 until it is ready. The size is the one of the upright picture, whichever way the file stores it.
     [[nodiscard]] double getDuration() const noexcept;
     [[nodiscard]] int getWidth() const noexcept;
     [[nodiscard]] int getHeight() const noexcept;
@@ -193,8 +193,8 @@ class Video final {
     // Decodes on a worker of the task pool until enough frames wait or the video ends.
     static void decode(const std::shared_ptr<Shared>& shared);
 
-    // Reads the next frame of the decoder into the frame, reusing its storage.
-    static platform::VideoReaderClient::Read readFrame(const platform::VideoReaderClient& decoder, ExternalTexture::Frame& frame);
+    // Reads the next frame of the decoder upright into the frame, reusing its storage.
+    static platform::VideoReaderClient::Read readFrame(const Shared& shared, ExternalTexture::Frame& frame);
 
     // Appends the samples of the audio up to the time, and returns `false` once the audio ended.
     static bool readAudio(const platform::VideoReaderClient& decoder, std::vector<float>& samples, double until);

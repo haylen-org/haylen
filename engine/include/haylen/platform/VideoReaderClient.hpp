@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `56de763df3579b08ecca3e9e9f4f405136952bcb23a8e48c2940a85eb3c617ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `411c40713b0957a8732c0eef81bcbc0f31ce0517ca19f405dd2471dd7d84f116`.
 #pragma once
 
 #include <array>
@@ -15,7 +15,7 @@
 
 namespace haylen::platform {
 
-// The client of the interface `haylen.platform.VideoReader`, which calls the table of its provider. A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that.
+// The client of the interface `haylen.platform.VideoReader`, which calls the table of its provider. A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. A file may store its pictures turned, as phones record them. A reader hands them over as the file stores them, with their stored size, and tells in `turn` and `mirrored` how they show upright, and the engine turns them, so the size of the video and its texture are always upright. A reader whose platform turns the pictures itself, such as the video element of a browser, hands them over upright and leaves both fields as they start, so no picture turns twice. The one who receives a reader lets it go once with `release`, and no call reaches it after that.
 class VideoReaderClient final {
   public:
     // What a read of a frame found.
@@ -23,6 +23,14 @@ class VideoReaderClient final {
         Frame,
         Waiting,
         End,
+    };
+
+    // How far a stored picture turns clockwise until it shows upright.
+    enum class Turn : std::uint32_t {
+        None,
+        Quarter,
+        Half,
+        ThreeQuarters,
     };
 
     // What the reader knows of its video.
@@ -33,6 +41,8 @@ class VideoReaderClient final {
         std::uint32_t sampleRate{};
         std::uint32_t channels{};
         bool clocked{};
+        VideoReaderClient::Turn turn{};
+        bool mirrored{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformVideoReaderInfo toC(const Info& value) noexcept {
@@ -45,6 +55,8 @@ class VideoReaderClient final {
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;
             result.clocked = value.clocked;
+            result.turn = static_cast<std::uint32_t>(value.turn);
+            result.mirrored = value.mirrored;
             return result;
         }
         [[nodiscard]] static Info fromC(const HaylenPlatformVideoReaderInfo& value) noexcept {
@@ -55,6 +67,8 @@ class VideoReaderClient final {
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;
             result.clocked = value.clocked;
+            result.turn = static_cast<VideoReaderClient::Turn>(value.turn);
+            result.mirrored = value.mirrored;
             result.next = value.header.next;
             return result;
         }
@@ -183,6 +197,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::platform::VideoReaderClient::Read> : EnumTable<haylen::platform::VideoReaderClient::Read> {
     static constexpr std::array<Entry, 3> kNames{{{"frame", Value::Frame}, {"waiting", Value::Waiting}, {"end", Value::End}}};
+};
+
+template <> struct EnumNames<haylen::platform::VideoReaderClient::Turn> : EnumTable<haylen::platform::VideoReaderClient::Turn> {
+    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"quarter", Value::Quarter}, {"half", Value::Half}, {"threeQuarters", Value::ThreeQuarters}}};
 };
 
 } // namespace haylen::core

@@ -16,8 +16,9 @@ VideoReaderClient VideoReaderService::lend(std::unique_ptr<NativeVideoDecoder> d
 }
 
 VideoReaderClient::Info VideoReaderService::getInfo() noexcept {
+    static_assert(static_cast<int>(VideoReaderClient::Turn::Half) == static_cast<int>(NativeVideoDecoder::Turn::Half) && static_cast<int>(VideoReaderClient::Turn::ThreeQuarters) == static_cast<int>(NativeVideoDecoder::Turn::ThreeQuarters));
     const NativeVideoDecoder::Info& info = decoder->getInfo();
-    return {.duration = info.duration, .width = info.width, .height = info.height, .sampleRate = info.sampleRate, .channels = info.channels, .clocked = info.clocked};
+    return {.duration = info.duration, .width = info.width, .height = info.height, .sampleRate = info.sampleRate, .channels = info.channels, .clocked = info.clocked, .turn = static_cast<VideoReaderClient::Turn>(info.turn), .mirrored = info.mirrored};
 }
 
 VideoReaderClient::Frame VideoReaderService::readFrame() {
