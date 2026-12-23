@@ -2230,6 +2230,7 @@ struct Renderer3D::State {
     void writeLights(View& view, std::size_t taken) const;
     void planShadows(View& view, std::size_t taken) const;
     void placeDepth(View& view) const;
+    void prepareLightCulling(View& view);
     void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
     void prepareLightBuffers(View& view);
     void prepareClusters(View& view);
@@ -6943,6 +6944,20 @@ void Renderer3D::State::placeDepth(View& view) const {
     view.fragmentDistance = {projection[15] / projection[11], -1.0F / projection[11], 0.0F, 0.0F};
 }
 
+// The frame thread owns the buffers and the programs of the GPU, so it makes them and asks whether they compiled before the views choose their lights on the workers.
+void Renderer3D::State::prepareLightCulling(View& view) {
+    view.culledLights = false;
+    if (!computesClusters || view.picks) {
+        return;
+    }
+
+    if (!view.lightCulling) {
+        view.lightCulling.emplace(device, *clustersShader, lightBudget + static_cast<std::uint32_t>(RenderWorld3D::kMaxViewDecals + RenderWorld3D::kMaxViewReflectionProbes));
+    }
+
+    view.culledLights = view.lightCulling->isReady();
+}
+
 void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = getLights(view);
     view.clusterLights.clear();
@@ -6967,11 +6982,6 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     const bool stereo = view.eyeLayer == 0;
     const math::Mat4 sightMatrix = stereo ? view.group.getViewMatrix() : view.viewMatrix;
     const LightClusters3D::Frame sight{.view = sightMatrix, .projection = stereo ? view.groupProjection : view.projection, .nearPlane = stereo ? view.group.nearPlane : view.camera.nearPlane, .width = view.width, .height = view.height};
-    if (computesClusters && !view.picks && !view.lightCulling) {
-        view.lightCulling.emplace(device, *clustersShader, lightBudget + static_cast<std::uint32_t>(RenderWorld3D::kMaxViewDecals + RenderWorld3D::kMaxViewReflectionProbes));
-    }
-
-    view.culledLights = computesClusters && !view.picks && view.lightCulling->isReady();
     if (view.culledLights) {
         view.clusters.plan(sight, view.clusterLights);
     } else {
@@ -13769,6 +13779,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         current.claimBuffer(view);
+        current.prepareLightCulling(view);
     }
 
     // The air dims the sun and the moon before the views take their lights.

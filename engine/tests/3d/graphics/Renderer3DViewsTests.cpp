@@ -154,6 +154,33 @@ class Renderer3DViewsTest : public ::testing::Test {
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
 };
 
+// Views of one frame that see hundreds of lights cull side by side on the workers, where none of them makes or changes anything of the GPU, and the compute programs list the lights of every view.
+TEST_F(Renderer3DViewsTest, ListsTheLightsOfManyViewsOfAFrameThatCullSideBySide) {
+    constexpr int kSide = 4;
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    LightInstance3D lamp;
+    for (int index = 0; index < 400; ++index) {
+        const math::Vec3 position{static_cast<float>(index % 20) * 0.5F - 5.0F, static_cast<float>(index / 20) * 0.5F - 5.0F, 1.0F};
+        lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .position = position, .range = 2.0F});
+    }
+
+    // clang-format off
+    drawEachFrame([this](core::Engine& engine) {
+        constexpr float kPart = 1.0F / static_cast<float>(kSide);
+        for (int index = 0; index < kSide * kSide; ++index) {
+            Camera3D camera = group;
+            camera.viewport = {static_cast<float>(index % kSide) * kPart, static_cast<float>(index / kSide) * kPart, kPart, kPart};
+            engine.getService<Renderer3D>().render(world, camera);
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    world->setLight(lamp, {.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.0F, 2.0F}, .range = 2.0F});
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().dispatches, 3 * kSide * kSide);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The subcameras of a group camera draw a view each, while the group sees the world once for all of them, so the shadows of its lights draw once and every view draws what the group sees.
 TEST_F(Renderer3DViewsTest, DrawsTheSubcamerasOfAGroupWithOnePreparationOfTheWorld) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
