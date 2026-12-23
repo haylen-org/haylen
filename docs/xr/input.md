@@ -1,6 +1,6 @@
 # 🎮 Input of XR
 
-This page covers how an app reads the people in a session of XR: the sources of input that a runtime reports, the actions of the app that a runtime reads through its own bindings, the controllers with their models and rays, and the hands, planes, meshes and anchors of the world around the person.
+This page covers how an app reads the people in a session of XR: the sources of input that a runtime reports, the actions of the app that a runtime reads through its own bindings, the controllers with their models and rays, the hands, the body and the face of the person, and the planes, meshes and anchors of the world around them.
 
 ## Sources of input
 
@@ -95,9 +95,53 @@ self.controllers:on('leave', function(event)
 end, {owner = self})
 ```
 
+## The body and the face
+
+A session with the feature `bodyTracking` tracks the body of a person and one with the feature `faceTracking` the face, on a device that does: the body and the face of the person who wears a headset, or those of the person whom the camera of a phone sees.
+
+- The `body` holds 22 joints by the names of the humanoid profile, from `hips` to `rightToes`, each with its position, its turn and a confidence from `0` for a guess of the runtime to `1`. A joint that the runtime does not track, such as those of the legs on a headset that follows the upper body, has `tracked` false.
+- The `face` holds the weights of 52 expressions by name, such as `jawOpen`, `eyeBlinkLeft` and `mouthSmileRight`, from `0` to `1`, how sure the runtime is of the upper and of the lower half of the face, and the `location` of the head where the runtime tells it.
+
+The turn of a joint counts from one pose for every device: the person stands upright and looks along the negative z axis, with the arms out to the sides and the palms down, as a T. In that pose no joint has a turn, so an avatar follows the person from its own rest pose, whatever the axes of its bones are. The events `xrBodyChanged` and `xrFaceChanged` tell as the runtime finds or loses each one.
+
+An avatar takes both through its animator, as the [guide of 3D animation](../3d/animation.md#skeleton-modifiers) describes: the skeleton modifier `trackedBody` moves its bones, `trackedFace` the bones of its face, and the weights of the expressions drive the [morph targets](../3d/animation.md#face-expressions) of the same names.
+
+```lua
+local xr = require('haylen.xr')
+
+function Scene:start()
+    self.session = xr.requestSessionAsync({
+        mode = 'immersiveVr',
+        optional = {'bodyTracking', 'faceTracking'},
+        owner = self,
+    }):await()
+    self.avatar:addModifier('body', {
+        kind = 'trackedBody',
+        bones = {hips = 'Hips', chest = 'Spine2', head = 'Head', leftUpperArm = 'LeftArm', leftLowerArm = 'LeftForeArm', leftHand = 'LeftHand'},
+        minConfidence = 0.2,
+    }, {target = self.origin})
+end
+
+function Scene:update(dt)
+    local face = self.session and self.session.face
+    if face and face.tracked and face.expressions.jawOpen > 0.5 then
+        self:openVisor()
+    end
+end
+```
+
+| Platform | Body | Face |
+| --- | --- | --- |
+| Headsets of OpenXR | Where the runtime offers one of the extensions of the [OpenXR guide](openxr.md#the-body-and-the-face) | Where the runtime offers one of the extensions of the [OpenXR guide](openxr.md#the-body-and-the-face) |
+| iPhone and iPad | Through a runtime of a plugin that runs the body tracking of ARKit, as the [guide of augmented reality](augmented-reality.md#a-runtime-of-a-plugin) describes | Through a runtime of a plugin that runs the face tracking of ARKit |
+| visionOS | None, since the system gives apps no body | None, since the system gives apps no face |
+| Web | None, as the [WebXR guide](webxr.md) explains | None, since browsers track no face |
+
+A session that requires a feature that its runtime does not grant fails with the reason, so an app that plays without it names it in `optional` and reads `session.features`.
+
 ## Hands, planes, meshes and anchors
 
-A session tracks the world around the person through its runtime and through the extensions of XR that plugins add, which the section [extensions](plugins.md#extensions) explains. All of them publish into the same four lists of the session, so the app reads one hand, one floor or one anchor the same way whoever found it.
+A session tracks the world around the person through its runtime and through the extensions of XR that plugins add, which the section [extensions](plugins.md#extensions) explains. All of them publish into the same lists of the session, so the app reads one hand, one floor or one anchor the same way whoever found it.
 
 - The `hands` are the left hand and then the right hand, each with its 26 joints of the hand skeleton of XR by name, from `palm` and `wrist` to `littleTip`, how far it pinches, from `0` to `1`, and the ray it aims with. A hand that nobody tracks has `tracked` false.
 - The `planes` are the flat surfaces of the world, such as the floor, a wall or a table, each with its pose, whose `y` axis is its normal, its alignment, a label such as `floor`, and its outline in the `x` and `z` of its pose.

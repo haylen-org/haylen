@@ -753,7 +753,7 @@
     },
     {
       "name": "Tracking",
-      "documentation": "Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.",
+      "documentation": "Where a runtime or an extension publishes what it tracks of a session of XR: the hands, the body and the face of a person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.",
       "lua": {"module": "haylen.xr"},
       "enums": [
         {
@@ -853,6 +853,23 @@
             {"name": "handedness", "type": "enum<Session.Handedness>", "documentation": "Which hand it is, `left` or `right`."},
             {"name": "pinch", "type": "f32", "documentation": "How far the tips of the thumb and the index finger close on each other, from 0 to 1 when they touch."},
             {"name": "aim", "type": "struct<Session.Location>", "documentation": "The ray that the hand points with, which starts at the place of the pose and runs along the negative z axis of its turn, untracked where the runtime aims no ray with the hand."}
+          ]
+        },
+        {
+          "name": "BodyJoint",
+          "documentation": "A joint of a body.",
+          "fields": [
+            {"name": "location", "type": "struct<Session.Location>", "documentation": "Where the joint is in the space of the session, and how it turned from the pose of a T, in which the person stands upright and looks along the negative z axis with the arms out to the sides and the palms down, so every joint of a person in that pose has no turn."},
+            {"name": "confidence", "type": "f32", "documentation": "How sure the runtime is of the joint, from 0 for a guess to 1, and 1 where it does not tell."}
+          ]
+        },
+        {
+          "name": "Face",
+          "documentation": "A face that the runtime tracks.",
+          "fields": [
+            {"name": "location", "type": "struct<Session.Location>", "documentation": "Where the middle of the head is in the space of the session, with no turn for a face that looks upright along the negative z axis, untracked where the runtime reads the expressions of the face alone."},
+            {"name": "upperConfidence", "type": "f32", "documentation": "How sure the runtime is of the eyes, the brows and the nose, from 0 to 1, and 1 where it does not tell."},
+            {"name": "lowerConfidence", "type": "f32", "documentation": "How sure the runtime is of the cheeks, the jaw, the mouth and the tongue, from 0 to 1, and 1 where it does not tell."}
           ]
         },
         {
@@ -1021,6 +1038,37 @@
           "thread": "frame",
           "errors": ["notFound"],
           "parameters": [{"name": "view", "type": "u32", "documentation": "The view."}]
+        },
+        {
+          "name": "setBody",
+          "documentation": "Publishes the body that the runtime tracks in the frame: the one of the person who wears the headset, or of the person whom the camera of a phone sees.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [{"name": "joints", "type": "list<struct<BodyJoint>>", "documentation": "The 22 joints of the body in this order: `hips`, `spine`, `chest`, `upperChest`, `neck`, `head`, `leftShoulder`, `leftUpperArm`, `leftLowerArm`, `leftHand`, `rightShoulder`, `rightUpperArm`, `rightLowerArm`, `rightHand`, `leftUpperLeg`, `leftLowerLeg`, `leftFoot`, `leftToes`, `rightUpperLeg`, `rightLowerLeg`, `rightFoot` and `rightToes`. A joint that the runtime does not track, such as those of the legs for a runtime that follows the upper body, has an untracked location."}]
+        },
+        {
+          "name": "removeBody",
+          "documentation": "Tells that the runtime no longer tracks the body.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "setFace",
+          "documentation": "Publishes the face that the runtime tracks in the frame: the one of the person who wears the headset, or of the person whom the camera of a phone sees.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "face", "type": "struct<Face>", "documentation": "The face."},
+            {"name": "weights", "type": "list<f32>", "documentation": "How far the face makes each of the 52 expressions, from 0 to 1, in this order: `eyeBlinkLeft`, `eyeLookDownLeft`, `eyeLookInLeft`, `eyeLookOutLeft`, `eyeLookUpLeft`, `eyeSquintLeft`, `eyeWideLeft`, `eyeBlinkRight`, `eyeLookDownRight`, `eyeLookInRight`, `eyeLookOutRight`, `eyeLookUpRight`, `eyeSquintRight`, `eyeWideRight`, `jawForward`, `jawLeft`, `jawRight`, `jawOpen`, `mouthClose`, `mouthFunnel`, `mouthPucker`, `mouthLeft`, `mouthRight`, `mouthSmileLeft`, `mouthSmileRight`, `mouthFrownLeft`, `mouthFrownRight`, `mouthDimpleLeft`, `mouthDimpleRight`, `mouthStretchLeft`, `mouthStretchRight`, `mouthRollLower`, `mouthRollUpper`, `mouthShrugLower`, `mouthShrugUpper`, `mouthPressLeft`, `mouthPressRight`, `mouthLowerDownLeft`, `mouthLowerDownRight`, `mouthUpperUpLeft`, `mouthUpperUpRight`, `browDownLeft`, `browDownRight`, `browInnerUp`, `browOuterUpLeft`, `browOuterUpRight`, `cheekPuff`, `cheekSquintLeft`, `cheekSquintRight`, `noseSneerLeft`, `noseSneerRight` and `tongueOut`. The left and the right are those of the person."}
+          ]
+        },
+        {
+          "name": "removeFace",
+          "documentation": "Tells that the runtime no longer tracks the face.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
         }
       ]
     },

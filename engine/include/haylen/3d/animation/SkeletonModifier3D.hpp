@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -8,6 +9,7 @@
 
 namespace haylen::animation3d {
 
+class AnimatorComponent3D;
 class ModifierPose3D;
 class Skeleton3D;
 
@@ -50,7 +52,13 @@ class SkeletonModifier3D {
     void setTarget(Target value);
 
   private:
+    friend class Animator3D;
+    friend class AnimatorComponent3D;
+
     Target target;
+
+    // The modifiers of the animator that holds this one, which end with that animator.
+    std::weak_ptr<const void> holder;
 };
 
 } // namespace haylen::animation3d

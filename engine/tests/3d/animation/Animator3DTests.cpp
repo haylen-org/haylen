@@ -1084,9 +1084,38 @@ TEST_F(Animator3DTest, RefusesModifiersItCannotTake) {
     EXPECT_EQ(animator.getSkeleton()->getBoneCount(), 3U);
 }
 
+// A modifier keeps the bones of the skeleton it is bound to, so a second animator waits until the first one lets it go.
+TEST_F(Animator3DTest, KeepsAModifierToOneAnimatorAtATime) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    nodes3d::Node3D first = tree->add({.name = "First"});
+    Animator3D holder = addAnimator(first);
+    holder.setSkeleton(leg());
+    Animator3D other = addAnimator(tree->add({.name = "Second"}));
+    other.setSkeleton(leg());
+
+    const auto ik = std::make_shared<TwoBoneIk3D>(TwoBoneIk3D::Settings{.upper = "Hip", .middle = "Knee", .end = "Foot"});
+    holder.addModifier("leg", ik);
+    EXPECT_THROW(other.addModifier("leg", ik), std::invalid_argument);
+    EXPECT_TRUE(other.getModifiers().empty());
+    EXPECT_THROW(holder.addModifier("again", ik), std::invalid_argument);
+
+    holder.removeModifier("leg");
+    other.addModifier("leg", ik);
+    EXPECT_EQ(other.findModifier("leg"), ik);
+    EXPECT_THROW(holder.addModifier("leg", ik), std::invalid_argument);
+
+    // An animator that ended lets its modifiers go as well.
+    const auto left = std::make_shared<TwoBoneIk3D>(TwoBoneIk3D::Settings{.upper = "Hip", .middle = "Knee", .end = "Foot"});
+    holder.addModifier("leg", left);
+    first.destroy();
+    app.frames(1, 1.0 / 60.0);
+    other.addModifier("left", left);
+    EXPECT_EQ(other.getModifiers(), (std::vector<std::string>{"leg", "left"}));
+}
+
 TEST_F(Animator3DTest, MakesItsModifiersFromTheKindsOfThePlugin) {
     SkeletonModifiers3D& kinds = plugin().getSkeletonModifiers();
-    EXPECT_EQ(kinds.getKinds(), (std::vector<std::string>{"ccd", "convertTransform", "copyTransform", "fabrik", "limitAngularVelocity", "limitRotation", "lookAt", "twistDistribution", "twoBone"}));
+    EXPECT_EQ(kinds.getKinds(), (std::vector<std::string>{"ccd", "convertTransform", "copyTransform", "fabrik", "footPlacement", "jacobian", "limitAngularVelocity", "limitRotation", "lookAt", "spline", "springBones", "trackedBody", "trackedFace", "trackedHand", "twistDistribution", "twoBone"}));
 
     const core::Json description = core::Json::parse(R"({"kind": "lookAt", "bones": ["Knee"], "source": "Foot", "maxAngle": 1})");
     const std::shared_ptr<SkeletonModifier3D> look = kinds.make(core::JsonReader(description, "leg.json"));

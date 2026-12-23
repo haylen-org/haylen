@@ -476,6 +476,9 @@ void AnimatorComponent3D::Animator::addModifier(std::string_view name, std::shar
     if (modifiers && std::ranges::find(modifiers->entries, name, &Modifier::name) != modifiers->entries.end()) {
         throw std::invalid_argument(std::format("The animator of \"{}\" holds a skeleton modifier named \"{}\" already. Give the modifier another name.", node.getPath(), name));
     }
+    if (!modifier->holder.expired()) {
+        throw std::invalid_argument(std::format("The skeleton modifier \"{}\" of the animator of \"{}\" is in an animator already, whose skeleton it is bound to. Make a modifier of its own for each animator, or remove it from the other one first.", name, node.getPath()));
+    }
 
     if (skeleton) {
         modifier->bind(*skeleton);
@@ -485,6 +488,7 @@ void AnimatorComponent3D::Animator::addModifier(std::string_view name, std::shar
         modifiers->animator = this;
     }
 
+    modifier->holder = modifiers;
     modifiers->entries.push_back({.name = std::string(name), .modifier = std::move(modifier), .weight = weight, .target = weight});
 }
 

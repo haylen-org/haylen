@@ -21,7 +21,9 @@
 #include "haylen/xr/TrackingClient.hpp"
 #include "runtime/openxr/Actions.hpp"
 #include "runtime/openxr/Anchors.hpp"
+#include "runtime/openxr/Body.hpp"
 #include "runtime/openxr/Container.hpp"
+#include "runtime/openxr/Face.hpp"
 #include "runtime/openxr/Foveation.hpp"
 #include "runtime/openxr/Handle.hpp"
 #include "runtime/openxr/Hands.hpp"
@@ -51,8 +53,10 @@ class Session final : public haylen::xr::SessionProvider {
 
     // The features that a session of OpenXR may grant besides the spaces, whose names are features too.
     static constexpr std::string_view kHandTracking = "handTracking";
+    static constexpr std::string_view kBodyTracking = "bodyTracking";
+    static constexpr std::string_view kFaceTracking = "faceTracking";
 
-    // Starts the session and its swapchains, actions and hands. Throws `core::ContractError` with `unsupported` for a required feature or a space that the headset does not have, and `std::runtime_error` with a sentence for a runtime that refuses the session.
+    // Starts the session and its swapchains, actions, hands, body and face. Throws `core::ContractError` with `unsupported` for a required feature or a space that the headset does not have, and `std::runtime_error` with a sentence for a runtime that refuses the session.
     Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeClient::Request& request, core::ContractCallback callback, haylen::xr::TrackingClient published);
 
     [[nodiscard]] XrSession getHandle() const noexcept {
@@ -192,6 +196,26 @@ class Session final : public haylen::xr::SessionProvider {
     void grantFeatures(const haylen::xr::RuntimeClient::Request& request);
     [[nodiscard]] bool grants(std::string_view name) const;
     [[nodiscard]] bool tracksHands() const;
+    [[nodiscard]] bool hasFeature(std::string_view name) const noexcept;
+
+    // Starts what follows the person for a feature that the session granted, or nothing for another. A runtime that refuses it, such as for an app without the permission that it needs, takes an optional feature out of the session with a line in the log, and throws `core::ContractError` with `unsupported` for a required one.
+    template <typename T> [[nodiscard]] std::unique_ptr<T> startTracker(std::string_view feature, const haylen::xr::RuntimeClient::Request& request) {
+        if (!hasFeature(feature)) {
+            return nullptr;
+        }
+
+        try {
+            return T::make(instance, system, session.get());
+        } catch (const std::runtime_error& error) {
+            withdrawFeature(feature, request, error.what());
+            return nullptr;
+        }
+    }
+
+    void withdrawFeature(std::string_view feature, const haylen::xr::RuntimeClient::Request& request, std::string_view reason);
+
+    // Takes out what the session follows of the person, such as when it stops running.
+    void dropPerson() noexcept;
     void readBlendModes(haylen::xr::RuntimeClient::Mode mode);
     void makeSwapchains(bool densityMaps, bool multiview);
     void makeSwapchain(const XrViewConfigurationView& configuration, std::uint32_t arraySize, bool densityMaps);
@@ -208,12 +232,6 @@ class Session final : public haylen::xr::SessionProvider {
     void fail(std::string_view message) noexcept;
     void send(const haylen::xr::SessionClient::Event& event) noexcept;
     [[nodiscard]] std::uint32_t getScaled(std::uint32_t size) const noexcept;
-
-    template <typename T> [[nodiscard]] T load(const char* name) const {
-        PFN_xrVoidFunction function = nullptr;
-        gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), name, &function), "find a function of its extensions");
-        return reinterpret_cast<T>(function);
-    }
 
     Runtime& runtime;
     const Instance& instance;
@@ -249,6 +267,8 @@ class Session final : public haylen::xr::SessionProvider {
     PFN_xrRequestDisplayRefreshRateFB requestRefreshRate = nullptr;
     std::unique_ptr<Actions> actions;
     std::unique_ptr<Hands> hands;
+    std::unique_ptr<Body> trackedBody;
+    std::unique_ptr<Face> trackedFace;
     std::unique_ptr<Models> models;
     std::unique_ptr<Layers> layers;
     std::unique_ptr<Anchors> anchors;

@@ -11,9 +11,9 @@
 namespace haylen::platform::openxr {
 
 SpaceAnchors::SpaceAnchors(const Instance& instance, XrSession owner) : session(owner) {
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), "xrCreateSpatialAnchorMSFT", reinterpret_cast<PFN_xrVoidFunction*>(&createAnchor)), "find the functions of its anchors");
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), "xrCreateSpatialAnchorSpaceMSFT", reinterpret_cast<PFN_xrVoidFunction*>(&createSpace)), "find the functions of its anchors");
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), "xrDestroySpatialAnchorMSFT", reinterpret_cast<PFN_xrVoidFunction*>(&destroyAnchor)), "find the functions of its anchors");
+    instance.findFunction("xrCreateSpatialAnchorMSFT", createAnchor, "find the functions of its anchors");
+    instance.findFunction("xrCreateSpatialAnchorSpaceMSFT", createSpace, "find the functions of its anchors");
+    instance.findFunction("xrDestroySpatialAnchorMSFT", destroyAnchor, "find the functions of its anchors");
 }
 
 // The space of an anchor goes before the anchor it follows.

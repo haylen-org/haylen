@@ -257,7 +257,7 @@ class Animator3D final {
     // The motion that the root bone carried in the last update, which is none without a root motion.
     [[nodiscard]] RootDelta getRootDelta() const;
 
-    // Adds a skeleton modifier under a name after the modifiers that the animator holds, which moves the pose once the clips, the trees and the layers wrote it, and binds it to the skeleton, or to the skeleton that the animator takes later. The weight from 0 to 1 mixes what the modifier writes with the pose before it. A modifier belongs to one animator, since it binds to its skeleton, and a copy of the node of the animator holds no modifiers. Throws `std::invalid_argument` for an empty name, a name the animator holds already, no modifier and a weight outside 0 to 1, and as the modifier binds.
+    // Adds a skeleton modifier under a name after the modifiers that the animator holds, which moves the pose once the clips, the trees and the layers wrote it, and binds it to the skeleton, or to the skeleton that the animator takes later. The weight from 0 to 1 mixes what the modifier writes with the pose before it. A modifier belongs to one animator, since it binds to its skeleton, and a copy of the node of the animator holds no modifiers. Throws `std::invalid_argument` for an empty name, a name the animator holds already, no modifier, a modifier that an animator holds already and a weight outside 0 to 1, and as the modifier binds.
     void addModifier(std::string_view name, std::shared_ptr<SkeletonModifier3D> modifier, float weight = 1.0F);
 
     // Removes the modifier of the name, or does nothing without one. Once the last modifier leaves, the pose is again what the clips wrote.

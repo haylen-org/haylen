@@ -25,9 +25,9 @@ bool Foveation::hasMaps(const gpu::openxr::Binding& binding) noexcept {
 }
 
 Foveation::Foveation(const Instance& instance, XrSession owner) : session(owner) {
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), "xrCreateFoveationProfileFB", reinterpret_cast<PFN_xrVoidFunction*>(&createProfile)), "find the functions of its foveation");
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), "xrDestroyFoveationProfileFB", reinterpret_cast<PFN_xrVoidFunction*>(&destroyProfile)), "find the functions of its foveation");
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), "xrUpdateSwapchainFB", reinterpret_cast<PFN_xrVoidFunction*>(&updateSwapchain)), "find the functions of its foveation");
+    instance.findFunction("xrCreateFoveationProfileFB", createProfile, "find the functions of its foveation");
+    instance.findFunction("xrDestroyFoveationProfileFB", destroyProfile, "find the functions of its foveation");
+    instance.findFunction("xrUpdateSwapchainFB", updateSwapchain, "find the functions of its foveation");
 }
 
 // A profile of the runtime holds the level, which each swapchain takes once, so the profile goes right after.

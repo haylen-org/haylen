@@ -21,7 +21,7 @@ bool EntityAnchors::isOffered(const Instance& instance, XrSystemId system) {
     }
 
     PFN_xrEnumerateSpatialCapabilitiesEXT enumerate = nullptr;
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), "xrEnumerateSpatialCapabilitiesEXT", reinterpret_cast<PFN_xrVoidFunction*>(&enumerate)), "find the functions of its spatial entities");
+    instance.findFunction("xrEnumerateSpatialCapabilitiesEXT", enumerate, "find the functions of its spatial entities");
     std::uint32_t count = 0;
     gpu::openxr::Results::check(enumerate(instance.get(), system, 0, &count, nullptr), "list what it tracks of the world");
     std::vector<XrSpatialCapabilityEXT> capabilities(count);
@@ -31,16 +31,16 @@ bool EntityAnchors::isOffered(const Instance& instance, XrSystemId system) {
 
 // The runtime makes the spatial context while the session starts, so the anchors are ready by the time that the app adds them.
 EntityAnchors::EntityAnchors(const Instance& owner, XrSession made) : instance(owner), session(made) {
-    find("xrPollFutureEXT", pollFuture);
-    find("xrCancelFutureEXT", cancelFuture);
-    find("xrCreateSpatialContextAsyncEXT", createContext);
-    find("xrCreateSpatialContextCompleteEXT", completeContext);
-    find("xrDestroySpatialContextEXT", destroyContext);
-    find("xrCreateSpatialAnchorEXT", createAnchor);
-    find("xrDestroySpatialEntityEXT", destroyEntity);
-    find("xrCreateSpatialUpdateSnapshotEXT", createSnapshot);
-    find("xrDestroySpatialSnapshotEXT", destroySnapshot);
-    find("xrQuerySpatialComponentDataEXT", queryComponents);
+    instance.findFunction("xrPollFutureEXT", pollFuture, "find the functions of its anchors");
+    instance.findFunction("xrCancelFutureEXT", cancelFuture, "find the functions of its anchors");
+    instance.findFunction("xrCreateSpatialContextAsyncEXT", createContext, "find the functions of its anchors");
+    instance.findFunction("xrCreateSpatialContextCompleteEXT", completeContext, "find the functions of its anchors");
+    instance.findFunction("xrDestroySpatialContextEXT", destroyContext, "find the functions of its anchors");
+    instance.findFunction("xrCreateSpatialAnchorEXT", createAnchor, "find the functions of its anchors");
+    instance.findFunction("xrDestroySpatialEntityEXT", destroyEntity, "find the functions of its anchors");
+    instance.findFunction("xrCreateSpatialUpdateSnapshotEXT", createSnapshot, "find the functions of its anchors");
+    instance.findFunction("xrDestroySpatialSnapshotEXT", destroySnapshot, "find the functions of its anchors");
+    instance.findFunction("xrQuerySpatialComponentDataEXT", queryComponents, "find the functions of its anchors");
 
     const XrSpatialCapabilityConfigurationAnchorEXT anchors{.type = XR_TYPE_SPATIAL_CAPABILITY_CONFIGURATION_ANCHOR_EXT, .next = nullptr, .capability = XR_SPATIAL_CAPABILITY_ANCHOR_EXT, .enabledComponentCount = 1, .enabledComponents = &kComponent};
     const std::array<const XrSpatialCapabilityConfigurationBaseHeaderEXT*, 1> configurations{reinterpret_cast<const XrSpatialCapabilityConfigurationBaseHeaderEXT*>(&anchors)};

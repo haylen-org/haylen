@@ -2,14 +2,15 @@
 
 #include <algorithm>
 #include <format>
-#include <span>
 #include <stdexcept>
 #include <utility>
 
+#include "3d/animation/SkeletonRest3D.hpp"
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/math/Transform3D.hpp"
 
 namespace haylen::animation3d {
 
@@ -41,7 +42,7 @@ TrackedHand3D::TrackedHand3D(Settings value) : settings(std::move(value)) {
 
 // Each bone keeps the rotation that takes the frame of its joint at rest, which looks along the finger with the back of the hand toward the up direction, into its rest rotation, so the rest pose of the avatar is the flat hand of the person.
 void TrackedHand3D::bind(const Skeleton3D& skeleton) {
-    const std::vector<math::Transform3D> rest = restModels(skeleton);
+    const SkeletonRest3D rest(skeleton);
     const math::Vec3 up = settings.up.getNormalized();
     std::vector<Mapped> found;
     for (const auto& [joint, name] : settings.bones) {
@@ -56,12 +57,12 @@ void TrackedHand3D::bind(const Skeleton3D& skeleton) {
         const Joint next = *getNext(joint);
         const auto nextName = settings.bones.find(next);
         const std::optional<std::size_t> nextBone = nextName == settings.bones.end() ? std::nullopt : skeleton.findBone(nextName->second);
-        const std::optional<math::Vec3> forward = nextBone ? std::optional<math::Vec3>(rest[*nextBone].position - rest[*bone].position) : restForward(skeleton, rest, *bone);
+        const std::optional<math::Vec3> forward = nextBone ? std::optional<math::Vec3>(rest.getModel(*nextBone).position - rest.getModel(*bone).position) : rest.findForward(*bone);
         if (!forward || math::Vec3::cross(*forward, up).getLength() <= 1e-6F * forward->getLength()) {
             throw std::invalid_argument(std::format("The bone \"{}\" of the tracked hand needs a bone under it that lies across the up direction of the hand at rest.", name));
         }
 
-        found.push_back({.joint = joint, .next = next, .bone = *bone, .offset = math::Quat::lookRotation(*forward, up).getInverse() * rest[*bone].rotation});
+        found.push_back({.joint = joint, .next = next, .bone = *bone, .offset = math::Quat::lookRotation(*forward, up).getInverse() * rest.getModel(*bone).rotation});
     }
 
     std::ranges::sort(found, {}, &Mapped::bone);
@@ -120,29 +121,6 @@ std::optional<Joint> TrackedHand3D::getNext(Joint joint) noexcept {
     for (const auto& [from, to] : xr::Hand::kBones) {
         if (from == joint) {
             return to;
-        }
-    }
-
-    return std::nullopt;
-}
-
-std::vector<math::Transform3D> TrackedHand3D::restModels(const Skeleton3D& skeleton) {
-    const std::span<const Skeleton3D::Bone> bones = skeleton.getBones();
-    std::vector<math::Transform3D> rest;
-    rest.reserve(bones.size());
-    for (const Skeleton3D::Bone& bone : bones) {
-        rest.push_back(bone.parent ? rest[*bone.parent] * bone.rest : bone.rest);
-    }
-
-    return rest;
-}
-
-std::optional<math::Vec3> TrackedHand3D::restForward(const Skeleton3D& skeleton, std::span<const math::Transform3D> rest, std::size_t bone) {
-    const std::span<const Skeleton3D::Bone> bones = skeleton.getBones();
-    for (std::size_t child = bone + 1; child < bones.size(); ++child) {
-        const math::Vec3 forward = rest[child].position - rest[bone].position;
-        if (bones[child].parent == bone && !forward.isZero()) {
-            return forward;
         }
     }
 

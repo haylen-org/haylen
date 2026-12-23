@@ -13,19 +13,23 @@
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/xr/Body.hpp"
+#include "haylen/xr/Face.hpp"
 #include "haylen/xr/Hand.hpp"
 #include "haylen/xr/SessionClient.hpp"
 
 namespace haylen::animation3d {
 
-// The pose that a skeleton modifier moves in one update: the local transform of each bone, the transform of each bone in the space of the skeleton, which is the space of the node of the animator and which the pose works out again only from the lowest bone that changed and only once it is read, the transform of the skeleton in the world, the seconds of the update and what surrounds the animator, the ground under it and the hands that XR tracks. Every bone is an index of the skeleton, and a bone out of range throws `std::out_of_range`.
+// The pose that a skeleton modifier moves in one update: the local transform of each bone, the transform of each bone in the space of the skeleton, which is the space of the node of the animator and which the pose works out again only from the lowest bone that changed and only once it is read, the transform of the skeleton in the world, the seconds of the update and what surrounds the animator, the ground under it and the hands, the body and the face that XR tracks. Every bone is an index of the skeleton, and a bone out of range throws `std::out_of_range`.
 class ModifierPose3D final {
   public:
-    // What surrounds the animator in an update: the service of the ground that `castGround` casts against, while a plugin provides it, the tree of the node of the animator, and the hands of the person that a session of XR tracks.
+    // What surrounds the animator in an update: the service of the ground that `castGround` casts against, while a plugin provides it, the tree of the node of the animator, and the hands, the body and the face of the person that a session of XR tracks.
     struct Surroundings {
         const Ground3D* ground = nullptr;
         const nodes3d::NodeTree3D* tree = nullptr;
         std::span<const xr::Hand> hands{};
+        const xr::Body* body = nullptr;
+        const xr::Face* face = nullptr;
     };
 
     // Moves the pose, whose skeleton space the world transform places, with room for the model transforms of every bone, in the surroundings given or in none. Throws `std::invalid_argument` for room of another size than the bones.
@@ -70,6 +74,10 @@ class ModifierPose3D final {
 
     // The hand of the side that a session of XR tracks in this update, or null while none tracks it.
     [[nodiscard]] const xr::Hand* findHand(xr::SessionClient::Handedness side) const noexcept;
+
+    // The body and the face of the person that a session of XR tracks in this update, or null while none tracks them.
+    [[nodiscard]] const xr::Body* findBody() const noexcept;
+    [[nodiscard]] const xr::Face* findFace() const noexcept;
 
     // The direction from a bone toward its first child in the rest pose, in the space of the bone, which joints twist around, or the bone's y axis for a bone without a child away from it.
     [[nodiscard]] math::Vec3 getBoneAxis(std::size_t bone) const;

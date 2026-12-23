@@ -131,8 +131,8 @@ TEST_F(MorphTargets3DTest, KeepsManySparseTargetsSmall) {
 TEST_F(MorphTargets3DTest, FindsTheTargetsOfFaceExpressions) {
     std::vector<MorphTargets3D::Target> face{{.name = "eyeBlinkLeft", .vertices = {0}, .positions = {{0.0F, -0.01F, 0.0F}}}, {.name = "jawOpen", .vertices = {1}, .positions = {{0.0F, -0.05F, 0.0F}}}};
     const MorphTargets3D targets(4, std::move(face));
-    EXPECT_EQ(targets.findTarget(FaceExpression3D::JawOpen), 1U);
-    EXPECT_FALSE(targets.findTarget(FaceExpression3D::CheekPuff).has_value());
+    EXPECT_EQ(targets.findTarget(xr::Face::Expression::JawOpen), 1U);
+    EXPECT_FALSE(targets.findTarget(xr::Face::Expression::CheekPuff).has_value());
 }
 
 } // namespace haylen::animation3d

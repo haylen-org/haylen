@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 245 of the contract.
+The engine follows version 246 of the contract.
 
 ## The context ai
 
@@ -13435,7 +13435,7 @@ The state of a source of input, such as a controller, a hand, the gaze or a fing
 
 ### `haylen.xr.Tracking`
 
-An interface. Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`. The C++ layer calls it through `xr::TrackingClient` and implements it through `xr::TrackingProvider`.
+An interface. Where a runtime or an extension publishes what it tracks of a session of XR: the hands, the body and the face of a person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`. The C++ layer calls it through `xr::TrackingClient` and implements it through `xr::TrackingProvider`.
 
 In Lua: the module `haylen.xr` reaches it.
 
@@ -13457,6 +13457,10 @@ In Lua: the module `haylen.xr` reaches it.
 | `removeLight()` | Nothing | `frame` | `notFound` | Tells that the runtime no longer estimates the light around the person. |
 | `setDepth(depth: struct<Depth>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the depth of the room of a view in the frame, which the engine copies. Fails with `invalid` for a size that is not positive, a stride shorter than a row or pixels that end before the last row. |
 | `removeDepth(view: u32)` | Nothing | `frame` | `notFound` | Tells that the runtime no longer measures the depth of the room of a view. |
+| `setBody(joints: list<struct<BodyJoint>>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the body that the runtime tracks in the frame: the one of the person who wears the headset, or of the person whom the camera of a phone sees. |
+| `removeBody()` | Nothing | `frame` | None | Tells that the runtime no longer tracks the body. |
+| `setFace(face: struct<Face>, weights: list<f32>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the face that the runtime tracks in the frame: the one of the person who wears the headset, or of the person whom the camera of a phone sees. |
+| `removeFace()` | Nothing | `frame` | None | Tells that the runtime no longer tracks the face. |
 
 #### The enum `Tracking.DepthUnit` of xr
 
@@ -13564,6 +13568,25 @@ A hand of the person that the runtime tracks.
 | `handedness` | `enum<Session.Handedness>` | Which hand it is, `left` or `right`. |
 | `pinch` | `f32` | How far the tips of the thumb and the index finger close on each other, from 0 to 1 when they touch. |
 | `aim` | `struct<Session.Location>` | The ray that the hand points with, which starts at the place of the pose and runs along the negative z axis of its turn, untracked where the runtime aims no ray with the hand. |
+
+#### The struct `Tracking.BodyJoint` of xr
+
+A joint of a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `location` | `struct<Session.Location>` | Where the joint is in the space of the session, and how it turned from the pose of a T, in which the person stands upright and looks along the negative z axis with the arms out to the sides and the palms down, so every joint of a person in that pose has no turn. |
+| `confidence` | `f32` | How sure the runtime is of the joint, from 0 for a guess to 1, and 1 where it does not tell. |
+
+#### The struct `Tracking.Face` of xr
+
+A face that the runtime tracks.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `location` | `struct<Session.Location>` | Where the middle of the head is in the space of the session, with no turn for a face that looks upright along the negative z axis, untracked where the runtime reads the expressions of the face alone. |
+| `upperConfidence` | `f32` | How sure the runtime is of the eyes, the brows and the nose, from 0 to 1, and 1 where it does not tell. |
+| `lowerConfidence` | `f32` | How sure the runtime is of the cheeks, the jaw, the mouth and the tongue, from 0 to 1, and 1 where it does not tell. |
 
 #### The struct `Tracking.Plane` of xr
 

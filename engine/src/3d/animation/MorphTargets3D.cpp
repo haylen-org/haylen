@@ -131,8 +131,8 @@ std::optional<std::size_t> MorphTargets3D::findTarget(std::string_view name) con
     return found != names.end() ? std::optional(found->second) : std::nullopt;
 }
 
-std::optional<std::size_t> MorphTargets3D::findTarget(FaceExpression3D expression) const noexcept {
-    return findTarget(core::EnumNames<FaceExpression3D>::name(expression));
+std::optional<std::size_t> MorphTargets3D::findTarget(xr::Face::Expression expression) const noexcept {
+    return findTarget(core::EnumNames<xr::Face::Expression>::name(expression));
 }
 
 void MorphTargets3D::apply(std::span<const float> weights, const Vertices& vertices) const {

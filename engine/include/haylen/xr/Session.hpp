@@ -23,7 +23,9 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/xr/Anchor.hpp"
+#include "haylen/xr/Body.hpp"
 #include "haylen/xr/ExtensionClient.hpp"
+#include "haylen/xr/Face.hpp"
 #include "haylen/xr/Hand.hpp"
 #include "haylen/xr/HitTest.hpp"
 #include "haylen/xr/Layer.hpp"
@@ -63,7 +65,7 @@ class Session final {
     using TargetRayMode = SessionClient::TargetRayMode;
     using BlendMode = SessionClient::BlendMode;
 
-    // What happened to a hand, a plane, a mesh or an anchor that the session tracks in the frame that began last.
+    // What happened to a hand, the body, the face, a plane, a mesh or an anchor that the session tracks in the frame that began last.
     enum class Change : std::uint8_t {
         Added,
         Changed,
@@ -254,6 +256,16 @@ class Session final {
         return hands;
     }
 
+    // The body that the runtime or an extension of a plugin tracks, of the person who wears the headset or whom the camera of a phone sees, which is tracked while one of them publishes it.
+    [[nodiscard]] const Body& getBody() const noexcept {
+        return body;
+    }
+
+    // The face that the runtime or an extension of a plugin tracks, with how far it makes each expression, which is tracked while one of them publishes it.
+    [[nodiscard]] const Face& getFace() const noexcept {
+        return face;
+    }
+
     // The planes of the world that the runtime and the extensions publish, in the order they found them.
     [[nodiscard]] std::span<const Plane> getPlanes() const noexcept {
         return planes;
@@ -363,6 +375,8 @@ class Session final {
     struct TrackingChange {
         enum class Kind : std::uint8_t {
             Hand,
+            Body,
+            Face,
             Plane,
             SceneMesh,
             Anchor,
@@ -406,6 +420,10 @@ class Session final {
 
     void trackHand(std::uint32_t source, const TrackingClient::Hand& hand, std::span<const HaylenXrTrackingJoint> joints);
     void loseHand(std::uint32_t source, Handedness handedness) noexcept;
+    void trackBody(std::uint32_t source, std::span<const HaylenXrTrackingBodyJoint> joints);
+    void loseBody(std::uint32_t source) noexcept;
+    void trackFace(std::uint32_t source, const TrackingClient::Face& published, std::span<const float> weights);
+    void loseFace(std::uint32_t source) noexcept;
     void trackPlane(std::uint32_t source, const TrackingClient::Plane& plane, std::span<const HaylenVec2> polygon);
     void losePlane(std::uint32_t source, std::uint64_t key);
     void trackMesh(std::uint32_t source, const TrackingClient::SceneMesh& mesh, std::span<const HaylenVec3> vertices, std::span<const std::uint32_t> indices);
@@ -505,6 +523,10 @@ class Session final {
     std::uint64_t nextId = 1;
     std::array<Hand, 2> hands{};
     std::array<std::uint32_t, 2> handSources{};
+    Body body;
+    std::uint32_t bodySource = 0;
+    Face face;
+    std::uint32_t faceSource = 0;
     std::vector<Plane> planes;
     std::vector<Origin> planeOrigins;
     std::vector<SceneMesh> meshes;

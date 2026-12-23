@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/xr/Body.hpp"
 #include "haylen/xr/ExtensionsClient.hpp"
+#include "haylen/xr/Face.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Session.hpp"
 #include "haylen/xr/TrackingClient.hpp"
@@ -320,6 +322,42 @@ TEST_F(XrTest, ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp) {
     fixture.runLua("owner = nil collectgarbage()");
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #session.anchors") == "1"; }));
     EXPECT_EQ(fixture.lua("return tostring(placed.removed) .. ', ' .. table.concat(heard, ', ')"), "true, right true, plane added, anchor added, anchor added, anchor removed");
+    fixture.runLua("session:close()");
+    provided->report(haylen::xr::Session::State::Ended);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The body and the face that a runtime tracks reach a script by the names of their joints and expressions, with an event as each one is found.
+TEST_F(XrTest, ReadsTheBodyAndTheFaceOfThePersonByName) {
+    test::LuaFixture fixture;
+    test::TestXrRuntime runtime;
+    runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
+    std::vector<HaylenXrTrackingBodyJoint> joints(haylen::xr::Body::kJoints, haylen::xr::TrackingClient::BodyJoint::toC({}));
+    joints[static_cast<std::size_t>(haylen::xr::Body::Joint::LeftHand)] = haylen::xr::TrackingClient::BodyJoint::toC({.location = {.tracked = true, .pose = {.position = haylen::math::Vec3{-0.75F, 1.5F, 0.0F}, .orientation = haylen::math::Quat::identity()}}, .confidence = 0.5F});
+    std::vector<float> weights(haylen::xr::Face::kExpressions, 0.0F);
+    weights[static_cast<std::size_t>(haylen::xr::Face::Expression::MouthSmileLeft)] = 0.75F;
+    // clang-format off
+    runtime.track = [&](const haylen::xr::TrackingClient& tracking) {
+        tracking.setBody(joints);
+        tracking.setFace({.location = {.tracked = true, .pose = {.position = haylen::math::Vec3{0.0F, 1.5F, 0.0F}, .orientation = haylen::math::Quat::identity()}}, .upperConfidence = 1.0F, .lowerConfidence = 0.5F}, weights);
+    };
+    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.runLua(R"(
+        xr, async, events = require('haylen.xr'), require('async'), require('haylen.events')
+        heard = {}
+        events.on('xrBodyChanged', function(changed) heard[#heard + 1] = 'body ' .. tostring(changed.tracked) end)
+        events.on('xrFaceChanged', function(changed) heard[#heard + 1] = 'face ' .. tostring(changed.tracked) end)
+        async.spawn(function() session = xr.requestSessionAsync({mode = 'immersiveVr'}):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&runtime] { return runtime.getSession() != nullptr; }));
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(haylen::xr::Session::State::Focused);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and session.body.tracked and session.face.tracked") == "true"; }));
+    EXPECT_EQ(fixture.lua("local hand = session.body.joints.leftHand return tostring(hand.tracked) .. ' ' .. tostring(hand.position) .. ' ' .. hand.confidence .. ' ' .. tostring(session.body.joints.hips.tracked)"), "true Vec3(-0.75, 1.5, 0.0) 0.5 false");
+    EXPECT_EQ(fixture.lua("local face = session.face return tostring(face.location.position) .. ' ' .. face.upperConfidence .. ' ' .. face.lowerConfidence .. ' ' .. face.expressions.mouthSmileLeft .. ' ' .. face.expressions.jawOpen"), "Vec3(0.0, 1.5, 0.0) 1.0 0.5 0.75 0.0");
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "body true, face true");
     fixture.runLua("session:close()");
     provided->report(haylen::xr::Session::State::Ended);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

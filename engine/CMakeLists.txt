@@ -1495,7 +1495,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/ScriptNodes3D.cpp
     src/3d/animation/Skeleton3D.cpp
     src/3d/animation/SkeletonModifier3D.cpp
-    src/3d/animation/SkeletonModifiers3D.cpp
+    src/3d/animation/SkeletonModifiers3D.cpp src/3d/animation/SkeletonRest3D.cpp
     src/3d/animation/Skin3D.cpp
     src/3d/animation/SkinWeights3D.cpp
     src/3d/animation/Skinning3D.cpp
@@ -1504,7 +1504,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/Timeline3D.cpp
     src/3d/animation/TimelinePlayer3D.cpp
     src/3d/animation/Track3D.cpp
-    src/3d/animation/TrackedHand3D.cpp
+    src/3d/animation/TrackedBody3D.cpp src/3d/animation/TrackedFace3D.cpp src/3d/animation/TrackedHand3D.cpp
     src/3d/animation/TwistDistribution3D.cpp
     src/3d/animation/TwoBoneIk3D.cpp
 )
@@ -1977,7 +1977,7 @@ target_include_directories(haylen-system-readers PRIVATE "${CMAKE_CURRENT_LIST_D
 target_link_libraries(haylen-system-readers PUBLIC haylen-portable-runtime)
 # The conversions and the controller profiles of the OpenXR runtime read only the types of OpenXR, so the tests of the hosts that build OpenXR reach them without a headset.
 if(HAYLEN_OPENXR)
-  target_sources(haylen-system-readers PRIVATE src/runtime/openxr/Conversions.cpp src/runtime/openxr/Profiles.cpp)
+  target_sources(haylen-system-readers PRIVATE src/runtime/openxr/BodyRest.cpp src/runtime/openxr/Conversions.cpp src/runtime/openxr/FaceShares.cpp src/runtime/openxr/Profiles.cpp)
   target_link_libraries(haylen-system-readers PUBLIC OpenXR::headers)
 endif()
 haylen_enable_warnings(haylen-system-readers)
@@ -2117,7 +2117,7 @@ endif()
 
 # The runtime `openXr` of Windows, Linux and Android shows the immersive sessions of an app in the headset of the OpenXR runtime of the system, and its part of Android names the virtual machine and the activity of the app to the loader of OpenXR.
 if(HAYLEN_OPENXR)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/openxr/Actions.cpp src/runtime/openxr/Anchors.cpp src/runtime/openxr/Container.cpp src/runtime/openxr/DeviceProvider.cpp src/runtime/openxr/EntityAnchors.cpp src/runtime/openxr/Foveation.cpp src/runtime/openxr/Hands.cpp src/runtime/openxr/Instance.cpp src/runtime/openxr/Layers.cpp src/runtime/openxr/Models.cpp src/runtime/openxr/Runtime.cpp src/runtime/openxr/Session.cpp src/runtime/openxr/SpaceAnchors.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/openxr/Actions.cpp src/runtime/openxr/Anchors.cpp src/runtime/openxr/AndroidFace.cpp src/runtime/openxr/BdBody.cpp src/runtime/openxr/BdFace.cpp src/runtime/openxr/Body.cpp src/runtime/openxr/Container.cpp src/runtime/openxr/DeviceProvider.cpp src/runtime/openxr/EntityAnchors.cpp src/runtime/openxr/Face.cpp src/runtime/openxr/FbBody.cpp src/runtime/openxr/FbFace.cpp src/runtime/openxr/Foveation.cpp src/runtime/openxr/Hands.cpp src/runtime/openxr/HtcBody.cpp src/runtime/openxr/HtcFace.cpp src/runtime/openxr/Instance.cpp src/runtime/openxr/Layers.cpp src/runtime/openxr/Models.cpp src/runtime/openxr/Runtime.cpp src/runtime/openxr/Session.cpp src/runtime/openxr/SpaceAnchors.cpp)
   if(ANDROID)
     list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/android/OpenXr.cpp)
   endif()

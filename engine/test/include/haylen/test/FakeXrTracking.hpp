@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `0b5a02b783f1aba3dcd9f74f2f5c59ef3ea44274b46bbb0c74e15f98d1f59708`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `5509b8422ef917e5c7eea16c26095e051cf7279b40d4d8d728b36d876d701ed4`.
 #pragma once
 
 #include <functional>
@@ -30,6 +30,10 @@ class FakeXrTracking final : public haylen::xr::TrackingProvider {
         std::function<void()> removeLight;
         std::function<void(const haylen::xr::TrackingClient::Depth& depth)> setDepth;
         std::function<void(std::uint32_t view)> removeDepth;
+        std::function<void(std::span<const HaylenXrTrackingBodyJoint> joints)> setBody;
+        std::function<void()> removeBody;
+        std::function<void(const haylen::xr::TrackingClient::Face& face, std::span<const float> weights)> setFace;
+        std::function<void()> removeFace;
     };
 
     Answers answers;
@@ -146,6 +150,34 @@ class FakeXrTracking final : public haylen::xr::TrackingProvider {
         calls.emplace_back("removeDepth");
         if (answers.removeDepth) {
             answers.removeDepth(view);
+        }
+    }
+
+    void setBody(std::span<const HaylenXrTrackingBodyJoint> joints) override {
+        calls.emplace_back("setBody");
+        if (answers.setBody) {
+            answers.setBody(joints);
+        }
+    }
+
+    void removeBody() noexcept override {
+        calls.emplace_back("removeBody");
+        if (answers.removeBody) {
+            answers.removeBody();
+        }
+    }
+
+    void setFace(const haylen::xr::TrackingClient::Face& face, std::span<const float> weights) override {
+        calls.emplace_back("setFace");
+        if (answers.setFace) {
+            answers.setFace(face, weights);
+        }
+    }
+
+    void removeFace() noexcept override {
+        calls.emplace_back("removeFace");
+        if (answers.removeFace) {
+            answers.removeFace();
         }
     }
 };

@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "gpu/openxr/Results.hpp"
 #include "runtime/openxr/Anchors.hpp"
 
 namespace haylen::platform::openxr {
@@ -41,10 +40,6 @@ class EntityAnchors final : public Anchors {
 
     // No future, typed as a future, which is a pointer on some processors and a number on others.
     static constexpr XrFutureEXT kNoFuture = XR_NULL_FUTURE_EXT;
-
-    template <typename T> void find(const char* name, T& function) const {
-        gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), name, reinterpret_cast<PFN_xrVoidFunction*>(&function)), "find the functions of its anchors");
-    }
 
     [[nodiscard]] bool finishContext(const haylen::xr::TrackingClient& tracking);
     void fix(Entry& entry, XrSpace base, XrTime time);

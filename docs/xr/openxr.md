@@ -55,11 +55,11 @@ The runtime paces the frames of the app while a session runs, since its wait for
 
 ## What a session offers
 
-A session of OpenXR has the spaces `viewer`, `local`, `localFloor`, `stage` and `unbounded` where the runtime offers them, and a session that asks for a space that the runtime does not offer fails with the reason. The bounds of a session in the space `stage` are the rectangle of the play area that the person set up, which the session reports again when the person changes it. The feature `handTracking` needs `XR_EXT_hand_tracking`, and the name of a space is a feature that the session grants where the runtime offers that space. A session that requires a feature that the runtime does not grant fails.
+A session of OpenXR has the spaces `viewer`, `local`, `localFloor`, `stage` and `unbounded` where the runtime offers them, and a session that asks for a space that the runtime does not offer fails with the reason. The bounds of a session in the space `stage` are the rectangle of the play area that the person set up, which the session reports again when the person changes it. The feature `handTracking` needs `XR_EXT_hand_tracking`, the features `bodyTracking` and `faceTracking` one of the extensions of the section [the body and the face](#the-body-and-the-face), and the name of a space is a feature that the session grants where the runtime offers that space. A session that requires a feature that the runtime does not grant fails.
 
 The blend modes of the session are those that the headset offers, and the app picks one with `session.blendMode`. The frame rates come from `XR_FB_display_refresh_rate` where the runtime has it, so `session:requestFrameRate(rate)` asks the headset for one of `session.frameRates`, and a runtime without it keeps its own. The scale of the views shrinks the part of each image that the views draw into.
 
-The extensions that the engine enables where the runtime offers them are `XR_EXT_hand_tracking`, `XR_FB_display_refresh_rate`, `XR_EXT_local_floor`, `XR_MSFT_unbounded_reference_space`, `XR_EXT_render_model`, `XR_EXT_interaction_render_model` and those of the layers, the anchors and the foveation below, besides the binding of the graphics API. The list `xr.openXrExtensions` of `haylen.json` enables more, such as `XR_FB_passthrough`, which a plugin then reaches through the handles of the session, and the log names each one that the runtime does not offer.
+The extensions that the engine enables where the runtime offers them are `XR_EXT_hand_tracking`, `XR_FB_display_refresh_rate`, `XR_EXT_local_floor`, `XR_MSFT_unbounded_reference_space`, `XR_EXT_render_model`, `XR_EXT_interaction_render_model` and those of the body, the face, the layers, the anchors and the foveation below, besides the binding of the graphics API. The list `xr.openXrExtensions` of `haylen.json` enables more, such as `XR_FB_passthrough`, which a plugin then reaches through the handles of the session, and the log names each one that the runtime does not offer.
 
 ## Layers, anchors and foveation
 
@@ -94,6 +94,19 @@ Beside it, the action set of the app, named for people by the name of the app, h
 The models of the controllers come from `XR_EXT_render_model` and `XR_EXT_interaction_render_model` where the runtime offers them, once the app asks for them with `session:requestModels`, which the controllers of `graphics3d.newXrControllers` do. The session lists the models of the controllers that the person holds after the actions of a frame synced, and again when the runtime tells that they changed. Each model has the space at its root, which the frame locates, the file of glTF of the runtime and the states of its nodes that move. A runtime that has a model only in a file that needs an extension of glTF that Haylen does not read leaves that model out with a warning, so the controller shows the model of Haylen.
 
 A source exists only while the runtime binds a profile to its hand, and its profile follows the controller that the person picks up. A trigger or a squeeze presses past half of its travel. A session with the feature `handTracking` publishes the 26 joints of each hand that the runtime tracks into `session.hands`, in the order of the hand skeleton of XR, with the pinch from the gap between the tips of the thumb and the index finger past their radii, and the aim of the source of the same hand.
+
+## The body and the face
+
+The features `bodyTracking` and `faceTracking` take the first extension of each row that the runtime offers and that the headset supports:
+
+| Feature | Extensions, in their order |
+| --- | --- |
+| `bodyTracking` | `XR_FB_body_tracking`, with `XR_META_body_tracking_full_body` for the legs, `XR_BD_body_tracking`, `XR_HTC_body_tracking` |
+| `faceTracking` | `XR_ANDROID_face_tracking`, `XR_FB_face_tracking2`, `XR_BD_facial_simulation`, `XR_HTC_facial_tracking` |
+
+Each extension names its joints and its expressions in its own way, and the session publishes them all in the one form of the [body and the face](input.md#the-body-and-the-face): the 22 joints with their turns from the pose of a T, and the 52 expressions, each the share that it takes of the expressions of the extension. An expression that an extension does not track stays at `0`, such as the brows of a headset that reads the eyes and the lips alone. A joint that the runtime infers without tracking it has the confidence `0`.
+
+A headset asks the person for a permission before it tracks the body or the face, such as `android.permission.FACE_TRACKING`. The engine declares and asks for no permission, so a plugin declares it and asks the person before the app opens the session. When the runtime refuses the tracker, a session that requires the feature fails with the reason, and one that names it as optional runs without it, leaves it out of `session.features` and writes the reason to the log.
 
 ## Objects for plugins
 

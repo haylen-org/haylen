@@ -4,6 +4,7 @@
 #include <bit>
 #include <cmath>
 #include <exception>
+#include <format>
 #include <iterator>
 #include <optional>
 #include <span>
@@ -36,9 +37,12 @@ Session::Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeCl
     }
 
     actions = std::make_unique<Actions>(instance, session.get(), appBindings);
-    if (std::ranges::find(features, kHandTracking) != features.end()) {
-        hands = std::make_unique<Hands>(instance.get(), session.get());
+    if (hasFeature(kHandTracking)) {
+        hands = std::make_unique<Hands>(instance, session.get());
     }
+
+    trackedBody = startTracker<Body>(kBodyTracking, request);
+    trackedFace = startTracker<Face>(kFaceTracking, request);
 
     if (Models::isOffered(instance)) {
         models = std::make_unique<Models>(instance, session.get());
@@ -85,7 +89,7 @@ void Session::grantFeatures(const haylen::xr::RuntimeClient::Request& request) {
 
     for (const HaylenString& feature : request.optional) {
         const std::string name(core::ContractValues::fromC(feature));
-        if (grants(name) && std::ranges::find(features, name) == features.end()) {
+        if (grants(name) && !hasFeature(name)) {
             features.push_back(name);
         }
     }
@@ -97,6 +101,14 @@ bool Session::grants(std::string_view name) const {
         return tracksHands();
     }
 
+    if (name == kBodyTracking) {
+        return Body::isOffered(instance, system);
+    }
+
+    if (name == kFaceTracking) {
+        return Face::isOffered(instance, system);
+    }
+
     const std::optional<haylen::xr::SessionClient::Space> named = core::EnumNames<haylen::xr::SessionClient::Space>::fromName(name);
     return named && std::ranges::find(offeredSpaces, Conversions::toReferenceSpace(*named)) != offeredSpaces.end();
 }
@@ -106,10 +118,35 @@ bool Session::tracksHands() const {
         return false;
     }
 
-    XrSystemHandTrackingPropertiesEXT handTracking{.type = XR_TYPE_SYSTEM_HAND_TRACKING_PROPERTIES_EXT, .next = nullptr, .supportsHandTracking = XR_FALSE};
-    XrSystemProperties properties{.type = XR_TYPE_SYSTEM_PROPERTIES, .next = &handTracking, .systemId = XR_NULL_SYSTEM_ID, .vendorId = 0, .systemName = {}, .graphicsProperties = {}, .trackingProperties = {}};
-    gpu::openxr::Results::check(xrGetSystemProperties(instance.get(), system, &properties), "describe its headset");
-    return handTracking.supportsHandTracking == XR_TRUE;
+    return instance.readProperties<XrSystemHandTrackingPropertiesEXT>(system, XR_TYPE_SYSTEM_HAND_TRACKING_PROPERTIES_EXT).supportsHandTracking == XR_TRUE;
+}
+
+bool Session::hasFeature(std::string_view name) const noexcept {
+    return std::ranges::find(features, name) != features.end();
+}
+
+void Session::withdrawFeature(std::string_view feature, const haylen::xr::RuntimeClient::Request& request, std::string_view reason) {
+    const bool required = std::ranges::any_of(request.required, [feature](const HaylenString& name) { return core::ContractValues::fromC(name) == feature; });
+    if (required) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The session requires the feature \"{}\", which the runtime refused. {}", feature, reason));
+    }
+
+    std::erase(features, feature);
+    core::Log::warning("The session of OpenXR runs without the feature \"{}\". {}", feature, reason);
+}
+
+void Session::dropPerson() noexcept {
+    if (hands) {
+        hands->drop(tracking);
+    }
+
+    if (trackedBody) {
+        trackedBody->drop(tracking);
+    }
+
+    if (trackedFace) {
+        trackedFace->drop(tracking);
+    }
 }
 
 // A session of `immersiveAr` shows the world through the views, so it starts in a blend mode that mixes them with it, and a session of `immersiveVr` covers the world where the headset can.
@@ -208,9 +245,10 @@ void Session::readFrameRates() {
         return;
     }
 
-    const auto enumerate = load<PFN_xrEnumerateDisplayRefreshRatesFB>("xrEnumerateDisplayRefreshRatesFB");
-    getRefreshRate = load<PFN_xrGetDisplayRefreshRateFB>("xrGetDisplayRefreshRateFB");
-    requestRefreshRate = load<PFN_xrRequestDisplayRefreshRateFB>("xrRequestDisplayRefreshRateFB");
+    PFN_xrEnumerateDisplayRefreshRatesFB enumerate = nullptr;
+    instance.findFunction("xrEnumerateDisplayRefreshRatesFB", enumerate, "find a function of its extensions");
+    instance.findFunction("xrGetDisplayRefreshRateFB", getRefreshRate, "find a function of its extensions");
+    instance.findFunction("xrRequestDisplayRefreshRateFB", requestRefreshRate, "find a function of its extensions");
     std::uint32_t count = 0;
     gpu::openxr::Results::check(enumerate(session.get(), 0, &count, nullptr), "list the refresh rates of its display");
     frameRates.resize(count);
@@ -293,10 +331,7 @@ void Session::finish() {
         endFrame();
     }
 
-    if (hands) {
-        hands->drop(tracking);
-    }
-
+    dropPerson();
     if (models) {
         models->drop();
     }
@@ -375,10 +410,7 @@ void Session::stopContainer() {
         endFrame();
     }
 
-    if (hands) {
-        hands->drop(tracking);
-    }
-
+    dropPerson();
     if (models) {
         models->drop();
     }
@@ -474,6 +506,14 @@ haylen::xr::SessionClient::Frame Session::beginFrame() {
     }
     if (hands) {
         hands->publish(tracking, base, frame.predictedDisplayTime, actions->getAims());
+    }
+
+    if (trackedBody) {
+        trackedBody->publish(tracking, base, frame.predictedDisplayTime);
+    }
+
+    if (trackedFace) {
+        trackedFace->publish(tracking, locate(haylen::xr::SessionClient::Space::Viewer, space), frame.predictedDisplayTime);
     }
 
     if (anchors) {

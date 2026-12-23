@@ -7,11 +7,11 @@
 
 namespace haylen::platform::openxr {
 
-Hands::Hands(XrInstance instance, XrSession session) : joints(haylen::xr::Hand::kJoints) {
+Hands::Hands(const Instance& instance, XrSession session) : joints(haylen::xr::Hand::kJoints) {
     static_assert(XR_HAND_JOINT_COUNT_EXT == haylen::xr::Hand::kJoints);
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance, "xrCreateHandTrackerEXT", reinterpret_cast<PFN_xrVoidFunction*>(&createTracker)), "find the functions of its hand tracking");
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance, "xrDestroyHandTrackerEXT", reinterpret_cast<PFN_xrVoidFunction*>(&destroyTracker)), "find the functions of its hand tracking");
-    gpu::openxr::Results::check(xrGetInstanceProcAddr(instance, "xrLocateHandJointsEXT", reinterpret_cast<PFN_xrVoidFunction*>(&locateJoints)), "find the functions of its hand tracking");
+    instance.findFunction("xrCreateHandTrackerEXT", createTracker, "find the functions of its hand tracking");
+    instance.findFunction("xrDestroyHandTrackerEXT", destroyTracker, "find the functions of its hand tracking");
+    instance.findFunction("xrLocateHandJointsEXT", locateJoints, "find the functions of its hand tracking");
 
     const std::array<XrHandEXT, 2> hands{XR_HAND_LEFT_EXT, XR_HAND_RIGHT_EXT};
     for (std::size_t index = 0; index < hands.size(); ++index) {

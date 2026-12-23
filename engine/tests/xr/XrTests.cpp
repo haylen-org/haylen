@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -22,7 +23,9 @@
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/xr/Body.hpp"
 #include "haylen/xr/ExtensionsClient.hpp"
+#include "haylen/xr/Face.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Xr.hpp"
 #include "support/ActionBindings.hpp"
@@ -223,6 +226,77 @@ TEST_F(XrTest, AsksTheExtensionsForTheirFeaturesAndPublishesWhatTheyTrack) {
     EXPECT_EQ(planes[1].change, Session::Change::Removed);
     ASSERT_EQ(hands.size(), 2U);
     EXPECT_FALSE(hands[1].tracked);
+}
+
+// A runtime publishes the body and the face of the person, whose joints and expressions the app reads by name, each with one event as it finds or loses it, and refuses what its contract does not hold.
+TEST_F(XrTest, PublishesTheBodyAndTheFaceThatARuntimeTracks) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    std::vector<bool> bodies;
+    std::vector<bool> faces;
+    const core::ScopedConnection heardBodies(engine.getEvents().on<Xr::BodyChanged>([&bodies](const Xr::BodyChanged& changed, core::EventBus::Event&) { bodies.push_back(changed.tracked); }));
+    const core::ScopedConnection heardFaces(engine.getEvents().on<Xr::FaceChanged>([&faces](const Xr::FaceChanged& changed, core::EventBus::Event&) { faces.push_back(changed.tracked); }));
+
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveVr);
+    std::vector<HaylenXrTrackingBodyJoint> joints(Body::kJoints, TrackingClient::BodyJoint::toC({}));
+    joints[static_cast<std::size_t>(Body::Joint::LeftHand)] = TrackingClient::BodyJoint::toC({.location = {.tracked = true, .pose = {.position = math::Vec3{-0.7F, 1.4F, 0.0F}, .orientation = math::Quat::identity()}}, .confidence = 0.75F});
+    std::vector<float> weights(Face::kExpressions, 0.0F);
+    weights[static_cast<std::size_t>(Face::Expression::JawOpen)] = 0.5F;
+    std::size_t refused = 0;
+    // clang-format off
+    runtime.track = [&](const TrackingClient& tracking) {
+        tracking.setBody(joints);
+        tracking.setFace({.upperConfidence = 1.0F, .lowerConfidence = 0.25F}, weights);
+        try {
+            tracking.setBody(std::span(joints).first(3));
+        } catch (const core::ContractError&) {
+            ++refused;
+        }
+
+        const std::vector<float> beyond(Face::kExpressions, 1.5F);
+        try {
+            tracking.setFace({.upperConfidence = 1.0F, .lowerConfidence = 1.0F}, beyond);
+        } catch (const core::ContractError&) {
+            ++refused;
+        }
+    };
+    // clang-format on
+    add(engine, runtime);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    ASSERT_NE(opening->session, nullptr);
+    const std::shared_ptr<Session> session = opening->session;
+    EXPECT_FALSE(session->getBody().tracked);
+    EXPECT_FALSE(session->getFace().tracked);
+
+    fixture.frames(2);
+    EXPECT_EQ(refused, 4U);
+    ASSERT_TRUE(session->getBody().tracked);
+    EXPECT_FALSE(session->getBody().getJoint(Body::Joint::Hips).location.tracked);
+    EXPECT_FLOAT_EQ(session->getBody().getJoint(Body::Joint::LeftHand).location.pose.position.x, -0.7F);
+    EXPECT_FLOAT_EQ(session->getBody().getJoint(Body::Joint::LeftHand).confidence, 0.75F);
+    ASSERT_TRUE(session->getFace().tracked);
+    EXPECT_FLOAT_EQ(session->getFace().getWeight(Face::Expression::JawOpen), 0.5F);
+    EXPECT_FLOAT_EQ(session->getFace().getConfidence(Face::Expression::JawOpen), 0.25F);
+    EXPECT_FLOAT_EQ(session->getFace().getConfidence(Face::Expression::EyeBlinkLeft), 1.0F);
+    EXPECT_EQ(bodies, std::vector<bool>{true});
+    EXPECT_EQ(faces, std::vector<bool>{true});
+
+    // clang-format off
+    runtime.track = [](const TrackingClient& tracking) {
+        tracking.removeBody();
+        tracking.removeFace();
+    };
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_FALSE(session->getBody().tracked);
+    EXPECT_FALSE(session->getFace().tracked);
+    EXPECT_EQ(bodies, (std::vector<bool>{true, false}));
+    EXPECT_EQ(faces, (std::vector<bool>{true, false}));
 }
 
 // An extension that fails a frame leaves the session with what it published, and the app sees its failure as an error of the engine.

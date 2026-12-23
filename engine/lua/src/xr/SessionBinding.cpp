@@ -344,6 +344,51 @@ void SessionBinding::pushHand(lua_State* L, const haylen::xr::Hand& hand) {
     lua_setfield(L, -2, "joints");
 }
 
+// The body is `{tracked, joints}`, where `joints` holds each joint by its name as `{tracked, position, orientation, confidence}`.
+int SessionBinding::body(lua_State* L) {
+    const haylen::xr::Body& followed = lua::Userdata::check<haylen::xr::Session>(L, 1).getBody();
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, followed.tracked);
+    lua_setfield(L, -2, "tracked");
+
+    lua_createtable(L, 0, static_cast<int>(haylen::xr::Body::kJoints));
+    for (std::size_t index = 0; index < haylen::xr::Body::kJoints; ++index) {
+        const haylen::xr::TrackingClient::BodyJoint& joint = followed.joints[index];
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::xr::Body::Joint>::name(static_cast<haylen::xr::Body::Joint>(index)));
+        pushLocation(L, joint.location);
+        lua::Stack::push(L, joint.confidence);
+        lua_setfield(L, -2, "confidence");
+        lua_rawset(L, -3);
+    }
+
+    lua_setfield(L, -2, "joints");
+    return 1;
+}
+
+// The face is `{tracked, location, upperConfidence, lowerConfidence, expressions}`, where `location` is `{tracked, position, orientation}` and `expressions` holds the weight of each expression by its name.
+int SessionBinding::face(lua_State* L) {
+    const haylen::xr::Face& followed = lua::Userdata::check<haylen::xr::Session>(L, 1).getFace();
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, followed.tracked);
+    lua_setfield(L, -2, "tracked");
+    pushLocation(L, followed.location);
+    lua_setfield(L, -2, "location");
+    lua::Stack::push(L, followed.upperConfidence);
+    lua_setfield(L, -2, "upperConfidence");
+    lua::Stack::push(L, followed.lowerConfidence);
+    lua_setfield(L, -2, "lowerConfidence");
+
+    lua_createtable(L, 0, static_cast<int>(haylen::xr::Face::kExpressions));
+    for (std::size_t index = 0; index < haylen::xr::Face::kExpressions; ++index) {
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::xr::Face::Expression>::name(static_cast<haylen::xr::Face::Expression>(index)));
+        lua::Stack::push(L, followed.weights[index]);
+        lua_rawset(L, -3);
+    }
+
+    lua_setfield(L, -2, "expressions");
+    return 1;
+}
+
 // Answers the left hand and then the right hand, each untracked while no runtime or extension follows it.
 int SessionBinding::hands(lua_State* L) {
     const std::span<const haylen::xr::Hand> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getHands();
@@ -574,7 +619,7 @@ int SessionBinding::close(lua_State* L) {
 }
 
 void SessionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &lua::Binding::native<&mode>).property("space", &lua::Binding::native<&space>).property("state", &lua::Binding::native<&state>).property("runtime", &lua::Binding::native<&runtime>).property("running", &lua::Binding::native<&running>).property("displayTime", &lua::Binding::native<&displayTime>).property("shown", &lua::Binding::native<&shown>).property("views", &lua::Binding::native<&views>).property("frameRate", &lua::Binding::native<&frameRate>).property("frameRates", &lua::Binding::native<&frameRates>).property("layers", &lua::Binding::native<&layers>).property("inputSources", &lua::Binding::native<&inputSources>).property("models", &lua::Binding::native<&models>).property("viewer", &lua::Binding::native<&viewer>).property("bounds", &lua::Binding::native<&bounds>).property("foveation", &lua::Binding::native<&foveation>, &lua::Binding::native<&setFoveation>).property("features", &lua::Binding::native<&features>).property("blendModes", &lua::Binding::native<&blendModes>).property("blendMode", &lua::Binding::native<&blendMode>, &lua::Binding::native<&setBlendMode>).property("hands", &lua::Binding::native<&hands>).property("planes", &lua::Binding::native<&planes>).property("sceneMeshes", &lua::Binding::native<&sceneMeshes>).property("anchors", &lua::Binding::native<&anchors>).property("hitTests", &lua::Binding::native<&hitTests>).property("cameras", &lua::Binding::native<&cameras>).property("depths", &lua::Binding::native<&depths>).property("light", &lua::Binding::native<&light>).function("locate", &lua::Binding::native<&locate>).function("boundsDistance", &lua::Binding::native<&boundsDistance>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("requestModels", &lua::Binding::native<&requestModels>).function("readModelData", &lua::Binding::native<&readModelData>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("addAnchor", &lua::Binding::native<&addAnchor>).function("addHitTest", &lua::Binding::native<&addHitTest>).function("depthAt", &lua::Binding::native<&depthAt>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::xr::Session>>).install();
+    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &lua::Binding::native<&mode>).property("space", &lua::Binding::native<&space>).property("state", &lua::Binding::native<&state>).property("runtime", &lua::Binding::native<&runtime>).property("running", &lua::Binding::native<&running>).property("displayTime", &lua::Binding::native<&displayTime>).property("shown", &lua::Binding::native<&shown>).property("views", &lua::Binding::native<&views>).property("frameRate", &lua::Binding::native<&frameRate>).property("frameRates", &lua::Binding::native<&frameRates>).property("layers", &lua::Binding::native<&layers>).property("inputSources", &lua::Binding::native<&inputSources>).property("models", &lua::Binding::native<&models>).property("viewer", &lua::Binding::native<&viewer>).property("bounds", &lua::Binding::native<&bounds>).property("foveation", &lua::Binding::native<&foveation>, &lua::Binding::native<&setFoveation>).property("features", &lua::Binding::native<&features>).property("blendModes", &lua::Binding::native<&blendModes>).property("blendMode", &lua::Binding::native<&blendMode>, &lua::Binding::native<&setBlendMode>).property("hands", &lua::Binding::native<&hands>).property("body", &lua::Binding::native<&body>).property("face", &lua::Binding::native<&face>).property("planes", &lua::Binding::native<&planes>).property("sceneMeshes", &lua::Binding::native<&sceneMeshes>).property("anchors", &lua::Binding::native<&anchors>).property("hitTests", &lua::Binding::native<&hitTests>).property("cameras", &lua::Binding::native<&cameras>).property("depths", &lua::Binding::native<&depths>).property("light", &lua::Binding::native<&light>).function("locate", &lua::Binding::native<&locate>).function("boundsDistance", &lua::Binding::native<&boundsDistance>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("requestModels", &lua::Binding::native<&requestModels>).function("readModelData", &lua::Binding::native<&readModelData>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("addAnchor", &lua::Binding::native<&addAnchor>).function("addHitTest", &lua::Binding::native<&addHitTest>).function("depthAt", &lua::Binding::native<&depthAt>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::xr::Session>>).install();
 }
 
 } // namespace haylen::lua::xr

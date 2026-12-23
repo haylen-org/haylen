@@ -4991,6 +4991,7 @@ class HaylenPageXr {
     static kColorFormats = { "rgba8unorm": 0, "rgba8unorm-srgb": 1, "bgra8unorm": 2, "rgba16float": 3 };
     static kDepthFormats = { none: 0, depth32Float: 3 };
     static kSpaces = { local: "local", localFloor: "local-floor", stage: "bounded-floor", unbounded: "unbounded", viewer: "viewer" };
+    static kUntracked = ["bodyTracking", "faceTracking"];
     static kStates = { visible: "focused", "visible-blurred": "visible", hidden: "running" };
     static kViewFloats = 14;
     static kInputNumbers = 29;
@@ -5085,6 +5086,12 @@ class HaylenPageXr {
             return;
         }
 
+        const untracked = HaylenPageXr.kUntracked.find((name) => required.split(",").includes(name));
+        if (untracked !== undefined) {
+            queueMicrotask(() => this.report(id, "unsupported", "ended", "The session requires the feature \"" + untracked + "\", which WebXR does not give apps. Ask for it as an optional feature to run without it."));
+            return;
+        }
+
         if (navigator.userActivation && !navigator.userActivation.isActive) {
             queueMicrotask(() => this.report(id, "denied", "ended", "Browsers start a session of WebXR only right after a click, a tap or a key of the person. Ask for the session when the person presses a button."));
             return;
@@ -5103,13 +5110,14 @@ class HaylenPageXr {
         );
     }
 
-    // The features of WebXR take the words of the names of the engine with dashes, such as "handTracking" for "hand-tracking".
+    // The features of WebXR take the words of the names of the engine with dashes, such as "handTracking" for "hand-tracking", without those that no browser tracks for an app.
     static features(line) {
         if (line === "") {
             return [];
         }
 
-        return line.split(",").map((name) => name.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()));
+        const names = line.split(",").filter((name) => !HaylenPageXr.kUntracked.includes(name));
+        return names.map((name) => name.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()));
     }
 
     async start(id, entry, session) {

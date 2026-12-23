@@ -8,6 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/TrackingClient.hpp"
+#include "runtime/openxr/Instance.hpp"
 
 namespace haylen::platform::openxr {
 
@@ -15,7 +16,7 @@ namespace haylen::platform::openxr {
 class Hands final {
   public:
     // Makes a tracker for each hand. Throws `std::runtime_error` with a sentence for a runtime that refuses them.
-    Hands(XrInstance instance, XrSession session);
+    Hands(const Instance& instance, XrSession session);
     ~Hands();
 
     Hands(const Hands&) = delete;

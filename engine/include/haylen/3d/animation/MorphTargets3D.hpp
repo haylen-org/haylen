@@ -11,8 +11,8 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/animation/FaceExpression3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/xr/Face.hpp"
 
 namespace haylen::gltf {
 struct Document;
@@ -64,7 +64,7 @@ class MorphTargets3D final {
     [[nodiscard]] std::optional<std::size_t> findTarget(std::string_view name) const noexcept;
 
     // Finds the target of a face expression by the name of the expression.
-    [[nodiscard]] std::optional<std::size_t> findTarget(FaceExpression3D expression) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> findTarget(xr::Face::Expression expression) const noexcept;
 
     // Writes the base shape plus each target times its weight, with normals and tangents of a length of one again, where a normal or a tangent that the targets cancel stays zero. Weights may be negative or above one, as glTF allows. Allocates nothing. Throws `std::invalid_argument` for weights of another count than the targets or not finite, and spans of other sizes than the vertices.
     void apply(std::span<const float> weights, const Vertices& vertices) const;

@@ -116,4 +116,4 @@ void SpaceExtension::start(haylen::xr::SessionClient session, haylen::xr::Tracki
 }
 ```
 
-The compositor layer composes no layers of its own, so the 3D renderer draws the composition layers of the app into the views. A plugin that needs another provider of ARKit, such as hand tracking, which asks the person first, runs it in an ARKit session of its own and publishes what it tracks through the extensions of XR.
+The system gives apps neither the body nor the face of the person, so `session.body` and `session.face` stay untracked. The compositor layer composes no layers of its own, so the 3D renderer draws the composition layers of the app into the views. A plugin that needs another provider of ARKit, such as hand tracking, which asks the person first, runs it in an ARKit session of its own and publishes what it tracks through the extensions of XR.

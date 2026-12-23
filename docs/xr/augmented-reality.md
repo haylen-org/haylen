@@ -106,6 +106,8 @@ A plugin brings augmented reality to a platform with a runtime of XR, as the [gu
 - `setLight` hands the estimate of the light with its harmonics, and `removeLight` takes it away.
 - `setDepth` hands the depth of a view in millimeters of 16 bits or meters of 32 bits, with the terms of its texture coordinates, and `removeDepth` takes it away.
 - `setHits` hands the hits of a hit test that the engine asked the session for through `addHitTest`, by the number that the session gave it, and the engine names the plane of a hit by the number of the plane that the runtime published.
+- `setBody` hands the 22 joints of the body of the person whom the camera sees, each with its turn from the pose of a T, and `removeBody` tells that the runtime lost it.
+- `setFace` hands the place of the head and the weights of the 52 expressions, and `removeFace` tells that the runtime lost it.
 
 ```cpp
 void PhoneSession::publish(const haylen::xr::TrackingClient& tracking, const Frame& frame) {
@@ -116,5 +118,10 @@ void PhoneSession::publish(const haylen::xr::TrackingClient& tracking, const Fra
     }
 }
 ```
+
+On iPhones and iPads such a plugin runs ARKit, whose data fits the contract in a few steps:
+
+- The body comes from an `ARBodyTrackingConfiguration`. Its `ARBodyAnchor` places the hips, and its `ARSkeleton3D` gives the transform of each joint in the space of the hips. The turn of a joint for `setBody` is its turn in the space of the session times the inverse of its turn in `ARSkeletonDefinition.neutralBodySkeleton3D`, which stands in the pose of a T, corrected by half a turn around the up axis where that skeleton looks along positive z.
+- The face comes from an `ARFaceTrackingConfiguration`. The `blendShapes` of its `ARFaceAnchor` carry the names of the 52 expressions, whose left and right are those of the person too, and the transform of the anchor is the place of the head, turned by half a turn around the up axis, since the face of ARKit looks along positive z.
 
 A runtime answers `addHitTest` with a number of its own and casts the ray of the request in every later frame, and answers `unsupported` where its system finds no surfaces. Every function of a frame runs on the frame thread, and the engine checks each value, so a size, a stride or a unit that does not fit raises `invalid` with its sentence.

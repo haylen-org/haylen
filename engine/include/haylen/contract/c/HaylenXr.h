@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `4145b3eeddfeaf179c5551581a49b7cc7ade9d20c1c95c7298534f54d6be751b`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `1f445d1449a0db33a2f4f7296caa3a985cee0aa27a911b03f6524019a2299187`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -358,6 +358,27 @@ typedef struct HaylenXrTrackingHand {
 // The id of the type of `HaylenXrTrackingHand`, the hash of `haylen.xr.Tracking.Hand`.
 static const uint64_t HAYLEN_XR_TRACKING_HAND_TYPE = 0xBA3CA7B9F600BCFEULL;
 
+// A joint of a body.
+typedef struct HaylenXrTrackingBodyJoint {
+    HaylenStruct header;
+    HaylenXrSessionLocation location;
+    float confidence;
+} HaylenXrTrackingBodyJoint;
+
+// The id of the type of `HaylenXrTrackingBodyJoint`, the hash of `haylen.xr.Tracking.BodyJoint`.
+static const uint64_t HAYLEN_XR_TRACKING_BODY_JOINT_TYPE = 0xB445075E2CBC1D71ULL;
+
+// A face that the runtime tracks.
+typedef struct HaylenXrTrackingFace {
+    HaylenStruct header;
+    HaylenXrSessionLocation location;
+    float upperConfidence;
+    float lowerConfidence;
+} HaylenXrTrackingFace;
+
+// The id of the type of `HaylenXrTrackingFace`, the hash of `haylen.xr.Tracking.Face`.
+static const uint64_t HAYLEN_XR_TRACKING_FACE_TYPE = 0xA3FF7442C98C24BEULL;
+
 // A flat surface of the world around the person.
 typedef struct HaylenXrTrackingPlane {
     HaylenStruct header;
@@ -509,7 +530,7 @@ typedef struct HaylenXrSessionTable {
     void (*release)(void* self);
 } HaylenXrSessionTable;
 
-// Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.
+// Where a runtime or an extension publishes what it tracks of a session of XR: the hands, the body and the face of a person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.
 typedef struct HaylenXrTrackingTable {
     // Publishes a hand that the runtime tracks in the frame.
     HaylenResult (*setHand)(void* self, const HaylenXrTrackingHand* hand, const HaylenXrTrackingJoint* joints, size_t jointsCount, HaylenError* error);
@@ -543,6 +564,14 @@ typedef struct HaylenXrTrackingTable {
     HaylenResult (*setDepth)(void* self, const HaylenXrTrackingDepth* depth, HaylenError* error);
     // Tells that the runtime no longer measures the depth of the room of a view.
     HaylenResult (*removeDepth)(void* self, uint32_t view, HaylenError* error);
+    // Publishes the body that the runtime tracks in the frame: the one of the person who wears the headset, or of the person whom the camera of a phone sees.
+    HaylenResult (*setBody)(void* self, const HaylenXrTrackingBodyJoint* joints, size_t jointsCount, HaylenError* error);
+    // Tells that the runtime no longer tracks the body.
+    void (*removeBody)(void* self);
+    // Publishes the face that the runtime tracks in the frame: the one of the person who wears the headset, or of the person whom the camera of a phone sees.
+    HaylenResult (*setFace)(void* self, const HaylenXrTrackingFace* face, const float* weights, size_t weightsCount, HaylenError* error);
+    // Tells that the runtime no longer tracks the face.
+    void (*removeFace)(void* self);
 } HaylenXrTrackingTable;
 
 // An extension of the sessions of XR, which a plugin adds to `Extensions` for a feature that a runtime offers behind a permission or an extension of its API, such as the joints of the hands, the planes and the meshes of the world, persistent anchors, the gaze, the face or the body. Before a runtime opens a session, the engine asks every extension for the features of that runtime that it needs, and adds them to the request, so a runtime of OpenXR enables the extensions of its API and a browser asks for the features of WebXR. Once the session opened, the extension reaches the system through the handles of `Session.getNative`, reads what it tracks in every frame and publishes it through the `Tracking` that it received, which the app reads as the hands, planes, meshes and anchors of the session. The plugin owns the permission of the feature and asks for it through the permission contract before the app opens the session.

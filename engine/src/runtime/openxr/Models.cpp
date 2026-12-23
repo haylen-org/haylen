@@ -17,19 +17,17 @@ bool Models::isOffered(const Instance& instance) noexcept {
 }
 
 Models::Models(const Instance& instance, XrSession owner) : session(owner) {
-    const auto load = [&instance](const char* name, auto& function) { gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), name, reinterpret_cast<PFN_xrVoidFunction*>(&function)), "find the functions of its models of controllers"); };
-
-    load("xrCreateRenderModelEXT", createModel);
-    load("xrDestroyRenderModelEXT", destroyModel);
-    load("xrGetRenderModelPropertiesEXT", getProperties);
-    load("xrCreateRenderModelSpaceEXT", createSpace);
-    load("xrCreateRenderModelAssetEXT", createAsset);
-    load("xrDestroyRenderModelAssetEXT", destroyAsset);
-    load("xrGetRenderModelAssetDataEXT", getAssetData);
-    load("xrGetRenderModelAssetPropertiesEXT", getAssetProperties);
-    load("xrGetRenderModelStateEXT", getState);
-    load("xrEnumerateInteractionRenderModelIdsEXT", enumerateIds);
-    load("xrGetRenderModelPoseTopLevelUserPathEXT", getUserPath);
+    instance.findFunction("xrCreateRenderModelEXT", createModel, "find the functions of its models of controllers");
+    instance.findFunction("xrDestroyRenderModelEXT", destroyModel, "find the functions of its models of controllers");
+    instance.findFunction("xrGetRenderModelPropertiesEXT", getProperties, "find the functions of its models of controllers");
+    instance.findFunction("xrCreateRenderModelSpaceEXT", createSpace, "find the functions of its models of controllers");
+    instance.findFunction("xrCreateRenderModelAssetEXT", createAsset, "find the functions of its models of controllers");
+    instance.findFunction("xrDestroyRenderModelAssetEXT", destroyAsset, "find the functions of its models of controllers");
+    instance.findFunction("xrGetRenderModelAssetDataEXT", getAssetData, "find the functions of its models of controllers");
+    instance.findFunction("xrGetRenderModelAssetPropertiesEXT", getAssetProperties, "find the functions of its models of controllers");
+    instance.findFunction("xrGetRenderModelStateEXT", getState, "find the functions of its models of controllers");
+    instance.findFunction("xrEnumerateInteractionRenderModelIdsEXT", enumerateIds, "find the functions of its models of controllers");
+    instance.findFunction("xrGetRenderModelPoseTopLevelUserPathEXT", getUserPath, "find the functions of its models of controllers");
     for (std::size_t index = 0; index < hands.size(); ++index) {
         hands[index] = instance.toPath(Profiles::kHands[index]);
     }

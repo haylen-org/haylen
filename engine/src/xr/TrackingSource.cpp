@@ -12,6 +12,22 @@ void TrackingSource::removeHand(SessionClient::Handedness handedness) noexcept {
     session.loseHand(source, handedness);
 }
 
+void TrackingSource::setBody(std::span<const HaylenXrTrackingBodyJoint> joints) {
+    session.trackBody(source, joints);
+}
+
+void TrackingSource::removeBody() noexcept {
+    session.loseBody(source);
+}
+
+void TrackingSource::setFace(const TrackingClient::Face& face, std::span<const float> weights) {
+    session.trackFace(source, face, weights);
+}
+
+void TrackingSource::removeFace() noexcept {
+    session.loseFace(source);
+}
+
 void TrackingSource::setPlane(const TrackingClient::Plane& plane, std::span<const HaylenVec2> polygon) {
     session.trackPlane(source, plane, polygon);
 }

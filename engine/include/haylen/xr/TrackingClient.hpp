@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `5d3f707422d18348da62ad53f7b24711568df0062aa9c1f51086e54330d77501`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c3d9cf28f02b6b1c145ae1adb09bbf269b6c328525b4d9a487c428228d77ca9c`.
 #pragma once
 
 #include <array>
@@ -20,7 +20,7 @@
 
 namespace haylen::xr {
 
-// The client of the interface `haylen.xr.Tracking`, which calls the table of its provider. Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.
+// The client of the interface `haylen.xr.Tracking`, which calls the table of its provider. Where a runtime or an extension publishes what it tracks of a session of XR: the hands, the body and the face of a person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.
 class TrackingClient final {
   public:
     // The values of the pixels of a depth image of the world.
@@ -268,6 +268,55 @@ class TrackingClient final {
         }
     };
 
+    // A joint of a body.
+    struct BodyJoint {
+        SessionClient::Location location{};
+        float confidence{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrTrackingBodyJoint toC(const BodyJoint& value) noexcept {
+            HaylenXrTrackingBodyJoint result{};
+            result.header.type = HAYLEN_XR_TRACKING_BODY_JOINT_TYPE;
+            result.header.next = value.next;
+            result.location = SessionClient::Location::toC(value.location);
+            result.confidence = value.confidence;
+            return result;
+        }
+        [[nodiscard]] static BodyJoint fromC(const HaylenXrTrackingBodyJoint& value) noexcept {
+            BodyJoint result;
+            result.location = SessionClient::Location::fromC(value.location);
+            result.confidence = value.confidence;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A face that the runtime tracks.
+    struct Face {
+        SessionClient::Location location{};
+        float upperConfidence{};
+        float lowerConfidence{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrTrackingFace toC(const Face& value) noexcept {
+            HaylenXrTrackingFace result{};
+            result.header.type = HAYLEN_XR_TRACKING_FACE_TYPE;
+            result.header.next = value.next;
+            result.location = SessionClient::Location::toC(value.location);
+            result.upperConfidence = value.upperConfidence;
+            result.lowerConfidence = value.lowerConfidence;
+            return result;
+        }
+        [[nodiscard]] static Face fromC(const HaylenXrTrackingFace& value) noexcept {
+            Face result;
+            result.location = SessionClient::Location::fromC(value.location);
+            result.upperConfidence = value.upperConfidence;
+            result.lowerConfidence = value.lowerConfidence;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // A flat surface of the world around the person.
     struct Plane {
         std::uint64_t id{};
@@ -466,6 +515,27 @@ class TrackingClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeDepth(self, view, failure.getError());
         failure.check(code, kName, "removeDepth");
+    }
+
+    void setBody(std::span<const HaylenXrTrackingBodyJoint> joints) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setBody(self, joints.data(), joints.size(), failure.getError());
+        failure.check(code, kName, "setBody");
+    }
+
+    void removeBody() const noexcept {
+        table->removeBody(self);
+    }
+
+    void setFace(const TrackingClient::Face& face, std::span<const float> weights) const {
+        const HaylenXrTrackingFace faceValue = TrackingClient::Face::toC(face);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setFace(self, &faceValue, weights.data(), weights.size(), failure.getError());
+        failure.check(code, kName, "setFace");
+    }
+
+    void removeFace() const noexcept {
+        table->removeFace(self);
     }
 
   private:

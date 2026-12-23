@@ -395,6 +395,73 @@ void Session::loseHand(std::uint32_t source, Handedness handedness) noexcept {
     changes.push_back({.kind = TrackingChange::Kind::Hand, .change = Change::Removed, .handedness = handedness});
 }
 
+// A body that the runtime and an extension both publish takes what came last, as a hand does, and only the source that published it last loses it.
+void Session::trackBody(std::uint32_t source, std::span<const HaylenXrTrackingBodyJoint> joints) {
+    if (joints.size() != Body::kJoints) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A body of XR has 22 joints in the order of the humanoid profile, while {} came.", joints.size()));
+    }
+
+    for (const HaylenXrTrackingBodyJoint& joint : joints) {
+        if (!(joint.confidence >= 0.0F && joint.confidence <= 1.0F)) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "The confidence of a joint of a body of XR runs from 0 to 1.");
+        }
+    }
+
+    for (std::size_t index = 0; index < Body::kJoints; ++index) {
+        body.joints[index] = TrackingClient::BodyJoint::fromC(joints[index]);
+    }
+
+    bodySource = source;
+    if (!body.tracked) {
+        body.tracked = true;
+        changes.push_back({.kind = TrackingChange::Kind::Body, .change = Change::Added});
+    }
+}
+
+void Session::loseBody(std::uint32_t source) noexcept {
+    if (!body.tracked || bodySource != source) {
+        return;
+    }
+
+    body.tracked = false;
+    changes.push_back({.kind = TrackingChange::Kind::Body, .change = Change::Removed});
+}
+
+void Session::trackFace(std::uint32_t source, const TrackingClient::Face& published, std::span<const float> weights) {
+    if (weights.size() != Face::kExpressions) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A face of XR has the weights of 52 expressions, while {} came.", weights.size()));
+    }
+
+    const auto inRange = [](float value) { return value >= 0.0F && value <= 1.0F; };
+    if (!inRange(published.upperConfidence) || !inRange(published.lowerConfidence)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The confidence of a face of XR runs from 0 to 1.");
+    }
+
+    if (!std::ranges::all_of(weights, inRange)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The weight of an expression of a face of XR runs from 0 to 1.");
+    }
+
+    face.location = published.location;
+    face.upperConfidence = published.upperConfidence;
+    face.lowerConfidence = published.lowerConfidence;
+    std::ranges::copy(weights, face.weights.begin());
+
+    faceSource = source;
+    if (!face.tracked) {
+        face.tracked = true;
+        changes.push_back({.kind = TrackingChange::Kind::Face, .change = Change::Added});
+    }
+}
+
+void Session::loseFace(std::uint32_t source) noexcept {
+    if (!face.tracked || faceSource != source) {
+        return;
+    }
+
+    face.tracked = false;
+    changes.push_back({.kind = TrackingChange::Kind::Face, .change = Change::Removed});
+}
+
 // A plane changes for the app when its outline, its alignment or its label change, while its pose follows the tracking in every frame.
 void Session::trackPlane(std::uint32_t source, const TrackingClient::Plane& plane, std::span<const HaylenVec2> polygon) {
     if (polygon.size() < 3) {
@@ -721,6 +788,9 @@ void Session::dropSource(std::uint32_t source) noexcept {
         loseHand(source, hands[side].handedness);
     }
 
+    loseBody(source);
+    loseFace(source);
+
     for (std::size_t index = planeOrigins.size(); index > 0; --index) {
         if (planeOrigins[index - 1].source == source) {
             changes.push_back({.kind = TrackingChange::Kind::Plane, .change = Change::Removed, .id = planes[index - 1].id});
@@ -800,6 +870,8 @@ void Session::dropTracking() noexcept {
     meshOrigins.clear();
     hands[0].tracked = false;
     hands[1].tracked = false;
+    body.tracked = false;
+    face.tracked = false;
     changes.clear();
 }
 
@@ -823,8 +895,8 @@ std::shared_ptr<Layer> Session::addLayer(const Layer::Shape& shape, core::Lifeti
             throw;
         }
 
-        for (std::size_t face = 0; face < layer->getImageCount(); ++face) {
-            layer->targets[face] = graphics.createRenderTarget(static_cast<int>(shape.pixelWidth), static_cast<int>(shape.pixelHeight));
+        for (std::size_t index = 0; index < layer->getImageCount(); ++index) {
+            layer->targets[index] = graphics.createRenderTarget(static_cast<int>(shape.pixelWidth), static_cast<int>(shape.pixelHeight));
         }
     }
 
@@ -1116,8 +1188,8 @@ void Session::readLayers() {
             continue;
         }
 
-        for (std::size_t face = 0; face < layer->getImageCount(); ++face) {
-            layer->targets[face] = shown ? images.find(client.getLayerTarget(layer->id, static_cast<std::uint32_t>(face)), stats.frames) : graphics::RenderTarget{};
+        for (std::size_t index = 0; index < layer->getImageCount(); ++index) {
+            layer->targets[index] = shown ? images.find(client.getLayerTarget(layer->id, static_cast<std::uint32_t>(index)), stats.frames) : graphics::RenderTarget{};
         }
     }
 }

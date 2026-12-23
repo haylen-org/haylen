@@ -88,6 +88,14 @@ const xr::Hand* ModifierPose3D::findHand(xr::SessionClient::Handedness side) con
     return nullptr;
 }
 
+const xr::Body* ModifierPose3D::findBody() const noexcept {
+    return surroundings.body != nullptr && surroundings.body->tracked ? surroundings.body : nullptr;
+}
+
+const xr::Face* ModifierPose3D::findFace() const noexcept {
+    return surroundings.face != nullptr && surroundings.face->tracked ? surroundings.face : nullptr;
+}
+
 math::Vec3 ModifierPose3D::getBoneAxis(std::size_t bone) const {
     requireBone(bone);
     const std::span<const Skeleton3D::Bone> bones = pose.getSkeleton().getBones();

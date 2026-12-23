@@ -722,7 +722,7 @@ if(HAYLEN_QUIC)
 endif()
 # The tests of the OpenXR runtime run where the engine builds OpenXR, and check what needs no headset.
 if(HAYLEN_OPENXR)
-  target_sources(haylen-tests PRIVATE runtime/openxr/ConversionsTests.cpp runtime/openxr/ProfilesTests.cpp)
+  target_sources(haylen-tests PRIVATE runtime/openxr/BodyRestTests.cpp runtime/openxr/ConversionsTests.cpp runtime/openxr/FaceSharesTests.cpp runtime/openxr/ProfilesTests.cpp)
 endif()
 # The tests of the backend of Box2D read the limits of its simulation, whose header includes Box2D.
 target_link_libraries(haylen-tests PRIVATE box2d::box2d)

@@ -18,13 +18,13 @@ bool Container::isOffered(const Instance& instance, XrSystemId system) {
 
 // A new container is hidden and bounded, and the runtime honors a mode that the app asks for a hidden container, so the container shows immersive from its first frame.
 Container::Container(const Instance& instance, XrSession owner, XrViewConfigurationType views) : session(owner), configuration(views) {
-    find(instance, "xrCreateSpatialContainerEXT", createContainer);
-    find(instance, "xrDestroySpatialContainerEXT", destroyContainer);
-    find(instance, "xrRequestSpatialContainerVisibleEXT", requestVisible);
-    find(instance, "xrRequestSpatialContainerBoundsModeEXT", requestBoundsMode);
-    find(instance, "xrBeginSpatialContainerRenderingEXT", beginRendering);
-    find(instance, "xrEndSpatialContainerRenderingEXT", endRendering);
-    find(instance, "xrLocateSpatialContainerViewsEXT", locateViews);
+    instance.findFunction("xrCreateSpatialContainerEXT", createContainer, "find the functions of its spatial containers");
+    instance.findFunction("xrDestroySpatialContainerEXT", destroyContainer, "find the functions of its spatial containers");
+    instance.findFunction("xrRequestSpatialContainerVisibleEXT", requestVisible, "find the functions of its spatial containers");
+    instance.findFunction("xrRequestSpatialContainerBoundsModeEXT", requestBoundsMode, "find the functions of its spatial containers");
+    instance.findFunction("xrBeginSpatialContainerRenderingEXT", beginRendering, "find the functions of its spatial containers");
+    instance.findFunction("xrEndSpatialContainerRenderingEXT", endRendering, "find the functions of its spatial containers");
+    instance.findFunction("xrLocateSpatialContainerViewsEXT", locateViews, "find the functions of its spatial containers");
 
     const XrSpatialContainerCreateInfoEXT info{.type = XR_TYPE_SPATIAL_CONTAINER_CREATE_INFO_EXT, .next = nullptr, .graphicsPresentation = XR_SPATIAL_CONTAINER_GRAPHICS_PRESENTATION_SELF_RENDERING_EXT, .suggestedBounds = {.width = 0.0F, .height = 0.0F, .depth = 0.0F}};
     gpu::openxr::Results::check(createContainer(session, &info, &container), "make the spatial container of the session");

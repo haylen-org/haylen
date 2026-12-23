@@ -90,6 +90,8 @@ void Xr::start(core::Engine& value, core::LifetimesClient lifetimes, input::Devi
     value.getTypes().add<BoundsChanged>();
     value.getTypes().add<BoundsCrossed>();
     value.getTypes().add<HandChanged>();
+    value.getTypes().add<BodyChanged>();
+    value.getTypes().add<FaceChanged>();
     value.getTypes().add<PlaneChanged>();
     value.getTypes().add<SceneMeshChanged>();
     value.getTypes().add<AnchorChanged>();
@@ -141,6 +143,12 @@ void Xr::publishTracking() {
         switch (change.kind) {
         case Session::TrackingChange::Kind::Hand:
             engine->getEvents().emit(HandChanged{.handedness = change.handedness, .tracked = change.change != Session::Change::Removed});
+            break;
+        case Session::TrackingChange::Kind::Body:
+            engine->getEvents().emit(BodyChanged{.tracked = change.change != Session::Change::Removed});
+            break;
+        case Session::TrackingChange::Kind::Face:
+            engine->getEvents().emit(FaceChanged{.tracked = change.change != Session::Change::Removed});
             break;
         case Session::TrackingChange::Kind::Plane:
             engine->getEvents().emit(PlaneChanged{.id = change.id, .change = change.change});

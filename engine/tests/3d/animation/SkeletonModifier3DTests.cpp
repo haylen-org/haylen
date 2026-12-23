@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -29,6 +30,8 @@
 #include "haylen/3d/animation/SkeletonModifiers3D.hpp"
 #include "haylen/3d/animation/SplineIk3D.hpp"
 #include "haylen/3d/animation/SpringBones3D.hpp"
+#include "haylen/3d/animation/TrackedBody3D.hpp"
+#include "haylen/3d/animation/TrackedFace3D.hpp"
 #include "haylen/3d/animation/TrackedHand3D.hpp"
 #include "haylen/3d/animation/TwistDistribution3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
@@ -42,6 +45,8 @@
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/xr/Body.hpp"
+#include "haylen/xr/Face.hpp"
 #include "haylen/xr/Hand.hpp"
 #include "haylen/xr/SessionClient.hpp"
 
@@ -160,6 +165,21 @@ class SkeletonModifier3DTest : public ::testing::Test {
 
     static void place(xr::Hand& tracked, xr::Hand::Joint joint, math::Vec3 position, math::Quat orientation = {}) {
         tracked.joints[static_cast<std::size_t>(joint)].location = {.tracked = true, .pose = {.position = position, .orientation = orientation}};
+    }
+
+    // The left arm of an avatar that looks along z with the arm halfway down at rest, and a head over its hips.
+    static std::shared_ptr<const Skeleton3D> avatar() {
+        return std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{
+            {.name = "Hips", .rest = {.position = {0.0F, 1.0F, 0.0F}}},
+            {.name = "Head", .parent = 0, .rest = {.position = {0.0F, 0.6F, 0.0F}}},
+            {.name = "Arm", .parent = 0, .rest = {.position = {0.2F, 0.5F, 0.0F}}},
+            {.name = "ForeArm", .parent = 2, .rest = {.position = {0.2F, -0.2F, 0.0F}}},
+            {.name = "Hand", .parent = 3, .rest = {.position = {0.2F, -0.2F, 0.0F}}},
+        });
+    }
+
+    static void place(xr::Body& person, xr::Body::Joint joint, math::Vec3 position, math::Quat turn = {}, float confidence = 1.0F) {
+        person.joints[static_cast<std::size_t>(joint)] = {.location = {.tracked = true, .pose = {.position = position, .orientation = turn}}, .confidence = confidence};
     }
 
     static void expectNear(math::Vec3 actual, math::Vec3 expected, float tolerance) {
@@ -408,6 +428,90 @@ TEST_F(SkeletonModifier3DTest, MovesTheHandOfAnAvatarAsXrTracksTheHandOfThePerso
     EXPECT_THROW(twice.bind(posed.pose.getSkeleton()), std::invalid_argument);
 }
 
+TEST_F(SkeletonModifier3DTest, MovesTheBodyOfAnAvatarAsXrTracksTheBodyOfThePerson) {
+    using Joint = xr::Body::Joint;
+    Posed posed(avatar());
+    TrackedBody3D tracked({.bones = {{Joint::Hips, "Hips"}, {Joint::Head, "Head"}, {Joint::LeftUpperArm, "Arm"}, {Joint::LeftLowerArm, "ForeArm"}, {Joint::LeftHand, "Hand"}}});
+    tracked.bind(posed.pose.getSkeleton());
+
+    // A person in the pose of a T looks along negative z, so the avatar turns around, and its arm rises from its rest to the side.
+    xr::Body person;
+    person.tracked = true;
+    place(person, Joint::Hips, {0.0F, 0.9F, -1.0F});
+    place(person, Joint::LeftUpperArm, {-0.2F, 1.4F, -1.0F});
+    place(person, Joint::LeftLowerArm, {-0.5F, 1.4F, -1.0F});
+    const float length = std::sqrt(0.08F);
+    ModifierPose3D stretched(posed.pose, posed.room, math::Transform3D{}, 1.0F / 60.0F, {.body = &person});
+    tracked.apply(stretched);
+    expectNear(posed.positionOf(0), {0.0F, 0.9F, -1.0F}, 1e-4F);
+    expectNear(posed.forwardOf(0), {0.0F, 0.0F, -1.0F}, 1e-4F);
+    expectNear(posed.positionOf(2), {-0.2F, 1.4F, -1.0F}, 1e-4F);
+    expectNear(posed.positionOf(4), {-0.2F - 2.0F * length, 1.4F, -1.0F}, 1e-4F);
+
+    // The person lets the arm hang, which the bones of the avatar follow in their own lengths, while a guess of the runtime moves nothing.
+    const math::Quat down = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kPi / 2.0F);
+    place(person, Joint::LeftUpperArm, {}, down);
+    place(person, Joint::LeftLowerArm, {}, down);
+    place(person, Joint::Head, {}, math::Quat::fromAxisAngle(math::Vec3::up(), 1.0F), 0.1F);
+    TrackedBody3D sure({.bones = tracked.getSettings().bones, .scale = 2.0F, .minConfidence = 0.5F});
+    sure.bind(posed.pose.getSkeleton());
+    posed.pose.setRest();
+    ModifierPose3D hanging(posed.pose, posed.room, math::Transform3D{}, 1.0F / 60.0F, {.body = &person});
+    sure.apply(hanging);
+    expectNear(posed.positionOf(0), {0.0F, 1.8F, -2.0F}, 1e-4F);
+    expectNear(posed.positionOf(4), {-0.2F, 2.3F - 2.0F * length, -2.0F}, 1e-4F);
+    expectNear(posed.forwardOf(1), {0.0F, 0.0F, -1.0F}, 1e-4F);
+
+    // A body that nobody tracks leaves the pose of the clips.
+    person.tracked = false;
+    posed.pose.setRest();
+    ModifierPose3D still(posed.pose, posed.room, math::Transform3D{}, 1.0F / 60.0F, {.body = &person});
+    tracked.apply(still);
+    expectNear(posed.positionOf(0), {0.0F, 1.0F, 0.0F}, 1e-6F);
+
+    EXPECT_THROW(TrackedBody3D({}), std::invalid_argument);
+    EXPECT_THROW(TrackedBody3D({.bones = {{Joint::Hips, "Hips"}}, .forward = {0.0F, 1.0F, 0.0F}}), std::invalid_argument);
+    EXPECT_THROW(TrackedBody3D({.bones = {{Joint::Hips, "Hips"}}, .scale = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(TrackedBody3D({.bones = {{Joint::Hips, "Hips"}}, .minConfidence = 1.5F}), std::invalid_argument);
+    TrackedBody3D missing({.bones = {{Joint::Hips, "Pelvis"}}});
+    EXPECT_THROW(missing.bind(posed.pose.getSkeleton()), std::invalid_argument);
+    TrackedBody3D twice({.bones = {{Joint::Hips, "Hips"}, {Joint::Spine, "Hips"}}});
+    EXPECT_THROW(twice.bind(posed.pose.getSkeleton()), std::invalid_argument);
+}
+
+TEST_F(SkeletonModifier3DTest, MovesTheBonesOfAFaceByTheExpressionsAndTheHeadThatXrTracks) {
+    using Expression = xr::Face::Expression;
+    Posed posed(neck());
+    TrackedFace3D tracked({.drives = {{.expression = Expression::JawOpen, .bone = "Prop", .axis = {1.0F, 0.0F, 0.0F}, .angle = 0.4F, .offset = {0.0F, -0.02F, 0.0F}}}, .head = "Head", .minConfidence = 0.5F});
+    tracked.bind(posed.pose.getSkeleton());
+
+    // The person opens the mouth halfway and looks to the left, which is along negative x for a person who looks along negative z.
+    xr::Face person;
+    person.tracked = true;
+    person.upperConfidence = 1.0F;
+    person.lowerConfidence = 1.0F;
+    person.weights[static_cast<std::size_t>(Expression::JawOpen)] = 0.5F;
+    person.location = {.tracked = true, .pose = {.position = {}, .orientation = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 2.0F)}};
+    ModifierPose3D moved(posed.pose, posed.room, math::Transform3D{}, 1.0F / 60.0F, {.face = &person});
+    tracked.apply(moved);
+    expectNear(posed.positionOf(2), {0.0F, 1.49F, 1.0F}, 1e-4F);
+    expectNear(posed.forwardOf(2), {0.0F, -std::sin(0.2F), std::cos(0.2F)}, 1e-4F);
+    expectNear(posed.forwardOf(1), {-1.0F, 0.0F, 0.0F}, 1e-4F);
+
+    // A half of the face that the runtime only guesses leaves its bones as the clips wrote them.
+    person.lowerConfidence = 0.2F;
+    posed.pose.setRest();
+    ModifierPose3D guessed(posed.pose, posed.room, math::Transform3D{}, 1.0F / 60.0F, {.face = &person});
+    tracked.apply(guessed);
+    expectNear(posed.positionOf(2), {0.0F, 1.5F, 1.0F}, 1e-6F);
+
+    EXPECT_THROW(TrackedFace3D({}), std::invalid_argument);
+    EXPECT_THROW(TrackedFace3D({.drives = {{.bone = "Head", .axis = {}}}}), std::invalid_argument);
+    EXPECT_THROW(TrackedFace3D({.head = "Head", .minConfidence = -0.1F}), std::invalid_argument);
+    TrackedFace3D missing({.head = "Skull"});
+    EXPECT_THROW(missing.bind(posed.pose.getSkeleton()), std::invalid_argument);
+}
+
 TEST_F(SkeletonModifier3DTest, SharesTheTurnOfALookAmongItsBonesWithinItsLargestAngle) {
     Posed posed(neck());
     LookAt3D look({.bones = {"Neck", "Head"}});
@@ -554,6 +658,22 @@ TEST_F(SkeletonModifier3DTest, MakesModifiersByTheKindThatADescriptionNames) {
     ASSERT_NE(std::dynamic_pointer_cast<TwoBoneIk3D>(made), nullptr);
     EXPECT_EQ(std::dynamic_pointer_cast<TwoBoneIk3D>(made)->getSettings().middle, "Knee");
 
+    // The kinds of the body and the face of XR read their joints and expressions by name.
+    static_cast<void>(kinds.add("trackedBody", &TrackedBody3D::read));
+    static_cast<void>(kinds.add("trackedFace", &TrackedFace3D::read));
+    const core::Json body = core::Json::parse(R"({"kind": "trackedBody", "bones": {"hips": "Hips", "leftUpperArm": "Arm"}, "scale": 1.1, "move": false})");
+    const auto person = std::dynamic_pointer_cast<TrackedBody3D>(kinds.make(core::JsonReader(body, "body.json")));
+    ASSERT_NE(person, nullptr);
+    EXPECT_EQ(person->getSettings().bones.at(xr::Body::Joint::LeftUpperArm), "Arm");
+    EXPECT_FALSE(person->getSettings().move);
+    const core::Json face = core::Json::parse(R"({"kind": "trackedFace", "drives": [{"expression": "eyeBlinkLeft", "bone": "Lid", "angle": 0.6}]})");
+    const auto smile = std::dynamic_pointer_cast<TrackedFace3D>(kinds.make(core::JsonReader(face, "face.json")));
+    ASSERT_NE(smile, nullptr);
+    ASSERT_EQ(smile->getSettings().drives.size(), 1U);
+    EXPECT_EQ(smile->getSettings().drives[0].expression, xr::Face::Expression::EyeBlinkLeft);
+    const core::Json wings = core::Json::parse(R"({"kind": "trackedBody", "bones": {"wing": "Wing"}})");
+    EXPECT_THROW(static_cast<void>(kinds.make(core::JsonReader(wings, "body.json"))), std::invalid_argument);
+
     // A kind that nothing added names the kinds there are, and a key that the kind does not take is refused.
     const core::Json unknown = core::Json::parse(R"({"kind": "spring"})");
     EXPECT_THROW(static_cast<void>(kinds.make(core::JsonReader(unknown, "leg.json"))), std::invalid_argument);
@@ -564,7 +684,7 @@ TEST_F(SkeletonModifier3DTest, MakesModifiersByTheKindThatADescriptionNames) {
     // A kind lasts as long as its connection and its owner.
     core::LifetimeSource owner;
     core::Connection spring = kinds.add("spring", &LookAt3D::read, owner.getLifetime());
-    EXPECT_EQ(kinds.getKinds(), (std::vector<std::string>{"lookAt", "spring", "twoBone"}));
+    EXPECT_EQ(kinds.getKinds(), (std::vector<std::string>{"lookAt", "spring", "trackedBody", "trackedFace", "twoBone"}));
     spring.disconnect();
     EXPECT_FALSE(kinds.has("spring"));
     static_cast<void>(kinds.add("spring", &LookAt3D::read, owner.getLifetime()));

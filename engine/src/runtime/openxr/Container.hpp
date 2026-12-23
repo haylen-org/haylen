@@ -51,10 +51,6 @@ class Container final {
     [[nodiscard]] const void* describeFrame(std::span<const XrCompositionLayerBaseHeader* const> layers);
 
   private:
-    template <typename T> void find(const Instance& instance, const char* name, T& function) {
-        gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), name, reinterpret_cast<PFN_xrVoidFunction*>(&function)), "find the functions of its spatial containers");
-    }
-
     XrSession session;
     XrViewConfigurationType configuration;
     XrSpatialContainerEXT container = XR_NULL_HANDLE;

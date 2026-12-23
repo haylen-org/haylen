@@ -263,7 +263,13 @@ void Animator3D::removeModifier(std::string_view name) {
     }
 
     AnimatorComponent3D::Modifiers& modifiers = *animator.modifiers;
-    std::erase_if(modifiers.entries, [name](const AnimatorComponent3D::Modifier& entry) { return entry.name == name; });
+    const auto found = std::ranges::find(modifiers.entries, name, &AnimatorComponent3D::Modifier::name);
+    if (found == modifiers.entries.end()) {
+        return;
+    }
+
+    found->modifier->holder.reset();
+    modifiers.entries.erase(found);
     if (!modifiers.entries.empty() || !modifiers.pose) {
         return;
     }

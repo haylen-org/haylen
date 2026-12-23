@@ -22,6 +22,10 @@ class TrackingSource final : public TrackingProvider {
 
     void setHand(const TrackingClient::Hand& hand, std::span<const HaylenXrTrackingJoint> joints) override;
     void removeHand(SessionClient::Handedness handedness) noexcept override;
+    void setBody(std::span<const HaylenXrTrackingBodyJoint> joints) override;
+    void removeBody() noexcept override;
+    void setFace(const TrackingClient::Face& face, std::span<const float> weights) override;
+    void removeFace() noexcept override;
     void setPlane(const TrackingClient::Plane& plane, std::span<const HaylenVec2> polygon) override;
     void removePlane(std::uint64_t id) override;
     void setMesh(const TrackingClient::SceneMesh& mesh, std::span<const HaylenVec3> vertices, std::span<const std::uint32_t> indices) override;

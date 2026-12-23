@@ -74,6 +74,24 @@ class Xr final : public RuntimesProvider {
         }
     };
 
+    // The event of the body that a session tracks from now on, or no longer, which scripts hear as `xrBodyChanged`.
+    struct BodyChanged {
+        bool tracked = false;
+
+        static void describe(core::TypeBuilder<BodyChanged>& type) {
+            type.name("XrBodyChanged").category(core::TypeDescriptor::Category::Event).field<&BodyChanged::tracked>("tracked");
+        }
+    };
+
+    // The event of the face that a session tracks from now on, or no longer, which scripts hear as `xrFaceChanged`.
+    struct FaceChanged {
+        bool tracked = false;
+
+        static void describe(core::TypeBuilder<FaceChanged>& type) {
+            type.name("XrFaceChanged").category(core::TypeDescriptor::Category::Event).field<&FaceChanged::tracked>("tracked");
+        }
+    };
+
     // The event of a plane of the world that a session found, that changed its outline, its alignment or its label, or that the session lost, which scripts hear as `xrPlaneChanged`.
     struct PlaneChanged {
         std::uint64_t id = 0;

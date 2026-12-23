@@ -10,7 +10,6 @@
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
 #include "haylen/math/Quat.hpp"
-#include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/xr/Hand.hpp"
 #include "haylen/xr/SessionClient.hpp"
@@ -68,12 +67,6 @@ class TrackedHand3D final : public SkeletonModifier3D {
         std::size_t bone = 0;
         math::Quat offset{};
     };
-
-    // The rest transforms of every bone in the space of the skeleton.
-    [[nodiscard]] static std::vector<math::Transform3D> restModels(const Skeleton3D& skeleton);
-
-    // The direction from a bone toward the first bone under it in the rest pose, or none for a bone without one away from it.
-    [[nodiscard]] static std::optional<math::Vec3> restForward(const Skeleton3D& skeleton, std::span<const math::Transform3D> rest, std::size_t bone);
 
     Settings settings;
     std::vector<Mapped> mapped;

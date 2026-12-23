@@ -20,7 +20,7 @@ template <> struct Type<haylen::xr::Session> {
 
 namespace haylen::lua::xr {
 
-// Installs the `XrSession` class of `haylen.xr`, a session of XR that `xr.requestSessionAsync` answers, with its state, the views of the frame that the app updates, the spaces it locates, the bounds of the area that the person walks in, and the hands, planes, meshes, anchors, hit tests, camera images, depth and light that its runtime and the extensions of XR track.
+// Installs the `XrSession` class of `haylen.xr`, a session of XR that `xr.requestSessionAsync` answers, with its state, the views of the frame that the app updates, the spaces it locates, the bounds of the area that the person walks in, and the hands, body, face, planes, meshes, anchors, hit tests, camera images, depth and light that its runtime and the extensions of XR track.
 class SessionBinding final {
   public:
     static void install(lua_State* L);
@@ -66,6 +66,8 @@ class SessionBinding final {
     static int blendMode(lua_State* L);
     static int setBlendMode(lua_State* L);
     static int hands(lua_State* L);
+    static int body(lua_State* L);
+    static int face(lua_State* L);
     static int planes(lua_State* L);
     static int sceneMeshes(lua_State* L);
     static int anchors(lua_State* L);

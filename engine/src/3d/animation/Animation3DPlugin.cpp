@@ -20,6 +20,8 @@
 #include "haylen/3d/animation/SplineIk3D.hpp"
 #include "haylen/3d/animation/SpringBones3D.hpp"
 #include "haylen/3d/animation/Timeline3D.hpp"
+#include "haylen/3d/animation/TrackedBody3D.hpp"
+#include "haylen/3d/animation/TrackedFace3D.hpp"
 #include "haylen/3d/animation/TrackedHand3D.hpp"
 #include "haylen/3d/animation/TwistDistribution3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
@@ -88,6 +90,8 @@ void Animation3DPlugin::addBuiltInModifiers() {
     static_cast<void>(skeletonModifiers.add("springBones", &SpringBones3D::read, owner));
     static_cast<void>(skeletonModifiers.add("footPlacement", &FootPlacement3D::read, owner));
     static_cast<void>(skeletonModifiers.add("trackedHand", &TrackedHand3D::read, owner));
+    static_cast<void>(skeletonModifiers.add("trackedBody", &TrackedBody3D::read, owner));
+    static_cast<void>(skeletonModifiers.add("trackedFace", &TrackedFace3D::read, owner));
     static_cast<void>(skeletonModifiers.add("lookAt", &LookAt3D::read, owner));
     static_cast<void>(skeletonModifiers.add("copyTransform", &CopyTransform3D::read, owner));
     static_cast<void>(skeletonModifiers.add("convertTransform", &ConvertTransform3D::read, owner));
@@ -104,13 +108,15 @@ void Animation3DPlugin::stop(core::Engine&) {
     skeletonModifiers = {};
 }
 
-// The hands come from the first session of XR that runs, which is the session the person sees.
+// The hands, the body and the face come from the first session of XR that runs, which is the session the person sees.
 void Animation3DPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
     ModifierPose3D::Surroundings around{.ground = engine.findService<Ground3D>()};
     if (const xr::Xr* xr = engine.findService<xr::Xr>()) {
         for (const std::shared_ptr<xr::Session>& session : xr->getSessions()) {
             if (session->isRunning()) {
                 around.hands = session->getHands();
+                around.body = &session->getBody();
+                around.face = &session->getFace();
                 break;
             }
         }

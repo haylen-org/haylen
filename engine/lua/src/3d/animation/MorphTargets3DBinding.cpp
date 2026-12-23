@@ -21,7 +21,6 @@
 
 namespace haylen::lua::animation3d {
 
-using haylen::animation3d::FaceExpression3D;
 using haylen::animation3d::MorphTargets3D;
 
 const MorphTargets3D& MorphTargets3DBinding::check(lua_State* L) {
@@ -98,7 +97,7 @@ int MorphTargets3DBinding::fromGltf(lua_State* L) {
 }
 
 void MorphTargets3DBinding::pushFaceExpressions(lua_State* L) {
-    const auto& expressions = haylen::core::EnumNames<FaceExpression3D>::kNames;
+    const auto& expressions = haylen::core::EnumNames<haylen::xr::Face::Expression>::kNames;
     lua_createtable(L, static_cast<int>(expressions.size()), 0);
     for (std::size_t index = 0; index < expressions.size(); ++index) {
         lua::Stack::push(L, expressions[index].first);

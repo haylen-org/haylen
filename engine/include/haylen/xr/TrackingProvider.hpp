@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e05e01b040d3e47c01f4b8a9c67815c0f6bdc05eeb215d6bcf1208e873e27e70`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `be001efb4c37ad7f97b54f16d9b9d055ac1d9a31a074a1a7914b46a5ea3cbaa5`.
 #pragma once
 
 #include <cstdint>
@@ -60,6 +60,10 @@ class TrackingProvider {
     virtual void removeLight() = 0;
     virtual void setDepth(const TrackingClient::Depth& depth) = 0;
     virtual void removeDepth(std::uint32_t view) = 0;
+    virtual void setBody(std::span<const HaylenXrTrackingBodyJoint> joints) = 0;
+    virtual void removeBody() noexcept = 0;
+    virtual void setFace(const TrackingClient::Face& face, std::span<const float> weights) = 0;
+    virtual void removeFace() noexcept = 0;
 
   protected:
     TrackingProvider() = default;
@@ -171,8 +175,29 @@ class TrackingProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "removeDepth", {}}, [&] { static_cast<TrackingProvider*>(self)->removeDepth(view); });
     }
 
+    static HaylenResult setBodyEntry(void* self, const HaylenXrTrackingBodyJoint* joints, size_t jointsCount, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "setBody", {}}, [&] { static_cast<TrackingProvider*>(self)->setBody(jointsCount == 0 ? std::span<const HaylenXrTrackingBodyJoint>() : std::span<const HaylenXrTrackingBodyJoint>(joints, jointsCount)); });
+    }
+
+    static void removeBodyEntry(void* self) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "removeBody", {}}, [&]() noexcept { static_cast<TrackingProvider*>(self)->removeBody(); });
+    }
+
+    static HaylenResult setFaceEntry(void* self, const HaylenXrTrackingFace* face, const float* weights, size_t weightsCount, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "setFace", {{face == nullptr ? nullptr : &face->header, HAYLEN_XR_TRACKING_FACE_TYPE, "haylen.xr.Tracking.Face"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(face->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setFace");
+            static_cast<TrackingProvider*>(self)->setFace(TrackingClient::Face::fromC(*face), weightsCount == 0 ? std::span<const float>() : std::span<const float>(weights, weightsCount));
+        });
+        // clang-format on
+    }
+
+    static void removeFaceEntry(void* self) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "removeFace", {}}, [&]() noexcept { static_cast<TrackingProvider*>(self)->removeFace(); });
+    }
+
     [[nodiscard]] static const HaylenXrTrackingTable& getTable() noexcept {
-        static constexpr HaylenXrTrackingTable table{.setHand = &TrackingProvider::setHandEntry, .removeHand = &TrackingProvider::removeHandEntry, .setPlane = &TrackingProvider::setPlaneEntry, .removePlane = &TrackingProvider::removePlaneEntry, .setMesh = &TrackingProvider::setMeshEntry, .removeMesh = &TrackingProvider::removeMeshEntry, .setAnchor = &TrackingProvider::setAnchorEntry, .removeAnchor = &TrackingProvider::removeAnchorEntry, .setHits = &TrackingProvider::setHitsEntry, .setCamera = &TrackingProvider::setCameraEntry, .setCameraPixels = &TrackingProvider::setCameraPixelsEntry, .removeCamera = &TrackingProvider::removeCameraEntry, .setLight = &TrackingProvider::setLightEntry, .removeLight = &TrackingProvider::removeLightEntry, .setDepth = &TrackingProvider::setDepthEntry, .removeDepth = &TrackingProvider::removeDepthEntry};
+        static constexpr HaylenXrTrackingTable table{.setHand = &TrackingProvider::setHandEntry, .removeHand = &TrackingProvider::removeHandEntry, .setPlane = &TrackingProvider::setPlaneEntry, .removePlane = &TrackingProvider::removePlaneEntry, .setMesh = &TrackingProvider::setMeshEntry, .removeMesh = &TrackingProvider::removeMeshEntry, .setAnchor = &TrackingProvider::setAnchorEntry, .removeAnchor = &TrackingProvider::removeAnchorEntry, .setHits = &TrackingProvider::setHitsEntry, .setCamera = &TrackingProvider::setCameraEntry, .setCameraPixels = &TrackingProvider::setCameraPixelsEntry, .removeCamera = &TrackingProvider::removeCameraEntry, .setLight = &TrackingProvider::setLightEntry, .removeLight = &TrackingProvider::removeLightEntry, .setDepth = &TrackingProvider::setDepthEntry, .removeDepth = &TrackingProvider::removeDepthEntry, .setBody = &TrackingProvider::setBodyEntry, .removeBody = &TrackingProvider::removeBodyEntry, .setFace = &TrackingProvider::setFaceEntry, .removeFace = &TrackingProvider::removeFaceEntry};
         return table;
     }
 };

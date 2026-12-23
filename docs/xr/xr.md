@@ -159,7 +159,7 @@ void render(haylen::core::Engine& engine) {
 }
 ```
 
-A rig of C++ is an `xr::Rig` that the app keeps, whose reduced motion the app hands it from `Engine::getAccessibility`, the events of the bounds are `xr::Xr::BoundsChanged` and `xr::Xr::BoundsCrossed`, and the events of what the session tracks are `xr::Xr::HandChanged`, `PlaneChanged`, `SceneMeshChanged` and `AnchorChanged`.
+A rig of C++ is an `xr::Rig` that the app keeps, whose reduced motion the app hands it from `Engine::getAccessibility`, the events of the bounds are `xr::Xr::BoundsChanged` and `xr::Xr::BoundsCrossed`, and the events of what the session tracks are `xr::Xr::HandChanged`, `BodyChanged`, `FaceChanged`, `PlaneChanged`, `SceneMeshChanged` and `AnchorChanged`.
 
 ```cpp
 void update(haylen::core::Engine& engine, float seconds) {
