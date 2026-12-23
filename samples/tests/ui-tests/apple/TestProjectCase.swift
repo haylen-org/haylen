@@ -23,6 +23,7 @@ class TestProjectCase: HaylenUiTestCase {
         waitFor(element(code))
     }
 
+#if !os(tvOS)
     // Picks the item of the menu that shows with the title and waits until the menu closes. The menu bar of the Mac keeps items of the same titles in its closed menus, which take no click, so the item is the one that takes one.
     func pickMenuItem(_ title: String, file: StaticString = #filePath, line: UInt = #line) throws {
         let items = app.menuItems.matching(NSPredicate(format: "title == %@ OR label == %@", title, title))
@@ -41,6 +42,7 @@ class TestProjectCase: HaylenUiTestCase {
             !items.allElementsBoundByIndex.contains { $0.isHittable }
         }
     }
+#endif
 
     // The card of the check with the name, in whatever state it is.
     func check(_ name: String) -> XCUIElement {

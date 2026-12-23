@@ -49,7 +49,10 @@ final class TextScaleTests: TestProjectCase {
 
     // The size that UIKit gives text of a size in a text style at a content size, which the metrics of the style scale for that content size, as every custom size of an app takes. The font that "scaledFont(for:)" makes rounds its size to whole points even at the default content size, and the value that the metrics scale rounds to the pixels of the display scale of the traits, a third of a point on the simulator, so the test reads the metrics at a display scale whose pixels lie far below the pixel of the line.
     func systemSize(_ points: Double, style: UIFont.TextStyle, at category: UIContentSizeCategory) -> Double {
-        let traits = UITraitCollection(traitsFrom: [UITraitCollection(preferredContentSizeCategory: category), UITraitCollection(displayScale: Self.metricsDisplayScale)])
+        let traits = UITraitCollection {
+            $0.preferredContentSizeCategory = category
+            $0.displayScale = Self.metricsDisplayScale
+        }
         return UIFontMetrics(forTextStyle: style).scaledValue(for: points, compatibleWith: traits)
     }
 
