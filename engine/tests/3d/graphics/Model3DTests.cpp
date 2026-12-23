@@ -60,15 +60,15 @@ class Model3DTest : public ::testing::Test {
 
     [[nodiscard]] static ModelData3D read(const std::string& path, const gpu::Device::Capabilities& device = {}) {
         const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-        return ModelData3D::fromGltf(gltf::Reader::read(*files, path), device, kDecoders);
+        return ModelData3D::fromGltf(gltf::Reader::read(*files, path), device, kDecoders, {});
     }
 
     [[nodiscard]] static test::GltfFiles::File unpack(const std::string& path) {
         return test::GltfFiles::unpack(io::Package::openDirectory(test::GltfFiles::getFolder())->read("content/" + path));
     }
 
-    [[nodiscard]] static ModelData3D make(const test::GltfFiles::File& file) {
-        return ModelData3D::fromGltf(gltf::Reader::read(test::GltfFiles::glb(file), "models/changed.glb"), {}, kDecoders);
+    [[nodiscard]] static ModelData3D make(const test::GltfFiles::File& file, const ModelData3D::Options& options = {}) {
+        return ModelData3D::fromGltf(gltf::Reader::read(test::GltfFiles::glb(file), "models/changed.glb"), {}, kDecoders, options);
     }
 
     // The problem of the read error of a file, or nothing for a file that reads.
@@ -258,6 +258,60 @@ TEST_F(Model3DTest, FindsTheRootsOfTheScenesAndNamesClips) {
     const ModelData3D morph = read("morph.glb");
     ASSERT_EQ(morph.clips.size(), 1U);
     EXPECT_EQ(morph.clips[0]->getName(), "animation 0");
+}
+
+// The option `mergeStatic` draws the meshes that share a material and never move in one mesh, whose triangles lie where their nodes placed them and keep their front, while a door that a clip moves and panes that blend stay with their nodes.
+TEST_F(Model3DTest, JoinsTheMeshesThatNeverMove) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    const std::array<float, 2> times{0.0F, 1.0F};
+    const std::array<float, 6> places{0.0F, 0.0F, 0.0F, 0.0F, 2.0F, 0.0F};
+    const std::size_t input = test::GltfFiles::addAccessor(file, times, "SCALAR", 2);
+    const std::size_t output = test::GltfFiles::addAccessor(file, places, "VEC3", 2);
+    core::Json& document = file.document;
+    document["accessors"][input]["min"] = {0.0F};
+    document["accessors"][input]["max"] = {1.0F};
+    document["materials"] = {{{"name", "Wood"}}, {{"name", "Glass"}, {"alphaMode", "BLEND"}}};
+    const core::Json mesh = document["meshes"][0];
+    document["meshes"] = core::Json::array();
+    for (const int material : {0, 0, 0, 1, 1}) {
+        document["meshes"].push_back(mesh);
+        document["meshes"].back()["primitives"][0]["material"] = material;
+    }
+
+    // clang-format off
+    document["nodes"] = core::Json::parse(R"([
+        {"name": "House", "translation": [10, 0, 0], "children": [1, 2, 3, 4, 5]},
+        {"name": "Left", "mesh": 0, "translation": [-2, 0, 0]},
+        {"name": "Right", "mesh": 1, "translation": [2, 0, 0], "scale": [-1, 1, 1]},
+        {"name": "Door", "mesh": 2},
+        {"name": "Pane", "mesh": 3},
+        {"name": "Skylight", "mesh": 4}
+    ])");
+    // clang-format on
+    document["animations"] = {{{"name", "Open"}, {"samplers", {{{"input", input}, {"output", output}}}}, {"channels", {{{"sampler", 0}, {"target", {{"node", 3}, {"path", "translation"}}}}}}}};
+
+    EXPECT_EQ(make(file).meshes.size(), 5U);
+    const ModelData3D data = make(file, {.mergeStatic = true});
+    ASSERT_EQ(data.meshes.size(), 4U);
+    for (const char* name : {"Left", "Right"}) {
+        EXPECT_FALSE(data.nodes[findNode(data, name).value()].mesh.has_value()) << name;
+    }
+    for (const char* name : {"Door", "Pane", "Skylight"}) {
+        EXPECT_TRUE(data.nodes[findNode(data, name).value()].mesh.has_value()) << name;
+    }
+
+    const std::size_t merged = findNode(data, "merged 0").value();
+    EXPECT_EQ(data.scenes[0].roots, (std::vector<std::size_t>{0, merged}));
+    const ModelData3D::Mesh& joined = data.meshes[data.nodes[merged].mesh.value()];
+    EXPECT_EQ(joined.materials, std::vector<std::optional<std::size_t>>{0});
+    EXPECT_FLOAT_EQ(joined.data.box.min.x, 8.0F);
+    EXPECT_FLOAT_EQ(joined.data.box.max.x, 12.0F);
+    ASSERT_EQ(joined.data.indices.size(), 6U);
+    for (std::size_t corner = 0; corner < 6; corner += 3) {
+        const math::Vec3 first = joined.data.positions[joined.data.indices[corner]];
+        const math::Vec3 face = math::Vec3::cross(joined.data.positions[joined.data.indices[corner + 1]] - first, joined.data.positions[joined.data.indices[corner + 2]] - first);
+        EXPECT_GT(face.z, 0.0F) << "A mirrored mesh still faces the front.";
+    }
 }
 
 // Every filter of a sampler of glTF keeps the filter of a texture drawn larger, the one of a texture drawn smaller, the blend between its mipmaps and whether it has any.

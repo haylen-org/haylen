@@ -28,6 +28,25 @@ A model of bytes in memory, such as a file that the app downloads, comes from `g
 
 The data of a model leaves the CPU once its meshes are on the GPU. An app that reads the vertices later, or exports the model with changes of its own, loads it with the option `keepData = true`, which both ways of loading take, and pays for it with about as much memory as the meshes take on the GPU. The option `barycentrics = true` gives the meshes the coordinates that the [wireframe](materials.md#wireframes) of a material reads, and `edgeAngle` leaves out the edges of flat faces.
 
+A scene of many small meshes that never move, such as the walls, the shelves and the crates of a warehouse, costs a draw for each of them. The option `mergeStatic = true`, which both ways of loading take too, joins them while the file loads into meshes of up to 65535 vertices, one for each scene, material and set of vertex attributes. The parts of a joined mesh lie near each other, so the camera still skips the ones it does not see.
+
+```lua
+local assets = require('haylen.assets')
+
+local warehouse = assets.load('models/warehouse.glb', nil, {mergeStatic = true})
+warehouse:instantiate(tree)
+```
+
+Each joined mesh draws at a node of its own at the root of its scene, named `merged` with its number, such as `merged 0`, and the nodes that it draws for stay with their names, places, lights and data, without a mesh. Moving or hiding such a node from code therefore moves no triangles, so load a model whose parts the app moves by itself without the option. A mesh stays with its node when:
+
+- a clip or physics moves the node or one above it, or the node is a bone, is hidden or cannot be selected or hovered,
+- it has a skin, morph targets, levels of detail, copies or gaussian splats,
+- its material blends or lets light through, or changes with the variants of the file,
+- several nodes draw it, since they share one draw already, or several scenes show its node,
+- no other mesh shares its material and its attributes.
+
+A model with [behavior graphs](behaviors.md) keeps every mesh, since its graphs name them.
+
 ```lua
 local async = require('async')
 local graphics3d = require('haylen.graphics3d')
@@ -530,4 +549,4 @@ const auto keep = [&engine](std::optional<std::vector<std::uint8_t>> file, const
 graphics.encodeModel(engine, std::span(&root, 1), {.images = haylen::graphics3d::ModelExport3D::Images::Jpeg}, keep, getLifetime());
 ```
 
-The function `ModelData3D::fromGltf` builds the data of any `gltf::Document`, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread.
+The function `ModelData3D::fromGltf` builds the data of any `gltf::Document` with the options of `ModelData3D::Options`, `contours`, `keepData`, `mergeStatic` and `barycentrics`, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread.

@@ -22,7 +22,9 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
+#include "haylen/3d/graphics/MeshPool3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -92,6 +94,7 @@ class Render3DBenchmark final {
         measureViews3D(engine, frames);
         measureTriangles3D(engine, frames);
         measureInstances3D(engine, frames);
+        measureMeshes3D(engine, frames);
         measureMaterials3D(engine, frames);
         measureSpots3D(engine, frames);
         measureWater3D(engine, frames);
@@ -884,6 +887,49 @@ class Render3DBenchmark final {
             current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
+    }
+
+    // A town of ten thousand houses, each a mesh of its own height, that share one material and never move: each mesh with buffers of its own, all of them in one pool, and joined as a model with the option `mergeStatic` joins them.
+    static void measureMeshes3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr int kSide = 100;
+        graphics::Device& device = engine.getGraphics();
+        const graphics3d::Material3D plaster = graphics3d::Material3D::create({.baseColor = {0.85F, 0.78F, 0.68F, 1.0F}, .roughness = 0.8F});
+        const graphics3d::MeshPool3D pool = graphics3d::MeshPool3D::create(device);
+        const auto separate = std::make_shared<graphics3d::RenderWorld3D>();
+        const auto pooled = std::make_shared<graphics3d::RenderWorld3D>();
+        const auto joined = std::make_shared<graphics3d::RenderWorld3D>();
+        graphics3d::ModelData3D town;
+        town.scenes.emplace_back();
+        for (int index = 0; index < kSide * kSide; ++index) {
+            const float height = 0.6F + 0.0002F * static_cast<float>(index);
+            const math::Vec3 place{static_cast<float>(index % kSide - kSide / 2) * 1.5F, height * 0.5F, -static_cast<float>(index / kSide) * 1.5F};
+            const math::Mat4 transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+            graphics3d::MeshData3D house = graphics3d::Primitives3D::box({.size = {0.9F, height, 0.9F}, .tangents = false});
+            house.submeshes = house.getSubmeshes();
+            static_cast<void>(separate->add({.mesh = graphics3d::Mesh3D::create(device, house), .materials = {plaster}, .transform = transform}));
+            static_cast<void>(pooled->add({.mesh = graphics3d::Mesh3D::create(device, house, {.pool = &pool}), .materials = {plaster}, .transform = transform}));
+            town.scenes.front().roots.push_back(town.nodes.size());
+            town.nodes.push_back({.transform = {.position = place}, .mesh = town.meshes.size()});
+            town.meshes.push_back({.data = std::move(house), .materials = {std::nullopt}});
+        }
+
+        town.mergeStaticMeshes();
+        for (const graphics3d::ModelData3D::Mesh& mesh : town.meshes) {
+            static_cast<void>(joined->add({.mesh = graphics3d::Mesh3D::create(device, mesh.data), .materials = {plaster}}));
+        }
+
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 30.0F, 25.0F};
+        camera.lookAt({0.0F, 0.0F, -60.0F});
+        camera.samples = 1;
+        for (const auto& [world, name] : {std::pair{separate, "3D view, 10000 meshes of their own"}, std::pair{pooled, "3D view, 10000 meshes in one pool"}, std::pair{joined, "3D view, 10000 meshes joined"}}) {
+            addDaylight(*world);
+            // clang-format off
+            frames.measure(name, [world, camera](core::Engine& current) {
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            });
+            // clang-format on
+        }
     }
 
     // Five hundred spheres that each draw with a physically based material of their own, over eight textures of base color and eight of roughness and metal that the materials share in turns.

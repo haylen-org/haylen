@@ -58,34 +58,32 @@ void Model3DBinding::push(lua_State* L, const Model3D& model) {
 
 // The bytes are copied before the call returns, so the string or the view may change once it does.
 int Model3DBinding::createAsync(lua_State* L) {
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::string_view given = lua::TypeConverter::readBytes(L, 1);
     auto bytes = std::make_shared<const std::vector<std::uint8_t>>(given.begin(), given.end());
     std::string name = "model.glb";
-    bool keepData = false;
     bool barycentrics = false;
     haylen::graphics3d::MeshTools3D::BarycentricOptions edges;
+    ModelData3D::Options options{.contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)};
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kAsyncFields, lua::Promise::kTieOptions});
         fields.read("name", name);
-        fields.read("keepData", keepData);
+        fields.read("keepData", options.keepData);
+        fields.read("mergeStatic", options.mergeStatic);
         fields.read("barycentrics", barycentrics);
         fields.read("edgeAngle", edges.edgeAngle);
     }
 
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    barycentrics = barycentrics && !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kWireframes);
+    if (barycentrics && !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kWireframes)) {
+        options.barycentrics = edges;
+    }
+
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([bytes, name, keepData, barycentrics, edges, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>(), contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)] {
+    engine.getJobs().run([bytes, name, options, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
         const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name);
-        auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, contours));
-        data->keepData = keepData;
-        if (barycentrics) {
-            data->addBarycentrics(edges);
-        }
-
-        return data;
+        return std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, options));
     }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<ModelData3D>> result) {
         if (!result.isOk()) {
             promise.reject(std::move(result.error));

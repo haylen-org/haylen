@@ -245,15 +245,15 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
-        .options = {"keepData", "barycentrics", "edgeAngle"},
+        .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle"},
         .normalize = [](const core::Json& options) {
-            const ModelOptions read = readModelOptions(options);
-            return core::Json{{"keepData", read.keepData}, {"barycentrics", read.barycentrics}, {"edgeAngle", read.edgeAngle}};
+            const ModelData3D::Options read = readModelOptions(options, {});
+            const MeshTools3D::BarycentricOptions edges = read.barycentrics.value_or(MeshTools3D::BarycentricOptions{});
+            return core::Json{{"keepData", read.keepData}, {"mergeStatic", read.mergeStatic}, {"barycentrics", read.barycentrics.has_value()}, {"edgeAngle", edges.edgeAngle}};
         },
         .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, features = settings.features](assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, features.has(Features3D::kContours)));
-            applyModelOptions(*data, request.options, features);
+            auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features)));
             Model3D::Upload upload(*data, capabilities);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
@@ -264,8 +264,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
         .reload = [this, &engine, &device, &decoders](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, settings.features.has(Features3D::kContours));
-            applyModelOptions(data, request.options, settings.features);
+            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features));
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
         },
         .upload = [&device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device); },
@@ -353,22 +352,20 @@ void Graphics3DPlugin::addSplatsType(core::Engine& engine) {
     // clang-format on
 }
 
-Graphics3DPlugin::ModelOptions Graphics3DPlugin::readModelOptions(const core::Json& options) {
+ModelData3D::Options Graphics3DPlugin::readModelOptions(const core::Json& options, const Features3D& features) {
     const core::JsonReader reader = core::JsonReader::fromSubject(options, "options of the asset type \"model3d\"");
-    ModelOptions read;
+    ModelData3D::Options read{.contours = features.has(Features3D::kContours)};
     reader.readInto("keepData", read.keepData);
-    reader.readInto("barycentrics", read.barycentrics);
-    reader.readInto("edgeAngle", read.edgeAngle);
-    return read;
-}
-
-// The coordinates split vertices, so an app that leaves the wireframes out keeps the meshes of its models as they are.
-void Graphics3DPlugin::applyModelOptions(ModelData3D& data, const core::Json& options, const Features3D& features) {
-    const ModelOptions read = readModelOptions(options);
-    data.keepData = read.keepData;
-    if (read.barycentrics && features.has(Features3D::kWireframes)) {
-        data.addBarycentrics({.edgeAngle = read.edgeAngle});
+    reader.readInto("mergeStatic", read.mergeStatic);
+    bool barycentrics = false;
+    reader.readInto("barycentrics", barycentrics);
+    MeshTools3D::BarycentricOptions edges;
+    reader.readInto("edgeAngle", edges.edgeAngle);
+    if (barycentrics && features.has(Features3D::kWireframes)) {
+        read.barycentrics = edges;
     }
+
+    return read;
 }
 
 Graphics3DPlugin::SplatOptions Graphics3DPlugin::readSplatOptions(const core::Json& options) {

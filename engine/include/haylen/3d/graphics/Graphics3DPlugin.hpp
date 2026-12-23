@@ -277,15 +277,8 @@ class Graphics3DPlugin final : public core::Plugin {
         SplatData3D::Axes axes = SplatData3D::Axes::RightUpBack;
     };
 
-    // The options that a load of a model takes: whether its meshes keep their data on the CPU, and whether they take barycentric coordinates, whose edges draw no line below the angle.
-    struct ModelOptions {
-        bool keepData = false;
-        bool barycentrics = false;
-        float edgeAngle = 0.0F;
-    };
-
-    [[nodiscard]] static ModelOptions readModelOptions(const core::Json& options);
-    static void applyModelOptions(ModelData3D& data, const core::Json& options, const Features3D& features);
+    // The options that a load of a model takes, for an app that keeps the features. The barycentric coordinates split vertices, so an app that leaves the wireframes out keeps the meshes of its models as they are.
+    [[nodiscard]] static ModelData3D::Options readModelOptions(const core::Json& options, const Features3D& features);
     [[nodiscard]] static SplatOptions readSplatOptions(const core::Json& options);
     static void warnOfSkippedParts(const ModelData3D& data);
     void checkMeshComponent(const nodes::Component& component) const;

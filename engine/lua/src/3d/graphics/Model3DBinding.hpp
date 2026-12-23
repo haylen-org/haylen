@@ -36,7 +36,7 @@ class Model3DBinding final {
     static int getModelVideos(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 4> kAsyncFields{"name", "keepData", "barycentrics", "edgeAngle"};
+    static constexpr std::array<std::string_view, 5> kAsyncFields{"name", "keepData", "mergeStatic", "barycentrics", "edgeAngle"};
     static constexpr std::array<std::string_view, 1> kInstanceFields{"scene"};
 
     static int instantiate(lua_State* L);

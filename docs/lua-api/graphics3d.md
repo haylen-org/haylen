@@ -2568,6 +2568,7 @@ Returns a promise of a new `Model3D` of the bytes of a GLB file, or of a `.gltf`
 | `keepData` | boolean | `false` | Whether the meshes of the model keep their data on the CPU, as the option of [`graphics3d.newMesh`](#graphics3dnewmeshoptions) does. |
 | `barycentrics` | boolean | `false` | Whether the meshes of the model take the coordinates of [`meshTools.addBarycentrics`](#mesh-tools), which the [wireframes](../3d/materials.md#wireframes) of materials read. |
 | `edgeAngle` | number | `0` | The angle in radians between two faces below which their edge draws no line, as the option of `meshTools.addBarycentrics`. |
+| `mergeStatic` | boolean | `false` | Whether the meshes that never move join into few meshes, one draw each, as the [models guide](../3d/models.md#loading-a-model) explains. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 

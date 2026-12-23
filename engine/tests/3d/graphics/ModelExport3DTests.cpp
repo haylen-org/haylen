@@ -81,7 +81,7 @@ class ModelExport3DTest : public ::testing::Test {
 
         const graphics::ImageDecoders decoders;
         const gltf::Document document = gltf::Reader::read(*file, "export.glb");
-        return place(Graphics3DPlugin::createModel(app.engine().getGraphics(), ModelData3D::fromGltf(document, app.engine().getGraphics().getGpu().getCapabilities(), decoders)));
+        return place(Graphics3DPlugin::createModel(app.engine().getGraphics(), ModelData3D::fromGltf(document, app.engine().getGraphics().getGpu().getCapabilities(), decoders, {})));
     }
 
     [[nodiscard]] RenderWorld3D::Instances getInstances(const Placed& placed) {

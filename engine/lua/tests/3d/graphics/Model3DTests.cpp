@@ -273,4 +273,17 @@ TEST_F(Model3DTest, WritesNodesIntoAFile) {
     EXPECT_EQ(lua("return storage.exists('exports/cancelled.glb')"), "false");
 }
 
+// Both ways of loading a model take the option that joins its meshes that never move.
+TEST_F(Model3DTest, JoinsTheMeshesThatNeverMove) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["meshes"].push_back(file.document["meshes"][0]);
+    file.document["nodes"].push_back({{"mesh", 1}, {"translation", {2, 0, 0}}});
+    file.document["scenes"][0]["nodes"] = {0, 1};
+    fixture.package().setFile("content/pair.glb", test::GltfFiles::glb(file));
+    fixture.runLua("async.spawn(function() joined = #graphics3d.newModelAsync(assets.bytes('pair.glb'), {mergeStatic = true}):await().meshes end)");
+
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return joined ~= nil") == "true"; }));
+    EXPECT_EQ(lua("return joined .. ' ' .. #assets.load('pair.glb', nil, {mergeStatic = true}).meshes .. ' ' .. #assets.load('pair.glb').meshes"), "1 1 2");
+}
+
 } // namespace haylen::lua::graphics3d

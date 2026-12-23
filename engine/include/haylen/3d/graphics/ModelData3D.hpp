@@ -44,6 +44,14 @@ namespace haylen::graphics3d {
 // A glTF document as the data of a model on the CPU, which a worker builds and `Model3D::create` turns into meshes, textures and materials on the frame thread: the textures decoded for their samplers, the materials, the meshes, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them.
 class ModelData3D final {
   public:
+    // How a document becomes a model: whether its meshes take the normals of `MeshData3D::makeContourNormals`, whether the meshes that `Model3D` makes of it keep their data on the CPU, whether `mergeStaticMeshes` joins those that never move, and the options of `addBarycentrics` for meshes that take their coordinates.
+    struct Options {
+        bool contours = true;
+        bool keepData = false;
+        bool mergeStatic = false;
+        std::optional<MeshTools3D::BarycentricOptions> barycentrics{};
+    };
+
     // The video of `KHR_texture_video` that a texture plays: the place of the texture in the file, the video file of the package or the bytes of the video inside the glTF file, the time in seconds that it starts at, whether it plays by itself and starts again at its end, and the picture that the texture shows until its first frame, the image of the texture or one pixel that leaves the material as it is.
     struct Video {
         std::size_t texture = 0;
@@ -103,7 +111,7 @@ class ModelData3D final {
         std::vector<std::size_t> roots{};
     };
 
-    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` or of `EXT_lights_ies` in the units of the render world, whether it is a bone of the skeleton of the model, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
+    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` or of `EXT_lights_ies` in the units of the render world, whether it is a bone of the skeleton of the model, whether the physics of `KHR_physics_rigid_bodies` moves it with a motion of its own, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
     struct Node {
         std::string name{};
         std::optional<std::size_t> parent{};
@@ -116,6 +124,7 @@ class ModelData3D final {
         std::optional<Camera> camera{};
         std::optional<RenderWorld3D::LightOptions> light{};
         bool bone = false;
+        bool simulated = false;
         bool visible = true;
         bool selectable = true;
         bool hoverable = true;
@@ -170,14 +179,16 @@ class ModelData3D final {
     std::shared_ptr<const gltf::Document> objects{};
     std::vector<std::string> behaviors{};
 
-    // Builds the model of a document, with the normals of its contours unless `contours` is false, decoding its images through the decoders and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
-    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, bool contours = true);
+    // Builds the model of a document by the options, decoding its images through the decoders and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
+    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, const Options& options);
 
     // Builds the model without its textures, its maps, its environment and the normals of its contours, so no image of the file decodes, as tools that work on its shapes need, such as `VertexAnimationBaker3D`. Its meshes, nodes, skins and clips are those of `fromGltf`, and it throws as `fromGltf` does.
     [[nodiscard]] static ModelData3D fromGltfWithoutImages(const gltf::Document& document);
 
     // Gives every mesh of triangles the coordinates of `MeshTools3D::addBarycentrics`, which the wireframes of materials take, with its morph targets, its skin weights and the normals of its contours.
     void addBarycentrics(const MeshTools3D::BarycentricOptions& options);
+    // Joins the meshes of the nodes that never move into meshes of up to 65535 vertices, one for each scene, material and set of vertex attributes, whose parts lie near each other, so a scene of many small meshes draws in few draws that the culling still skips one by one. Each joined mesh draws at a node of its own at the root of its scene, named `merged` with its place, such as `merged 0`, and the nodes that it drew for keep everything but their meshes. A mesh stays with its node when something may move, hide or pick it apart from the others, or when it draws in a way of its own: under a node that a clip moves, that physics moves, that is a bone, that is hidden or that `KHR_node_selectability` or `KHR_node_hoverability` leaves out, with a skin, morph targets, levels of detail, copies or gaussian splats, with a material that blends or lets light through, with materials that the variants of the file change, in a node that several scenes show, for a mesh that several nodes draw, which already share one draw, and for one whose materials no other mesh shares. A model with behavior graphs keeps every mesh, since its graphs name them.
+    void mergeStaticMeshes();
 
     // The projection of a camera of a file, a light of `KHR_lights_punctual` and the light of a profile that a node places by `EXT_lights_ies`, as the nodes of a model take them.
     [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
@@ -188,19 +199,21 @@ class ModelData3D final {
     // A light of the file without a range reaches as far as it lights a surface that faces it with this illuminance, in lux, the light of a dim night.
     static constexpr float kLightReachIlluminance = 0.01F;
 
-    void readShapes(const gltf::Document& document, bool contours);
+    void readShapes(const gltf::Document& document);
     void readNodes(const gltf::Document& document);
+    [[nodiscard]] static bool isSimulated(const gltf::Node& node);
     [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
     void readProfileLights(const gltf::Document& document);
     [[nodiscard]] static LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);
     void readSkins(const gltf::Document& document);
-    void readMeshes(const gltf::Document& document, bool contours);
-    void readLevels(const gltf::Document& document, bool contours);
+    void readMeshes(const gltf::Document& document);
+    void readLevels(const gltf::Document& document);
     void splitSplats();
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);
     void readScenes(const gltf::Document& document);
     void readBehaviors(const gltf::Document& document);
+    void makeContourNormals(bool contours);
 };
 
 } // namespace haylen::graphics3d
