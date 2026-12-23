@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `488f7c6e063d11916a6eef6507a7937c4dd5dd8279bad479ce865aecc9197e9b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `783fb1093f4cbb20e25e686766ba318ac651b370f573d1c44484f1fa6788c4d4`.
 #pragma once
 
 #include <cstdint>
@@ -6,15 +6,17 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/graphics/VideoDecoderClient.hpp"
+#include "haylen/graphics/VideoDecodersClient.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
-#include "haylen/platform/VideoDecoderClient.hpp"
-#include "haylen/platform/VideoDecodersClient.hpp"
+#include "haylen/platform/VideoReaderClient.hpp"
 
-namespace haylen::platform {
+namespace haylen::graphics {
 
-// The base of an implementation of `haylen.platform.VideoDecoders`, whose object fills the table of the contract with the functions of the class.
+// The base of an implementation of `haylen.graphics.VideoDecoders`, whose object fills the table of the contract with the functions of the class.
 class VideoDecodersProvider {
   public:
     virtual ~VideoDecodersProvider() = default;
@@ -41,20 +43,30 @@ class VideoDecodersProvider {
         return {};
     }
 
-    [[nodiscard]] virtual VideoDecoderClient open(haylen::io::PackageReaderClient file, std::string_view path) = 0;
+    [[nodiscard]] virtual HaylenHandle add(VideoDecoderClient decoder, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle decoder) = 0;
+    [[nodiscard]] virtual haylen::platform::VideoReaderClient open(haylen::io::PackageReaderClient file, std::string_view path) = 0;
 
   protected:
     VideoDecodersProvider() = default;
 
   private:
+    static HaylenResult addEntry(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideoDecodersClient::kName, "add", {}}, [&] { *result = static_cast<VideoDecodersProvider*>(self)->add(VideoDecoderClient(decoder), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle decoder, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideoDecodersClient::kName, "remove", {}}, [&] { static_cast<VideoDecodersProvider*>(self)->remove(decoder); });
+    }
+
     static HaylenResult openEntry(void* self, HaylenObject file, HaylenString path, HaylenObject* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<VideoDecodersProvider*>(self)->open(haylen::io::PackageReaderClient(file), haylen::core::ContractValues::fromC(path)).getObject(); });
     }
 
-    [[nodiscard]] static const HaylenPlatformVideoDecodersTable& getTable() noexcept {
-        static constexpr HaylenPlatformVideoDecodersTable table{.open = &VideoDecodersProvider::openEntry};
+    [[nodiscard]] static const HaylenGraphicsVideoDecodersTable& getTable() noexcept {
+        static constexpr HaylenGraphicsVideoDecodersTable table{.add = &VideoDecodersProvider::addEntry, .remove = &VideoDecodersProvider::removeEntry, .open = &VideoDecodersProvider::openEntry};
         return table;
     }
 };
 
-} // namespace haylen::platform
+} // namespace haylen::graphics

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `21656958bb5b65c98654bfe329ca07c5ad4c1485e44f803e83e987269236af7b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `56de763df3579b08ecca3e9e9f4f405136952bcb23a8e48c2940a85eb3c617ff`.
 #pragma once
 
 #include <array>
@@ -15,8 +15,8 @@
 
 namespace haylen::platform {
 
-// The client of the interface `haylen.platform.VideoDecoder`, which calls the table of its provider. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
-class VideoDecoderClient final {
+// The client of the interface `haylen.platform.VideoReader`, which calls the table of its provider. A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that.
+class VideoReaderClient final {
   public:
     // What a read of a frame found.
     enum class Read : std::uint32_t {
@@ -25,7 +25,7 @@ class VideoDecoderClient final {
         End,
     };
 
-    // What the decoder knows of its video.
+    // What the reader knows of its video.
     struct Info {
         double duration{};
         std::int32_t width{};
@@ -35,9 +35,9 @@ class VideoDecoderClient final {
         bool clocked{};
         const HaylenStruct* next = nullptr;
 
-        [[nodiscard]] static HaylenPlatformVideoDecoderInfo toC(const Info& value) noexcept {
-            HaylenPlatformVideoDecoderInfo result{};
-            result.header.type = HAYLEN_PLATFORM_VIDEO_DECODER_INFO_TYPE;
+        [[nodiscard]] static HaylenPlatformVideoReaderInfo toC(const Info& value) noexcept {
+            HaylenPlatformVideoReaderInfo result{};
+            result.header.type = HAYLEN_PLATFORM_VIDEO_READER_INFO_TYPE;
             result.header.next = value.next;
             result.duration = value.duration;
             result.width = value.width;
@@ -47,7 +47,7 @@ class VideoDecoderClient final {
             result.clocked = value.clocked;
             return result;
         }
-        [[nodiscard]] static Info fromC(const HaylenPlatformVideoDecoderInfo& value) noexcept {
+        [[nodiscard]] static Info fromC(const HaylenPlatformVideoReaderInfo& value) noexcept {
             Info result;
             result.duration = value.duration;
             result.width = value.width;
@@ -62,16 +62,16 @@ class VideoDecoderClient final {
 
     // What a read of a frame found.
     struct Frame {
-        VideoDecoderClient::Read read{};
+        VideoReaderClient::Read read{};
         std::span<const std::byte> pixels{};
         std::int32_t width{};
         std::int32_t height{};
         double time{};
         const HaylenStruct* next = nullptr;
 
-        [[nodiscard]] static HaylenPlatformVideoDecoderFrame toC(const Frame& value) noexcept {
-            HaylenPlatformVideoDecoderFrame result{};
-            result.header.type = HAYLEN_PLATFORM_VIDEO_DECODER_FRAME_TYPE;
+        [[nodiscard]] static HaylenPlatformVideoReaderFrame toC(const Frame& value) noexcept {
+            HaylenPlatformVideoReaderFrame result{};
+            result.header.type = HAYLEN_PLATFORM_VIDEO_READER_FRAME_TYPE;
             result.header.next = value.next;
             result.read = static_cast<std::uint32_t>(value.read);
             result.pixels = haylen::core::ContractValues::toC(value.pixels);
@@ -80,9 +80,9 @@ class VideoDecoderClient final {
             result.time = value.time;
             return result;
         }
-        [[nodiscard]] static Frame fromC(const HaylenPlatformVideoDecoderFrame& value) noexcept {
+        [[nodiscard]] static Frame fromC(const HaylenPlatformVideoReaderFrame& value) noexcept {
             Frame result;
-            result.read = static_cast<VideoDecoderClient::Read>(value.read);
+            result.read = static_cast<VideoReaderClient::Read>(value.read);
             result.pixels = haylen::core::ContractValues::fromC(value.pixels);
             result.width = value.width;
             result.height = value.height;
@@ -98,16 +98,16 @@ class VideoDecoderClient final {
         bool ended{};
         const HaylenStruct* next = nullptr;
 
-        [[nodiscard]] static HaylenPlatformVideoDecoderAudio toC(const Audio& value) noexcept {
-            HaylenPlatformVideoDecoderAudio result{};
-            result.header.type = HAYLEN_PLATFORM_VIDEO_DECODER_AUDIO_TYPE;
+        [[nodiscard]] static HaylenPlatformVideoReaderAudio toC(const Audio& value) noexcept {
+            HaylenPlatformVideoReaderAudio result{};
+            result.header.type = HAYLEN_PLATFORM_VIDEO_READER_AUDIO_TYPE;
             result.header.next = value.next;
             result.samples = value.samples.data();
             result.samplesCount = value.samples.size();
             result.ended = value.ended;
             return result;
         }
-        [[nodiscard]] static Audio fromC(const HaylenPlatformVideoDecoderAudio& value) noexcept {
+        [[nodiscard]] static Audio fromC(const HaylenPlatformVideoReaderAudio& value) noexcept {
             Audio result;
             result.samples = value.samplesCount == 0 ? std::span<const float>() : std::span<const float>(value.samples, value.samplesCount);
             result.ended = value.ended;
@@ -116,10 +116,10 @@ class VideoDecoderClient final {
         }
     };
 
-    static constexpr std::string_view kName = "haylen.platform.VideoDecoder";
+    static constexpr std::string_view kName = "haylen.platform.VideoReader";
 
-    VideoDecoderClient() = default;
-    explicit VideoDecoderClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformVideoDecoderTable*>(object.table)), self(object.self) {}
+    VideoReaderClient() = default;
+    explicit VideoReaderClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformVideoReaderTable*>(object.table)), self(object.self) {}
 
     [[nodiscard]] bool isPresent() const noexcept {
         return table != nullptr;
@@ -128,26 +128,26 @@ class VideoDecoderClient final {
         return {table, self};
     }
 
-    [[nodiscard]] VideoDecoderClient::Info getInfo() const noexcept {
-        HaylenPlatformVideoDecoderInfo result{};
+    [[nodiscard]] VideoReaderClient::Info getInfo() const noexcept {
+        HaylenPlatformVideoReaderInfo result{};
         table->getInfo(self, &result);
-        return VideoDecoderClient::Info::fromC(result);
+        return VideoReaderClient::Info::fromC(result);
     }
 
-    [[nodiscard]] VideoDecoderClient::Frame readFrame() const {
-        HaylenPlatformVideoDecoderFrame result{};
+    [[nodiscard]] VideoReaderClient::Frame readFrame() const {
+        HaylenPlatformVideoReaderFrame result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readFrame(self, &result, failure.getError());
         failure.check(code, kName, "readFrame");
-        return VideoDecoderClient::Frame::fromC(result);
+        return VideoReaderClient::Frame::fromC(result);
     }
 
-    [[nodiscard]] VideoDecoderClient::Audio readAudio(double until) const {
-        HaylenPlatformVideoDecoderAudio result{};
+    [[nodiscard]] VideoReaderClient::Audio readAudio(double until) const {
+        HaylenPlatformVideoReaderAudio result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readAudio(self, until, &result, failure.getError());
         failure.check(code, kName, "readAudio");
-        return VideoDecoderClient::Audio::fromC(result);
+        return VideoReaderClient::Audio::fromC(result);
     }
 
     void seek(double seconds) const {
@@ -173,7 +173,7 @@ class VideoDecoderClient final {
     }
 
   private:
-    const HaylenPlatformVideoDecoderTable* table = nullptr;
+    const HaylenPlatformVideoReaderTable* table = nullptr;
     void* self = nullptr;
 };
 
@@ -181,7 +181,7 @@ class VideoDecoderClient final {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::VideoDecoderClient::Read> : EnumTable<haylen::platform::VideoDecoderClient::Read> {
+template <> struct EnumNames<haylen::platform::VideoReaderClient::Read> : EnumTable<haylen::platform::VideoReaderClient::Read> {
     static constexpr std::array<Entry, 3> kNames{{{"frame", Value::Frame}, {"waiting", Value::Waiting}, {"end", Value::End}}};
 };
 

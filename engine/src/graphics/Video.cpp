@@ -23,7 +23,7 @@
 
 namespace haylen::graphics {
 
-using Read = platform::VideoDecoderClient::Read;
+using Read = platform::VideoReaderClient::Read;
 
 // What the frame thread and the workers share. The decoder belongs to one worker at a time, which `busy` marks, and to the frame thread alone for a decoder with a clock of its own. A seek starts a new generation, and the work of an older generation goes away unused. The last owner of the state, the video or a worker, releases the decoder.
 struct Video::Shared {
@@ -38,8 +38,8 @@ struct Video::Shared {
     }
 
     std::mutex mutex;
-    platform::VideoDecoderClient decoder;
-    platform::VideoDecoderClient::Info info;
+    platform::VideoReaderClient decoder;
+    platform::VideoReaderClient::Info info;
     bool opened = false;
     bool unsupported = false;
     std::string failure;
@@ -130,7 +130,7 @@ void Video::reopen(Opener opener) {
 void Video::open(Opener opener) {
     // clang-format off
     jobs.schedule([target = std::weak_ptr<Shared>(shared), opener = std::move(opener)] {
-        platform::VideoDecoderClient decoder;
+        platform::VideoReaderClient decoder;
         std::string failure;
         bool noDecoder = false;
         try {
@@ -399,7 +399,7 @@ void Video::finishOpening(std::string failure) {
     }
 
     // A size that the device cannot hold fails the video like a file that its decoder refuses, and the picture takes the size of the video, transparent until its first frame.
-    const platform::VideoDecoderClient::Info& info = shared->info;
+    const platform::VideoReaderClient::Info& info = shared->info;
     std::string oversize = describeOversize(info.width, info.height);
     if (!oversize.empty()) {
         error = std::move(oversize);
@@ -464,7 +464,7 @@ void Video::present(ExternalTexture::Frame& frame) {
 
 // A decoder with a clock of its own plays by itself, so the video hands it what changed and follows its time, its newest frame and its sound.
 void Video::updateClocked() {
-    const platform::VideoDecoderClient& decoder = shared->decoder;
+    const platform::VideoReaderClient& decoder = shared->decoder;
     if (playing != controlledPlaying || (playing && rate != controlledRate)) {
         controlledPlaying = playing;
         controlledRate = rate;
@@ -511,7 +511,7 @@ void Video::reachEnd() {
 // Every seek plays the sound of the new time from a new ring and a new voice, which never hears the samples of the old time.
 void Video::restartSound() {
     stopSound();
-    const platform::VideoDecoderClient::Info& info = shared->info;
+    const platform::VideoReaderClient::Info& info = shared->info;
     if (info.channels == 0 || info.sampleRate == 0) {
         return;
     }
@@ -618,8 +618,8 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
     state.busy = false;
 }
 
-Read Video::readFrame(const platform::VideoDecoderClient& decoder, ExternalTexture::Frame& frame) {
-    const platform::VideoDecoderClient::Frame read = decoder.readFrame();
+Read Video::readFrame(const platform::VideoReaderClient& decoder, ExternalTexture::Frame& frame) {
+    const platform::VideoReaderClient::Frame read = decoder.readFrame();
     if (read.read != Read::Frame) {
         return read.read;
     }
@@ -632,8 +632,8 @@ Read Video::readFrame(const platform::VideoDecoderClient& decoder, ExternalTextu
     return read.read;
 }
 
-bool Video::readAudio(const platform::VideoDecoderClient& decoder, std::vector<float>& samples, double until) {
-    const platform::VideoDecoderClient::Audio audio = decoder.readAudio(until);
+bool Video::readAudio(const platform::VideoReaderClient& decoder, std::vector<float>& samples, double until) {
+    const platform::VideoReaderClient::Audio audio = decoder.readAudio(until);
     samples.insert(samples.end(), audio.samples.begin(), audio.samples.end());
     return !audio.ended;
 }

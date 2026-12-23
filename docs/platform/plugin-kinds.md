@@ -90,7 +90,7 @@ A plugin that shows a native view, such as a map or a web page, places it in the
 
 ### Video players and protected video
 
-The video of the engine decodes with the decoder of each platform through `haylen.platform.VideoDecoders` and draws each frame as a texture. Protected video, which FairPlay, Widevine or PlayReady decrypts, never becomes a texture: the system decodes it into memory that no app reads, so a plugin of protected video shows it in a native view, such as an `AVPlayerLayer` on Apple platforms, a secure `SurfaceView` on Android and a `video` element on the web, and the app draws its controls around that view.
+The video of the engine decodes with the decoders of each platform through `haylen.platform.SystemVideoDecoders`, or with the decoders that plugins add to `haylen.graphics.VideoDecoders`, and draws each frame as a texture. Protected video, which FairPlay, Widevine or PlayReady decrypts, never becomes a texture: the system decodes it into memory that no app reads, so a plugin of protected video shows it in a native view, such as an `AVPlayerLayer` on Apple platforms, a secure `SurfaceView` on Android and a `video` element on the web, and the app draws its controls around that view.
 
 ### Media controls and background audio
 

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 239 of the contract.
+The engine follows version 240 of the contract.
 
 ## The context ai
 
@@ -2972,7 +2972,7 @@ In Lua: A device starts before any script of the app runs, so only plugins of C 
 
 ## The context graphics
 
-The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens, and the decoders of the image files that the textures and the images of the engine read.
+The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens, the decoders of the image files that the textures and the images of the engine read, and the decoders of the video files that the videos of the engine play.
 
 ### `haylen.graphics.FrameSource`
 
@@ -3092,6 +3092,26 @@ The image of an output that the frame drew.
 | `image` | `u64` | The id of the image in `haylen.gpu.NativeInterop`, which holds what the frame drew into the output. |
 | `size` | `vec2` | The size of the image in pixels. |
 
+### `haylen.graphics.VideoDecoder`
+
+An interface. Decodes the video files of one format, such as a format that a plugin adds or decodes in its own way, which `VideoDecoders` holds. Any thread calls a decoder, so it keeps no state of a file, and each file that it opens gets a reader of its own. The C++ layer calls it through `graphics::VideoDecoderClient` and implements it through `graphics::VideoDecoderProvider`.
+
+In Lua: Decoders of video files open files and decode frames on the threads of the workers, where Lua never runs, and scripts play the videos of every format through `haylen.video`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `listExtensions(extensions: sink<Extension>)` | Nothing | `any` | None | Writes the extensions of the files of the format into the sink. |
+| `recognizes(file: object<io.PackageReader>)` | `bool` | `any` | `failed` | Tells from the first bytes of a file whether it belongs to the format, reading only what that needs. |
+| `open(file: object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed` | Opens a file that the decoder recognized and reads its header, on a worker of the I/O pool, failing with `failed` when its data does not decode. |
+
+#### The struct `VideoDecoder.Extension` of graphics
+
+One extension of the files of the format.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `string` | The extension in lowercase with its dot, such as `.mkv`. |
+
 ### `haylen.graphics.FrameSources`
 
 A registry service. The sources that draw into the frames of an app besides the 2D and the 3D renderers of the engine, which take part in the frames that begin while they are added, in the order they were added. A source that leaves while a frame renders draws none of its entries from then on. The C++ layer calls it through `graphics::FrameSourcesClient` and implements it through `graphics::FrameSourcesProvider`.
@@ -3177,6 +3197,18 @@ The frame that the composer presents.
 | `spares` | `list<u64>` | The ids in `haylen.gpu.NativeInterop` of the spare images that the needs of the presenter ask for. |
 | `size` | `vec2` | The size of the framebuffer of the window in pixels. |
 | `shown` | `bool` | Whether the window shows, so the frame draws into its swapchain. |
+
+### `haylen.graphics.VideoDecoders`
+
+A registry service. The decoders of video files, which every video of the engine opens its file through. A file whose first bytes a decoder of a plugin recognizes opens through it, the decoder added last first, and every other file opens through the decoders of the platform of `haylen.platform.SystemVideoDecoders`. The C++ layer calls it through `graphics::VideoDecodersClient` and implements it through `graphics::VideoDecodersProvider`.
+
+In Lua: Decoders of video files open files and decode frames on the threads of the workers, where Lua never runs, and scripts play the videos of every format through `haylen.video`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(decoder: object<VideoDecoder>, owner: owner)` | `handle<VideoDecoder>` | `frame` | `invalid`, `stale` | Adds a decoder until its owner ends or it is removed. |
+| `remove(decoder: handle<VideoDecoder>)` | Nothing | `frame` | `stale` | Removes a decoder. |
+| `open(file: object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed`, `unsupported` | Opens a reader of a video file through the decoder that recognizes it, or through the decoders of the platform, on a worker of the I/O pool. A file that no decoder opens fails with `unsupported`, while a decoder that fails keeps its own result. |
 
 ## The context graphics2d
 
@@ -8691,47 +8723,47 @@ In Lua: the module `haylen.ui` reaches it.
 | `focus(entry: enum<NativeView.FocusEntry>)` | Nothing | `frame` | None | Takes the focus of the keyboard at the first or the last control of the view. |
 | `release()` | Nothing | `frame` | None | Lets the content go, once its node leaves the GUI. |
 
-### `haylen.platform.VideoDecoder`
+### `haylen.platform.VideoReader`
 
-An interface. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoDecoderClient` and implements it through `platform::VideoDecoderProvider`.
+An interface. A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoReaderClient` and implements it through `platform::VideoReaderProvider`.
 
 In Lua: the module `haylen.video` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getInfo()` | `struct<Info>` | `any` | None | Answers what the decoder knows of its video. |
-| `readFrame()` | `struct<Frame>` | `any` | `failed` | Decodes the next frame. A decoder with a clock of its own hands its newest frame once, and `waiting` until it shows another one. |
-| `readAudio(until: f64)` | `struct<Audio>` | `any` | `failed` | Decodes the audio up to a time. A decoder with a clock of its own hands what played since the last call. |
+| `getInfo()` | `struct<Info>` | `any` | None | Answers what the reader knows of its video. |
+| `readFrame()` | `struct<Frame>` | `any` | `failed` | Decodes the next frame. A reader with a clock of its own hands its newest frame once, and `waiting` until it shows another one. |
+| `readAudio(until: f64)` | `struct<Audio>` | `any` | `failed` | Decodes the audio up to a time. A reader with a clock of its own hands what played since the last call. |
 | `seek(seconds: f64)` | Nothing | `any` | `failed` | Moves the decoding to a time, from where the next frame and the next samples come. |
-| `play(rate: f64)` | Nothing | `frame` | None | Plays a decoder with a clock of its own at a rate, while other decoders ignore it. |
-| `pause()` | Nothing | `frame` | None | Pauses a decoder with a clock of its own, while other decoders ignore it. |
-| `getTime()` | `f64` | `frame` | None | Answers the time that a decoder with a clock of its own shows, or 0 for other decoders. |
-| `release()` | Nothing | `any` | None | Lets the decoder go, with the reader of its file. |
+| `play(rate: f64)` | Nothing | `frame` | None | Plays a reader with a clock of its own at a rate, while other readers ignore it. |
+| `pause()` | Nothing | `frame` | None | Pauses a reader with a clock of its own, while other readers ignore it. |
+| `getTime()` | `f64` | `frame` | None | Answers the time that a reader with a clock of its own shows, or 0 for other readers. |
+| `release()` | Nothing | `any` | None | Lets the reader go, with the reader of its file. |
 
-#### The enum `VideoDecoder.Read` of platform
+#### The enum `VideoReader.Read` of platform
 
 What a read of a frame found.
 
 | Value | Description |
 | --- | --- |
 | `frame` | A frame, which the read hands over. |
-| `waiting` | No frame yet, as a decoder with a clock of its own answers until it shows another frame. |
+| `waiting` | No frame yet, as a reader with a clock of its own answers until it shows another frame. |
 | `end` | The end of the video. |
 
-#### The struct `VideoDecoder.Info` of platform
+#### The struct `VideoReader.Info` of platform
 
-What the decoder knows of its video.
+What the reader knows of its video.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `duration` | `f64` | The length of the video in seconds. |
-| `width` | `i32` | The width of the frames in pixels, or 0 while a decoder with a clock of its own does not know it yet. |
+| `width` | `i32` | The width of the frames in pixels, or 0 while a reader with a clock of its own does not know it yet. |
 | `height` | `i32` | The height of the frames in pixels. |
 | `sampleRate` | `u32` | The samples per second of the audio of the video. |
 | `channels` | `u32` | The channels of the audio, or 0 for a video without sound. |
-| `clocked` | `bool` | Whether the decoder plays by itself on a clock of its own. |
+| `clocked` | `bool` | Whether the reader plays by itself on a clock of its own. |
 
-#### The struct `VideoDecoder.Frame` of platform
+#### The struct `VideoReader.Frame` of platform
 
 What a read of a frame found.
 
@@ -8743,7 +8775,7 @@ What a read of a frame found.
 | `height` | `i32` | The height of the picture in pixels. |
 | `time` | `f64` | The time of the frame from the start of the video in seconds. |
 
-#### The struct `VideoDecoder.Audio` of platform
+#### The struct `VideoReader.Audio` of platform
 
 The audio that a read of audio decoded.
 
@@ -9893,9 +9925,9 @@ An event, whose fields beyond `type` carry what its type tells.
 | `output` | `u32` | The output that the event is about or that the pointer is over, or 0 for the window of the app. |
 | `display` | `string` | The display that a plugin provides and that took the input, or an empty text for the window of the app. |
 
-### `haylen.platform.VideoDecoders`
+### `haylen.platform.SystemVideoDecoders`
 
-A singleton service. The decoder of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which the video of the engine opens the files of the package with. The C++ layer calls it through `platform::VideoDecodersClient` and implements it through `platform::VideoDecodersProvider`.
+A singleton service. The decoders of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which open every video file that no decoder of `haylen.graphics.VideoDecoders` recognizes. The C++ layer calls it through `platform::SystemVideoDecodersClient` and implements it through `platform::SystemVideoDecodersProvider`.
 
 Without a provider: This platform has no decoder of video files.
 
@@ -9903,7 +9935,7 @@ In Lua: the module `haylen.video` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `open(file: object<io.PackageReader>, path: string)` | `object<VideoDecoder>` | `any` | `failed`, `unsupported` | Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once. |
+| `open(file: object<io.PackageReader>, path: string)` | `object<VideoReader>` | `any` | `failed`, `unsupported` | Opens a reader of the video file that a package reader reads, on a worker of the I/O pool, so several may open at once. The reader of the video takes the package reader and releases it with itself, and a call that fails releases the package reader at once. |
 
 ### `haylen.platform.AudioRoute`
 

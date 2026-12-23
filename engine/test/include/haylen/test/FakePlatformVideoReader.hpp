@@ -1,21 +1,21 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `64366bd7000adc19990a566aeb29a95a2091cbb85dbd6936dba841f58ab2f536`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9dfd400c9c261fd971dfec6e1bfaa8a6d3081cc536cbf77a7f5650be6670603e`.
 #pragma once
 
 #include <functional>
 #include <string_view>
 #include <vector>
 
-#include "haylen/platform/VideoDecoderProvider.hpp"
+#include "haylen/platform/VideoReaderProvider.hpp"
 
 namespace haylen::test {
 
-// A fake of the interface `haylen.platform.VideoDecoder`, which records every call in `calls` and answers through the function of `answers` of the same name, or with an empty value and the release of the callbacks of the call while the test sets none.
-class FakePlatformVideoDecoder final : public haylen::platform::VideoDecoderProvider {
+// A fake of the interface `haylen.platform.VideoReader`, which records every call in `calls` and answers through the function of `answers` of the same name, or with an empty value and the release of the callbacks of the call while the test sets none.
+class FakePlatformVideoReader final : public haylen::platform::VideoReaderProvider {
   public:
     struct Answers {
-        std::function<haylen::platform::VideoDecoderClient::Info()> getInfo;
-        std::function<haylen::platform::VideoDecoderClient::Frame()> readFrame;
-        std::function<haylen::platform::VideoDecoderClient::Audio(double until)> readAudio;
+        std::function<haylen::platform::VideoReaderClient::Info()> getInfo;
+        std::function<haylen::platform::VideoReaderClient::Frame()> readFrame;
+        std::function<haylen::platform::VideoReaderClient::Audio(double until)> readAudio;
         std::function<void(double seconds)> seek;
         std::function<void(double rate)> play;
         std::function<void()> pause;
@@ -26,7 +26,7 @@ class FakePlatformVideoDecoder final : public haylen::platform::VideoDecoderProv
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] haylen::platform::VideoDecoderClient::Info getInfo() noexcept override {
+    [[nodiscard]] haylen::platform::VideoReaderClient::Info getInfo() noexcept override {
         calls.emplace_back("getInfo");
         if (answers.getInfo) {
             return answers.getInfo();
@@ -34,7 +34,7 @@ class FakePlatformVideoDecoder final : public haylen::platform::VideoDecoderProv
         return {};
     }
 
-    [[nodiscard]] haylen::platform::VideoDecoderClient::Frame readFrame() override {
+    [[nodiscard]] haylen::platform::VideoReaderClient::Frame readFrame() override {
         calls.emplace_back("readFrame");
         if (answers.readFrame) {
             return answers.readFrame();
@@ -42,7 +42,7 @@ class FakePlatformVideoDecoder final : public haylen::platform::VideoDecoderProv
         return {};
     }
 
-    [[nodiscard]] haylen::platform::VideoDecoderClient::Audio readAudio(double until) override {
+    [[nodiscard]] haylen::platform::VideoReaderClient::Audio readAudio(double until) override {
         calls.emplace_back("readAudio");
         if (answers.readAudio) {
             return answers.readAudio(until);

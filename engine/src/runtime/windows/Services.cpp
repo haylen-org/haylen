@@ -25,8 +25,8 @@
 #include "platform/OutputsService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
+#include "platform/SystemVideoDecodersService.hpp"
 #include "platform/TextInputService.hpp"
-#include "platform/VideoDecodersService.hpp"
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/CrashReportsService.hpp"
 #include "runtime/NativeViewMakersService.hpp"
@@ -108,7 +108,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder)));
     runtime.provide(port::Provision::of(displays));
-    runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&Services::openVideo)));
+    runtime.provide(port::Provision::of(std::make_shared<SystemVideoDecodersService>(&Services::openVideo)));
     // clang-format off
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(
         [accessibility] { return accessibility->isWanted(); },

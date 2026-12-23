@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bc5337c7ee9412515d8ad8ff6d166f369eef93c1813faf4b78b017eb74d66223`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64f76c4f9b69463ac9cb4817b1ec9c0c0756f0f7d99ecc47be20c1d1a4c583de`.
 #pragma once
 
 #include <array>
@@ -8,14 +8,14 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/platform/VideoDecodersClient.hpp"
+#include "haylen/platform/SystemVideoDecodersClient.hpp"
 
 namespace haylen::lua::platform {
 
-// The client of the service `haylen.platform.VideoDecoders` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The decoder of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which the video of the engine opens the files of the package with.
-class VideoDecodersClientBinding final {
+// The client of the service `haylen.platform.SystemVideoDecoders` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The decoders of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which open every video file that no decoder of `haylen.graphics.VideoDecoders` recognizes.
+class SystemVideoDecodersClientBinding final {
   public:
-    static constexpr const char* kMetatable = "haylen.platform.VideoDecoders";
+    static constexpr const char* kMetatable = "haylen.platform.SystemVideoDecoders";
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
@@ -30,12 +30,12 @@ class VideoDecodersClientBinding final {
     static int open(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::VideoDecodersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::platform::SystemVideoDecodersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto file = readIoPackageReaderObject(L, 2);
             const auto path = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
             const auto result = client.open(file, path);
-            haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.VideoDecoder");
+            haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.VideoReader");
             return 1;
         });
         // clang-format on

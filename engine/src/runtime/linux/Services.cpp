@@ -25,8 +25,8 @@
 #include "platform/OutputsService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
+#include "platform/SystemVideoDecodersService.hpp"
 #include "platform/TextInputService.hpp"
-#include "platform/VideoDecodersService.hpp"
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/CrashReportsService.hpp"
 #include "runtime/NativeViewMakersService.hpp"
@@ -131,7 +131,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     runtime.provide(port::Provision::of(std::make_shared<cldr::Formatter>()));
     const auto gstreamer = std::make_shared<Gstreamer>();
     // clang-format off
-    runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>([gstreamer](std::shared_ptr<io::PackageReader> file, std::string_view path) {
+    runtime.provide(port::Provision::of(std::make_shared<SystemVideoDecodersService>([gstreamer](std::shared_ptr<io::PackageReader> file, std::string_view path) {
         return std::make_unique<VideoDecoder>(gstreamer, std::move(file), path);
     })));
     // clang-format on

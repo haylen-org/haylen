@@ -12,11 +12,12 @@
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/graphics/Video.hpp"
 #include "haylen/graphics/VideoFile.hpp"
-#include "haylen/platform/VideoDecodersClient.hpp"
 
 namespace haylen::graphics {
 
-// Plays the videos of the app with the decoder of the platform that `haylen.platform.VideoDecoders` provides, keeping each one current at the start of every frame until it is released or the app stops. The files come from the asset `video`, so they follow the delivery of the content, and a file that changes opens its videos again at the time they show.
+class VideoDecodersService;
+
+// Plays the videos of the app with the decoders of `haylen.graphics.VideoDecoders`, which it provides with the decoders that plugins add and the decoders of the platform of `haylen.platform.SystemVideoDecoders`, keeping each one current at the start of every frame until it is released or the app stops. The files come from the asset `video`, so they follow the delivery of the content, and a file that changes opens its videos again at the time they show.
 class VideoPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.video.Video";
@@ -53,7 +54,7 @@ class VideoPlugin final : public core::Plugin {
     // Whether the video of a load took its file or its failure, or went away.
     [[nodiscard]] static bool isSettled(const Loading& entry);
 
-    // Opens the decoder of a file of the package, or of the bytes of a file from memory, on a worker, which answers at once on a platform without decoders.
+    // Opens the reader of a file of the package, or of the bytes of a file from memory, through the decoders on a worker.
     [[nodiscard]] Video::Opener makeOpener(core::Engine& engine, const VideoFile& file) const;
 
     // Whether a video loads or plays in a frame that its process mode runs, so its picture changes.
@@ -62,8 +63,10 @@ class VideoPlugin final : public core::Plugin {
     void reopen(core::Engine& engine, const std::string& path);
 
     // The object of the decoders of the platform, which is empty on a platform without them.
-    HaylenObject decodersObject{};
-    platform::VideoDecodersClient decoders;
+    HaylenObject systemDecodersObject{};
+
+    // The decoders that every video opens its file through, which the openers of the videos keep while they run on the workers.
+    std::shared_ptr<VideoDecodersService> decoders;
     std::vector<std::shared_ptr<Video>> videos;
     std::vector<Loading> loading;
     core::ScopedConnection reloads;

@@ -310,6 +310,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/FrameComposerTests.cpp
   graphics/FrameSourcesTests.cpp
   graphics/ImageDecodersTests.cpp
+  graphics/VideoDecodersTests.cpp
   graphics/NativeInteropTests.cpp
   graphics/PresenterServiceTests.cpp
   graphics/GradientTests.cpp
@@ -496,7 +497,7 @@ set(HAYLEN_TEST_SOURCES
   platform/SystemTests.cpp
   platform/TextCurveTests.cpp
   platform/TakingFramesTests.cpp
-  platform/VideoDecodersServiceTests.cpp
+  platform/SystemVideoDecodersServiceTests.cpp
   platform/BoundaryGuardTests.cpp
   platform/MouseModeTests.cpp
   platform/WindowConfigTests.cpp

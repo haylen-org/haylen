@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `61cfa10222314c0c0a6754211b21dce5443563dfa69fead7de25bf204dc1b6b0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3180fc423e58a50e937dcad3f345221e1954a734e0822b8a9016a6ff0638fa9c`.
 #pragma once
 
 #include <array>
@@ -9,14 +9,14 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/platform/VideoDecoderClient.hpp"
+#include "haylen/platform/VideoReaderClient.hpp"
 
 namespace haylen::lua::platform {
 
-// The client of the interface `haylen.platform.VideoDecoder` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
-class VideoDecoderClientBinding final {
+// The client of the interface `haylen.platform.VideoReader` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that.
+class VideoReaderClientBinding final {
   public:
-    static constexpr const char* kMetatable = "haylen.platform.VideoDecoder";
+    static constexpr const char* kMetatable = "haylen.platform.VideoReader";
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
@@ -38,9 +38,9 @@ class VideoDecoderClientBinding final {
     static int getInfo(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::VideoDecoderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::platform::VideoReaderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.getInfo();
-            pushPlatformVideoDecoderInfo(L, result);
+            pushPlatformVideoReaderInfo(L, result);
             return 1;
         });
         // clang-format on
@@ -49,9 +49,9 @@ class VideoDecoderClientBinding final {
     static int readFrame(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::VideoDecoderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::platform::VideoReaderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.readFrame();
-            pushPlatformVideoDecoderFrame(L, result);
+            pushPlatformVideoReaderFrame(L, result);
             return 1;
         });
         // clang-format on
@@ -60,10 +60,10 @@ class VideoDecoderClientBinding final {
     static int readAudio(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::VideoDecoderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::platform::VideoReaderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto until = haylen::lua::Stack::read<double>(L, 2);
             const auto result = client.readAudio(until);
-            pushPlatformVideoDecoderAudio(L, result);
+            pushPlatformVideoReaderAudio(L, result);
             return 1;
         });
         // clang-format on
@@ -72,7 +72,7 @@ class VideoDecoderClientBinding final {
     static int seek(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::VideoDecoderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::platform::VideoReaderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto seconds = haylen::lua::Stack::read<double>(L, 2);
             client.seek(seconds);
             return 0;
@@ -83,7 +83,7 @@ class VideoDecoderClientBinding final {
     static int play(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::VideoDecoderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::platform::VideoReaderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto rate = haylen::lua::Stack::read<double>(L, 2);
             client.play(rate);
             return 0;
@@ -94,7 +94,7 @@ class VideoDecoderClientBinding final {
     static int pause(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::VideoDecoderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::platform::VideoReaderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.pause();
             return 0;
         });
@@ -104,7 +104,7 @@ class VideoDecoderClientBinding final {
     static int getTime(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::VideoDecoderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::platform::VideoReaderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.getTime();
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -115,7 +115,7 @@ class VideoDecoderClientBinding final {
     static int release(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
-            const haylen::platform::VideoDecoderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const haylen::platform::VideoReaderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.release();
             return 0;
         });
@@ -130,7 +130,7 @@ class VideoDecoderClientBinding final {
         }
     }
 
-    static void pushPlatformVideoDecoderAudio(lua_State* L, const haylen::platform::VideoDecoderClient::Audio& value) {
+    static void pushPlatformVideoReaderAudio(lua_State* L, const haylen::platform::VideoReaderClient::Audio& value) {
         lua_createtable(L, 0, 2);
         pushF32List(L, value.samples);
         lua_setfield(L, -2, "samples");
@@ -138,7 +138,7 @@ class VideoDecoderClientBinding final {
         lua_setfield(L, -2, "ended");
     }
 
-    static void pushPlatformVideoDecoderFrame(lua_State* L, const haylen::platform::VideoDecoderClient::Frame& value) {
+    static void pushPlatformVideoReaderFrame(lua_State* L, const haylen::platform::VideoReaderClient::Frame& value) {
         lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.read);
         lua_setfield(L, -2, "read");
@@ -152,7 +152,7 @@ class VideoDecoderClientBinding final {
         lua_setfield(L, -2, "time");
     }
 
-    static void pushPlatformVideoDecoderInfo(lua_State* L, const haylen::platform::VideoDecoderClient::Info& value) {
+    static void pushPlatformVideoReaderInfo(lua_State* L, const haylen::platform::VideoReaderClient::Info& value) {
         lua_createtable(L, 0, 6);
         haylen::lua::Stack::push(L, value.duration);
         lua_setfield(L, -2, "duration");

@@ -3,15 +3,18 @@
 #include <algorithm>
 #include <utility>
 
+#include "graphics/VideoDecodersService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/platform/SystemVideoDecodersClient.hpp"
 #include "io/LentPackageReader.hpp"
 
 namespace haylen::graphics {
@@ -19,14 +22,16 @@ namespace haylen::graphics {
 void VideoPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.video");
     definition.setName("Video");
+    decoders = std::make_shared<VideoDecodersService>();
     definition.provide(*this);
-    definition.require(platform::VideoDecodersClient::kName, decodersObject, core::PluginDefinition::Need::Optional);
+    definition.provide(VideoDecodersClient::kName, decoders->getObject());
+    definition.require(platform::SystemVideoDecodersClient::kName, systemDecodersObject, core::PluginDefinition::Need::Optional);
     definition.hook<&VideoPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&VideoPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.graphics"}});
 }
 
 void VideoPlugin::start(core::Engine& engine) {
-    decoders = platform::VideoDecodersClient(decodersObject);
+    decoders->start(engine.getKernel().getLifetimes(), platform::SystemVideoDecodersClient(systemDecodersObject));
 
     // clang-format off
     reloads = core::ScopedConnection(engine.getEvents().on<assets::Manager::AssetReloaded>([this, &engine](const assets::Manager::AssetReloaded& reloaded, core::EventBus::Event&) {
@@ -43,6 +48,7 @@ void VideoPlugin::stop(core::Engine&) {
     }
 
     reloads.disconnect();
+    decoders->stop();
     loading.clear();
     videos.clear();
     updating.clear();
@@ -117,12 +123,7 @@ bool VideoPlugin::isSettled(const Loading& entry) {
 Video::Opener VideoPlugin::makeOpener(core::Engine& engine, const VideoFile& file) const {
     // clang-format off
     return [target = decoders, &package = engine.getPackage(), path = file.getPath(), reader = file.getReader()] {
-        // A platform without decoders answers before the file opens, so no lent reader waits for a release.
-        if (!target.isPresent()) {
-            return target.open({}, path);
-        }
-
-        return target.open(io::LentPackageReader::lend(reader ? reader : package.openAssetReader(path)), path);
+        return target->getClient().open(io::LentPackageReader::lend(reader ? reader : package.openAssetReader(path)), path);
     };
     // clang-format on
 }

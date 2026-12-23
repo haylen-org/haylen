@@ -5,7 +5,7 @@
 
 namespace haylen::platform {
 
-// Decodes one video file with the decoder of a platform of the engine, which `VideoDecoderService` hands the video through `haylen.platform.VideoDecoder`. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play at a rate, to pause and to seek, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and reports a width of 0 until it knows them, while its reads of frames report its errors.
+// Decodes one video file with the decoder of a platform of the engine, which `VideoReaderService` hands the video through `haylen.platform.VideoReader`. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play at a rate, to pause and to seek, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and reports a width of 0 until it knows them, while its reads of frames report its errors.
 class NativeVideoDecoder {
   public:
     struct Info {

@@ -545,8 +545,8 @@
       ]
     },
     {
-      "name": "VideoDecoder",
-      "documentation": "A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.",
+      "name": "VideoReader",
+      "documentation": "A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that.",
       "lua": {"module": "haylen.video"},
       "enums": [
         {
@@ -554,7 +554,7 @@
           "documentation": "What a read of a frame found.",
           "values": [
             {"name": "frame", "documentation": "A frame, which the read hands over."},
-            {"name": "waiting", "documentation": "No frame yet, as a decoder with a clock of its own answers until it shows another frame."},
+            {"name": "waiting", "documentation": "No frame yet, as a reader with a clock of its own answers until it shows another frame."},
             {"name": "end", "documentation": "The end of the video."}
           ]
         }
@@ -562,14 +562,14 @@
       "structs": [
         {
           "name": "Info",
-          "documentation": "What the decoder knows of its video.",
+          "documentation": "What the reader knows of its video.",
           "fields": [
             {"name": "duration", "type": "f64", "documentation": "The length of the video in seconds."},
-            {"name": "width", "type": "i32", "documentation": "The width of the frames in pixels, or 0 while a decoder with a clock of its own does not know it yet."},
+            {"name": "width", "type": "i32", "documentation": "The width of the frames in pixels, or 0 while a reader with a clock of its own does not know it yet."},
             {"name": "height", "type": "i32", "documentation": "The height of the frames in pixels."},
             {"name": "sampleRate", "type": "u32", "documentation": "The samples per second of the audio of the video."},
             {"name": "channels", "type": "u32", "documentation": "The channels of the audio, or 0 for a video without sound."},
-            {"name": "clocked", "type": "bool", "documentation": "Whether the decoder plays by itself on a clock of its own."}
+            {"name": "clocked", "type": "bool", "documentation": "Whether the reader plays by itself on a clock of its own."}
           ]
         },
         {
@@ -595,15 +595,15 @@
       "functions": [
         {
           "name": "getInfo",
-          "documentation": "Answers what the decoder knows of its video.",
+          "documentation": "Answers what the reader knows of its video.",
           "thread": "any",
           "errors": [],
           "parameters": [],
-          "returns": {"type": "struct<Info>", "documentation": "What the decoder knows."}
+          "returns": {"type": "struct<Info>", "documentation": "What the reader knows."}
         },
         {
           "name": "readFrame",
-          "documentation": "Decodes the next frame. A decoder with a clock of its own hands its newest frame once, and `waiting` until it shows another one.",
+          "documentation": "Decodes the next frame. A reader with a clock of its own hands its newest frame once, and `waiting` until it shows another one.",
           "thread": "any",
           "errors": ["failed"],
           "parameters": [],
@@ -611,7 +611,7 @@
         },
         {
           "name": "readAudio",
-          "documentation": "Decodes the audio up to a time. A decoder with a clock of its own hands what played since the last call.",
+          "documentation": "Decodes the audio up to a time. A reader with a clock of its own hands what played since the last call.",
           "thread": "any",
           "errors": ["failed"],
           "parameters": [
@@ -630,7 +630,7 @@
         },
         {
           "name": "play",
-          "documentation": "Plays a decoder with a clock of its own at a rate, while other decoders ignore it.",
+          "documentation": "Plays a reader with a clock of its own at a rate, while other readers ignore it.",
           "thread": "frame",
           "errors": [],
           "parameters": [
@@ -639,14 +639,14 @@
         },
         {
           "name": "pause",
-          "documentation": "Pauses a decoder with a clock of its own, while other decoders ignore it.",
+          "documentation": "Pauses a reader with a clock of its own, while other readers ignore it.",
           "thread": "frame",
           "errors": [],
           "parameters": []
         },
         {
           "name": "getTime",
-          "documentation": "Answers the time that a decoder with a clock of its own shows, or 0 for other decoders.",
+          "documentation": "Answers the time that a reader with a clock of its own shows, or 0 for other readers.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
@@ -654,7 +654,7 @@
         },
         {
           "name": "release",
-          "documentation": "Lets the decoder go, with the reader of its file.",
+          "documentation": "Lets the reader go, with the reader of its file.",
           "thread": "any",
           "errors": [],
           "parameters": []
@@ -2413,22 +2413,22 @@
       ]
     },
     {
-      "name": "VideoDecoders",
+      "name": "SystemVideoDecoders",
       "kind": "singleton",
       "absent": "This platform has no decoder of video files.",
-      "documentation": "The decoder of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which the video of the engine opens the files of the package with.",
+      "documentation": "The decoders of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which open every video file that no decoder of `haylen.graphics.VideoDecoders` recognizes.",
       "lua": {"module": "haylen.video"},
       "functions": [
         {
           "name": "open",
-          "documentation": "Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once.",
+          "documentation": "Opens a reader of the video file that a package reader reads, on a worker of the I/O pool, so several may open at once. The reader of the video takes the package reader and releases it with itself, and a call that fails releases the package reader at once.",
           "thread": "any",
           "errors": ["failed", "unsupported"],
           "parameters": [
             {"name": "file", "type": "object<io.PackageReader>", "documentation": "The reader of the file."},
             {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoder."}
           ],
-          "returns": {"type": "object<VideoDecoder>", "documentation": "The decoder, which the caller releases."}
+          "returns": {"type": "object<VideoReader>", "documentation": "The reader, which the caller releases."}
         }
       ]
     },

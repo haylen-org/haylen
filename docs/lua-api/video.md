@@ -78,6 +78,8 @@ end)
 
 ### Platforms
 
+Each platform decodes videos with the decoder of its system, which this table lists. A plugin of the app adds a format with a decoder of its own, which opens the files whose first bytes it recognizes before the decoder of the system, as [video formats of plugins](../graphics/video.md#video-formats-of-plugins) describes.
+
 | Platform | Decoder |
 | --- | --- |
 | macOS, iOS, iPadOS, tvOS and Mac Catalyst | AVFoundation, through an asset reader that decodes the picture and the sound of the file. It reads the file from the package by range, so a video in a zip or a protected release plays without a copy on disk. It plays what AVFoundation plays, such as H.264, HEVC and ProRes in MP4 and QuickTime files with AAC sound. |

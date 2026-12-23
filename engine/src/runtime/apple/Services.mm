@@ -38,8 +38,8 @@
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
+#include "platform/SystemVideoDecodersService.hpp"
 #include "platform/TextInputService.hpp"
-#include "platform/VideoDecodersService.hpp"
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/CrashReportsService.hpp"
 #include "runtime/NativeWindow.hpp"
@@ -159,7 +159,7 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto fonts = std::make_shared<Fonts>();
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, [fonts](const SystemFont& font) { return fonts->read(font); })));
     runtime.provide(port::Provision::of(std::make_shared<Formatter>()));
-    runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&Services::openVideo)));
+    runtime.provide(port::Provision::of(std::make_shared<SystemVideoDecodersService>(&Services::openVideo)));
     // clang-format off
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(
         [accessibility] { return accessibility->isTreeWanted(); },

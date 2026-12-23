@@ -33,8 +33,8 @@
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
+#include "platform/SystemVideoDecodersService.hpp"
 #include "platform/TextInputService.hpp"
-#include "platform/VideoDecodersService.hpp"
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Process.hpp"
@@ -281,7 +281,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
         runtime.provide(port::Provision::of(webTransports));
     }
 
-    runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&Services::openVideo)));
+    runtime.provide(port::Provision::of(std::make_shared<SystemVideoDecodersService>(&Services::openVideo)));
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&Services::isTreeWanted, &Services::showTree, &Services::announce, AccessibilityService::LiveRegions::Platform, AccessibilityService::OutputTrees{.wanted = &Services::isOutputTreeWanted, .show = &Services::showOutputTree})));
     runtime.addObserver(std::make_unique<Languages>());
     runtime.addObserver(std::make_unique<TimeZone>());

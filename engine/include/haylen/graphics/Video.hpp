@@ -15,7 +15,7 @@
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VideoFile.hpp"
-#include "haylen/platform/VideoDecoderClient.hpp"
+#include "haylen/platform/VideoReaderClient.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -51,7 +51,7 @@ class Video final {
     };
 
     // Opens the decoder on a worker of the I/O pool, which the video releases. It throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` where the platform has no decoder, and throws for a file it cannot decode.
-    using Opener = std::function<platform::VideoDecoderClient()>;
+    using Opener = std::function<platform::VideoReaderClient()>;
 
     static constexpr float kMinimumRate = 0.25F;
     static constexpr float kMaximumRate = 4.0F;
@@ -173,10 +173,10 @@ class Video final {
     static void decode(const std::shared_ptr<Shared>& shared);
 
     // Reads the next frame of the decoder into the frame, reusing its storage.
-    static platform::VideoDecoderClient::Read readFrame(const platform::VideoDecoderClient& decoder, ExternalTexture::Frame& frame);
+    static platform::VideoReaderClient::Read readFrame(const platform::VideoReaderClient& decoder, ExternalTexture::Frame& frame);
 
     // Appends the samples of the audio up to the time, and returns `false` once the audio ended.
-    static bool readAudio(const platform::VideoDecoderClient& decoder, std::vector<float>& samples, double until);
+    static bool readAudio(const platform::VideoReaderClient& decoder, std::vector<float>& samples, double until);
     static void pushSound(Shared& shared);
 
     void open(Opener opener);

@@ -1,14 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f0ff420ac4e388f19da60235d292ffdb73ca8585234d3789110b764401a0bd5f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a4bdf5f96468ea312a63b8ffff01cf9f8488b0e0e94965699647c6dc606afd7d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenIo.h"
+#include "haylen/contract/c/HaylenPlatform.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens, and the decoders of the image files that the textures and the images of the engine read.
+// The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens, the decoders of the image files that the textures and the images of the engine read, and the decoders of the video files that the videos of the engine play.
 
 // What a pass of the frame draws into.
 enum HaylenGraphicsFrameSourcePassKind { HAYLEN_GRAPHICS_FRAME_SOURCE_PASS_KIND_IMAGE = 0, HAYLEN_GRAPHICS_FRAME_SOURCE_PASS_KIND_SWAPCHAIN = 1 };
@@ -81,6 +83,15 @@ typedef struct HaylenGraphicsOutputTapImage {
 // The id of the type of `HaylenGraphicsOutputTapImage`, the hash of `haylen.graphics.OutputTap.Image`.
 static const uint64_t HAYLEN_GRAPHICS_OUTPUT_TAP_IMAGE_TYPE = 0x4BB6F5385DE799A8ULL;
 
+// One extension of the files of the format.
+typedef struct HaylenGraphicsVideoDecoderExtension {
+    HaylenStruct header;
+    HaylenString text;
+} HaylenGraphicsVideoDecoderExtension;
+
+// The id of the type of `HaylenGraphicsVideoDecoderExtension`, the hash of `haylen.graphics.VideoDecoder.Extension`.
+static const uint64_t HAYLEN_GRAPHICS_VIDEO_DECODER_EXTENSION_TYPE = 0x64C3FB809275F535ULL;
+
 // A moment of a frame, in the order that every frame reaches them.
 enum HaylenGraphicsPresenterFrameMarker { HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_SIMULATION_START = 0, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_SIMULATION_END = 1, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_RENDER_SUBMIT_START = 2, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_RENDER_SUBMIT_END = 3, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_PRESENT_START = 4, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_PRESENT_END = 5, HAYLEN_GRAPHICS_PRESENTER_FRAME_MARKER_INPUT_SAMPLE = 6 };
 
@@ -148,6 +159,16 @@ typedef struct HaylenGraphicsOutputTapTable {
     HaylenResult (*tap)(void* self, const HaylenGraphicsOutputTapImage* image, HaylenError* error);
 } HaylenGraphicsOutputTapTable;
 
+// Decodes the video files of one format, such as a format that a plugin adds or decodes in its own way, which `VideoDecoders` holds. Any thread calls a decoder, so it keeps no state of a file, and each file that it opens gets a reader of its own.
+typedef struct HaylenGraphicsVideoDecoderTable {
+    // Writes the extensions of the files of the format into the sink.
+    void (*listExtensions)(void* self, HaylenSink extensions);
+    // Tells from the first bytes of a file whether it belongs to the format, reading only what that needs.
+    HaylenResult (*recognizes)(void* self, HaylenObject file, bool* result, HaylenError* error);
+    // Opens a file that the decoder recognized and reads its header, on a worker of the I/O pool, failing with `failed` when its data does not decode.
+    HaylenResult (*open)(void* self, HaylenObject file, HaylenString path, HaylenObject* result, HaylenError* error);
+} HaylenGraphicsVideoDecoderTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsFrameSourcesTable`.
 static const char HAYLEN_GRAPHICS_FRAME_SOURCES_SERVICE[] = "haylen.graphics.FrameSources";
 
@@ -205,6 +226,19 @@ typedef struct HaylenGraphicsPresenterTable {
     // Presents an image as a frame of its own, between the passes of the frame of the app that `present` presents, such as a frame that a plugin generated between two frames of the app: it draws the image into the swapchain of the surface and submits and presents it before the frame of the app goes on.
     HaylenResult (*presentImage)(void* self, uint64_t image, int32_t surface, HaylenError* error);
 } HaylenGraphicsPresenterTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsVideoDecodersTable`.
+static const char HAYLEN_GRAPHICS_VIDEO_DECODERS_SERVICE[] = "haylen.graphics.VideoDecoders";
+
+// The decoders of video files, which every video of the engine opens its file through. A file whose first bytes a decoder of a plugin recognizes opens through it, the decoder added last first, and every other file opens through the decoders of the platform of `haylen.platform.SystemVideoDecoders`.
+typedef struct HaylenGraphicsVideoDecodersTable {
+    // Adds a decoder until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a decoder.
+    HaylenResult (*remove)(void* self, HaylenHandle decoder, HaylenError* error);
+    // Opens a reader of a video file through the decoder that recognizes it, or through the decoders of the platform, on a worker of the I/O pool. A file that no decoder opens fails with `unsupported`, while a decoder that fails keeps its own result.
+    HaylenResult (*open)(void* self, HaylenObject file, HaylenString path, HaylenObject* result, HaylenError* error);
+} HaylenGraphicsVideoDecodersTable;
 
 #ifdef __cplusplus
 }

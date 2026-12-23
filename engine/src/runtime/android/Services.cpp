@@ -25,8 +25,8 @@
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
+#include "platform/SystemVideoDecodersService.hpp"
 #include "platform/TextInputService.hpp"
-#include "platform/VideoDecodersService.hpp"
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/CrashReportsService.hpp"
 #include "runtime/NativeWindow.hpp"
@@ -196,7 +196,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
 
     // Android 8.1 lacks the media data source that the decoder reads the package through, so it decodes no video.
     if (VideoDecoder::isAvailable()) {
-        runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&Services::openVideo)));
+        runtime.provide(port::Provision::of(std::make_shared<SystemVideoDecodersService>(&Services::openVideo)));
     }
 
     // Android drops the packets of a request to the local network while the app does not hold the permission for it, so the HTTP requests that fail say so while the app does not hold it, which is the state of the permission and no guess about the address.

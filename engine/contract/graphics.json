@@ -1,6 +1,6 @@
 {
   "context": "graphics",
-  "documentation": "The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens, and the decoders of the image files that the textures and the images of the engine read.",
+  "documentation": "The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens, the decoders of the image files that the textures and the images of the engine read, and the decoders of the video files that the videos of the engine play.",
   "interfaces": [
     {
       "name": "FrameSource",
@@ -114,6 +114,52 @@
       ],
       "functions": [
         {"name": "tap", "documentation": "Hears the image of an output once the frame drew it and before it reaches its surface, between the passes of the frame, so the tap records its own commands, such as a copy of the image, through a native scope of `haylen.gpu.NativeInterop`.", "thread": "frame", "errors": ["failed", "unsupported"], "parameters": [{"name": "image", "type": "struct<Image>", "documentation": "The image of the output."}]}
+      ]
+    },
+    {
+      "name": "VideoDecoder",
+      "documentation": "Decodes the video files of one format, such as a format that a plugin adds or decodes in its own way, which `VideoDecoders` holds. Any thread calls a decoder, so it keeps no state of a file, and each file that it opens gets a reader of its own.",
+      "lua": {"reason": "Decoders of video files open files and decode frames on the threads of the workers, where Lua never runs, and scripts play the videos of every format through `haylen.video`."},
+      "structs": [
+        {
+          "name": "Extension",
+          "documentation": "One extension of the files of the format.",
+          "fields": [
+            {"name": "text", "type": "string", "documentation": "The extension in lowercase with its dot, such as `.mkv`."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "listExtensions",
+          "documentation": "Writes the extensions of the files of the format into the sink.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "extensions", "type": "sink<Extension>", "documentation": "The sink of the extensions."}
+          ]
+        },
+        {
+          "name": "recognizes",
+          "documentation": "Tells from the first bytes of a file whether it belongs to the format, reading only what that needs.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the decoder reads during the call alone."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the decoder reads the file."}
+        },
+        {
+          "name": "open",
+          "documentation": "Opens a file that the decoder recognized and reads its header, on a worker of the I/O pool, failing with `failed` when its data does not decode.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the reader of the video reads in ranges and releases with itself, or the decoder releases when the call fails."},
+            {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoder."}
+          ],
+          "returns": {"type": "object<platform.VideoReader>", "documentation": "The reader of the frames and the sound of the file, which the caller releases."}
+        }
       ]
     }
   ],
@@ -326,6 +372,45 @@
               "documentation": "The surface, 0 for the window, which fails with `invalid` for a surface that the device does not have."
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "VideoDecoders",
+      "kind": "registry",
+      "documentation": "The decoders of video files, which every video of the engine opens its file through. A file whose first bytes a decoder of a plugin recognizes opens through it, the decoder added last first, and every other file opens through the decoders of the platform of `haylen.platform.SystemVideoDecoders`.",
+      "lua": {"reason": "Decoders of video files open files and decode frames on the threads of the workers, where Lua never runs, and scripts play the videos of every format through `haylen.video`."},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a decoder until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "decoder", "type": "object<VideoDecoder>", "documentation": "The decoder, which stays valid while it is added and which lists at least one extension, each with its dot."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the decoder, or 0 for a decoder that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<VideoDecoder>", "documentation": "The handle of the decoder, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a decoder.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "decoder", "type": "handle<VideoDecoder>", "documentation": "The handle that `add` returned."}
+          ]
+        },
+        {
+          "name": "open",
+          "documentation": "Opens a reader of a video file through the decoder that recognizes it, or through the decoders of the platform, on a worker of the I/O pool. A file that no decoder opens fails with `unsupported`, while a decoder that fails keeps its own result.",
+          "thread": "any",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the reader of the video takes and releases with itself, or the call releases when it fails."},
+            {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoders."}
+          ],
+          "returns": {"type": "object<platform.VideoReader>", "documentation": "The reader, which the caller releases."}
         }
       ]
     }

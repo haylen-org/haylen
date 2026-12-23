@@ -7,7 +7,7 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
-#include "haylen/platform/VideoDecodersClient.hpp"
+#include "haylen/platform/SystemVideoDecodersClient.hpp"
 #include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
 #include "runtime/Player.hpp"
@@ -259,7 +259,7 @@ void Device::setPassthrough(Window::Passthrough mode, std::span<const math::Poly
 // The device has no decoder of video files until the program gives it one.
 std::unique_ptr<NativeVideoDecoder> Device::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) const {
     if (!videoOpener) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(VideoDecodersClient::kAbsent));
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(SystemVideoDecodersClient::kAbsent));
     }
 
     return videoOpener(std::move(file), path);

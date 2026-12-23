@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bf74d39f128a0462ef25f98b863a7c2f6c7a61f894176c07b0edcdd0b490ea26`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6cc53587de44cdb5388a982eac6f0f8778fb7302138fb76080ba496d3174c1ed`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -180,10 +180,10 @@ typedef struct HaylenPlatformNativeViewMakerRequest {
 static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_MAKER_REQUEST_TYPE = 0x1E3EDE1E91E5D422ULL;
 
 // What a read of a frame found.
-enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
+enum HaylenPlatformVideoReaderRead { HAYLEN_PLATFORM_VIDEO_READER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_READER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_READER_READ_END = 2 };
 
-// What the decoder knows of its video.
-typedef struct HaylenPlatformVideoDecoderInfo {
+// What the reader knows of its video.
+typedef struct HaylenPlatformVideoReaderInfo {
     HaylenStruct header;
     double duration;
     int32_t width;
@@ -191,34 +191,34 @@ typedef struct HaylenPlatformVideoDecoderInfo {
     uint32_t sampleRate;
     uint32_t channels;
     bool clocked;
-} HaylenPlatformVideoDecoderInfo;
+} HaylenPlatformVideoReaderInfo;
 
-// The id of the type of `HaylenPlatformVideoDecoderInfo`, the hash of `haylen.platform.VideoDecoder.Info`.
-static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_INFO_TYPE = 0x3050F77F4E417966ULL;
+// The id of the type of `HaylenPlatformVideoReaderInfo`, the hash of `haylen.platform.VideoReader.Info`.
+static const uint64_t HAYLEN_PLATFORM_VIDEO_READER_INFO_TYPE = 0xE4C32B050F42BE3FULL;
 
 // What a read of a frame found.
-typedef struct HaylenPlatformVideoDecoderFrame {
+typedef struct HaylenPlatformVideoReaderFrame {
     HaylenStruct header;
     uint32_t read;
     HaylenBytes pixels;
     int32_t width;
     int32_t height;
     double time;
-} HaylenPlatformVideoDecoderFrame;
+} HaylenPlatformVideoReaderFrame;
 
-// The id of the type of `HaylenPlatformVideoDecoderFrame`, the hash of `haylen.platform.VideoDecoder.Frame`.
-static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_FRAME_TYPE = 0x1EAF85B46C8DD587ULL;
+// The id of the type of `HaylenPlatformVideoReaderFrame`, the hash of `haylen.platform.VideoReader.Frame`.
+static const uint64_t HAYLEN_PLATFORM_VIDEO_READER_FRAME_TYPE = 0x9B2639FA192B1260ULL;
 
 // The audio that a read of audio decoded.
-typedef struct HaylenPlatformVideoDecoderAudio {
+typedef struct HaylenPlatformVideoReaderAudio {
     HaylenStruct header;
     const float* samples;
     size_t samplesCount;
     bool ended;
-} HaylenPlatformVideoDecoderAudio;
+} HaylenPlatformVideoReaderAudio;
 
-// The id of the type of `HaylenPlatformVideoDecoderAudio`, the hash of `haylen.platform.VideoDecoder.Audio`.
-static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_AUDIO_TYPE = 0x32E96262E263EBB0ULL;
+// The id of the type of `HaylenPlatformVideoReaderAudio`, the hash of `haylen.platform.VideoReader.Audio`.
+static const uint64_t HAYLEN_PLATFORM_VIDEO_READER_AUDIO_TYPE = 0x7FD4B98BA05E6AB7ULL;
 
 // What the reload of a file did.
 enum HaylenPlatformReloadHandlerChange { HAYLEN_PLATFORM_RELOAD_HANDLER_CHANGE_IN_PLACE = 0, HAYLEN_PLATFORM_RELOAD_HANDLER_CHANGE_NEXT_LOAD = 1, HAYLEN_PLATFORM_RELOAD_HANDLER_CHANGE_RESTART = 2 };
@@ -1368,25 +1368,25 @@ typedef struct HaylenPlatformNativeViewContentTable {
     void (*release)(void* self);
 } HaylenPlatformNativeViewContentTable;
 
-// A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
-typedef struct HaylenPlatformVideoDecoderTable {
-    // Answers what the decoder knows of its video.
-    void (*getInfo)(void* self, HaylenPlatformVideoDecoderInfo* result);
-    // Decodes the next frame. A decoder with a clock of its own hands its newest frame once, and `waiting` until it shows another one.
-    HaylenResult (*readFrame)(void* self, HaylenPlatformVideoDecoderFrame* result, HaylenError* error);
-    // Decodes the audio up to a time. A decoder with a clock of its own hands what played since the last call.
-    HaylenResult (*readAudio)(void* self, double until, HaylenPlatformVideoDecoderAudio* result, HaylenError* error);
+// A reader of the frames and the sound of one video file, which a decoder of video files opens and which the video of the engine reads. Most readers decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A reader with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a reader may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a reader lets it go once with `release`, and no call reaches it after that.
+typedef struct HaylenPlatformVideoReaderTable {
+    // Answers what the reader knows of its video.
+    void (*getInfo)(void* self, HaylenPlatformVideoReaderInfo* result);
+    // Decodes the next frame. A reader with a clock of its own hands its newest frame once, and `waiting` until it shows another one.
+    HaylenResult (*readFrame)(void* self, HaylenPlatformVideoReaderFrame* result, HaylenError* error);
+    // Decodes the audio up to a time. A reader with a clock of its own hands what played since the last call.
+    HaylenResult (*readAudio)(void* self, double until, HaylenPlatformVideoReaderAudio* result, HaylenError* error);
     // Moves the decoding to a time, from where the next frame and the next samples come.
     HaylenResult (*seek)(void* self, double seconds, HaylenError* error);
-    // Plays a decoder with a clock of its own at a rate, while other decoders ignore it.
+    // Plays a reader with a clock of its own at a rate, while other readers ignore it.
     void (*play)(void* self, double rate);
-    // Pauses a decoder with a clock of its own, while other decoders ignore it.
+    // Pauses a reader with a clock of its own, while other readers ignore it.
     void (*pause)(void* self);
-    // Answers the time that a decoder with a clock of its own shows, or 0 for other decoders.
+    // Answers the time that a reader with a clock of its own shows, or 0 for other readers.
     double (*getTime)(void* self);
-    // Lets the decoder go, with the reader of its file.
+    // Lets the reader go, with the reader of its file.
     void (*release)(void* self);
-} HaylenPlatformVideoDecoderTable;
+} HaylenPlatformVideoReaderTable;
 
 // The handler of the calls of apps to one method, which a plugin adds to `haylen.platform.BridgeHandlers` and which answers each call exactly once through `resolve` of `haylen.platform.NativeReplies`, at once or later from any thread.
 typedef struct HaylenPlatformBridgeHandlerTable {
@@ -1717,14 +1717,14 @@ typedef struct HaylenPlatformEventQueueTable {
     HaylenResult (*handle)(void* self, const HaylenPlatformEventQueueEvent* event, HaylenError* error);
 } HaylenPlatformEventQueueTable;
 
-// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformVideoDecodersTable`.
-static const char HAYLEN_PLATFORM_VIDEO_DECODERS_SERVICE[] = "haylen.platform.VideoDecoders";
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformSystemVideoDecodersTable`.
+static const char HAYLEN_PLATFORM_SYSTEM_VIDEO_DECODERS_SERVICE[] = "haylen.platform.SystemVideoDecoders";
 
-// The decoder of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which the video of the engine opens the files of the package with.
-typedef struct HaylenPlatformVideoDecodersTable {
-    // Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once.
+// The decoders of video files of the platform, such as AVFoundation on Apple platforms, the media codecs of Android and Media Foundation on Windows, which open every video file that no decoder of `haylen.graphics.VideoDecoders` recognizes.
+typedef struct HaylenPlatformSystemVideoDecodersTable {
+    // Opens a reader of the video file that a package reader reads, on a worker of the I/O pool, so several may open at once. The reader of the video takes the package reader and releases it with itself, and a call that fails releases the package reader at once.
     HaylenResult (*open)(void* self, HaylenObject file, HaylenString path, HaylenObject* result, HaylenError* error);
-} HaylenPlatformVideoDecodersTable;
+} HaylenPlatformSystemVideoDecodersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAudioRouteTable`.
 static const char HAYLEN_PLATFORM_AUDIO_ROUTE_SERVICE[] = "haylen.platform.AudioRoute";

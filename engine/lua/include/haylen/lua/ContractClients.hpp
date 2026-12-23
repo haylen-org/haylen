@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bd934ca3259748de916a5ff7ea26cd5376750d78ab15ec81ac222ed872190282`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0cc9bc17cf9cdfce3976c0a775371bbd558f75d9349efb9dcb505546616a3c98`.
 #pragma once
 
 #include <array>
@@ -131,10 +131,10 @@
 #include "haylen/lua/platform/SystemClientBinding.hpp"
 #include "haylen/lua/platform/SystemDisplaysClientBinding.hpp"
 #include "haylen/lua/platform/SystemStateClientBinding.hpp"
+#include "haylen/lua/platform/SystemVideoDecodersClientBinding.hpp"
 #include "haylen/lua/platform/TextInputClientBinding.hpp"
 #include "haylen/lua/platform/UserDataClientBinding.hpp"
-#include "haylen/lua/platform/VideoDecoderClientBinding.hpp"
-#include "haylen/lua/platform/VideoDecodersClientBinding.hpp"
+#include "haylen/lua/platform/VideoReaderClientBinding.hpp"
 #include "haylen/lua/platform/VideoStreamClientBinding.hpp"
 #include "haylen/lua/platform/WebSocketConnectionClientBinding.hpp"
 #include "haylen/lua/platform/WebSocketsClientBinding.hpp"
@@ -304,7 +304,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::SystemStateClientBinding::kMetatable, haylen::lua::platform::SystemStateClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::CrashReportsClientBinding::kMetatable, haylen::lua::platform::CrashReportsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::DisplaysClientBinding::kMetatable, haylen::lua::platform::DisplaysClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::VideoDecodersClientBinding::kMetatable, haylen::lua::platform::VideoDecodersClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::SystemVideoDecodersClientBinding::kMetatable, haylen::lua::platform::SystemVideoDecodersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioRouteClientBinding::kMetatable, haylen::lua::platform::AudioRouteClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeViewMakersClientBinding::kMetatable, haylen::lua::platform::NativeViewMakersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeCallsClientBinding::kMetatable, haylen::lua::platform::NativeCallsClientBinding::getMethods());
@@ -330,7 +330,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::NativeOverlayClientBinding::kMetatable, haylen::lua::platform::NativeOverlayClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeViewMakerClientBinding::kMetatable, haylen::lua::platform::NativeViewMakerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeViewContentClientBinding::kMetatable, haylen::lua::platform::NativeViewContentClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::platform::VideoDecoderClientBinding::kMetatable, haylen::lua::platform::VideoDecoderClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::VideoReaderClientBinding::kMetatable, haylen::lua::platform::VideoReaderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::BridgeHandlerClientBinding::kMetatable, haylen::lua::platform::BridgeHandlerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ScreenOpenerClientBinding::kMetatable, haylen::lua::platform::ScreenOpenerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoStreamClientBinding::kMetatable, haylen::lua::platform::VideoStreamClientBinding::getMethods());

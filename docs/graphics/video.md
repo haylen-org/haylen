@@ -235,7 +235,7 @@ The frame thread does little for a video: it picks a frame and uploads it to the
 
 ## From C++
 
-A video in C++ is a `graphics::Video`, which plays into its texture. The asset `video` of the graphics plugin hands out the `std::shared_ptr<graphics::VideoFile>` of a file, and the `video` plugin creates a video with `VideoPlugin::create`, from a file that the assets loaded or from a path whose asset it loads in the background. The plugin lends the file to the service `haylen.platform.VideoDecoders` on a worker of the I/O pool, keeps each video current at the start of every frame, opens the videos of a file again with `Video::reopen` when the assets report `AssetReloaded` for it, and stops a video with `VideoPlugin::release`. The signals `ready`, `ended` and `failed` of a video run on the frame thread.
+A video in C++ is a `graphics::Video`, which plays into its texture. The asset `video` of the graphics plugin hands out the `std::shared_ptr<graphics::VideoFile>` of a file, and the `video` plugin creates a video with `VideoPlugin::create`, from a file that the assets loaded or from a path whose asset it loads in the background. The plugin lends the file to the decoders of `haylen.graphics.VideoDecoders` on a worker of the I/O pool, keeps each video current at the start of every frame, opens the videos of a file again with `Video::reopen` when the assets report `AssetReloaded` for it, and stops a video with `VideoPlugin::release`. The signals `ready`, `ended` and `failed` of a video run on the frame thread.
 
 ```cpp
 const auto file = engine.getAssets().load<std::shared_ptr<haylen::graphics::VideoFile>>("video", "videos/intro.mp4");
@@ -243,4 +243,26 @@ std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::graph
 const haylen::core::Connection ended = video->ended.connect([] { haylen::core::Log::info("The intro video ended."); });
 ```
 
-The decoders of a platform are the service `haylen.platform.VideoDecoders` of the plugin contract, which the runtime of the platform provides, as [the services of a port](../platform/ports.md#the-services-of-a-port) describe. Its `open` takes the `haylen.io.PackageReader` of the file and returns a `haylen.platform.VideoDecoder`, which hands over its frames as RGBA8 pixels, its sound as interleaved samples and, for a decoder with a clock of its own, its time, and it fails with `failed` for a file that the platform cannot decode. A decoder either decodes ahead of the playback on the task pool, or keeps a clock of its own and plays by itself, as the video element of a browser does. A platform without the service, such as the headless platform, fails every video with the code `unsupported`, so a port or a plugin brings the decoder of its platform through this service.
+The decoders of video files are the registry `haylen.graphics.VideoDecoders` of the plugin contract, which the `video` plugin provides. Its `open` takes the `haylen.io.PackageReader` of the file and returns a `haylen.platform.VideoReader`, which hands over its frames as RGBA8 pixels, its sound as interleaved samples and, for a reader with a clock of its own, its time. A reader either decodes ahead of the playback on the task pool, or keeps a clock of its own and plays by itself, as the video element of a browser does. A file opens through the decoder of a plugin that recognizes its first bytes, and every other file opens through the decoders of the platform, the service `haylen.platform.SystemVideoDecoders`, which the runtime of the platform provides, as [the services of a port](../platform/ports.md#the-services-of-a-port) describe, and which fails with `failed` for a file that the platform cannot decode. A platform without that service, such as the headless platform, fails with the code `unsupported` every video that no decoder of a plugin opens.
+
+### Video formats of plugins
+
+A plugin adds a video format, such as a container or a codec that the platform lacks, or decodes a format of the platform in its own way, with a decoder. The decoders find the decoder of a file by its first bytes, never by its name, and a decoder that a plugin adds answers before the decoders of the platform, the one added last first, until its owner ends. A decoder implements the interface `haylen.graphics.VideoDecoder`, whose provider in C++ is `haylen::graphics::VideoDecoderProvider`:
+
+- The function `listExtensions` writes the extensions of the files of the format, such as `.mkv`, each with its dot.
+- The function `recognizes` reads the first bytes of the file that it borrows for the call and tells whether the file belongs to the format.
+- The function `open` takes the file, reads its header on a worker of the I/O pool and returns the `haylen.platform.VideoReader` of the file, which reads the file in ranges and releases it with itself. Worker threads call the decoder, so it keeps no state of a file.
+
+The method `assets::Manager::addExtensions` makes the files of its extensions load as `video` when a load names no type, which [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) does from Lua.
+
+```cpp
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/VideoDecodersClient.hpp"
+
+void MatroskaPlugin::start(haylen::core::Engine& engine) {
+    const auto decoders = engine.getClient<haylen::graphics::VideoDecodersClient>();
+    added = decoders.add(matroska.getClient(), owner);
+    engine.getAssets().addExtensions("video", {".mkv"}, getLifetime());
+}
+```

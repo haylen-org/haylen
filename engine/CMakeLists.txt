@@ -555,6 +555,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/VectorImage.cpp
   src/graphics/VectorImageResource.cpp
   src/graphics/Video.cpp
+  src/graphics/VideoDecodersService.cpp
   src/graphics/VideoPlugin.cpp
   src/graphics/TransformHandle.cpp
   src/graphics/Viewport.cpp
@@ -801,8 +802,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/SystemDisplaysService.cpp
   src/platform/SystemStateService.cpp
   src/platform/TextCurve.cpp
-  src/platform/VideoDecoderService.cpp
-  src/platform/VideoDecodersService.cpp
+  src/platform/VideoReaderService.cpp
+  src/platform/SystemVideoDecodersService.cpp
   src/platform/NativeCallsService.cpp
   src/platform/NativeEventForwarder.cpp
   src/platform/NativeEvents.cpp
