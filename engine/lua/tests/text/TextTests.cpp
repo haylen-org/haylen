@@ -83,6 +83,7 @@ TEST_F(TextTest, SplitsTextByTheRulesOfASegmenterOfAScript) {
     // clang-format on
     EXPECT_EQ(lua("return before .. ' ' .. lines('a|b') .. ' ' .. lines('ab') .. ' ' .. #text.graphemes('ab') .. ' ' .. tostring(connection.connected)"), "1 2 1 2 true");
     fixture.runLua("owner = nil connection = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
     EXPECT_EQ(lua("return lines('a|b')"), "1");
     EXPECT_NE(lua("text.addLanguageSegmenter({segmentWords = function() end})").find("The language segmenter needs one of the methods \"segmentScripts\", \"segmentCharacters\" and \"segmentLines\"."), std::string::npos);
     EXPECT_NE(lua("text.addLanguageSegmenter(crosses, {owned = {}})").find("Unknown option \"owned\"."), std::string::npos);
