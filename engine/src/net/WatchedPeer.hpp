@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -82,6 +83,7 @@ class WatchedPeer final : public PeerProvider {
     [[nodiscard]] bool isSimulating() const noexcept;
     [[nodiscard]] static double smooth(double last, double value) noexcept;
     void addSimulated(PeerClient::Stats& stats) const noexcept;
+    [[nodiscard]] std::optional<PeerClient::Stats> findStats(std::uint32_t player);
     static void forward(void* user, const void* item);
     void hear(const PeerClient::Event& event);
     void forget(std::uint32_t player);

@@ -548,7 +548,7 @@ The app simulates a network with latency, jitter, loss and a limit of its bandwi
 | `mobile` | A phone network with a good signal. |
 | `poor` | A phone network with a bad signal, which a match should survive. |
 
-Each app simulates its own side, for what it sends and what it receives. So two devices that both simulate a network add up, and one of them alone is enough for a test. A lost message of the channel `unreliable` never arrives. A lost message of a reliable channel arrives one round trip later for each loss, as the transport would send it again. A message never overtakes the join of its player, and the messages of `reliableOrdered` keep their order when the network changes in the middle of a match.
+Each app simulates its own side, for what it sends and what it receives. So two devices that both simulate a network add up, and one of them alone is enough for a test. A lost message of the channel `unreliable` never arrives, and neither does one to a player that left before the app heard so. A lost message of a reliable channel arrives one round trip later for each loss, as the transport would send it again. A message never overtakes the join of its player, and the messages of `reliableOrdered` keep their order when the network changes in the middle of a match.
 
 A test of a match picks its network with [`net.setConditions`](../lua-api/net.md#netsetconditionsconditions), and a test that needs the same run each time plays on a [local network](../network/architecture.md#the-local-network), whose clock and seed the test holds.
 

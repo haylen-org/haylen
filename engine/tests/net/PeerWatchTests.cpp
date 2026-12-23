@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/NetworkConditions.hpp"
 #include "haylen/net/PeerWatch.hpp"
@@ -127,6 +128,23 @@ TEST_F(PeerWatchTest, HoldsTheMessagesOfAPeerBackInBothDirections) {
     EXPECT_EQ(read(0), std::vector<std::string>{"Back"});
     EXPECT_EQ(read(1), std::vector<std::string>{"There"});
     EXPECT_FALSE(watch->hasWaiting());
+}
+
+// The transport forgets a player before the app hears it leave, and a match that still sends to it in between goes on.
+TEST_F(PeerWatchTest, LosesTheMessagesToAPlayerWhoseLeaveIsOnItsWay) {
+    watch->setConditions({.latency = 0.1});
+    const std::uint32_t player = peers[1].getLocalPlayer();
+    peers.pop_back();
+    network->advance(0.0);
+    static_cast<void>(read(0));
+
+    EXPECT_NO_THROW(peers[0].send(player, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Still there")));
+    EXPECT_NEAR(peers[0].getStats(player).roundTrip, 0.2, 0.001);
+    EXPECT_NO_THROW(peers[0].disconnect(player));
+
+    step(0.2);
+    static_cast<void>(read(0));
+    EXPECT_THROW(peers[0].send(player, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Gone")), core::ContractError);
 }
 
 // A change to a better network never lets a message pass the ones that wait.

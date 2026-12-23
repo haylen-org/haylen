@@ -38,14 +38,16 @@ void WatchedPeer::send(std::uint32_t player, PeerClient::Channel channel, std::s
     if (!isSimulating()) {
         inner.send(player, channel, data);
     } else {
-        static_cast<void>(inner.getStats(player));
+        const bool reached = findStats(player).has_value();
         const std::uint64_t largest = inner.getMaxMessageSize(channel);
         if (data.size() > largest) {
             throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
         }
 
-        if (const std::optional<double> arrival = outbound.schedule(watch->getConditions(), watch->getTime(), channel, data.size(), links[player].outgoing)) {
-            outbound.add({.arrival = *arrival, .to = player, .kind = Peer::EventKind::Received, .channel = channel}, data);
+        if (reached) {
+            if (const std::optional<double> arrival = outbound.schedule(watch->getConditions(), watch->getTime(), channel, data.size(), links[player].outgoing)) {
+                outbound.add({.arrival = *arrival, .to = player, .kind = Peer::EventKind::Received, .channel = channel}, data);
+            }
         }
     }
 
@@ -150,8 +152,23 @@ void WatchedPeer::hold(const PeerClient::Event& event) {
     inbound.add({.arrival = arrival, .from = event.player, .kind = event.kind, .channel = event.channel}, event.data);
 }
 
+// The figures of the transport, or nothing for a player that it lost while the news of it still waits for the app. A player that the app never heard join, or heard leave, is refused as the transport refuses it.
+std::optional<PeerClient::Stats> WatchedPeer::findStats(std::uint32_t player) {
+    try {
+        return inner.getStats(player);
+    } catch (const core::ContractError& error) {
+        const auto found = links.find(player);
+        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND || found == links.end() || !found->second.joined) {
+            throw;
+        }
+
+        return std::nullopt;
+    }
+}
+
 PeerClient::Stats WatchedPeer::getStats(std::uint32_t player) {
-    PeerClient::Stats stats = inner.getStats(player);
+    const std::optional<PeerClient::Stats> known = findStats(player);
+    PeerClient::Stats stats = known ? *known : links.at(player).stats;
     addSimulated(stats);
     return stats;
 }
@@ -166,8 +183,12 @@ void WatchedPeer::addSimulated(PeerClient::Stats& stats) const noexcept {
     stats.loss = 1.0F - (1.0F - stats.loss) * (1.0F - conditions.loss);
 }
 
+// A player that left while the news of it still waits needs no other end.
 void WatchedPeer::disconnect(std::uint32_t player) {
-    inner.disconnect(player);
+    if (findStats(player)) {
+        inner.disconnect(player);
+    }
+
     inbound.discardMessages(player);
     outbound.discardMessages(player);
 }
@@ -193,18 +214,13 @@ void WatchedPeer::measure(double seconds) {
             continue;
         }
 
-        PeerClient::Stats stats;
-        try {
-            stats = inner.getStats(player);
-        } catch (const core::ContractError& error) {
-            if (error.getResult() != HAYLEN_RESULT_NOT_FOUND) {
-                throw;
-            }
-
+        const std::optional<PeerClient::Stats> found = findStats(player);
+        if (!found) {
             continue;
         }
 
         // The counters of a player that left and joined again start over before the app reads so.
+        const PeerClient::Stats& stats = *found;
         if (link.measured && stats.sentBytes >= link.stats.sentBytes && stats.receivedBytes >= link.stats.receivedBytes) {
             link.sentRate = smooth(link.sentRate, static_cast<double>(stats.sentBytes - link.stats.sentBytes) / seconds);
             link.receivedRate = smooth(link.receivedRate, static_cast<double>(stats.receivedBytes - link.stats.receivedBytes) / seconds);
