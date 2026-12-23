@@ -4826,7 +4826,7 @@ Este cartão traz também o componente de nós 3D de sonda de reflexo, registrad
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A primeira parte está na `main`, lida linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Em escrita: o assador na ferramenta de modelos. A página `G3D-068` espera as capturas em um ramo local. Nenhum teste rodou ainda.
+- **Progress:** A primeira parte está na `main`, lida linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Em escrita: o assador na ferramenta de modelos e, em outra linha, as grades que acompanham o mundo por raios na placa de vídeo. A página `G3D-068` espera as capturas em um ramo local. Nenhum teste rodou ainda.
 
 #### Description
 
@@ -4880,7 +4880,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O céu com atmosfera, o disco do sol e da lua, a luz deles pelo ar, a luz do ambiente que acompanha o sol ao longo de vários quadros e a que muda de uma vez quando o sol salta estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: a página `G3D-070`. Depois vêm a hora do dia com lua e estrelas, o panorama no chão e as nuvens.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz deles pelo ar, a luz do ambiente que acompanha o sol e a que muda de uma vez quando o sol salta estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: a hora do dia. Depois vêm o panorama no chão e as nuvens. A página `G3D-070` espera a hora do dia e as capturas em um ramo local.
 
 #### Description
 
