@@ -2104,21 +2104,6 @@ haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPl
     src/3d/navigation/Wanderer3D.cpp
     src/3d/navigation/WorldMeshes3D.cpp
 )
-# The terrains bake navigation meshes and colliders and draw through the 3D renderer.
-haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEADER haylen/3d/terrain/Terrain3DPlugin.hpp NEEDS haylen.navigation3d SOURCES
-    src/3d/terrain/Terrain3D.cpp
-    src/3d/terrain/Terrain3DPlugin.cpp
-    src/3d/terrain/TerrainChunks3D.cpp
-    src/3d/terrain/TerrainComponent3D.cpp
-    src/3d/terrain/TerrainFile3D.cpp
-    src/3d/terrain/TerrainGround3D.cpp
-    src/3d/terrain/TerrainLod3D.cpp
-    src/3d/terrain/TerrainMorph3D.cpp
-    src/3d/terrain/TerrainScatter3D.cpp
-    src/3d/terrain/TerrainSource3D.cpp
-    src/3d/terrain/TerrainSurface3D.cpp
-    src/3d/terrain/TerrainTiles3D.cpp
-)
 haylen_add_plugin(haylen.navigation3d.recast CLASS haylen::navigation3d::recast::Recast3DPlugin HEADER haylen/3d/navigation/recast/Recast3DPlugin.hpp NEEDS haylen.navigation3d LIBRARIES haylen-recast libzstd_static SOURCES
     src/3d/navigation/recast/AreaFilter.cpp
     src/3d/navigation/recast/Backend3D.cpp
@@ -2135,6 +2120,21 @@ haylen_add_plugin(haylen.navigation3d.recast CLASS haylen::navigation3d::recast:
     src/3d/navigation/recast/TileBaker.cpp
     src/3d/navigation/recast/TileGrid.cpp
     src/3d/navigation/recast/TileIndex.cpp
+)
+# The terrains bake navigation meshes and colliders and draw through the 3D renderer.
+haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEADER haylen/3d/terrain/Terrain3DPlugin.hpp NEEDS haylen.navigation3d SOURCES
+    src/3d/terrain/Terrain3D.cpp
+    src/3d/terrain/Terrain3DPlugin.cpp
+    src/3d/terrain/TerrainChunks3D.cpp
+    src/3d/terrain/TerrainComponent3D.cpp
+    src/3d/terrain/TerrainFile3D.cpp
+    src/3d/terrain/TerrainGround3D.cpp
+    src/3d/terrain/TerrainLod3D.cpp
+    src/3d/terrain/TerrainMorph3D.cpp
+    src/3d/terrain/TerrainScatter3D.cpp
+    src/3d/terrain/TerrainSource3D.cpp
+    src/3d/terrain/TerrainSurface3D.cpp
+    src/3d/terrain/TerrainTiles3D.cpp
 )
 haylen_add_plugin(haylen.audio.miniaudio CLASS haylen::audio::MiniaudioPlugin HEADER haylen/audio/MiniaudioPlugin.hpp LIBRARIES haylen-miniaudio SOURCES
     src/audio/MiniaudioDecoder.cpp
