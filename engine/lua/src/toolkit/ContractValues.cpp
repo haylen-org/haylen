@@ -44,7 +44,7 @@ void ContractValues::Storage::keepProvider(std::unique_ptr<ScriptedProvider> pro
     providers.push_back(std::move(provider));
 }
 
-// The end action holds the providers, so the kernel lets go of them when the owner ends, or when the engine stops with the owner still alive.
+// The end action holds the providers, so the kernel lets go of them when the owner ends, at the latest with the owner of the scripts, before their Lua state closes.
 void ContractValues::Storage::keepUntilEnd(lua_State* L, HaylenOwner owner) {
     if (providers.empty()) {
         return;
@@ -194,8 +194,9 @@ HaylenOwner ContractValues::readOwner(lua_State* L, int index) {
 }
 
 haylen::core::Connection ContractValues::makeOwner(lua_State* L, int owner, HaylenOwner& made) {
-    const haylen::core::LifetimesClient lifetimes = Runtime::getEngine(L).getService<ScriptPlugin>().getLifetimes();
-    made = lifetimes.create({});
+    const ScriptPlugin& plugin = Runtime::getEngine(L).getService<ScriptPlugin>();
+    const haylen::core::LifetimesClient lifetimes = plugin.getLifetimes();
+    made = lifetimes.create({.parent = plugin.getScripts()});
 
     auto ending = std::make_shared<OwnerEnding>(lifetimes, made);
     const haylen::core::Connection connection(ending);

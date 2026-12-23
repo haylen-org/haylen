@@ -104,6 +104,12 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, core
     return core::Connection(added);
 }
 
+void ComponentRegistry::removeAdded() noexcept {
+    std::erase_if(kinds, [](const auto& entry) { return entry.second.added != nullptr; });
+    replacements.clear();
+    propertyEditors.clear();
+}
+
 void ComponentRegistry::readTyped(const KindDescriptor::Property& property, PropertyReader& reader, Component& component) {
     const auto& typed = *static_cast<const core::TypeDescriptor::Property*>(property.getContext());
     if (!reader.has(property.getName())) {

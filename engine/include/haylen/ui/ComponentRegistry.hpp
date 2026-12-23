@@ -65,6 +65,9 @@ class ComponentRegistry final {
     // Adds a kind of the given name until its owner ends or the connection disconnects, after which trees no longer build it while the nodes it made keep their description. Every property of the type becomes a property of the kind that lays the node out again when it changes. A kind that replaces a built-in kind builds the nodes of its name until it leaves, when the built-in kind builds them again. Throws `std::invalid_argument` for a name that a kind holds, the name of a built-in kind that the kind does not replace among them, for a replacement of a name that no built-in kind holds or that another replacement holds, for a kind without its type or the function that makes its nodes, for a property of the type that a kind of the UI already takes, such as `width`, and for a style of the kind or of a variant that names a part the kind does not have.
     [[nodiscard]] core::Connection add(std::string kind, Kind description, core::Lifetime lifetime);
 
+    // Takes out every kind that plugins and scripts added and every property editor, with the functions that they hold, once the UI has no GUI left, while the nodes that a GUI of an app still holds keep their descriptions.
+    void removeAdded() noexcept;
+
     [[nodiscard]] std::unique_ptr<Component> create(std::string_view kind) const;
     [[nodiscard]] bool contains(std::string_view kind) const;
     [[nodiscard]] std::vector<std::string> getKinds() const;

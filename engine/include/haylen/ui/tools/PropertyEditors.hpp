@@ -81,6 +81,9 @@ class PropertyEditors final {
     // Adds an editor until its owner ends or its connection disconnects. Throws `std::invalid_argument` for a match that names both a type and a property or neither, an editor without a template, `show` or `read`, or a template that binds a field of the row.
     core::Connection add(Match match, Editor editor, core::Lifetime owner);
 
+    // Takes every editor out, with the functions of plugins and scripts that they hold, once no tool shows a value any more.
+    void clear() noexcept;
+
     // Finds the editor of a value: the newest editor of the name of its property that accepts it, then the newest editor of its type that accepts it, and the editor of JSON text, which takes every value.
     [[nodiscard]] Found find(const Field& field, const core::Variant& value) const;
 

@@ -135,7 +135,9 @@ void DebugPlugin::stop(core::Engine& engine) {
         window.disconnect();
     }
 
+    // A window that failed as it showed ends the frame before the snapshot of the windows lets go of them.
     removeWindows([](const WindowEntry&) { return true; });
+    windowSnapshot.clear();
     statsWindow.reset();
     inspectorWindow.reset();
     inspectorVisible = false;

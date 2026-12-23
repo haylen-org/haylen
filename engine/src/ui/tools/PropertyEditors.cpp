@@ -125,6 +125,11 @@ void PropertyEditors::remove(const Entry&) noexcept {
     }
 }
 
+void PropertyEditors::clear() noexcept {
+    entries.clear();
+    ++revision;
+}
+
 void PropertyEditors::prune() noexcept {
     std::erase_if(entries, [](const std::shared_ptr<Entry>& entry) { return !entry->isConnected(); });
 }

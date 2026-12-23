@@ -66,8 +66,12 @@ ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModu
     lua::modules::BuiltInModules::registerAll(modules, AppModules::getEntries());
 }
 
-// The engine lets go of its plugins once every service released the Lua values it held, so the Lua state closes here, after the modules, and the execution budget of development counts the memory that the state frees as it closes.
+// The engine lets go of its plugins once every service released the Lua values it held, so the Lua state closes here, after the owner of the scripts ended with what they registered through the contract and after the modules, and the execution budget of development counts the memory that the state frees as it closes.
 ScriptPlugin::~ScriptPlugin() {
+    if (scripts != 0) {
+        getLifetimes().end(scripts);
+    }
+
     jobs.reset();
     addedAutoloads.reset();
     autoloads.reset();
@@ -92,6 +96,7 @@ development::ExecutionBudget* ScriptPlugin::getBudget() const noexcept {
 void ScriptPlugin::start(haylen::core::Engine& engine) {
     config = std::make_unique<const Config>(Config::fromConfig(engine.getConfig()));
     owner = &engine;
+    scripts = getLifetimes().create({});
     session = engine.getDevelopmentSession();
     runtime = std::make_unique<varn::runtime::Runtime>(engine.getJobs().getScheduler(), std::vector<std::string>{"haylen", std::string(engine.getPackage().getName())}, 1, varn::runtime::Runtime::Options{.seed = config->hashSeed});
 
@@ -322,6 +327,10 @@ haylen::core::PluginsClient ScriptPlugin::getPlugins() const noexcept {
 
 haylen::core::LifetimesClient ScriptPlugin::getLifetimes() const noexcept {
     return haylen::core::LifetimesClient(lifetimesObject);
+}
+
+HaylenOwner ScriptPlugin::getScripts() const noexcept {
+    return scripts;
 }
 
 } // namespace haylen::lua

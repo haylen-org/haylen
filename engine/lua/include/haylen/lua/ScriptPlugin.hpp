@@ -93,6 +93,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
     // The owners of the kernel, which the Lua clients of the contract make for the owners of scripts.
     [[nodiscard]] haylen::core::LifetimesClient getLifetimes() const noexcept;
 
+    // The owner of the kernel that every owner a script names or leaves out is made under, which ends before the Lua state closes, so nothing that a script registered through the contract outlives the functions it holds.
+    [[nodiscard]] HaylenOwner getScripts() const noexcept;
+
     // The execution budget of the Lua state of the app: the budget of the development session, the budget of an app that another app embeds, or none for an app that runs on its own outside development.
     [[nodiscard]] development::ExecutionBudget* getBudget() const noexcept;
 
@@ -112,6 +115,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
     haylen::core::Engine* owner = nullptr;
     HaylenObject pluginsObject{};
     HaylenObject lifetimesObject{};
+    HaylenOwner scripts = 0;
     haylen::platform::DevelopmentSession* session = nullptr;
     std::unique_ptr<const Config> config;
 

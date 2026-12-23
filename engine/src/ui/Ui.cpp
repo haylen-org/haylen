@@ -264,6 +264,12 @@ void Ui::stop(core::Engine& engine) {
     debugLayer.reset();
     guiLayer.reset();
     backend.reset();
+
+    // The kinds and the editors that scripts added hold functions of their runtime, which closes after the plugins stop.
+    if (components) {
+        components->removeAdded();
+    }
+
     engine.getService<input::AppTextField>().setTakenOver(false);
     owner = nullptr;
     pluginLifetime = {};
