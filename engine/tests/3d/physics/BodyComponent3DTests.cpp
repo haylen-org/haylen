@@ -194,7 +194,7 @@ TEST_F(BodyComponent3DTest, MovesItsBodiesWithTheOriginOfTheTree) {
 
     run(60);
     EXPECT_TRUE(math::Vec3::approximately(node.getWorldPosition(), rest - math::Vec3{128.0F, 0.0F, 0.0F}, 1e-3F));
-    const std::optional<RaycastHit3D> ground = world->raycast({.origin = {22.0F, 5.0F, 3.0F}, .length = 10.0F});
+    const std::optional<RaycastHit3D> ground = world->raycast({.origin = {22.0F, 5.0F, 3.0F}, .direction = {0.0F, -1.0F, 0.0F}, .length = 10.0F});
     ASSERT_TRUE(ground.has_value());
     EXPECT_NEAR(ground->hit.point.y, 0.0F, 1e-3F);
 

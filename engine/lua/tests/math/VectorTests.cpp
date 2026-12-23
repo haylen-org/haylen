@@ -65,7 +65,7 @@ TEST_F(VectorTest, KeepsPlacesFarAwayInDVec3) {
     EXPECT_EQ(lua("local far = m.dvec3({x = 4000000000, y = 1, z = 2}) + m.vec3(0.125, 0, 0) local x = far:unpack() return x == 4000000000.125 and far == m.dvec3(4000000000.125, 1, 2)"), "true");
     EXPECT_EQ(lua("local p = m.dvec3(1, 2, 3) p.x = 4000000000.5 return tostring(p * 2) .. ' ' .. tostring(-p) .. ' ' .. tostring(0.5 * p)"), "DVec3(8000000001.0, 4.0, 6.0) DVec3(-4000000000.5, -2.0, -3.0) DVec3(2000000000.25, 1.0, 1.5)");
     EXPECT_EQ(lua("return m.dvec3(2, 3, 6):length() .. ' ' .. m.dvec3(4000000000, 0, 0):distance({4000000000.5, 0, 0}) .. ' ' .. tostring(m.dvec3():isZero()) .. ' ' .. tostring(m.dvec3(1 / 0, 0, 0):isFinite())"), "7.0 0.5 true false");
-    EXPECT_EQ(lua("local offset = m.dvec3(4096, 0, -8192) return tostring(offset:rebase({4100, 2, -8190})) .. ' ' .. tostring(offset:rebase(m.mat4Translation({4100, 2, -8190})):translation()) .. ' ' .. offset:rebase(m.plane3dFromPoint({4100, 0, 0}, {1, 0, 0})).distance"), "Vec3(4.0, 2.0, 2.0) Vec3(4.0, 2.0, 2.0) 4.0");
+    EXPECT_EQ(lua("local offset = m.dvec3(4096, 0, -8192) return tostring(offset:rebase({4100, 2, -8190})) .. ' ' .. tostring(offset:rebase(m.compose({4100, 2, -8190})):translation()) .. ' ' .. offset:rebase(m.plane3dFromPoint({4100, 0, 0}, {1, 0, 0})).distance"), "Vec3(4.0, 2.0, 2.0) Vec3(4.0, 2.0, 2.0) 4.0");
     EXPECT_NE(lua("return m.dvec3('far')").find("DVec3, Vec3 or table with x, y and z expected, got string"), std::string::npos);
 }
 
