@@ -1543,6 +1543,10 @@ haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gl
     src/3d/gltf/UriResolver.cpp
     src/3d/gltf/Writer.cpp
 )
+haylen_add_plugin(haylen.gltf.draco CLASS haylen::gltf::DracoPlugin HEADER haylen/3d/gltf/DracoPlugin.hpp NEEDS haylen.gltf LIBRARIES haylen-draco-encoder SOURCES
+    src/3d/gltf/DracoMeshEncoder.cpp
+    src/3d/gltf/DracoPlugin.cpp
+)
 haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugin HEADER haylen/3d/animation/Animation3DPlugin.hpp NEEDS haylen.gltf SOURCES
     src/3d/animation/Animation3DPlugin.cpp
     src/3d/animation/Animator3D.cpp

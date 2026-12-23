@@ -1,10 +1,12 @@
 from dataclasses import dataclass
 
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.repository import Repository
 from haylen.model.app_manifest import AppManifest
 
 
 class BuiltInPlugins:
-    """The optional built-in plugins of the engine, which every SDK that `haylen sdk build` makes holds, each a static library of its own in the build of the engine. The program of an app links the ones that the `remove` of the `engine` section of its `haylen.json` keeps, with the Lua modules of those plugins when the app runs Lua, so the code of a removed plugin and of the libraries it brings, such as Box2D, Jolt Physics or Recast, never reaches the app. A removal takes the optional plugins that build on the plugin along, as the engine does."""
+    """The optional built-in plugins of the engine, which every SDK that `haylen sdk build` makes holds, each a static library of its own in the build of the engine. The program of an app links the ones that the `remove` of the `engine` section of its `haylen.json` keeps, and one that is off by default only when the `add` of the section names it, with the Lua modules of those plugins when the app runs Lua, so the code of a removed plugin and of the libraries it brings, such as Box2D, Jolt Physics or Recast, never reaches the app. A removal takes the optional plugins that build on the plugin along, as the engine does."""
 
     @dataclass(frozen=True)
     class Module:
@@ -16,13 +18,14 @@ class BuiltInPlugins:
 
     @dataclass(frozen=True)
     class Plugin:
-        """An optional plugin, with its class, the public header that declares it, the optional plugins whose code it builds on and its Lua modules."""
+        """An optional plugin, with its class, the public header that declares it, the optional plugins whose code it builds on, its Lua modules and whether it stays off until the app adds it."""
 
         id: str
         cpp_class: str
         header: str
         needs: tuple[str, ...]
         modules: tuple[BuiltInPlugins.Module, ...]
+        off_by_default: bool = False
 
     ALL = (
         Plugin(
@@ -49,6 +52,7 @@ class BuiltInPlugins:
         ),
         Plugin("haylen.navigation2d.delaunay", "haylen::navigation2d::delaunay::Delaunay2DPlugin", "haylen/2d/navigation/delaunay/Delaunay2DPlugin.hpp", ("haylen.navigation2d",), ()),
         Plugin("haylen.gltf", "haylen::gltf::GltfPlugin", "haylen/3d/gltf/GltfPlugin.hpp", (), (Module("haylen.gltf", "haylen::lua::modules::GltfModule", "haylen/lua/modules/GltfModule.hpp"),)),
+        Plugin("haylen.gltf.draco", "haylen::gltf::DracoPlugin", "haylen/3d/gltf/DracoPlugin.hpp", ("haylen.gltf",), (), off_by_default=True),
         Plugin(
             "haylen.animation3d",
             "haylen::animation3d::Animation3DPlugin",
@@ -103,7 +107,24 @@ class BuiltInPlugins:
         return frozenset(taken)
 
     @staticmethod
+    def added(app: AppManifest) -> frozenset[str]:
+        """The plugins that the `add` of the `engine` section of `haylen.json` names, each of which is off by default. Raises `InvalidManifestError` for any other plugin and for one that `remove` names too."""
+        origin = Repository.shown(app.path)
+        added = tuple(str(name) for name in app.section("engine").get("add", ()))
+        offered = {plugin.id for plugin in BuiltInPlugins.ALL if plugin.off_by_default}
+        for name in added:
+            if name in app.section("engine").get("remove", ()):
+                raise InvalidManifestError(f'The "engine" section of `{origin}` names the plugin "{name}" in "add" and in "remove". Name it in one of them.', origin=origin)
+            if name not in offered:
+                raise InvalidManifestError(
+                    f'The "engine.add" list of `{origin}` names the plugin "{name}", which is no plugin of the engine that is off by default. Name one that is, such as "haylen.gltf.draco", or take it out of the list.',
+                    origin=origin,
+                )
+        return frozenset(added)
+
+    @staticmethod
     def kept(app: AppManifest) -> tuple[BuiltInPlugins.Plugin, ...]:
         """The optional plugins that the program of the app links, in the order of the engine."""
+        added = BuiltInPlugins.added(app)
         removed = BuiltInPlugins.removed(app)
-        return tuple(plugin for plugin in BuiltInPlugins.ALL if plugin.id not in removed)
+        return tuple(plugin for plugin in BuiltInPlugins.ALL if plugin.id not in removed and (not plugin.off_by_default or plugin.id in added))

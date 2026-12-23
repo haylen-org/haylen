@@ -277,16 +277,14 @@ void AppConfig::readPlugins(const JsonReader& section, AppConfig& config) {
 }
 
 AppConfig::EnginePlugins AppConfig::readEngine(const JsonReader& section) {
-    section.requireObject({"remove", "choose"});
+    section.requireObject({"add", "remove", "choose"});
 
     EnginePlugins engine;
-    if (const std::optional<JsonReader> remove = section.find("remove")) {
-        for (std::string& removed : readNames(*remove, "the id of a plugin of the engine, such as \"haylen.video\"")) {
-            if (std::ranges::find(engine.remove, removed) != engine.remove.end()) {
-                throw std::invalid_argument("The \"engine.remove\" list of \"haylen.json\" names the plugin \"" + removed + "\" twice. Name it once.");
-            }
-
-            engine.remove.push_back(std::move(removed));
+    engine.add = readEngineList(section, "add", "haylen.gltf.draco");
+    engine.remove = readEngineList(section, "remove", "haylen.video");
+    for (const std::string& added : engine.add) {
+        if (std::ranges::find(engine.remove, added) != engine.remove.end()) {
+            throw std::invalid_argument("The \"engine\" section of \"haylen.json\" names the plugin \"" + added + "\" in \"add\" and in \"remove\". Name it in one of them.");
         }
     }
 
@@ -307,6 +305,24 @@ AppConfig::EnginePlugins AppConfig::readEngine(const JsonReader& section) {
     }
 
     return engine;
+}
+
+std::vector<std::string> AppConfig::readEngineList(const JsonReader& section, std::string_view key, std::string_view example) {
+    std::vector<std::string> ids;
+    const std::optional<JsonReader> list = section.find(key);
+    if (!list) {
+        return ids;
+    }
+
+    for (std::string& id : readNames(*list, std::format("the id of a plugin of the engine, such as \"{}\"", example))) {
+        if (std::ranges::find(ids, id) != ids.end()) {
+            throw std::invalid_argument(std::format("The \"engine.{}\" list of \"haylen.json\" names the plugin \"{}\" twice. Name it once.", key, id));
+        }
+
+        ids.push_back(std::move(id));
+    }
+
+    return ids;
 }
 
 AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::string& id) {
@@ -919,7 +935,7 @@ Json AppConfig::toJson() const {
         pluginsJson[id] = std::move(written);
     }
 
-    Json engineJson = {{"remove", engine.remove}, {"choose", Json::object()}};
+    Json engineJson = {{"add", engine.add}, {"remove", engine.remove}, {"choose", Json::object()}};
     for (const auto& [service, id] : engine.choose) {
         engineJson["choose"][service] = id;
     }

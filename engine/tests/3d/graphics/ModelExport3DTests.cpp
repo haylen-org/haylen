@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -57,6 +59,13 @@ class ModelExport3DTest : public ::testing::Test {
         std::shared_ptr<nodes::World> world;
         nodes3d::Node3D root{};
     };
+
+    // The glTF test files with an app that adds the encoder of Draco.
+    [[nodiscard]] static std::map<std::string, std::string> getFiles() {
+        std::map<std::string, std::string> files = test::GltfFiles::getPackageFiles();
+        files["haylen.json"] = R"({"name": "Export", "identifier": "com.haylen.app.export", "engine": {"add": ["haylen.gltf.draco"]}})";
+        return files;
+    }
 
     [[nodiscard]] Graphics3DPlugin& graphics() {
         return app.engine().getService<Graphics3DPlugin>();
@@ -145,6 +154,27 @@ class ModelExport3DTest : public ::testing::Test {
         return sums;
     }
 
+    // Expects the triangles of the expected mesh in any order, since a codec may give them another one.
+    static void expectSameTriangles(const MeshData3D& actual, const MeshData3D& expected, float distance) {
+        const std::vector<float> sums = sumCorners(actual);
+        const std::vector<float> expectedSums = sumCorners(expected);
+        ASSERT_EQ(sums.size(), expectedSums.size());
+        const std::size_t triangles = expected.getIndexCount() / 3;
+        const std::size_t width = expectedSums.size() / triangles;
+        std::vector<bool> taken(triangles, false);
+        for (std::size_t triangle = 0; triangle < triangles; ++triangle) {
+            const std::span<const float> source = std::span(expectedSums).subspan(triangle * width, width);
+            bool found = false;
+            for (std::size_t place = 0; place < triangles && !found; ++place) {
+                const std::span<const float> copy = std::span(sums).subspan(place * width, width);
+                found = !taken[place] && std::ranges::equal(copy, source, [distance](float left, float right) { return std::abs(left - right) <= distance; });
+                taken[place] = taken[place] || found;
+            }
+
+            EXPECT_TRUE(found) << "The file lost triangle " << triangle << ".";
+        }
+    }
+
     static void expectNear(const math::Color& actual, const math::Color& expected) {
         expectNear(std::vector<float>{actual.r, actual.g, actual.b, actual.a}, std::vector<float>{expected.r, expected.g, expected.b, expected.a});
     }
@@ -219,7 +249,7 @@ class ModelExport3DTest : public ::testing::Test {
         }
     }
 
-    test::EngineFixture app{test::GltfFiles::getPackageFiles()};
+    test::EngineFixture app{getFiles()};
     core::LifetimeSource lifetime;
 };
 
@@ -283,9 +313,9 @@ TEST_F(ModelExport3DTest, KeepsTheTrianglesInFewerBytes) {
         float distance = 0.0F;
     };
 
-    // Three corners each lose at most half a step of a signed byte.
+    // Three corners each lose at most half a step of a signed byte, or of the ten bits of a normal of Draco.
     constexpr float kLost = 1.5F / 127.0F + kNear;
-    const std::vector<Case> cases{{.options = {.quantize = true}, .required = {"KHR_mesh_quantization"}, .distance = kLost}, {.options = {.compress = ModelExport3D::Compression::Meshopt}, .required = {"KHR_meshopt_compression"}}, {.options = {.quantize = true, .compress = ModelExport3D::Compression::Meshopt}, .required = {"KHR_mesh_quantization", "KHR_meshopt_compression"}, .distance = kLost}};
+    const std::vector<Case> cases{{.options = {.quantize = true}, .required = {"KHR_mesh_quantization"}, .distance = kLost}, {.options = {.compress = ModelExport3D::Compression::Meshopt}, .required = {"KHR_meshopt_compression"}}, {.options = {.quantize = true, .compress = ModelExport3D::Compression::Meshopt}, .required = {"KHR_mesh_quantization", "KHR_meshopt_compression"}, .distance = kLost}, {.options = {.compress = ModelExport3D::Compression::Draco}, .required = {"KHR_draco_mesh_compression"}, .distance = kLost}};
     for (const char* const path : {"character-morph.glb", "textured-materials.glb"}) {
         const Placed source = placeFile(path);
         const ModelData3D expected = ModelData3D::fromGltfWithoutImages(write(source));
@@ -296,7 +326,7 @@ TEST_F(ModelExport3DTest, KeepsTheTrianglesInFewerBytes) {
             const ModelData3D model = ModelData3D::fromGltfWithoutImages(document);
             ASSERT_EQ(model.meshes.size(), expected.meshes.size());
             for (std::size_t mesh = 0; mesh < model.meshes.size(); ++mesh) {
-                expectNear(sumCorners(model.meshes[mesh].data), sumCorners(expected.meshes[mesh].data), entry.distance);
+                expectSameTriangles(model.meshes[mesh].data, expected.meshes[mesh].data, entry.distance);
             }
         }
     }

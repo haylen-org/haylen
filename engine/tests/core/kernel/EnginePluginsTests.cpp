@@ -17,6 +17,7 @@
 
 #include "CounterPlugin.h"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -28,6 +29,7 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
+#include "haylen/io/MemoryPackage.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/SocketsClient.hpp"
 #include "haylen/net/SocketsProvider.hpp"
@@ -36,6 +38,7 @@
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
 #include "support/TestApplication.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::core {
 
@@ -293,6 +296,36 @@ TEST_F(EnginePluginsTest, AddsOnlyTheOptionalPluginsThatTheProgramLinks) {
 
     const std::array<AppPlugins::BuiltIn, 1> unknown{{{.id = "haylen.physics4d", .create = nullptr}}};
     EXPECT_THROW(static_cast<void>(Engine::createPlugins(platform::Player::getEngineSetup(), application, unknown)), std::logic_error);
+}
+
+// Only a plugin that is off by default goes into "engine.add", once, and never beside its removal.
+TEST_F(EnginePluginsTest, RefusesPluginsThatTheAppCannotAdd) {
+    struct Case {
+        std::string engine;
+        std::string message;
+        std::size_t linked = AppPlugins::getBuiltIns().size();
+    };
+
+    test::EngineFixture fixture;
+    test::TestApplication application(nullptr, {});
+    const std::vector<Case> cases{
+        {.engine = R"({"add": ["haylen.audio"]})", .message = "The \"engine.add\" list of \"haylen.json\" names the plugin \"haylen.audio\", which the app has without it. Take it out of the list."},
+        {.engine = R"({"add": ["haylen.physics4d"]})", .message = "The \"engine.add\" list of \"haylen.json\" names the plugin \"haylen.physics4d\", which is no plugin of the engine that is off by default. Name one that is, such as \"haylen.gltf.draco\", or take it out of the list."},
+        {.engine = R"({"add": ["haylen.gltf.draco"], "remove": ["haylen.gltf.draco"]})", .message = "The \"engine\" section of \"haylen.json\" names the plugin \"haylen.gltf.draco\" in \"add\" and in \"remove\". Name it in one of them."},
+        {.engine = R"({"add": ["haylen.gltf.draco"]})", .message = "The \"engine.add\" list of \"haylen.json\" names the plugin \"haylen.gltf.draco\", which the program of the app does not hold. Build the app again with \"haylen app build\".", .linked = 0},
+    };
+    for (const Case& entry : cases) {
+        SCOPED_TRACE(entry.engine);
+        const std::string document = R"({"name": "Plugins", "identifier": "com.haylen.plugins", "engine": )" + entry.engine + "}";
+        const io::MemoryPackage package("app", {{"haylen.json", test::TestFiles::bytes(document)}});
+        try {
+            const AppConfig::EnginePlugins plugins = AppConfig::readEnginePlugins(package);
+            static_cast<void>(Engine::createPlugins(platform::Player::getEngineSetup(), application, AppPlugins::getBuiltIns().first(entry.linked), plugins));
+            ADD_FAILURE() << "The set took the list.";
+        } catch (const std::invalid_argument& error) {
+            EXPECT_EQ(error.what(), entry.message);
+        }
+    }
 }
 
 TEST_F(EnginePluginsTest, StacksWrappersInFrontOfAService) {

@@ -59,6 +59,8 @@ class LuaReachTest:
             "haylen/3d/animation/TrackedHand3D.hpp": "Lua makes the skeleton modifier of the kind `trackedHand` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/TwistDistribution3D.hpp": "Lua makes the skeleton modifier of the kind `twistDistribution` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/TwoBoneIk3D.hpp": "Lua makes the skeleton modifier of the kind `twoBone` from the description of `animator:addModifier`, which names its settings.",
+            "haylen/3d/gltf/DracoEncoder.hpp": "A C++ plugin may provide an encoder of its own through it, and Lua writes compressed models with the option `compress` of the export.",
+            "haylen/3d/gltf/DracoPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua asks for its compression with the value `draco` of the option `compress`.",
             "haylen/3d/graphics/Denoiser3D.hpp": "The screen effects of the 3D renderer and of C++ plugins denoise their images with it.",
             "haylen/3d/navigation/CrowdBackend3D.hpp": "A backend of 3D navigation implements it for the crowds of its meshes, and Lua moves those crowds through `Crowd3D`, which calls it.",
             "haylen/3d/navigation/NavMeshBackend3D.hpp": "A backend of 3D navigation implements it for the meshes it bakes, and Lua walks those meshes through `NavMesh3D`, which calls it.",

@@ -525,10 +525,20 @@ A mesh leaves the CPU once it is on the GPU, so the meshes that you export come 
 
 A glTF file does not hold everything that Haylen draws, such as the shaders of the app, clouds of splats, texts, decals and rectangle lights. The export leaves such a part out and writes one line about each kind of it in the log.
 
-Two options make the file smaller. With `quantize = true`, the vertices keep their normals and tangents in bytes, their texture coordinates and colors in 16 bits and their weights in bytes, while the positions keep their exact numbers. With `compress = 'meshopt'`, the vertices, the triangles and the keys lie in compressed streams that lose nothing. Such a file names the extensions `KHR_mesh_quantization` and `KHR_meshopt_compression` as required, so leave both options out for a program that does not read them.
+Three ways make the file smaller. With `quantize = true`, the vertices keep their normals and tangents in bytes, their texture coordinates and colors in 16 bits and their weights in bytes, while the positions keep their exact numbers. With `compress = 'meshopt'`, the vertices, the triangles and the keys lie in compressed streams that lose nothing. With `compress = 'draco'`, the vertices and the triangles take the least room, and many programs open such a file. Draco stores the values in steps: 14 bits for each number of a position over the size of its mesh, 10 for a normal and 12 for a texture coordinate, while joints and values in integers keep every bit. The morph targets and the keys stay plain, and a mesh without morph targets gets its vertices and its triangles in another order. A file made with these options names the extensions `KHR_mesh_quantization`, `KHR_meshopt_compression` and `KHR_draco_mesh_compression` as required, so leave them out for a program that does not read them.
 
 ```lua
 graphics3d.writeModelAsync(room, 'exports/room.glb', {quantize = true, compress = 'meshopt', images = 'jpeg'})
+```
+
+The encoder of Draco is code that most apps never use, so it lives in the [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) `haylen.gltf.draco`, which is off by default. An app that exports with Draco adds it in `haylen.json` and grows by [its size](../tools/build.md#the-size-of-the-encoder-of-draco), while an app that only reads such files needs nothing:
+
+```json
+{
+    "engine": {
+        "add": ["haylen.gltf.draco"]
+    }
+}
 ```
 
 The call lists the nodes, and the frames after it read the images from the GPU one after another. The workers encode the images, the vertices and the keys, so a large scene holds up no frame. The nodes may change once the call returns.

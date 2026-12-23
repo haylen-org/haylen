@@ -7,7 +7,7 @@ from tests.support.tooling_fixture import ToolingFixture
 
 
 class BuiltInPluginsTest:
-    ENGINE_ENTRY = re.compile(r'\{\.id = "([a-z0-9.]+)"(?:, \.needs = \{([^}]*)\})?\}')
+    ENGINE_ENTRY = re.compile(r'\{\.id = "([a-z0-9.]+)"(?:, \.needs = \{([^}]*)\})?(, \.offByDefault = true)?\}')
     CMAKE_PLUGIN = re.compile(r"haylen_add_plugin\(([a-z0-9.]+) CLASS (\S+) HEADER (\S+)(?: NEEDS ([a-z0-9. ]+?))?(?: LIBRARIES [^\n]*?)? SOURCES")
     LUA_ENTRY = re.compile(r'\{\.name = "([a-z0-9.]+)", \.plugin = "([a-z0-9.]+)"\}')
     CMAKE_MODULE = re.compile(r"haylen_add_plugin_module\(([a-z0-9.]+) PLUGIN ([a-z0-9.]+) CLASS (\S+) HEADER (\S+) SOURCES")
@@ -18,10 +18,10 @@ class BuiltInPluginsTest:
 
     def test_the_engine_holds_the_optional_plugins_of_the_tooling(self):
         engine = [
-            (found.group(1), tuple(re.findall(r'"([a-z0-9.]+)"', found.group(2) or "")))
+            (found.group(1), tuple(re.findall(r'"([a-z0-9.]+)"', found.group(2) or "")), found.group(3) is not None)
             for found in BuiltInPluginsTest.ENGINE_ENTRY.finditer(BuiltInPluginsTest.read("engine/src/plugins/BuiltInPlugins.cpp"))
         ]
-        assert engine == [(plugin.id, plugin.needs) for plugin in BuiltInPlugins.ALL]
+        assert engine == [(plugin.id, plugin.needs, plugin.off_by_default) for plugin in BuiltInPlugins.ALL]
 
         placed = re.findall(r'addLinked\(set, linked, "([a-z0-9.]+)"\)', BuiltInPluginsTest.read("engine/src/plugins/BuiltInPlugins.cpp"))
         assert sorted(placed) == sorted(plugin.id for plugin in BuiltInPlugins.ALL)

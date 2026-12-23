@@ -425,7 +425,7 @@ void Graphics3DPlugin::encodeModel(core::Engine& engine, std::span<const nodes3d
     checkRunning();
     const math::Vec2 size = engine.getWindow().getFramebufferSize();
     const float aspect = size.x > 0.0F && size.y > 0.0F ? size.x / size.y : 1.0F;
-    ModelExporter3D::encode({.device = engine.getGraphics(), .jobs = engine.getJobs(), .copies = *copies, .types = copies->getTypes(), .aspect = aspect}, nodes, options, std::move(done), std::move(owner));
+    ModelExporter3D::encode({.device = engine.getGraphics(), .jobs = engine.getJobs(), .copies = *copies, .types = copies->getTypes(), .aspect = aspect, .draco = engine.findService<gltf::DracoEncoder>()}, nodes, options, std::move(done), std::move(owner));
 }
 
 // The nodes hand their meshes and places to the world first, so the image shows what the script changed in this frame.

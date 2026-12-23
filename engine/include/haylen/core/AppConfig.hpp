@@ -261,10 +261,11 @@ struct AppConfig {
     // The plugins the app uses by id.
     std::map<std::string, Plugin> plugins;
 
-    // The plugins of the engine that the app removes, such as `haylen.physics3d`, and the plugin that it chooses for each service that several plugins provide, which the engine applies to the plugin set of the app before any plugin starts and before any Lua runs. The generated project of an app links no optional built-in plugin that the app removes.
+    // The plugins of the engine that are off by default and that the app adds, such as `haylen.gltf.draco`, the ones that it removes, such as `haylen.physics3d`, and the plugin that it chooses for each service that several plugins provide, which the engine applies to the plugin set of the app before any plugin starts and before any Lua runs. The generated project of an app links no optional built-in plugin that the app removes, and one that is off by default only for an app that adds it.
     struct EnginePlugins {
-        std::vector<std::string> remove;
-        std::map<std::string, std::string, std::less<>> choose;
+        std::vector<std::string> add{};
+        std::vector<std::string> remove{};
+        std::map<std::string, std::string, std::less<>> choose{};
 
         friend bool operator==(const EnginePlugins&, const EnginePlugins&) = default;
     };
@@ -324,6 +325,9 @@ struct AppConfig {
     static void readKeys(const JsonReader& file, std::span<const std::string_view> pluginSections, Sections sections, AppConfig& config);
     static void readPlugins(const JsonReader& section, AppConfig& config);
     [[nodiscard]] static EnginePlugins readEngine(const JsonReader& section);
+
+    // Reads the list `key` of the section `engine`, whose plugins it names once each.
+    [[nodiscard]] static std::vector<std::string> readEngineList(const JsonReader& section, std::string_view key, std::string_view example);
     static void requirePluginManifests(const io::Package& package, const AppConfig& config);
     [[nodiscard]] static Plugin readPlugin(const JsonReader& entry, const std::string& id);
     static void readPluginText(const JsonReader& entry, std::string_view key, std::string& target);

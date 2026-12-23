@@ -21,10 +21,11 @@ struct ModelExport3D {
         Ktx2,
     };
 
-    // How the vertices, the triangles and the keys lie in the file. Meshopt compresses them with the codecs of meshoptimizer of `KHR_meshopt_compression`, which keep every number and which the file then requires.
+    // How the vertices, the triangles and the keys lie in the file. Meshopt compresses them with the codecs of meshoptimizer of `KHR_meshopt_compression`, which keep every number and which the file then requires. Draco compresses the vertices and the triangles of each mesh much further by the extension `KHR_draco_mesh_compression`, which the file then requires, and keeps floats in fewer bits, which the plugin `haylen.gltf.draco` does in an app that adds it.
     enum class Compression : std::uint8_t {
         None,
         Meshopt,
+        Draco,
     };
 
     // Receives the bytes of the file, or the reason it could not be written.
@@ -55,7 +56,7 @@ template <> struct EnumNames<haylen::graphics3d::ModelExport3D::Images> : EnumTa
 };
 
 template <> struct EnumNames<haylen::graphics3d::ModelExport3D::Compression> : EnumTable<haylen::graphics3d::ModelExport3D::Compression> {
-    static constexpr std::array<Entry, 2> kNames{{{"none", Value::None}, {"meshopt", Value::Meshopt}}};
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"meshopt", Value::Meshopt}, {"draco", Value::Draco}}};
 };
 
 } // namespace haylen::core

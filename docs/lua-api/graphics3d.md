@@ -2653,7 +2653,7 @@ Returns a promise of a GLB file, a string of bytes, that holds the [`Node3D`](no
 | `quality` | integer | `90` | The quality of `'jpeg'` images, from `1` to `100`. |
 | `animations` | boolean | `true` | Whether the file holds the clips of the animators among the nodes. |
 | `quantize` | boolean | `false` | Whether the vertices keep their normals, tangents, texture coordinates, colors and weights in fewer bits, which `KHR_mesh_quantization` lets a file do. Positions keep their exact numbers. |
-| `compress` | string | `'none'` | How the vertices, the triangles and the keys lie in the file. `'meshopt'` compresses them without a loss through `KHR_meshopt_compression`, which a program must know to open the file. |
+| `compress` | string | `'none'` | How the vertices, the triangles and the keys lie in the file. `'meshopt'` compresses them without a loss through `KHR_meshopt_compression`. `'draco'` compresses the vertices and the triangles through `KHR_draco_mesh_compression`, in steps too small to see, and needs the plugin [`haylen.gltf.draco`](../core/plugins.md#optional-built-in-plugins), which is off by default. A program must know the extension to open the file. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
@@ -2664,6 +2664,7 @@ These calls raise an error:
 | An empty list | `The export of a model takes at least one node. Pass the node whose tree the file holds.` |
 | A node that is gone | `The export of a model takes nodes that live, and one of the nodes is gone. Pass nodes that the tree still holds.` |
 | A mesh made without `keepData` | `The mesh of the node "<path>" keeps no triangles in memory, which the export of a model writes. Make the mesh with the option "keepData", or load its model with it.` |
+| `compress = 'draco'` in an app without the plugin | `The value "draco" of the option "compress" needs the plugin "haylen.gltf.draco", which is off by default. Add it to "engine.add" in "haylen.json" to use it.` |
 
 ```lua
 local async = require('async')

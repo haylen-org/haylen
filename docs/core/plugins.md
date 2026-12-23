@@ -253,7 +253,7 @@ The engine checks the whole set before the first plugin starts, and refuses it w
 
 ### Removing and choosing plugins
 
-An app removes plugins of the engine and chooses providers in the `engine` section of `haylen.json` too, which the engine reads before any Lua runs, so a Lua app leaves out what it never uses without a line of C++. The engine applies the section after `Application::configurePlugins`: it removes every plugin of `remove` and then chooses the plugin of each service of `choose`.
+An app removes plugins of the engine, adds the ones that are off by default and chooses providers in the `engine` section of `haylen.json` too, which the engine reads before any Lua runs, so a Lua app leaves out what it never uses without a line of C++. The plugins of `add` join the set at their places among the built-ins. The engine applies the rest of the section after `Application::configurePlugins`: it removes every plugin of `remove` and then chooses the plugin of each service of `choose`.
 
 ```json
 {
@@ -273,6 +273,7 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | `haylen.audio.miniaudio` | The decoders of WAV, FLAC and MP3 files. | Nothing |
 | `haylen.audio.vorbis` | The decoder of Ogg Vorbis files. | Nothing |
 | `haylen.gltf` | The reader of glTF files. | Nothing |
+| `haylen.gltf.draco` | The encoder of Draco for the [exported 3D models](../3d/models.md#writing-nodes-into-a-glb-file). It is off by default. | `haylen.gltf` |
 | `haylen.graphics3d` | The 3D renderer with the particles, trails and ribbons of 3D. | `haylen.gltf` and `haylen.animation3d` |
 | `haylen.navigation2d` | The navigation meshes, paths and agents of 2D with the registry of the backends of navigation meshes. | Nothing |
 | `haylen.navigation2d.delaunay` | The backend `delaunay` of 2D navigation, with its constrained Delaunay triangulation. | `haylen.navigation2d` |
@@ -284,7 +285,19 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | `haylen.physics3d` | The 3D physics worlds and their registry of backends. | `haylen.gltf` and `haylen.animation3d` |
 | `haylen.physics3d.jolt` | The backend `jolt` of 3D physics, with Jolt Physics. | `haylen.physics3d` |
 
-A program adds the optional plugins that it links through `core::AppPlugins::getBuiltIns`, which it defines once, as it defines `Application::create`, and a program that runs Lua adds their Lua modules through `lua::AppModules::getEntries`. Each entry makes its plugin with `AppPlugins::createBuiltIn<T>` or its module with `AppModules::create<T>`, and the engine places each plugin at its place among the built-ins. The generated project of an app defines both in its `HaylenAppPlugins.cpp` with the plugins that the `remove` of its `engine` section keeps, so the link of the app never takes the code of the others, and `haylen project inspect` lists them. The players, the tests and the benchmarks of a build of the engine link every optional plugin of the build. A Lua module of an optional plugin that the program does not link answers `require` with the error that names the plugin, as the module of a removed plugin does. A C++ project that builds its app itself defines the list with the plugins that it uses:
+A plugin that few apps need is off by default, and only an app that names it in `engine.add` links it and runs it. The players hold it like every optional plugin and start it only for such an app, so an app behaves the same in a player and once it is built. The reader of glTF files opens a model that Draco compressed in every app that keeps `haylen.gltf`, since the plugin holds the encoder alone:
+
+```json
+{
+    "engine": {
+        "add": ["haylen.gltf.draco"]
+    }
+}
+```
+
+The list takes nothing else: a plugin that the app has without it, a plugin that the engine does not have and one that `remove` names too each stop the build or the start of the app with a sentence that names it.
+
+A program adds the optional plugins that it links through `core::AppPlugins::getBuiltIns`, which it defines once, as it defines `Application::create`, and a program that runs Lua adds their Lua modules through `lua::AppModules::getEntries`. Each entry makes its plugin with `AppPlugins::createBuiltIn<T>` or its module with `AppModules::create<T>`, and the engine places each plugin at its place among the built-ins. The generated project of an app defines both in its `HaylenAppPlugins.cpp` with the plugins that the `remove` of its `engine` section keeps and the ones that `add` names, so the link of the app never takes the code of the others, and `haylen project inspect` lists them. The players, the tests and the benchmarks of a build of the engine link every optional plugin of the build. A Lua module of an optional plugin that the program does not link answers `require` with the error that names the plugin, as the module of a removed plugin does. A C++ project that builds its app itself defines the list with the plugins that it uses:
 
 ```cpp
 #include <array>

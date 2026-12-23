@@ -417,7 +417,7 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
-# The decoder of Draco decodes the meshes of glTF files that the extension `KHR_draco_mesh_compression` compresses, for `gltf::Reader`. The engine compiles only the sources that decode meshes, with the features of the default build of Draco, and no app carries its encoder.
+# The decoder of Draco decodes the meshes of glTF files that the extension `KHR_draco_mesh_compression` compresses, for `gltf::Reader`, and its encoder writes them for the plugin `haylen.gltf.draco`. The engine compiles only the sources of meshes, with the features of the default build of Draco, and only an app that adds the plugin carries the encoder.
 CPMAddPackage(
   NAME draco
   URL "https://github.com/google/draco/archive/refs/tags/1.5.9.tar.gz"
@@ -756,6 +756,32 @@ add_library(haylen-draco-decoder STATIC
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/draco/draco/draco_features.h" CONTENT "#pragma once\n#define DRACO_POINT_CLOUD_COMPRESSION_SUPPORTED\n#define DRACO_MESH_COMPRESSION_SUPPORTED\n#define DRACO_NORMAL_ENCODING_SUPPORTED\n#define DRACO_STANDARD_EDGEBREAKER_SUPPORTED\n#define DRACO_PREDICTIVE_EDGEBREAKER_SUPPORTED\n#define DRACO_BACKWARDS_COMPATIBILITY_SUPPORTED\n#define DRACO_ATTRIBUTE_INDICES_DEDUPLICATION_SUPPORTED\n#define DRACO_ATTRIBUTE_VALUES_DEDUPLICATION_SUPPORTED\n")
 target_include_directories(haylen-draco-decoder SYSTEM PUBLIC "${draco_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}/draco")
 haylen_disable_warnings(haylen-draco-decoder)
+
+# The sources of Draco that encode meshes, which only the plugin `haylen.gltf.draco` links.
+add_library(haylen-draco-encoder STATIC
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/attributes_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/prediction_schemes/prediction_scheme_encoder_factory.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_attribute_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_attribute_encoders_controller.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_integer_attribute_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_normal_attribute_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/attributes/sequential_quantization_attribute_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/bit_coders/adaptive_rans_bit_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/bit_coders/direct_bit_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/bit_coders/rans_bit_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/bit_coders/symbol_bit_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/entropy/symbol_encoding.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/mesh/mesh_edgebreaker_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/mesh/mesh_edgebreaker_encoder_impl.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/mesh/mesh_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/mesh/mesh_sequential_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/compression/point_cloud/point_cloud_encoder.cc"
+  "${draco_SOURCE_DIR}/src/draco/core/encoder_buffer.cc"
+  "${draco_SOURCE_DIR}/src/draco/mesh/mesh_misc_functions.cc"
+  "${draco_SOURCE_DIR}/src/draco/metadata/metadata_encoder.cc"
+)
+target_link_libraries(haylen-draco-encoder PUBLIC haylen-draco-decoder)
+haylen_disable_warnings(haylen-draco-encoder)
 
 # The unwrap runs on the job system of the engine, so xatlas starts no threads of its own, which also keeps it building where a page runs one thread.
 add_library(haylen-xatlas STATIC "${xatlas_SOURCE_DIR}/source/xatlas/xatlas.cpp")

@@ -257,6 +257,7 @@ TEST_F(Model3DTest, WritesNodesIntoAFile) {
     EXPECT_NE(lua("graphics3d.encodeModelAsync({})").find("The export of a model takes at least one node."), std::string::npos);
     EXPECT_NE(lua("graphics3d.encodeModelAsync({box, 'chair'})").find("haylen.Node3D"), std::string::npos);
     EXPECT_NE(lua("graphics3d.encodeModelAsync(box, {quality = 80})").find("The option \"quality\" belongs to \"jpeg\" images, and \"png\" images do not take it."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.encodeModelAsync(box, {compress = 'draco'})").find("The value \"draco\" of the option \"compress\" needs the plugin \"haylen.gltf.draco\", which is off by default. Add it to \"engine.add\" in \"haylen.json\" to use it."), std::string::npos);
 
     test::GiveUpCheck check(fixture);
     // clang-format off

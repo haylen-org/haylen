@@ -75,12 +75,13 @@ namespace haylen::core {
 PluginSet Engine::createPlugins(const Setup& setup, Application& application, std::span<const AppPlugins::BuiltIn> builtIns, const AppConfig::EnginePlugins& engine, std::span<const AppPlugins::Entry> appPlugins, std::shared_ptr<const io::Package> package) {
     PluginSet set(setup.kernel);
     set.setPackage(std::move(package));
-    plugins::BuiltInPlugins::addAll(set, setup, builtIns);
+    plugins::BuiltInPlugins::addAll(set, setup, builtIns, engine.add);
     for (const AppPlugins::Entry& plugin : appPlugins) {
         set.add(plugin.id, plugin.entry);
     }
 
     application.configurePlugins(set);
+    plugins::BuiltInPlugins::checkAdded(set, engine.add);
 
     // A plugin that the app removes takes the optional plugins that build on it along, and an optional plugin that the program does not link is not in the set to remove.
     for (const std::string& id : plugins::BuiltInPlugins::withDependents(engine.remove)) {

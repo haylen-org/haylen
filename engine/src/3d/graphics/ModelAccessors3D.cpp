@@ -10,9 +10,9 @@
 
 namespace haylen::graphics3d {
 
-ModelAccessors3D::ModelAccessors3D(gltf::Document& target, const ModelExport3D& options) : document(target), quantize(options.quantize), compress(options.compress == ModelExport3D::Compression::Meshopt) {
+ModelAccessors3D::ModelAccessors3D(gltf::Document& target, const ModelExport3D& options, const gltf::DracoEncoder* encoder) : document(target), quantize(options.quantize), streams(options.compress == ModelExport3D::Compression::Meshopt), draco(encoder) {
     document.buffers.emplace_back().storage = gltf::Buffer::Storage::Glb;
-    if (compress) {
+    if (streams || draco != nullptr) {
         document.buffers.emplace_back().storage = gltf::Buffer::Storage::Decoded;
     }
 }
@@ -53,17 +53,17 @@ std::size_t ModelAccessors3D::addFloats(std::span<const float> values, gltf::Acc
         }
     }
 
-    const std::optional<gltf::BufferView::Target> target = use == Use::Values ? std::nullopt : std::optional(gltf::BufferView::Target::ArrayBuffer);
-    return addAccessor(std::move(accessor), std::as_bytes(values), target);
+    const Part part = use == Use::Values ? Part::Values : use == Use::Differences ? Part::Differences : Part::Vertices;
+    return addAccessor(std::move(accessor), std::as_bytes(values), part);
 }
 
 // Joints take bytes when every joint of an export that quantizes fits in one, as glTF allows.
 std::size_t ModelAccessors3D::addJoints(std::span<const std::uint16_t> values) {
     if (const std::optional<std::vector<std::uint8_t>> bytes = quantize ? gltf::Quantizer::toJointBytes(values) : std::nullopt) {
-        return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedByte, gltf::Accessor::Type::Vec4, values.size() / 4), std::as_bytes(std::span(*bytes)), gltf::BufferView::Target::ArrayBuffer);
+        return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedByte, gltf::Accessor::Type::Vec4, values.size() / 4), std::as_bytes(std::span(*bytes)), Part::Vertices);
     }
 
-    return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedShort, gltf::Accessor::Type::Vec4, values.size() / 4), std::as_bytes(values), gltf::BufferView::Target::ArrayBuffer);
+    return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedShort, gltf::Accessor::Type::Vec4, values.size() / 4), std::as_bytes(values), Part::Vertices);
 }
 
 std::size_t ModelAccessors3D::addWeights(std::span<const std::uint8_t> values) {
@@ -71,12 +71,12 @@ std::size_t ModelAccessors3D::addWeights(std::span<const std::uint8_t> values) {
 }
 
 std::size_t ModelAccessors3D::addFlags(std::span<const std::uint8_t> values) {
-    return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedByte, gltf::Accessor::Type::Scalar, values.size()), std::as_bytes(values), std::nullopt);
+    return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedByte, gltf::Accessor::Type::Scalar, values.size()), std::as_bytes(values), Part::Values);
 }
 
 std::size_t ModelAccessors3D::addIndices(std::span<const std::uint32_t> values, std::size_t vertexCount) {
     if (vertexCount > kMaxShortVertices) {
-        return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedInt, gltf::Accessor::Type::Scalar, values.size()), std::as_bytes(values), gltf::BufferView::Target::ElementArrayBuffer);
+        return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedInt, gltf::Accessor::Type::Scalar, values.size()), std::as_bytes(values), Part::Indices);
     }
 
     std::vector<std::uint16_t> shorts;
@@ -85,24 +85,44 @@ std::size_t ModelAccessors3D::addIndices(std::span<const std::uint32_t> values, 
         shorts.push_back(static_cast<std::uint16_t>(value));
     }
 
-    return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedShort, gltf::Accessor::Type::Scalar, values.size()), std::as_bytes(std::span(shorts)), gltf::BufferView::Target::ElementArrayBuffer);
+    return addAccessor(makeAccessor(gltf::Accessor::ComponentType::UnsignedShort, gltf::Accessor::Type::Scalar, values.size()), std::as_bytes(std::span(shorts)), Part::Indices);
 }
 
 std::size_t ModelAccessors3D::addBytes(std::span<const std::byte> bytes) {
-    addView(bytes);
+    addView(bytes, kFile);
     return document.bufferViews.size() - 1;
 }
 
 std::size_t ModelAccessors3D::addNormalized(gltf::Accessor::ComponentType componentType, gltf::Accessor::Type type, std::size_t count, std::span<const std::byte> bytes) {
     gltf::Accessor accessor = makeAccessor(componentType, type, count);
     accessor.normalized = true;
-    return addAccessor(std::move(accessor), bytes, gltf::BufferView::Target::ArrayBuffer);
+    return addAccessor(std::move(accessor), bytes, Part::Vertices);
+}
+
+// The data of Draco may hold the vertices in another order and a vertex more than once, so the accessors take the counts that it decodes into.
+void ModelAccessors3D::compressTriangles(gltf::Mesh::Primitive& primitive) {
+    if (draco == nullptr) {
+        return;
+    }
+
+    const gltf::DracoEncoder::Encoded encoded = draco->encode(document, primitive);
+    gltf::Mesh::Primitive::Draco data;
+    data.bufferView = addBytes(std::as_bytes(std::span(encoded.bytes)));
+    for (const gltf::Mesh::Attribute& attribute : primitive.attributes) {
+        data.attributes.push_back({.name = attribute.name, .id = static_cast<std::uint32_t>(data.attributes.size())});
+        document.accessors[attribute.accessor].count = encoded.vertexCount;
+    }
+
+    gltf::Accessor& indices = document.accessors[*primitive.indices];
+    indices.count = encoded.indexCount;
+    indices.componentType = encoded.vertexCount > kMaxShortVertices ? gltf::Accessor::ComponentType::UnsignedInt : gltf::Accessor::ComponentType::UnsignedShort;
+    primitive.draco = std::move(data);
 }
 
 // Every element of a vertex starts on four bytes, as glTF asks, so a view whose elements are smaller names the stride between them.
-std::size_t ModelAccessors3D::addAccessor(gltf::Accessor accessor, std::span<const std::byte> bytes, std::optional<gltf::BufferView::Target> target) {
+std::size_t ModelAccessors3D::addAccessor(gltf::Accessor accessor, std::span<const std::byte> bytes, Part part) {
     const std::size_t size = gltf::Accessor::getComponentSize(accessor.componentType) * gltf::Accessor::getComponentCount(accessor.type);
-    const bool pads = target == gltf::BufferView::Target::ArrayBuffer && size % 4 != 0;
+    const bool pads = (part == Part::Vertices || part == Part::Differences) && size % 4 != 0;
     const std::size_t stride = pads ? (size + 3) / 4 * 4 : size;
     std::vector<std::byte> padded;
     if (pads) {
@@ -113,10 +133,14 @@ std::size_t ModelAccessors3D::addAccessor(gltf::Accessor accessor, std::span<con
     }
 
     const std::span<const std::byte> elements = pads ? std::span<const std::byte>(padded) : bytes;
-    const gltf::MeshoptEncoder::Mode mode = target == gltf::BufferView::Target::ElementArrayBuffer ? gltf::MeshoptEncoder::Mode::Triangles : gltf::MeshoptEncoder::Mode::Attributes;
+    const gltf::MeshoptEncoder::Mode mode = part == Part::Indices ? gltf::MeshoptEncoder::Mode::Triangles : gltf::MeshoptEncoder::Mode::Attributes;
     const auto step = static_cast<std::uint32_t>(stride);
-    gltf::BufferView& view = compress && gltf::MeshoptEncoder::accepts(mode, accessor.count, step) ? addStream(elements, mode, step) : addView(elements);
-    view.target = target;
+    const bool plain = draco != nullptr && (part == Part::Vertices || part == Part::Indices);
+    gltf::BufferView& view = streams && gltf::MeshoptEncoder::accepts(mode, accessor.count, step) ? addStream(elements, mode, step) : addView(elements, plain ? kPlain : kFile);
+    if (part != Part::Values) {
+        view.target = part == Part::Indices ? gltf::BufferView::Target::ElementArrayBuffer : gltf::BufferView::Target::ArrayBuffer;
+    }
+
     if (pads) {
         view.byteStride = step;
     }
@@ -126,10 +150,10 @@ std::size_t ModelAccessors3D::addAccessor(gltf::Accessor accessor, std::span<con
     return document.accessors.size() - 1;
 }
 
-gltf::BufferView& ModelAccessors3D::addView(std::span<const std::byte> bytes) {
-    const std::uint64_t offset = append(kFile, {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+gltf::BufferView& ModelAccessors3D::addView(std::span<const std::byte> bytes, std::size_t buffer) {
+    const std::uint64_t offset = append(buffer, {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
     gltf::BufferView& view = document.bufferViews.emplace_back();
-    view.buffer = kFile;
+    view.buffer = buffer;
     view.byteOffset = offset;
     view.byteLength = bytes.size();
     return view;

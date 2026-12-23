@@ -50,13 +50,14 @@
 
 namespace haylen::plugins {
 
-const std::array<BuiltInPlugins::Optional, 14> BuiltInPlugins::kOptional{{
+const std::array<BuiltInPlugins::Optional, 15> BuiltInPlugins::kOptional{{
     {.id = "haylen.physics2d"},
     {.id = "haylen.physics2d.box2d", .needs = {"haylen.physics2d"}},
     {.id = "haylen.particles2d", .needs = {"haylen.physics2d"}},
     {.id = "haylen.navigation2d"},
     {.id = "haylen.navigation2d.delaunay", .needs = {"haylen.navigation2d"}},
     {.id = "haylen.gltf"},
+    {.id = "haylen.gltf.draco", .needs = {"haylen.gltf"}, .offByDefault = true},
     {.id = "haylen.animation3d", .needs = {"haylen.gltf"}},
     {.id = "haylen.graphics3d", .needs = {"haylen.gltf", "haylen.animation3d"}},
     {.id = "haylen.physics3d", .needs = {"haylen.gltf", "haylen.animation3d"}},
@@ -67,7 +68,7 @@ const std::array<BuiltInPlugins::Optional, 14> BuiltInPlugins::kOptional{{
     {.id = "haylen.audio.vorbis"},
 }};
 
-void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& setup, std::span<const core::AppPlugins::BuiltIn> linked) {
+void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& setup, std::span<const core::AppPlugins::BuiltIn> linked, std::span<const std::string> added) {
     for (const core::AppPlugins::BuiltIn& builtIn : linked) {
         if (!isOptional(builtIn.id)) {
             throw std::logic_error(std::format("The program of the app links the built-in plugin \"{}\", which is no optional plugin of this engine. Build the app again with \"haylen app build\".", builtIn.id));
@@ -98,6 +99,10 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<procedural2d::Procedural2DPlugin>());
     set.addBuiltIn(std::make_unique<tiled::TiledPlugin>());
     addLinked(set, linked, "haylen.gltf");
+    if (std::ranges::find(added, "haylen.gltf.draco") != added.end()) {
+        addLinked(set, linked, "haylen.gltf.draco");
+    }
+
     addLinked(set, linked, "haylen.animation3d");
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
@@ -126,6 +131,30 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
 
 bool BuiltInPlugins::isOptional(std::string_view id) noexcept {
     return std::ranges::find(kOptional, id, &Optional::id) != kOptional.end();
+}
+
+bool BuiltInPlugins::isOffByDefault(std::string_view id) noexcept {
+    const auto found = std::ranges::find(kOptional, id, &Optional::id);
+    return found != kOptional.end() && found->offByDefault;
+}
+
+void BuiltInPlugins::checkAdded(const core::PluginSet& set, std::span<const std::string> added) {
+    for (const std::string& id : added) {
+        const bool holds = set.contains(id);
+        if (isOffByDefault(id)) {
+            if (!holds) {
+                throw std::invalid_argument(std::format("The \"engine.add\" list of \"haylen.json\" names the plugin \"{}\", which the program of the app does not hold. Build the app again with \"haylen app build\".", id));
+            }
+
+            continue;
+        }
+
+        if (holds || isOptional(id)) {
+            throw std::invalid_argument(std::format("The \"engine.add\" list of \"haylen.json\" names the plugin \"{}\", which the app has without it. Take it out of the list.", id));
+        }
+
+        throw std::invalid_argument(std::format("The \"engine.add\" list of \"haylen.json\" names the plugin \"{}\", which is no plugin of the engine that is off by default. Name one that is, such as \"haylen.gltf.draco\", or take it out of the list.", id));
+    }
 }
 
 std::vector<std::string> BuiltInPlugins::withDependents(std::span<const std::string> removed) {

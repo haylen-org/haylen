@@ -12,6 +12,7 @@
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/ModelPlan3D.hpp"
+#include "haylen/3d/gltf/DracoEncoder.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -24,13 +25,14 @@ namespace haylen::graphics3d {
 // Writes nodes of 3D into a GLB file. The frame that asks lists what the file holds, the frames after it read the images of the materials from the GPU one at a time, so an export never holds the pixels of more than one, and the task pool encodes each image and writes the triangles, the keys and the file.
 class ModelExporter3D final {
   public:
-    // What an export reads of the graphics of 3D and of the engine, which live while it runs. The aspect is the width of the view over its height, which the cameras that keep their width take.
+    // What an export reads of the graphics of 3D and of the engine, which live while it runs. The aspect is the width of the view over its height, which the cameras that keep their width take, and the encoder of Draco is null in an app without its plugin.
     struct Source {
         graphics::Device& device;
         core::JobSystem& jobs;
         ModelCopies3D& copies;
         const ModelInstancer3D::Types& types;
         float aspect = 1.0F;
+        const gltf::DracoEncoder* draco = nullptr;
     };
 
     ModelExporter3D() = delete;
@@ -49,7 +51,7 @@ class ModelExporter3D final {
 
     // The parts that run on the task pool.
     [[nodiscard]] static std::vector<std::uint8_t> encodePixels(graphics::Image image, bool encodes, const ModelExport3D& options);
-    [[nodiscard]] static std::vector<std::uint8_t> write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options);
+    [[nodiscard]] static std::vector<std::uint8_t> write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options, const gltf::DracoEncoder* draco);
     static void writeSkin(ModelPlan3D& plan, std::size_t skin, ModelAccessors3D& accessors);
     static void writeCopies(ModelPlan3D& plan, const ModelPlan3D::Copies& copies, ModelAccessors3D& accessors);
 };

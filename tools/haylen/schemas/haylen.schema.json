@@ -331,9 +331,15 @@
         },
         "engine": {
             "type": "object",
-            "description": "The plugins of the engine that the app removes and the plugin that it chooses for each service that several plugins provide, which the engine applies before any Lua runs.",
+            "description": "The plugins of the engine that the app adds and removes and the plugin that it chooses for each service that several plugins provide, which the engine applies before any Lua runs.",
             "additionalProperties": false,
             "properties": {
+                "add": {
+                    "type": "array",
+                    "description": "The ids of the optional built-in plugins that are off by default and that the app takes, such as \"haylen.gltf.draco\", which compresses the exported 3D models with Draco. Every other plugin of the engine is there without it.",
+                    "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"},
+                    "uniqueItems": true
+                },
                 "remove": {
                     "type": "array",
                     "description": "The ids of the plugins that the app leaves out, such as \"haylen.video\". A removal takes along the optional built-in plugins that build on the plugin, such as \"haylen.physics2d.box2d\" with \"haylen.physics2d\", and the program of the app links none of the optional built-in plugins that it removes, nor the libraries they bring, such as Box2D or Jolt Physics.",

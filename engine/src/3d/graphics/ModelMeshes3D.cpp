@@ -71,6 +71,7 @@ void ModelMeshes3D::writeSubmesh(const MeshData3D::Submesh& submesh) {
     std::ranges::sort(primitive.attributes, {}, &gltf::Mesh::Attribute::name);
     addTargets(primitive);
     primitive.indices = accessors.addIndices(indices, vertices.size());
+    accessors.compressTriangles(primitive);
     target.primitives.push_back(std::move(primitive));
 }
 
@@ -174,12 +175,12 @@ void ModelMeshes3D::addTargets(gltf::Mesh::Primitive& primitive) {
     for (const MeshData3D::MorphTarget& morph : data.morphTargets) {
         std::vector<gltf::Mesh::Attribute> attributes;
         if (hasNormals && !morph.normals.empty()) {
-            attributes.push_back({.name = "NORMAL", .accessor = accessors.addFloats(getDifferences(morph.normals), Type::Vec3, ModelAccessors3D::Use::Vertices)});
+            attributes.push_back({.name = "NORMAL", .accessor = accessors.addFloats(getDifferences(morph.normals), Type::Vec3, ModelAccessors3D::Use::Differences)});
         }
 
-        attributes.push_back({.name = "POSITION", .accessor = accessors.addFloats(getDifferences(morph.positions), Type::Vec3, ModelAccessors3D::Use::Vertices, true)});
+        attributes.push_back({.name = "POSITION", .accessor = accessors.addFloats(getDifferences(morph.positions), Type::Vec3, ModelAccessors3D::Use::Differences, true)});
         if (hasTangents && !morph.tangents.empty()) {
-            attributes.push_back({.name = "TANGENT", .accessor = accessors.addFloats(getDifferences(morph.tangents), Type::Vec3, ModelAccessors3D::Use::Vertices)});
+            attributes.push_back({.name = "TANGENT", .accessor = accessors.addFloats(getDifferences(morph.tangents), Type::Vec3, ModelAccessors3D::Use::Differences)});
         }
 
         primitive.targets.push_back(std::move(attributes));

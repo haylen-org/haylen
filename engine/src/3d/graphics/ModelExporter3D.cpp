@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 
@@ -31,11 +32,19 @@ struct ModelExporter3D::Work {
     core::Lifetime owner{};
     ModelPlan3D plan{};
     std::vector<std::vector<std::uint8_t>> images{};
+
+    // The encoder of an export with Draco, or null.
+    const gltf::DracoEncoder* draco = nullptr;
 };
 
 void ModelExporter3D::encode(const Source& source, std::span<const nodes3d::Node3D> nodes, const ModelExport3D& options, ModelExport3D::Callback done, core::Lifetime owner) {
     options.check();
-    const auto work = std::make_shared<Work>(Work{.device = source.device, .jobs = source.jobs, .options = options, .done = std::move(done), .owner = std::move(owner)});
+    const bool compresses = options.compress == ModelExport3D::Compression::Draco;
+    if (compresses && source.draco == nullptr) {
+        throw std::invalid_argument("The value \"draco\" of the option \"compress\" needs the plugin \"haylen.gltf.draco\", which is off by default. Add it to \"engine.add\" in \"haylen.json\" to use it.");
+    }
+
+    const auto work = std::make_shared<Work>(Work{.device = source.device, .jobs = source.jobs, .options = options, .done = std::move(done), .owner = std::move(owner), .draco = compresses ? source.draco : nullptr});
     ModelPlan3D& plan = work->plan;
     plan.document.asset.version = "2.0";
     plan.document.asset.generator = "Haylen";
@@ -112,7 +121,7 @@ void ModelExporter3D::keepImage(const std::shared_ptr<Work>& work, std::vector<s
 void ModelExporter3D::finish(const std::shared_ptr<Work>& work) {
     // clang-format off
     work->jobs.run([work] {
-        return write(work->plan, work->images, work->options);
+        return write(work->plan, work->images, work->options, work->draco);
     }, [work](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
         work->done(std::move(result.value), result.error);
     }, {.owner = work->owner});
@@ -145,8 +154,8 @@ std::vector<std::uint8_t> ModelExporter3D::encodePixels(graphics::Image image, b
     return image.encodePng();
 }
 
-std::vector<std::uint8_t> ModelExporter3D::write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options) {
-    ModelAccessors3D accessors(plan.document, options);
+std::vector<std::uint8_t> ModelExporter3D::write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options, const gltf::DracoEncoder* draco) {
+    ModelAccessors3D accessors(plan.document, options, draco);
     for (std::size_t mesh = 0; mesh < plan.meshes.size(); ++mesh) {
         ModelMeshes3D::write(plan, mesh, accessors);
     }
