@@ -51,7 +51,7 @@ class InputDevice;
 class TrackingSource;
 class Xr;
 
-// A session of XR that a runtime opened for the app, which `Xr::requestSession` answers once the system made it. It keeps what the runtime reports, its state and, in every frame while it runs, the frame of the runtime with its views, all predicted for the moment that the frame shows, and the images that the views draw into, which the XR plugin reads before the app updates, so the app never draws with a pose of the frame before. The session ends when the runtime ends it, when the app closes it, when its owner ends when its runtime leaves the engine or when the engine stops, and lets its runtime go once it ended.
+// A session of XR that a runtime opened for the app, which `Xr::requestSession` answers once the system made it. It keeps what the runtime reports, its state and, in every frame while it runs, the frame of the runtime with its views, all predicted for the moment that the frame shows, and the images that the views draw into, which the XR plugin reads before the app updates, so the app never draws with a pose of the frame before. The session ends when the runtime ends it, when the app closes it, when its owner ends, when its runtime leaves the engine or when the engine stops, and lets its runtime go once it ended.
 class Session final {
   public:
     using Mode = RuntimeClient::Mode;

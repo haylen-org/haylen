@@ -396,10 +396,11 @@ TEST_F(XrTest, CastsHitTestsAndReadsTheCameraLightAndDepthOfAPhone) {
     test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveAr);
     runtime.findsSurfaces = true;
+    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
     const std::vector<std::byte> pixels(8, std::byte{0x80});
     const std::vector<std::uint16_t> millimeters{1500, 0, 2000, 250};
     const std::vector<HaylenVec3> harmonics(9, HaylenVec3{.x = 0.5F, .y = 0.5F, .z = 0.5F});
-    const haylen::xr::Session::Pose floor{.position = haylen::math::Vec3{0.0F, -1.4F, -1.0F}, .orientation = haylen::math::Quat::identity()};
+    const haylen::xr::Session::Pose floor{.position = haylen::math::Vec3{0.0F, -1.5F, -1.0F}, .orientation = haylen::math::Quat::identity()};
     const std::vector<HaylenVec2> outline{{.x = -1.0F, .y = -1.0F}, {.x = 1.0F, .y = -1.0F}, {.x = 0.0F, .y = 1.0F}};
     // clang-format off
     runtime.track = [&](const haylen::xr::TrackingClient& tracking) {
@@ -434,7 +435,7 @@ TEST_F(XrTest, CastsHitTestsAndReadsTheCameraLightAndDepthOfAPhone) {
     EXPECT_NE(fixture.lua("session:addHitTest({kinds = {'surface'}})").find("at least one of planes"), std::string::npos);
     EXPECT_NE(fixture.lua("session:addHitTest({length = 2})").find("Unknown option \"length\"."), std::string::npos);
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("local hit = ahead.hits[1] return #ahead.hits .. ' ' .. hit.kind .. ' ' .. hit.distance .. ' ' .. tostring(hit.plane == session.planes[1].id) .. ' ' .. tostring(hit.position)"), "1 plane 1.5 true Vec3(0.0, -1.4, -1.0)");
+    EXPECT_EQ(fixture.lua("local hit = ahead.hits[1] return #ahead.hits .. ' ' .. hit.kind .. ' ' .. hit.distance .. ' ' .. tostring(hit.plane == session.planes[1].id) .. ' ' .. tostring(hit.position)"), "1 plane 1.5 true Vec3(0.0, -1.5, -1.0)");
 
     fixture.runLua("floorOnly:remove() owner = nil collectgarbage()");
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #session.hitTests") == "0"; }));
