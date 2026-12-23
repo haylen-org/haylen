@@ -268,6 +268,7 @@ TEST_F(MathTest, AnalyzesPolygons) {
     lua("square = {{0, 0}, {10, 0}, {10, 10}, {0, 10}} dent = {{0, 0}, {10, 0}, {5, 3}, {10, 10}, {0, 10}}");
     EXPECT_EQ(lua("return m.polygonContains(square, {5, 5}) and not m.polygonContains(square, {15, 5})"), "true");
     EXPECT_EQ(lua("return m.polygonSignedArea(square) .. ' ' .. m.polygonCentroid(square).x"), "100.0 5.0");
+    EXPECT_EQ(lua("local far = {{100001, 50001}, {100003, 50001}, {100003, 50003}, {100001, 50003}} return m.polygonSignedArea(far) .. ' ' .. tostring(m.polygonCentroid(far))"), "4.0 Vec2(100002.0, 50002.0)");
     EXPECT_EQ(lua("return m.polygonConvex(square) and not m.polygonConvex(dent)"), "true");
     EXPECT_EQ(lua("return #m.convexHull({{0, 0}, {10, 0}, {5, 5}, {10, 10}, {0, 10}})"), "4");
     EXPECT_EQ(lua("local t = m.triangulate(dent) return #t .. ' ' .. math.min(table.unpack(t)) .. ' ' .. math.max(table.unpack(t))"), "9 1 5");

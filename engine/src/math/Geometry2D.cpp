@@ -66,10 +66,11 @@ bool Geometry2D::contains(std::span<const Vec2> polygon, Vec2 point) noexcept {
     return inside;
 }
 
+// Measures from the first point, so a small polygon far from the origin keeps its area.
 float Geometry2D::signedArea(std::span<const Vec2> polygon) noexcept {
     float area = 0.0F;
-    for (std::size_t current = 0, previous = polygon.size() - 1; current < polygon.size(); previous = current++) {
-        area += Vec2::cross(polygon[previous], polygon[current]);
+    for (std::size_t index = 2; index < polygon.size(); ++index) {
+        area += Vec2::cross(polygon[index - 1] - polygon.front(), polygon[index] - polygon.front());
     }
 
     return area * 0.5F;
@@ -83,12 +84,13 @@ Vec2 Geometry2D::centroid(std::span<const Vec2> polygon) noexcept {
     }
 
     Vec2 center{};
-    for (std::size_t current = 0, previous = polygon.size() - 1; current < polygon.size(); previous = current++) {
-        const float factor = Vec2::cross(polygon[previous], polygon[current]);
-        center += (polygon[previous] + polygon[current]) * factor;
+    for (std::size_t index = 2; index < polygon.size(); ++index) {
+        const Vec2 before = polygon[index - 1] - polygon.front();
+        const Vec2 point = polygon[index] - polygon.front();
+        center += (before + point) * Vec2::cross(before, point);
     }
 
-    return center / (6.0F * area);
+    return polygon.front() + center / (6.0F * area);
 }
 
 bool Geometry2D::isConvex(std::span<const Vec2> polygon) noexcept {
