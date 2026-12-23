@@ -4826,7 +4826,7 @@ Este cartão traz também o componente de nós 3D de sonda de reflexo, registrad
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** As grades de sondas de luz, com a captura, os vários rebatimentos e a escolha por superfície, estão escritas e lidas em um ramo local, à espera da entrada conjunta das mudanças do shader das malhas. Em escrita: os mapas de luz assados pela ferramenta de modelos, com um lugar para cada cópia de um lote. Falta rodar os testes e ver as imagens da `G3D-068`.
+- **Progress:** A primeira parte está escrita, lida e em um ramo local: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, que agora sai igual em toda máquina e no tamanho pedido. Entra na `main` depois dos reflexos do KB-199. Em escrita: o assador na ferramenta de modelos. Nenhum teste rodou ainda.
 
 #### Description
 
@@ -6676,7 +6676,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** As ondas, a esteira do que se move na água e a correnteza estão na `main`. Os reflexos do céu, da tela e do plano estão escritos e lidos em um ramo local. Em escrita: a luz no fundo e a vista de baixo da água. Depois vem a página `G3D-067`. Nenhum teste rodou ainda.
+- **Progress:** As ondas, a esteira do que se move na água e a correnteza estão na `main`. Os reflexos do céu, da tela e do plano, a luz do sol no fundo e a vista debaixo da água estão escritos e lidos em ramos locais, com cinco ajustes pedidos nos dois últimos. Entram depois dos planos de corte do KB-077. A página `G3D-067` está em escrita. Nenhum teste rodou ainda.
 
 #### Description
 
@@ -24178,7 +24178,7 @@ O comando `content compact` apaga do servidor os pacotes que nenhuma geração d
 - **Priority:** high
 - **Complexity:** 3
 - **Parent:** None
-- **Progress:** Escrito e na `main`, lido linha a linha. Cada tipo de build do CI guarda os estágios de shader que compilou e restaura o maior conjunto das mesmas fontes. Falta a prova: a engine rodada à mão duas vezes na mesma plataforma, com quantos estágios vieram do cache e o tempo de cada rodada.
+- **Progress:** Escrito e na `main`, lido linha a linha. Cada tipo de build do CI guarda os estágios de shader que compilou e restaura o maior conjunto das mesmas fontes. A prova roda agora no Linux: o mesmo commit duas vezes, contando em cada job quantos estágios vieram do cache. Faltam duas partes para os próximos compiladores: o commit que fixar um compilador com `--cache-size` põe na CI um limite de pasta maior que o maior conjunto de um build, dentro dos 2 GB por arquivo, e o commit que fixar o formato 17 guarda só os estágios que o build usou.
 
 #### Description
 
