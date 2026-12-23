@@ -503,16 +503,20 @@ TEST_F(MeshTools3DTest, GivesTheCornersOfEachTriangleTheirBarycentricCoordinates
     }
 }
 
-TEST_F(MeshTools3DTest, AnEncodedLightmapGivesItsLightBack) {
-    std::vector<float> texels{4.0F, 1.0F, 0.25F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F};
-    const graphics::Image image = MeshTools3D::encodeLightmap({.width = 2, .height = 1, .texels = texels}, 8.0F);
-    const math::Color bright = image.getPixel(0, 0);
-
-    EXPECT_NEAR(bright.r * bright.a * 8.0F, 4.0F, 0.03F);
-    EXPECT_NEAR(bright.g * bright.a * 8.0F, 1.0F, 0.03F);
-    EXPECT_NEAR(bright.b * bright.a * 8.0F, 0.25F, 0.03F);
-    EXPECT_FLOAT_EQ(image.getPixel(1, 0).a, 0.0F);
-    EXPECT_THROW(static_cast<void>(MeshTools3D::encodeLightmap({.width = 2, .height = 1, .texels = texels}, 0.0F)), std::invalid_argument);
+// A room whose lamp hangs near a wall is a few thousand times darker at its other end, which one lightmap holds without steps that show.
+TEST_F(MeshTools3DTest, AnEncodedLightmapGivesTheLightOfItsDarkestPartBack) {
+    std::vector<float> texels{800.0F, 200.0F, 50.0F, 1.0F, 0.1F, 0.08F, 0.05F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+    const graphics::Image image = MeshTools3D::encodeLightmap({.width = 3, .height = 1, .texels = texels}, 800.0F);
+    for (int texel = 0; texel < 3; ++texel) {
+        const math::Color color = image.getPixel(texel, 0);
+        const float scale = std::pow(color.a, 4.0F) * 800.0F;
+        const auto first = static_cast<std::size_t>(texel) * 4;
+        const float tolerance = texels[first] * 0.005F;
+        EXPECT_NEAR(color.r * scale, texels[first], tolerance);
+        EXPECT_NEAR(color.g * scale, texels[first + 1], tolerance);
+        EXPECT_NEAR(color.b * scale, texels[first + 2], tolerance);
+    }
+    EXPECT_THROW(static_cast<void>(MeshTools3D::encodeLightmap({.width = 3, .height = 1, .texels = texels}, 0.0F)), std::invalid_argument);
 }
 
 } // namespace haylen::graphics3d

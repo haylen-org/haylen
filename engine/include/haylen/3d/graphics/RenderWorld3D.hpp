@@ -628,7 +628,7 @@ class RenderWorld3D final {
     // Draws the copies that floats hold, as `Copies3D::read` reads them.
     void setBatch(MeshInstance3D instance, std::span<const float> matrices, const Copies3D::Floats& floats = {});
 
-    // Draws the copies that a compute program writes, with the materials, the tier of effects and the shadows of any batch, while rays, frustums and picks pass through them, since the CPU never sees them. The world draws the records as they are when a view draws, and a call for each frame that writes them tells the shadows and the effects that they moved. Throws `std::invalid_argument` as `WrittenCopies3D::check` does and as the other forms do.
+    // Draws the copies that a compute program writes, with the materials, the tier of effects and the shadows of any batch, while rays, frustums and picks pass through them, since the CPU never sees them. The world draws the records as they are when a view draws, and a call for each frame that writes them tells the shadows and the effects that they moved. Throws `std::invalid_argument` as `WrittenCopies3D::check` does, as the other forms do and for an instance whose place in its light map is not the whole image, which the records hold no place of.
     void setBatch(MeshInstance3D instance, const WrittenCopies3D& copies);
 
     // Draws the instance once again at its own transform.
@@ -1112,6 +1112,7 @@ class RenderWorld3D final {
     static void checkLodBias(float value);
     static void checkSortPoint(const std::optional<math::Vec3>& value);
     void checkBatchable(std::uint32_t place) const;
+    static void checkWrittenPlace(math::Vec4 value);
     static void checkMaterials(const std::vector<Material3D>& value);
     [[nodiscard]] static ContourReach measureContours(std::span<const Material3D> value) noexcept;
 

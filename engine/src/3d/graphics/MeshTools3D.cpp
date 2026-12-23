@@ -1831,7 +1831,7 @@ graphics::Image MeshTools3D::encodeLightmap(const Lightmap& lightmap, float rang
         throw std::invalid_argument("The range of a lightmap must be a finite number above 0.");
     }
 
-    // The alpha rounds up, so the colors that it scales never pass 1.
+    // The alpha rounds up, so the colors that it scales never pass 1. Its fourth power reaches from the glow beside a lamp to the dark end of a room in steps so small that the blend of two texels stays close to the blend of their light, and the colors keep the fine steps of each texel.
     std::vector<std::uint8_t> pixels(lightmap.texels.size());
     for (std::size_t texel = 0; texel < pixels.size(); texel += 4) {
         std::array<float, 3> light{};
@@ -1839,10 +1839,11 @@ graphics::Image MeshTools3D::encodeLightmap(const Lightmap& lightmap, float rang
             light[channel] = std::clamp(lightmap.texels[texel + channel] / range, 0.0F, 1.0F);
         }
 
-        const float scale = std::ceil(std::max({light[0], light[1], light[2]}) * 255.0F);
-        pixels[texel + 3] = static_cast<std::uint8_t>(scale);
-        for (std::size_t channel = 0; channel < light.size() && scale > 0.0F; ++channel) {
-            pixels[texel + channel] = static_cast<std::uint8_t>(std::lround(light[channel] * 255.0F / scale * 255.0F));
+        const float alpha = std::ceil(std::sqrt(std::sqrt(std::max({light[0], light[1], light[2]}))) * 255.0F);
+        const float square = alpha * alpha / (255.0F * 255.0F);
+        pixels[texel + 3] = static_cast<std::uint8_t>(alpha);
+        for (std::size_t channel = 0; channel < light.size() && alpha > 0.0F; ++channel) {
+            pixels[texel + channel] = static_cast<std::uint8_t>(std::lround(std::min(light[channel] / (square * square), 1.0F) * 255.0F));
         }
     }
 

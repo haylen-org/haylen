@@ -134,7 +134,7 @@ struct Material {
         TextureInfo normalDepthTexture{};
     };
 
-    // The baked light of `HAYLEN_lightmap`, which `haylen app bake lightmaps` writes: the texture of the light that reaches the surface, as RGBM, whose colors times its alpha times the range give the illuminance. The nodes hold the place of each copy of a mesh in the texture.
+    // The baked light of `HAYLEN_lightmap`, which `haylen app bake lightmaps` writes: the texture of the light that reaches the surface, as RGBM, whose colors times the fourth power of its alpha times the range give the illuminance. The nodes hold the place of each copy of a mesh in the texture.
     struct LightMap {
         TextureInfo texture{};
         float range = 1.0F;

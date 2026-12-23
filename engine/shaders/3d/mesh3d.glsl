@@ -431,7 +431,7 @@ vec4 read_map(int map, HaylenFragment f, vec4 missing) {
     return sample_map(first, second, coordinates, dFdx(coordinates), dFdy(coordinates));
 }
 
-// The light of the light map at the part of it that belongs to the instance, whose RGBM is the color times the alpha times the range of the light map, with 1 in the fourth number, or zeros for an instance that the map holds no light of. The slopes stop at the smallest level that the map reads.
+// The light of the light map at the part of it that belongs to the instance, whose RGBM is the color times the fourth power of the alpha times the range of the light map, with 1 in the fourth number, or zeros for an instance that the map holds no light of. The slopes stop at the smallest level that the map reads.
 vec4 read_light_map(HaylenFragment f) {
     vec4 first = map_rows[kLayerLightMap * 2];
     vec4 second = map_rows[kLayerLightMap * 2 + 1];
@@ -446,7 +446,8 @@ vec4 read_light_map(HaylenFragment f) {
     float footprint = max(length(across * texels), length(down * texels));
     float share = min(1.0, layer_displacement.w / max(footprint, 1e-6));
     vec4 baked = sample_map(first, second, coordinates, across * share, down * share);
-    return min(place.z, place.w) > 0.0 ? vec4(baked.rgb * baked.a * layer_relief.z, 1.0) : vec4(0.0);
+    float scale = baked.a * baked.a;
+    return min(place.z, place.w) > 0.0 ? vec4(baked.rgb * (scale * scale * layer_relief.z), 1.0) : vec4(0.0);
 }
 
 // The relief of the height map: the point moves along the texture coordinates that the height map reads, by parallax occlusion, which steps along the view under the surface, down to the height scale where the map is black, until the steps pass below the height of the map, and meets the height between the last two steps. Grazing views take more steps. Every texture and map of the set of coordinates that the height map reads shows the moved point, while the position, the depth and the shadows stay those of the mesh.
@@ -694,7 +695,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
         s.normal = add_detail_normal(f, s.normal);
     }
 
-    // The light map holds light as RGBM, the color times the alpha times the range of the light map, and takes the place of the light of the sky.
+    // The light map takes the place of the light of the sky.
     if (has_map(kLayerLightMap)) {
         s.baked_light = read_light_map(f);
     }

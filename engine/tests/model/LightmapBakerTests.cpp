@@ -49,7 +49,8 @@ class LightmapBakerTest : public ::testing::Test {
             const auto column = static_cast<std::size_t>((place.x * scale.z + scale.x) * static_cast<float>(material.maps->width));
             const auto row = static_cast<std::size_t>((place.y * scale.w + scale.y) * static_cast<float>(material.maps->height));
             const std::uint8_t* texel = &material.maps->pixels[(static_cast<std::size_t>(material.options.lightMap.layer) * static_cast<std::size_t>(material.maps->height) * static_cast<std::size_t>(material.maps->width) + row * static_cast<std::size_t>(material.maps->width) + column) * 4];
-            return static_cast<float>(texel[0]) / 255.0F * static_cast<float>(texel[3]) / 255.0F * material.options.lightMapRange;
+            const float alpha = static_cast<float>(texel[3]) / 255.0F;
+            return static_cast<float>(texel[0]) / 255.0F * (alpha * alpha * alpha * alpha) * material.options.lightMapRange;
         }
     };
 

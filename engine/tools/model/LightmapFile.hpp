@@ -21,7 +21,7 @@ namespace haylen::tools::model {
 // Writes the lightmaps of a bake into a glTF file through the extension `HAYLEN_lightmap`: the pages as images that the materials name, the coordinates of the lightmaps as the second set of the meshes, and the place of each copy in its page on its node. The lights that the pages hold leave their nodes, and the extension names them. A reader without the extension draws the file with its own materials.
 class LightmapFile final {
   public:
-    // The bytes of the PNG of a page, whose light is RGBM up to the range.
+    // The bytes of the PNG of a page, whose light is RGBM up to the range, as `MeshTools3D::encodeLightmap` writes it.
     struct Page {
         std::vector<std::uint8_t> image{};
         float range = 1.0F;

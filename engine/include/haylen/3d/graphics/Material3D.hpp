@@ -358,7 +358,7 @@ class Material3D final {
         float displacementScale = 0.1F;
         float displacementBias = 0.0F;
 
-        // The light map, which holds the light from every side that reaches a lit surface, baked ahead as RGBM: its color times its alpha times the light map range, linear, which takes the place of the light of the ambient and hemisphere lights, usually along the second texture coordinates of the mesh, as a scene of baked light reads it. Each instance reads the part of the map that its place in it names, as `Copies3D::kWholeLightMap` describes. The light map reads no smaller levels of its image than its highest level of detail, 0 the full image, so the parts of a map that lie side by side with a margin of a few texels never blend into each other from afar.
+        // The light map, which holds the light from every side that reaches a lit surface, baked ahead as RGBM: its color times the fourth power of its alpha times the light map range, linear, as `MeshTools3D::encodeLightmap` writes it, which takes the place of the light of the ambient and hemisphere lights, usually along the second texture coordinates of the mesh, as a scene of baked light reads it. Each instance reads the part of the map that its place in it names, as `Copies3D::kWholeLightMap` describes. The light map reads no smaller levels of its image than its highest level of detail, 0 the full image, so the parts of a map that lie side by side with a margin of a few texels never blend into each other from afar.
         float lightMapRange = 8.0F;
         float lightMapMaxLod = 1000.0F;
 

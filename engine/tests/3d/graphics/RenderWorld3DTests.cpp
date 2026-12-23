@@ -1271,6 +1271,15 @@ TEST_F(RenderWorld3DTest, ListsTheInstancesThatHoldAttributes) {
     world.setLightMapPlace(painted, Copies3D::kWholeLightMap);
     EXPECT_TRUE(world.getAttributed().empty());
     EXPECT_THROW(world.setLightMapPlace(painted, {0.0F, 0.0F, -1.0F, 1.0F}), std::invalid_argument);
+
+    // The records of a compute program hold no place, so their copies would all show the whole map.
+    const graphics::Buffer records = device.createBuffer(WrittenCopies3D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = gpu::Device::BufferUpdate::Dynamic});
+    const WrittenCopies3D written{.records = records, .count = 1, .bounds = {{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}};
+    world.setBatch(painted, written);
+    EXPECT_THROW(world.setLightMapPlace(painted, {0.5F, 0.0F, 0.5F, 1.0F}), std::invalid_argument);
+    world.clearBatch(painted);
+    world.setLightMapPlace(painted, {0.5F, 0.0F, 0.5F, 1.0F});
+    EXPECT_THROW(world.setBatch(painted, written), std::invalid_argument);
 }
 
 TEST_F(RenderWorld3DTest, RefusesABatchWhoseTintsOrNumbersDoNotFit) {

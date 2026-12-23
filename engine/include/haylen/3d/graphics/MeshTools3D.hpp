@@ -268,7 +268,7 @@ class MeshTools3D final {
     // Moves the texels around the edges of the surface that two charts share, as little as it takes, until both sides of each edge sample the same light, so no line shows where a smooth surface goes from one chart to the next. A lightmap takes its dilation first, since the samples along an edge read the texels around the charts too. Throws `std::invalid_argument` as `dilateLightmap` does, and for iterations outside 1 to 1024 or an angle outside 0 to pi.
     static void stitchLightmap(const MeshData3D& mesh, const Lightmap& lightmap, const StitchOptions& options);
 
-    // Encodes a lightmap as the image that the option `lightMap` of a material reads, its light over the range as RGBM: the colors times the alpha times the range give the light back, and light above the range stays at the range. A texture takes the image as linear values. Throws `std::invalid_argument` for a size or texels as `dilateLightmap` does, and for a range that is not a finite number above 0.
+    // Encodes a lightmap as the image that the option `lightMap` of a material reads, its light over the range as RGBM: the colors times the fourth power of the alpha times the range give the light back, in steps of less than one part in a hundred down to a millionth of the range, and light above the range stays at the range. A texture takes the image as linear values. Throws `std::invalid_argument` for a size or texels as `dilateLightmap` does, and for a range that is not a finite number above 0.
     [[nodiscard]] static graphics::Image encodeLightmap(const Lightmap& lightmap, float range = 8.0F);
 
     [[nodiscard]] static ByteSize getByteSize(const MeshData3D& mesh);

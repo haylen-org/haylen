@@ -84,7 +84,7 @@ local right = world:add({mesh = column, materials = {stone}, transform = rightPl
 print(left.lightMapPlace, right.lightMapPlace)
 ```
 
-The default place is `Vec4(0, 0, 1, 1)`, the whole image. A size of 0 says that the image holds no light of the copy, which then takes the ambient light as a surface without a light map does. The shaders of an app do not see the place, and it takes none of the [attributes of instances](surfaces.md#attributes-of-instances).
+The default place is `Vec4(0, 0, 1, 1)`, the whole image. A size of 0 says that the image holds no light of the copy, which then takes the ambient light as a surface without a light map does. The shaders of an app do not see the place, and it takes none of the [attributes of instances](surfaces.md#attributes-of-instances). The [copies that a compute program writes](surfaces.md#batches-written-by-compute-programs) hold no place, since they move, so an instance that draws them raises an error for any place but the whole image.
 
 The parts of an image lie side by side with a border of two texels. An image that shrinks far away would blend the parts into each other, so the materials of a baked file read no level smaller than half of the image, through the option `lightMapMaxLod = 1` of the material. Set the same option for an image of parts that you pack yourself.
 
@@ -94,10 +94,13 @@ A model that loads with [`mergeStatic`](models.md#loading-a-model) joins its bak
 
 An app that builds its rooms while it runs bakes them itself with the [tools of meshes](meshes.md#baking-a-lightmap): `unwrap` makes the texture coordinates, and `encodeLightmap` packs the light into the image of the material.
 
+The image holds light as RGBM: the light is the color times the fourth power of the alpha times the `lightMapRange` of the material. So one image of 8 bits holds a wall right beside a lamp and the dark corner of the same room, thousands of times darker, without bands. Pass the brightest light of the map as the `range`, since `encodeLightmap` cuts what is brighter.
+
 ## What lightmaps cost
 
 - A lit surface reads one layer of the map texture of its material, whose slot the [layers and details](materials.md#relief-details-and-baked-light) of the material share. A lightmap takes no texture slot of its own, also on WebGL2, whose surfaces read at most 16 textures.
 - The layers of a map texture share one size. A material with a lightmap and other maps, such as a clear coat, therefore keeps all of them at the size of the largest one.
 - A page of 2048 by 2048 texels takes 16 MiB in memory, or 21 MiB with its smaller levels. A wall of 3 by 4 meters takes about 48 by 64 texels at the default density.
+- The bake holds each page in full precision, which takes 64 MiB on the machine that bakes for a page of 2048 texels and 1 GiB for one of 8192, and several times that while it finishes a mesh that fills such a page alone.
 - The vertex stage reads one texel for each vertex of a copy that has a place of its own.
 - The lightmaps of the file are PNG images, which a profile of [`models`](models.md#images) leaves as they are, since the engine reads their pixels.

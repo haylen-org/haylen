@@ -888,11 +888,11 @@ TEST_P(GpuMaterial3DTest, ScalesTurnsAndShiftsTheCoordinatesOfATexture) {
     EXPECT_GT(compared, kSize * kSize / 2);
 }
 
-// A light map lights a surface along the second texture coordinates of its mesh with its color times its alpha times its range, in place of the light of the sky.
+// A light map lights a surface along the second texture coordinates of its mesh with its color times the fourth power of its alpha times its range, in place of the light of the sky.
 TEST_P(GpuMaterial3DTest, LightsASurfaceByItsLightMapInPlaceOfTheSky) {
     constexpr float kSide = 5.0F;
     constexpr float kRange = 2.0F * math::Math::kPi;
-    constexpr std::array<std::array<std::uint8_t, 4>, 2> kTexels{{{255, 102, 0, 204}, {0, 51, 255, 102}}};
+    constexpr std::array<std::array<std::uint8_t, 4>, 2> kTexels{{{255, 102, 0, 204}, {0, 51, 255, 153}}};
 
     // The second coordinates run up the wall, so the first texel lights its lower half and the second its upper one.
     graphics3d::MeshData3D wall;
@@ -910,7 +910,7 @@ TEST_P(GpuMaterial3DTest, LightsASurfaceByItsLightMapInPlaceOfTheSky) {
     const graphics::Device::TargetLight light = readLight(3);
     for (const std::array<int, 2>& pixel : kPixels) {
         const std::array<std::uint8_t, 4>& texel = kTexels.at(findPoint(pixel[0], pixel[1], 0.0F).y > 0.0F ? 1 : 0);
-        const float scale = static_cast<float>(texel[3]) / 255.0F * kRange / math::Math::kPi / 255.0F;
+        const float scale = std::pow(static_cast<float>(texel[3]) / 255.0F, 4.0F) * kRange / math::Math::kPi / 255.0F;
         const math::Vec3 expected = math::Vec3{static_cast<float>(texel[0]), static_cast<float>(texel[1]), static_cast<float>(texel[2])} * scale;
         expectLight(getLight(light, pixel[0], pixel[1]), expected, 0.005F, pixel[0], pixel[1], "The light map");
     }
@@ -919,7 +919,7 @@ TEST_P(GpuMaterial3DTest, LightsASurfaceByItsLightMapInPlaceOfTheSky) {
 // The copies of a batch share one material and light themselves from their own parts of its light map, which follow the attributes that they share, while a copy without a part takes the light of the sky.
 TEST_P(GpuMaterial3DTest, LightsEachCopyByItsPartOfTheLightMap) {
     constexpr float kRange = 2.0F * math::Math::kPi;
-    constexpr std::array<std::array<std::uint8_t, 4>, 2> kTexels{{{255, 102, 0, 204}, {0, 51, 255, 102}}};
+    constexpr std::array<std::array<std::uint8_t, 4>, 2> kTexels{{{255, 102, 0, 204}, {0, 51, 255, 153}}};
     const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .specular = 0.0F, .lightMapRange = kRange, .mapTexture = makeMap(kTexels), .lightMap = {.layer = 0}});
     const graphics3d::MeshInstance3D walls = world->add({.mesh = makeQuad(1.0F), .materials = {material}, .attributes = {{1.0F, 2.0F, 3.0F, 4.0F}}});
     const math::Mat4 left = placedAt({-1.0F, 0.0F, 0.0F}, math::Quat::identity());
@@ -940,7 +940,7 @@ TEST_P(GpuMaterial3DTest, LightsEachCopyByItsPartOfTheLightMap) {
             math::Vec3 expected = makeGray(1.0F);
             if (column != 0.0F) {
                 const std::array<std::uint8_t, 4>& texel = kTexels.at(column < 0.0F ? 0 : 1);
-                expected = math::Vec3{static_cast<float>(texel[0]), static_cast<float>(texel[1]), static_cast<float>(texel[2])} * (static_cast<float>(texel[3]) / 255.0F * kRange / math::Math::kPi / 255.0F);
+                expected = math::Vec3{static_cast<float>(texel[0]), static_cast<float>(texel[1]), static_cast<float>(texel[2])} * (std::pow(static_cast<float>(texel[3]) / 255.0F, 4.0F) * kRange / math::Math::kPi / 255.0F);
             }
 
             expectLight(getLight(light, x, y), expected, 0.005F, x, y, "The part of the light map");

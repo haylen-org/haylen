@@ -792,9 +792,20 @@ void RenderWorld3D::setLightMapPlace(MeshInstance3D instance, math::Vec4 value) 
         return;
     }
 
+    if (batches[place].written) {
+        checkWrittenPlace(value);
+    }
+
     lightMapPlaces[place] = value;
     placeAttributes(place);
     changed.add(place);
+}
+
+// The records of a compute program name no attributes, among which the place lies, so their copies would read the whole image.
+void RenderWorld3D::checkWrittenPlace(math::Vec4 value) {
+    if (value != Copies3D::kWholeLightMap) {
+        throw std::invalid_argument("The copies that a compute program writes take no part of a light map. Give their instance the light map place of the whole image, or hand the copies as floats with a place for each.");
+    }
 }
 
 bool RenderWorld3D::holdsAttributes(std::uint32_t place) const noexcept {
@@ -1411,6 +1422,7 @@ void RenderWorld3D::setBatch(MeshInstance3D instance, const WrittenCopies3D& cop
     checkThread();
     const std::uint32_t place = placeOf(instance);
     checkBatchable(place);
+    checkWrittenPlace(lightMapPlaces[place]);
     copies.check();
     batches[place].copies.clear();
     batches[place].written = copies;
