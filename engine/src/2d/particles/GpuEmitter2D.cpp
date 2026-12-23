@@ -108,6 +108,7 @@ void GpuEmitter2D::build(const Layout& planned) {
     trailRegion = 0;
     trailSlot = 0;
     pendingClear.reset();
+    simulated = false;
     count = 0;
     lastSpawn = 0;
     readChange = changes;
@@ -527,15 +528,19 @@ void GpuEmitter2D::dispatch(const graphics::ComputeProgram& program, std::initia
     }
 
     gpu.getComposer().dispatch(program, made);
+    simulated = true;
 }
 
 void GpuEmitter2D::dispatch(GpuSimulation2D::Program program, std::initializer_list<Named> named, std::optional<std::size_t> groupsWord) {
     dispatch(gpu.getProgram(program), named, groupsWord);
 }
 
-// A clear runs in the order of the dispatches, so the steps and draws before it still see the particles it ends.
+// A clear runs in the order of the dispatches, so the steps and draws before it still see the particles it ends, and buffers that no dispatch used yet are empty as they are.
 void GpuEmitter2D::clear(bool restart) noexcept {
-    pendingClear = pendingClear.value_or(false) || restart;
+    if (simulated) {
+        pendingClear = pendingClear.value_or(false) || restart;
+    }
+
     count = 0;
     lastSpawn = 0;
     readChange = changes;

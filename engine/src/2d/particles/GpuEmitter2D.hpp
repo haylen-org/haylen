@@ -229,6 +229,7 @@ class GpuEmitter2D final {
     std::uint32_t trailRegion = 0;
     std::uint32_t trailSlot = 0;
     std::optional<bool> pendingClear;
+    bool simulated = false;
     std::optional<std::uint64_t> drawnFrame;
     std::size_t count = 0;
     std::uint64_t changes = 0;
