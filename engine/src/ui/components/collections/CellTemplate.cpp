@@ -264,19 +264,19 @@ void CellTemplate::bind(CollectionCell& cell, const CollectionSource& source, st
     cell.item = source.getId(index);
     cell.stale = false;
     ++cell.generation;
-    applyBindings(cell, &source, index, selected, std::nullopt);
+    applyBindings(cell, source, index, selected);
 }
 
 void CellTemplate::bindIndex(CollectionCell& cell, std::size_t index) const {
     cell.index = index;
     if (indexBound) {
-        applyBindings(cell, nullptr, index, false, Source::Index);
+        applyState(cell, Source::Index, index + 1);
     }
 }
 
 void CellTemplate::bindSelection(CollectionCell& cell, bool selected) const {
     if (selectionBound) {
-        applyBindings(cell, nullptr, cell.index, selected, Source::Selected);
+        applyState(cell, Source::Selected, selected);
     }
 }
 
@@ -285,7 +285,7 @@ std::string CellTemplate::describeNode(std::size_t node) const {
 }
 
 // A field the item lacks takes the template value, and a node without one is built again, so no value of the previous item stays. The values of a node live in the cell and every bind writes them in place, so binding item after item allocates nothing once each value has room.
-void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource* source, std::size_t index, bool selected, std::optional<Source> only) const {
+void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource& source, std::size_t index, bool selected) const {
     std::size_t current = kNoParent;
     bool fresh = false;
     // clang-format off
@@ -298,20 +298,11 @@ void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource* s
             rebuild(cell, current);
         }
 
-        try {
-            Component& node = *cell.nodes[current];
-            node.invalidate(node.apply(cell.bound[current]));
-        } catch (const std::exception& error) {
-            throw std::invalid_argument("The item \"" + cell.item + "\" gives " + describeNode(current) + " a value it does not accept. " + error.what());
-        }
+        applyValues(cell, current, cell.bound[current]);
     };
     // clang-format on
 
     for (const Binding& binding : bindings) {
-        if (only && binding.source != *only) {
-            continue;
-        }
-
         if (binding.node != current) {
             flush();
             current = binding.node;
@@ -329,7 +320,7 @@ void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource* s
         } else if (binding.source == Source::Selected) {
             value = selected;
         } else {
-            source->readValue(index, binding.field, value);
+            source.readValue(index, binding.field, value);
         }
 
         if (value.is_null()) {
@@ -346,6 +337,28 @@ void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource* s
     }
 
     flush();
+}
+
+void CellTemplate::applyState(CollectionCell& cell, Source source, const core::Json& value) const {
+    for (const Binding& binding : bindings) {
+        if (binding.source != source) {
+            continue;
+        }
+
+        cell.bound[binding.node][binding.property] = value;
+        core::Json changed = core::Json::object();
+        changed[binding.property] = value;
+        applyValues(cell, binding.node, changed);
+    }
+}
+
+void CellTemplate::applyValues(const CollectionCell& cell, std::size_t node, const core::Json& values) const {
+    try {
+        Component& component = *cell.nodes[node];
+        component.invalidate(component.apply(values));
+    } catch (const std::exception& error) {
+        throw std::invalid_argument("The item \"" + cell.item + "\" gives " + describeNode(node) + " a value it does not accept. " + error.what());
+    }
 }
 
 void CellTemplate::writeBack(CollectionCell& cell, const Component& component, CollectionSource& source) const {

@@ -110,8 +110,11 @@ class CellTemplate final {
     void rebuild(CollectionCell& cell, std::size_t node) const;
     void reset(CollectionCell& cell) const;
 
-    // Applies the bindings of one source, or of every source with `std::nullopt`.
-    void applyBindings(CollectionCell& cell, const CollectionSource* source, std::size_t index, bool selected, std::optional<Source> only) const;
+    void applyBindings(CollectionCell& cell, const CollectionSource& source, std::size_t index, bool selected) const;
+
+    // Gives the properties that bind the index or the selection their value and changes no other property of their nodes, which keep what the player, a binder or the app gave them.
+    void applyState(CollectionCell& cell, Source source, const core::Json& value) const;
+    void applyValues(const CollectionCell& cell, std::size_t node, const core::Json& values) const;
     [[nodiscard]] std::string describeNode(std::size_t node) const;
 
     const ComponentRegistry& registry;

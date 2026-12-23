@@ -692,6 +692,29 @@ TEST_F(CollectionTest, ResetsPlayerChangedPartsWhenACellIsReused) {
     EXPECT_EQ(findLastEvent("change").value.at("checked"), false);
 }
 
+// The number of a row follows its place without giving back what a script set on the same part.
+TEST_F(CollectionTest, KeepsWhatAScriptSetWhileTheIndexOfItsItemMoves) {
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "types": {"row": {"template": {"kind": "toggle", "part": "switch", "bind": {"checked": "on", "text": "$index"}, "height": 60}}}})");
+    Collection& list = gui->getCollection("list");
+    std::vector<CollectionItems::Item> items = makeItems(3);
+    for (CollectionItems::Item& item : items) {
+        item.fields["on"] = false;
+    }
+
+    const std::shared_ptr<CountingSource> source = show(list, items);
+    CollectionCell* cell = list.findCell(1);
+    ASSERT_NE(cell, nullptr);
+    cell->set("switch", {{"checked", true}});
+    source->insert(0, {{.id = "i0", .type = {}, .fields = {{"title", "i0"}, {"on", false}}}});
+    frames(2);
+
+    const Component* part = list.findCell(2)->findPart("switch");
+    ASSERT_NE(part, nullptr);
+    core::Json shown;
+    part->getKindDescriptor().writePlayerValues(*part, shown);
+    EXPECT_EQ(shown.at("checked"), true);
+}
+
 TEST_F(CollectionTest, AnimatesMovesInsertionsAndRemovals) {
     auto gui = mountCollection(kRows);
     Collection& list = gui->getCollection("list");
