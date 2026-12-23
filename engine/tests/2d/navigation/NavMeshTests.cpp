@@ -353,6 +353,20 @@ TEST_F(NavMesh2DTest, CastsRaysAlongTheMeshToTheWalls) {
 }
 
 // A move walks the triangles along its way and slides along the wall it meets, so it never rounds the end of a wall that lies past the wall it hit.
+TEST_F(NavMesh2DTest, FindsTheClosestWallWithinTheRadiusFromEveryPlace) {
+    constexpr float kSide = 1000.0F;
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(kSide, kSide), settings(32.0F));
+    for (float x = 50.0F; x < kSide; x += 90.0F) {
+        for (float y = 45.0F; y < kSide; y += 90.0F) {
+            const float distance = std::min({x, y, kSide - x, kSide - y});
+            const std::optional<NavMesh2D::WallHit> wall = mesh.findDistanceToWall({x, y}, distance * 1.1F);
+            ASSERT_TRUE(wall.has_value()) << x << ", " << y;
+            EXPECT_NEAR(wall->distance, distance, 1e-2F) << x << ", " << y;
+            EXPECT_FALSE(mesh.findDistanceToWall({x, y}, distance * 0.9F).has_value()) << x << ", " << y;
+        }
+    }
+}
+
 TEST_F(NavMesh2DTest, SlidesAlongTheWallsItMeetsWithoutRoundingTheirEnds) {
     const std::array<Polygon, 1> wall{box(140.0F, -20.0F, 20.0F, 150.0F)};
     const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(300.0F, 200.0F, wall), settings());

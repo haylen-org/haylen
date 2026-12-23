@@ -227,7 +227,7 @@ std::optional<NavGraph2D::Nearest> NavMeshQuery2D::findRoom(const NavGraph2D& gr
     }
 
     const float reach = radius * 2.0F;
-    graph.collectWalls(math::Rect2D::fromCenter(point.point, math::Vec2{reach + radius, reach + radius}), found);
+    graph.collectWalls(math::Rect2D::fromCenter(point.point, math::Vec2{reach + radius, reach + radius} * 2.0F), found);
     nearWalls.clear();
     for (const std::uint32_t wall : found) {
         nearWalls.push_back(graph.getWalls()[wall]);
@@ -722,7 +722,7 @@ std::optional<NavMesh2D::WallHit> NavMeshQuery2D::findDistanceToWall(const NavGr
     };
     // clang-format on
 
-    graph.collectWalls(math::Rect2D::fromCenter(from->point, math::Vec2{radius, radius}), found);
+    graph.collectWalls(math::Rect2D::fromCenter(from->point, math::Vec2{radius, radius} * 2.0F), found);
     for (const std::uint32_t wall : found) {
         consider(graph.getWalls()[wall]);
     }
