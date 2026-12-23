@@ -7,7 +7,11 @@
     "platforms": ["web"],
     "parts": {
         "lua": {},
-        "web": {"module": "web/page-plugin.js"}
+        "web": {"module": "web/page-plugin.js", "userActivation": ["press"]}
     },
-    "dependencies": {"base-plugin": "1.0.0"}
+    "dependencies": {"base-plugin": "1.0.0"},
+    "contributions": [
+        {"type": "web.script", "platforms": ["web"], "file": "web/page-sdk.js"},
+        {"type": "web.serviceWorker", "platforms": ["web"], "file": "web/push-worker.js"}
+    ]
 }

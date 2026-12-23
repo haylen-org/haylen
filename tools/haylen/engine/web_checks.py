@@ -164,11 +164,29 @@ class WebChecks:
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
     GAMEPADS_STEPS: ClassVar[list[str]] = ["ready", "connected two gamepads", "told two gamepads apart", "kept the other in its slot", "reconnected in its place", "pressed again in its place"]
     GAMEPADS_MODES: ClassVar[dict[str, str]] = {"page": "runs the app on the page", "worker": "runs the app in the Worker mode"}
+    # The XR check: a page with the WebXR of a headset that the driver moves, presses, hides and takes off draws both eyes of a session through WebGL2 once a key asks for it, while a page that draws through WebGPU in a browser without the binding of WebXR and WebGPU, or that runs the app in the Worker mode, tells the app why it runs no session.
+    XR_STEPS: ClassVar[list[str]] = [
+        "told the mode that the headset runs",
+        "told the mode that the headset lacks",
+        "refused a session without an input of the person",
+        "opened a session after a key",
+        "asked the browser for the space of the session",
+        "took the views of both eyes",
+        "drew both eyes",
+        "followed the head",
+        "heard the trigger of the controller",
+        "ran the motor of the controller",
+        "ran on while the headset hid the session",
+        "showed the session again",
+        "heard the end that the person gave the session",
+        "opened another session",
+    ]
+    XR_REFUSED_STEPS: ClassVar[list[str]] = ["told that the page runs no session", "told the reason", "refused a session"]
     # The fullscreen check: each promise settles once the window reports its mode, and a change that a newer one replaces fails with the code `denied`.
     FULLSCREEN_STEPS: ClassVar[list[str]] = ["ready", "entered", "heard", "left", "replaced", "replacing", "ends windowed"]
     # The orientation check: a phone held in portrait shows the turn screen of the page over an app that takes landscape while the app runs on, the screen goes away once the phone turns, and the lock of the app replaces the orientation of `haylen.json`.
     ORIENTATION_STEPS: ClassVar[list[str]] = ["ready", "shown in portrait", "runs under it", "hidden in landscape", "locked portrait", "shown for the lock", "turns freely", "hidden for any"]
-    # The plugin check: a page whose permissions policy governs one feature that its plugin requires, with an error of the page and a plugin whose web module imports the module of the plugin it depends on.
+    # The plugin check: a page whose permissions policy governs one feature that its plugin requires, with an error of the page, a plugin whose web module imports the module of the plugin it depends on, the script of an SDK, a method that needs an input of the person and a push message that the service worker of the site hands over, on the page and in the Worker mode, and a page whose server answers the script of the SDK with other content than its hash.
     PLUGIN_STEPS: ClassVar[list[str]] = [
         "checked",
         "lacks only the governed feature",
@@ -176,8 +194,13 @@ class WebChecks:
         "fails a result that JSON cannot carry as an exception",
         "reaches the module of its dependency",
         "kept the newest events before the app started",
+        "ran the script of its SDK once",
+        "refused a call without an input of the person",
+        "heard a push message through the service worker of the site",
+        "answered a call after a key of the person",
         "stops its plugins in the reverse order of their start",
     ]
+    CHANGED_SCRIPT_STEPS: ClassVar[list[str]] = ["named the script and its hash", "kept the script from running", "kept the app from starting"]
     # The editor check: a page of the web player of the web SDK in development whose editor builds a project file by file, runs it, turns a failed call of the page into an engine error, reloads, rejects and restores a module, applies a failing batch atomically, keeps the budget of the project, stops code and a finalizer that never end through the execution budget, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, without an error of the page, while the mirror of screen readers keeps the focus of the page through a reorder and the items of a menu in the menu, and a page that names a development server without asking for development runs its app outside development.
     EDITOR_PAGE = "editor-check.html"
     EDITOR_STEPS: ClassVar[list[str]] = [
@@ -315,6 +338,7 @@ class WebChecks:
             "nativeViews": self.native_views,
             "audioRoute": self.audio_route,
             "calendar": self.calendar,
+            "xr": self.xr,
         }
         reports = {}
         for place, (name, check) in enumerate(checks.items()):
@@ -609,6 +633,29 @@ class WebChecks:
             "Two gamepads of the Gamepad API took a slot each, the second one kept its slot while the first one was gone, and the first one took its slot again once it connected again, with the runtime on the page and in the Worker mode."
         )
 
+    def xr(self, api: str | None) -> None:
+        """Opens the page with a headset on WebGL2, on the page and in the Worker mode, and on WebGPU, whose sessions need a binding that the browser lacks, or on the API that `api` names alone."""
+        site = self.site(WebChecks.DATA / "web-xr")
+        web_gpu, web_gl = GraphicsApi.WEB
+        purpose = "the XR check of the web"
+        with ServedSite(site) as served:
+            if api in (None, web_gl):
+                self.context.terminal.step("Running the XR check of the web in a headless browser with a headset")
+                report = self.drive("xr-check.mjs", (), purpose, served.page(WebChecks.query(web_gl)), "headset")
+                WebChecks.check_steps(report, WebChecks.XR_STEPS, "The page of the XR check with a headset")
+                self.context.terminal.step("Running the XR check of the web in the Worker mode in a headless browser with a headset")
+                report = self.drive("xr-check.mjs", (), purpose, served.page(WebChecks.query(web_gl, WebChecks.WORKER_HOSTING)), "unsupported", "runs in a worker of the page")
+                WebChecks.check_steps(report, WebChecks.XR_REFUSED_STEPS, "The page of the XR check in the Worker mode")
+            if api in (None, web_gpu):
+                self.context.terminal.step("Running the XR check of the web on WebGPU in a headless browser without the binding of WebXR and WebGPU")
+                report = self.drive("xr-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(web_gpu)), "unsupported", '"XRGPUBinding"')
+                WebChecks.check_steps(report, WebChecks.XR_REFUSED_STEPS, "The page of the XR check on WebGPU")
+        self.context.terminal.success(
+            "Every page told the app which immersive sessions it runs and why it runs none, and on WebGL2 a session that a key asked for drew both eyes, followed the head and the controller, ran its motor, ran on while the headset hid it and ended with the headset."
+            if api != web_gpu
+            else "The page told the app why it runs no immersive session."
+        )
+
     def fullscreen(self, api: str | None) -> None:
         site = self.site(WebChecks.DATA / "web-fullscreen")
         with ServedSite(site) as served:
@@ -632,11 +679,17 @@ class WebChecks:
     def plugins(self, api: str | None) -> None:
         site = self.site(WebChecks.DATA / "web-plugins")
         with ServedSite(site) as served:
-            self.context.terminal.step("Running the plugin check of the web in a headless browser whose permissions policy governs one feature")
-            report = self.drive("plugin-check.mjs", (), "the plugin check of the web", served.page(WebChecks.query(api)))
-            WebChecks.check_steps(report, WebChecks.PLUGIN_STEPS, "The page of the plugin check")
+            for hosting in ("page", "worker"):
+                query = WebChecks.query(api, *([WebChecks.WORKER_HOSTING] if hosting == "worker" else []))
+                place = " in the Worker mode" if hosting == "worker" else ""
+                self.context.terminal.step(f"Running the plugin check of the web{place} in a headless browser whose permissions policy governs one feature")
+                report = self.drive("plugin-check.mjs", (), "the plugin check of the web", served.page(query), "plugins")
+                WebChecks.check_steps(report, WebChecks.PLUGIN_STEPS, f"The page of the plugin check{place}")
+            self.context.terminal.step("Running the plugin check of the web in a headless browser that gets other content than the hash of a script")
+            report = self.drive("plugin-check.mjs", (), "the plugin check of the web", served.page(WebChecks.query(api)), "changedScript")
+            WebChecks.check_steps(report, WebChecks.CHANGED_SCRIPT_STEPS, "The page of the plugin check whose script does not match its hash")
         self.context.terminal.success(
-            'The page lacked the feature that its permissions policy refused, left the feature that the policy does not govern to the error of its API, failed the error of the page and a result that JSON cannot carry with the code "exception", answered a call through the web module of the plugin that its plugin depends on, and stopped the plugin before its dependency when the runtime ended.'
+            'The page lacked the feature that its permissions policy refused, left the feature that the policy does not govern to the error of its API, failed the error of the page and a result that JSON cannot carry with the code "exception", answered a call through the web module of the plugin that its plugin depends on, ran the script of the SDK of its plugin once and only with the content of its hash, answered a method that needs an input of the person only after a key, handed the app a push message of the service worker of the site, and stopped the plugin before its dependency when the runtime ended, on the page and in the Worker mode.'
         )
 
     def editor(self, api: str | None) -> None:

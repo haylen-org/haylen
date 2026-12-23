@@ -24,4 +24,19 @@ function plugin.dependency(text)
     return handle:callAsync('dependency', {text = text})
 end
 
+-- Returns the promise of a bridge call, whose `await` gives `{runs}` with how many times the script of the SDK of the plugin ran in the page.
+function plugin.sdk()
+    return handle:callAsync('sdk')
+end
+
+-- Returns the promise of a bridge call that the page answers only shortly after an input of the person.
+function plugin.press()
+    return handle:callAsync('press')
+end
+
+-- Returns the promise of a bridge call that resolves once the service worker of the site is active, after which each push message arrives as the event `page-plugin.pushed` with its `text`.
+function plugin.followPushes()
+    return handle:callAsync('followPushes')
+end
+
 return plugin

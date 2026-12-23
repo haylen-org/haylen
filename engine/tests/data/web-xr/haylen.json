@@ -1,0 +1,7 @@
+{
+    "name": "Haylen Web XR",
+    "identifier": "com.haylen.app.webxr",
+    "version": "1.0.0",
+    "category": "developer",
+    "xr": {"modes": ["immersiveVr"]}
+}
