@@ -1422,7 +1422,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Desenho aprovado e código começado: a árvore de nós 3D guarda uma origem de 64 bits e a desloca numa passada que avisa física, desenho, animação, som, plugins e o app.
+- **Progress:** Em 2026-12-23 a origem de 64 bits está na `main`: `tree:shiftOrigin` e `tree:followOrigin` movem nós, células, física, desenho, câmeras, navegação dos nós, água, vento e ossos na mesma passada, o evento `originShifted` avisa o app e plugins, e um estado salvo volta por cima de um deslocamento. Falta entrar: som, terrenos, desenhos de depuração, partículas e rastros. A medição e as capturas estão nos testes pendentes.
 
 #### Description
 
@@ -4591,7 +4591,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Em 2026-12-23 a luz e o seu perfil IES estão em `haylen::lighting3d` na `main`. Em andamento: luz de disco, temperatura, lúmens, luz negativa, camadas, brilho especular, tamanho da fonte, desvanecer por distância e cookies. A luz na neblina vai para o [KB-140](#kb-140).
+- **Progress:** Em 2026-12-23 estão na `main`: a luz e o seu perfil IES em `haylen::lighting3d`, a luz de disco, os lúmens, a temperatura, a luz negativa, as camadas, o brilho especular, o tamanho da fonte no brilho e o desvanecer por distância. Em andamento: os cookies e as texturas projetadas, e as luzes de arquivos glTF como fontes sem tamanho. A luz na neblina vai para o [KB-140](#kb-140).
 
 #### Description
 
