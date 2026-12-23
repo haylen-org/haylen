@@ -20,14 +20,16 @@ namespace haylen::math {
 // The walks that the curves of 3D measured by arc length share: their samples, their closest point and their frames. A curve offers `getPoint`, `getTangent`, `getPointAtDistance`, `getTangentAtDistance`, `getLength` and `isClosed`, with parameters from 0 to 1, and `getDerivatives` for its closest point.
 class Curve3DHelper final {
   public:
-    // Returns the direction of travel from the derivatives, which at a point where the curve stops for an instant follows the way it leaves, or nothing where the curve stands still.
-    [[nodiscard]] static std::optional<Vec3> getDirection(const Spline3D::Derivatives& derivatives) noexcept {
+    // Returns the direction of travel at a parameter, or nothing where the curve stands still. At a point where the curve stops for an instant, it follows the way the curve leaves, and at the end of an open curve the way it arrives, which its acceleration points away from.
+    template <class Curve> [[nodiscard]] static std::optional<Vec3> getDirection(const Curve& curve, float t) {
+        const Spline3D::Derivatives derivatives = curve.getDerivatives(t);
         if (!derivatives.first.isZero()) {
             return derivatives.first.getNormalized();
         }
 
         if (!derivatives.second.isZero()) {
-            return derivatives.second.getNormalized();
+            const bool arrives = !curve.isClosed() && t >= 1.0F;
+            return arrives ? -derivatives.second.getNormalized() : derivatives.second.getNormalized();
         }
 
         return std::nullopt;

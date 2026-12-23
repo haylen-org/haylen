@@ -5536,7 +5536,7 @@ print(d.point, d.first) -- Vec3(0.0, 0.0, -5.0) Vec3(0.0, 0.0, -10.0)
 
 ### spline:tangent(t)
 
-Returns the direction of travel at `t` as a `Vec3` of length `1`. Where the curve stops for an instant, the tangent follows the way it leaves. Where it stands still, such as on points that repeat, it raises `The spline stands still at this parameter, so it has no direction.`.
+Returns the direction of travel at `t` as a `Vec3` of length `1`. Where the curve stops for an instant, the tangent follows the way it leaves, and at the end of an open curve the way it arrives. Where it stands still, such as on points that repeat, it raises `The spline stands still at this parameter, so it has no direction.`.
 
 ```lua
 local m = require('haylen.math')

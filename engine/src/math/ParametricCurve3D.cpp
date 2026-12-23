@@ -144,7 +144,7 @@ ParametricCurve3D::Derivatives ParametricCurve3D::getDerivatives(float t) const 
 }
 
 Vec3 ParametricCurve3D::getTangent(float t) const {
-    const std::optional<Vec3> direction = Curve3DHelper::getDirection(getDerivatives(t));
+    const std::optional<Vec3> direction = Curve3DHelper::getDirection(*this, t);
     if (!direction) {
         throw std::invalid_argument("The curve stands still at this parameter, so it has no direction.");
     }

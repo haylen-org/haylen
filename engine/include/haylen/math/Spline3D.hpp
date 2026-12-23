@@ -101,7 +101,7 @@ class Spline3D final {
 
     [[nodiscard]] Vec3 getPoint(float t) const noexcept;
     [[nodiscard]] Derivatives getDerivatives(float t) const noexcept;
-    // Returns the unit direction of travel, which at a point where the curve stops for an instant follows the way it leaves. Throws `std::invalid_argument` where the curve stands still, so it has no direction.
+    // Returns the unit direction of travel, which at a point where the curve stops for an instant follows the way it leaves, and at the end of an open curve the way it arrives. Throws `std::invalid_argument` where the curve stands still, so it has no direction.
     [[nodiscard]] Vec3 getTangent(float t) const;
     [[nodiscard]] Vec3 getPointAtDistance(float distance) const noexcept;
     [[nodiscard]] Vec3 getTangentAtDistance(float distance) const;

@@ -294,6 +294,9 @@ TEST_F(Spline3DTest, BuildsLinesQuadraticSegmentsAndEveryCatmullRom) {
     expectNear(taut.getPoint(1.0F / 6.0F), (points[0] + points[1]) * 0.5F, 1e-4F);
     EXPECT_GT(Spline3D(points, {.alpha = 1.0F}).getLength(), taut.getLength());
     EXPECT_THROW(Spline3D(points, {.alpha = 2.0F}), std::invalid_argument);
+    // Such a curve stops at its ends too, where it still leaves the first point and arrives at the last one.
+    expectNear(taut.getTangent(0.0F), (points[1] - points[0]).getNormalized(), 1e-4F);
+    expectNear(taut.getTangent(1.0F), (points.back() - points[points.size() - 2]).getNormalized(), 1e-4F);
     EXPECT_THROW(Spline3D(points, {.tension = -0.5F}), std::invalid_argument);
     EXPECT_THROW(Spline3D(points, {.kind = Spline3D::Kind::BSpline, .tension = 0.5F}), std::invalid_argument);
 

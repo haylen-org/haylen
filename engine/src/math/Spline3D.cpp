@@ -309,7 +309,7 @@ Spline3D::Derivatives Spline3D::getDerivatives(float t) const noexcept {
 }
 
 Vec3 Spline3D::getTangent(float t) const {
-    const std::optional<Vec3> direction = Curve3DHelper::getDirection(getDerivatives(t));
+    const std::optional<Vec3> direction = Curve3DHelper::getDirection(*this, t);
     if (!direction) {
         throw std::invalid_argument("The spline stands still at this parameter, so it has no direction.");
     }
