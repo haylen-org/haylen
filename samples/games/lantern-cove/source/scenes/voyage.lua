@@ -25,6 +25,7 @@ function Voyage:init(launch)
     self.launch = launch
     self.cover = 0
     self.across = 0
+    self.selecting = false
 end
 
 function Voyage:load(context)
@@ -141,14 +142,14 @@ function Voyage:resume()
     end
 end
 
--- Reads where the player goes: along the ground as the camera looks, and ahead or astern with the rudder in the boat.
+-- Reads where the player goes: along the ground as the camera looks, and ahead or astern with the rudder in the boat. The select button of a remote, which is Enter, acts while a prompt shows and jumps otherwise.
 function Voyage:readIntent()
     local x, y = input.vector('move')
     local right, ahead = self.cove.view:ground()
     local throttle = math.abs(y) > 0.2 and -y or math.abs(x) * 0.5
-    local acts = input.stepPressed('act') and self.cove.prompt ~= nil
+    local acts = self.selecting or self.cove.prompt ~= nil and input.down('select')
     self.across = x
-    return {direction = right * x - ahead * y, throttle = throttle, rudder = x, jump = input.stepPressed('jump') and not acts}
+    return {direction = right * x - ahead * y, throttle = throttle, rudder = x, jump = not acts and (input.stepPressed('jump') or input.stepPressed('select'))}
 end
 
 function Voyage:fixedUpdate(step)
@@ -167,7 +168,9 @@ function Voyage:update(dt)
         return
     end
 
-    self.cove:update(dt, {act = input.pressed('act'), strike = input.pressed('strike')})
+    local selects = self.cove.prompt ~= nil and input.pressed('select')
+    self.selecting = selects or self.selecting and input.down('select')
+    self.cove:update(dt, {act = input.pressed('act') or selects, strike = input.pressed('strike')})
     self.screen:update()
     if self.cove.triumph >= Cove.triumphTime then
         self:change(self.finish)

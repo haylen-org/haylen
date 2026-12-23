@@ -34,7 +34,7 @@ On the headless player the game plays itself. The file `source/tour.lua` drives 
 | --- | --- | --- | --- | --- |
 | Walk, swim or steer | WASD or arrow keys | Left stick or directional pad | Floating stick on the left | Directions |
 | Look around | The mouse | Right stick | A drag beside the controls | The view turns with the walk |
-| Jump | Space | South button | Arrow button | Select |
+| Jump | Space | South button | Arrow button | Select, while no prompt shows |
 | Strike | Left click or F | West button | Pole button | Play and pause |
 | Lift, stow, board, land or light | E or Enter | North button | Hand button | Select, while a prompt shows |
 | Pause | Escape or P | Start | Pause button | Menu |
