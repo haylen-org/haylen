@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/3d/graphics/Parameters3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/ShaderValues.hpp"
@@ -27,6 +28,10 @@ bool SkyShader3D::readsTime(const graphics::Shader& shader) {
 
 bool SkyShader3D::readsBodies(const graphics::Shader& shader) {
     return shader.readsUniform("haylen_sky_sun_toward") || shader.readsUniform("haylen_sky_sun_light") || shader.readsUniform("haylen_sky_moon_toward") || shader.readsUniform("haylen_sky_moon_light");
+}
+
+bool SkyShader3D::declaresMotion(const graphics::Shader& shader, int views) {
+    return shader.hasProgram(getMotionProgramName(views));
 }
 
 gpu::Device::PipelineState SkyShader3D::getFaceState(const graphics::Shader& shader, gpu::Device::PixelFormat format) {
@@ -81,6 +86,46 @@ void SkyShader3D::drawFace(const graphics::Shader& shader, const graphics::Shade
     drawTriangle(shader, values, shader.getProgram(device, "sky3d_bake"), block);
 }
 
+bool SkyShader3D::drawMotion(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, const Motion& motion, gpu::Device::PixelFormat depthFormat, bool reversedDepth) {
+    const int views = static_cast<int>(motion.toWorld.size());
+    const std::string_view name = getMotionProgramName(views);
+    if (!shader.isProgramReady(device, name)) {
+        return false;
+    }
+
+    const gpu::Device::Pipeline pipeline = getMotionPipeline(shader, depthFormat, reversedDepth, views);
+    gpu::Device& gpu = device.getGpu();
+    if (gpu.getPipelineState(pipeline) != gpu::Device::PipelineState::Ready) {
+        return false;
+    }
+
+    SkyBlock block = makeBlock(moment, 1.0F);
+    std::ranges::copy(motion.toWorld.front().values, block.toWorld.begin());
+    block.place = motion.place;
+    block.timeBefore = static_cast<float>(motion.timeBefore);
+
+    // The hook answers with a direction of the sky, which the rotation of this frame takes to the world that the way back starts from.
+    const math::Mat4 rotation = math::Mat4::compose({}, moment.rotation, {1.0F, 1.0F, 1.0F});
+    const std::array<float, 4> far{reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F};
+    const std::array<float, 4> pixels{motion.pixels[0], motion.pixels[1], 0.0F, 0.0F};
+    gpu.applyPipeline(pipeline);
+    if (views == 1) {
+        const MotionBlock vertex{.far = far, .pixels = pixels, .toPrevious = (motion.toPrevious.front() * rotation).values};
+        gpu.applyUniforms(kVertexBlock, std::as_bytes(std::span(&vertex, 1)));
+    } else {
+        MotionEyesBlock vertex{.far = far, .pixels = pixels};
+        for (std::size_t eye = 0; eye < vertex.toWorld.size(); ++eye) {
+            vertex.toWorld[eye] = motion.toWorld[eye].values;
+            vertex.toPrevious[eye] = (motion.toPrevious[eye] * rotation).values;
+        }
+
+        gpu.applyUniforms(kVertexBlock, std::as_bytes(std::span(&vertex, 1)));
+    }
+
+    drawTriangle(shader, values, shader.getProgram(device, name, views), block);
+    return true;
+}
+
 // The sky covers every pixel that it draws, so it blends with nothing.
 gpu::Device::Pipeline SkyShader3D::getPipeline(const graphics::Shader& shader, const Target& target, int views) {
     const std::uint64_t key = static_cast<std::uint64_t>(target.samples) | (static_cast<std::uint64_t>(target.format) << 8U) | (static_cast<std::uint64_t>(target.depthFormat) << 16U) | (static_cast<std::uint64_t>(views) << 24U) | (target.reversedDepth ? std::uint64_t{1} << 32U : 0U);
@@ -103,6 +148,22 @@ gpu::Device::Pipeline SkyShader3D::getFacePipeline(const graphics::Shader& shade
     const gpu::Device::ColorTarget color{.format = format};
     const graphics::Shader::Program& program = shader.getProgram(device, "sky3d_bake");
     return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = &device.getPipelineQueue(), .label = "haylen-sky-shader3d-face"}));
+}
+
+gpu::Device::Pipeline SkyShader3D::getMotionPipeline(const graphics::Shader& shader, gpu::Device::PixelFormat depthFormat, bool reversedDepth, int views) {
+    const std::uint64_t key = kMotionKey | static_cast<std::uint64_t>(depthFormat) | (static_cast<std::uint64_t>(views) << 8U) | (reversedDepth ? std::uint64_t{1} << 16U : 0U);
+    if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
+        return found;
+    }
+
+    const std::array<gpu::Device::ColorTarget, 2> colors{{{.format = ViewEffect3D::kNormalsFormat}, {.format = ViewEffect3D::kMotionFormat}}};
+    const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
+    const graphics::Shader::Program& program = shader.getProgram(device, getMotionProgramName(views), views);
+    return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors), .depthStencil = depthStencil, .compileQueue = &device.getPipelineQueue(), .label = "haylen-sky-shader3d-motion"}));
+}
+
+std::string_view SkyShader3D::getMotionProgramName(int views) noexcept {
+    return views == gpu::Device::kMultiviewViews ? "sky3d_stereo_motion" : "sky3d_motion";
 }
 
 std::string_view SkyShader3D::getProgramName(int views) noexcept {

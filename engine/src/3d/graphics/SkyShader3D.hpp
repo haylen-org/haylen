@@ -20,7 +20,7 @@ class ShaderValues;
 
 namespace haylen::graphics3d {
 
-// Draws the skies that shaders of an app or a plugin give an environment, whose sources include `haylen/3d/sky3d.glsl`: behind the surfaces of a view, into both eyes of a pass of two views, and into the faces of the cube that the environment bakes. The pipelines live with the shader and compile in the background, so a caller shows what it had until a draw succeeds.
+// Draws the skies that shaders of an app or a plugin give an environment, whose sources include `haylen/3d/sky3d.glsl`: behind the surfaces of a view, into both eyes of a pass of two views, into the image of the motion of the view, and into the faces of the cube that the environment bakes. The pipelines live with the shader and compile in the background, so a caller shows what it had until a draw succeeds.
 class SkyShader3D final {
   public:
     // What the shader reads of the moment that it draws: the time of the world in seconds, whether the picture lights surfaces, the sun and the moon in the space of the sky, and the rotation of the sky, of length one.
@@ -48,6 +48,15 @@ class SkyShader3D final {
         bool unsignedLight = false;
     };
 
+    // The motion of a view: for each of its eyes the matrix from a point of its image in clip space to the point on the near plane of a camera at the origin and the matrix from a direction of the world, now, to the point in clip space where the frame before showed it, the scale and the offset that take a pixel to a point of the image, the size of the view in pixels, and the time of the world in the frame before in seconds.
+    struct Motion {
+        std::span<const math::Mat4> toWorld;
+        std::span<const math::Mat4> toPrevious;
+        std::array<float, 4> place{};
+        std::array<float, 2> pixels{};
+        double timeBefore = 0.0;
+    };
+
     explicit SkyShader3D(graphics::Device& graphics) noexcept : device(graphics) {}
 
     // Throws `std::invalid_argument` for a shader that reads the parameters of the scene or of the camera, which belong to the materials of surfaces and views.
@@ -57,6 +66,9 @@ class SkyShader3D final {
     [[nodiscard]] static bool readsTime(const graphics::Shader& shader);
     [[nodiscard]] static bool readsBodies(const graphics::Shader& shader);
 
+    // Whether the source declares how its sky moves by itself, with `haylen_sky_before`.
+    [[nodiscard]] static bool declaresMotion(const graphics::Shader& shader, int views);
+
     // How far the pipeline that draws a face of a cube came, which the first call starts.
     [[nodiscard]] gpu::Device::PipelineState getFaceState(const graphics::Shader& shader, gpu::Device::PixelFormat format);
 
@@ -65,6 +77,9 @@ class SkyShader3D final {
 
     // Draws the sky in the pass of a view that has begun, where no surface covers it, and returns how far its pipeline came, which draws nothing before it is ready.
     gpu::Device::PipelineState draw(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, const View& view, const Target& target);
+
+    // Draws the motion of the sky in the pass that writes the normals and the motion of a view, where no surface covers it, and returns whether it drew, which it does once its pipeline compiled.
+    bool drawMotion(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, const Motion& motion, gpu::Device::PixelFormat depthFormat, bool reversedDepth);
 
     // Draws a face of a cube, in the order +X, -X, +Y, -Y, +Z and -Z, in a pass over its pixels that has begun, without the rotation of the sky, once `getFaceState` says that its pipeline is ready.
     void drawFace(const graphics::Shader& shader, const graphics::ShaderValues& values, const Moment& moment, int face, int side, float light, gpu::Device::PixelFormat format);
@@ -80,6 +95,19 @@ class SkyShader3D final {
         std::array<std::array<float, 16>, gpu::Device::kMultiviewViews> toWorld{};
     };
 
+    struct MotionBlock {
+        std::array<float, 4> far{};
+        std::array<float, 4> pixels{};
+        std::array<float, 16> toPrevious{};
+    };
+
+    struct MotionEyesBlock {
+        std::array<float, 4> far{};
+        std::array<std::array<float, 16>, gpu::Device::kMultiviewViews> toWorld{};
+        std::array<float, 4> pixels{};
+        std::array<std::array<float, 16>, gpu::Device::kMultiviewViews> toPrevious{};
+    };
+
     struct SkyBlock {
         std::array<float, 16> toWorld{};
         std::array<float, 4> place{};
@@ -92,16 +120,19 @@ class SkyShader3D final {
         float time = 0.0F;
         float lights = 0.0F;
         float side = 0.0F;
-        float unused = 0.0F;
+        float timeBefore = 0.0F;
     };
 
     static constexpr int kSkyBlock = 0;
     static constexpr int kVertexBlock = 1;
     static constexpr std::uint64_t kFaceKey = std::uint64_t{1} << 40U;
+    static constexpr std::uint64_t kMotionKey = std::uint64_t{1} << 41U;
 
     [[nodiscard]] gpu::Device::Pipeline getPipeline(const graphics::Shader& shader, const Target& target, int views);
     [[nodiscard]] gpu::Device::Pipeline getFacePipeline(const graphics::Shader& shader, gpu::Device::PixelFormat format);
+    [[nodiscard]] gpu::Device::Pipeline getMotionPipeline(const graphics::Shader& shader, gpu::Device::PixelFormat depthFormat, bool reversedDepth, int views);
     [[nodiscard]] static std::string_view getProgramName(int views) noexcept;
+    [[nodiscard]] static std::string_view getMotionProgramName(int views) noexcept;
     [[nodiscard]] static SkyBlock makeBlock(const Moment& moment, float light) noexcept;
     [[nodiscard]] static std::array<float, 4> getToward(const SkyBodies3D::Body& body) noexcept;
     [[nodiscard]] static std::array<float, 4> getLight(const SkyBodies3D::Body& body) noexcept;

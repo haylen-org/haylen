@@ -9160,6 +9160,57 @@ TEST_P(GpuRenderer3DTest, ShowsAndLightsTheWorldByTheSkyOfAShader) {
     EXPECT_EQ(late.differing, 0) << "The largest difference is " << late.largest << ".";
 }
 
+// A sky that its shader spins shows the same picture to a camera that turns with it, so its edge stays as sharp under temporal antialiasing as that of a sky that stands still.
+TEST_P(GpuRenderer3DTest, KeepsTheSkyOfAShaderSharpWhileItSpinsUnderTemporalAntialiasing) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    // The faces along x are white and the others black, and the camera looks at the edge between two of them.
+    constexpr float kSpin = 1.5F;
+    std::array<float, 24> colors{};
+    std::fill_n(colors.begin(), 8, 1.0F);
+    lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Shader, .shader = graphics::Shader::parse(test::MaterialShaders::read("sky-faces")), .resolution = 16});
+    sky.set("face_colors", colors);
+    sky.set("brightness", std::array<float, 4>{1.0F, 0.0F, 0.0F, 0.0F});
+    sky.set("spin", std::array<float, 1>{kSpin});
+    world->setEnvironment(sky);
+    camera.fieldOfView = math::Math::radians(40.0F);
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.samples = 1;
+    camera.antialiasing = "temporal";
+
+    // The steps of the light along the rows, squared so that an edge that smears over its neighbors counts for less.
+    // clang-format off
+    const auto measureEdge = [this] {
+        static_cast<void>(measureSparks([this](float) {
+            camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.25F + static_cast<float>(world->getTime()) * kSpin);
+            return camera;
+        }));
+
+        const graphics::Image image = readTarget(target);
+        float steps = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 1; x < kSize; ++x) {
+                const float step = readLight(image, x, y) - readLight(image, x - 1, y);
+                steps += step * step;
+            }
+        }
+        return steps;
+    };
+    // clang-format on
+
+    world->setTimeScale(0.0F);
+    const float still = measureEdge();
+    ASSERT_GT(still, 0.0F);
+
+    const double before = world->getTime();
+    world->setTimeScale(1.0F);
+    const float spinning = measureEdge();
+    ASSERT_GT(world->getTime(), before);
+    EXPECT_GT(spinning, still * kSharpShare);
+}
+
 // The night shows stars, which turn with the rotation of the environment and which a sky without stars leaves out, while a sun over the horizon hides them.
 TEST_P(GpuRenderer3DTest, ShowsTheStarsOfTheNightAlone) {
     if (!bakesEnvironments()) {

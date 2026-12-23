@@ -381,6 +381,42 @@ A bake draws the function for every pixel of the six faces of the cube in the fi
 
 A [mirror](cameras.md#mirrors-refractors-and-portals) runs the function again for the pixels that it shows. A `blur` of the background and a `ground` read the baked sky instead, so they move only when the light does.
 
+### Skies that move and stay sharp
+
+Temporal antialiasing and motion blur follow each point of the image from one frame to the next. They know how the camera and the `rotation` of the environment turn the sky, but not what a shader does inside its function, so the detail of a sky that moves by itself softens a little. A second function tells them. It takes the pixel and another time, and it answers with the direction that showed at that time what the pixel shows now. The line below the block compiles it:
+
+```glsl
+@include haylen/3d/sky3d.glsl
+@include haylen/noise.glsl
+
+@block sky_fragment
+layout(binding=2) uniform star_field {
+    float star_speed;
+};
+
+@include_block haylen_noise
+
+vec3 turned(vec3 direction, float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return vec3(c * direction.x + s * direction.z, direction.y, c * direction.z - s * direction.x);
+}
+
+vec3 haylen_sky(HaylenSky s) {
+    vec3 seen = turned(s.direction, -star_speed * s.time);
+    return vec3(step(0.997, haylen_noise_unit(haylen_hash_cell3d(ivec3(floor(seen * 200.0))))));
+}
+
+vec3 haylen_sky_before(HaylenSky s, float time) {
+    return turned(s.direction, star_speed * (time - s.time));
+}
+@end
+
+@variants sky3d (motion) [stereo]
+```
+
+A pixel has one motion. A sky of several layers that drift apart answers for the one with the sharpest detail, and a sky without sharp detail needs no such function.
+
 ### Sky shaders in a path traced view
 
 A [path traced view](path-tracing.md) shows the shader itself behind the surfaces, and its paths take their light from the baked cube. It holds the time of the first path, so a sky that moves stays sharp while the paths gather, and a `lightInterval` that passes keeps them. A value, a texture, a sun or a moon that changes starts the paths over.

@@ -1153,8 +1153,9 @@ struct Renderer3D::State {
         bool awaitsSky = false;
         bool sharpSky = false;
 
-        // The time of the world that the shader of the sky reads.
+        // The time of the world that the shader of the sky reads, in this frame and in the one before.
         double skyTime = 0.0;
+        double previousSkyTime = 0.0;
         std::vector<lighting3d::Light3D> dimmedLights;
         std::weak_ptr<const RenderWorld3D> dimmedWorld;
         std::uint64_t dimmedVersion = 0;
@@ -2703,6 +2704,9 @@ struct Renderer3D::State {
 
     // The motion of the sky of a view since the frame before, which the G-buffer keeps for the pixels without a surface. The matrix takes a point of the view in clip space to where the frame before showed that point of the sky, and is empty for a sky that stayed where it was.
     void drawSkyMotion(View& view);
+
+    // Draws the motion that the shader of a sky declares, with that of the view, and returns whether it drew.
+    [[nodiscard]] bool drawSkyShaderMotion(const View& view, const SkyMotion& first, const SkyMotion& second);
     void applyGroundMotion(const View& view, const std::array<float, 4>& pixels, const lighting3d::Environment3D::Ground& ground, const SkyMotion& first, const SkyMotion& second);
     [[nodiscard]] SkyMotion findSkyMotion(View& view) const;
     [[nodiscard]] static const lighting3d::Environment3D::Ground* findSkyGround(const View& view);
@@ -12868,7 +12872,15 @@ void Renderer3D::State::drawSkyMotion(View& view) {
     const bool stereo = view.eyeLayer == 0;
     const SkyMotion first = findSkyMotion(view);
     const SkyMotion second = stereo ? findSkyMotion(views[*view.partner]) : first;
-    if (!first.moved && !second.moved) {
+    const bool shaded = showsSkyShader(view) && SkyShader3D::declaresMotion(getEnvironment(view)->getOptions().shader, getViews(view));
+    const bool flowed = shaded && view.continues && view.previousSkyTime != view.skyTime;
+    if (!first.moved && !second.moved && !flowed) {
+        return;
+    }
+
+    if (shaded && drawSkyShaderMotion(view, first, second)) {
+        ++stats.drawCalls;
+        ++stats.pipelineChanges;
         return;
     }
 
@@ -12892,6 +12904,21 @@ void Renderer3D::State::drawSkyMotion(View& view) {
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
     ++stats.pipelineChanges;
+}
+
+bool Renderer3D::State::drawSkyShaderMotion(const View& view, const SkyMotion& first, const SkyMotion& second) {
+    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    const auto count = static_cast<std::size_t>(getViews(view));
+    const std::array<math::Mat4, gpu::Device::kMultiviewViews> toWorld{getSkyToWorld(view), count > 1 ? getSkyToWorld(views[*view.partner]) : math::Mat4::identity()};
+    const std::array<math::Mat4, gpu::Device::kMultiviewViews> toPrevious{first.toPrevious, second.toPrevious};
+    const SkyShader3D::Motion motion{
+        .toWorld = std::span(toWorld).first(count),
+        .toPrevious = std::span(toPrevious).first(count),
+        .place = getSkyPlace(view),
+        .pixels = {static_cast<float>(view.width), static_cast<float>(view.height)},
+        .timeBefore = view.continues ? view.previousSkyTime : view.skyTime,
+    };
+    return skyShaders.drawMotion(options.shader, options.values, getSkyMoment(view), motion, view.depthFormat, depth.reversedDepth);
 }
 
 void Renderer3D::State::applyCloudsMotion(const View& view, const std::array<float, 4>& pixels, const SkyMotion& first, const SkyMotion& second) {
@@ -15667,7 +15694,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
         view.block.time = static_cast<float>(buffer.time);
         view.block.previousTime = static_cast<float>(buffer.previousTime);
-        view.skyTime = current.findSkyTime(view, buffer.time);
+        view.previousSkyTime = std::exchange(view.skyTime, current.findSkyTime(view, buffer.time));
         if (view.eyeLayer == 0) {
             State::writeStereoBlock(view, current.views[*view.partner]);
         }
