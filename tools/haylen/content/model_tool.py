@@ -9,7 +9,7 @@ from haylen.sdk.host_tools import HostTools
 
 
 class ModelTool:
-    """The model tool `haylen-model`, a host tool of the desktop SDK that prepares the models and textures of apps with the format library of the engine: it converts OpenEXR images into KTX2 textures and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build build first through the engine port whose SDK carries it when no installed SDK holds it."""
+    """The model tool `haylen-model`, a host tool of the desktop SDK that prepares the models and textures of apps with the format library of the engine: it encodes images into KTX2 textures, prepares the meshes of glTF files and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build build first through the engine port whose SDK carries it when no installed SDK holds it."""
 
     TOOL = HostTools.Tool(name="haylen-model", title="model tool", purpose="which prepares the models and textures of apps")
     # The bound of the conversion of one OpenEXR image, which reads, halves and compresses an image of up to 16384 pixels on a side.
@@ -29,8 +29,10 @@ class ModelTool:
         return self.context.process.capture([self.executable, *arguments])
 
     def texture(self, image: Path, texture: Path) -> None:
-        """Converts an OpenEXR image into the KTX2 texture of its light, or fails with the sentence of the tool, which names the image and what to change."""
-        answer = self.context.process.attempt([self.executable, "texture", "--input", image.resolve(), "--output", texture.resolve()], seconds=ModelTool.TEXTURE_SECONDS)
+        """Converts an OpenEXR image into the KTX2 texture of the half floats of its light with its mip levels, or fails with the sentence of the tool, which names the image and what to change."""
+        answer = self.context.process.attempt(
+            [self.executable, "texture", "--input", image.resolve(), "--output", texture.resolve(), "--format", "none", "--mipmaps"], seconds=ModelTool.TEXTURE_SECONDS
+        )
         if answer.code != 0:
             said = (answer.error_text or answer.text).strip().removeprefix("Error: ")
             raise BuildError(said or f"The OpenEXR image `{Repository.shown(image)}` does not convert into a texture, and the model tool said nothing.")

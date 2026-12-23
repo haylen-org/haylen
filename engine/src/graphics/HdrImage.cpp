@@ -174,7 +174,6 @@ std::vector<std::vector<std::uint16_t>> HdrImage::toHalfLevels(bool mipmaps) con
     return levels;
 }
 
-// Each pixel of the smaller level averages the light of the two by two pixels under it, the last row or column repeating where a side is odd.
 std::vector<float> HdrImage::halve(std::span<const float> level, int columns, int rows) {
     const int halfColumns = std::max(1, columns / 2);
     const int halfRows = std::max(1, rows / 2);

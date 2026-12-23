@@ -46,6 +46,9 @@ class HdrImage final {
     // The half floats of each mip level from the largest, four for each pixel, down to one pixel when the texture keeps mipmaps. Light past the largest half float, 65504, keeps that value, the brightest that the texture holds, as a value below its negative keeps the negative.
     [[nodiscard]] std::vector<std::vector<std::uint16_t>> toHalfLevels(bool mipmaps) const;
 
+    // The next smaller mip level of four floats for each pixel, half the columns and rows, each pixel the average of the two by two pixels under it, with the last row or column repeating where a side is odd.
+    [[nodiscard]] static std::vector<float> halve(std::span<const float> level, int columns, int rows);
+
   private:
     // The bytes of a file and the place in them that the reader reached.
     struct Reader {
@@ -59,7 +62,6 @@ class HdrImage final {
     [[nodiscard]] static std::string readLine(Reader& reader, const std::string& damaged);
     [[nodiscard]] static bool readRunLengthRow(Reader& reader, std::span<std::uint8_t> row, int columns, const std::string& damaged);
     [[nodiscard]] static std::size_t getSmallestRow(int columns) noexcept;
-    [[nodiscard]] static std::vector<float> halve(std::span<const float> level, int columns, int rows);
     [[nodiscard]] static std::vector<std::uint16_t> toHalves(std::span<const float> level);
     [[nodiscard]] static std::string describe(std::string_view file);
 

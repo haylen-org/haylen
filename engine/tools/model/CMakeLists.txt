@@ -1,4 +1,4 @@
-# The model tool `haylen-model` prepares the models and textures of apps on the machine that builds them, with the format library of the engine: it prepares the meshes of glTF files for the GPU, converts OpenEXR images into KTX2 textures and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files, and the tests link its library to check it.
+# The model tool `haylen-model` prepares the models and textures of apps on the machine that builds them, with the format library of the engine: it prepares the meshes of glTF files for the GPU, encodes images into KTX2 textures and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files, and the tests link its library to check it.
 # The implementation of V-HACD compiles once, in a library of its own without the warnings of the engine, since its code is the code of a dependency.
 add_library(haylen-vhacd STATIC VhacdImplementation.cpp)
 target_include_directories(haylen-vhacd SYSTEM PUBLIC "${vhacd_SOURCE_DIR}/include")
@@ -22,8 +22,39 @@ target_include_directories(haylen-tinyexr PRIVATE "${tinyexr_SOURCE_DIR}/src" "$
 target_link_libraries(haylen-tinyexr PRIVATE libzstd_static)
 haylen_disable_warnings(haylen-tinyexr)
 
+# The encoder of Basis Universal compiles in a library of its own without the warnings of the engine, on the transcoder and the Zstandard of the engine, without its readers of image files, OpenCL and the decoder of ASTC that it brings for its own checks, with its kernels of SSE4.1 on x64, whose instructions every x64 build of the engine compiles with.
+set(haylen_basis_encoder_sources basisu_astc_hdr_6x6_enc basisu_astc_hdr_common basisu_astc_ldr_common basisu_astc_ldr_encode basisu_astc_ldr_fencode basisu_backend basisu_basis_file basisu_bc15_spmd basisu_bc15_spmd_sse basisu_bc7e_scalar basisu_bc7enc basisu_comp basisu_dds_export basisu_enc basisu_etc basisu_frontend basisu_gpu_texture basisu_kernels_sse basisu_opencl basisu_pvrtc1_4 basisu_resample_filters basisu_resampler basisu_ssim basisu_uastc_enc basisu_uastc_hdr_4x4_enc basisu_xbc7_encode)
+list(TRANSFORM haylen_basis_encoder_sources PREPEND "${basis_universal_SOURCE_DIR}/encoder/")
+list(TRANSFORM haylen_basis_encoder_sources APPEND ".cpp")
+add_library(haylen-basis-encoder STATIC ${haylen_basis_encoder_sources})
+target_include_directories(haylen-basis-encoder SYSTEM PUBLIC "${basis_universal_SOURCE_DIR}/encoder")
+target_link_libraries(haylen-basis-encoder PUBLIC haylen-basis-transcoder Threads::Threads PRIVATE libzstd_static)
+set(haylen_basis_encoder_sse 0)
+if(HAYLEN_X64_INSTRUCTIONS OR (MSVC AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "^(x64|X64)$"))
+  set(haylen_basis_encoder_sse 1)
+endif()
+target_compile_definitions(haylen-basis-encoder PUBLIC BASISU_USE_WUFFS_LDR_LOADER=0 BASISU_DISABLE_ANDROID_ASTC_DECOMP=1 BASISU_SUPPORT_OPENCL=0 BASISU_SUPPORT_SSE=${haylen_basis_encoder_sse})
+haylen_disable_warnings(haylen-basis-encoder)
+
+# The encoder of ASTC compiles its core in a library of its own without the warnings of the engine, without its command line, with the instructions of x86-64-v2 on x64 and of NEON on arm64, which every build of the engine runs on, named for each architecture, since MSVC defines no macro that tells SSE4.2 and POPCNT.
+file(GLOB haylen_astc_encoder_sources CONFIGURE_DEPENDS "${astc_encoder_SOURCE_DIR}/Source/astcenc_*.cpp")
+add_library(haylen-astc-encoder STATIC ${haylen_astc_encoder_sources})
+target_include_directories(haylen-astc-encoder SYSTEM PUBLIC "${astc_encoder_SOURCE_DIR}/Source")
+set(haylen_astc_encoder_instructions ASTCENC_SSE=0 ASTCENC_POPCNT=0 ASTCENC_NEON=0)
+if(haylen_basis_encoder_sse)
+  set(haylen_astc_encoder_instructions ASTCENC_SSE=42 ASTCENC_POPCNT=1 ASTCENC_NEON=0)
+elseif(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64" OR (NOT CMAKE_OSX_ARCHITECTURES AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$"))
+  set(haylen_astc_encoder_instructions ASTCENC_SSE=0 ASTCENC_POPCNT=0 ASTCENC_NEON=1)
+endif()
+target_compile_definitions(haylen-astc-encoder PRIVATE ${haylen_astc_encoder_instructions} ASTCENC_AVX=0 ASTCENC_F16C=0 ASTCENC_SVE=0)
+haylen_disable_warnings(haylen-astc-encoder)
+
 add_library(haylen-model-tool STATIC
+  AstcEncoder.cpp
+  BasisEncoder.cpp
+  BcEncoder.cpp
   CollisionBaker.cpp
+  EncoderThreads.cpp
   ExrConverter.cpp
   FractureBaker.cpp
   GltfFileWriter.cpp
@@ -31,9 +62,11 @@ add_library(haylen-model-tool STATIC
   KtxFileWriter.cpp
   ModelPreparer.cpp
   ModelTool.cpp
+  TextureEncoder.cpp
+  TextureLevels.cpp
 )
 target_include_directories(haylen-model-tool PUBLIC "${HAYLEN_ENGINE_DIR}/tools" "${HAYLEN_ENGINE_DIR}/src")
-target_link_libraries(haylen-model-tool PUBLIC haylen-tool-common haylen-engine haylen-plugins PRIVATE haylen-vhacd haylen-tinyexr haylen-meshoptimizer libzstd_static)
+target_link_libraries(haylen-model-tool PUBLIC haylen-tool-common haylen-engine haylen-plugins PRIVATE haylen-vhacd haylen-tinyexr haylen-basis-encoder haylen-astc-encoder haylen-meshoptimizer libzstd_static Threads::Threads)
 haylen_enable_warnings(haylen-model-tool)
 haylen_enable_coverage(haylen-model-tool)
 

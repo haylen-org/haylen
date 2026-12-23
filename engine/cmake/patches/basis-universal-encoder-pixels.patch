@@ -1,0 +1,502 @@
+Leaves the readers and writers of QOI, PNG, JPEG and OpenEXR files out of the encoder of Basis Universal, with the copies of TinyEXR, QOI, jpgd and the PNG reader that it bundles, since the model tool hands the encoder the pixels that the engine decoded. Each function that reads or writes such a file fails with a sentence instead.
+
+--- a/encoder/basisu_enc.cpp
++++ b/encoder/basisu_enc.cpp
+@@ -18,8 +18,6 @@
+ #include "basisu_etc.h"
+ #include "../transcoder/basisu_transcoder.h"
+ #include "basisu_bc7enc.h"
+-#include "jpgd.h"
+-#include "pvpngreader.h"
+ #include "basisu_opencl.h"
+ #include "basisu_uastc_hdr_4x4_enc.h"
+ #include "basisu_astc_hdr_6x6_enc.h"
+@@ -28,9 +26,6 @@
+ 
+ #include <vector>
+ 
+-#define TINYEXR_USE_MINIZ (0)
+-#include "3rdparty/tinyexr.h"
+-
+ #ifndef MINIZ_HEADER_FILE_ONLY
+ #define MINIZ_HEADER_FILE_ONLY
+ #endif
+@@ -38,9 +33,6 @@
+ #define MINIZ_NO_ZLIB_COMPATIBLE_NAMES
+ #endif
+ #include "basisu_miniz.h"
+-
+-#define QOI_IMPLEMENTATION
+-#include "3rdparty/qoi.h"
+ 
+ #if BASISU_USE_WUFFS_LDR_LOADER
+ // Wuffs (https://github.com/google/wuffs, encoder/3rdparty/wuffs-v0.4.c): declarations only. The implementation is compiled once, in its
+@@ -660,6 +652,13 @@
+ 	}
+ #endif // BASISU_USE_WUFFS_LDR_LOADER
+ 		
++	// Haylen decodes the images of apps itself and hands the encoder their pixels, so this build reads and writes no QOI, PNG, JPEG or EXR files.
++	static bool reject_image_file(const char* pFilename)
++	{
++		error_printf("This build of the encoder reads and writes no image files, so \"%s\" was not read or written. Hand the encoder the pixels of the image instead.\n", pFilename ? pFilename : "the image in memory");
++		return false;
++	}
++
+ 	bool load_tga(const char* pFilename, image& img)
+ 	{
+ #if BASISU_USE_WUFFS_LDR_LOADER
+@@ -718,79 +717,22 @@
+ 		
+ 	bool load_qoi(const uint8_t* pBuf, size_t buf_size, image& img)
+ 	{
+-#if BASISU_USE_WUFFS_LDR_LOADER
+-		return wuffs_load_ldr(pBuf, buf_size, wuffs_ldr_format::cQOI, img, nullptr);
+-#else
+-		qoi_desc desc;
+-		clear_obj(desc);
+-
+-		void* p = qoi_decode(pBuf, (size_t)buf_size, &desc, 4);
+-		if (!p)
+-			return false;
+-
+-		img.grant_ownership(static_cast<color_rgba*>(p), desc.width, desc.height);
+-
+-		return true;
+-#endif
++		return reject_image_file(nullptr);
+ 	}
+ 
+ 	bool load_qoi(const char* pFilename, image& img)
+ 	{
+-#if BASISU_USE_WUFFS_LDR_LOADER
+-		return wuffs_load_ldr_file(pFilename, wuffs_ldr_format::cQOI, img);
+-#else
+-		qoi_desc desc;
+-		clear_obj(desc);
+-
+-		void* p = qoi_read(pFilename, &desc, 4);
+-		if (!p)
+-			return false;
+-
+-		img.grant_ownership(static_cast<color_rgba *>(p), desc.width, desc.height);
+-
+-		return true;
+-#endif
++		return reject_image_file(pFilename);
+ 	}
+ 
+ 	bool load_png(const uint8_t *pBuf, size_t buf_size, image &img, const char *pFilename)
+ 	{
+-		interval_timer tm;
+-		tm.start();
+-		
+-		if (!buf_size)
+-			return false;
+-
+-#if BASISU_USE_WUFFS_LDR_LOADER
+-		(void)tm;
+-		return wuffs_load_ldr(pBuf, buf_size, wuffs_ldr_format::cPNG, img, pFilename);
+-#else
+-		uint32_t width = 0, height = 0, num_chans = 0;
+-		void* pImage = pv_png::load_png(pBuf, buf_size, 4, width, height, num_chans);
+-
+-		if (!pImage)
+-		{
+-			error_printf("pv_png::load_png failed while loading image \"%s\"\n", pFilename);
+-			return false;
+-		}
+-
+-		img.grant_ownership(reinterpret_cast<color_rgba*>(pImage), width, height);
+-
+-		//debug_printf("Total load_png() time: %3.3f secs\n", tm.get_elapsed_secs());
+-
+-		return true;
+-#endif
++		return reject_image_file(pFilename);
+ 	}
+ 		
+ 	bool load_png(const char* pFilename, image& img)
+ 	{
+-		uint8_vec buffer;
+-		if (!read_file_to_vec(pFilename, buffer))
+-		{
+-			error_printf("load_png: Failed reading file \"%s\"!\n", pFilename);
+-			return false;
+-		}
+-
+-		return load_png(buffer.data(), buffer.size(), img, pFilename);
++		return reject_image_file(pFilename);
+ 	}
+ 
+ 	// With the Wuffs loader, Wuffs' accept/reject is final. Known valid JPEGs it rejects (and so we can't load): 16-bit (Pq=1)
+@@ -798,44 +740,12 @@
+ 	// decode; also truncated files / files missing the EOI marker, and images over 16384 in either dimension.
+ 	bool load_jpg(const char *pFilename, image& img)
+ 	{
+-#if BASISU_USE_WUFFS_LDR_LOADER
+-		return wuffs_load_ldr_file(pFilename, wuffs_ldr_format::cJPEG, img);
+-#else
+-		int width = 0, height = 0, actual_comps = 0;
+-		uint8_t *pImage_data = jpgd::decompress_jpeg_image_from_file(pFilename, &width, &height, &actual_comps, 4, jpgd::jpeg_decoder::cFlagLinearChromaFiltering);
+-		if (!pImage_data)
+-			return false;
+-		
+-		img.init(pImage_data, width, height, 4);
+-		
+-		free(pImage_data);
+-
+-		return true;
+-#endif
++		return reject_image_file(pFilename);
+ 	}
+ 
+ 	bool load_jpg(const uint8_t* pBuf, size_t buf_size, image& img)
+ 	{
+-#if BASISU_USE_WUFFS_LDR_LOADER
+-		return wuffs_load_ldr(pBuf, buf_size, wuffs_ldr_format::cJPEG, img, nullptr);
+-#else
+-		if (buf_size > INT_MAX)
+-		{
+-			assert(0);
+-			return false;
+-		}
+-
+-		int width = 0, height = 0, actual_comps = 0;
+-		uint8_t* pImage_data = jpgd::decompress_jpeg_image_from_memory(pBuf, (int)buf_size, &width, &height, &actual_comps, 4, jpgd::jpeg_decoder::cFlagLinearChromaFiltering);
+-		if (!pImage_data)
+-			return false;
+-
+-		img.init(pImage_data, width, height, 4);
+-
+-		free(pImage_data);
+-
+-		return true;
+-#endif
++		return reject_image_file(nullptr);
+ 	}
+ 
+ 	bool load_image(const char* pFilename, image& img)
+@@ -1090,94 +1000,12 @@
+ 			
+ 	bool save_png(const char* pFilename, const image &img, uint32_t image_save_flags, uint32_t grayscale_comp)
+ 	{
+-		if (!img.get_total_pixels())
+-			return false;
+-				
+-		void* pPNG_data = nullptr;
+-		size_t PNG_data_size = 0;
+-
+-		if (image_save_flags & cImageSaveGrayscale)
+-		{
+-			uint8_vec g_pixels(img.get_total_pixels());
+-			uint8_t* pDst = &g_pixels[0];
+-
+-			for (uint32_t y = 0; y < img.get_height(); y++)
+-				for (uint32_t x = 0; x < img.get_width(); x++)
+-					*pDst++ = img(x, y)[grayscale_comp];
+-
+-			pPNG_data = buminiz::tdefl_write_image_to_png_file_in_memory_ex(g_pixels.data(), img.get_width(), img.get_height(), 1, &PNG_data_size, 1, false);
+-		}
+-		else
+-		{
+-			bool has_alpha = false;
+-			
+-			if ((image_save_flags & cImageSaveIgnoreAlpha) == 0)
+-				has_alpha = img.has_alpha();
+-
+-			if (!has_alpha)
+-			{
+-				uint8_vec rgb_pixels(img.get_total_pixels() * 3);
+-				uint8_t* pDst = &rgb_pixels[0];
+-
+-				for (uint32_t y = 0; y < img.get_height(); y++)
+-				{
+-					const color_rgba* pSrc = &img(0, y);
+-					for (uint32_t x = 0; x < img.get_width(); x++)
+-					{
+-						pDst[0] = pSrc->r;
+-						pDst[1] = pSrc->g;
+-						pDst[2] = pSrc->b;
+-						
+-						pSrc++;
+-						pDst += 3;
+-					}
+-				}
+-
+-				pPNG_data = buminiz::tdefl_write_image_to_png_file_in_memory_ex(rgb_pixels.data(), img.get_width(), img.get_height(), 3, &PNG_data_size, 1, false);
+-			}
+-			else
+-			{
+-				pPNG_data = buminiz::tdefl_write_image_to_png_file_in_memory_ex(img.get_ptr(), img.get_width(), img.get_height(), 4, &PNG_data_size, 1, false);
+-			}
+-		}
+-
+-		if (!pPNG_data)
+-			return false;
+-
+-		bool status = write_data_to_file(pFilename, pPNG_data, PNG_data_size);
+-		if (!status)
+-		{
+-			error_printf("save_png: Failed writing to filename \"%s\"!\n", pFilename);
+-		}
+-
+-		free(pPNG_data);
+-						
+-		return status;
++		return reject_image_file(pFilename);
+ 	}
+ 
+ 	bool save_qoi(const char* pFilename, const image& img, uint32_t qoi_colorspace)
+ 	{
+-		assert(img.get_width() && img.get_height());
+-
+-		qoi_desc desc;
+-		clear_obj(desc);
+-
+-		desc.width = img.get_width();
+-		desc.height = img.get_height();
+-		desc.channels = 4;
+-		desc.colorspace = (uint8_t)qoi_colorspace;
+-		
+-		int out_len = 0;
+-		void* pData = qoi_encode(img.get_ptr(), &desc, &out_len);
+-		if ((!pData) || (!out_len))
+-			return false;
+-
+-		const bool status = write_data_to_file(pFilename, pData, out_len);
+-
+-		QOI_FREE(pData);
+-		pData = nullptr;
+-
+-		return status;
++		return reject_image_file(pFilename);
+ 	}
+ 		
+ 	bool read_file_to_vec(const char* pFilename, uint8_vec& data)
+@@ -4211,223 +4039,17 @@
+ 
+ 	bool read_exr(const char* pFilename, imagef& img, int& n_chans)
+ 	{
+-		n_chans = 0;
+-
+-		int width = 0, height = 0;
+-		float* out_rgba = nullptr;
+-		const char* err = nullptr;
+-
+-		int status = LoadEXRWithLayer(&out_rgba, &width, &height, pFilename, nullptr, &err);
+-		if (status != 0)
+-		{
+-			error_printf("Failed loading .EXR image \"%s\"! (TinyEXR error: %s)\n", pFilename, err ? err : "?");
+-			FreeEXRErrorMessage(err);
+-			free(out_rgba);
+-			return false;
+-		}
+-
+-		const uint32_t MAX_SUPPORTED_DIM = 32768;
+-		if ((width < 1) || (height < 1) || (width > (int)MAX_SUPPORTED_DIM) || (height > (int)MAX_SUPPORTED_DIM))
+-		{
+-			error_printf("Invalid dimensions of .EXR image \"%s\"!\n", pFilename);
+-			free(out_rgba);
+-			return false;
+-		}
+-
+-		img.resize(width, height);
+-
+-		memcpy((void*)img.get_ptr(), out_rgba, static_cast<size_t>(sizeof(float) * 4 * img.get_total_pixels()));
+-		
+-		free(out_rgba);
+-		out_rgba = nullptr;
+-
+-		uint32_t total_all_same_rgba = 0, total_all_same_rgb = 0, total_has_alpha = 0;
+-
+-		for (int y = 0; y < height; y++)
+-		{
+-			for (int x = 0; x < width; x++)
+-			{
+-				const vec4F& p = img(x, y);
+-
+-				if ((p[0] == p[1]) && (p[0] == p[2]))
+-					total_all_same_rgb++;
+-
+-				const float a = p[3];
+-
+-				if ((a == p[0]) && (a == p[1]) && (a == p[2]))
+-					total_all_same_rgba++;
+-								
+-				if (a != 1.0f)
+-					total_has_alpha++;
+-
+-			} // x
+-		} // y
+-
+-		const uint32_t total_pixels = width * height;
+-		if (total_all_same_rgba == total_pixels)
+-		{
+-			// TinyEXR loads single channel EXR images into all output channels (including alpha) - assume they are luminance and fix our alpha.
+-			// Odds are this is an opaque luminance-only image, not a true alpha channel image. (As of early 2026 we don't support any HDR format with alpha, anyway.)
+-			for (int y = 0; y < height; y++)
+-				for (int x = 0; x < width; x++)
+-					img(x, y)[3] = 1.0f;
+-			
+-			n_chans = 1;
+-		}
+-		else if (total_has_alpha)
+-		{
+-			n_chans = 4;
+-		}
+-		else if (total_all_same_rgb == total_pixels)
+-		{
+-			n_chans = 1;
+-		}
+-		else
+-		{
+-			n_chans = 3;
+-		}
+-
+-		//fmt_printf("Number of detected EXR channels: {}\n", n_chans);
+-				
+-		return true;
++		return reject_image_file(pFilename);
+ 	}
+ 
+ 	bool read_exr(const void* pMem, size_t mem_size, imagef& img)
+ 	{
+-		float* out_rgba = nullptr;
+-		int width = 0, height = 0;
+-		const char* pErr = nullptr;
+-		int res = LoadEXRFromMemory(&out_rgba, &width, &height, (const uint8_t*)pMem, mem_size, &pErr);
+-		if (res < 0)
+-		{
+-			error_printf("Failed loading .EXR image from memory! (TinyEXR error: %s)\n", pErr ? pErr : "?");
+-			FreeEXRErrorMessage(pErr);
+-			free(out_rgba);
+-			return false;
+-		}
+-
+-		img.resize(width, height);
+-		memcpy((void *)img.get_ptr(), out_rgba, width * height * sizeof(float) * 4);
+-		free(out_rgba);
+-
+-		// TODO: detect luminance-only etc.
+-
+-		return true;
++		return reject_image_file(nullptr);
+ 	}
+ 
+ 	bool write_exr(const char* pFilename, const imagef& img, uint32_t n_chans, uint32_t flags)
+ 	{
+-		assert((n_chans == 1) || (n_chans == 3) || (n_chans == 4));
+-
+-		const bool linear_hint = (flags & WRITE_EXR_LINEAR_HINT) != 0, 
+-			store_float = (flags & WRITE_EXR_STORE_FLOATS) != 0,
+-			no_compression = (flags & WRITE_EXR_NO_COMPRESSION) != 0;
+-								
+-		const uint32_t width = img.get_width(), height = img.get_height();
+-		assert(width && height);
+-		
+-		if (!width || !height)
+-			return false;
+-		
+-		float_vec layers[4];
+-		float* image_ptrs[4];
+-		for (uint32_t c = 0; c < n_chans; c++)
+-		{
+-			layers[c].resize(width * height);
+-			image_ptrs[c] = layers[c].get_ptr();
+-		}
+-
+-		// ABGR
+-		int chan_order[4] = { 3, 2, 1, 0 };
+-
+-		if (n_chans == 1)
+-		{
+-			// Y
+-			chan_order[0] = 0;
+-		}
+-		else if (n_chans == 3)
+-		{
+-			// BGR
+-			chan_order[0] = 2;
+-			chan_order[1] = 1;
+-			chan_order[2] = 0;
+-		}
+-		else if (n_chans != 4)
+-		{
+-			assert(0);
+-			return false;
+-		}
+-		
+-		for (uint32_t y = 0; y < height; y++)
+-		{
+-			for (uint32_t x = 0; x < width; x++)
+-			{
+-				const vec4F& p = img(x, y);
+-
+-				for (uint32_t c = 0; c < n_chans; c++)
+-					layers[c][x + y * width] = p[chan_order[c]];
+-			} // x
+-		} // y
+-
+-		EXRHeader header;
+-		InitEXRHeader(&header);
+-
+-		EXRImage image;
+-		InitEXRImage(&image);
+-
+-		image.num_channels = n_chans;
+-		image.images = (unsigned char**)image_ptrs;
+-		image.width = width;
+-		image.height = height;
+-
+-		header.num_channels = n_chans;
+-		
+-		header.channels = (EXRChannelInfo*)calloc(header.num_channels, sizeof(EXRChannelInfo));
+-
+-		// Must be (A)BGR order, since most of EXR viewers expect this channel order.
+-		for (uint32_t i = 0; i < n_chans; i++)
+-		{
+-			char c = 'Y';
+-			if (n_chans == 3)
+-				c = "BGR"[i];
+-			else if (n_chans == 4)
+-				c = "ABGR"[i];
+-						
+-			header.channels[i].name[0] = c;
+-			header.channels[i].name[1] = '\0';
+-
+-			header.channels[i].p_linear = linear_hint;
+-		}
+-		
+-		header.pixel_types = (int*)calloc(header.num_channels, sizeof(int));
+-		header.requested_pixel_types = (int*)calloc(header.num_channels, sizeof(int));
+-		
+-		if (!no_compression)
+-			header.compression_type = TINYEXR_COMPRESSIONTYPE_ZIP;
+-
+-		for (int i = 0; i < header.num_channels; i++) 
+-		{
+-			// pixel type of input image
+-			header.pixel_types[i] = TINYEXR_PIXELTYPE_FLOAT; 
+-
+-			// pixel type of output image to be stored in .EXR
+-			header.requested_pixel_types[i] = store_float ? TINYEXR_PIXELTYPE_FLOAT : TINYEXR_PIXELTYPE_HALF; 
+-		}
+-
+-		const char* pErr_msg = nullptr;
+-
+-		int ret = SaveEXRImageToFile(&image, &header, pFilename, &pErr_msg);
+-		if (ret != TINYEXR_SUCCESS) 
+-		{
+-			error_printf("Save EXR err: %s\n", pErr_msg);
+-			FreeEXRErrorMessage(pErr_msg);
+-		}
+-				
+-		free(header.channels);
+-		free(header.pixel_types);
+-		free(header.requested_pixel_types);
+-
+-		return (ret == TINYEXR_SUCCESS);
++		return reject_image_file(pFilename);
+ 	}
+ 
+ 	void image::debug_text(uint32_t x_ofs, uint32_t y_ofs, uint32_t scale_x, uint32_t scale_y, const color_rgba& fg, const color_rgba* pBG, bool alpha_only, const char* pFmt, ...)

@@ -444,8 +444,8 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
-# The transcoder of Basis Universal turns the textures of KTX2 files in ETC1S, UASTC, UASTC HDR and ASTC HDR into the compressed format that each device samples, behind `graphics::BasisTexture`. The engine compiles its one source in a library of its own, and a patch builds it on the Zstandard of the engine instead of the copy that the project bundles.
-set(basis_universal_patches "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-engine-zstd.patch")
+# The transcoder of Basis Universal turns the textures of KTX2 files in ETC1S, UASTC, UASTC HDR and ASTC HDR into the compressed format that each device samples, behind `graphics::BasisTexture`. The engine compiles its one source in a library of its own, and the model tool of the desktop SDK compiles its encoder too, which writes the textures of apps in ETC1S, UASTC, UASTC HDR, BC7 and BC6H. A patch builds both on the Zstandard of the engine instead of the copy that the project bundles, and another leaves the readers and writers of image files out of the encoder, since the tool hands it the pixels that the engine decoded.
+set(basis_universal_patches "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-engine-zstd.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-encoder-pixels.patch")
 set(basis_universal_hash e1b418c145136c0c53a90222b22020bba1f9a839f2b3cdf5ac1c232e653d926d)
 haylen_patched_package_key(basis_universal_cache_key ${basis_universal_hash} ${basis_universal_patches})
 CPMAddPackage(
@@ -563,6 +563,16 @@ if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
     URL_HASH SHA256=${tinyexr_hash}
     PATCHES ${tinyexr_patches}
     CUSTOM_CACHE_KEY ${tinyexr_cache_key}
+    DOWNLOAD_ONLY YES
+  )
+endif()
+
+# The encoder of ASTC writes the textures of apps in ASTC while the model tool of the desktop SDK builds them, so no app carries it.
+if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
+  CPMAddPackage(
+    NAME astc_encoder
+    URL "https://github.com/ARM-software/astc-encoder/archive/refs/tags/5.7.1.tar.gz"
+    URL_HASH SHA256=37ff3928c4c156fb3ac0d1adb5df144ff9c5cdbc8a8e1ffeb20229cc7f35c767
     DOWNLOAD_ONLY YES
   )
 endif()

@@ -447,6 +447,25 @@ const graphics::TextureImage image = graphics::TextureImage::fromLight(16, 16, s
 const graphics::Texture texture = device.createTexture(image, {.filter = graphics::Texture::Filter::Linear});
 ```
 
+### Encoding textures
+
+The model tool `haylen-model` of the desktop SDK encodes an image of an app into the KTX2 texture of a format, with the keys of the `textures` profiles of `haylen.json`. It reads PNG, JPEG, WebP, TGA, BMP and GIF images of 8 bits for each channel and OpenEXR and Radiance images of high dynamic range. The option `--format` picks the encoding:
+
+| Format | Image of 8 bits for each channel | Image of high dynamic range |
+| --- | --- | --- |
+| `uastc` | UASTC of Basis Universal, which every device transcodes | UASTC HDR 4x4 of Basis Universal |
+| `etc1s` | ETC1S of Basis Universal, the smallest file | Stops the tool, since ETC1S keeps no such light |
+| `astc` | ASTC in blocks of 4 by 4, 6 by 6 or 8 by 8 pixels | ASTC HDR in the same blocks |
+| `bc` | BC7 | BC6H without sign, whose light below 0 keeps 0 |
+| `none` | 8 bits for each channel, the default | Half floats of linear light |
+
+The option `--quality`, from 0 to 1 and 0.5 by default, trades the size of the file or the time of the search for how close the texture stays to the image. For ASTC it also picks the blocks: 4 by 4 pixels from 0.5, 6 by 6 from 0.25 and 8 by 8 below, while a normal map always keeps 4 by 4. The option `--mipmaps` adds every mip level down to one pixel, and `--max-size` halves a larger image until its longest side fits. The option `--color-space` tells whether the pixels of an image of 8 bits are `srgb`, the default, or `linear`, such as a mask or a roughness map. The mip levels average the light of an image of sRGB and the values of a linear one, so a black and a white pixel average to the gray that looks half as bright. The option `--normal-map` keeps the directions of a normal map, whose values are linear, at a length of 1 in every level. Every level of a format other than Basis Universal is supercompressed with Zstandard, and Basis Universal supercompresses its own.
+
+```sh
+haylen-model texture --input content/stone.png --output build/stone.ktx2 --format astc --quality 0.6 --mipmaps --max-size 2048
+haylen-model texture --input content/stone-normal.png --output build/stone-normal.ktx2 --format bc --mipmaps --normal-map
+```
+
 ## Render targets
 
 A render target, `graphics::RenderTarget`, is an image on the GPU that passes draw into and draws sample later, which `graphics.newRenderTarget` makes and `graphics::Device::createRenderTarget` in C++. Besides the filter and wrap of its textures, its options name its attachments, `graphics::RenderTarget::Options` in C++:

@@ -1,4 +1,4 @@
-Builds the transcoder on the Zstandard library that the engine links, through its installed header, instead of the copy of Zstandard that Basis Universal bundles, so the engine holds one Zstandard.
+Builds the transcoder and the encoder on the Zstandard library that the engine links, through its installed header, instead of the copy of Zstandard that Basis Universal bundles, so the engine and its tools hold one Zstandard.
 
 --- a/transcoder/basisu_transcoder.cpp
 +++ b/transcoder/basisu_transcoder.cpp
@@ -11,3 +11,36 @@ Builds the transcoder on the Zstandard library that the engine links, through it
  #endif
  
  #if BASISD_SUPPORT_UASTC_HDR
+--- a/encoder/basisu_astc_ldr_encode.cpp
++++ b/encoder/basisu_astc_ldr_encode.cpp
+@@ -28,7 +28,7 @@
+ #endif
+ 
+ #if BASISD_SUPPORT_KTX2_ZSTD
+-#include "../zstd/zstd.h"
++#include <zstd.h>
+ #endif
+ 
+ #ifndef BASISU_SUPPORT_ASTCENC
+--- a/encoder/basisu_comp.cpp
++++ b/encoder/basisu_comp.cpp
+@@ -34,7 +34,7 @@
+ #endif
+ 
+ #if BASISD_SUPPORT_KTX2_ZSTD
+-#include "../zstd/zstd.h"
++#include <zstd.h>
+ #endif
+ 
+ // Set to 1 to disable the mipPadding alignment workaround (which only seems to be needed when no key-values are written at all)
+--- a/encoder/basisu_xbc7_encode.cpp
++++ b/encoder/basisu_xbc7_encode.cpp
+@@ -1,7 +1,7 @@
+ // File: basisu_xbc7_encode.cpp
+ #include "basisu_xbc7_encode.h"
+ #include "../transcoder/basisu_transcoder.h"
+-#include "../zstd/zstd.h"
++#include <zstd.h>
+ #include "../transcoder/basisu_xbc7_decoder.h"
+ #include "basisu_bc7e_scalar.h"
+ 

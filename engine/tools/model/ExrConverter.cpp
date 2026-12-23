@@ -6,16 +6,12 @@
 #include <cmath>
 #include <cstdlib>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <utility>
 
 #include "graphics/KtxTexture.hpp"
-#include "haylen/graphics/Image.hpp"
-#include "model/KtxFileWriter.hpp"
 
 namespace haylen::tools::model {
 
@@ -32,29 +28,8 @@ void ExrConverter::ImageRelease::operator()(exr_image* image) const noexcept {
     delete image;
 }
 
-ExrConverter::Result ExrConverter::convert(const std::filesystem::path& input, const std::filesystem::path& output) {
-    const std::string name = input.generic_string();
-    std::ifstream stream(input, std::ios::binary);
-    if (!stream) {
-        throw std::runtime_error(std::format("The OpenEXR image \"{}\" could not be read.", name));
-    }
-
-    const std::vector<std::uint8_t> encoded{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
-    const graphics::HdrImage image = decode(encoded, graphics::Image::kMaxSide, name);
-    const std::vector<std::vector<std::uint16_t>> levels = image.toHalfLevels(true);
-    const std::vector<std::uint8_t> texture = KtxFileWriter::writeHalfFloats(image.getWidth(), image.getHeight(), levels);
-
-    const std::filesystem::path temporary = output.parent_path() / (output.filename().string() + ".converting");
-    {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file.write(reinterpret_cast<const char*>(texture.data()), static_cast<std::streamsize>(texture.size()));
-        if (!file) {
-            throw std::runtime_error(std::format("The texture \"{}\" could not be written.", output.generic_string()));
-        }
-    }
-
-    std::filesystem::rename(temporary, output);
-    return {.width = image.getWidth(), .height = image.getHeight(), .levels = levels.size()};
+bool ExrConverter::isExr(std::span<const std::uint8_t> encoded) noexcept {
+    return encoded.size() >= kSignature.size() && std::equal(kSignature.begin(), kSignature.end(), encoded.begin());
 }
 
 // The reader checks every offset, size and count of the file, loads no more than four floats for each pixel of the largest image, or twice the bytes of the half floats of the largest texture, and the image then keeps within the side and the bytes of a texture of the engine before its light is read.

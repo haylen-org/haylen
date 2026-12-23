@@ -12,12 +12,14 @@
 #include <string>
 #include <vector>
 
+#include "graphics/KtxTexture.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "math/HalfFloat.hpp"
 #include "model/ExrConverter.hpp"
 #include "model/ModelTool.hpp"
+#include "model/TextureEncoder.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
@@ -91,7 +93,7 @@ class ExrConverterTest : public ::testing::Test {
         test::TestFiles::write(folder.getPath() / "sky.exr", image);
         const std::string input = (folder.getPath() / "sky.exr").generic_string();
         const std::string texturePath = (folder.getPath() / "sky.ktx2").generic_string();
-        EXPECT_EQ(run({"texture", "--input", input, "--output", texturePath}), 0) << errors.str();
+        EXPECT_EQ(run({"texture", "--input", input, "--output", texturePath, "--mipmaps"}), 0) << errors.str();
 
         const graphics::TextureImage texture = graphics::TextureImage::decode(test::TestFiles::read(folder.getPath() / "sky.ktx2"), {}, gpu::Device::Capabilities{}, graphics::ImageDecoders{}, "sky.ktx2");
         EXPECT_EQ(texture.getWidth(), width);
@@ -162,7 +164,7 @@ class ExrConverterTest : public ::testing::Test {
 TEST_F(ExrConverterTest, ConvertsTheLightOfAnImageIntoTheHalfFloatsOfATexture) {
     const std::vector<Channel> channels{{"A", {1.0F, 0.5F, 1.0F, 1.0F}}, {"B", {0.0F, 0.0F, 0.0F, 8.0F}}, {"G", {1.0F, 1.0F, 1.0F, 1.0F}}, {"R", {0.5F, 2.0F, 100.0F, 0.25F}}};
     const std::vector<std::vector<float>> levels = convert(exrFile(2, 2, channels), 2, 2);
-    EXPECT_EQ(output.str(), "Wrote the texture of 2 by 2 pixels with 2 levels into \"" + (folder.getPath() / "sky.ktx2").generic_string() + "\".\n");
+    EXPECT_EQ(output.str(), "Wrote the texture of 2 by 2 pixels in half floats with 2 levels into \"" + (folder.getPath() / "sky.ktx2").generic_string() + "\".\n");
     ASSERT_EQ(levels.size(), 2U);
     EXPECT_EQ(levels[0], (std::vector<float>{0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, 0.0F, 0.5F, 100.0F, 1.0F, 0.0F, 1.0F, 0.25F, 1.0F, 8.0F, 1.0F}));
     EXPECT_EQ(levels[1], (std::vector<float>{25.6875F, 1.0F, 2.0F, 0.875F}));
@@ -184,6 +186,29 @@ TEST_F(ExrConverterTest, ConvertsGrayImagesAndTheColorsOfOtherPrimaries) {
     EXPECT_LT(wide[0][1], 0.0F);
 }
 
+// The light of an image keeps its range in UASTC HDR 4x4, in the blocks of ASTC HDR and in BC6H, which the engine reads on a device that samples them and transcodes from UASTC HDR on one that does not, while ETC1S keeps no such light.
+TEST_F(ExrConverterTest, EncodesTheLightInTheFormatsOfHighDynamicRange) {
+    const std::vector<std::uint8_t> image = exrFile(4, 4, {{"Y", std::vector<float>(16, 4.0F)}});
+    gpu::Device::Capabilities device;
+    device.getFormat(gpu::Device::PixelFormat::Astc4x4Hdr).sample = true;
+    // clang-format off
+    const auto read = [&](TextureEncoder::Format format) {
+        const TextureEncoder::Result result = TextureEncoder::encode(image, {.format = format, .mipmaps = true}, 16384, "skies/sky.exr");
+        return graphics::KtxTexture::read(result.file, 16384, device, "skies/sky.ktx2");
+    };
+    // clang-format on
+
+    const graphics::KtxTexture astc = read(TextureEncoder::Format::Astc);
+    EXPECT_EQ(astc.format, gpu::Device::PixelFormat::Astc4x4Hdr);
+    EXPECT_EQ(astc.levels.size(), 3U);
+    EXPECT_EQ(read(TextureEncoder::Format::Bc).format, gpu::Device::PixelFormat::Bc6hUfloat);
+    EXPECT_EQ(read(TextureEncoder::Format::Uastc).format, gpu::Device::PixelFormat::Astc4x4Hdr);
+
+    test::TestFiles::write(folder.getPath() / "sky.exr", image);
+    EXPECT_EQ(run({"texture", "--input", (folder.getPath() / "sky.exr").generic_string(), "--output", (folder.getPath() / "sky.ktx2").generic_string(), "--format", "etc1s"}), 1);
+    EXPECT_EQ(errors.str(), "Error: ETC1S keeps no light of high dynamic range. Encode the image as \"uastc\", \"astc\", \"bc\" or \"none\".\n");
+}
+
 // A file that is damaged, holds no color, holds a value that is not finite or is wider than the side that the caller names fails with a sentence that names it, and the tool names an input that it cannot read.
 TEST_F(ExrConverterTest, RefusesImagesThatItCannotConvert) {
     EXPECT_EQ(refusal({0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0, 'x'}), "The OpenEXR image \"skies/sky.exr\" is damaged, or it is not an OpenEXR file.");
@@ -193,7 +218,7 @@ TEST_F(ExrConverterTest, RefusesImagesThatItCannotConvert) {
 
     const std::string missing = (folder.getPath() / "missing.exr").generic_string();
     EXPECT_EQ(run({"texture", "--input", missing, "--output", (folder.getPath() / "missing.ktx2").generic_string()}), 1);
-    EXPECT_EQ(errors.str(), "Error: The OpenEXR image \"" + missing + "\" could not be read.\n");
+    EXPECT_EQ(errors.str(), "Error: The image \"" + missing + "\" could not be read.\n");
 }
 
 } // namespace haylen::tools::model

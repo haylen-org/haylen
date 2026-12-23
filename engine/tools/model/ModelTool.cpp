@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "model/CollisionBaker.hpp"
-#include "model/ExrConverter.hpp"
 #include "model/FractureBaker.hpp"
 #include "model/ModelPreparer.hpp"
+#include "model/TextureEncoder.hpp"
 
 namespace haylen::tools::model {
 
@@ -90,10 +90,11 @@ void ModelTool::runPrepare(common::CommandLine& arguments) {
 void ModelTool::runTexture(common::CommandLine& arguments) {
     const std::filesystem::path input = arguments.takeOption("input");
     const std::filesystem::path target = arguments.takeOption("output");
+    const auto options = arguments.takeOptions<TextureEncoder::Options>();
     arguments.finish();
 
-    const ExrConverter::Result result = ExrConverter::convert(input, target);
-    output << std::format("Wrote the texture of {} by {} pixels with {} levels into \"{}\".\n", result.width, result.height, result.levels, target.generic_string());
+    const TextureEncoder::Result result = TextureEncoder::write(input, target, options);
+    output << std::format("Wrote the texture of {} by {} pixels in {} with {} levels into \"{}\".\n", result.width, result.height, result.encoding, result.levels, target.generic_string());
 }
 
 } // namespace haylen::tools::model

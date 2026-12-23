@@ -117,6 +117,15 @@ class DependenciesTest:
         linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-tinyexr" in (Repository.ROOT / name).read_text(encoding="utf-8")]
         assert linking == ["engine/tools/model/CMakeLists.txt"]
 
+    def test_the_encoders_of_textures_stay_in_the_model_tool(self):
+        """The encoders of Basis Universal and of ASTC write the textures of apps for the model tool alone, so only its sources include them, only its library links them and no app carries an encoder."""
+        for header, target in (("<basisu_comp.h>", "haylen-basis-encoder"), ("<astcenc.h>", "haylen-astc-encoder")):
+            including = [name for name in TrackedFiles.names("engine") if PurePosixPath(name).suffix in (".cpp", ".hpp") and header in (Repository.ROOT / name).read_text(encoding="utf-8")]
+            assert including
+            assert [name for name in including if not name.startswith("engine/tools/model/")] == []
+            linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if target in (Repository.ROOT / name).read_text(encoding="utf-8")]
+            assert linking == ["engine/tools/model/CMakeLists.txt"]
+
     def test_no_file_of_the_engine_names_a_library_of_immediate_guis(self):
         naming = [name for name in TrackedFiles.names("engine") if DependenciesTest.IMMEDIATE_GUI.search((Repository.ROOT / name).read_bytes())]
         assert naming == []
