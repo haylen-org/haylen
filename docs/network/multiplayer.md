@@ -62,7 +62,7 @@ The steps of a match do not follow the frames of the app. A phone draws 120 fram
 local net = require('haylen.net')
 
 -- Keeps every player of a match at the step of its authority.
-local MatchTime = {}
+local MatchTime = {lastStep = 0x7fffffff}
 MatchTime.__index = MatchTime
 
 function MatchTime.new(peer, authority, options)
@@ -83,7 +83,7 @@ function MatchTime:advance(dt)
     end
 end
 
--- Takes a ping or its answer, and returns whether the message was one of them.
+-- Takes a ping or its answer, and returns whether the message was one of them. An answer that no clock gives is none.
 function MatchTime:hear(player, data)
     local kind = data:sub(1, 1)
     if kind == 'P' and #data == 9 then
@@ -92,8 +92,7 @@ function MatchTime:hear(player, data)
         return true
     elseif kind == 'A' and #data == 17 and player == self.authority then
         local _, sentTime, step = string.unpack('<c1dd', data)
-        self.clock:addSample(sentTime, step)
-        return true
+        return step <= MatchTime.lastStep and (pcall(self.clock.addSample, self.clock, sentTime, step))
     end
 
     return false
@@ -140,7 +139,7 @@ function RollbackMatch.new(peer, players)
     end
 
     self.slot, self.players = self.slots[peer.localPlayer], self.state.players
-    snapshots.addTable('arena', self.state, {owner = self})
+    self.part = snapshots.addTable('arena', self.state)
     return self
 end
 
@@ -246,11 +245,19 @@ function RollbackMatch:take(player, data)
     end
 end
 
+-- Leaves the match and takes its state out of the snapshots, so another match can start in the same run of the app.
+function RollbackMatch:close()
+    self.peer:close()
+    self.part:disconnect()
+    snapshots.discard(self.step)
+end
+
 return RollbackMatch
 ```
 
 - **`inputDelay`** makes the own buttons wait two steps, 33 milliseconds, before they count. Most commands then arrive in time and need no correction. People do not notice two steps, and they start to at about four.
 - **`maxPrediction`** bounds how far a player runs ahead of the commands of the others. When the network stops, the match waits after eight steps instead of drifting apart. A rollback therefore plays at most about eight steps in one frame, so measure that eight steps of your simulation fit in a frame of your slowest device.
+- **`close`** ends the match, and the scene of the match calls it in its `exit` hook, whether the match ended or the player left. The snapshots belong to the app, so a match that stays in them keeps the next one from starting.
 - **Sounds and bursts of particles** hold while the steps play again, since `snapshots.setResimulating` tells the engine, so a hit sounds once.
 
 ### The rules of rollback code

@@ -63,7 +63,7 @@ function RollbackMatch:begin(player, profile)
         local rider = World.addRider(self.world, slot)
         rider.name, rider.skin = known.name, known.skin
     end
-    snapshots.addTable('duel', self.world, {owner = self})
+    self.part = snapshots.addTable('duel', self.world)
 end
 
 -- Gives the command to a step a little ahead, so it reaches the other player before the step runs there.
@@ -155,8 +155,13 @@ function RollbackMatch:take(data)
     end
 end
 
+-- Leaves the match and takes its state out of the snapshots, so another match can start in the same run of the app.
 function RollbackMatch:close()
     self.peer:close()
+    if self.part then
+        self.part:disconnect()
+        snapshots.discard(self.step)
+    end
 end
 
 return RollbackMatch
