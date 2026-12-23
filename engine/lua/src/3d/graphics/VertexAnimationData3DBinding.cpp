@@ -12,13 +12,11 @@
 #include "3d/graphics/MeshTools3DBinding.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
-#include "haylen/core/Engine.hpp"
-#include "haylen/core/JobSystem.hpp"
+#include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
-#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -33,20 +31,6 @@ void VertexAnimationData3DBinding::install(lua_State* L) {
     lua::ClassBuilder<VertexAnimationData3D>(L).property("mesh", &lua::Binding::native<&getMesh>).property("clips", &lua::Binding::native<&getClips>).property("materials", &lua::Binding::native<&getMaterials>).property("box", &lua::Binding::native<&getBox>).property("byteSize", &lua::Binding::native<&getByteSize>).function("encode", &lua::Binding::native<&encode>).function("sample", &lua::Binding::native<&sample>).install();
 }
 
-template <typename Work> int VertexAnimationData3DBinding::pushAsync(lua_State* L, int options, std::string_view function, Work work) {
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const lua::Promise promise(engine);
-
-    // clang-format off
-    engine.getJobs().run(std::move(work), [promise](haylen::core::JobSystem::Result<VertexAnimationData3D> result) {
-        promise.settle(std::move(result), &VertexAnimationData3DBinding::pushData);
-    });
-    // clang-format on
-    promise.tie(L, options, function);
-    promise.push(L);
-    return 1;
-}
-
 void VertexAnimationData3DBinding::pushData(lua_State* L, const VertexAnimationData3D& data) {
     lua::Userdata::emplace<VertexAnimationData3D>(L, data);
 }
@@ -58,7 +42,7 @@ int VertexAnimationData3DBinding::create(lua_State* L) {
 }
 
 int VertexAnimationData3DBinding::createAsync(lua_State* L) {
-    return pushAsync(L, 1, "graphics3d.newVertexAnimationDataAsync", [source = readSource(L, 1, lua::Promise::kTieOptions)] { return VertexAnimationData3D::fromFrames(source.mesh, source.sequences, source.materials); });
+    return lua::AsyncJob::run(L, 1, "graphics3d.newVertexAnimationDataAsync", [source = readSource(L, 1, lua::Promise::kTieOptions)] { return VertexAnimationData3D::fromFrames(source.mesh, source.sequences, source.materials); }, &pushData);
 }
 
 // The bytes are copied before the call returns, so the string or the view may change once it does.
@@ -69,9 +53,9 @@ int VertexAnimationData3DBinding::bakeAsync(lua_State* L) {
     VertexAnimationBaker3D::Options options = readBake(L, 2, name);
 
     // clang-format off
-    return pushAsync(L, 2, "graphics3d.bakeVertexAnimationAsync", [bytes = std::move(bytes), name = std::move(name), options = std::move(options)] {
+    return lua::AsyncJob::run(L, 2, "graphics3d.bakeVertexAnimationAsync", [bytes = std::move(bytes), name = std::move(name), options = std::move(options)] {
         return VertexAnimationBaker3D::bake(haylen::graphics3d::ModelData3D::fromGltfWithoutImages(haylen::gltf::Reader::read(bytes, name)), options);
-    });
+    }, &pushData);
     // clang-format on
 }
 

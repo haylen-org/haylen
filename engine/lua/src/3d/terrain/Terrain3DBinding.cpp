@@ -33,6 +33,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "math/Geometry3DBinding.hpp"
 
 namespace haylen::lua::terrain3d {
 
@@ -77,23 +78,6 @@ int Terrain3DBinding::readLayer(lua_State* L, int index) {
     }
 
     return static_cast<int>(layer - 1);
-}
-
-void Terrain3DBinding::pushHit(lua_State* L, const std::optional<haylen::math::RayHit3D>& hit) {
-    if (!hit) {
-        lua_pushnil(L);
-        return;
-    }
-
-    lua_createtable(L, 0, 4);
-    lua::Stack::push(L, hit->point);
-    lua_setfield(L, -2, "point");
-    lua::Stack::push(L, hit->normal);
-    lua_setfield(L, -2, "normal");
-    lua::Stack::push(L, hit->distance);
-    lua_setfield(L, -2, "distance");
-    lua::Stack::push(L, hit->fraction);
-    lua_setfield(L, -2, "fraction");
 }
 
 void Terrain3DBinding::pushChunks(lua_State* L, std::span<const TerrainLod3D::Tile> tiles, std::span<const TerrainLod3D::Chunk> chunks) {
@@ -270,7 +254,7 @@ int Terrain3DBinding::normalAt(lua_State* L) {
 
 int Terrain3DBinding::raycast(lua_State* L) {
     const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
-    pushHit(L, terrain.raycast(lua::Stack::read<haylen::math::Ray3D>(L, 2)));
+    lua::math::Geometry3DBinding::pushHit(L, terrain.raycast(lua::Stack::read<haylen::math::Ray3D>(L, 2)));
     return 1;
 }
 

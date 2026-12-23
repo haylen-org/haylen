@@ -15,6 +15,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "math/Geometry3DBinding.hpp"
 
 namespace haylen::lua::terrain3d {
 
@@ -122,7 +123,7 @@ int TerrainTiles3DBinding::normalAt(lua_State* L) {
 
 int TerrainTiles3DBinding::raycast(lua_State* L) {
     const TerrainTiles3D& tiles = lua::Userdata::check<TerrainTiles3D>(L, 1);
-    Terrain3DBinding::pushHit(L, tiles.raycast(lua::Stack::read<haylen::math::Ray3D>(L, 2)));
+    lua::math::Geometry3DBinding::pushHit(L, tiles.raycast(lua::Stack::read<haylen::math::Ray3D>(L, 2)));
     return 1;
 }
 

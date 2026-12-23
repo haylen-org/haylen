@@ -5,6 +5,7 @@
 #include <array>
 #include <string_view>
 
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Noise3D.hpp"
 
@@ -27,9 +28,11 @@ class Noise3DBinding final {
     // Sets the constructor `noise3d` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
-  private:
+    // Reads the options of a fractal, whose keys are `kFractalFields`, from the options table of any function that sums octaves of the noise.
     static constexpr std::array<std::string_view, 6> kFractalFields{"basis", "fractal", "octaves", "lacunarity", "gain", "pingPongStrength"};
+    static void readFractal(const lua::Options& fields, haylen::math::Noise3D::FractalOptions& options);
 
+  private:
     static int newNoise(lua_State* L);
     static int perlin(lua_State* L);
     static int simplex(lua_State* L);

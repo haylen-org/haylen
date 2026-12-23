@@ -13,6 +13,7 @@
 #include "haylen/2d/procedural/Autotile.hpp"
 #include "haylen/2d/tiled/WangSet.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -202,7 +203,7 @@ int MapGeneratorsBinding::cellularAutomatonAsync(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, 1, "procedural2d.cellularAutomatonAsync", [options, random]() mutable {
+    return lua::AsyncJob::run(L, 1, "procedural2d.cellularAutomatonAsync", [options, random]() mutable {
         return haylen::procedural2d::CellularAutomaton::generate(options, random);
     }, [](lua_State* state, haylen::spatial2d::CellGrid grid) { lua::Userdata::emplace<haylen::spatial2d::CellGrid>(state, std::move(grid)); });
     // clang-format on
@@ -236,7 +237,7 @@ int MapGeneratorsBinding::drunkardWalkAsync(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, 1, "procedural2d.drunkardWalkAsync", [options, random]() mutable {
+    return lua::AsyncJob::run(L, 1, "procedural2d.drunkardWalkAsync", [options, random]() mutable {
         return haylen::procedural2d::DrunkardWalk::generate(options, random);
     }, [](lua_State* state, haylen::spatial2d::CellGrid grid) { lua::Userdata::emplace<haylen::spatial2d::CellGrid>(state, std::move(grid)); });
     // clang-format on
@@ -254,7 +255,7 @@ int MapGeneratorsBinding::dungeonAsync(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, 1, "procedural2d.dungeonAsync", [options, random]() mutable {
+    return lua::AsyncJob::run(L, 1, "procedural2d.dungeonAsync", [options, random]() mutable {
         return haylen::procedural2d::Dungeon::generate(options, random);
     }, [](lua_State* state, haylen::procedural2d::Dungeon::Result result) { pushDungeon(state, std::move(result)); });
     // clang-format on
@@ -295,7 +296,7 @@ int MapGeneratorsBinding::mazeAsync(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, 1, "procedural2d.mazeAsync", [width, height, algorithm, random]() mutable {
+    return lua::AsyncJob::run(L, 1, "procedural2d.mazeAsync", [width, height, algorithm, random]() mutable {
         return haylen::procedural2d::Maze::generate(width, height, algorithm, random);
     }, [](lua_State* state, haylen::procedural2d::Maze result) { lua::Userdata::emplace<haylen::procedural2d::Maze>(state, std::move(result)); });
     // clang-format on
@@ -319,7 +320,7 @@ int MapGeneratorsBinding::waveFunctionCollapseAsync(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, 1, "procedural2d.waveFunctionCollapseAsync", [rules = std::move(rules), options = std::move(options), random]() mutable {
+    return lua::AsyncJob::run(L, 1, "procedural2d.waveFunctionCollapseAsync", [rules = std::move(rules), options = std::move(options), random]() mutable {
         return haylen::procedural2d::WaveFunctionCollapse::generate(rules, options, random);
     }, [](lua_State* state, std::optional<haylen::spatial2d::CellGrid> tiles) { pushCollapse(state, std::move(tiles)); });
     // clang-format on

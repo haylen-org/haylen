@@ -56,6 +56,15 @@ int Noise3DBinding::cellular(lua_State* L) {
     return 3;
 }
 
+void Noise3DBinding::readFractal(const lua::Options& fields, haylen::math::Noise3D::FractalOptions& options) {
+    fields.read("basis", options.basis);
+    fields.read("fractal", options.fractal);
+    fields.read("octaves", options.octaves);
+    fields.read("lacunarity", options.lacunarity);
+    fields.read("gain", options.gain);
+    fields.read("pingPongStrength", options.pingPongStrength);
+}
+
 // Reads `{basis = 'simplex', fractal = 'fbm', octaves = 4, lacunarity = 2, gain = 0.5, pingPongStrength = 2}`.
 haylen::math::Noise3D::FractalOptions Noise3DBinding::readFractal(lua_State* L, int index) {
     haylen::math::Noise3D::FractalOptions options;
@@ -64,13 +73,7 @@ haylen::math::Noise3D::FractalOptions Noise3DBinding::readFractal(lua_State* L, 
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    const lua::Options fields(L, index, {kFractalFields});
-    fields.read("basis", options.basis);
-    fields.read("fractal", options.fractal);
-    fields.read("octaves", options.octaves);
-    fields.read("lacunarity", options.lacunarity);
-    fields.read("gain", options.gain);
-    fields.read("pingPongStrength", options.pingPongStrength);
+    readFractal(lua::Options(L, index, {kFractalFields}), options);
     return options;
 }
 

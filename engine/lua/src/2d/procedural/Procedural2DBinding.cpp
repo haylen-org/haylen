@@ -8,15 +8,18 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <utility>
 
 #include "2d/procedural/MapGeneratorsBinding.hpp"
 #include "2d/procedural/PlacementBinding.hpp"
 #include "haylen/2d/tiled/Object.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -282,7 +285,7 @@ int Procedural2DBinding::scatterAsync(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random random = readGenerator(L, 1, local);
     // clang-format off
-    return spawn(L, 1, "procedural2d.scatterAsync", [region = std::move(region), options = std::move(options), random]() mutable {
+    return lua::AsyncJob::run(L, 1, "procedural2d.scatterAsync", [region = std::move(region), options = std::move(options), random]() mutable {
         return haylen::procedural2d::Scatter::generate(region, options, random);
     }, [](lua_State* state, const std::vector<haylen::procedural2d::Scatter::Point>& points) { pushPoints(state, points); });
     // clang-format on
@@ -380,7 +383,7 @@ int Procedural2DBinding::voronoiAsync(lua_State* L) {
     const auto bounds = lua::Stack::read<haylen::math::Rect2D>(L, 2);
     lua::Promise::checkOptions(L, 3);
     // clang-format off
-    return spawn(L, 3, "procedural2d.voronoiAsync", [points = std::move(points), bounds]() mutable {
+    return lua::AsyncJob::run(L, 3, "procedural2d.voronoiAsync", [points = std::move(points), bounds]() mutable {
         return haylen::math::Voronoi2D(std::move(points), bounds).getCells();
     }, [](lua_State* state, const std::vector<std::vector<haylen::math::Vec2>>& cells) { lua::Stack::push(state, cells); });
     // clang-format on
@@ -404,7 +407,7 @@ int Procedural2DBinding::relaxAsync(lua_State* L) {
     haylen::math::Voronoi2D::requireIterations(iterations);
     lua::Promise::checkOptions(L, 4);
     // clang-format off
-    return spawn(L, 4, "procedural2d.relaxAsync", [points = std::move(points), bounds, iterations]() mutable {
+    return lua::AsyncJob::run(L, 4, "procedural2d.relaxAsync", [points = std::move(points), bounds, iterations]() mutable {
         return haylen::math::Voronoi2D::relax(std::move(points), bounds, iterations);
     }, [](lua_State* state, const std::vector<haylen::math::Vec2>& sites) { lua::Stack::push(state, sites); });
     // clang-format on

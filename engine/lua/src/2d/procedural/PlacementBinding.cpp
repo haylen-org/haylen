@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "2d/procedural/Procedural2DBinding.hpp"
+#include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -113,7 +114,7 @@ int PlacementBinding::placeAsync(lua_State* L) {
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
-    return Procedural2DBinding::spawn(L, 1, "procedural2d.placeAsync", [options = std::move(options), random]() mutable {
+    return lua::AsyncJob::run(L, 1, "procedural2d.placeAsync", [options = std::move(options), random]() mutable {
         return haylen::procedural2d::Placement::place(options, random);
     }, [](lua_State* state, const haylen::procedural2d::Placement::Result& result) { pushResult(state, result); });
     // clang-format on

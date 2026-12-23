@@ -66,8 +66,6 @@ class VertexAnimationData3DBinding final {
     [[nodiscard]] static std::vector<std::optional<std::size_t>> readPlaces(lua_State* L, int index);
     [[nodiscard]] static haylen::graphics3d::VertexAnimationBaker3D::Options readBake(lua_State* L, int index, std::string& name);
 
-    // Runs the work on the task pool and pushes the promise of the data it makes, which the `owner` and the `cancel` of the options at index give up, under the name of the function.
-    template <typename Work> static int pushAsync(lua_State* L, int options, std::string_view function, Work work);
     static void pushData(lua_State* L, const haylen::graphics3d::VertexAnimationData3D& data);
 
     static int getMesh(lua_State* L);

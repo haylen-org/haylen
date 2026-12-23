@@ -3,7 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <memory>
-#include <optional>
 #include <span>
 #include <string_view>
 
@@ -11,7 +10,6 @@
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
-#include "haylen/math/RayHit3D.hpp"
 
 struct lua_State;
 
@@ -50,9 +48,6 @@ class Terrain3DBinding final {
 
     // Reads a chunk table that `selectChunks` returned and finds its tile in the list.
     [[nodiscard]] static haylen::terrain3d::TerrainLod3D::Chunk readChunk(lua_State* L, int index, std::span<const haylen::terrain3d::TerrainLod3D::Tile> tiles);
-
-    // Pushes a hit as `{point, normal, distance, fraction}`, or `nil` without one.
-    static void pushHit(lua_State* L, const std::optional<haylen::math::RayHit3D>& hit);
 
     // Pushes the mesh of a chunk on the GPU as a `Mesh3D`.
     static void pushChunkMesh(lua_State* L, std::span<const haylen::terrain3d::TerrainLod3D::Tile> tiles, const haylen::terrain3d::TerrainLod3D::Chunk& chunk);
