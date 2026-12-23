@@ -113,9 +113,12 @@ void Autoloads::add(lua_State* L, const std::string& name, const std::string& mo
     lua_pop(main, 1);
 
     // What `start` registers without an owner lives as long as the autoload, so the reload of a module whose top level adds the autoload, which keeps it and never starts it again, ends none of it.
-    {
+    try {
         const Owners::DefaultScope unowned(main, 0);
-        call(entries.back(), "start");
+        call(entries.back().table, "start");
+    } catch (...) {
+        release(takeOut(name));
+        throw;
     }
 
     Runtime::getEngine(main).getEvents().emit(AutoloadStarted{.name = name});
@@ -130,10 +133,10 @@ bool Autoloads::hasModule(std::string_view module) const noexcept {
     return std::ranges::any_of(entries, [module](const Entry& entry) { return !entry.stopped && entry.module == module; });
 }
 
-void Autoloads::call(const Entry& entry, const char* method, int arguments, const std::function<void(lua_State*)>& pushArguments) {
+void Autoloads::call(const Reference& table, const char* method, int arguments, const std::function<void(lua_State*)>& pushArguments) {
     // clang-format off
-    Runtime::protectedRun(entry.table.getState(), [&](lua_State* L) {
-        entry.table.push(L);
+    Runtime::protectedRun(table.getState(), [&](lua_State* L) {
+        table.push(L);
         lua_getfield(L, -1, method);
         if (!lua_isfunction(L, -1)) {
             lua_pop(L, 2);
@@ -168,7 +171,7 @@ void Autoloads::fixedUpdate(haylen::core::Engine& engine, float stepSeconds) {
     compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
         if (!entries[index].stopped && canProcess(engine, entries[index])) {
-            call(entries[index], "fixedUpdate", 1, [stepSeconds](lua_State* L) { lua_pushnumber(L, stepSeconds); });
+            call(entries[index].table, "fixedUpdate", 1, [stepSeconds](lua_State* L) { lua_pushnumber(L, stepSeconds); });
         }
     }
 }
@@ -177,7 +180,7 @@ void Autoloads::update(haylen::core::Engine& engine, float deltaSeconds) {
     compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
         if (!entries[index].stopped && canProcess(engine, entries[index])) {
-            call(entries[index], "update", 1, [deltaSeconds](lua_State* L) { lua_pushnumber(L, deltaSeconds); });
+            call(entries[index].table, "update", 1, [deltaSeconds](lua_State* L) { lua_pushnumber(L, deltaSeconds); });
         }
     }
 }
@@ -186,7 +189,7 @@ void Autoloads::lateUpdate(haylen::core::Engine& engine, float deltaSeconds) {
     compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
         if (!entries[index].stopped && canProcess(engine, entries[index])) {
-            call(entries[index], "lateUpdate", 1, [deltaSeconds](lua_State* L) { lua_pushnumber(L, deltaSeconds); });
+            call(entries[index].table, "lateUpdate", 1, [deltaSeconds](lua_State* L) { lua_pushnumber(L, deltaSeconds); });
         }
     }
 }
@@ -195,7 +198,7 @@ void Autoloads::render() {
     compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
         if (!entries[index].stopped) {
-            call(entries[index], "render");
+            call(entries[index].table, "render");
         }
     }
 }
@@ -204,7 +207,7 @@ void Autoloads::ui() {
     compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
         if (!entries[index].stopped) {
-            call(entries[index], "ui");
+            call(entries[index].table, "ui");
         }
     }
 }
@@ -213,7 +216,7 @@ void Autoloads::overlay() {
     compact();
     for (std::size_t index = 0; index < entries.size(); ++index) {
         if (!entries[index].stopped) {
-            call(entries[index], "overlay");
+            call(entries[index].table, "overlay");
         }
     }
 }
@@ -222,23 +225,56 @@ void Autoloads::compact() {
     std::erase_if(entries, [](const Entry& entry) { return entry.stopped; });
 }
 
-void Autoloads::remove(haylen::core::Engine& engine, std::string_view name) {
+Reference Autoloads::takeOut(std::string_view name) {
     const auto found = std::ranges::find_if(entries, [name](const Entry& entry) { return !entry.stopped && entry.name == name; });
     if (found == entries.end()) {
-        return;
+        return {};
     }
 
     found->stopped = true;
-    const std::string removed = found->name;
     lua_State* L = found->table.getState();
     pushTable(L);
     lua_pushnil(L);
-    lua_setfield(L, -2, removed.c_str());
+    lua_setfield(L, -2, found->name.c_str());
     lua_pop(L, 1);
+    return std::move(found->table);
+}
+
+// The table stays with the scripts that required the module, so what the autoload owns ends here and not with its table.
+void Autoloads::release(const Reference& table) {
+    if (!table.isValid()) {
+        return;
+    }
+
+    // clang-format off
+    Runtime::protectedRun(table.getState(), [&table](lua_State* L) {
+        table.push(L);
+        Owners::release(L, lua_gettop(L));
+    });
+    // clang-format on
+}
+
+// An autoload that fails to stop still lets go of what it owns and is told as stopped.
+void Autoloads::remove(haylen::core::Engine& engine, std::string_view name) {
+    const std::string removed(name);
+    const Reference table = takeOut(removed);
+    if (!table.isValid()) {
+        return;
+    }
 
     const haylen::core::Engine::PhaseScope scope(engine, haylen::core::Engine::Phase::Lifecycle);
-    call(*found, "stop");
+    std::exception_ptr failure;
+    try {
+        call(table, "stop");
+    } catch (...) {
+        failure = std::current_exception();
+    }
+
+    release(table);
     engine.getEvents().emit(AutoloadStopped{.name = removed});
+    if (failure) {
+        std::rethrow_exception(failure);
+    }
 }
 
 // Every autoload stops even when an earlier one fails, and the first failure is raised again at the end.
@@ -260,7 +296,7 @@ void Autoloads::stop(haylen::core::Engine& engine) {
     // clang-format on
 
     for (auto entry = stopping.rbegin(); entry != stopping.rend(); ++entry) {
-        attempt([&entry] { call(*entry, "stop"); });
+        attempt([&entry] { call(entry->table, "stop"); });
         attempt([&engine, &entry] { engine.getEvents().emit(AutoloadStopped{.name = entry->name}); });
     }
 

@@ -39,7 +39,7 @@ class Autoloads final {
 
     static void registerEvents(haylen::core::TypeRegistry& types);
 
-    // Loads the module, keeps its table under the name and calls its `start`. A name can only be taken once, and taking it again for the same module keeps the autoload.
+    // Loads the module, keeps its table under the name and calls its `start`. A name can only be taken once, and taking it again for the same module keeps the autoload. A module whose `start` fails is no autoload, so another call may add it again.
     void add(lua_State* L, const std::string& name, const std::string& module);
 
     // Names an autoload after its module, with the last part in camel case, so `state.player-data` becomes `playerData`.
@@ -61,7 +61,7 @@ class Autoloads final {
     void ui();
     void overlay();
 
-    // Calls `stop` on the autoload of the name and takes it out of `haylen.autoloads`, such as the autoload of a plugin whose owner ended. A name of no autoload does nothing, since the app stops every autoload as it stops.
+    // Calls `stop` on the autoload of the name takes it out of `haylen.autoloads` and ends what it owns, such as the autoload of a plugin whose owner ended. A name of no autoload does nothing, since the app stops every autoload as it stops.
     void remove(haylen::core::Engine& engine, std::string_view name);
 
     // Calls `stop` on every autoload, the last one first, and lets go of them.
@@ -78,9 +78,14 @@ class Autoloads final {
 
     static constexpr const char* kTable = "haylen.autoloads";
 
+    // Takes the autoload of the name out of `haylen.autoloads` and marks it as stopped, and returns its table, or nothing for a name of no autoload.
+    [[nodiscard]] Reference takeOut(std::string_view name);
+
+    // Ends everything that the table of an autoload owns.
+    static void release(const Reference& table);
     void compact();
     [[nodiscard]] static bool canProcess(haylen::core::Engine& engine, const Entry& entry);
-    static void call(const Entry& entry, const char* method, int arguments = 0, const std::function<void(lua_State*)>& pushArguments = {});
+    static void call(const Reference& table, const char* method, int arguments = 0, const std::function<void(lua_State*)>& pushArguments = {});
 
     std::vector<Entry> entries;
 };

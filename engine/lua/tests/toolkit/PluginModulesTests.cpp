@@ -241,6 +241,30 @@ TEST_F(PluginModulesTest, AnAutoloadOfAPluginLoadsWhileTheAppRunsAndStopsWhenItL
     getModules(engine).remove(module);
 }
 
+// An autoload that failed to start hears nothing, and one that left hears nothing more through what it owns.
+TEST_F(PluginModulesTest, AnAutoloadOfAPluginThatFailedOrLeftHearsNothing) {
+    test::LuaFixture fixture;
+    haylen::core::Engine& engine = fixture.engine();
+    fixture.runLua("events = require('haylen.events') heard = {}");
+    PluginModule broken("return {start = function() error('no network') end, update = function() heard[#heard + 1] = 'broken' end}", {});
+    PluginModule tracker("return {start = function(self) events.on('score', function() heard[#heard + 1] = 'score' end, {owner = self}) end}", {});
+    const HaylenHandle brokenModule = getModules(engine).add("broken", broken.getClient(), 0);
+    const HaylenHandle trackerModule = getModules(engine).add("tracker", tracker.getClient(), 0);
+    PluginAutoload brokenAutoload("broken");
+    PluginAutoload trackerAutoload("tracker");
+
+    EXPECT_THROW(static_cast<void>(getAutoloads(engine).add(brokenAutoload.getClient(), 0)), haylen::core::ContractError);
+    const HaylenHandle handle = getAutoloads(engine).add(trackerAutoload.getClient(), 0);
+    fixture.frames(1);
+    fixture.runLua("events.emit('score')");
+    getAutoloads(engine).remove(handle);
+    fixture.runLua("events.emit('score')");
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ' ') .. ' ' .. tostring(require('haylen').autoloads.broken)"), "score nil");
+
+    getModules(engine).remove(trackerModule);
+    getModules(engine).remove(brokenModule);
+}
+
 // The name of a service answers with the one published last, and one that leaves hands the name back to the one before it.
 TEST_F(PluginModulesTest, ScriptsReachTheServicePublishedLastUnderAName) {
     test::LuaFixture fixture;

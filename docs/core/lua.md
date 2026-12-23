@@ -1148,7 +1148,7 @@ print(forest.trees)
 
 ### Autoloads of plugins
 
-A plugin adds an autoload, an app-wide module that lives as long as the app and receives the lifecycle callbacks, through the registry `haylen.lua.Autoloads` of the plugin contract. The autoload is an object that implements the interface `Autoload`, whose `getModule` returns the name of the Lua module that `require` loads, such as a module of the plugin. An autoload that a plugin adds before the app starts loads before the autoloads of `lua.autoloads` of `haylen.json`, and one that it adds while the app runs loads at once. It takes the name that [`haylen.autoload`](../lua-api/haylen.md#haylenautoloadname-module) gives its module, so `analytics-hub` is `haylen.autoloads.analyticsHub`. The end of its owner calls the `stop` of its table and takes it out of `haylen.autoloads`.
+A plugin adds an autoload, an app-wide module that lives as long as the app and receives the lifecycle callbacks, through the registry `haylen.lua.Autoloads` of the plugin contract. The autoload is an object that implements the interface `Autoload`, whose `getModule` returns the name of the Lua module that `require` loads, such as a module of the plugin. An autoload that a plugin adds before the app starts loads before the autoloads of `lua.autoloads` of `haylen.json`, and one that it adds while the app runs loads at once. It takes the name that [`haylen.autoload`](../lua-api/haylen.md#haylenautoloadname-module) gives its module, so `analytics-hub` is `haylen.autoloads.analyticsHub`. The end of its owner calls the `stop` of its table, takes it out of `haylen.autoloads` and ends what the table owns.
 
 ```cpp
 class AnalyticsAutoload final : public haylen::lua::AutoloadProvider {

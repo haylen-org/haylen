@@ -396,7 +396,7 @@ With one argument, `haylen.autoload(module)`, the name is the last part of the m
 
 Adding the same module under the same name again returns the autoload that exists. So a module that adds an autoload at its top level runs again unchanged when it [reloads](hot-reload.md). What `start` registers without an `owner` then lives as long as the autoload, instead of ending with that reload. Starting an autoload publishes the event `autoloadStarted` with its name.
 
-The call raises an error when the name is empty, when another module already has the name, when the module returns something other than a table, and when the table is already another autoload. The [errors](#errors) section lists the messages. An error inside the module or its `start` shows on the error screen with the stack of the module.
+The call raises an error when the name is empty, when another module already has the name, when the module returns something other than a table, and when the table is already another autoload. The [errors](#errors) section lists the messages. An error inside the module or its `start` shows on the error screen with the stack of the module. A module whose `start` failed is no autoload, so an app that catches the error may add it again.
 
 ```lua
 -- The file `source/systems/music.lua`.
