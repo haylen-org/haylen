@@ -349,6 +349,10 @@ target_include_directories(haylen-lua
 )
 target_link_libraries(haylen-lua PUBLIC haylen-engine varn-core PRIVATE haylen-fast-float haylen-monocypher)
 haylen_enable_warnings(haylen-lua)
+if(MSVC)
+  # Every function that a binding hands to Lua is a template instance of its own, and MSVC puts each one in a section, so the sources of the bindings with many functions pass the 65279 sections of its plain object format.
+  target_compile_options(haylen-lua PRIVATE /bigobj)
+endif()
 haylen_enable_coverage(haylen-lua)
 
 # The Lua modules of the optional built-in plugins join the Lua layer while the build holds their plugins, whose libraries the Lua layer links.
