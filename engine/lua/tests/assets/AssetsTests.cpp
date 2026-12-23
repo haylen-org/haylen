@@ -377,7 +377,7 @@ TEST_F(AssetsTest, SetsTheUploadBudgetAndCountsWaitingUploads) {
     EXPECT_EQ(lua("return assets.uploadBudget()"), "0.004");
     lua("assets.setUploadBudget(0.008)");
     EXPECT_EQ(lua("return assets.uploadBudget()"), "0.008");
-    EXPECT_NE(lua("assets.setUploadBudget(-1)").find("The upload budget cannot be negative."), std::string::npos);
+    EXPECT_NE(lua("assets.setUploadBudget(-1)").find("The upload budget must be a number of seconds from 0."), std::string::npos);
     EXPECT_EQ(lua("return assets.uploadBudget()"), "0.008");
 
     // An app in the background keeps its decoded assets waiting for the frame thread until it comes back.

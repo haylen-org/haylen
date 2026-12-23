@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <exception>
 #include <mutex>
 #include <new>
@@ -882,13 +883,13 @@ std::shared_ptr<void> Manager::decode(Request& request, const Loader& loader) {
 
 std::shared_ptr<void> Manager::finalize(std::shared_ptr<void> decoded, const Request& request, const Loader& loader) {
     const debug::TraceSpan span("create", request.path);
-    static_cast<void>(advanceUpload(decoded, request, loader, std::chrono::steady_clock::time_point::max()));
+    static_cast<void>(advanceUpload(decoded, request, loader, Deadline::max()));
     std::shared_ptr<void> asset;
     create(request, [&] { asset = loader.finalize(std::move(decoded), request); });
     return asset;
 }
 
-bool Manager::advanceUpload(const std::shared_ptr<void>& decoded, const Request& request, const Loader& loader, std::chrono::steady_clock::time_point deadline) {
+bool Manager::advanceUpload(const std::shared_ptr<void>& decoded, const Request& request, const Loader& loader, Deadline deadline) {
     if (!loader.upload) {
         return true;
     }
@@ -1477,9 +1478,7 @@ std::size_t Manager::releaseUnused() {
 
 bool Manager::finalizePending() {
     resumeParked();
-    const auto start = std::chrono::steady_clock::now();
-    const auto budget = std::chrono::duration<double>(uploadBudget);
-    const auto deadline = start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(budget);
+    const Deadline deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(uploadBudget);
     bool finished = false;
     do {
         if (uploads.empty()) {
@@ -1526,14 +1525,14 @@ bool Manager::finalizePending() {
 
         finish(upload.key, asset, upload.error);
         finished = true;
-    } while (std::chrono::steady_clock::now() - start < budget);
+    } while (std::chrono::steady_clock::now() < deadline);
 
     return finished;
 }
 
 void Manager::setUploadBudget(double seconds) {
-    if (seconds < 0.0) {
-        throw std::invalid_argument("The upload budget cannot be negative.");
+    if (std::isnan(seconds) || seconds < 0.0) {
+        throw std::invalid_argument("The upload budget must be a number of seconds from 0.");
     }
 
     uploadBudget = seconds;

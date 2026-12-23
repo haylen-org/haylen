@@ -358,6 +358,9 @@ class Manager final {
 
     static constexpr double kDefaultUploadBudget = 0.004;
 
+    // The moment that ends the upload budget of a frame, in seconds as a floating point number, so a budget of any size, such as an endless one, has one.
+    using Deadline = std::chrono::time_point<std::chrono::steady_clock, std::chrono::duration<double>>;
+
     template <typename T> using View = std::function<T(const std::shared_ptr<void>&)>;
 
     // A type with its decoded data and its resource behind one pointer each, so the cache and the queues of the manager keep the assets of every type alike.
@@ -760,7 +763,7 @@ class Manager final {
     [[nodiscard]] static std::shared_ptr<void> finalize(std::shared_ptr<void> decoded, const Request& request, const Loader& loader);
 
     // Runs the upload steps of a decoded asset, at least one, until none is left or the deadline passes, and returns whether none is left.
-    [[nodiscard]] static bool advanceUpload(const std::shared_ptr<void>& decoded, const Request& request, const Loader& loader, std::chrono::steady_clock::time_point deadline);
+    [[nodiscard]] static bool advanceUpload(const std::shared_ptr<void>& decoded, const Request& request, const Loader& loader, Deadline deadline);
 
     // Runs a step of the creation of an asset and turns its failure into a `LoadError` that names the asset.
     static void create(const Request& request, const std::function<void()>& step);

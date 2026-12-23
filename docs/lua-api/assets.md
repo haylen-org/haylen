@@ -887,7 +887,7 @@ scene.push({
 
 #### assets.setUploadBudget(seconds)
 
-Sets how much time of each frame the asset manager spends creating the GPU resources of assets that finished decoding in the background, such as uploading textures or building font atlases. The budget is 4 milliseconds by default. Once it runs out, the rest waits for the next frame, and every frame finishes at least one asset or makes one part of an asset whose type uploads its parts one at a time, such as a texture or a mesh of a [model](../3d/models.md#loading-a-model), which goes on from its next part in the next frame. So a burst of loads spreads over frames instead of stalling one, and a transition that reveals a scene right after its load stays smooth. A budget of `0` finishes exactly one asset, or makes one part of one, per frame, and a negative budget raises `The upload budget cannot be negative.`. An app in the background creates no GPU resources, so its decoded assets wait until it comes back.
+Sets how much time of each frame the asset manager spends creating the GPU resources of assets that finished decoding in the background, such as uploading textures or building font atlases. The budget is 4 milliseconds by default. Once it runs out, the rest waits for the next frame, and every frame finishes at least one asset or makes one part of an asset whose type uploads its parts one at a time, such as a texture or a mesh of a [model](../3d/models.md#loading-a-model), which goes on from its next part in the next frame. So a burst of loads spreads over frames instead of stalling one, and a transition that reveals a scene right after its load stays smooth. A budget of `0` finishes exactly one asset, or makes one part of one, per frame, and a budget below `0` or one that is not a number raises `The upload budget must be a number of seconds from 0.`, while `math.huge` finishes every decoded asset in one frame. An app in the background creates no GPU resources, so its decoded assets wait until it comes back.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1108,7 +1108,7 @@ end)
 | `The function "isLocal" of an asset source must return true or false.` | The function `isLocal` of a source returned another value, which fails the load that asked. |
 | `The function "done" of an asset source answers its request once.` | A script called `done` of one request a second time. |
 | `The asset source let go of its request without calling "done", so the assets it was asked for did not arrive.` | A script dropped the `done` of a request without calling it, which fails the loads that wait for it. |
-| `The upload budget cannot be negative.` | The budget of `assets.setUploadBudget` is below `0`. |
+| `The upload budget must be a number of seconds from 0.` | The budget of `assets.setUploadBudget` is below `0` or not a number. |
 | `The asset group "<name>" is not defined.` | A group function names a group that was never defined. |
 | `Unknown key "<key>" in the asset group manifest.` | A manifest has a key other than `groups`. |
 | `Unknown key "<key>" in an asset group entry.` | A group entry has a key other than `path`, `type` and `options`. |
