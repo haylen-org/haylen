@@ -74,8 +74,8 @@ TEST_F(XrTest, AddsALayerWhoseImageTheAppDrawsInto) {
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return panel ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return panel.kind .. ' ' .. panel.layout .. ' ' .. panel.space .. ' ' .. tostring(panel.composed) .. ' ' .. panel.radius .. ' ' .. panel.target.width .. ' ' .. tostring(panel.position)"), "cylinder mono viewer false 1.5 640 Vec3(0.0, 1.5, 0.0)");
     EXPECT_EQ(fixture.lua("return sky:faceTarget(6).width .. ' ' .. #session.layers"), "256 2");
-    fixture.runLua("panel.radius = 2 panel.position = m.vec3(0, 1.6, 0)");
-    EXPECT_EQ(fixture.lua("return panel.radius .. ' ' .. tostring(panel.position)"), "2.0 Vec3(0.0, 1.6, 0.0)");
+    fixture.runLua("panel.radius = 2 panel.position = m.vec3(0, 1.75, 0)");
+    EXPECT_EQ(fixture.lua("return panel.radius .. ' ' .. tostring(panel.position)"), "2.0 Vec3(0.0, 1.75, 0.0)");
     EXPECT_NE(fixture.lua("return sky.target").find("A cube layer has an image for each of its six faces."), std::string::npos);
     EXPECT_NE(fixture.lua("panel.radius = -1").find("A cylinder layer needs a radius above 0 meters"), std::string::npos);
     EXPECT_NE(fixture.lua("session:addLayer({kind = 'cube', layout = 'sideBySide'})").find("A cube layer takes the layout \"mono\" and square faces."), std::string::npos);
@@ -118,8 +118,8 @@ TEST_F(XrTest, RefusesAnImmersiveModeAndEndsASessionWithItsOwner) {
 
 // A controller reports its poses through the session and its buttons and sticks through the action map, rumbles as an input device and leaves both once the person puts it away.
 TEST_F(XrTest, ReadsTheSourcesOfInputOfASession) {
-    test::LuaFixture fixture;
     test::TestXrRuntime runtime;
+    test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
     static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
     const haylen::xr::SessionClient::Location held{.tracked = true, .pose = {.position = {-0.2F, 1.0F, -0.4F}, .orientation = math::Quat::identity()}};
@@ -151,8 +151,8 @@ TEST_F(XrTest, ReadsTheSourcesOfInputOfASession) {
 
 // The models of the controllers of a runtime come only once the app asks for them, with the names and states of their nodes that move and their files, and the request with the same extensions again changes nothing.
 TEST_F(XrTest, ReadsTheModelsOfTheControllersOfTheRuntime) {
-    test::LuaFixture fixture;
     test::TestXrRuntime runtime;
+    test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
     static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
     const haylen::xr::SessionClient::Location root{.tracked = true, .pose = {.position = {0.1F, 1.0F, -0.3F}, .orientation = math::Quat::identity()}};
@@ -189,8 +189,8 @@ TEST_F(XrTest, ReadsTheModelsOfTheControllersOfTheRuntime) {
 
 // The controllers of a render world cast the ray of each source of input of the session up to their length, tell their listeners what the rays press, and their models and beams turn off while the app runs.
 TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
-    test::LuaFixture fixture;
     test::TestXrRuntime runtime;
+    test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
     static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
     const haylen::xr::SessionClient::Location held{.tracked = true, .pose = {.position = {0.2F, 1.4F, -0.3F}, .orientation = math::Quat::identity()}};
@@ -260,8 +260,8 @@ TEST_F(XrTest, EntersThroughTheButtonOfTheUi) {
 
 // A rig carries the session through the world around the head that the session reads, and the bounds of the area arrive with their event and measure a point of the session.
 TEST_F(XrTest, MovesARigAroundTheHeadAndMeasuresTheBoundsOfTheArea) {
-    test::LuaFixture fixture;
     test::TestXrRuntime runtime;
+    test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
     static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
     // clang-format off
@@ -308,11 +308,11 @@ TEST_F(XrTest, MovesARigAroundTheHeadAndMeasuresTheBoundsOfTheArea) {
 
 // What an extension tracks reaches the session as hands with their joints by name, which a render world draws, planes, meshes whose indices count from 1 and anchors, each with its event, and an anchor of the app stays where the app put it on a runtime that tracks no anchors.
 TEST_F(XrTest, ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp) {
-    test::LuaFixture fixture;
     test::TestXrRuntime runtime;
+    test::TestXrExtension extension;
+    test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveAr);
     static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
-    test::TestXrExtension extension;
     static_cast<void>(fixture.engine().getClient<haylen::xr::ExtensionsClient>().add(extension.getClient(), 0));
     // clang-format off
     fixture.runLua(R"(
@@ -356,8 +356,8 @@ TEST_F(XrTest, ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp) {
 
 // The body and the face that a runtime tracks reach a script by the names of their joints and expressions, with an event as each one is found.
 TEST_F(XrTest, ReadsTheBodyAndTheFaceOfThePersonByName) {
-    test::LuaFixture fixture;
     test::TestXrRuntime runtime;
+    test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
     std::vector<HaylenXrTrackingBodyJoint> joints(haylen::xr::Body::kJoints, haylen::xr::TrackingClient::BodyJoint::toC({}));
     joints[static_cast<std::size_t>(haylen::xr::Body::Joint::LeftHand)] = haylen::xr::TrackingClient::BodyJoint::toC({.location = {.tracked = true, .pose = {.position = haylen::math::Vec3{-0.75F, 1.5F, 0.0F}, .orientation = haylen::math::Quat::identity()}}, .confidence = 0.5F});
@@ -392,8 +392,8 @@ TEST_F(XrTest, ReadsTheBodyAndTheFaceOfThePersonByName) {
 
 // A runtime of augmented reality shows the app the image of its camera, the light around the person and the depth of the room, and the hit tests of the app look ahead from the head by default and hold where their ray meets a plane.
 TEST_F(XrTest, CastsHitTestsAndReadsTheCameraLightAndDepthOfAPhone) {
-    test::LuaFixture fixture;
     test::TestXrRuntime runtime;
+    test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveAr);
     runtime.findsSurfaces = true;
     const std::vector<std::byte> pixels(8, std::byte{0x80});

@@ -460,7 +460,12 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     }
 
     void getSupport(xr::RuntimeClient::Mode mode, HaylenCallback done) override {
-        const core::ContractCallback answer(done);
+        core::ContractCallback answer(done);
+        if (holdsSupport) {
+            heldSupport.push_back(std::move(answer));
+            return;
+        }
+
         xr::RuntimeClient::Support support{.state = xr::RuntimeClient::SupportState::Unsupported, .reason = "The test runtime does not run this mode."};
         if (granted.contains(mode)) {
             support = {.state = xr::RuntimeClient::SupportState::Granted};
@@ -497,6 +502,14 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         deniedModes.insert(mode);
     }
 
+    // Answers every question for a mode that the runtime held with a grant.
+    void grantHeldSupport() {
+        const std::vector<core::ContractCallback> held = std::exchange(heldSupport, {});
+        for (const core::ContractCallback& answer : held) {
+            answer.invoke(xr::RuntimeClient::Support::toC({.state = xr::RuntimeClient::SupportState::Granted}).header);
+        }
+    }
+
     // Makes every later `open` fail with the sentence.
     void failOpening(std::string message) {
         failure = std::move(message);
@@ -511,6 +524,9 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     int ends = 0;
     int released = 0;
     int missed = 0;
+
+    // Keeps the questions for a mode without an answer until the test grants them.
+    bool holdsSupport = false;
     std::uint64_t layerCount = 0;
     bool closed = false;
     Image image;
@@ -561,6 +577,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
     std::set<xr::RuntimeClient::Mode> granted;
     std::set<xr::RuntimeClient::Mode> deniedModes;
+    std::vector<core::ContractCallback> heldSupport;
     std::optional<std::string> failure;
     std::unique_ptr<Session> session;
 };

@@ -23,7 +23,7 @@ class HeadsetRuntime final : public haylen::xr::RuntimeProvider {
 };
 ```
 
-The plugin adds it once it starts, under an owner of `haylen.core.Lifetimes`, so the runtime leaves when the plugin ends that owner.
+The plugin adds it once it starts, under an owner of `haylen.core.Lifetimes`, so the runtime leaves when the plugin ends that owner. A runtime that leaves ends the sessions that it opened. The engine releases each one while the runtime still lives, and the app hears the state `ended`.
 
 ```cpp
 owner = engine.getClient<haylen::core::LifetimesClient>().create({});

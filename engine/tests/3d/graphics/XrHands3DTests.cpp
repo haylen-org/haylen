@@ -56,8 +56,8 @@ class XrHands3DTest : public ::testing::Test {
         return static_cast<std::size_t>(std::ranges::count(instances.visible, std::uint8_t{1}));
     }
 
-    test::EngineFixture fixture;
     test::TestXrRuntime runtime;
+    test::EngineFixture fixture;
     test::TestXrRuntime::Session* provided = nullptr;
     std::shared_ptr<xr::Session> session;
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();

@@ -50,8 +50,8 @@ class RigTest : public ::testing::Test {
         EXPECT_NEAR(actual.z, expected.z, 1e-4F);
     }
 
-    test::EngineFixture fixture;
     test::TestXrRuntime runtime;
+    test::EngineFixture fixture;
     std::shared_ptr<Session> session;
 };
 

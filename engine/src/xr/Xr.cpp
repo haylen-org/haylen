@@ -4,7 +4,6 @@
 #include <cmath>
 #include <exception>
 #include <format>
-#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -24,7 +23,7 @@ namespace haylen::xr {
 
 void Xr::getSupport(Session::Mode mode, const core::Lifetime& owner, SupportDone done) {
     // clang-format off
-    inquire(mode, owner, [done = std::move(done)](const platform::SystemAnswer& answer, std::optional<RuntimeClient>) {
+    inquire(mode, owner, [done = std::move(done)](const platform::SystemAnswer& answer, std::optional<HaylenHandle>) {
         done(answer);
     });
     // clang-format on
@@ -36,7 +35,7 @@ void Xr::requestSession(Session::Options options, const core::Lifetime& owner, O
     const bool immersive = options.mode != Session::Mode::Inline;
     const Session::Space space = options.space.value_or(immersive ? Session::Space::Local : Session::Space::Viewer);
     // clang-format off
-    inquire(options.mode, owner, [this, options = std::move(options), space, owner, done = std::move(done)](const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime) mutable {
+    inquire(options.mode, owner, [this, options = std::move(options), space, owner, done = std::move(done)](const platform::SystemAnswer& answer, std::optional<HaylenHandle> runtime) mutable {
         if (!runtime) {
             const Refusal refusal = answer.state == platform::SystemAnswer::State::Denied ? Refusal::Denied : Refusal::Unsupported;
             done({.session = nullptr, .refusal = refusal, .message = answer.message});
@@ -78,7 +77,7 @@ void Xr::start(core::Engine& value, core::LifetimesClient lifetimes, input::Devi
     devices = inputDevices;
     alive = std::make_unique<core::LifetimeSource>();
     runtimes.emplace(RuntimesClient::kName, lifetimes);
-    runtimes->setLeaving([this](HaylenHandle handle) { std::erase(order, handle); });
+    runtimes->setLeaving([this](HaylenHandle handle) { forget(handle); });
     // clang-format off
     extensions.start(lifetimes, [this](HaylenHandle handle) {
         for (const std::shared_ptr<Session>& session : sessions) {
@@ -95,6 +94,17 @@ void Xr::start(core::Engine& value, core::LifetimesClient lifetimes, input::Devi
     value.getTypes().add<PlaneChanged>();
     value.getTypes().add<SceneMeshChanged>();
     value.getTypes().add<AnchorChanged>();
+}
+
+// A runtime leaves while its object still lives, so the sessions that it opened end here and nothing reaches it later. The app hears the end of each one and may open another session from a listener, so the sessions are read from a copy.
+void Xr::forget(HaylenHandle runtime) {
+    std::erase(order, runtime);
+    const std::vector<std::shared_ptr<Session>> open = sessions;
+    for (const std::shared_ptr<Session>& session : open) {
+        if (session->getRuntimeHandle() == runtime) {
+            session->dismiss();
+        }
+    }
 }
 
 // The sessions end without reporting anything more, so no listener of the app runs while the engine stops.
@@ -185,36 +195,49 @@ void Xr::collect() {
     std::erase_if(sessions, [](const std::shared_ptr<Session>& session) { return session->getState() == Session::State::Ended; });
 }
 
-void Xr::inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime)> done) {
+void Xr::inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<HaylenHandle> runtime)> done) {
     if (!alive) {
         throw std::logic_error("The XR plugin has not started.");
     }
 
     auto inquiry = std::make_shared<Inquiry>();
     inquiry->mode = mode;
-    inquiry->runtimes = getOrder();
+    inquiry->runtimes.assign(order.rbegin(), order.rend());
     inquiry->owner = owner;
     inquiry->done = std::move(done);
-    ask(inquiry, alive->getLifetime());
+    ask(inquiry);
 }
 
-// Each runtime answers through a callback that may run at once or later, and an answer that comes once the owner or the engine ended goes nowhere.
-void Xr::ask(const std::shared_ptr<Inquiry>& inquiry, const core::Lifetime& alive) {
+// The runtime added last answers first, so a plugin serves its modes before the runtimes of the engine. Each runtime answers through a callback that may run at once or later, an answer that comes once the owner or the engine ended goes nowhere, and a runtime that left meanwhile is passed over.
+void Xr::ask(const std::shared_ptr<Inquiry>& inquiry) {
     if (inquiry->next == inquiry->runtimes.size()) {
         finish(inquiry);
         return;
     }
 
-    const RuntimeClient runtime = inquiry->runtimes[inquiry->next];
+    const HaylenHandle handle = inquiry->runtimes[inquiry->next];
+    const std::optional<RuntimeClient> runtime = runtimes->find(handle);
+    if (!runtime) {
+        ++inquiry->next;
+        ask(inquiry);
+        return;
+    }
+
     // clang-format off
-    std::function<void(const RuntimeClient::Support&)> heard = [inquiry, alive, runtime](const RuntimeClient::Support& support) {
-        if (alive.isEnded() || inquiry->owner.isEnded()) {
+    std::function<void(const RuntimeClient::Support&)> heard = [this, inquiry, handle, lifetime = alive->getLifetime()](const RuntimeClient::Support& support) {
+        if (lifetime.isEnded() || inquiry->owner.isEnded()) {
+            return;
+        }
+
+        if (!runtimes->find(handle)) {
+            ++inquiry->next;
+            ask(inquiry);
             return;
         }
 
         if (support.state == RuntimeClient::SupportState::Granted || support.state == RuntimeClient::SupportState::Prompt) {
             const auto state = support.state == RuntimeClient::SupportState::Granted ? platform::SystemAnswer::State::Granted : platform::SystemAnswer::State::Prompt;
-            inquiry->done({.state = state, .message = std::string(support.reason)}, runtime);
+            inquiry->done({.state = state, .message = std::string(support.reason)}, handle);
             return;
         }
 
@@ -224,10 +247,10 @@ void Xr::ask(const std::shared_ptr<Inquiry>& inquiry, const core::Lifetime& aliv
         }
 
         ++inquiry->next;
-        ask(inquiry, alive);
+        ask(inquiry);
     };
     // clang-format on
-    runtime.getSupport(inquiry->mode, core::ContractCallback::make(std::move(heard)));
+    runtime->getSupport(inquiry->mode, core::ContractCallback::make(std::move(heard)));
 }
 
 void Xr::finish(const std::shared_ptr<Inquiry>& inquiry) {
@@ -239,7 +262,8 @@ void Xr::finish(const std::shared_ptr<Inquiry>& inquiry) {
 }
 
 // The features that the extensions need join those of the app, each once, and a feature that one of them requires is required.
-void Xr::open(const Session::Options& options, Session::Space space, const RuntimeClient& runtime, const core::Lifetime& owner, OpeningDone done) {
+void Xr::open(const Session::Options& options, Session::Space space, HaylenHandle handle, const core::Lifetime& owner, OpeningDone done) {
+    const RuntimeClient runtime = runtimes->get(handle);
     const std::string_view name = runtime.getName();
     std::vector<Feature> features;
     for (const std::string& feature : options.required) {
@@ -278,7 +302,7 @@ void Xr::open(const Session::Options& options, Session::Space space, const Runti
     input::Input* input = engine->findService<input::Input>();
     input::ActionSources* sources = input != nullptr ? &input->getActionSources() : nullptr;
     const RuntimeClient::Request request{.mode = options.mode, .space = space, .required = required, .optional = optional, .actions = actions};
-    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(name), owner, engine->getGraphics(), devices, sources));
+    std::shared_ptr<Session> session(new Session(options.mode, space, handle, std::string(name), owner, engine->getGraphics(), devices, sources));
     sessions.push_back(session);
     pending.push_back({.session = session, .done = std::move(done)});
     try {
@@ -415,19 +439,6 @@ void Xr::answer(Session& session, Opening opening) {
     }
 
     entry.done(std::move(opening));
-}
-
-// The runtime added last comes first, so a plugin serves its modes before the runtimes of the engine.
-std::vector<RuntimeClient> Xr::getOrder() const {
-    std::vector<RuntimeClient> clients;
-    clients.reserve(order.size());
-    for (const HaylenHandle handle : std::views::reverse(order)) {
-        if (const std::optional<RuntimeClient> client = runtimes->find(handle)) {
-            clients.push_back(*client);
-        }
-    }
-
-    return clients;
 }
 
 } // namespace haylen::xr

@@ -81,8 +81,8 @@ class XrControllers3DTest : public ::testing::Test {
         return static_cast<std::size_t>(std::ranges::count(instances.visible, std::uint8_t{1}));
     }
 
-    test::EngineFixture fixture;
     test::TestXrRuntime runtime;
+    test::EngineFixture fixture;
     test::TestXrRuntime::Session* provided = nullptr;
     std::shared_ptr<xr::Session> session;
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
@@ -196,12 +196,13 @@ TEST_F(XrControllers3DTest, TellsWhatEachRayPointsAtAndPresses) {
 
     play(0.0F, 3.0F, xr::Session::kSqueeze);
     ASSERT_EQ(heard.size(), 2U);
-    EXPECT_EQ(heard[0].type, XrControllers3D::RayEvent::Type::Press);
-    EXPECT_EQ(heard[0].button, XrControllers3D::RayEvent::Button::Squeeze);
-    EXPECT_FALSE(heard[0].instance.isValid());
-    EXPECT_EQ(heard[1].type, XrControllers3D::RayEvent::Type::Release);
-    EXPECT_EQ(heard[1].instance, wallInstance);
-    EXPECT_FALSE(heard[1].hit.has_value());
+    EXPECT_EQ(heard[0].type, XrControllers3D::RayEvent::Type::Release);
+    EXPECT_EQ(heard[0].button, XrControllers3D::RayEvent::Button::Trigger);
+    EXPECT_EQ(heard[0].instance, wallInstance);
+    EXPECT_FALSE(heard[0].hit.has_value());
+    EXPECT_EQ(heard[1].type, XrControllers3D::RayEvent::Type::Press);
+    EXPECT_EQ(heard[1].button, XrControllers3D::RayEvent::Button::Squeeze);
+    EXPECT_FALSE(heard[1].instance.isValid());
 
     runtime.inputs.clear();
     heard.clear();
@@ -254,7 +255,7 @@ TEST_F(XrControllers3DTest, ShowsTheModelsOfTheRuntimeWithTheNodesThatItMoves) {
     const xr::SessionClient::ModelNode moved{.visible = true, .pose = {.position = {-3.0F, 0.0F, 0.0F}, .orientation = math::Quat::identity()}};
     const xr::SessionClient::ModelNode hidden{.visible = false, .pose = {.position = {}, .orientation = math::Quat::identity()}};
     xr::SessionClient::Model model{.id = 9, .handedness = xr::Session::Handedness::Right, .location = {.tracked = true, .pose = {.position = {0.0F, 1.0F, 0.0F}, .orientation = math::Quat::identity()}}, .nodeCount = 2};
-    runtime.models = {{.state = model, .data = toBytes(test::TestFiles::read(test::GltfFiles::getFolder() / "hierarchy.glb")), .nodes = {{"Left", moved}, {"Turned", hidden}}}};
+    runtime.models = {{.state = model, .data = toBytes(test::TestFiles::read(test::GltfFiles::getFolder() / "content" / "hierarchy.glb")), .nodes = {{"Left", moved}, {"Turned", hidden}}}};
     model.id = 10;
     model.handedness = xr::Session::Handedness::Left;
     runtime.models.push_back({.state = model, .data = std::vector<std::byte>(16, std::byte{7}), .nodes = {{"Left", moved}, {"Turned", hidden}}});

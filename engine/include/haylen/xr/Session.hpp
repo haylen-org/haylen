@@ -51,7 +51,7 @@ class InputDevice;
 class TrackingSource;
 class Xr;
 
-// A session of XR that a runtime opened for the app, which `Xr::requestSession` answers once the system made it. It keeps what the runtime reports, its state and, in every frame while it runs, the frame of the runtime with its views, all predicted for the moment that the frame shows, and the images that the views draw into, which the XR plugin reads before the app updates, so the app never draws with a pose of the frame before. The session ends when the runtime ends it, when the app closes it, when its owner ends or when the engine stops, and lets its runtime go once it ended.
+// A session of XR that a runtime opened for the app, which `Xr::requestSession` answers once the system made it. It keeps what the runtime reports, its state and, in every frame while it runs, the frame of the runtime with its views, all predicted for the moment that the frame shows, and the images that the views draw into, which the XR plugin reads before the app updates, so the app never draws with a pose of the frame before. The session ends when the runtime ends it, when the app closes it, when its owner ends when its runtime leaves the engine or when the engine stops, and lets its runtime go once it ended.
 class Session final {
   public:
     using Mode = RuntimeClient::Mode;
@@ -404,7 +404,7 @@ class Session final {
         std::unique_ptr<TrackingSource> tracking;
     };
 
-    Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry, input::ActionSources* sources);
+    Session(Mode value, Space place, HaylenHandle handle, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry, input::ActionSources* sources);
 
     [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Session>& session);
 
@@ -480,8 +480,16 @@ class Session final {
     // Lets the runtime go without hearing anything more of it, which leaves the session ended.
     void release() noexcept;
 
+    // Ends the session once its runtime left the registry, and then tells the app that it ended.
+    void dismiss();
+
     [[nodiscard]] const core::Lifetime& getOwner() const noexcept {
         return owner;
+    }
+
+    // The handle of the runtime of the session in the registry of the runtimes.
+    [[nodiscard]] HaylenHandle getRuntimeHandle() const noexcept {
+        return runtimeHandle;
     }
 
     [[nodiscard]] bool hasBegunFrame() const noexcept {
@@ -490,6 +498,7 @@ class Session final {
 
     Mode mode;
     Space space;
+    HaylenHandle runtimeHandle = 0;
     std::string runtime;
     core::Lifetime owner;
     graphics::Device& graphics;

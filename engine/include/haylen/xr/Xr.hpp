@@ -172,12 +172,12 @@ class Xr final : public RuntimesProvider {
     // One question for a mode, which asks the runtimes one after another from a snapshot of their order.
     struct Inquiry {
         Session::Mode mode = Session::Mode::Inline;
-        std::vector<RuntimeClient> runtimes;
+        std::vector<HaylenHandle> runtimes;
         std::size_t next = 0;
         bool denied = false;
         std::string reasons;
         core::Lifetime owner;
-        std::function<void(const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime)> done;
+        std::function<void(const platform::SystemAnswer& answer, std::optional<HaylenHandle> runtime)> done;
     };
 
     // A feature of a runtime that an extension needs.
@@ -192,11 +192,12 @@ class Xr final : public RuntimesProvider {
         OpeningDone done;
     };
 
-    static void ask(const std::shared_ptr<Inquiry>& inquiry, const core::Lifetime& alive);
+    void ask(const std::shared_ptr<Inquiry>& inquiry);
     static void finish(const std::shared_ptr<Inquiry>& inquiry);
 
-    void inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime)> done);
-    void open(const Session::Options& options, Session::Space space, const RuntimeClient& runtime, const core::Lifetime& owner, OpeningDone done);
+    void inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<HaylenHandle> runtime)> done);
+    void open(const Session::Options& options, Session::Space space, HaylenHandle handle, const core::Lifetime& owner, OpeningDone done);
+    void forget(HaylenHandle runtime);
     void hear(Session& session, const SessionClient::Event& event);
     void attachExtensions(Session& session);
     void publishTracking();
@@ -204,7 +205,6 @@ class Xr final : public RuntimesProvider {
     [[nodiscard]] static std::vector<RuntimeClient::ActionBinding> listActions(const input::ActionMap& map);
     [[nodiscard]] static std::optional<RuntimeClient::ActionBinding> readActionBinding(const input::ActionMap::Action& action, const input::ActionMap::Binding& binding);
     void answer(Session& session, Opening opening);
-    [[nodiscard]] std::vector<RuntimeClient> getOrder() const;
 
     core::Engine* engine = nullptr;
     input::DevicesClient devices;

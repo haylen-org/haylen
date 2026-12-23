@@ -143,6 +143,8 @@ class Renderer3DViewsTest : public ::testing::Test {
         return captured;
     }
 
+    // The engine asks the runtime until it stops, so the runtime outlives it.
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     Mesh3D mesh;
     Camera3D group;
@@ -207,7 +209,6 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(xr::Session::Mode::ImmersiveVr);
     static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
     std::shared_ptr<xr::Session> session;
@@ -248,7 +249,6 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
 TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.layered = true;
     runtime.grant(xr::Session::Mode::ImmersiveAr);
     const std::vector<std::byte> pixels(16, std::byte{0x80});
@@ -292,7 +292,6 @@ TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld)
 TEST_F(Renderer3DViewsTest, LightsTheViewsOfAnArSessionWithTheLightOfTheRoom) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(xr::Session::Mode::ImmersiveAr);
     float lux = 400.0F;
     // clang-format off
@@ -337,7 +336,6 @@ TEST_F(Renderer3DViewsTest, LightsTheViewsOfAnArSessionWithTheLightOfTheRoom) {
 TEST_F(Renderer3DViewsTest, HidesTheWorldBehindTheRoomThatAnArSessionMeasures) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(xr::Session::Mode::ImmersiveAr);
     const std::array<float, 4> meters{1.5F, 1.5F, 0.0F, 3.0F};
     bool measuring = true;
@@ -390,7 +388,6 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     const MeshInstance3D first = addAt({0.0F, 1.6F, -2.0F}, Material3D::create());
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.layered = true;
     runtime.grant(xr::Session::Mode::ImmersiveVr);
     static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
@@ -535,7 +532,6 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
 TEST_F(Renderer3DViewsTest, DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotCompose) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(xr::Session::Mode::ImmersiveVr);
     static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
     std::shared_ptr<xr::Session> session;

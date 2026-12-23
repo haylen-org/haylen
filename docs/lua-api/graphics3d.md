@@ -4476,7 +4476,7 @@ graphics3d.renderSession(world, session, camera)
 
 ### controllers:on(event, fn, options)
 
-Calls `fn(event)` with what the rays do in each update and returns a [`Connection`](signal.md#connection). The table `options` takes `owner`, whose end ends the listener. A listener runs inside `controllers:update`, whose caller hears its error, once the update placed every source, in the order of the sources. The rays point at the GUIs of the panels of the world by themselves: the trigger presses and a drag scrolls. A name that is no event raises the error of the enum.
+Calls `fn(event)` with what the rays do in each update and returns a [`Connection`](signal.md#connection). The table `options` takes `owner`, whose end ends the listener. A listener runs inside `controllers:update`, whose caller hears its error, once the update placed every source, in the order of the sources and, for one source, the trigger before the squeeze. The rays point at the GUIs of the panels of the world by themselves: the trigger presses and a drag scrolls. A name that is no event raises the error of the enum.
 
 | Event | When |
 | --- | --- |

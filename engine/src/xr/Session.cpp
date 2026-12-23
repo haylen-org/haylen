@@ -28,7 +28,7 @@
 
 namespace haylen::xr {
 
-Session::Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry, input::ActionSources* sources) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device), devices(registry), actionSources(sources) {
+Session::Session(Mode value, Space place, HaylenHandle handle, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry, input::ActionSources* sources) : mode(value), space(place), runtimeHandle(handle), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device), devices(registry), actionSources(sources) {
     hands[0].handedness = Handedness::Left;
     hands[1].handedness = Handedness::Right;
 }
@@ -1242,6 +1242,20 @@ void Session::release() noexcept {
     targets.clear();
     shown = false;
     begun = false;
+}
+
+// The runtime goes before anyone hears of it, so no listener of the app reaches a runtime that left.
+void Session::dismiss() {
+    if (state == State::Ended) {
+        release();
+        return;
+    }
+
+    const Listener told = listener;
+    release();
+    if (told) {
+        told(*this, {.kind = SessionClient::EventKind::StateChanged, .state = State::Ended});
+    }
 }
 
 } // namespace haylen::xr

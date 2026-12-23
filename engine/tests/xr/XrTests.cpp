@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -105,9 +106,9 @@ TEST_F(XrTest, OpensAnInlineSessionWhoseOneViewFillsTheWindowAndFollowsTheApp) {
 
 // A mode that no runtime grants answers with the reason of every runtime, and its request with the refusal.
 TEST_F(XrTest, RefusesAModeThatNoRuntimeRunsWithTheReasonOfEveryRuntime) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     add(engine, runtime);
     std::optional<platform::SystemAnswer> support;
     engine.getService<Xr>().getSupport(Session::Mode::ImmersiveAr, {}, [&support](const platform::SystemAnswer& answer) { support = answer; });
@@ -128,9 +129,9 @@ TEST_F(XrTest, RefusesAModeThatNoRuntimeRunsWithTheReasonOfEveryRuntime) {
 
 // The runtime added last serves its modes first, with the space of an immersive session and the features that the app names.
 TEST_F(XrTest, OpensTheSessionOnTheRuntimeAddedLastAndReadsItsFrameBeforeTheAppUpdates) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::Inline);
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
@@ -167,12 +168,12 @@ TEST_F(XrTest, OpensTheSessionOnTheRuntimeAddedLastAndReadsItsFrameBeforeTheAppU
 
 // An extension of a plugin asks the runtime for its features, reads the handle of the system once the session opened and publishes the hands, planes, meshes and anchors that the app reads, and what it published leaves with it.
 TEST_F(XrTest, AsksTheExtensionsForTheirFeaturesAndPublishesWhatTheyTrack) {
+    test::TestXrRuntime runtime;
+    test::TestXrExtension extension;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveAr);
     add(engine, runtime);
-    test::TestXrExtension extension;
     const HaylenHandle added = engine.getClient<ExtensionsClient>().add(extension.getClient(), 0);
     std::vector<Xr::PlaneChanged> planes;
     std::vector<Xr::HandChanged> hands;
@@ -230,6 +231,7 @@ TEST_F(XrTest, AsksTheExtensionsForTheirFeaturesAndPublishesWhatTheyTrack) {
 
 // A runtime publishes the body and the face of the person, whose joints and expressions the app reads by name, each with one event as it finds or loses it, and refuses what its contract does not hold.
 TEST_F(XrTest, PublishesTheBodyAndTheFaceThatARuntimeTracks) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
     std::vector<bool> bodies;
@@ -237,7 +239,6 @@ TEST_F(XrTest, PublishesTheBodyAndTheFaceThatARuntimeTracks) {
     const core::ScopedConnection heardBodies(engine.getEvents().on<Xr::BodyChanged>([&bodies](const Xr::BodyChanged& changed, core::EventBus::Event&) { bodies.push_back(changed.tracked); }));
     const core::ScopedConnection heardFaces(engine.getEvents().on<Xr::FaceChanged>([&faces](const Xr::FaceChanged& changed, core::EventBus::Event&) { faces.push_back(changed.tracked); }));
 
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveVr);
     std::vector<HaylenXrTrackingBodyJoint> joints(Body::kJoints, TrackingClient::BodyJoint::toC({}));
     joints[static_cast<std::size_t>(Body::Joint::LeftHand)] = TrackingClient::BodyJoint::toC({.location = {.tracked = true, .pose = {.position = math::Vec3{-0.7F, 1.4F, 0.0F}, .orientation = math::Quat::identity()}}, .confidence = 0.75F});
@@ -301,12 +302,12 @@ TEST_F(XrTest, PublishesTheBodyAndTheFaceThatARuntimeTracks) {
 
 // An extension that fails a frame leaves the session with what it published, and the app sees its failure as an error of the engine.
 TEST_F(XrTest, TakesOutAnExtensionThatFailsAFrameAndReportsWhy) {
+    test::TestXrRuntime runtime;
+    test::TestXrExtension extension;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
-    test::TestXrExtension extension;
     static_cast<void>(engine.getClient<ExtensionsClient>().add(extension.getClient(), 0));
     request(engine, {.mode = Session::Mode::ImmersiveVr});
     test::TestXrRuntime::Session* provided = runtime.getSession();
@@ -329,9 +330,9 @@ TEST_F(XrTest, TakesOutAnExtensionThatFailsAFrameAndReportsWhy) {
 
 // The anchors of the app follow the runtime where it tracks anchors and stay where the app put them elsewhere, and the device mixes the views with the world in the mode that the app picks of those it offers.
 TEST_F(XrTest, KeepsTheAnchorsOfTheAppAndTheBlendModeOfTheDevice) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveAr);
     add(engine, runtime);
     request(engine, {.mode = Session::Mode::ImmersiveAr});
@@ -372,9 +373,9 @@ TEST_F(XrTest, KeepsTheAnchorsOfTheAppAndTheBlendModeOfTheDevice) {
 
 // A runtime of augmented reality publishes the image of its camera, the light around the person and the depth of the room, and casts the hit tests of the app onto the planes that it tracks.
 TEST_F(XrTest, SeesTheWorldThroughTheCameraOfAPhoneWithItsLightDepthAndHits) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveAr);
     const std::vector<std::byte> pixels(8, std::byte{0x80});
     const std::vector<std::uint16_t> millimeters{1500, 0, 2000, 250};
@@ -439,9 +440,9 @@ TEST_F(XrTest, SeesTheWorldThroughTheCameraOfAPhoneWithItsLightDepthAndHits) {
 
 // The app lowers the size of the views and sets their foveation through the runtime, and the frames that show late count the periods of the frame rate that they missed.
 TEST_F(XrTest, ScalesTheViewsAndCountsTheFramesThatShowLate) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
     request(engine, {.mode = Session::Mode::ImmersiveVr});
@@ -473,10 +474,10 @@ TEST_F(XrTest, ScalesTheViewsAndCountsTheFramesThatShowLate) {
 
 // Each source of input is an input device of its hand that the action map reads in the frame the runtime reports it, which keeps its profile while it stays, rumbles through the motor of the source and leaves with the source, and a session without sources adds no device.
 TEST_F(XrTest, ReadsTheSourcesOfInputAsDevicesOfTheirHands) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
     const input::Input& input = engine.getService<input::Input>();
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
     request(engine, {.mode = Session::Mode::ImmersiveVr});
@@ -543,6 +544,7 @@ TEST_F(XrTest, ReadsTheSourcesOfInputAsDevicesOfTheirHands) {
 // The actions of the default action map whose bindings to the hands are controls that fit their type, without modifiers, reach the request of the session, while an action with a control of another kind or a binding of one direction keeps reading the controls of the hands. The runtime then answers those actions in place of their bindings to the hands until the session ends, while their keys still read.
 TEST_F(XrTest, LetsTheRuntimeReadTheActionsOfTheAppThatBindTheHands) {
     using Action = input::ActionMap::Action;
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
     input::ActionMap& map = *engine.getService<input::ActionMaps>().getDefault();
@@ -550,7 +552,6 @@ TEST_F(XrTest, LetsTheRuntimeReadTheActionsOfTheAppThatBindTheHands) {
     map.define({.name = "move", .type = Action::Type::Vector, .bindings = {test::ActionBindings::parse("<xrLeftHand>/thumbstick")}});
     map.define({.name = "aim", .type = Action::Type::Button, .bindings = {test::ActionBindings::parse("<xrRightHand>/thumbstick")}});
     map.define({.name = "throttle", .type = Action::Type::Axis, .positive = {test::ActionBindings::parse("<xrRightHand>/trigger")}});
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
     request(engine, {.mode = Session::Mode::ImmersiveVr});
@@ -596,6 +597,7 @@ TEST_F(XrTest, LetsTheRuntimeReadTheActionsOfTheAppThatBindTheHands) {
 
 // The bounds of the area arrive when the runtime reports them, measure how far a point lies inside them through the space `stage`, and tell the bus when the head of the person, which moves one meter along x in each frame of the test runtime, first stands inside them and when it leaves them.
 TEST_F(XrTest, MeasuresTheBoundsOfTheAreaAndTellsWhenTheHeadCrossesThem) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
     std::vector<float> areas;
@@ -608,7 +610,6 @@ TEST_F(XrTest, MeasuresTheBoundsOfTheAreaAndTellsWhenTheHeadCrossesThem) {
         crossings.push_back(event.inside);
     }));
     // clang-format on
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
     request(engine, {.mode = Session::Mode::ImmersiveVr});
@@ -706,9 +707,9 @@ TEST_F(XrTest, OffersTheSimulatorOnlyInDevelopmentAndWhileTheAppKeepsIt) {
 }
 
 TEST_F(XrTest, LetsTheRuntimeGoOnceTheOwnerOfTheSessionEnds) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
     auto owner = std::make_unique<core::LifetimeSource>();
@@ -729,10 +730,10 @@ TEST_F(XrTest, LetsTheRuntimeGoOnceTheOwnerOfTheSessionEnds) {
 
 // The runtime ends a session on its own, as a headset that the person takes off does, and a runtime that fails to open one answers why.
 TEST_F(XrTest, EndsTheSessionThatTheRuntimeEndsAndAnswersARuntimeThatFails) {
+    test::TestXrRuntime runtime;
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
     const core::ScopedConnection heard = listen(engine);
-    test::TestXrRuntime runtime;
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
     request(engine, {.mode = Session::Mode::ImmersiveVr});
@@ -753,6 +754,56 @@ TEST_F(XrTest, EndsTheSessionThatTheRuntimeEndsAndAnswersARuntimeThatFails) {
     fixture.frames(1);
     EXPECT_TRUE(engine.getService<Xr>().getSessions().empty());
     EXPECT_TRUE(states.empty());
+}
+
+// A runtime that leaves, such as one whose plugin ends, lets its open session go at once, the app hears that the session ended, and the frames that follow never reach the runtime.
+TEST_F(XrTest, EndsTheSessionOfARuntimeThatLeaves) {
+    test::TestXrRuntime runtime;
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const core::ScopedConnection heard = listen(engine);
+    const RuntimesClient runtimes = engine.getClient<RuntimesClient>();
+    runtime.grant(Session::Mode::ImmersiveVr);
+    const HaylenHandle added = runtimes.add(runtime.getClient(), 0);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    ASSERT_NE(runtime.getSession(), nullptr);
+    runtime.getSession()->report(Session::State::Ready);
+    runtime.getSession()->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    ASSERT_NE(opening->session, nullptr);
+    fixture.frames(2);
+    const int begins = runtime.begins;
+    EXPECT_GT(begins, 0);
+
+    runtimes.remove(added);
+    EXPECT_EQ(runtime.released, 1);
+    EXPECT_EQ(opening->session->getState(), Session::State::Ended);
+    fixture.frames(2);
+    EXPECT_EQ(runtime.begins, begins);
+    EXPECT_TRUE(engine.getService<Xr>().getSessions().empty());
+    ASSERT_FALSE(states.empty());
+    EXPECT_EQ(states.back(), Session::State::Ended);
+    EXPECT_EQ(std::ranges::count(states, Session::State::Ended), 1);
+}
+
+// The engine passes over a runtime that left before it answered whether it runs a mode, and asks the next one.
+TEST_F(XrTest, PassesOverARuntimeThatLeavesBeforeItAnswers) {
+    test::TestXrRuntime first;
+    test::TestXrRuntime last;
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const RuntimesClient runtimes = engine.getClient<RuntimesClient>();
+    first.grant(Session::Mode::ImmersiveVr);
+    last.holdsSupport = true;
+    add(engine, first);
+    const HaylenHandle added = runtimes.add(last.getClient(), 0);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    EXPECT_EQ(first.getSession(), nullptr);
+
+    runtimes.remove(added);
+    last.grantHeldSupport();
+    EXPECT_FALSE(last.request.has_value());
+    EXPECT_NE(first.getSession(), nullptr);
 }
 
 } // namespace haylen::xr
