@@ -55,11 +55,7 @@ ma_result BufferSource::seek(ma_data_source* source, ma_uint64 frame) {
     // clang-format off
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
         auto& self = *static_cast<BufferSource*>(source);
-        if (frame > self.sound->frames) {
-            return MA_INVALID_ARGS;
-        }
-
-        self.cursor.store(frame, std::memory_order_relaxed);
+        self.cursor.store(std::min<ma_uint64>(frame, self.sound->frames), std::memory_order_relaxed);
         self.flushed = false;
         return MA_SUCCESS;
     });

@@ -90,6 +90,13 @@ TEST_F(MixerTest, ReleasesVoicesWhenTheyFinish) {
     EXPECT_TRUE(mixer.isActive(looping));
 }
 
+TEST_F(MixerTest, PlaysNothingFromAStartPastTheEndOfItsSound) {
+    const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(0.05F)), {.startAt = 1.0F});
+    EXPECT_EQ(peak(toFrames(0.02F)), 0.0F);
+    mixer.update(1.0F / 60.0F);
+    EXPECT_FALSE(mixer.isActive(voice));
+}
+
 TEST_F(MixerTest, ControlsPlayback) {
     const Sound sound = makeTone(toFrames(0.1F));
 

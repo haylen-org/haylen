@@ -161,7 +161,7 @@ Starts a voice for `sound` and returns its [`Voice`](#voice). The table `options
 | `lowFrequencySend` | number | `0` | The share of the voice, from `0` to `1`, that the low-frequency channel of a layout with one plays, such as the rumble of an explosion. |
 | `loop` | boolean | `false` | Repeats the sound until the voice stops. |
 | `fadeIn` | number | `0` | Seconds to fade in from silence. |
-| `startAt` | number | `0` | Seconds into the sound where the voice starts. |
+| `startAt` | number | `0` | Seconds into the sound where the voice starts. A voice that starts past the end of its sound plays nothing. |
 | `loopStart`, `loopEnd` | number | `0` and the length | The part of a looping voice that repeats, in seconds. The voice plays from its start to `loopEnd` once, then repeats from `loopStart` without a gap, also for streamed sounds. |
 | `x`, `y` | number | none | A position on the plane of a 2D scene, in the units of its world, which makes the voice [positional](#positional-audio). When only one is given, the other is `0`. |
 | `position` | `Vec3` | none | A position in the world of a 3D scene, in meters, which makes the voice positional instead of `x` and `y`. |
