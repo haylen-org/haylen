@@ -567,6 +567,34 @@ camera.samples = 1
 
 Where the size of the area is not a whole number of times the size of the view, a pixel of the area that lies between two pixels of the view mixes the two, so all the squares keep one size and none looks wider than its neighbors. One sample in each pixel and no antialiasing keep the edges of the squares clean.
 
+### Dynamic resolution
+
+A scene costs more in some moments than in others, such as an explosion that covers the screen. The dynamic resolution keeps the frame rate through them: it measures the time that the GPU takes for each frame and draws fewer pixels while that time passes a budget. It is off until the app starts it with [`graphics3d.setDynamicResolution`](../lua-api/graphics3d.md#graphics3dsetdynamicresolutionoptions).
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+-- The GPU may take 14 milliseconds for a frame, and no view falls below 60 percent of its size on each side.
+graphics3d.setDynamicResolution({budget = 0.014, minimum = 0.6})
+
+-- The antialiasing gathers the smaller views at the size of the screen, so a change of the scale hardly shows.
+camera.antialiasing = 'temporal'
+camera.upscaling = 'temporal'
+```
+
+In C++, `Renderer3D::setDynamicResolution` takes the same options:
+
+```cpp
+renderer.setDynamicResolution(haylen::graphics3d::DynamicResolution3D::Options{.budget = 0.014F, .minimum = 0.6F});
+```
+
+- The scale of the moment multiplies the `resolutionScale` of each camera, so that number stays the largest size of its views. The scale moves in steps of 0.05, from 1 down to `minimum`.
+- Without a `budget`, a frame may take nine tenths of the time between two frames, which comes from the refresh of the display and the [`window.frameRate`](../lua-api/window.md#windowframerate) of the app.
+- The scale falls once three frames in a row pass the budget, straight to the size that fits, so one slow frame changes nothing. It climbs one step after 45 frames in a row that leave room for the larger size, so it never swings between two steps.
+- The time is the one of the whole frame, with the 2D, the GUIs and the shadows. When these alone pass the budget, the views stay at `minimum`.
+- The views on the screen follow the scale. A view of a render target, such as a mirror or a map, and the views of an XR session follow it when their camera sets `dynamicResolution = true`, and a camera with `false` keeps its size everywhere. A camera with a `renderHeight` and every [capture](#captures) keep their size too.
+- Each new size makes the images of the view again, so an effect of the screen starts its history over at a change. The antialiasing goes on when the camera upscales with `'temporal'`.
+- A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, keeps every view at its whole size, and the log says so once.
 
 ## Captures
 

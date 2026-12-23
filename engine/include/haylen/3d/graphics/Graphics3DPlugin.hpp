@@ -350,6 +350,9 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] Model3D createModel(graphics::Device& device, const ModelData3D& data) const;
 
   private:
+    // The seconds between two frames of the app.
+    [[nodiscard]] static double getFrameInterval(core::Engine& engine);
+
     // A model that a worker read and that the frame thread makes in steps.
     struct ModelLoad {
         std::shared_ptr<const ModelData3D> data;

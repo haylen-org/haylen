@@ -1,5 +1,6 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 
+#include <algorithm>
 #include <format>
 #include <memory>
 #include <optional>
@@ -636,6 +637,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     media->videos.update();
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
+    renderer.setGpuSeconds(engine.getGraphics().getGpuFrameSeconds(), getFrameInterval(engine));
     const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
     renderer.setReducedMotion(accessibility.reducedMotion);
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);
@@ -643,6 +645,14 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
     nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getWindow().getDpiScale());
+}
+
+// The app plays a frame at every refresh of its display, or at the frame rate that it asks for where that is slower. A display that tells no refresh counts as one of 60 hertz.
+double Graphics3DPlugin::getFrameInterval(core::Engine& engine) {
+    const float refresh = engine.getDisplays().getWindowDisplay().refreshRate;
+    const double shown = refresh > 0.0F ? static_cast<double>(refresh) : 60.0;
+    const int asked = engine.getWindow().getFrameRate();
+    return 1.0 / (asked > 0 ? std::min(shown, static_cast<double>(asked)) : shown);
 }
 
 math::Vec2 Graphics3DPlugin::getViewSize(core::Engine& engine, const Camera3D& camera, const math::Rect2D& destination) {

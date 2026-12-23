@@ -265,6 +265,13 @@ TEST_F(Renderer3DTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) {
     EXPECT_NE(lua("camera.sharpness = 2").find("The sharpness of a camera must be a number from 0 to 1."), std::string::npos);
     fixture.runLua("camera.renderHeight = nil");
     EXPECT_NE(lua("camera.resolutionScale = 8").find("The resolution scale of a camera must be a number from 0.25 to 4."), std::string::npos);
+    EXPECT_EQ(lua("return tostring(graphics3d.dynamicResolution()) .. ' ' .. tostring(camera.dynamicResolution)"), "nil nil");
+    fixture.runLua("camera.dynamicResolution = true graphics3d.setDynamicResolution({budget = 0.012, minimum = 0.6})");
+    EXPECT_EQ(lua("local state = graphics3d.dynamicResolution() return string.format('%.3f %.1f %.1f %s %s', state.budget, state.minimum, state.scale, state.supported, camera.dynamicResolution)"), "0.012 0.6 1.0 false true");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_NE(lua("graphics3d.setDynamicResolution({minimum = 2})").find("The smallest scale of the dynamic resolution must be a number from 0.25 to 1."), std::string::npos);
+    fixture.runLua("camera.dynamicResolution = nil graphics3d.setDynamicResolution(nil)");
+    EXPECT_EQ(lua("return tostring(graphics3d.dynamicResolution())"), "nil");
     fixture.runLua("camera.antialiasing = nil");
     EXPECT_EQ(lua("return tostring(camera.antialiasing)"), "nil");
 

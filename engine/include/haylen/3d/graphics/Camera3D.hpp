@@ -384,6 +384,9 @@ class Camera3D final {
     // The height in pixels that the view draws whatever the size of its area, which takes the place of the resolution scale and gives the width the same scale, such as 180 for the large pixels of pixel art, or none for the resolution scale.
     std::optional<int> renderHeight{};
 
+    // Whether the view draws at the scale of `Renderer3D::setDynamicResolution` on top of its resolution scale, or none for the views on the screen alone, so the views of render targets, such as mirrors, and of XR sessions follow it only when their camera says so. A view with a render height and a capture never follow it.
+    std::optional<bool> dynamicResolution{};
+
     // How a view below the size of its area comes to that size. A view above it averages its pixels down whatever the upscaling. The upscaling `Temporal` needs an antialiasing that upscales, such as `temporal`, and stretches the view where the device cannot run it.
     Upscaling upscaling = Upscaling::Linear;
 

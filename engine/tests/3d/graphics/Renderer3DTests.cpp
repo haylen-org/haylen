@@ -701,6 +701,42 @@ TEST_F(Renderer3DTest, DrawsTheViewAtTheResolutionScaleOfItsCameraAndFiltersItTo
 }
 
 // The antialiasing of a camera with the upscaling `Temporal` takes the light of a view smaller than its area to the size of the area, where the effects of the lens then run, and keeps its history while the scale of the view changes, also up to the size of the area. A camera whose upscaling asks for more than its antialiasing gives cannot draw.
+TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheDynamicResolution) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto lens = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{}, true);
+    const core::Connection glowing = getRenderer().addPostEffect("lens", lens);
+    camera.post.effects = {{"lens"}};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    const std::pair<int, int> area = lens->size;
+
+    getRenderer().setDynamicResolution(DynamicResolution3D::Options{.budget = 0.010F, .minimum = 0.5F});
+    for (int frame = 0; frame < 3; ++frame) {
+        getRenderer().setGpuSeconds(0.1, 1.0 / 60.0);
+    }
+    fixture.frames(1);
+    EXPECT_NEAR(lens->size.first, area.first / 2, 1);
+
+    // The scale of the camera and the one of the frame multiply, while a fixed height and a camera that opts out keep the size that they ask for.
+    camera.resolutionScale = 0.5F;
+    fixture.frames(1);
+    EXPECT_NEAR(lens->size.first, area.first / 4, 1);
+    camera.renderHeight = 90;
+    fixture.frames(1);
+    EXPECT_EQ(lens->size.second, 90);
+    camera.renderHeight.reset();
+    camera.resolutionScale = 1.0F;
+    camera.dynamicResolution = false;
+    fixture.frames(1);
+    EXPECT_EQ(lens->size, area);
+
+    camera.dynamicResolution.reset();
+    getRenderer().setDynamicResolution(std::nullopt);
+    fixture.frames(1);
+    EXPECT_EQ(lens->size, area);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
 TEST_F(Renderer3DTest, GathersAViewOfAnyScaleAtTheSizeOfItsAreaThroughItsAntialiasing) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const auto recording = std::make_shared<RecordingAntialiasing>();

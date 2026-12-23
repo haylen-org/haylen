@@ -20,6 +20,7 @@
 #include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/Degradation3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
+#include "haylen/3d/graphics/DynamicResolution3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
@@ -333,6 +334,13 @@ class Renderer3D final : public graphics::FrameSource {
 
     // Whether the person asked the system for less motion, which the effects of the lens of the views follow. The 3D plugin hands the renderer the setting of the accessibility of the platform in every frame.
     void setReducedMotion(bool value) noexcept;
+
+    // Lets the time of the GPU pick how many pixels the views draw, as `DynamicResolution3D` describes, or gives every view its whole resolution scale again with none, the default. A device whose capability `gpuTiming` is false keeps the whole scale, which the log says once. Throws `std::invalid_argument` as `DynamicResolution3D::Options::check` does.
+    void setDynamicResolution(const std::optional<DynamicResolution3D::Options>& options);
+    [[nodiscard]] const DynamicResolution3D& getDynamicResolution() const noexcept;
+
+    // The seconds that the GPU took for the last frame it finished, or none where the device does not measure them, and the seconds between two frames of the app, which the dynamic resolution follows. The 3D plugin hands the renderer both in every frame.
+    void setGpuSeconds(std::optional<double> seconds, double interval) noexcept;
 
     // Sets a uniform of a collection of the parameters of the scene, which the blocks `scene_<collection>` of the shaders of surfaces, raw materials and post materials read in every view from the next frame, takes a collection away and returns them all, as `Parameters3D` describes, while `Camera3D::parameters` holds those of each view.
     void setParameters(std::string_view collection, std::string_view uniform, std::span<const float> numbers);

@@ -2325,6 +2325,8 @@ struct Renderer3D::State {
     // The seconds of the frames so far, which the pulses of outlines follow.
     double elapsedSeconds = 0.0;
     bool reducedMotion = false;
+    DynamicResolution3D dynamicResolution;
+    bool untimedNoted = false;
     Parameters3D parameters;
     std::vector<PackedParameters> packedParameters;
     std::vector<std::byte> parameterBytes;
@@ -10689,7 +10691,9 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
 
     const Camera3D& camera = shown == DebugView3D::None ? given : view.debugCamera;
-    const float scale = findScale(camera, sight.height);
+    const bool onScreen = sight.capture == 0 && composer.getCurrentDestination() == 0;
+    const bool dynamic = sight.capture == 0 && !camera.renderHeight && camera.dynamicResolution.value_or(onScreen);
+    const float scale = findScale(camera, sight.height) * (dynamic ? dynamicResolution.getScale() : 1.0F);
     const int width = scaleSide(sight.width, scale);
     const int height = scaleSide(sight.height, scale);
 
@@ -10719,7 +10723,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.slotFrame = view.drawnFrame == 0 ? 0 : view.slotFrame + 1;
     view.cuts = camera.cuts;
     view.capture = sight.capture;
-    view.onScreen = sight.capture == 0 && composer.getCurrentDestination() == 0;
+    view.onScreen = onScreen;
     view.peak = view.onScreen ? screenHeadroom : 1.0F;
     view.wideGamut = view.onScreen && screenColorSpace == graphics::Texture::ColorSpace::DisplayP3 && camera.outputColorSpace == graphics::Texture::ColorSpace::Srgb;
     const std::array<float, 16>& rows = sight.viewMatrix.values;
@@ -12911,6 +12915,30 @@ DebugView3D Renderer3D::getDebugView() const noexcept {
 
 void Renderer3D::setReducedMotion(bool value) noexcept {
     state->reducedMotion = value;
+}
+
+void Renderer3D::setDynamicResolution(const std::optional<DynamicResolution3D::Options>& options) {
+    State& current = *state;
+    if (!options) {
+        current.dynamicResolution.stop();
+        return;
+    }
+
+    current.dynamicResolution.start(*options);
+    if (!current.device.getGpu().getCapabilities().gpuTiming && !current.untimedNoted) {
+        current.untimedNoted = true;
+        core::Log::info("This device does not measure the time that the GPU takes for a frame, so the dynamic resolution keeps every 3D view at its whole resolution scale.");
+    }
+}
+
+const DynamicResolution3D& Renderer3D::getDynamicResolution() const noexcept {
+    return state->dynamicResolution;
+}
+
+void Renderer3D::setGpuSeconds(std::optional<double> seconds, double interval) noexcept {
+    if (seconds) {
+        state->dynamicResolution.addFrame(*seconds, interval);
+    }
 }
 
 void Renderer3D::setParameters(std::string_view collection, std::string_view uniform, std::span<const float> numbers) {
