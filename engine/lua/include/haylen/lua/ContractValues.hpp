@@ -211,7 +211,7 @@ class ContractValues final {
         StructPusher push = nullptr;
     };
 
-    static void invokeFunction(void* user, const HaylenStruct* arguments) noexcept;
+    static HaylenResult invokeFunction(void* user, const HaylenStruct* arguments, HaylenError* error) noexcept;
     static void releaseFunction(void* user) noexcept;
     static void writeSink(void* user, const void* item) noexcept;
     static void endLent(lua_State* L, int index);

@@ -926,7 +926,7 @@ add_subdirectory(gpu/gltf)
 
 # The native library that the native interop tests call, a C++ library behind the C entry points that the tests declare. It sits next to the test executable and the headless player, where `native.load` finds it by its exact name.
 find_package(Threads REQUIRED)
-add_library(haylen-native-test SHARED native/NativeTest.cpp native/NativeTestValues.cpp)
+add_library(haylen-native-test SHARED native/FailingListener.cpp native/NativeTest.cpp native/NativeTestValues.cpp)
 set_target_properties(haylen-native-test PROPERTIES OUTPUT_NAME native-test CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 target_compile_definitions(haylen-native-test PRIVATE NATIVE_TEST_ORIGIN="dynamic")
 target_include_directories(haylen-native-test PRIVATE "${HAYLEN_ENGINE_DIR}/include")

@@ -14,18 +14,21 @@ namespace native_demo {
 
 const HaylenPlatformNativeViewContentTable NativeDemoIslandView::kTable{&NativeDemoIslandView::getWindow, &NativeDemoIslandView::getAccessible, &NativeDemoIslandView::setParams, &NativeDemoIslandView::setVisible, &NativeDemoIslandView::pointer, &NativeDemoIslandView::key, &NativeDemoIslandView::text, &NativeDemoIslandView::focus, &NativeDemoIslandView::release};
 
-NativeDemoIslandView::NativeDemoIslandView(HeldCallback events, std::string_view modeName) : listener(std::move(events)), mode(modeName) {}
+NativeDemoIslandView::NativeDemoIslandView(const NativeDemoServices& contract, haylen::core::ContractCallback events, std::string_view modeName) : services(contract), listener(std::move(events)), mode(modeName) {}
 
 // The stream of a view takes the number of the view in its name, and a stream of the same name that an earlier app of the process opened serves the view again.
-HaylenResult NativeDemoIslandView::make(const NativeDemoServices& services, const HaylenPlatformNativeViewMakerRequest& request, HeldCallback events, HaylenObject* result, HaylenError* error) {
+HaylenResult NativeDemoIslandView::make(const NativeDemoServices& services, const HaylenPlatformNativeViewMakerRequest& request, haylen::core::ContractCallback events, HaylenObject* result, HaylenError* error) {
     const bool streamed = request.mode == HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_STREAM;
-    std::unique_ptr<NativeDemoIslandView> view(new NativeDemoIslandView(std::move(events), streamed ? "stream" : "layered"));
+    std::unique_ptr<NativeDemoIslandView> view(new NativeDemoIslandView(services, std::move(events), streamed ? "stream" : "layered"));
     NativeDemoIslandView* made = view.get();
     if (!streamed) {
         // clang-format off
         view->window = std::make_unique<NativeDemoIslandWindow>(request.parent, NativeDemoIslandWindow::Listener{
-            .tapped = [made] { made->tap(); },
-            .left = [made](bool forward) { made->report(forward ? HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_NEXT : HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_PREVIOUS); },
+            .tapped = [made] { made->answer([made] { made->tap(); }); },
+            .left = [made](bool forward) {
+                const std::uint32_t kind = forward ? HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_NEXT : HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_PREVIOUS;
+                made->answer([made, kind] { made->report(kind); });
+            },
         });
         // clang-format on
         *result = {&kTable, view.release()};
@@ -73,12 +76,16 @@ void NativeDemoIslandView::setVisible(void* self, bool visible) {
 }
 
 // A pointer that lifts over the picture of the stream is a tap, as a click is on the child window.
-HaylenResult NativeDemoIslandView::pointer(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError*) {
-    if (pointer->kind == HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_UP) {
-        static_cast<const NativeDemoIslandView*>(self)->tap();
-    }
+HaylenResult NativeDemoIslandView::pointer(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error) {
+    // clang-format off
+    return Contract::guard(error, [&] {
+        if (pointer->kind == HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_UP) {
+            static_cast<const NativeDemoIslandView*>(self)->tap();
+        }
 
-    return HAYLEN_RESULT_OK;
+        return HAYLEN_RESULT_OK;
+    });
+    // clang-format on
 }
 
 // The island has no control that takes a key or a text.

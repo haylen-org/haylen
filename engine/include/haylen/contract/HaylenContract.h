@@ -180,9 +180,9 @@ typedef struct HaylenError {
     void (*write)(void* user, HaylenString message, HaylenString code);
 } HaylenError;
 
-// A function that the host calls with one struct, its user pointer, and the function that releases the user pointer, which the host calls exactly once on the frame thread when the registration ends. Every callback runs on the thread that its registration documents.
+// A function that the host calls with one struct, its user pointer, and the function that releases the user pointer, which the host calls exactly once on the frame thread when the registration ends. Every callback runs on the thread that its registration documents. A callback that fails returns its result and writes its sentence into the error, as every function of the contract does. The code that invoked it hears the failure, and the engine reports a failure that no caller hears, such as that of a listener or of a job, on the frame thread.
 typedef struct HaylenCallback {
-    void (*invoke)(void* user, const HaylenStruct* arguments);
+    HaylenResult (*invoke)(void* user, const HaylenStruct* arguments, HaylenError* error);
     void* user;
     void (*release)(void* user);
 } HaylenCallback;

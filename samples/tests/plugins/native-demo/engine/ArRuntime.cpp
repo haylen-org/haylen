@@ -8,7 +8,6 @@
 #include <haylen/contract/c/HaylenPlatform.h>
 
 #include "Contract.hpp"
-#include "HeldCallback.hpp"
 
 namespace native_demo {
 
@@ -34,8 +33,8 @@ HaylenString ArRuntime::getName(void*) noexcept {
     return Contract::text(kName);
 }
 
-HaylenResult ArRuntime::getSupport(void*, std::uint32_t mode, HaylenCallback done, HaylenError*) noexcept {
-    const HeldCallback answer(done);
+HaylenResult ArRuntime::getSupport(void*, std::uint32_t mode, HaylenCallback done, HaylenError* error) noexcept {
+    const haylen::core::ContractCallback answer(done);
     HaylenXrRuntimeSupport support{};
     support.header.type = HAYLEN_XR_RUNTIME_SUPPORT_TYPE;
     support.state = HAYLEN_XR_RUNTIME_SUPPORT_STATE_GRANTED;
@@ -44,8 +43,12 @@ HaylenResult ArRuntime::getSupport(void*, std::uint32_t mode, HaylenCallback don
         support.reason = Contract::text("The runtime \"nativeDemo\" of the Native Demo plugin runs only sessions of augmented reality.");
     }
 
-    answer.invoke(support.header);
-    return HAYLEN_RESULT_OK;
+    // clang-format off
+    return Contract::guard(error, [&] {
+        answer.invoke(support.header);
+        return HAYLEN_RESULT_OK;
+    });
+    // clang-format on
 }
 
 HaylenResult ArRuntime::open(void* self, const HaylenXrRuntimeRequest* request, HaylenCallback events, HaylenObject tracking, HaylenObject* result, HaylenError* error) noexcept {
@@ -55,7 +58,7 @@ HaylenResult ArRuntime::open(void* self, const HaylenXrRuntimeRequest* request, 
 
 // The room has no bounds that a person set up, so the session takes every space but `stage`, and a required feature that the room does not have refuses it.
 HaylenResult ArRuntime::openSession(const HaylenXrRuntimeRequest& request, HaylenCallback events, HaylenObject tracking, HaylenObject* result, HaylenError* error) {
-    HeldCallback reports(events);
+    haylen::core::ContractCallback reports(events);
     if (request.mode != HAYLEN_XR_RUNTIME_MODE_IMMERSIVE_AR) {
         return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The runtime \"nativeDemo\" of the Native Demo plugin runs only sessions of augmented reality.");
     }

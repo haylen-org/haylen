@@ -19,6 +19,7 @@ void NativeDemoServices::require(std::span<HaylenServiceRequirement, kRequiremen
         {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &calls},
         {HAYLEN_PLATFORM_NATIVE_VIEW_MAKERS_SERVICE, &viewMakers},
         {HAYLEN_GPU_NATIVE_INTEROP_SERVICE, &gpu},
+        {HAYLEN_CORE_LOG_SERVICE, &log},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
         requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
@@ -146,6 +147,14 @@ void NativeDemoServices::finishScreen(std::uint64_t screen, bool ok, std::string
     reply.ok = ok;
     reply.value = text(json);
     static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->finishScreen(replies.self, &reply, nullptr);
+}
+
+void NativeDemoServices::logError(std::string_view message) const noexcept {
+    HaylenCoreLogRecord record{};
+    record.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
+    record.level = HAYLEN_CORE_LOG_LEVEL_ERROR;
+    record.message = text(message);
+    static_cast<const HaylenCoreLogTable*>(log.table)->write(log.self, &record, nullptr);
 }
 
 HaylenPlatformNativeHandlesHandles NativeDemoServices::getWindow() const {

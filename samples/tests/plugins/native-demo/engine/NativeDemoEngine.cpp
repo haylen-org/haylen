@@ -105,9 +105,13 @@ bool NativeDemoEngine::isValid(void*, HaylenInstance) {
     return true;
 }
 
-HaylenResult NativeDemoEngine::followRuntime(void* self, const HaylenStageContext* context, HaylenError*) {
-    static_cast<NativeDemoEngine*>(self)->ar.update(context->delta);
-    return HAYLEN_RESULT_OK;
+HaylenResult NativeDemoEngine::followRuntime(void* self, const HaylenStageContext* context, HaylenError* error) {
+    // clang-format off
+    return Contract::guard(error, [&] {
+        static_cast<NativeDemoEngine*>(self)->ar.update(context->delta);
+        return HAYLEN_RESULT_OK;
+    });
+    // clang-format on
 }
 
 HaylenResult NativeDemoEngine::addType(HaylenError* error) const {

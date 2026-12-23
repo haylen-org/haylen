@@ -42,7 +42,7 @@ class ReadyQueue final {
     void takeTurn() noexcept;
     void endTurn() noexcept;
 
-    static void invokeTurn(void* user, const HaylenStruct* arguments) noexcept;
+    static HaylenResult invokeTurn(void* user, const HaylenStruct* arguments, HaylenError* error) noexcept;
     static void releaseTurn(void* user) noexcept;
 
     [[nodiscard]] ScheduledTask* popFront() noexcept;

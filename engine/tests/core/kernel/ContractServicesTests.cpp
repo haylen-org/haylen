@@ -51,10 +51,13 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/TypeInspector.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/native/NativeLibraries.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
 #include "support/TestApplication.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::core {
 
@@ -286,6 +289,23 @@ TEST_F(ContractServicesTest, DeliversTheEventsOfPluginsToCppAndToThePluginOfC) {
     const HaylenInstance foreign{.type = engine.getTypes().get<Engine::AppStarted>().getId(), .pointer = const_cast<Engine::AppStarted*>(&started)};
     EXPECT_EQ(resultOf([&] { static_cast<void>(events.emit(foreign, "")); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { events.consume(); }), HAYLEN_RESULT_INVALID);
+}
+
+// A plugin that ships as a library keeps its C++ to itself, so the failure of its listener crosses the contract as a result with its sentence.
+TEST_F(ContractServicesTest, ReportsAListenerOfALibraryThatThrows) {
+    platform::NativeLibraries libraries;
+    const platform::NativeLibraries::Library library = libraries.open(test::TestPaths::getNativeTestLibrary().string());
+    auto* make = reinterpret_cast<void (*)(HaylenCallback*)>(libraries.findSymbol(library, "native_test_failing_listener"));
+    ASSERT_NE(make, nullptr);
+    HaylenCallback listener{};
+    make(&listener);
+
+    Fixture fixture(nullptr, {});
+    Engine& engine = fixture.engine();
+    find<EventsClient>(engine).listen(engine.getTypes().get<Engine::AppBackground>().getId(), listener, {.owner = 0, .priority = 0, .channel = "", .next = nullptr});
+    engine.handleEvent({.type = platform::Event::Type::Suspended});
+    ASSERT_NE(engine.getError(), nullptr);
+    EXPECT_STREQ(engine.getError()->what(), "The listener of the library failed.");
 }
 
 TEST_F(ContractServicesTest, ReleasesTheCallbacksOfAnOwnerOnceWhenItEnds) {

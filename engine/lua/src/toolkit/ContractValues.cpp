@@ -317,21 +317,18 @@ HaylenCallback ContractValues::readCallback(lua_State* L, int index, StructPushe
     return {.invoke = &invokeFunction, .user = entry, .release = &releaseFunction};
 }
 
-// A failure of the function reaches the error screen, since the code that invoked the callback hears no Lua error.
-void ContractValues::invokeFunction(void* user, const HaylenStruct* arguments) noexcept {
+// A failure of the function reaches the code that invoked the callback, with its Lua stack inside the engine.
+HaylenResult ContractValues::invokeFunction(void* user, const HaylenStruct* arguments, HaylenError* error) noexcept {
     const auto* entry = static_cast<const FunctionCallback*>(user);
-    lua_State* L = entry->function.getState();
-    try {
-        // clang-format off
-        Runtime::protectedRun(L, [entry, arguments](lua_State* running) {
+    // clang-format off
+    return haylen::core::ContractCallback::run(error, [entry, arguments] {
+        Runtime::protectedRun(entry->function.getState(), [entry, arguments](lua_State* running) {
             entry->function.push(running);
             entry->push(running, arguments);
             lua_call(running, 1, 0);
         });
-        // clang-format on
-    } catch (const std::exception& failure) {
-        Runtime::reportError(L, failure);
-    }
+    });
+    // clang-format on
 }
 
 void ContractValues::releaseFunction(void* user) noexcept {

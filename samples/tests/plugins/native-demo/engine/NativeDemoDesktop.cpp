@@ -158,10 +158,15 @@ void NativeDemoDesktop::cancelScreen(void*, std::uint64_t id) {
 }
 
 // Keeps the message, the file and the line of the error that stopped the app, which the next app receives when it sends `start`.
-void NativeDemoDesktop::hearError(void* user, const HaylenStruct* arguments) {
+HaylenResult NativeDemoDesktop::hearError(void* user, const HaylenStruct* arguments, HaylenError* error) {
     auto& part = *static_cast<NativeDemoDesktop*>(user);
-    const NativeDemoServices::AppError error = part.services.readError(arguments);
-    part.lastError = write({{"message", error.message}, {"file", error.file}, {"line", error.line}, {"language", kLanguage}});
+    try {
+        const NativeDemoServices::AppError heard = part.services.readError(arguments);
+        part.lastError = write({{"message", heard.message}, {"file", heard.file}, {"line", heard.line}, {"language", kLanguage}});
+        return HAYLEN_RESULT_OK;
+    } catch (const std::exception& failure) {
+        return fail(error, failure.what());
+    }
 }
 
 // Opens the confirm screen, a native window over the window of the app, with the title and the question of the parameters.

@@ -267,18 +267,20 @@ void NativeTestPlugin::cancelScreen(void* self, std::uint64_t id) {
 }
 
 // Keeps the message of the last error that stopped an app and counts the errors, which the tests read back.
-void NativeTestPlugin::hearError(void* user, const HaylenStruct* arguments) {
+HaylenResult NativeTestPlugin::hearError(void* user, const HaylenStruct* arguments, HaylenError* error) {
     auto& plugin = *static_cast<NativeTestPlugin*>(user);
     const auto* delivery = reinterpret_cast<const HaylenCoreEventsDelivery*>(arguments);
     HaylenVariant message{};
     const auto* registry = static_cast<const HaylenCoreTypesTable*>(plugin.types.table);
-    if (registry->read(plugin.types.self, delivery->event, plugin.messageProperty, &message, nullptr) != HAYLEN_RESULT_OK) {
-        return;
+    const HaylenResult read = registry->read(plugin.types.self, delivery->event, plugin.messageProperty, &message, error);
+    if (read != HAYLEN_RESULT_OK) {
+        return read;
     }
 
     const std::scoped_lock lock(plugin.mutex);
     plugin.lastError = view(message.value.string);
     ++plugin.errorCount;
+    return HAYLEN_RESULT_OK;
 }
 
 // Answers from a thread of the part with the parameters it received.

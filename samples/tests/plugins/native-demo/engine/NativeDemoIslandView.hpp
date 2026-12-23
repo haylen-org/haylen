@@ -1,7 +1,9 @@
 #pragma once
 
+#include <concepts>
 #include <condition_variable>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <mutex>
 #include <stop_token>
@@ -11,8 +13,8 @@
 
 #include <haylen/contract/HaylenContract.h>
 #include <haylen/contract/c/HaylenPlatform.h>
+#include <haylen/core/ContractCallback.hpp>
 
-#include "HeldCallback.hpp"
 #include "NativeDemoIslandWindow.hpp"
 #include "NativeDemoServices.hpp"
 
@@ -22,14 +24,14 @@ namespace native_demo {
 class NativeDemoIslandView final {
   public:
     // Makes the view that the request asks for, which owns the callback of its events from then on.
-    static HaylenResult make(const NativeDemoServices& services, const HaylenPlatformNativeViewMakerRequest& request, HeldCallback events, HaylenObject* result, HaylenError* error);
+    static HaylenResult make(const NativeDemoServices& services, const HaylenPlatformNativeViewMakerRequest& request, haylen::core::ContractCallback events, HaylenObject* result, HaylenError* error);
 
     NativeDemoIslandView(const NativeDemoIslandView&) = delete;
     NativeDemoIslandView& operator=(const NativeDemoIslandView&) = delete;
     ~NativeDemoIslandView() = default;
 
   private:
-    NativeDemoIslandView(HeldCallback events, std::string_view modeName);
+    NativeDemoIslandView(const NativeDemoServices& contract, haylen::core::ContractCallback events, std::string_view modeName);
 
     static std::uint64_t getWindow(void* self);
     static HaylenString getAccessible(void* self);
@@ -46,10 +48,20 @@ class NativeDemoIslandView final {
     void report(std::uint32_t kind, std::string_view name = {}, std::string_view data = {}) const;
     void tap() const;
 
+    // Runs what the person did in the window of the view, whose failure no caller hears, so it goes to the log of the engine.
+    template <std::invocable Body> void answer(Body&& body) const {
+        try {
+            body();
+        } catch (const std::exception& failure) {
+            services.logError(failure.what());
+        }
+    }
+
     // Draws the frames at the rate of the video while the view shows, until the view goes.
     void play(const std::stop_token& stop, HaylenObject stream);
 
-    HeldCallback listener;
+    const NativeDemoServices& services;
+    haylen::core::ContractCallback listener;
     std::string mode;
     std::unique_ptr<NativeDemoIslandWindow> window;
     std::mutex mutex;

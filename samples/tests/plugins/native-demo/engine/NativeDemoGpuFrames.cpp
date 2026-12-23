@@ -35,9 +35,10 @@ bool NativeDemoGpuFrames::push(HaylenObject stream, std::span<const std::uint8_t
     return static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->pushGpuFrame(stream.self, &frame, timestamp, callback, nullptr) == HAYLEN_RESULT_OK;
 }
 
-void NativeDemoGpuFrames::released(void* user, const HaylenStruct*) {
+HaylenResult NativeDemoGpuFrames::released(void* user, const HaylenStruct*, HaylenError*) {
     const auto* hold = static_cast<Hold*>(user);
     hold->pool->held[hold->index].store(false);
+    return HAYLEN_RESULT_OK;
 }
 
 void NativeDemoGpuFrames::forget(void* user) {

@@ -49,7 +49,7 @@ void ThreadExecutor::serve(const std::stop_token& stopping) {
 // The count of released turns grows before the release, so a test that saw its job system stop finds every turn counted.
 void ThreadExecutor::run(const Turn& turn) {
     const HaylenCoreExecutorTurn arguments = core::ExecutorClient::Turn::toC({.pool = turn.pool, .next = nullptr});
-    turn.callback.invoke(turn.callback.user, &arguments.header);
+    turn.callback.invoke(turn.callback.user, &arguments.header, nullptr);
     {
         const std::scoped_lock lock(mutex);
         ++released;

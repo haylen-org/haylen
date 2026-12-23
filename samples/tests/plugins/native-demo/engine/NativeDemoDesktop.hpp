@@ -83,7 +83,7 @@ class NativeDemoDesktop final {
     static void cancelCall(void* self, std::uint64_t id);
     static HaylenResult openScreen(void* self, const HaylenPlatformScreensRequest* request, HaylenError* error);
     static void cancelScreen(void* self, std::uint64_t id);
-    static void hearError(void* user, const HaylenStruct* arguments);
+    static HaylenResult hearError(void* user, const HaylenStruct* arguments, HaylenError* error);
 
     // The JSON of a value, with bytes that are not UTF-8 replaced, since the text crosses into the engine.
     [[nodiscard]] static std::string write(const Json& value);

@@ -2252,9 +2252,9 @@ void MyPluginEngine::showMenu() {
 }
 
 // Runs on the main thread of Android, where the activity takes the calls of its views.
-void MyPluginEngine::openMenu(void* user, const HaylenStruct* arguments) {
+HaylenResult MyPluginEngine::openMenu(void* user, const HaylenStruct* arguments, HaylenError* error) {
     const auto* run = reinterpret_cast<const HaylenPlatformMainThreadRun*>(arguments);
-    static_cast<MyPluginEngine*>(user)->showPopup(run->frameThread);
+    return static_cast<MyPluginEngine*>(user)->showPopup(run->frameThread, error);
 }
 ```
 

@@ -68,7 +68,7 @@ class NativeTestPlugin final {
     static void cancelCall(void* self, std::uint64_t id);
     static HaylenResult openScreen(void* self, const HaylenPlatformScreensRequest* request, HaylenError* error);
     static void cancelScreen(void* self, std::uint64_t id);
-    static void hearError(void* user, const HaylenStruct* arguments);
+    static HaylenResult hearError(void* user, const HaylenStruct* arguments, HaylenError* error);
 
     HaylenResult addHandlers(HaylenError* error);
     HaylenResult listenToErrors(HaylenError* error);

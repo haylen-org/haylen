@@ -38,24 +38,21 @@ class ContractGuard final {
 
         // Throws the failure of a call of `function` of `service` that did not answer `HAYLEN_RESULT_OK`.
         void check(HaylenResult result, std::string_view service, std::string_view function) const {
-            if (result == HAYLEN_RESULT_OK) {
-                return;
+            if (result != HAYLEN_RESULT_OK) {
+                raise(result, "The call \"" + std::string(function) + "\" of the service \"" + std::string(service) + "\"");
             }
-            if (kept != HAYLEN_RESULT_OK) {
-                throw ContractError(result, describe(result, service, function) + ", and its reason did not fit in memory.");
+        }
+
+        // Throws the failure of a call with its sentence, or with one that starts with the subject for a callee that gave none.
+        [[noreturn]] void raise(HaylenResult result, const std::string& subject) const {
+            if (kept == HAYLEN_RESULT_OK && !message.empty()) {
+                throw ContractError(result, message, code);
             }
-            if (message.empty()) {
-                throw ContractError(result, describe(result, service, function) + " and gave no reason.");
-            }
-            throw ContractError(result, message, code);
+            const std::string failed = subject + " failed with \"" + std::string(ContractError::getResultName(result)) + "\"";
+            throw ContractError(result, failed + (kept == HAYLEN_RESULT_OK ? " and gave no reason." : ", and its reason did not fit in memory."));
         }
 
       private:
-        [[nodiscard]] static std::string describe(HaylenResult result, std::string_view service, std::string_view function) {
-            const std::string name(ContractError::getResultName(result));
-            return "The call \"" + std::string(function) + "\" of the service \"" + std::string(service) + "\" failed with \"" + name + "\"";
-        }
-
         static void write(void* user, HaylenString text, HaylenString detail) noexcept {
             ContractGuard::call([&]() noexcept { static_cast<Collector*>(user)->keep(text, detail); });
         }

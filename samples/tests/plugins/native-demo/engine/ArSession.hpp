@@ -7,10 +7,10 @@
 
 #include <haylen/contract/HaylenContract.h>
 #include <haylen/contract/c/HaylenXr.h>
+#include <haylen/core/ContractCallback.hpp>
 
 #include "ArPose.hpp"
 #include "ArRoom.hpp"
-#include "HeldCallback.hpp"
 
 namespace native_demo {
 
@@ -22,7 +22,7 @@ class ArSession final {
     // The features that the session enables where the app or an extension asks for them.
     static constexpr std::array<std::string_view, 5> kFeatures{"hitTest", "planeDetection", "lightEstimation", "depthSensing", "cameraAccess"};
 
-    ArSession(ArRuntime& owner, HeldCallback reports, HaylenObject published, std::uint32_t frame, std::vector<std::string_view> enabled);
+    ArSession(ArRuntime& owner, haylen::core::ContractCallback reports, HaylenObject published, std::uint32_t frame, std::vector<std::string_view> enabled);
     ArSession(const ArSession&) = delete;
     ArSession& operator=(const ArSession&) = delete;
 
@@ -124,7 +124,7 @@ class ArSession final {
     static const HaylenXrSessionTable kTable;
 
     ArRuntime& runtime;
-    HeldCallback events;
+    haylen::core::ContractCallback events;
     HaylenObject tracking;
     std::uint32_t sessionSpace;
     std::vector<std::string_view> features;

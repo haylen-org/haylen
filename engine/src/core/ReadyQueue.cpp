@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "core/ScheduledTask.hpp"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JobsClient.hpp"
@@ -157,8 +158,9 @@ void ReadyQueue::endTurn() noexcept {
     turnsEnded.notify_all();
 }
 
-void ReadyQueue::invokeTurn(void* user, const HaylenStruct*) noexcept {
-    ContractGuard::call([user]() noexcept { static_cast<ReadyQueue*>(user)->takeTurn(); });
+// A turn hands its failure to the frame thread itself, so the executor that ran it hears of none.
+HaylenResult ReadyQueue::invokeTurn(void* user, const HaylenStruct*, HaylenError* error) noexcept {
+    return ContractCallback::run(error, [user]() noexcept { static_cast<ReadyQueue*>(user)->takeTurn(); });
 }
 
 void ReadyQueue::releaseTurn(void* user) noexcept {

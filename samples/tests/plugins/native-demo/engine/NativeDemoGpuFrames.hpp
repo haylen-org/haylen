@@ -46,7 +46,7 @@ class NativeDemoGpuFrames final {
     [[nodiscard]] static std::shared_ptr<Native> open(std::uint64_t adapter, std::uint32_t width, std::uint32_t height);
     static void fill(Native& native, std::size_t index, std::span<const std::uint8_t> pixels, HaylenGpuPlatformFrame& frame);
 
-    static void released(void* user, const HaylenStruct* arguments);
+    static HaylenResult released(void* user, const HaylenStruct* arguments, HaylenError* error);
     static void forget(void* user);
 
     std::shared_ptr<Pool> pool;

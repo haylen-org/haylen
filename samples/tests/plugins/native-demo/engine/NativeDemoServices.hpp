@@ -31,7 +31,7 @@ class NativeDemoServices final {
         std::int64_t line = 0;
     };
 
-    static constexpr std::size_t kRequirementCount = 12;
+    static constexpr std::size_t kRequirementCount = 13;
 
     // Fills the requirements of the services with the places where the engine writes their providers.
     void require(std::span<HaylenServiceRequirement, kRequirementCount> requirements);
@@ -67,6 +67,9 @@ class NativeDemoServices final {
     // Sends an event, which a retained event also keeps for the next app while no app runs.
     void emit(std::string_view event, std::string_view json, bool retain = false, bool batched = false) const;
     void finishScreen(std::uint64_t screen, bool ok, std::string_view json) const;
+
+    // Writes a failure that no caller hears to the log of the engine.
+    void logError(std::string_view message) const noexcept;
 
     // The native handles of the window of the app, whose system is none before it opens.
     [[nodiscard]] HaylenPlatformNativeHandlesHandles getWindow() const;
@@ -107,6 +110,7 @@ class NativeDemoServices final {
     HaylenObject calls{};
     HaylenObject viewMakers{};
     HaylenObject gpu{};
+    HaylenObject log{};
     HaylenOwner owner = 0;
     std::array<std::uint32_t, 3> errorProperties{};
 };

@@ -134,16 +134,19 @@ static bool tickedIsValid(void* self, HaylenInstance target) {
 }
 
 // The listener of the plugin reads the count of each event through the type registry, as it would read an event of another plugin or of the engine.
-static void counterHear(void* user, const HaylenStruct* arguments) {
+static HaylenResult counterHear(void* user, const HaylenStruct* arguments, HaylenError* error) {
     CounterState* state = (CounterState*)user;
     const HaylenCoreEventsDelivery* delivery = (const HaylenCoreEventsDelivery*)arguments;
     const HaylenCoreTypesTable* types = (const HaylenCoreTypesTable*)state->types.table;
     HaylenVariant count;
-    if (types->read(state->types.self, delivery->event, state->countProperty, &count, NULL) == HAYLEN_RESULT_OK) {
-        state->lastCount = count.value.integer;
+    const HaylenResult result = types->read(state->types.self, delivery->event, state->countProperty, &count, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
+    state->lastCount = count.value.integer;
     ++state->heard;
+    return HAYLEN_RESULT_OK;
 }
 
 static void counterRelease(void* user) {
