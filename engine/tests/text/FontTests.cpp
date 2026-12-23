@@ -26,7 +26,9 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFace.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontFormat.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "math/HalfFloat.hpp"
@@ -96,6 +98,25 @@ class FontFileTest : public ::testing::Test {
         const auto mantissa = static_cast<float>(bits & 0x3FFU);
         return exponent == 0 ? std::ldexp(mantissa, -24) : std::ldexp(1.0F + mantissa / 1024.0F, exponent - 15);
     }
+
+    // A face in an em square of 100 units whose glyph 1 is a hill over a flat base, a cubic curve whose two control points are one point.
+    class HillFace final : public FontFace {
+      public:
+        [[nodiscard]] Metrics getMetrics() const override {
+            return {.unitsPerEm = 100, .glyphCount = 2, .ascender = 80, .descender = -20, .lineGap = 0};
+        }
+        [[nodiscard]] std::uint32_t findGlyph(char32_t codePoint) const override {
+            return codePoint == U'A' ? 1U : 0U;
+        }
+        [[nodiscard]] Glyph measure(std::uint32_t) const override {
+            return {.advance = 100, .left = 0, .bottom = 0, .right = 100, .top = 45, .colored = false};
+        }
+        void drawOutline(std::uint32_t, Pen& pen) const override {
+            pen.moveTo({0.0F, 0.0F});
+            pen.cubicTo({50.0F, 60.0F}, {50.0F, 60.0F}, {100.0F, 0.0F});
+        }
+        void paint(std::uint32_t, int, int, std::span<std::uint8_t>) const override {}
+    };
 
     // How far the distances of a field stray at most from the distance to the nearest of the lines, in pixels, and the least distance of a pixel that lies two pixels or more inside them.
     struct Error {
@@ -494,6 +515,19 @@ TEST_F(FontFileTest, BuildsDistanceFieldsFromWholeOutlines) {
             EXPECT_LT(compare(*field, DistanceField::readOutlines(file, glyph, scale, 0.05F), 8.0F).largest, 0.1F) << name << " " << static_cast<int>(character);
         }
     }
+}
+
+// Many glyphs of the Chinese and Japanese fonts of the systems have curves whose two control points are one point, which stay curves.
+TEST_F(FontFileTest, KeepsTheCurvesWhoseControlPointsMeet) {
+    const std::optional<FontFile> file = FontFile::read(FontFormat::Decoded{.face = std::make_shared<HillFace>()});
+    ASSERT_TRUE(file.has_value());
+    const std::optional<DistanceField> field = DistanceField::build(*file, 1, 1.0F, 8, 4096);
+    ASSERT_TRUE(field.has_value());
+
+    // The hill rises to 45 units over its middle.
+    const auto filled = [&field](int up) { return toFloat(field->distances[static_cast<std::size_t>((-up - field->offsetY) * field->width + 50 - field->offsetX)]) > 0.5F; };
+    EXPECT_TRUE(filled(42));
+    EXPECT_FALSE(filled(48));
 }
 
 // The letters of the default font with a descender or an accent draw it as a contour of its own over the letter, and the edges of one part inside the other leave no line in the field.

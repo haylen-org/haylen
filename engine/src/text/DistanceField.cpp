@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -83,7 +84,9 @@ void DistanceField::cubicTo(hb_draw_funcs_t*, void* outline, hb_draw_state_t*, f
         const msdfgen::Point2 first(firstX * reading.scale, -firstY * reading.scale);
         const msdfgen::Point2 second(secondX * reading.scale, -secondY * reading.scale);
         const msdfgen::Point2 end(toX * reading.scale, -toY * reading.scale);
-        reading.contour->addEdge(msdfgen::EdgeHolder(msdfgen::Point2(reading.penX, reading.penY), first, second, end));
+        const msdfgen::Point2 pen(reading.penX, reading.penY);
+        // The holder takes a cubic curve whose two control points are one for a straight line, so such a curve is made as it is.
+        reading.contour->addEdge(first == second ? msdfgen::EdgeHolder(std::make_unique<msdfgen::CubicSegment>(pen, first, second, end).release()) : msdfgen::EdgeHolder(pen, first, second, end));
         reading.penX = end.x;
         reading.penY = end.y;
     });
