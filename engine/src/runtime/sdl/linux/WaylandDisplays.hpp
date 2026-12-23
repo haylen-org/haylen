@@ -16,7 +16,7 @@ class WaylandDisplays final {
     // Whether the window system of SDL is Wayland, where the services of the desktop, which read the displays through X11, have no server to ask.
     [[nodiscard]] static bool isSession() noexcept;
 
-    // Throws `std::runtime_error` with the reason of SDL when it lists no display.
+    // Lists no display while none is connected, such as while the only monitor sleeps, when no display shows the window either, whose id is then empty.
     [[nodiscard]] static std::vector<Display> read();
     [[nodiscard]] static std::string findWindowDisplay(SDL_Window* window);
 

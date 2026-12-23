@@ -136,7 +136,7 @@ std::vector<Display> Desktop::getDisplays() {
     return displays;
 }
 
-// AppKit gives a window that does not show yet no screen, so the display of the window is the screen that holds most of its frame, as AppKit decides once it shows, or the primary screen while it is off every screen.
+// AppKit gives a window that does not show yet no screen, so the display of the window is the screen that holds most of its frame, as AppKit decides once it shows, or the primary screen while it is off every screen. A Mac whose only monitor sleeps has no screen, so no display shows the window.
 std::string Desktop::getWindowDisplayId() {
     const math::Rect2D frame = getFrame();
     NSScreen* holding = NSScreen.screens.firstObject;
@@ -149,7 +149,7 @@ std::string Desktop::getWindowDisplayId() {
         }
     }
 
-    return getDisplayId(holding);
+    return holding != nil ? getDisplayId(holding) : std::string();
 }
 
 void Desktop::setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value) {

@@ -40,6 +40,21 @@ TEST_F(SystemDisplaysTest, HandsEveryDisplayWithItsOwnModesThroughTheContract) {
     EXPECT_EQ(client.getWindowFrame(), windowFrame());
 }
 
+// A computer whose only monitor sleeps lists no display until it wakes, and the app runs on meanwhile.
+TEST_F(SystemDisplaysTest, KeepsTheDisplaysThatItKnewWhileTheSystemListsNone) {
+    bool asleep = false;
+    // clang-format off
+    SystemDisplaysService service([&asleep] { return asleep ? std::vector<Display>() : twoMonitors(); }, [&asleep] { return std::string(asleep ? "" : "right"); }, &SystemDisplaysTest::windowFrame);
+    // clang-format on
+    const SystemDisplaysClient client = service.getClient();
+    EXPECT_EQ(ContractDisplays::read(client), twoMonitors());
+    EXPECT_EQ(client.getWindowDisplayId(), "right");
+
+    asleep = true;
+    EXPECT_EQ(ContractDisplays::read(client), twoMonitors());
+    EXPECT_EQ(client.getWindowDisplayId(), "right");
+}
+
 TEST_F(SystemDisplaysTest, GrantsEveryScreenAtOnceOnAPlatformThatListsEveryDisplay) {
     SystemDisplaysService service(&SystemDisplaysTest::twoMonitors, [] { return std::string("left"); }, &SystemDisplaysTest::windowFrame);
     const SystemDisplaysClient client = service.getClient();

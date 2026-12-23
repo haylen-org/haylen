@@ -20,11 +20,6 @@ bool WaylandDisplays::isSession() noexcept {
 std::vector<Display> WaylandDisplays::read() {
     int count = 0;
     SDL_DisplayID* ids = SDL_GetDisplays(&count);
-    if (ids == nullptr || count == 0) {
-        SDL_free(ids);
-        throw std::runtime_error("The window system lists no display.");
-    }
-
     const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
     std::vector<Display> displays;
     displays.reserve(static_cast<std::size_t>(count));
@@ -38,11 +33,7 @@ std::vector<Display> WaylandDisplays::read() {
 
 std::string WaylandDisplays::findWindowDisplay(SDL_Window* window) {
     const SDL_DisplayID display = SDL_GetDisplayForWindow(window);
-    if (display == 0) {
-        throw std::runtime_error("The window system knows no display that shows the window.");
-    }
-
-    return getId(display);
+    return display != 0 ? getId(display) : std::string();
 }
 
 SDL_DisplayID WaylandDisplays::find(const Display& display) {

@@ -15,9 +15,18 @@ SystemDisplaysService::SystemDisplaysService(List list, WindowDisplay windowDisp
 
 SystemDisplaysService::SystemDisplaysService(List list, WindowDisplay windowDisplay, Unlisted unlisted, Request request, WindowFrame windowFrame) : listDisplays(std::move(list)), readWindowDisplay(std::move(windowDisplay)), readUnlisted(std::move(unlisted)), requestEvery(std::move(request)), readWindowFrame(std::move(windowFrame)) {}
 
+// A system whose only monitor sleeps or was unplugged lists no display, so the app keeps the displays it knew until the system lists one again.
 // The modes of every display lie in one buffer, which holds them all before the displays point into it.
 SystemDisplaysClient::List SystemDisplaysService::getDisplays() {
-    displays = listDisplays();
+    std::vector<Display> listed = listDisplays();
+    if (!listed.empty()) {
+        displays = std::move(listed);
+    }
+
+    if (displays.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, "The system lists no display, so the app has no screen to show on. Connect a display and start the app again.");
+    }
+
     modes.clear();
     for (const Display& display : displays) {
         for (const Display::Mode& mode : display.modes) {
@@ -36,8 +45,13 @@ SystemDisplaysClient::List SystemDisplaysService::getDisplays() {
     return {.displays = described};
 }
 
+// A window that no display shows, such as one whose monitor sleeps, stays on the display that showed it last.
 std::string_view SystemDisplaysService::getWindowDisplayId() {
-    windowDisplayId = readWindowDisplay();
+    std::string shown = readWindowDisplay();
+    if (!shown.empty()) {
+        windowDisplayId = std::move(shown);
+    }
+
     return windowDisplayId;
 }
 
