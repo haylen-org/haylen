@@ -23,6 +23,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "nodes/ComponentBinding.hpp"
+#include "nodes/ComponentEvents.hpp"
 #include "nodes/WorldBinding.hpp"
 #include "runtime/Owners.hpp"
 
@@ -218,6 +219,7 @@ int Agent3DBinding::on(lua_State* L) {
 }
 
 void Agent3DBinding::install(lua_State* L) {
+    lua::nodes::ComponentEvents::add(L, "agent3d", &lua::Binding::native<&create>);
     // clang-format off
     lua::ClassBuilder<Agent3D>(L)
         .property("component", &lua::Binding::native<&getComponent>)

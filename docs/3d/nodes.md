@@ -243,7 +243,45 @@ The components of a type live in arrays, one set for each tree, and one call run
 
 `node:saveComponents()` returns the components of a node as a table of the saved properties of each one by its type, and `node:loadComponents(table)` adds them to another node, which is how saved scenes recreate them.
 
-The engine registers the `animator3d`, which plays clips on a node and its subtree, and the `boneAttachment3d`, which places a node at a bone of an animator, as [3D animation](animation.md#animators-on-nodes) explains. The `mesh3d` shows a mesh at a node in the render world of its tree, as [render worlds](render-worlds.md#meshes-of-nodes) explains, and the `lodGroup3d` shows the meshes below a node at one level of detail at a time, as [groups of levels](performance.md#groups-of-levels) explains. The `sprite3d` and the `text3d` show a picture and a text at a node, as [billboards](billboards.md#on-nodes) explains, and the `lines3d` and the `points3d` show lines and points, as [lines and points](lines-and-points.md#on-nodes) explains. The `guiPanel3d` shows a panel of GUIs at a node, as [GUIs in the world](world-guis.md#on-nodes) explains. The `pointer3d` hears the clicks, hovers and drags over what a node and the nodes below it show, as [pointers over nodes](pointer.md) explains. The `light3d` shines a light at a node in that render world, as [render worlds](lighting.md#lights-of-nodes) explains, the `decal3d` projects a picture from a node onto the surfaces around it, as [decals](decals.md#decals-of-nodes) explains, and the `camera3d` holds a camera that rides on a node, as [cameras](cameras.md#cameras-on-nodes) explains. The `particles3d` plays a particle effect at a node, as [particles](particles.md#particles-of-nodes) explains. The `environment3d` gives that render world the sky of an environment turned with its node, as [lighting](environment.md#environments-on-nodes) explains. The `body3d` gives a node a rigid body that moves it, as [3D physics](physics.md#bodies-made-of-nodes) explains. The `vehicle3d` and the `vehicleWheel3d` turn a node and its children into a car, a motorcycle or a tank of 3D physics, as [3D physics](physics.md#vehicles-made-of-nodes) explains. The `agent3d` walks a node over the navigation mesh of its world and the `obstacle3d` carves that mesh around a node, as [navigation](navigation.md#agents-and-obstacles-on-nodes) explains. The `sound3d` plays a sound from a node and the `listener3d` hears from a node, as [`haylen.audio`](../lua-api/audio.md#the-sound3d-component) lists. Plugins add component types in C++ through the registry of the nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows, and plugins of every language add them through `haylen.nodes.ComponentTypes` of the contract, whose types receive the nodes of their components as objects of the registered type `Node3D`, as [component types of plugins](../2d/nodes.md#component-types-of-plugins) explains. A plugin or an app of Lua adds a component type with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options): its values live in C++ like those of every type, and its function `run` receives, once for each phase it names, the list of the nodes of its components that are on in every tree, after the types added before it ran. So a thousand components of Lua cost one call of Lua for each phase, never one for each node, and the type leaves with its owner, which takes its components off every node.
+The engine registers the `animator3d`, which plays clips on a node and its subtree, and the `boneAttachment3d`, which places a node at a bone of an animator, as [3D animation](animation.md#animators-on-nodes) explains. The `mesh3d` shows a mesh at a node in the render world of its tree, as [render worlds](render-worlds.md#meshes-of-nodes) explains, and the `lodGroup3d` shows the meshes below a node at one level of detail at a time, as [groups of levels](performance.md#groups-of-levels) explains. The `sprite3d` and the `text3d` show a picture and a text at a node, as [billboards](billboards.md#on-nodes) explains, and the `lines3d` and the `points3d` show lines and points, as [lines and points](lines-and-points.md#on-nodes) explains. The `guiPanel3d` shows a panel of GUIs at a node, as [GUIs in the world](world-guis.md#on-nodes) explains. The `pointer3d` hears the clicks, hovers and drags over what a node and the nodes below it show, as [pointers over nodes](pointer.md) explains. The `light3d` shines a light at a node in that render world, as [render worlds](lighting.md#lights-of-nodes) explains, the `decal3d` projects a picture from a node onto the surfaces around it, as [decals](decals.md#decals-of-nodes) explains, and the `camera3d` holds a camera that rides on a node, as [cameras](cameras.md#cameras-on-nodes) explains. The `particles3d` plays a particle effect at a node, as [particles](particles.md#particles-of-nodes) explains. The `environment3d` gives that render world the sky of an environment turned with its node, as [lighting](environment.md#environments-on-nodes) explains. The `body3d` gives a node a rigid body that moves it, as [3D physics](physics.md#bodies-made-of-nodes) explains. The `vehicle3d` and the `vehicleWheel3d` turn a node and its children into a car, a motorcycle or a tank of 3D physics, as [3D physics](physics.md#vehicles-made-of-nodes) explains. The `agent3d` walks a node over the navigation mesh of its world and the `obstacle3d` carves that mesh around a node, as [navigation](navigation.md#agents-and-obstacles-on-nodes) explains. The `sound3d` plays a sound from a node and the `listener3d` hears from a node, as [`haylen.audio`](../lua-api/audio.md#the-sound3d-component) lists. Plugins add component types in C++ through the registry of the nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows, and plugins of every language add them through `haylen.nodes.ComponentTypes` of the contract, whose types receive the nodes of their components as objects of the registered type `Node3D`, as [component types of plugins](../2d/nodes.md#component-types-of-plugins) explains. A plugin or an app of Lua adds a component type with `nodes.addComponentType`, as [component types of Lua](#component-types-of-lua) explains.
+
+### Component types of Lua
+
+A script gives nodes a behavior of its own with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options). The type has a name, properties and [hooks](../lua-api/nodes.md#hooks-of-a-type), which each component runs with a table of its own, `self`. The properties live in C++ like those of every type, so saves, prefabs, tweens and the inspector work with them. Everything else that a script keeps in `self` is its own.
+
+```lua
+local nodes = require('haylen.nodes')
+
+nodes.addComponentType({
+    name = 'door',
+    dimensions = {3},
+    properties = {speed = {default = 2, range = {min = 0.5, max = 5}, unit = 'meters per second'}},
+    start = function(self)
+        self.home = self.node.position
+        self.open = false
+    end,
+    update = function(self, seconds)
+        local position = self.node.position
+        local goal = self.home.y + (self.open and 2.4 or 0)
+        local step = self.speed * seconds
+        position.y = position.y + math.max(-step, math.min(step, goal - position.y))
+        self.node.position = position
+    end,
+    methods = {
+        toggle = function(self) self.open = not self.open end,
+    },
+    events = {
+        pointer3d = {click = function(self) self:toggle() end},
+    },
+}, {owner = self})
+```
+
+- The hook `start` runs once, before the first phase that finds the node on. The hooks `fixedUpdate`, `update`, `lateUpdate` and `afterTransforms` run in the [phase](#phases-of-components) of their name, and `stop` runs once as the component leaves.
+- The table `events` hears the events of the node itself, under `node`, and of the other components of the node, such as the contacts of its `body3d`, the clicks of its `pointer3d` and the clips of its `animator3d`. The component they come from has to be on the node when the script starts.
+- Another script reaches the methods through the component: `door:component('door').instance:toggle()`.
+- The table `self` is an owner, so the timers, the tweens and the listeners that name it as their `owner` end with the component.
+
+A type that moves thousands of nodes gives the one function `run` instead of a hook. It receives, once for each phase it names, the list of the nodes of its components that are on in every tree, after the types added before it ran:
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -262,6 +300,10 @@ nodes.addComponentType({
     end,
 }, {owner = self})
 ```
+
+#### Performance of components
+
+The engine enters Lua once for each type and phase, however many components the type has, with the hooks as with `run`. A hook then costs one call of a Lua function for each component, and each `self.speed` or `self.node.position` that it reads costs a call into the engine. A type with `run` may keep what it needs in arrays of its own and move all its nodes with one [`tree:writeTransforms`](#moving-many-nodes-at-once), which is worth it from thousands of nodes on. The command `haylen engine bench --suite lua` measures both ways with 10,000 components.
 
 ### Phases of components
 

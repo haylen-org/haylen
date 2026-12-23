@@ -60,19 +60,40 @@ void ComponentStore::add(const Node& node, const std::shared_ptr<const Component
 void ComponentStore::remove(const Node& node, const ComponentType& type) {
     NodeTree::checkThread();
     static_cast<void>(tree.check(node));
-    Pool* pool = findPool(type);
-    if (pool == nullptr) {
-        return;
-    }
+    leave(node, type);
 
-    const std::uint32_t index = indexOf(*pool, node);
+    Pool* pool = findPool(type);
+    const std::uint32_t index = pool != nullptr && node.isValid() ? indexOf(*pool, node) : kAbsent;
     if (index != kAbsent) {
         removeAt(*pool, index);
     }
 }
 
+void ComponentStore::leave(const Node& node, const ComponentType& type) {
+    const Pool* pool = findPool(type);
+    const std::uint32_t index = pool != nullptr && node.isValid() ? indexOf(*pool, node) : kAbsent;
+    if (index != kAbsent) {
+        pool->components->leave(index);
+    }
+}
+
+// A component that leaves may add pools at the end or erase some, so the walk goes from the last pool down and passes none over.
+void ComponentStore::leaveNode(const Node& node) {
+    for (std::size_t place = pools.size(); place-- > 0;) {
+        if (place < pools.size()) {
+            leave(node, *pools[place].type);
+        }
+    }
+}
+
 void ComponentStore::removeType(const ComponentType& type) {
     NodeTree::checkThread();
+    if (const Pool* held = findPool(type)) {
+        for (const Node& node : std::vector<Node>(held->nodes)) {
+            leave(node, type);
+        }
+    }
+
     Pool* pool = findPool(type);
     if (pool == nullptr) {
         return;

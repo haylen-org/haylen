@@ -169,6 +169,12 @@ class ComponentStore final {
     // Gives the pool the components of the nodes of the step in their order, and the values of the step where they differ.
     void restorePool(Pool& pool, std::span<const std::uint32_t> members, std::span<const core::Variant> saved);
 
+    // Tells the component of the type that it leaves the node, or does nothing for a node that went or holds none.
+    void leave(const Node& node, const ComponentType& type);
+
+    // Tells every component of the node that it leaves, before the node goes.
+    void leaveNode(const Node& node);
+
     // The tree calls these as its nodes go, are copied and turn on or off.
     void removeNode(const Node& node);
     void copyNode(const Node& source, const Node& copy);

@@ -483,7 +483,7 @@ const std::array<std::uint32_t, 1> phases{static_cast<std::uint32_t>(haylen::nod
 const HaylenHandle handle = componentTypes.add("spinner2d", {.type = spinType, .dimensions = dimensions, .phases = phases}, spinner.getClient(), owner);
 ```
 
-A script adds its own component types with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options), whose values the engine keeps and whose function runs once for each phase with every node that it ran.
+A script adds its own component types with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options), whose values the engine keeps. Its hooks, such as `start`, `update` and `stop`, run for each component with a `self` of its own, or its one function `run` runs once for each phase with every node, as [component types of Lua](../3d/nodes.md#component-types-of-lua) explains for both dimensions.
 
 ## From C++
 

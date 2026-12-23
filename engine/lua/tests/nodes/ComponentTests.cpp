@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <string>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -79,7 +80,7 @@ TEST(NodeComponentTest, RunsComponentTypesOfLuaOncePerPhase) {
     EXPECT_EQ(fixture.lua("again = nodes.addComponentType({name = 'wobble', dimensions = {3}, properties = {speed = 1, label = ''}, run = wobble}) again:disconnect() return tostring(again.connected)"), "false");
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'wobble', properties = {speed = true}, run = wobble})").find("holds other properties than the type of the name that the app added before"), std::string::npos);
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'Wobble', run = wobble})").find("needs a \"name\" of letters and digits that starts with a lowercase letter"), std::string::npos);
-    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still'})").find("needs the function \"run\""), std::string::npos);
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still'})").find("needs a function to call"), std::string::npos);
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still', properties = {list = {}}, run = wobble})").find("takes a boolean, a number, a string, a vector, a quaternion or a color"), std::string::npos);
 }
 
@@ -104,6 +105,146 @@ TEST(NodeComponentTest, DescribesThePropertiesOfTypesOfLua) {
     EXPECT_NE(fixture.lua("component:set('mood', 'sleepy')").find("The property \"mood\" of the \"guard\" component takes one of its options."), std::string::npos);
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'other', properties = {speed = {default = 20, range = {min = 0, max = 10}}}, run = print})").find("goes from \"min\" to \"max\" around a default value"), std::string::npos);
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'other', properties = {speed = {default = 20, options = {'fast'}}}, run = print})").find("only a text takes \"options\""), std::string::npos);
+}
+
+// Every hook of a component runs with its own `self`, which starts in the first phase that finds its node on, keeps the state of the script, reads and writes the properties, and stops once with the component, its node or its type.
+TEST(NodeComponentTest, RunsTheHooksOfEachComponent) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        nodes = require('haylen.nodes')
+        calls = {}
+        local function note(name)
+            return function(self, seconds)
+                calls[#calls + 1] = self.node.name .. '.' .. name .. (seconds and seconds > 0 and '+' or '')
+            end
+        end
+        guards = nodes.addComponentType({
+            name = 'guard',
+            properties = {health = 10},
+            start = note('start'), stop = note('stop'), fixedUpdate = note('fixedUpdate'), update = note('update'), lateUpdate = note('lateUpdate'), afterTransforms = note('afterTransforms'),
+            methods = {
+                hurt = function(self, amount)
+                    self.health = self.health - amount
+                    self.hits = (self.hits or 0) + 1
+                    return self.health
+                end,
+            },
+        })
+        world = nodes.newWorld()
+        tree = require('haylen.nodes2d').tree(world)
+        first = tree:add({name = 'a'})
+        component = first:addComponent('guard', {health = 5})
+        second = tree:add({name = 'b', enabled = false})
+        second:addComponent('guard')
+        early = tostring(component.instance)
+        function taken()
+            local list = calls
+            calls = {}
+            return table.concat(list, ' ')
+        end
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return early .. ' ' .. taken()"), "nil a.start a.fixedUpdate+ a.update+ a.lateUpdate+ a.afterTransforms+");
+
+    EXPECT_EQ(fixture.lua("local self = component.instance return self:hurt(2) .. ' ' .. component:get('health') .. ' ' .. self.hits .. ' ' .. tostring(self.component == component) .. ' ' .. tostring(self.missing) .. ' ' .. tostring(self == component.instance)"), "3.0 3.0 1 true nil true");
+    fixture.runLua("first.enabled = false second.enabled = true");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return taken()"), "b.start b.fixedUpdate+ b.update+ b.lateUpdate+ b.afterTransforms+");
+
+    // A clone starts over, and each way out stops a script that started once and one that never started not at all.
+    fixture.runLua("late = 0 self = component.instance require('haylen.events').on('ping', function() late = late + 1 end, {owner = self}) copy = first:clone() copy.name = 'c' component:remove() require('haylen.events').emit('ping')");
+    EXPECT_EQ(fixture.lua("return taken() .. ' ' .. late .. ' ' .. tostring(copy:component('guard').instance)"), "a.stop 0 nil");
+    fixture.runLua("copy:destroy() second:destroy()");
+    EXPECT_EQ(fixture.lua("return taken()"), "b.stop");
+    fixture.runLua("tree:add({name = 'd'}):addComponent('guard')");
+    fixture.frames(1);
+    fixture.runLua("calls = {} guards:disconnect()");
+    EXPECT_EQ(fixture.lua("return taken()"), "d.stop");
+
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'other', update = 'often'})").find("The \"update\" of the component type \"other\" must be a function."), std::string::npos);
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'other', update = print, properties = {hurt = 1}, methods = {hurt = print}})").find("takes the name of a field or a method of \"self\""), std::string::npos);
+    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'other', update = print, phases = {'update'}})").find("call its function \"run\", which it lacks"), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A hook that destroys other nodes and its own in the middle of a phase leaves no call for a component that went, and what a script owned went with it.
+TEST(NodeComponentTest, CallsNoHookOfANodeThatWentInThePhase) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        nodes = require('haylen.nodes')
+        calls = {}
+        all = {}
+        nodes.addComponentType({
+            name = 'mine',
+            stop = function(self) calls[#calls + 1] = 'stop' .. (self.node.valid and '' or '!') end,
+            update = function(self)
+                calls[#calls + 1] = 'update'
+                for _, node in ipairs(all) do
+                    if node.valid then
+                        node:destroy()
+                    end
+                end
+            end,
+        })
+        tree = require('haylen.nodes3d').tree(nodes.newWorld())
+        for index = 1, 4 do
+            all[index] = tree:add({name = 'mine' .. index})
+            all[index]:addComponent('mine')
+        end
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return table.concat(calls, ' ')"), "update stop");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The events of a type reach its components with `self` first: those of the node, those of another component of the node and those that a function of the app returns, and a component that the node lacks ends the script with a sentence.
+TEST(NodeComponentTest, HearsTheEventsOfItsNodeAndOfOtherComponents) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        nodes = require('haylen.nodes')
+        physics3d = require('haylen.physics3d')
+        heard = {}
+        bell = require('haylen.signal').newSignal()
+        nodes.addComponentType({name = 'bell', update = function() end})
+        bells = nodes.addComponentEvents('bell', function(component)
+            return {on = function(_, event, listener, options) return bell:connect(function(...) listener(event, component.node.name, ...) end, options) end}
+        end)
+        nodes.addComponentType({
+            name = 'listener',
+            properties = {label = 'x'},
+            events = {
+                node = {childAdded = function(self, child) heard[#heard + 1] = self.label .. ' child ' .. child.name end},
+                body3d = {contactBegin = function(self, event) heard[#heard + 1] = self.label .. ' met ' .. event.node.name end},
+                bell = {ring = function(self, event, name, count) heard[#heard + 1] = table.concat({self.label, event, name, count}, ' ') end},
+            },
+        })
+        world = nodes.newWorld()
+        physics = physics3d.world(world)
+        tree = require('haylen.nodes3d').tree(world)
+        tree:add({name = 'floor', position = {0, -0.5, 0}}):addComponent('body3d', {type = 'static', size = {10, 1, 10}})
+        ball = tree:add({name = 'ball', position = {0, 0.55, 0}, components = {body3d = {shape = 'box'}, bell = {}, listener = {label = 'one'}}})
+    )");
+    // clang-format on
+    fixture.frames(1);
+    fixture.runLua("ball:add({name = 'tail'}) bell:emit(3)");
+    for (int step = 0; step < 30; ++step) {
+        fixture.runLua("physics:step(1 / 60)");
+        fixture.frames(1);
+    }
+
+    EXPECT_EQ(fixture.lua("ball:removeComponent('listener') bell:emit(4) ball:add({name = 'late'}) return table.concat(heard, ',')"), "one child tail,one ring ball 3,one met floor");
+    EXPECT_NE(fixture.lua("nodes.addComponentEvents('body3d', print)").find("returns the events of the component type \"body3d\" already"), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    fixture.runLua("bare = tree:add({name = 'bare'}) broken = bare:addComponent('listener')");
+    fixture.frames(1);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_NE(std::string(fixture.engine().getError()->what()).find("which the node lacks"), std::string::npos);
 }
 
 } // namespace haylen::lua::nodes

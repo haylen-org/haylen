@@ -14,6 +14,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "input/InputBinding.hpp"
 #include "nodes/ComponentBinding.hpp"
+#include "nodes/ComponentEvents.hpp"
 #include "nodes/NodeBinding.hpp"
 #include "runtime/Owners.hpp"
 
@@ -107,6 +108,7 @@ int Pointer3DBinding::on(lua_State* L) {
 }
 
 void Pointer3DBinding::install(lua_State* L) {
+    lua::nodes::ComponentEvents::add(L, "pointer3d", &lua::Binding::native<&create>);
     // clang-format off
     lua::ClassBuilder<Pointer3D>(L)
         .property("component", &lua::Binding::native<&getComponent>)

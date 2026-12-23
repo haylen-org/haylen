@@ -31,6 +31,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "nodes/ComponentBinding.hpp"
+#include "nodes/ComponentEvents.hpp"
 #include "nodes/NodeBinding.hpp"
 #include "runtime/Owners.hpp"
 
@@ -341,6 +342,7 @@ int Behavior3DBinding::hover(lua_State* L) {
 }
 
 void Behavior3DBinding::install(lua_State* L) {
+    lua::nodes::ComponentEvents::add(L, "behavior3d", &lua::Binding::native<&create>);
     // clang-format off
     lua::ClassBuilder<Behavior3D>(L)
         .property("component", &lua::Binding::native<&getComponent>)

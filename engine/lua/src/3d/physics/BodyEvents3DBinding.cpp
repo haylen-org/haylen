@@ -13,6 +13,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "nodes/ComponentBinding.hpp"
+#include "nodes/ComponentEvents.hpp"
 #include "nodes/NodeBinding.hpp"
 #include "runtime/Owners.hpp"
 
@@ -75,6 +76,7 @@ int BodyEvents3DBinding::on(lua_State* L) {
 }
 
 void BodyEvents3DBinding::install(lua_State* L) {
+    lua::nodes::ComponentEvents::add(L, "body3d", &lua::Binding::native<&create>);
     lua::ClassBuilder<BodyEvents3D>(L).property("component", &lua::Binding::native<&getComponent>).function("on", &lua::Binding::native<&on>).install();
 }
 

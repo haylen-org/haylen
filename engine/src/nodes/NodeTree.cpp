@@ -305,7 +305,7 @@ void NodeTree::release(std::int32_t index) {
     }
 }
 
-// Tells the listeners of the whole tree, then those of the parent and then those of the node that the node goes.
+// Tells the listeners of the whole tree, then those of the parent, then those of the node and then the components of the node that the node goes.
 void NodeTree::announce(std::int32_t index, std::uint32_t generation) {
     const auto slot = static_cast<std::size_t>(index);
     const Node node = handle(index);
@@ -319,6 +319,10 @@ void NodeTree::announce(std::int32_t index, std::uint32_t generation) {
         const std::shared_ptr<Watchers> held = std::move(watched->second);
         watchers.erase(watched);
         held->signals[static_cast<std::size_t>(NodeEvent::Destroyed)].emit(node);
+    }
+
+    if (holds(slot, generation)) {
+        components.leaveNode(node);
     }
 }
 

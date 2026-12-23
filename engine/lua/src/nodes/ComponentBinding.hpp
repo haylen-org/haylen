@@ -12,6 +12,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
+#include "nodes/ComponentScript.hpp"
 #include "nodes/ScriptedComponentType.hpp"
 
 namespace haylen::lua {
@@ -60,6 +61,9 @@ class ComponentBinding final {
     static constexpr std::array<std::string_view, 5> kTypeFields{"name", "dimensions", "phases", "properties", "run"};
 
     [[nodiscard]] static ScriptedComponentType::Definition readType(lua_State* L, int index);
+
+    // Gives the type the phases of its function `run`, the update without any, and those of its hooks.
+    static void setPhases(ScriptedComponentType::Definition& definition, bool batched, const ComponentScript* script);
     [[nodiscard]] static const haylen::core::TypeDescriptor::Property& checkProperty(const haylen::nodes::ComponentType& type, std::string_view name);
     static int get(lua_State* L);
     static int set(lua_State* L);
@@ -67,6 +71,7 @@ class ComponentBinding final {
     static int remove(lua_State* L);
     static int type(lua_State* L);
     static int node(lua_State* L);
+    static int instance(lua_State* L);
     static int valid(lua_State* L);
 };
 

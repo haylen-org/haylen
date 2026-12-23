@@ -2820,7 +2820,7 @@ if(haylen_benchmarks)
   # The animation benchmark times animated batches and crowds animated from Lua on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-animation-benchmark AnimationBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
-  # The Lua benchmark runs the sprite package in bench/lua-benchmark on the headless platform, which times what Lua costs to update and draw many sprites through tables and through float buffers, to hear the hits of 2D physics and to move many 3D nodes.
+  # The Lua benchmark runs the sprite package in bench/lua-benchmark on the headless platform, which times what Lua costs to update and draw many sprites through tables and through float buffers, to hear the hits of 2D physics, to move many 3D nodes and to run many components of Lua.
   haylen_add_benchmark(haylen-lua-benchmark LuaBenchmark.cpp PACKAGE "${CMAKE_CURRENT_LIST_DIR}/bench/lua-benchmark" LIBRARIES haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app)
 
   # The core benchmark times the frame loop, events, owners, timers, tweens, jobs and asset loading on the headless platform.

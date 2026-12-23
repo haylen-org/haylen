@@ -252,6 +252,8 @@ set(HAYLEN_LUA_SOURCES
   src/net/StateReplicatorBinding.cpp
   src/net/WebTransportBinding.cpp
   src/nodes/ComponentBinding.cpp
+  src/nodes/ComponentEvents.cpp
+  src/nodes/ComponentScript.cpp
   src/nodes/ScriptedComponentType.cpp
   src/nodes/ScriptedTreePart.cpp
   src/nodes/NodeBinding.cpp

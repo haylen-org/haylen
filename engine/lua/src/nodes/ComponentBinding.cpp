@@ -37,7 +37,7 @@ void ComponentBinding::install(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    lua::ClassBuilder<haylen::nodes::Component>(L).function("get", &lua::Binding::native<&get>).function("set", &lua::Binding::native<&set>).function("save", &lua::Binding::native<&save>).function("remove", &lua::Binding::native<&remove>).property("type", &lua::Binding::native<&type>).property("node", &lua::Binding::native<&node>).property("valid", &lua::Binding::native<&valid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::nodes::Component>>).install();
+    lua::ClassBuilder<haylen::nodes::Component>(L).function("get", &lua::Binding::native<&get>).function("set", &lua::Binding::native<&set>).function("save", &lua::Binding::native<&save>).function("remove", &lua::Binding::native<&remove>).property("type", &lua::Binding::native<&type>).property("node", &lua::Binding::native<&node>).property("instance", &lua::Binding::native<&instance>).property("valid", &lua::Binding::native<&valid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::nodes::Component>>).install();
 }
 
 void ComponentBinding::push(lua_State* L, const haylen::nodes::Component& component) {
@@ -97,23 +97,25 @@ haylen::core::Json ComponentBinding::readOptions(lua_State* L, int index, const 
 int ComponentBinding::addType(lua_State* L) {
     lua_settop(L, 2);
     ScriptedComponentType::Definition definition = readType(L, 1);
-    lua_getfield(L, 1, "run");
-    if (!lua_isfunction(L, -1)) {
-        throw std::invalid_argument("The component type \"" + definition.name + "\" needs the function \"run\", which receives the nodes of its components once for each phase.");
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 2);
+    const std::shared_ptr<const ComponentScript> script = ComponentScript::read(L, 1, definition.name, definition.properties, listener.owner);
+    std::shared_ptr<lua::Owners::Function> batch = lua::Owners::readFunction(L, 1, "run", listener.owner);
+    if (!batch && !script) {
+        throw std::invalid_argument("The component type \"" + definition.name + "\" needs a function to call: \"run\", which receives the nodes of its components once for each phase, or a hook that each component runs, such as \"start\" or \"update\".");
     }
 
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, lua_gettop(L), 2);
+    setPhases(definition, batch != nullptr, script.get());
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::nodes::NodesPlugin& plugin = engine.getService<haylen::nodes::NodesPlugin>();
     const haylen::core::TypeDescriptor& values = ScriptedComponentType::describeValues(engine.getTypes(), definition);
-    auto type = std::make_shared<ScriptedComponentType>(values, std::move(definition), plugin.getComponentTypes(), lua::Runtime::getMainThread(L), listener.function);
+    auto type = std::make_shared<ScriptedComponentType>(values, std::move(definition), plugin.getComponentTypes(), lua::Runtime::getMainThread(L), std::move(batch), script);
     lua::Owners::pushConnection(L, listener, plugin.addComponentType(std::move(type), listener.lifetime));
     return 1;
 }
 
 ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    const lua::Options fields(L, index, {kTypeFields});
+    const lua::Options fields(L, index, {kTypeFields, ComponentScript::kFields});
 
     ScriptedComponentType::Definition definition;
     fields.read("name", definition.name);
@@ -132,10 +134,9 @@ ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int i
         definition.dimensions.push_back(static_cast<haylen::nodes::Dimension>(dimension));
     }
 
-    definition.phases = {haylen::nodes::Phase::Update};
-    fields.read("phases", definition.phases);
-    if (definition.dimensions.empty() || definition.phases.empty()) {
-        throw std::invalid_argument("The component type \"" + definition.name + "\" needs at least one dimension and one phase.");
+    fields.read("phases", definition.batchPhases);
+    if (definition.dimensions.empty()) {
+        throw std::invalid_argument("The component type \"" + definition.name + "\" needs at least one dimension.");
     }
 
     lua_getfield(L, index, "properties");
@@ -145,6 +146,25 @@ ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int i
 
     lua_pop(L, 1);
     return definition;
+}
+
+void ComponentBinding::setPhases(ScriptedComponentType::Definition& definition, bool batched, const ComponentScript* script) {
+    if (!batched && !definition.batchPhases.empty()) {
+        throw std::invalid_argument("The \"phases\" of the component type \"" + definition.name + "\" call its function \"run\", which it lacks. A hook runs in the phase that it is named after.");
+    }
+
+    if (batched && definition.batchPhases.empty()) {
+        definition.batchPhases.push_back(haylen::nodes::Phase::Update);
+    }
+
+    definition.phases = definition.batchPhases;
+    if (script != nullptr) {
+        for (const haylen::nodes::Phase phase : script->getPhases()) {
+            if (std::ranges::find(definition.phases, phase) == definition.phases.end()) {
+                definition.phases.push_back(phase);
+            }
+        }
+    }
 }
 
 int ComponentBinding::types(lua_State* L) {
@@ -272,6 +292,11 @@ int ComponentBinding::type(lua_State* L) {
 
 int ComponentBinding::node(lua_State* L) {
     NodeBinding::pushNode(L, lua::Userdata::check<haylen::nodes::Component>(L, 1).getNode());
+    return 1;
+}
+
+int ComponentBinding::instance(lua_State* L) {
+    ScriptedComponentType::pushSelf(L, lua::Userdata::check<haylen::nodes::Component>(L, 1));
     return 1;
 }
 
