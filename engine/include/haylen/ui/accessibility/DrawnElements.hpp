@@ -19,13 +19,13 @@ class DrawnElements final : public AccessibilityProvider {
     // An element in the order a screen reader moves through the elements, inside the element whose id `parent` names, or inside the node without one.
     struct Element {
         std::string id;
-        std::string parent;
-        math::Rect2D bounds;
+        std::string parent{};
+        math::Rect2D bounds{};
         platform::AccessibilityElement::Role role = platform::AccessibilityElement::Role::Group;
-        std::string roleDescription;
-        std::string label;
-        std::string value;
-        std::string hint;
+        std::string roleDescription{};
+        std::string label{};
+        std::string value{};
+        std::string hint{};
         std::uint8_t states = 0;
         std::uint8_t actions = 0;
 

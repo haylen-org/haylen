@@ -64,9 +64,9 @@ class LanguageProvider {
     struct Suggestion {
         std::string label;
         SuggestionKind kind = SuggestionKind::Text;
-        std::string detail;
-        std::string documentation;
-        std::string insert;
+        std::string detail{};
+        std::string documentation{};
+        std::string insert{};
 
         friend bool operator==(const Suggestion&, const Suggestion&) = default;
     };
