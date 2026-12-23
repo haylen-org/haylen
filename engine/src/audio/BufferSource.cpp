@@ -23,7 +23,7 @@ BufferSource::~BufferSource() {
     ma_data_source_uninit(get());
 }
 
-// A read that reaches the end of the sound comes up short, which the base of the source answers by looping or by ending the voice.
+// A read that reaches the end of the sound comes up short, which the base of the source answers by looping or by ending the voice. The resampler of a voice holds its last frame until the next one arrives, so a voice that ends takes one frame of silence first, which brings the last frame of the sound out.
 ma_result BufferSource::read(ma_data_source* source, void* frames, ma_uint64 frameCount, ma_uint64* framesRead) {
     // clang-format off
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
@@ -35,11 +35,18 @@ ma_result BufferSource::read(ma_data_source* source, void* frames, ma_uint64 fra
         std::copy_n(first, static_cast<std::size_t>(count * data.channels), static_cast<float*>(frames));
         self.cursor.store(start + count, std::memory_order_relaxed);
 
-        if (framesRead != nullptr) {
-            *framesRead = count;
+        ma_uint64 delivered = count;
+        if (count < frameCount && !self.flushed && ma_data_source_is_looping(source) == MA_FALSE) {
+            std::fill_n(static_cast<float*>(frames) + count * data.channels, data.channels, 0.0F);
+            self.flushed = true;
+            ++delivered;
         }
 
-        return count < frameCount ? MA_AT_END : MA_SUCCESS;
+        if (framesRead != nullptr) {
+            *framesRead = delivered;
+        }
+
+        return delivered < frameCount ? MA_AT_END : MA_SUCCESS;
     });
     // clang-format on
 }
@@ -53,6 +60,7 @@ ma_result BufferSource::seek(ma_data_source* source, ma_uint64 frame) {
         }
 
         self.cursor.store(frame, std::memory_order_relaxed);
+        self.flushed = false;
         return MA_SUCCESS;
     });
     // clang-format on

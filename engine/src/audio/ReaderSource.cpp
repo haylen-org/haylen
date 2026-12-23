@@ -226,7 +226,7 @@ std::function<void()> ReaderSource::takeFill() {
     return [shared = feed] { shared->fill(); };
 }
 
-// A read takes the frames that arrived and plays silence for the rest, so the voice goes on while a fill runs late, and only a stream whose fill reached the end or failed ends the voice.
+// A read takes the frames that arrived and plays silence for the rest, so the voice goes on while a fill runs late, and only a stream whose fill reached the end or failed ends the voice. The resampler of a voice holds its last frame until the next one arrives, so a stream that reached its end gives one frame of silence first, which brings the last frame of the sound out.
 ma_result ReaderSource::read(ma_data_source* source, void* frames, ma_uint64 frameCount, ma_uint64* framesRead) {
     // clang-format off
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
@@ -252,6 +252,12 @@ ma_result ReaderSource::read(ma_data_source* source, void* frames, ma_uint64 fra
             self.cursor.store(moved, std::memory_order_relaxed);
 
             if (delivered < count && state.finished.load(std::memory_order_acquire) && state.written.load(std::memory_order_acquire) == state.taken.load(std::memory_order_relaxed)) {
+                if (!self.flushed) {
+                    std::fill_n(output + delivered * state.channels, state.channels, 0.0F);
+                    self.flushed = true;
+                    ++delivered;
+                }
+
                 *framesRead = delivered;
                 return delivered == 0 ? MA_AT_END : MA_SUCCESS;
             }
@@ -269,6 +275,7 @@ ma_result ReaderSource::seek(ma_data_source* source, ma_uint64 frame) {
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
         auto& self = *static_cast<ReaderSource*>(source);
         self.cursor.store(frame, std::memory_order_relaxed);
+        self.flushed = false;
         self.feed->target.store(frame, std::memory_order_relaxed);
         self.feed->generation.fetch_add(1, std::memory_order_release);
         return MA_SUCCESS;

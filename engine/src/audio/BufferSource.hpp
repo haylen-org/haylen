@@ -36,6 +36,9 @@ class BufferSource final {
     ma_data_source_base base{};
     std::shared_ptr<const SoundData::Content> sound;
     std::atomic<ma_uint64> cursor{0};
+
+    // Whether the mixing thread took the frame of silence that follows the last frame of the sound.
+    bool flushed = false;
 };
 
 } // namespace haylen::audio

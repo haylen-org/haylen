@@ -56,6 +56,9 @@ class ReaderSource final {
 
     // The audio thread moves the cursor of the voice and the frame thread reads it.
     std::atomic<ma_uint64> cursor{0};
+
+    // Whether the audio thread took the frame of silence that follows the last frame of the sound.
+    bool flushed = false;
 };
 
 } // namespace haylen::audio
