@@ -3694,6 +3694,61 @@ TEST_F(Renderer3DTest, FollowsTheSunOfAnAtmosphereWithoutHoldingItsFramesBack) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A sky shader that takes the place of a sky holds no frame back while its program compiles and its light bakes. The rotation of the world turns it without another bake, since no sun shines on it, and a camera with the same sky of its own, which the world never turns, keeps one bake apart.
+TEST_F(Renderer3DTest, TurnsTheSkyOfAShaderWithoutAnotherBake) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    world->setTimeScale(0.0F);
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Gradient, .resolution = 16}));
+    camera.clear = Camera3D::Clear::Environment;
+    std::optional<Camera3D> second;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        getRenderer().render(world, camera);
+        if (second) {
+            getRenderer().render(world, *second);
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isSettling() && !getRenderer().isBakingEnvironments(); }));
+
+    const lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Shader, .shader = graphics::Shader::parse(test::MaterialShaders::read("sky-faces")), .resolution = 16});
+    world->setEnvironment(sky);
+    bool complete = true;
+    // clang-format off
+    const auto settles = [&] {
+        complete = complete && fixture.engine().isFrameComplete();
+        return !getRenderer().isSettling();
+    };
+    // clang-format on
+    fixture.frames(1);
+    ASSERT_TRUE(fixture.frameUntil(settles));
+    EXPECT_TRUE(complete);
+
+    float angle = 0.0F;
+    // clang-format off
+    const auto countTurnedPasses = [&] {
+        angle += 0.1F;
+        world->setEnvironmentRotation(math::Quat::fromAxisAngle(math::Vec3::up(), angle));
+        fixture.frames(1);
+        return countEnvironmentPasses();
+    };
+    // clang-format on
+    for (int frame = 0; frame < 4; ++frame) {
+        EXPECT_EQ(countTurnedPasses(), 0) << frame;
+    }
+
+    // The bake of the camera draws its six faces, the twelve of the reflection and its harmonics.
+    second = camera;
+    second->environment = sky;
+    EXPECT_EQ(countTurnedPasses(), 19);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isSettling(); }));
+    for (int frame = 0; frame < 4; ++frame) {
+        EXPECT_EQ(countTurnedPasses(), 0) << frame;
+    }
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // Clouds in the wind bake the light of their sky again only now and then, and those of a paused world never do.
 TEST_F(Renderer3DTest, BakesTheSkyOfCloudsInTheWindNowAndThen) {
     static_cast<void>(addAt({}, Material3D::create()));

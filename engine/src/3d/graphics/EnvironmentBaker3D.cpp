@@ -35,6 +35,9 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
     const bool first = entry.usedFrame != frame;
     entry.usedFrame = frame;
     countWaiter(entry, frame);
+
+    // The entry takes the turn that the request serves, by which the other requests of the frame find it, while its bodies stay those of the last bake, so a sky that turns slowly adds up to the next one.
+    entry.sight.turn = place.turn;
     if (!takeShader(entry, options)) {
         return entry.bakedVersion != 0 ? std::optional(makeBake(entry, options, frame)) : std::nullopt;
     }
@@ -204,7 +207,7 @@ EnvironmentBaker3D::Entry& EnvironmentBaker3D::find(const lighting3d::Environmen
         return *found;
     }
 
-    return left != entries.end() ? *left : entries.emplace_back(Entry{.environment = environment, .number = ++lastNumber});
+    return left != entries.end() ? *left : entries.emplace_back(Entry{.environment = environment, .number = ++lastNumber, .sight = sight});
 }
 
 SkySight3D EnvironmentBaker3D::getPlace(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) {
