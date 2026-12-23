@@ -31,7 +31,7 @@ class CollisionBake:
         """Returns the path of the file of the content that takes the result of a bake, which has the form of the model, or fails with what to change."""
         path = PurePosixPath(source)
         target = PurePosixPath(output)
-        if target.is_absolute() or ".." in target.parts or target.suffix != path.suffix:
+        if target.is_absolute() or ".." in target.parts or target.parts[:1] == ("content",) or target.suffix != path.suffix:
             raise InvalidOptionError(f'The output "{output}" is no file of the content of the app of the form of the model. Name one such as "{path.with_stem(path.stem + "-baked")}".')
         return target.as_posix()
 

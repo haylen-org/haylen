@@ -42,6 +42,7 @@ class CollisionBakeTest:
             ("models/robot.obj", None, None, 'The model "models/robot.obj" is no glTF file.'),
             ("models/tank.glb", None, None, "The app has no model"),
             ("models/robot.glb", "../robot.glb", None, 'The output "../robot.glb" is no file of the content of the app'),
+            ("models/robot.glb", "content/models/robot.glb", None, 'The output "content/models/robot.glb" is no file of the content of the app'),
             ("models/robot.glb", None, 0, 'The option "--max-hulls" takes a whole number above zero, not 0.'),
         ],
     )
