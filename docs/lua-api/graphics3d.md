@@ -577,7 +577,7 @@ Draws the mesh of a [`Component`](nodes.md#component) of the type `mesh3d` once 
 ```lua
 local collections = require('haylen.collections')
 
-local fence = tree:add()
+local fence = tree:add({})
 graphics3d.setMesh(fence:addComponent('mesh3d'), post, {wood})
 local copies = collections.newFloatBuffer(16 * 10)
 for copy = 0, 9 do

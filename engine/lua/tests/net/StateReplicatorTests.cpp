@@ -190,7 +190,7 @@ TEST_F(StateReplicatorTest, NodesHoldTheFieldsThatTheyHaveAPropertyFor) {
     fixture.runLua(R"(
         world = require('haylen.nodes').newWorld()
         local tree = require('haylen.nodes2d').tree(world)
-        first, second = tree:add({x = 5, y = 6}), tree:add()
+        first, second = tree:add({x = 5, y = 6}), tree:add({})
         unit = server:addObject('unit')
         server:bind(unit, first)
         match:run()
