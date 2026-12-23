@@ -638,7 +638,7 @@ Result: `earlier`, `later` and `report`.
 haylen content publish [app] --target <name> [--profile <name>] [--channel <channel>] --output <folder>
 ```
 
-Publishes the content of the app as the next generation of a channel of a publication tree, which a content server serves as it is. The content publishers of the tool extensions of the plugins of the app then receive the tree. The option `--profile` names the [build profile](../tools/distribution.md#build-profiles) of the builds that the update is for, so the update carries the content of the plugins of that profile. The channel is the one that `content.updates.channel` of `haylen.json` names, `stable` by default, as the engine follows it when the app names none.
+Publishes the content of the app as the next generation of a channel of a publication tree, which a content server serves as it is. The content publishers of the tool extensions of the plugins of the app then receive the tree. The option `--profile` names the [build profile](../tools/distribution.md#build-profiles) of the builds that the update is for, so the update carries the content of the plugins of that profile. The channel is the one that `content.updates.channel` of `haylen.json` names, which installed apps follow, or `stable` for an app that names none. The option `--channel` names another one, such as `beta`. The command says which channel it publishes to.
 
 Result: `tree`, `channel`, `profile` and `report`.
 

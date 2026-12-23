@@ -15,6 +15,7 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command_session import CommandSession
 from haylen.cli.commands.content_publish import ContentPublishCommand
 from haylen.cli.commands.doctor import DoctorCommand
+from haylen.cli.content_arguments import ContentArguments
 from haylen.content.content_tool import ContentTool
 from haylen.content.model_tool import ModelTool
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
@@ -334,10 +335,17 @@ class CommandsTest:
         assert list(named)[:6] == ["name", "identifier", "version", "build", "category", "description"]
         assert json.loads((tmp_path / "puzzle" / "plugins" / "app" / "plugin.json").read_text(encoding="utf-8"))["parts"]["android"]["class"] == "com.example.puzzle.app.AppPlugin"
 
-    def test_content_publishes_to_the_channel_that_the_engine_follows_by_default(self):
-        parser, _ = Application.parser()
-        assert parser.parse_args(["content", "publish", "--target", "web", "--output", "tree"]).channel == "stable"
-        assert parser.parse_args(["content", "publish", "--target", "web", "--output", "tree", "--channel", "beta"]).channel == "beta"
+    def test_content_publishes_to_the_channel_that_the_app_follows_unless_the_command_names_another(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        session = CommandsTest.session(fixture, monkeypatch)
+        releases = SimpleNamespace(publish=lambda source, profile, channel, tree: f"Published to {channel}.")
+        monkeypatch.setattr(ContentArguments, "releases", staticmethod(lambda session: releases))
+        updates = {"baseUrl": "https://example.com/content/"}
+        cases = (({}, [], "stable"), ({"updates": {**updates, "channel": "beta"}}, [], "beta"), ({"updates": {**updates, "channel": "beta"}}, ["--channel", "nightly"], "nightly"))
+        for content, words, channel in cases:
+            app = fixture.app({"content": content})
+            result = CommandsTest.run(session, ["content", "publish", str(app), "--target", "fake", "--output", str(tmp_path / "tree"), *words])
+            assert (result["channel"], result["report"]) == (channel, [f"Published to {channel}."])
 
     def test_content_publish_warns_when_the_platforms_of_a_profile_get_other_formats(self, tmp_path: Path):
         warnings = []

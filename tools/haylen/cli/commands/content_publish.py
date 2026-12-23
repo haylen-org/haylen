@@ -26,8 +26,7 @@ class ContentPublishCommand(Command):
         Arguments.add_profile(parser)
         parser.add_argument(
             "--channel",
-            default=ContentPublishCommand.CHANNEL,
-            help=f'The channel of the update, such as "beta", which "content.updates.channel" of "haylen.json" names, "{ContentPublishCommand.CHANNEL}" by default, as the engine reads it.',
+            help=f'The channel of the update, such as "beta", instead of the one that "content.updates.channel" of "haylen.json" names, which is "{ContentPublishCommand.CHANNEL}" for an app that names none, as the engine reads it.',
         )
         parser.add_argument("--output", required=True, help="The folder of the publication tree, which the content server serves as it is.")
 
@@ -36,12 +35,13 @@ class ContentPublishCommand(Command):
         source = ReleasePackage.resolve(Arguments.app_folder(arguments), target, session.context, session.registry, arguments.profile)
         ContentPublishCommand.warn_formats(session, source, profile)
         tree = Path(arguments.output).expanduser()
-        report = ContentArguments.releases(session).publish(source, profile, arguments.channel, tree)
+        channel = arguments.channel or source.app.section("content").get("updates", {}).get("channel", ContentPublishCommand.CHANNEL)
+        report = ContentArguments.releases(session).publish(source, profile, channel, tree)
         for extension in ToolExtension.of(source.plugins, source.contributions, "contentPublisher"):
             session.terminal.step(f'Publishing with the extension "{extension.name}" of the plugin "{extension.plugin.id}"')
-            request = {"release": str(tree.resolve()), "channel": arguments.channel, "profile": profile}
+            request = {"release": str(tree.resolve()), "channel": channel, "profile": profile}
             ToolTasks(session.context).run(extension, "contentPublisher", request, app=source.app, target=target.name, configuration=Configuration.RELEASE)
-        return {"tree": str(tree.resolve()), "channel": arguments.channel, "profile": profile, "report": ContentArguments.report(session, report)}
+        return {"tree": str(tree.resolve()), "channel": channel, "profile": profile, "report": ContentArguments.report(session, report)}
 
     @staticmethod
     def warn_formats(session: CommandSession, source: ReleasePackage, profile: str) -> None:
