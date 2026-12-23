@@ -55,6 +55,11 @@ class BvhNodes final {
         return nodes.size();
     }
 
+    // Returns the nodes in the order a walk visits them, whose first is the root, as a tree on the GPU takes them.
+    [[nodiscard]] std::span<const Node> getNodes() const noexcept {
+        return nodes;
+    }
+
     // Returns the box of the root, which holds every box, or nothing for a tree without boxes.
     [[nodiscard]] std::optional<math::Box3D> getBounds() const noexcept {
         return nodes.empty() ? std::nullopt : std::optional<math::Box3D>{nodes.front().box};
