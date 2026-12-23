@@ -320,6 +320,8 @@ graphics3d.render(world, graphics3d.camera(tour, camera))
 
 A primitive of points with the extension `KHR_gaussian_splatting` holds a cloud of gaussian splats, whose attributes `KHR_gaussian_splatting:ROTATION`, `KHR_gaussian_splatting:SCALE`, `KHR_gaussian_splatting:OPACITY` and `KHR_gaussian_splatting:SH_DEGREE_<l>_COEF_<n>` give each point its turn, its size, its opacity and its spherical harmonics. A model joins the splat primitives of each mesh into one `Splats3D`, at the highest degree of harmonics among them, and the property `splats` of the model lists the cloud of each mesh, or `false` for a mesh without splats. A mesh of splats alone draws only its cloud, so its entry of `meshes` is `false`, and a mesh that holds triangles and splats keeps its triangles and gives its cloud to a mesh of its own at the end of the list, which a child node named after the node and `splats` places under every node of the mesh. The splat primitives of one mesh share one color space, and a mesh that mixes them fails to load with a sentence that names it. The [rendering guide](rendering.md#gaussian-splats) explains how a cloud draws.
 
+A primitive with `KHR_gaussian_splatting_compression_spz_2` keeps its splats as one compressed [file of SPZ](rendering.md#files-of-splats) in a buffer view, about a tenth of the size of the attributes, and the worker that reads the model unpacks it into the same cloud. Its accessors then only describe the count and the types of the attributes and hold no data, and a file whose splats are not as many as its accessors say fails to load.
+
 ```lua
 local assets = require('haylen.assets')
 

@@ -78,6 +78,10 @@ void Splats3DBinding::push(lua_State* L, const std::optional<Splats3D>& splats) 
     lua::Userdata::emplace<Splats3D>(L, *splats);
 }
 
+void Splats3DBinding::pushAsset(lua_State* L, const Splats3D& splats) {
+    lua::Userdata::emplace<Splats3D>(L, splats);
+}
+
 void Splats3DBinding::checkBytes(const char* field, std::size_t size, std::size_t valueSize) {
     if (size % valueSize != 0) {
         throw std::invalid_argument(std::format("The bytes of \"{}\" hold {} floats for each splat, and {} bytes are no whole number of splats.", field, valueSize / sizeof(float), size));

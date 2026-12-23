@@ -30,6 +30,7 @@ class Fuzzers:
         "haylen-hrtf-fuzzer",
         "haylen-font-fuzzer",
         "haylen-gltf-fuzzer",
+        "haylen-spz-fuzzer",
         "haylen-bitmap-font-fuzzer",
         "haylen-physics-shape-fuzzer",
         "haylen-physics-query-fuzzer",

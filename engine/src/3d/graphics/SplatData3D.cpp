@@ -6,7 +6,13 @@
 #include <limits>
 #include <stdexcept>
 
+#include "3d/graphics/SpzReader3D.hpp"
+
 namespace haylen::graphics3d {
+
+SplatData3D SplatData3D::fromSpz(std::span<const std::uint8_t> bytes, std::string_view file, Axes axes) {
+    return SpzReader3D::read(bytes, file, axes);
+}
 
 math::Box3D SplatData3D::computeBounds() const noexcept {
     const float infinity = std::numeric_limits<float>::infinity();

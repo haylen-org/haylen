@@ -38,6 +38,10 @@ std::span<const std::uint8_t> Document::getLightProfileBytes(std::size_t profile
     return getResourceBytes(found.bufferView, found.data, "a light profile");
 }
 
+std::span<const std::uint8_t> Document::getSplatBytes(std::size_t bufferView) const {
+    return getResourceBytes(bufferView, {}, "compressed splats");
+}
+
 graphics::Image Document::decodeImage(std::size_t image, int maxSide, const graphics::ImageDecoders& decoders) const {
     const std::string name = "image " + std::to_string(image) + " of " + file;
     return decoders.decode(getImageBytes(image), maxSide, name);

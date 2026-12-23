@@ -30,10 +30,11 @@ class Model3D final {
     struct State;
 
   public:
-    // Makes a model on the frame thread in steps, one texture, material or mesh at a time, so the asset type `model3d` spreads the uploads of a large model over the frames that follow within the upload budget of the asset manager. The data outlives the upload.
+    // Makes a model on the frame thread in steps, one texture, material, mesh or image of a cloud at a time, so the asset type `model3d` spreads the uploads of a large model over the frames that follow within the upload budget of the asset manager. The data outlives the upload.
     class Upload final {
       public:
-        explicit Upload(const ModelData3D& source);
+        // Packs the clouds of gaussian splats of the model, on any thread. Throws as `Splats3D::Upload` does.
+        Upload(const ModelData3D& source, const gpu::Device::Capabilities& capabilities);
 
         // Makes the next texture, material or mesh, and returns true once nothing is left, and true again for every later call. Throws as `create` does.
         bool step(graphics::Device& device);
@@ -49,6 +50,7 @@ class Model3D final {
 
         const ModelData3D* data;
         std::shared_ptr<State> made;
+        std::vector<std::optional<Splats3D::Upload>> clouds;
         std::optional<Material3D> fallback;
         std::size_t textures = 0;
         std::size_t materials = 0;

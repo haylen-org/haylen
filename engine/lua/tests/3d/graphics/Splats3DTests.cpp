@@ -7,6 +7,7 @@
 
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/SpzFiles.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -40,10 +41,12 @@ class Splats3DTest : public ::testing::Test {
         return fixture.lua(source);
     }
 
-    // The package holds the three splats of `test::GltfFiles::splats` as `splats.glb`.
+    // The package holds the three splats of `test::GltfFiles::splats` as `splats.glb` and the two of `test::SpzFiles::two` as `scan.spz` and, compressed in a glTF file, as `scan.glb`.
     [[nodiscard]] static std::map<std::string, std::string> getFiles() {
         const std::vector<std::uint8_t> glb = test::GltfFiles::glb(test::GltfFiles::splats());
-        return {{"content/splats.glb", test::TestFiles::toText(glb)}};
+        const std::vector<std::uint8_t> spz = test::SpzFiles::write(test::SpzFiles::two(4));
+        const std::vector<std::uint8_t> compressed = test::GltfFiles::glb(test::GltfFiles::compressedSplats(spz, 2));
+        return {{"content/splats.glb", test::TestFiles::toText(glb)}, {"content/scan.spz", test::TestFiles::toText(spz)}, {"content/scan.glb", test::TestFiles::toText(compressed)}};
     }
 
     test::LuaFixture fixture{getFiles()};
@@ -81,6 +84,16 @@ TEST_F(Splats3DTest, ReadsBytesAndDrawsThroughAComponent) {
 // The clouds of a glTF file come in the `splats` of its model, and a mesh of splats alone draws no triangles.
 TEST_F(Splats3DTest, LoadsTheCloudsOfAGltfFile) {
     EXPECT_EQ(lua("local scan = assets.load('splats.glb') return #scan.splats .. ' ' .. scan.splats[1].count .. ' ' .. tostring(scan.meshes[1]) .. ' ' .. scan.skippedPrimitives"), "1 3 false 0");
+}
+
+// A file of compressed splats loads as an asset and decodes from its bytes, in the color space and the axes that the script names, and a glTF file that holds one names its buffer view.
+TEST_F(Splats3DTest, LoadsCompressedSplats) {
+    EXPECT_EQ(lua("local scan = assets.load('scan.spz') return scan.count .. ' ' .. scan.degree .. ' ' .. scan.colorSpace .. ' ' .. tostring(scan.bounds.max.x > 3.9)"), "2 1 srgb true");
+    EXPECT_EQ(lua("local scan = assets.load('scan.spz', nil, {colorSpace = 'linear', axes = 'leftUpFront'}) return scan.colorSpace .. ' ' .. tostring(scan.bounds.min.x < -3.9)"), "linear true");
+    EXPECT_EQ(lua("local scan = assets.decode('downloads/scan.spz', assets.bytes('scan.spz'), nil, {axes = 'leftUpFront'}) return scan.count .. ' ' .. tostring(scan.bounds.min.x < -3.9)"), "2 true");
+    EXPECT_EQ(lua("return assets.load('scan.glb').splats[1].count"), "2");
+    EXPECT_NE(lua("local ok, message = pcall(assets.decode, 'scan.spz', 'no splats') return message").find("The splats of \"scan.spz\" are damaged or in a version of SPZ that Haylen does not read."), std::string::npos);
+    EXPECT_NE(lua("local ok, message = pcall(assets.load, 'scan.spz', nil, {axes = 'up'}) return message").find("rightUpBack"), std::string::npos);
 }
 
 // A cloud refuses unknown options, bytes that hold no whole number of splats and splats that a gaussian cannot take, with clear sentences.

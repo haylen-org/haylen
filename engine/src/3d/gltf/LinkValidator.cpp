@@ -122,6 +122,10 @@ void LinkValidator::validatePrimitive(const Mesh::Primitive& primitive, const st
         }
     }
 
+    if (primitive.gaussianSplatting && primitive.gaussianSplatting->spzBufferView) {
+        useView(*primitive.gaussianSplatting->spzBufferView, ViewUse::Splats, "the compressed splats of " + owner);
+    }
+
     const std::uint64_t vertices = document.accessors[primitive.attributes.front().accessor].count;
     for (const Mesh::Attribute& attribute : primitive.attributes) {
         if (document.accessors[attribute.accessor].count != vertices) {
@@ -867,14 +871,27 @@ void LinkValidator::validateTextures() {
         useView(*profile.bufferView, ViewUse::LightProfile, Diagnostics::item("light profile", index));
     }
 
-    // A buffer view that an image or a light profile takes as a whole is not divided by accessors.
+    // A buffer view that an image, a light profile or compressed splats take as a whole is not divided by accessors.
     for (std::size_t index = 0; index < document.accessors.size(); ++index) {
         const Accessor& accessor = document.accessors[index];
         const ViewUse use = accessor.bufferView ? viewUses[*accessor.bufferView] : ViewUse::None;
-        if (use == ViewUse::Image || use == ViewUse::LightProfile) {
-            const std::string_view kind = use == ViewUse::Image ? "an image" : "a light profile";
+        const std::string_view kind = describeWhole(use);
+        if (!kind.empty()) {
             diagnostics.invalid(Problem::UsageConflict, "buffer view " + std::to_string(*accessor.bufferView) + " holds " + std::string(kind) + " and also the elements of accessor " + std::to_string(index));
         }
+    }
+}
+
+std::string_view LinkValidator::describeWhole(ViewUse use) noexcept {
+    switch (use) {
+    case ViewUse::Image:
+        return "an image";
+    case ViewUse::LightProfile:
+        return "a light profile";
+    case ViewUse::Splats:
+        return "compressed splats";
+    default:
+        return {};
     }
 }
 

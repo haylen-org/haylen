@@ -30,6 +30,9 @@ class DataValidator final {
         std::uint64_t vertices = 0;
         std::string inverseBindMatrices;
         std::uint64_t joints = 0;
+
+        // Whether the accessor only tells what a compressed file of splats holds, so its bounds measure values that the document lacks.
+        bool described = false;
     };
 
     DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> tolerances);

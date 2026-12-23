@@ -56,7 +56,7 @@ struct Mesh {
             std::string name;
         };
 
-        // The gaussian splats of the extension `KHR_gaussian_splatting`, which draw each point of the primitive as an ellipsoid of its rotation, its scale, its opacity and the color of its spherical harmonics, which its attributes give under the names of the extension, in the color space that the extension names, with the highest degree of spherical harmonics whose every coefficient the attributes hold.
+        // The gaussian splats of the extension `KHR_gaussian_splatting`, which draw each point of the primitive as an ellipsoid of its rotation, its scale, its opacity and the color of its spherical harmonics, which its attributes give under the names of the extension, in the color space that the extension names, with the highest degree of spherical harmonics whose every coefficient the attributes hold. The extension `KHR_gaussian_splatting_compression_spz_2` gives the splats as a file of SPZ in a buffer view instead, in the axes of glTF, whose values take the place of the attributes, which then only tell what the file holds.
         struct GaussianSplatting {
             enum class ColorSpace : std::uint8_t {
                 SrgbRec709Display,
@@ -71,6 +71,7 @@ struct Mesh {
 
             ColorSpace colorSpace = ColorSpace::SrgbRec709Display;
             int degree = 0;
+            std::optional<std::size_t> spzBufferView;
 
             // The name of the attribute of a coefficient of a degree of the spherical harmonics, such as `KHR_gaussian_splatting:SH_DEGREE_1_COEF_2`, whose coefficients run from 0 to twice the degree.
             [[nodiscard]] static std::string getCoefficient(int level, int coefficient);

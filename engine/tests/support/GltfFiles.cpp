@@ -110,6 +110,23 @@ GltfFiles::File GltfFiles::splats() {
     return file;
 }
 
+GltfFiles::File GltfFiles::compressedSplats(std::span<const std::uint8_t> spz, std::size_t count) {
+    File file = triangle();
+    const std::size_t offset = file.binary.size();
+    file.binary.insert(file.binary.end(), spz.begin(), spz.end());
+    pad(file.binary, 0);
+    file.document["buffers"][0]["byteLength"] = file.binary.size();
+    const core::Json view = {{"buffer", 0}, {"byteOffset", offset}, {"byteLength", spz.size()}};
+    file.document["bufferViews"].push_back(view);
+    const core::Json accessor = {{"componentType", 5126}, {"count", count}, {"type", "VEC3"}, {"min", {-8, -8, -8}}, {"max", {8, 8, 8}}};
+    file.document["accessors"].push_back(accessor);
+    const core::Json splatting = {{"extensions", {{"KHR_gaussian_splatting_compression_spz_2", {{"bufferView", 3}}}}}};
+    const core::Json primitive = {{"attributes", {{"POSITION", 3}}}, {"mode", 0}, {"extensions", {{"KHR_gaussian_splatting", splatting}}}};
+    file.document["meshes"][0]["primitives"] = core::Json::array({primitive});
+    file.document["extensionsUsed"] = {"KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2"};
+    return file;
+}
+
 std::size_t GltfFiles::addAccessor(File& file, std::span<const float> values, std::string_view type, std::size_t count) {
     const std::uint32_t offset = append(file.binary, values);
     const core::Json view = {{"buffer", 0}, {"byteOffset", offset}, {"byteLength", values.size_bytes()}};

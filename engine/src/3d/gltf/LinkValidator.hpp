@@ -24,7 +24,7 @@ class LinkValidator final {
     static void validate(Document& document, const Diagnostics& diagnostics);
 
   private:
-    // The one kind of data that a buffer view used by vertices, indices or inverse bind matrices holds, or the image that takes a buffer view as a whole.
+    // The one kind of data that a buffer view used by vertices, indices or inverse bind matrices holds, or the image, the light profile or the compressed splats that take a buffer view as a whole.
     enum class ViewUse : std::uint8_t {
         None,
         Vertices,
@@ -32,6 +32,7 @@ class LinkValidator final {
         InverseBindMatrices,
         Image,
         LightProfile,
+        Splats,
         Other,
     };
 
@@ -78,6 +79,8 @@ class LinkValidator final {
     void validateTextures();
     void validateImageLights();
 
+    // What a buffer view of a use that takes it as a whole holds, or nothing for a use that accessors divide.
+    [[nodiscard]] static std::string_view describeWhole(ViewUse use) noexcept;
     void useView(std::size_t view, ViewUse use, const std::string& owner);
     void useAccessorView(std::size_t accessor, ViewUse use, const std::string& owner);
     void requireFormat(std::size_t accessor, std::initializer_list<Format> formats, const std::string& owner, std::span<const Format> quantizedFormats = {}) const;

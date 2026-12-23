@@ -725,10 +725,11 @@ void GltfBinding::fillDraco(lua_State* L, int graph, const haylen::gltf::Mesh::P
     lua_setfield(L, -2, "draco");
 }
 
-void GltfBinding::fillGaussianSplatting(lua_State* L, const haylen::gltf::Mesh::Primitive::GaussianSplatting& splatting) {
-    lua_createtable(L, 0, 2);
+void GltfBinding::fillGaussianSplatting(lua_State* L, int graph, const haylen::gltf::Mesh::Primitive::GaussianSplatting& splatting) {
+    lua_createtable(L, 0, 3);
     set(L, "colorSpace", splatting.colorSpace);
     set(L, "degree", splatting.degree);
+    setReference(L, graph, "spzBufferView", "bufferViews", splatting.spzBufferView);
     lua_setfield(L, -2, "gaussianSplatting");
 }
 
@@ -1007,7 +1008,7 @@ void GltfBinding::pushPrimitive(lua_State* L, int graph, const Document& documen
     }
 
     if (primitive.gaussianSplatting) {
-        fillGaussianSplatting(L, *primitive.gaussianSplatting);
+        fillGaussianSplatting(L, graph, *primitive.gaussianSplatting);
     }
 
     if (!primitive.variantMaterials.empty()) {

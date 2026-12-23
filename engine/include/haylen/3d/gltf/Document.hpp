@@ -74,6 +74,9 @@ struct Document {
     // The text of a light profile of `EXT_lights_ies`, from its buffer view or from what the reader loaded. Throws `std::out_of_range` for a profile the document lacks.
     [[nodiscard]] std::span<const std::uint8_t> getLightProfileBytes(std::size_t profile) const;
 
+    // The compressed splats of a buffer view, such as the `spzBufferView` of a primitive. Throws `std::out_of_range` for a buffer view the document lacks.
+    [[nodiscard]] std::span<const std::uint8_t> getSplatBytes(std::size_t bufferView) const;
+
     // Decodes an image through the decoders of images, which refuse an image longer than `maxSide` on a side before they decode a pixel. Throws `std::out_of_range` for an image the document lacks and `std::runtime_error` for bytes that do not decode.
     [[nodiscard]] graphics::Image decodeImage(std::size_t image, int maxSide, const graphics::ImageDecoders& decoders) const;
 
@@ -84,7 +87,7 @@ struct Document {
     [[nodiscard]] float getDuration(std::size_t animation) const;
 
   private:
-    // The bytes of a resource of the document, an image or a light profile, from its buffer view, or the bytes that the reader loaded for it.
+    // The bytes of a resource of the document, an image, a light profile or compressed splats, from its buffer view, or the bytes that the reader loaded for it.
     [[nodiscard]] std::span<const std::uint8_t> getResourceBytes(const std::optional<std::size_t>& bufferView, std::span<const std::uint8_t> data, std::string_view what) const;
 };
 

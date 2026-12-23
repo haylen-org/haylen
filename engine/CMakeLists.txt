@@ -1603,6 +1603,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/SplatOrders3D.cpp
     src/3d/graphics/SplatSorter3D.cpp
     src/3d/graphics/Splats3D.cpp
+    src/3d/graphics/SpzReader3D.cpp
     src/3d/graphics/SurfaceMask3D.cpp
     src/3d/graphics/TangentSpace3D.cpp
     src/3d/graphics/TemporalAntialiasing3D.cpp

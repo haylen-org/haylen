@@ -34,6 +34,7 @@ class DocumentParser final {
     static constexpr std::string_view kGpuInstancing = "EXT_mesh_gpu_instancing";
     static constexpr std::string_view kMaterialsVariants = "KHR_materials_variants";
     static constexpr std::string_view kGaussianSplatting = "KHR_gaussian_splatting";
+    static constexpr std::string_view kSpzCompression = "KHR_gaussian_splatting_compression_spz_2";
     static constexpr std::string_view kXmp = "KHR_xmp_json_ld";
     static constexpr std::string_view kLod = "MSFT_lod";
     static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
@@ -111,7 +112,7 @@ class DocumentParser final {
     [[nodiscard]] std::optional<Mesh::Primitive::Draco> readDraco(const Mesh::Primitive& primitive, const std::string& owner) const;
     [[nodiscard]] std::vector<Mesh::Primitive::VariantMaterial> readVariantMaterials(const Mesh::Primitive& primitive, const std::string& owner);
     [[nodiscard]] std::optional<Mesh::Primitive::GaussianSplatting> readGaussianSplatting(const Mesh::Primitive& primitive, const std::string& owner) const;
-    [[nodiscard]] int readSplatDegree(const Mesh::Primitive& primitive, const std::string& owner) const;
+    [[nodiscard]] int readSplatDegree(const Mesh::Primitive& primitive, bool compressed, const std::string& owner) const;
     // Returns the object of an extension among the extensions of an object, or null when the object lacks it.
     [[nodiscard]] const core::Json* findExtension(const core::Json& extensions, std::string_view name, const std::string& owner) const;
     [[nodiscard]] Accessor::Sparse readSparse(const core::Json& object, const std::string& owner);

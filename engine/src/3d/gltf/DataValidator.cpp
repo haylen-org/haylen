@@ -44,6 +44,12 @@ void DataValidator::collect() {
             const Mesh::Primitive& primitive = mesh.primitives[index];
             const std::string owner = Diagnostics::item("primitive", index, Diagnostics::item("mesh", meshIndex));
             const std::uint64_t vertices = document.accessors[primitive.attributes.front().accessor].count;
+            const bool compressed = primitive.gaussianSplatting && primitive.gaussianSplatting->spzBufferView;
+            for (const Mesh::Attribute& attribute : primitive.attributes) {
+                const Accessor& accessor = document.accessors[attribute.accessor];
+                checks[attribute.accessor].described |= compressed && !accessor.bufferView && !accessor.sparse;
+            }
+
             if (const std::optional<std::size_t> normals = primitive.findAttribute("NORMAL")) {
                 checks[*normals].normals = "the normals of " + owner;
             }
@@ -138,6 +144,10 @@ void DataValidator::fail(Problem problem, std::size_t accessor, std::uint64_t el
 void DataValidator::validateAccessor(std::size_t accessor) const {
     const Accessor& found = document.accessors[accessor];
     const Checks& check = checks[accessor];
+    if (check.described) {
+        return;
+    }
+
     const bool floats = FormatNames::isFloating(found.componentType);
     const bool bounded = !found.min.empty() || !found.max.empty();
     const bool needed = floats || bounded || !check.indices.empty() || !check.times.empty() || !check.rotations.empty() || !check.inverseBindMatrices.empty();

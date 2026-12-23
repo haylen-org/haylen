@@ -178,11 +178,19 @@ class Graphics3DPlugin final : public core::Plugin {
         Model3D::Upload upload;
     };
 
+    // The options that a load of a file of splats takes, which the file itself does not tell.
+    struct SplatOptions {
+        SplatData3D::ColorSpace colorSpace = SplatData3D::ColorSpace::Srgb;
+        SplatData3D::Axes axes = SplatData3D::Axes::RightUpBack;
+    };
+
+    [[nodiscard]] static SplatOptions readSplatOptions(const core::Json& options);
     static void warnOfSkippedParts(const ModelData3D& data);
     void checkMeshComponent(const nodes::Component& component) const;
     void addModelType(core::Engine& engine);
     void addLightProfileType(core::Engine& engine);
     static void addMaterialType(core::Engine& engine, core::Lifetime owner);
+    void addSplatsType(core::Engine& engine);
     void addModelViews(core::Engine& engine);
     void checkEnvironmentComponent(const nodes::Component& component) const;
     void checkLightComponent(const nodes::Component& component) const;

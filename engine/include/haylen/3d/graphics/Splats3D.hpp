@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -22,7 +23,7 @@ class Device;
 
 namespace haylen::graphics3d {
 
-// Shared handle to a cloud of gaussian splats on the GPU, such as a capture of a real place, which an instance of a render world draws with `RenderWorld3D::setSplats`. The renderer draws each splat as the ellipse that its ellipsoid of a gaussian covers on the screen, in the color of its spherical harmonics in the direction that the eye sees it from, without the lights of the world, and blends the splats from the farthest to the nearest for every view in the color space of the cloud, before the cloud covers what lies behind it as light of the view. A cloud casts no shadow. The images of the cloud keep each splat in 40 bytes and its higher harmonics in 1 byte for each number, which is 88 bytes for a splat of degree 3. They go back to the GPU device after the last handle goes away.
+// Shared handle to a cloud of gaussian splats on the GPU, such as a capture of a real place, which an instance of a render world draws with `RenderWorld3D::setSplats`. The renderer draws each splat as the ellipse that its ellipsoid of a gaussian covers on the screen, in the color of its spherical harmonics in the direction that the eye sees it from, without the lights of the world, and blends the splats from the farthest to the nearest for every view in the color space of the cloud, before the cloud covers what lies behind it as light of the view. A cloud casts no shadow. The images of the cloud keep each splat in 40 bytes and its higher harmonics in 1 byte for each number, which is 88 bytes for a splat of degree 3 and 112 for one of degree 4. They go back to the GPU device after the last handle goes away.
 class Splats3D final {
     struct State;
 
@@ -44,7 +45,32 @@ class Splats3D final {
 
     Splats3D() = default;
 
-    // Validates the data and makes the images of the cloud on the device. Throws `std::invalid_argument` as `SplatData3D::validate` does, and `std::runtime_error` for a device that samples no images of floats or of half floats, or for a cloud larger than the images of the device hold.
+    // Makes a cloud in steps, so the frame thread does no work for each splat and a large cloud spreads its images over frames.
+    class Upload final {
+      public:
+        // Validates the data and packs the images of the cloud, on any thread, and keeps nothing of `data`. Throws as `create` does.
+        Upload(const SplatData3D& data, const gpu::Device::Capabilities& capabilities, const Options& options);
+
+        // Makes the next image of the cloud on the frame thread, and returns true once nothing is left, and true again for every later call.
+        bool step(graphics::Device& device);
+
+        // The cloud, once every step ran. Throws `std::logic_error` while steps are left.
+        [[nodiscard]] Splats3D finish();
+
+      private:
+        // How many steps the images take, one for each image and one for what stands for the cloud among the instances.
+        static constexpr int kSteps = 4;
+
+        std::shared_ptr<State> made;
+        std::string label;
+        std::vector<math::Vec4> centers;
+        std::vector<std::uint16_t> shapes;
+        std::vector<std::uint8_t> harmonics;
+        bool sorts = false;
+        int steps = 0;
+    };
+
+    // Makes the cloud in one go on the frame thread. Throws `std::invalid_argument` as `SplatData3D::validate` does, and `std::runtime_error` for a device that samples no images of floats or of half floats, or for a cloud larger than the images of the device hold.
     [[nodiscard]] static Splats3D create(graphics::Device& device, const SplatData3D& data, const Options& options);
     [[nodiscard]] static Splats3D create(graphics::Device& device, const SplatData3D& data);
 

@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/graphics/GltfSplats3D.hpp"
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
@@ -26,7 +27,7 @@
 
 namespace haylen::gltf {
 
-// Feeds the glTF reader the inputs libFuzzer generates. An input that starts like a GLB file or a JSON object is a whole file, which covers the container, the JSON and the rules of the document. Any other input gives its first byte to pick a document whose shape is fixed and its other bytes to the data of that document: the binary chunk of a GLB file with accessors of every use, so the rules of the data and the reading of accessors run on hostile bytes, or the text of the `data:` URIs of a buffer and an image. A document that reads has every accessor read, every image decoded within 64 pixels, every light profile read from its text and sampled, every animation made into a clip that samples at times across it and past both ends, every skin made into a skeleton and a skin whose palette bends the vertices of each primitive it bends with 4 and 8 influences, the morph targets of every primitive blended at half their weights, and the physics of its extensions added to a world of a few bodies and taken out again. Only the failures of reading a file, of physics that the world refuses or cannot hold, of decoding an image, of reading the text of a light profile, of sampling a rotation that a spline passes through zero and of the dual quaternion of a joint whose inverse bind matrix scales an axis to zero may leave, so any other exception, such as a clip or a skin that a valid document does not make, is a bug that the fuzzer reports.
+// Feeds the glTF reader the inputs libFuzzer generates. An input that starts like a GLB file or a JSON object is a whole file, which covers the container, the JSON and the rules of the document. Any other input gives its first byte to pick a document whose shape is fixed and its other bytes to the data of that document: the binary chunk of a GLB file with accessors of every use, so the rules of the data and the reading of accessors run on hostile bytes, or the text of the `data:` URIs of a buffer and an image. A document that reads has every accessor read, every image decoded within 64 pixels, every light profile read from its text and sampled, every animation made into a clip that samples at times across it and past both ends, every skin made into a skeleton and a skin whose palette bends the vertices of each primitive it bends with 4 and 8 influences, the morph targets of every primitive blended at half their weights, the gaussian splats of every mesh read into a cloud, and the physics of its extensions added to a world of a few bodies and taken out again. Only the failures of reading a file, of physics that the world refuses or cannot hold, of decoding an image, of reading the text of a light profile, of sampling a rotation that a spline passes through zero and of the dual quaternion of a joint whose inverse bind matrix scales an axis to zero may leave, so any other exception, such as a clip or a skin that a valid document does not make, is a bug that the fuzzer reports.
 class GltfFuzzer final {
   public:
     static void run(std::span<const std::uint8_t> input) {
@@ -91,6 +92,7 @@ class GltfFuzzer final {
 
             for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
                 morph(document, mesh);
+                static_cast<void>(haylen::graphics3d::GltfSplats3D::read(document, mesh));
             }
 
             physics(document);

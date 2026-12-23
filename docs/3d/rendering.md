@@ -1451,7 +1451,7 @@ void HazePlugin::start(haylen::core::Engine& engine) {
 
 ## Gaussian splats
 
-A gaussian splat is a small soft ellipsoid of color, and a cloud of many of them draws a captured place or object as a photograph seen from any side, such as a room that a phone scanned or a statue that a capture rig photographed. A cloud is a `Splats3D`, which [`graphics3d.newSplats`](../lua-api/graphics3d.md#graphics3dnewsplatssplats-options) makes from the center, the rotation, the scale, the opacity and the spherical harmonics of each splat, or which a [model](models.md#gaussian-splats-of-gltf) makes from the primitives of `KHR_gaussian_splatting` of a glTF file. The property `splats` of a mesh instance draws the cloud in its place, and [`graphics3d.setSplats`](../lua-api/graphics3d.md#graphics3dsetsplatscomponent-splats) gives it to the mesh component of a node.
+A gaussian splat is a small soft ellipsoid of color, and a cloud of many of them draws a captured place or object as a photograph seen from any side, such as a room that a phone scanned or a statue that a capture rig photographed. A cloud is a `Splats3D`, which [`graphics3d.newSplats`](../lua-api/graphics3d.md#graphics3dnewsplatssplats-options) makes from the center, the rotation, the scale, the opacity and the spherical harmonics of each splat, which the asset type `splats3d` loads from a [file of splats](#files-of-splats), or which a [model](models.md#gaussian-splats-of-gltf) makes from the primitives of `KHR_gaussian_splatting` of a glTF file. The property `splats` of a mesh instance draws the cloud in its place, and [`graphics3d.setSplats`](../lua-api/graphics3d.md#graphics3dsetsplatscomponent-splats) gives it to the mesh component of a node.
 
 ```lua
 local m = require('haylen.math')
@@ -1468,11 +1468,27 @@ local cloud = world:add({mesh = splats.mesh, materials = {splats.material}})
 cloud.splats = splats
 ```
 
-Each splat draws as a quad that its vertex stage turns toward the camera. The stage reads the splat from three images of the cloud, projects the covariance of its gaussian onto the screen, adds a low-pass of 0.3 pixels so a splat never gets thinner than a pixel, and stretches the quad along the axes of the ellipse to three standard deviations, where the fragment stage discards what lies outside. The color comes from the spherical harmonics of the splat up to degree 3, seen from the direction of the camera, plus one half, as `KHR_gaussian_splatting` defines it. The images keep a splat in 40 bytes, with its center in floats and its turn, size and first color in half floats, and each number of its higher harmonics in one byte, so a splat of degree 3 takes 88 bytes of the memory of the GPU instead of the 236 bytes of its floats.
+Each splat draws as a quad that its vertex stage turns toward the camera. The stage reads the splat from three images of the cloud, projects the covariance of its gaussian onto the screen, adds a low-pass of 0.3 pixels so a splat never gets thinner than a pixel, and stretches the quad along the axes of the ellipse to three standard deviations, where the fragment stage discards what lies outside. The color comes from the spherical harmonics of the splat up to degree 4, seen from the direction of the camera, plus one half, as `KHR_gaussian_splatting` defines it. The images keep a splat in 40 bytes, with its center in floats and its turn, size and first color in half floats, and each number of its higher harmonics in one byte, so a splat of degree 3 takes 88 bytes of the memory of the GPU instead of the 236 bytes of its floats, and one of degree 4 takes 112 bytes instead of 344.
 
 The splats blend in the color space of the cloud, as the extension asks, because the tool that made the cloud fitted its colors and opacities to that blending. The clouds of a view draw into a layer of their own, tested against the depth of the surfaces in front of them, and the layer then covers the light of the view as one surface, which decodes a cloud whose `colorSpace` is `'srgb'` to linear light. Clouds of one color space that no other blended surface parts share one layer, so overlapping rooms of one capture cost one pass. The tint of the instance multiplies the colors of the cloud, the tone mapping and the effects of the view treat the cloud as light like everything else, the clouds take part in the reactive mask of the antialiasing, and a mask of an effect of the post chain covers a cloud by its opacity.
 
 The splats draw from the farthest to the nearest, so each view orders each cloud that it draws whenever the camera or the cloud moves, and two views of one cloud, such as a split screen, each draw it in their own order. A device with compute programs sorts on the GPU, with a radix sort over 16 bits of the logarithm of the distance from the camera, which leaves out the splats outside the view and writes how many the draw takes, so the CPU does no work for a splat. Every other device sorts by the same keys on the workers of the task pool and sends the order to the GPU, which takes a few milliseconds of the workers for a million splats. An orthographic camera orders the splats by their depth along its direction, and a camera and a cloud that hold still sort nothing. A cloud holds at most 16,777,216 splats, or as many as the images of the device hold, and a device that samples no images of floats or of half floats fails to make a cloud with a sentence that says so.
+
+### Files of splats
+
+The tools that make clouds of splats write them as files of the compressed format SPZ, which take about a tenth of the bytes of the floats. A file with the extension `.spz` loads as the asset type `splats3d`, of any version of the format from 1 to 4. A worker thread unpacks the file and packs the images of the cloud, and the frame thread makes one image at a time, so a large capture arrives over a few frames and never holds one up.
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local statue = assets.load('scans/statue.spz')
+graphics3d.setSplats(node:addComponent('mesh3d'), statue)
+```
+
+The files of SPZ keep their splats with `y` up and `z` toward the viewer, the axes of Haylen, so a statue stands upright as it loads. The option `axes = 'leftUpFront'` turns the splats halfway around `y`, into the axes that glTF gives the front of a model. The option `colorSpace = 'linear'` tells that the tool fitted the colors of the cloud in linear light, which the format does not record.
+
+### Limits of clouds
 
 A cloud draws no shadow and no outline, and its instance takes no batch, no copies and no materials, since its splats cover no surface. The splats write no depth, so the opaque surfaces of the view hide the splats behind them and the splats never hide each other by depth, and a blended surface draws before or after a whole cloud by its distance.
 

@@ -26,7 +26,7 @@ template <> struct Type<haylen::graphics3d::Splats3D> {
 
 namespace haylen::lua::graphics3d {
 
-// Installs the `Splats3D` class of `haylen.graphics3d`, a cloud of gaussian splats on the GPU, which `graphics3d.newSplats` makes and the clouds of models hold, and which an instance of a render world or a mesh component draws.
+// Installs the `Splats3D` class of `haylen.graphics3d`, a cloud of gaussian splats on the GPU, which `graphics3d.newSplats` and the asset type `splats3d` make and the clouds of models hold, and which an instance of a render world or a mesh component draws.
 class Splats3DBinding final {
   public:
     static void install(lua_State* L);
@@ -40,6 +40,7 @@ class Splats3DBinding final {
 
     // Pushes a cloud, or `false` for none, as the lists of the clouds of a model hold them.
     static void push(lua_State* L, const std::optional<haylen::graphics3d::Splats3D>& splats);
+    static void pushAsset(lua_State* L, const haylen::graphics3d::Splats3D& splats);
 
   private:
     static constexpr std::array<std::string_view, 7> kDataFields{"positions", "rotations", "scales", "opacities", "degree", "harmonics", "colorSpace"};

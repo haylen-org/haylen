@@ -39,15 +39,21 @@ struct Model3D::State {
 };
 
 Model3D Model3D::create(graphics::Device& device, const ModelData3D& data) {
-    Upload upload(data);
+    Upload upload(data, device.getGpu().getCapabilities());
     while (!upload.step(device)) {}
 
     return upload.finish();
 }
 
-Model3D::Upload::Upload(const ModelData3D& source) : data(&source), made(std::make_shared<State>()) {
+Model3D::Upload::Upload(const ModelData3D& source, const gpu::Device::Capabilities& capabilities) : data(&source), made(std::make_shared<State>()), clouds(source.meshes.size()) {
     made->file = source.file;
     made->metadata = source.metadata;
+    for (std::size_t mesh = 0; mesh < source.meshes.size(); ++mesh) {
+        const ModelData3D::Mesh& held = source.meshes[mesh];
+        if (held.splats) {
+            clouds[mesh].emplace(*held.splats, capabilities, Splats3D::Options{.label = held.name});
+        }
+    }
 }
 
 // The textures come first, since the materials take them, and the materials before the meshes, whose slots take the materials.
@@ -66,6 +72,11 @@ bool Model3D::Upload::step(graphics::Device& device) {
     }
 
     if (meshes < data->meshes.size()) {
+        std::optional<Splats3D::Upload>& cloud = clouds[meshes];
+        if (cloud && !cloud->step(device)) {
+            return false;
+        }
+
         addMesh(device, data->meshes[meshes]);
         ++meshes;
     }
@@ -92,9 +103,9 @@ Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const ModelDa
 void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
     made->meshes.push_back(mesh.data.submeshes.empty() ? Mesh3D{} : Mesh3D::create(device, mesh.data, {.skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr}));
     std::optional<Splats3D>& splats = made->meshSplats.emplace_back();
-    if (mesh.splats) {
-        const std::string label = mesh.name.empty() ? "splats" : mesh.name;
-        splats = Splats3D::create(device, *mesh.splats, {.label = label});
+    if (std::optional<Splats3D::Upload>& cloud = clouds[meshes]) {
+        splats = cloud->finish();
+        cloud.reset();
     }
 
     made->meshWeights.push_back(mesh.weights);

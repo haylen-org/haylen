@@ -161,6 +161,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     addModelType(engine);
     addLightProfileType(engine);
     addMaterialType(engine, getLifetime());
+    addSplatsType(engine);
     addModelViews(engine);
 }
 
@@ -189,7 +190,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .decode = [capabilities = device.getGpu().getCapabilities(), &decoders](assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
             auto data = std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders));
-            Model3D::Upload upload(*data);
+            Model3D::Upload upload(*data, capabilities);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
         .finalize = [](ModelLoad load, const assets::Manager::Request&) {
@@ -245,6 +246,39 @@ void Graphics3DPlugin::addMaterialType(core::Engine& engine, core::Lifetime owne
         .dependencies = [](const MaterialFile3D& file, const assets::Manager::Request&) { return file.getDependencies(); },
     }, std::move(owner));
     // clang-format on
+}
+
+// A cloud decodes its file and packs its images on a worker and makes them on the frame thread one at a time within the upload budget of each frame. A file that changes reaches the instances that take the cloud of a new load.
+void Graphics3DPlugin::addSplatsType(core::Engine& engine) {
+    graphics::Device& device = engine.getGraphics();
+    // clang-format off
+    engine.getAssets().addType<Splats3D, Splats3D::Upload, Splats3D>({
+        .name = "splats3d",
+        .extensions = {".spz"},
+        .options = {"colorSpace", "axes"},
+        .normalize = [](const core::Json& options) {
+            const SplatOptions read = readSplatOptions(options);
+            return core::Json{{"colorSpace", core::EnumNames<SplatData3D::ColorSpace>::name(read.colorSpace)}, {"axes", core::EnumNames<SplatData3D::Axes>::name(read.axes)}};
+        },
+        .decode = [capabilities = device.getGpu().getCapabilities()](assets::Manager::Request& request) {
+            const SplatOptions options = readSplatOptions(request.options);
+            SplatData3D data = SplatData3D::fromSpz(request.bytes, request.path, options.axes);
+            data.colorSpace = options.colorSpace;
+            return Splats3D::Upload(data, capabilities, {.label = request.path});
+        },
+        .finalize = [](Splats3D::Upload upload, const assets::Manager::Request&) { return std::make_shared<Splats3D>(upload.finish()); },
+        .view = [](const std::shared_ptr<Splats3D>& splats) { return *splats; },
+        .upload = [&device](Splats3D::Upload& upload, const assets::Manager::Request&) { return upload.step(device); },
+    }, getLifetime());
+    // clang-format on
+}
+
+Graphics3DPlugin::SplatOptions Graphics3DPlugin::readSplatOptions(const core::Json& options) {
+    const core::JsonReader reader = core::JsonReader::fromSubject(options, "options of the asset type \"splats3d\"");
+    SplatOptions read;
+    reader.readInto("colorSpace", read.colorSpace);
+    reader.readInto("axes", read.axes);
+    return read;
 }
 
 Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3D& data) {

@@ -64,7 +64,7 @@ vec4 splat_shape(int splat, int part) {
 }
 
 // The channels of the higher harmonics lie one after another, the red, green and blue of a coefficient and then those of the next.
-void splat_read_harmonics(int splat, int texels, float reach, out float values[48]) {
+void splat_read_harmonics(int splat, int texels, float reach, out float values[72]) {
     int first = splat * texels;
     for (int texel = 0; texel < texels; ++texel) {
         vec4 bytes = (texelFetch(sampler2DArray(splat_harmonics, splat_harmonics_sampler), splat_layer_texel(first + texel), 0) * 255.0 - 128.0) / 127.0 * reach;
@@ -77,9 +77,9 @@ void splat_read_harmonics(int splat, int texels, float reach, out float values[4
 
 // The light that the higher harmonics of the splat up to its degree add toward a direction in their space, in the order of the coefficients of `KHR_gaussian_splatting`.
 vec3 splat_higher_harmonics(int splat, int degree, int texels, float reach, vec3 d) {
-    float values[48];
+    float values[72];
     splat_read_harmonics(splat, texels, reach, values);
-    float basis[15];
+    float basis[24];
     basis[0] = -0.4886025119029199 * d.y;
     basis[1] = 0.4886025119029199 * d.z;
     basis[2] = -0.4886025119029199 * d.x;
@@ -105,6 +105,19 @@ vec3 splat_higher_harmonics(int splat, int degree, int texels, float reach, vec3
         basis[13] = 1.445305721320277 * d.z * (xx - yy);
         basis[14] = -0.5900435899266435 * d.x * (xx - 3.0 * yy);
         count = 15;
+    }
+
+    if (degree > 3) {
+        basis[15] = 2.5033429417967046 * d.x * d.y * (xx - yy);
+        basis[16] = -1.7701307697799304 * d.y * d.z * (3.0 * xx - yy);
+        basis[17] = 0.9461746957575601 * d.x * d.y * (7.0 * zz - 1.0);
+        basis[18] = -0.6690465435572892 * d.y * d.z * (7.0 * zz - 3.0);
+        basis[19] = 0.10578554691520431 * ((35.0 * zz - 30.0) * zz + 3.0);
+        basis[20] = -0.6690465435572892 * d.x * d.z * (7.0 * zz - 3.0);
+        basis[21] = 0.47308734787878004 * (xx - yy) * (7.0 * zz - 1.0);
+        basis[22] = -1.7701307697799304 * d.x * d.z * (xx - 3.0 * yy);
+        basis[23] = 0.6258357354491761 * (xx * (xx - 3.0 * yy) - yy * (3.0 * xx - yy));
+        count = 24;
     }
 
     vec3 light = vec3(0.0);

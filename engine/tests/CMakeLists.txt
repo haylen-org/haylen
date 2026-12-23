@@ -141,6 +141,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/ShadowPlanner3DTests.cpp
   3d/graphics/SplatOrder3DTests.cpp
   3d/graphics/Splats3DTests.cpp
+  3d/graphics/SpzReader3DTests.cpp
   3d/graphics/SurfaceShaders3DTests.cpp
   3d/graphics/RenderWorld3DTests.cpp
   3d/graphics/SceneTransition3DTests.cpp
@@ -678,6 +679,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/ReadRecordingPackage.cpp
   support/RecordingNativeViews.cpp
   support/ShaderPackages.cpp
+  support/SpzFiles.cpp
   support/PhysicsQuery3DInputs.cpp
   support/PhysicsShapeInputs.cpp
   support/PortableStates3D.cpp
@@ -856,7 +858,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -1008,6 +1010,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-gltf-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-gltf-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-gltf-fuzzer)
+
+  add_executable(haylen-spz-fuzzer fuzz/SpzFuzzer.cpp support/SpzFiles.cpp)
+  set_target_properties(haylen-spz-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-spz-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+  target_link_libraries(haylen-spz-fuzzer PRIVATE haylen::engine haylen-plugins ZLIB::ZLIB libzstd_static)
+  target_link_options(haylen-spz-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-spz-fuzzer)
 
   add_executable(haylen-bitmap-font-fuzzer fuzz/BitmapFontFuzzer.cpp)
   set_target_properties(haylen-bitmap-font-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

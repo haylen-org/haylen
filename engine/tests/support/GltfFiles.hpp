@@ -31,8 +31,11 @@ class GltfFiles final {
     // A triangle of three vertices at (0, 0, 0), (1, 0, 0) and (0, 1, 0) facing positive `z`, in buffer views 0 for positions, 1 for normals and 2 for unsigned short indices, read by accessors 0, 1 and 2 of the one primitive of mesh 0, which node 0 of scene 0 places.
     [[nodiscard]] static File triangle();
 
-    // Three gaussian splats of degree 0 at the corners of that triangle through `KHR_gaussian_splatting` in display sRGB, as one primitive of points without indices whose attributes `ROTATION`, `SCALE`, `OPACITY` and `SH_DEGREE_0_COEF_0` read from accessors 3 to 6: unit rotations, scales of 0.1, 0.2 and 0.3 meters, opacities of 1, 0.5 and 0.25, and red, green and blue.
+    // Three gaussian splats of degree 0 at the corners of that triangle through `KHR_gaussian_splatting` in display sRGB, as one primitive of points without indices whose rotations, scales, opacities and coefficients of degree 0 read from accessors 3 to 6: unit rotations, scales of 0.1, 0.2 and 0.3 meters, opacities of 1, 0.5 and 0.25, and red, green and blue.
     [[nodiscard]] static File splats();
+
+    // A primitive of points through `KHR_gaussian_splatting_compression_spz_2`, whose file of SPZ lies in buffer view 3 and whose one attribute, the positions of accessor 3, tells how many splats it holds and reads no buffer view.
+    [[nodiscard]] static File compressedSplats(std::span<const std::uint8_t> spz, std::size_t count);
 
     // Splits a GLB file into its document and its binary chunk, so a test changes them and packs them again.
     [[nodiscard]] static File unpack(std::span<const std::uint8_t> glb);

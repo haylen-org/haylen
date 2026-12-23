@@ -707,7 +707,7 @@ std::vector<Mesh::Primitive::VariantMaterial> DocumentParser::readVariantMateria
     return mappings;
 }
 
-// The extension defines one kernel, one projection and one order of the splats, which a file names or leaves to their defaults, and two color spaces, of which a file names one.
+// The extension defines one kernel, one projection and one order of the splats, which a file names or leaves to their defaults, and two color spaces, of which a file names one. A file that compresses its splats may leave the kernel and the color space out, as the examples of its extension do, and its splats then lie in display sRGB.
 std::optional<Mesh::Primitive::GaussianSplatting> DocumentParser::readGaussianSplatting(const Mesh::Primitive& primitive, const std::string& owner) const {
     const core::Json* object = findExtension(primitive.extensions, kGaussianSplatting, owner);
     if (object == nullptr) {
@@ -715,12 +715,19 @@ std::optional<Mesh::Primitive::GaussianSplatting> DocumentParser::readGaussianSp
     }
 
     const std::string holder = Diagnostics::key(kGaussianSplatting, owner);
-    const std::string kernel = readString(*object, "kernel", holder);
+    const core::Json extensions = readExtensions(*object, holder);
+    const core::Json* compression = findExtension(extensions, kSpzCompression, holder);
+    std::optional<std::size_t> spzBufferView;
+    if (compression != nullptr) {
+        spzBufferView = readIndex(*compression, "bufferView", Diagnostics::key(kSpzCompression, holder), counts.bufferViews, "buffer view");
+    }
+
+    const std::string kernel = spzBufferView ? readOptionalString(*object, "kernel", holder).value_or("ellipse") : readString(*object, "kernel", holder);
     if (kernel != "ellipse") {
         diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("kernel", holder) + " holds \"" + kernel + "\", which is not \"ellipse\"");
     }
 
-    const std::string space = readString(*object, "colorSpace", holder);
+    const std::string space = spzBufferView ? readOptionalString(*object, "colorSpace", holder).value_or("srgb_rec709_display") : readString(*object, "colorSpace", holder);
     const std::optional<Mesh::Primitive::GaussianSplatting::ColorSpace> colorSpace = FormatNames::SplatColorSpaces::fromName(space);
     if (!colorSpace) {
         diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("colorSpace", holder) + " holds \"" + space + "\", which is none of \"srgb_rec709_display\" and \"lin_rec709_display\"");
@@ -742,16 +749,16 @@ std::optional<Mesh::Primitive::GaussianSplatting> DocumentParser::readGaussianSp
 
     using Splatting = Mesh::Primitive::GaussianSplatting;
     for (const std::string_view name : {std::string_view("POSITION"), Splatting::kRotation, Splatting::kScale, Splatting::kOpacity}) {
-        if (!primitive.findAttribute(name)) {
+        if (!primitive.findAttribute(name) && (!spzBufferView || name == "POSITION")) {
             diagnostics.invalid(Problem::MissingProperty, owner + " draws gaussian splats through \"KHR_gaussian_splatting\" but lacks the attribute \"" + std::string(name) + "\"");
         }
     }
 
-    return Splatting{.colorSpace = *colorSpace, .degree = readSplatDegree(primitive, owner)};
+    return Splatting{.colorSpace = *colorSpace, .degree = readSplatDegree(primitive, spzBufferView.has_value(), owner), .spzBufferView = spzBufferView};
 }
 
-// The coefficients of the spherical harmonics come in whole degrees from the first, so a degree takes every coefficient of its own and of the degrees below it.
-int DocumentParser::readSplatDegree(const Mesh::Primitive& primitive, const std::string& owner) const {
+// The coefficients of the spherical harmonics come in whole degrees from the first, so a degree takes every coefficient of its own and of the degrees below it. The attributes of compressed splats only tell what the compressed file holds, so their highest degree counts as it is.
+int DocumentParser::readSplatDegree(const Mesh::Primitive& primitive, bool compressed, const std::string& owner) const {
     using Splatting = Mesh::Primitive::GaussianSplatting;
     int degree = -1;
     for (int level = 0; level <= Splatting::kMaxDegree; ++level) {
@@ -764,18 +771,18 @@ int DocumentParser::readSplatDegree(const Mesh::Primitive& primitive, const std:
             continue;
         }
 
-        if (held != level * 2 + 1 || degree != level - 1) {
+        if (!compressed && (held != level * 2 + 1 || degree != level - 1)) {
             diagnostics.invalid(Problem::MissingProperty, owner + " holds coefficients of degree " + std::to_string(level) + " of the spherical harmonics of its splats without every coefficient of that degree and of the degrees below it");
         }
 
         degree = level;
     }
 
-    if (degree < 0) {
+    if (degree < 0 && !compressed) {
         diagnostics.invalid(Problem::MissingProperty, owner + " draws gaussian splats through \"KHR_gaussian_splatting\" but lacks the attribute \"" + Splatting::getCoefficient(0, 0) + "\"");
     }
 
-    return degree;
+    return std::max(degree, 0);
 }
 
 const core::Json* DocumentParser::findExtension(const core::Json& extensions, std::string_view name, const std::string& owner) const {

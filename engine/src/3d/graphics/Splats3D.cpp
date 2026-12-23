@@ -34,46 +34,66 @@ Splats3D Splats3D::create(graphics::Device& device, const SplatData3D& data) {
 }
 
 Splats3D Splats3D::create(graphics::Device& device, const SplatData3D& data, const Options& options) {
+    Upload upload(data, device.getGpu().getCapabilities(), options);
+    while (!upload.step(device)) {}
+
+    return upload.finish();
+}
+
+Splats3D::Upload::Upload(const SplatData3D& data, const gpu::Device::Capabilities& capabilities, const Options& options) : made(std::make_shared<State>()), label(options.label.empty() ? "splats" : options.label) {
     data.validate();
-    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    const std::size_t count = data.size();
 
     // The three numbers of each coefficient past the first lie one after another in texels of four bytes.
+    const std::size_t count = data.size();
     const auto higher = static_cast<int>(SplatData3D::getCoefficientCount(data.degree)) - 1;
-    const int harmonicTexels = (higher * 3 + 3) / 4;
-    checkDevice(capabilities, count, harmonicTexels);
-
-    auto made = std::make_shared<State>();
     made->count = count;
     made->degree = data.degree;
     made->colorSpace = data.colorSpace;
-    made->harmonicTexels = harmonicTexels;
+    made->harmonicTexels = (higher * 3 + 3) / 4;
     made->bounds = data.computeBounds();
+    checkDevice(capabilities, count, made->harmonicTexels);
 
-    const graphics::Texture::Options read{.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear};
-    std::vector<math::Vec4> centers = packCenters(data);
-    const int rows = getRows(count);
-    centers.resize(static_cast<std::size_t>(rows) * kImageSize);
-    const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(centers))};
-    made->images.centers = device.createTexture({.width = kImageSize, .height = rows, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels}, read);
-    if (!SplatSorter3D::sorts(capabilities, count)) {
-        centers.resize(count);
-        made->centers = std::move(centers);
+    sorts = SplatSorter3D::sorts(capabilities, count);
+    centers = packCenters(data);
+    centers.resize(static_cast<std::size_t>(getRows(count)) * kImageSize);
+    shapes = packShapes(data, getLayerTexels(count * kShapeTexels));
+    harmonics = packHarmonics(data, made->harmonicTexels, getLayerTexels(count * static_cast<std::size_t>(made->harmonicTexels)));
+}
+
+// Each image leaves the CPU as soon as the device holds it, besides the centers, which stay for a device that sorts no splats itself.
+bool Splats3D::Upload::step(graphics::Device& device) {
+    if (steps == 0) {
+        const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(centers))};
+        const int rows = getRows(made->count);
+        made->images.centers = device.createTexture({.width = kImageSize, .height = rows, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels}, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear});
+        device.setTextureLabel(made->images.centers, label + "-centers");
+        std::vector<math::Vec4> sent = std::exchange(centers, {});
+        if (!sorts) {
+            sent.resize(made->count);
+            made->centers = std::move(sent);
+        }
+    } else if (steps == 1) {
+        made->images.shapes = makeLayers(device, shapes.size() / 4, gpu::Device::PixelFormat::Rgba16Float, std::as_bytes(std::span(shapes)));
+        device.setTextureLabel(made->images.shapes, label + "-shapes");
+        shapes = {};
+    } else if (steps == 2) {
+        made->images.harmonics = makeLayers(device, harmonics.size() / 4, gpu::Device::PixelFormat::Rgba8, std::as_bytes(std::span(harmonics)));
+        device.setTextureLabel(made->images.harmonics, label + "-harmonics");
+        harmonics = {};
+    } else if (steps == 3) {
+        made->mesh = makeMesh(device, made->bounds, label);
+        made->material = makeMaterial();
     }
 
-    const std::size_t shapeTexels = getLayerTexels(count * kShapeTexels);
-    const std::vector<std::uint16_t> shapes = packShapes(data, shapeTexels);
-    made->images.shapes = makeLayers(device, shapeTexels, gpu::Device::PixelFormat::Rgba16Float, std::as_bytes(std::span(shapes)));
-    const std::size_t texels = getLayerTexels(count * static_cast<std::size_t>(harmonicTexels));
-    const std::vector<std::uint8_t> harmonics = packHarmonics(data, harmonicTexels, texels);
-    made->images.harmonics = makeLayers(device, texels, gpu::Device::PixelFormat::Rgba8, std::as_bytes(std::span(harmonics)));
+    steps = std::min(steps + 1, kSteps);
+    return steps == kSteps;
+}
 
-    const std::string label = options.label.empty() ? "splats" : std::string(options.label);
-    device.setTextureLabel(made->images.centers, label + "-centers");
-    device.setTextureLabel(made->images.shapes, label + "-shapes");
-    device.setTextureLabel(made->images.harmonics, label + "-harmonics");
-    made->mesh = makeMesh(device, made->bounds, label);
-    made->material = makeMaterial();
+Splats3D Splats3D::Upload::finish() {
+    if (steps < kSteps) {
+        throw std::logic_error("A cloud of splats is made once every step of its upload ran.");
+    }
+
     return Splats3D(std::move(made));
 }
 
