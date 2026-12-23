@@ -468,6 +468,30 @@ TEST_P(GpuMaterial3DTest, KeepsTheEnergyOfTheClothUnderASheen) {
     }
 }
 
+// A white dielectric sends back exactly the light it gets from lamps all around it at any roughness and angle, since the light that its reflection takes toward the eye leaves the light that scatters under it the rest: from suns spread evenly over the sky and from a lit wall that spans it.
+TEST_P(GpuMaterial3DTest, KeepsTheEnergyOfADielectricUnderLamps) {
+    constexpr int kSuns = 512;
+    for (const float roughness : {0.5F, 1.0F}) {
+        for (const float turn : {0.0F, math::Math::kPi / 3.0F, math::Math::kPi * 0.43F}) {
+            const math::Quat facing = math::Quat::fromAxisAngle(math::Vec3::up(), turn);
+            coverView({.baseColor = math::Color::white(), .roughness = roughness}, turn);
+            for (int index = 0; index < kSuns; ++index) {
+                const float height = (static_cast<float>(index) + 0.5F) / kSuns;
+                const float side = std::sqrt(1.0F - height * height);
+                const float angle = static_cast<float>(index) * math::Math::kPi * (3.0F - std::sqrt(5.0F));
+                const math::Vec3 toward = facing.rotate({side * std::cos(angle), side * std::sin(angle), height});
+                static_cast<void>(world->addLight({.intensity = 2.0F * math::Math::kPi / kSuns, .direction = toward * -1.0F}));
+            }
+            expectModel("The white dielectric under suns", [](const Reflection&) { return makeGray(1.0F); }, turn, math::Vec3::up());
+
+            coverView({.baseColor = math::Color::white(), .roughness = roughness}, turn);
+            const math::Vec3 normal = getNormal(turn);
+            static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Rectangle, .intensity = 1.0F, .position = normal, .direction = normal * -1.0F, .range = 100000.0F, .size = {2000.0F, 2000.0F}, .widthAxis = math::Vec3::up()}));
+            expectModel("The white dielectric under a lit wall", [](const Reflection&) { return makeGray(1.0F); }, turn, math::Vec3::up());
+        }
+    }
+}
+
 // A thin film tints the highlight of a dielectric by the colors that its thickness lets interfere at the angle of the view, and half a film mixes them with the plain reflection.
 TEST_P(GpuMaterial3DTest, TintsAHighlightWithTheColorsOfAThinFilm) {
     constexpr float kRoughness = 0.4F;
@@ -709,11 +733,11 @@ TEST_P(GpuMaterial3DTest, BlendsFlakesSmallerThanAPixelIntoTheirAverage) {
         const float share = kFlakes * 0.28F;
         const float roughness = 0.4F + (std::sqrt(kFlakeRoughness * kFlakeRoughness + kTilt) - 0.4F) * share;
 
-        // The black paint leaves the base the color of the flakes by their share, which the metal of that share reflects and the rest scatters.
+        // The black paint leaves the base the color of the flakes by their share, which the metal of that share reflects and the rest scatters under the share that the metal reflects at a view this close to head-on.
         const math::Vec3 base = color * share;
         const math::Vec3 fresnel{getFresnel(base.x * share, share, reflection.viewHalf), getFresnel(base.y * share, share, reflection.viewHalf), getFresnel(base.z * share, share, reflection.viewHalf)};
         const float scattered = (1.0F - share) * reflection.normalLight;
-        const math::Vec3 diffuse{(1.0F - fresnel.x) * base.x * scattered, (1.0F - fresnel.y) * base.y * scattered, (1.0F - fresnel.z) * base.z * scattered};
+        const math::Vec3 diffuse{(1.0F - base.x * share) * base.x * scattered, (1.0F - base.y * share) * base.y * scattered, (1.0F - base.z * share) * base.z * scattered};
         return diffuse + fresnel * getHighlight(reflection, roughness);
     });
     // clang-format on
