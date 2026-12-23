@@ -1,11 +1,13 @@
 #include "haylen/3d/procedural/SpaceColonization3D.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <format>
 #include <limits>
 #include <map>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/math/Random.hpp"
 
@@ -58,9 +60,9 @@ class SpaceColonization3D::Growth final {
         return {toCell(position.x), toCell(position.y), toCell(position.z)};
     }
 
-    void countPairs(std::size_t count) {
-        pairs += count;
-        if (pairs > kMaxPairs) {
+    void countComparisons(std::size_t count) {
+        comparisons += count;
+        if (comparisons > kMaxComparisons) {
             throw std::invalid_argument("The tree takes too much work. Give the crown fewer points, a shorter influence distance or longer segments.");
         }
     }
@@ -75,6 +77,8 @@ class SpaceColonization3D::Growth final {
         tree.nodes.push_back({.position = position, .parent = parent});
 
         bool closer = false;
+        constexpr std::size_t kNearCells = 27;
+        countComparisons(kNearCells * static_cast<std::size_t>(std::bit_width(cells.size())));
         const CellKey center = cellOf(position);
         for (std::int64_t z = center[2] - 1; z <= center[2] + 1; ++z) {
             for (std::int64_t y = center[1] - 1; y <= center[1] + 1; ++y) {
@@ -91,7 +95,7 @@ class SpaceColonization3D::Growth final {
 
     // Gives the points of a cell the new node where it is the closest one, and takes out the points that it reached.
     [[nodiscard]] bool lightCell(std::vector<std::uint32_t>& cell, math::Vec3 position, std::uint32_t node) {
-        countPairs(cell.size());
+        countComparisons(cell.size());
         bool closer = false;
         for (std::size_t place = 0; place < cell.size();) {
             Point& point = points[cell[place]];
@@ -125,7 +129,7 @@ class SpaceColonization3D::Growth final {
         while (std::ranges::none_of(points, [](const Point& point) { return point.node != TreeSkeleton3D::kNoParent; })) {
             const auto tip = static_cast<std::uint32_t>(tree.nodes.size() - 1);
             const math::Vec3 start = tree.nodes[tip].position;
-            countPairs(points.size() * 2);
+            countComparisons(points.size() * 2);
             const Point& closest = *std::ranges::min_element(points, {}, [start](const Point& point) { return math::Vec3::distanceSquared(point.position, start); });
             const float distance = math::Vec3::distance(closest.position, start);
             direct = direct || distance >= before || math::Vec3::distance(middle, start) < options.segmentLength;
@@ -171,7 +175,7 @@ class SpaceColonization3D::Growth final {
                 drawn.push_back(static_cast<std::uint32_t>(point));
             }
         }
-        countPairs(points.size());
+        countComparisons(points.size() + drawn.size() * static_cast<std::size_t>(std::bit_width(drawn.size())));
         std::ranges::stable_sort(drawn, {}, [this](std::uint32_t point) { return points[point].node; });
 
         pulls.clear();
@@ -193,7 +197,7 @@ class SpaceColonization3D::Growth final {
     std::vector<std::uint32_t> drawn;
     std::vector<std::uint32_t> owners;
     std::vector<Pull> pulls;
-    std::uint64_t pairs = 0;
+    std::uint64_t comparisons = 0;
     TreeSkeleton3D tree;
 };
 
@@ -208,7 +212,7 @@ TreeSkeleton3D SpaceColonization3D::grow(const Options& options, math::Random& r
 
 void SpaceColonization3D::check(const Options& options) {
     const math::Vec3 size = options.crown.getSize();
-    if (options.points.empty() && (!options.crown.min.isFinite() || !options.crown.max.isFinite() || !size.isFinite() || !(size.x > 0.0F && size.y > 0.0F && size.z > 0.0F))) {
+    if (options.points.empty() && (!options.crown.min.isFinite() || !options.crown.max.isFinite() || !options.crown.getCenter().isFinite() || !size.isFinite() || !(size.x > 0.0F && size.y > 0.0F && size.z > 0.0F))) {
         throw std::invalid_argument("The crown of a tree must be a finite box with room on every axis.");
     }
     if (options.points.empty() && (options.pointCount < 1 || static_cast<std::size_t>(options.pointCount) > kMaxPoints)) {

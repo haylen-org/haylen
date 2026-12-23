@@ -44,10 +44,10 @@ class SpaceColonization3D final {
 
     static constexpr std::size_t kMaxPoints = 1048576;
 
-    // How many pairs of a node and a point one tree compares at most, which bounds the time that it takes.
-    static constexpr std::uint64_t kMaxPairs = 4294967296;
+    // How many comparisons of points one tree makes at most, which bounds the time that it takes to a few seconds.
+    static constexpr std::uint64_t kMaxComparisons = 268435456;
 
-    // Throws `std::invalid_argument` for no points or more than `kMaxPoints`, a crown without room, a segment that is not above 0, a kill distance shorter than a segment, an influence distance shorter than the kill distance, a value that is not finite, wood of more nodes than a tree holds, or work of more than `kMaxPairs` pairs.
+    // Throws `std::invalid_argument` for no points or more than `kMaxPoints`, a crown without room, a segment that is not above 0, a kill distance shorter than a segment, an influence distance shorter than the kill distance, a value that is not finite, wood of more nodes than a tree holds, or work of more than `kMaxComparisons` comparisons.
     [[nodiscard]] static TreeSkeleton3D grow(const Options& options, math::Random& random);
 
   private:

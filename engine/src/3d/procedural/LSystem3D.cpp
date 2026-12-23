@@ -7,6 +7,7 @@
 #include <format>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"

@@ -1,6 +1,7 @@
 #include "3d/procedural/MeshBooleans3DBinding.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -27,10 +28,14 @@ using haylen::procedural3d::Booleans3DClient;
 
 MeshBooleans3D::Options MeshBooleans3DBinding::readOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshBooleans3D::Options options;
-    const lua::Options fields(L, index, {kFields, extra});
-    fields.read("operation", options.operation);
-    fields.read("transform", options.transform);
-    if (fields.push("material")) {
+    const std::optional<lua::Options> fields = lua::Options::find(L, index, {kFields, extra});
+    if (!fields) {
+        return options;
+    }
+
+    fields->read("operation", options.operation);
+    fields->read("transform", options.transform);
+    if (fields->push("material")) {
         const auto material = lua::ValueCheck::inField("material", [L] { return lua::Stack::read<std::uint32_t>(L, -1); });
         lua_pop(L, 1);
         if (material == 0) {

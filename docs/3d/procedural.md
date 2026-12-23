@@ -324,7 +324,7 @@ local bush = procedural3d.lSystem({
 local data = bush:mesh({leaves = {size = {0.05, 0.08}, maxRadius = 0}})
 ```
 
-Leaves stand on all wood that is thinner than their `maxRadius` and wherever a rule placed one, so a `maxRadius` of 0 leaves only those of the rules.
+Leaves stand on all wood that is thinner than their `maxRadius` and wherever a rule placed one, so a `maxRadius` of 0 leaves only those of the rules. A mesh with a `minRadius` leaves out the thin wood together with the leaves along it, while the leaves of rules stay. So keep `minRadius` below `maxRadius`, or a tree that grew into its crown stands bare.
 
 - **Wind.** Draw the bark and the leaves with the [foliage surface](surfaces.md#foliage-and-wind) and give both materials one wind whose `bendHeight` is about the height of the tree. The bend depends on the height alone, so the leaves stay on their twigs, and the trunk stands almost still at the ground.
 - **Forests.** Grow a few trees from a few seeds and draw each one in a [batch](surfaces.md#batches) at the places of a [scatter](#forests-stones-and-grass), which turns and scales every copy.

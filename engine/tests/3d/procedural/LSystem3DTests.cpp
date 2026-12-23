@@ -19,18 +19,16 @@ class LSystem3DTest : public ::testing::Test {
     math::Random random{1};
 };
 
-// The system of Lindenmayer for the growth of algae, whose texts are as long as the numbers of Fibonacci.
+// The rules of Lindenmayer for the growth of algae, whose steps of wood are the numbers of Fibonacci.
 TEST_F(LSystem3DTest, RewritesEverySymbolOfARoundAtOnce) {
-    const LSystem3D::Options algae{.axiom = "A", .rules = {{'A', "AB"}, {'B', "A"}}, .rounds = 4};
-    EXPECT_EQ(LSystem3D::expand(algae, random), "ABAABABA");
-
     std::size_t before = 1;
-    std::size_t length = 2;
+    std::size_t steps = 1;
     for (int rounds = 2; rounds < 16; ++rounds) {
-        const std::size_t next = before + length;
-        before = length;
-        length = next;
-        EXPECT_EQ(LSystem3D::expand({.axiom = "A", .rules = algae.rules, .rounds = rounds}, random).size(), length) << rounds << " rounds.";
+        const std::size_t next = before + steps;
+        before = steps;
+        steps = next;
+        const TreeSkeleton3D tree = LSystem3D::grow({.axiom = "F", .rules = {{'F', "Fx"}, {'x', "F"}}, .rounds = rounds}, random);
+        EXPECT_EQ(tree.nodes.size(), steps + 1) << rounds << " rounds.";
     }
 }
 

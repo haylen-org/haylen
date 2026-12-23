@@ -713,7 +713,7 @@ Returns the [`MeshData3D`](graphics3d.md#meshdata3d) of the bark, with material 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `sides` | integer | `8` | The sides of the thickest wood, from 3 to 64. Thinner wood takes fewer, down to 3. |
-| `minRadius` | number | `0` | Leaves out wood thinner than this, in meters, such as for a mesh that shows from far away. |
+| `minRadius` | number | `0` | Leaves out wood thinner than this, in meters, such as for a mesh that shows from far away. The leaves along that wood go with it, and those that a rule placed stay, so a value at or above the `maxRadius` of the leaves makes a tree without rules bare. |
 | `barkLength` | number | `1` | The picture of the bark repeats every so many meters along the wood, and as often around it as its girth needs. |
 | `leaves` | table | none | Gives the tree leaves. An empty table takes every default. |
 | `seed`, `random` | integer, `Random` | `0`, none | The seed of the leaves, or the generator to draw from. |
@@ -1073,7 +1073,7 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `The points of a crown must be finite and at most 1048576.` | Too many `points`, or one that is not finite. |
 | `The root and the lift of a tree must be finite.` | A `root` or a `lift` that is not finite. |
 | `A tree needs a segment length above 0, a kill distance of at least that length and an influence distance of at least the kill distance, all finite.` | Distances that do not grow in this order. |
-| `The tree takes too much work. Give the crown fewer points, a shorter influence distance or longer segments.` | More than 4294967296 pairs of a point and a node. |
+| `The tree takes too much work. Give the crown fewer points, a shorter influence distance or longer segments.` | A tree of more than 268435456 comparisons between its points and its wood, which take about two seconds. |
 | `The tree grows more than the 1048576 nodes that a tree holds. Give it longer segments or a smaller crown.` | Too much wood. |
 | `The bark of a tree takes from 3 to 64 sides, not <count>.` | A number of `sides` out of its range. |
 | `The smallest radius of the wood must be 0 or above and finite.` | A `minRadius` below 0. |

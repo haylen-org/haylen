@@ -51,16 +51,14 @@ class LSystem3D final {
     static constexpr int kMaxRounds = 32;
     static constexpr std::size_t kMaxSymbols = 16777216;
 
-    // The text after every round. Throws `std::invalid_argument` for rounds outside 0 to `kMaxRounds`, a weight that is not above 0 and finite, or a text of more than `kMaxSymbols` symbols.
-    [[nodiscard]] static std::string expand(const Options& options, math::Random& random);
-
-    // The plant that the pen draws. Throws `std::invalid_argument` for what `expand` refuses, a step that is not above 0, a scale outside 0 to 1, a variation of the steps outside 0 to 1, a value that is not finite, a bracket without its pair, or wood of more nodes than a tree holds.
+    // The plant that the pen draws. Throws `std::invalid_argument` for rounds outside 0 to `kMaxRounds`, a weight that is not above 0 and finite, a text of more than `kMaxSymbols` symbols, a step that is not above 0, a scale outside 0 to 1, a variation of the steps outside 0 to 1, a value that is not finite, a bracket without its pair, or wood of more nodes than a tree holds.
     [[nodiscard]] static TreeSkeleton3D grow(const Options& options, math::Random& random);
 
   private:
     class Pen;
 
     static void check(const Options& options);
+    [[nodiscard]] static std::string expand(const Options& options, math::Random& random);
 };
 
 } // namespace haylen::procedural3d

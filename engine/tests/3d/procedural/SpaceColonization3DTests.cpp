@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <stdexcept>
 #include <vector>
 
 #include "haylen/3d/procedural/SpaceColonization3D.hpp"
@@ -57,6 +58,11 @@ TEST_F(SpaceColonization3DTest, GivesTheTrunkTheAreaOfItsTips) {
     const auto tips = static_cast<float>(std::ranges::count(grows, false));
     EXPECT_GT(tips, 50.0F);
     EXPECT_NEAR(tree.nodes[0].radius, 0.01F * std::sqrt(tips), 1e-4F);
+}
+
+// The corners of this crown are finite, but its middle is not, so no point would ever stand inside it.
+TEST_F(SpaceColonization3DTest, RefusesACrownWithoutAMiddle) {
+    EXPECT_THROW(static_cast<void>(SpaceColonization3D::grow({.crown = {{3e38F, 3e38F, 3e38F}, {3.2e38F, 3.2e38F, 3.2e38F}}}, random)), std::invalid_argument);
 }
 
 } // namespace haylen::procedural3d
