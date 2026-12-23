@@ -669,6 +669,10 @@ void CodeEditor::command(Context& context, std::string_view name, const core::Js
         return;
     }
 
+    if (isReadOnly() && *service == LanguageProvider::Service::Formatting) {
+        return;
+    }
+
     services.ask(*service);
     invalidatePaint();
 }
@@ -1396,14 +1400,18 @@ bool CodeEditor::keepMinimap(Context& context, const math::Rect2D& side, double 
     miniRow = row;
     nextBlocks.clear();
     const float column = row * 0.6F;
+    const auto columns = static_cast<std::size_t>(side.width / column);
 
     // The lines load again, since an edit may have changed the line that the last scan kept.
     scanLine = std::numeric_limits<std::size_t>::max();
     for (std::size_t line = first; line < last; ++line) {
         loadLine(line);
         const float y = side.y + static_cast<float>(line - first) * row;
+
+        // The characters past the lane never show, so a line of any length costs only what fits in it.
+        const std::size_t shownEnd = std::min(scanText.size(), columns);
         std::size_t start = 0;
-        while (start < scanText.size()) {
+        while (start < shownEnd) {
             if (scanText[start] == ' ' || scanText[start] == '\t') {
                 ++start;
                 continue;
@@ -1411,15 +1419,12 @@ bool CodeEditor::keepMinimap(Context& context, const math::Rect2D& side, double 
 
             const std::optional<Theme::Color> color = findTokenColor(scanStart + start);
             std::size_t end = start + 1;
-            while (end < scanText.size() && scanText[end] != ' ' && scanText[end] != '\t' && findTokenColor(scanStart + end) == color) {
+            while (end < shownEnd && scanText[end] != ' ' && scanText[end] != '\t' && findTokenColor(scanStart + end) == color) {
                 ++end;
             }
 
             const float x = side.x + static_cast<float>(start) * column;
-            if (x < side.getRight()) {
-                nextBlocks.push_back({.box = {x, y, std::min(static_cast<float>(end - start) * column, side.getRight() - x), row * 0.8F}, .color = color});
-            }
-
+            nextBlocks.push_back({.box = {x, y, std::min(static_cast<float>(end - start) * column, side.getRight() - x), row * 0.8F}, .color = color});
             start = end;
         }
     }
