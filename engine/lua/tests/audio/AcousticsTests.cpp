@@ -58,6 +58,7 @@ TEST_F(AcousticsTest, ZonesRouteVoicesUntilRemovedOrTheirOwnerEnds) {
     fixture->frames(1);
     EXPECT_EQ(fixture->lua("return voice.bus"), "crypt");
     fixture->runLua("level = nil collectgarbage() collectgarbage()");
+    fixture->frames(1);
     EXPECT_EQ(fixture->lua("return voice.bus .. ' ' .. tostring(hallway.bus) .. ' ' .. hallway.reverbBus"), "rooms nil hall");
     fixture->runLua("audio.removeBus('hall') hallway:remove()");
     EXPECT_NE(fixture->lua("audio.removeBus('hall')").find("The audio bus \"hall\" does not exist."), std::string::npos);
