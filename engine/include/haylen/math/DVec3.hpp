@@ -46,7 +46,7 @@ struct DVec3 {
     }
 
     [[nodiscard]] double getLength() const noexcept {
-        return std::hypot(x, y, z);
+        return std::sqrt(x * x + y * y + z * z);
     }
     [[nodiscard]] constexpr bool isZero() const noexcept {
         return x == 0.0 && y == 0.0 && z == 0.0;
