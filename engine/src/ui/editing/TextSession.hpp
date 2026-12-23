@@ -276,6 +276,8 @@ class TextSession final {
     [[nodiscard]] TextEditing::Result runCommand(TextEditing& editing, double time);
     // Keeps the window around the main range, at once when `placed` tells that the UI moved the text or the selection, and otherwise after the edit of the platform, which changed only the window.
     void keepText(const TextEditing& editing, bool placed);
+    void takeBack(const std::string& typed);
+    void keepPublished(const math::Rect2D& fieldBounds, const math::Rect2D& caret);
     [[nodiscard]] bool isNearWindowEdge(const text::Document& document, const text::Selection::Range& range) const;
     void showEditMenu();
     void hideEditMenus();

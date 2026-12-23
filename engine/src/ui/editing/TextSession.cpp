@@ -180,7 +180,7 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
 
     // An edit made against an older revision, or in a frame where the field itself changed the text, answers a text the field no longer shows.
     TextEditing::Result result;
-    bool applied = false;
+    std::optional<std::string> typed;
     if (pending) {
         if (!activated && !changed && pending->revision == revision) {
             const auto start = static_cast<std::size_t>(std::max(0, pending->selectionStart));
@@ -188,7 +188,7 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
             result = editing.take(pending->text, start, end, window, time);
             compositionStart = pending->compositionStart;
             compositionEnd = pending->compositionEnd;
-            applied = true;
+            typed = std::move(pending->text);
         }
 
         pending.reset();
@@ -200,7 +200,6 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
         const std::string restored = original.getText(0, original.size());
         const std::size_t end = core::Utf8::countCodePoints(restored);
         result.merge(editing.take(restored, end, end, time));
-        applied = true;
     }
 
     // The UI changed the field when the field edited it in the frame, when a command of an edit menu did, or when the person pressed it, as a click in the field moves the caret.
@@ -216,11 +215,20 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
 
     if (activated || moved || cancelled) {
         keepText(editing, true);
-    } else if (applied) {
+    } else if (typed) {
         keepText(editing, false);
+        takeBack(*typed);
     }
 
     return result;
+}
+
+// The field refused a part of what the platform typed, such as the characters past its limit, so the text that it kept reaches the platform as a change of the UI once no composition runs.
+void TextSession::takeBack(const std::string& typed) {
+    const bool composing = compositionStart >= 0 && compositionEnd > compositionStart;
+    if (!composing && typed != text) {
+        revision = ++lastRevision;
+    }
 }
 
 // The platform counts the selection in code points from the start of the window, from its start to its end whichever way the person selected. A window that the edits of the platform brought near the main range moves around it once no composition runs, with a revision of its own, so the platform takes the moved text whole.
@@ -396,6 +404,24 @@ std::optional<std::pair<int, int>> TextSession::getComposition(ItemStack::Id id)
     return std::pair{windowStart + compositionStart, windowStart + compositionEnd};
 }
 
+// The field keeps the storage of the one published before it, so an edit that fits it costs no memory.
+void TextSession::keepPublished(const math::Rect2D& fieldBounds, const math::Rect2D& caret) {
+    if (!published) {
+        published.emplace();
+    }
+
+    published->id = active;
+    published->revision = revision;
+    published->text = text;
+    published->selectionStart = selectionStart;
+    published->selectionEnd = selectionEnd;
+    published->bounds = fieldBounds;
+    published->caret = caret;
+    published->options = options;
+    published->form = form;
+    published->windowStart = windowStart;
+}
+
 void TextSession::publish() {
     // Another editor that took the native input ends the editing of the field as a dismiss of the platform does, and the field never takes the input back as it lets the editing go.
     if (published && input.getEditedField() != published->id) {
@@ -429,9 +455,8 @@ void TextSession::publish() {
         const bool sameText = published && published->id == active && published->revision == revision && published->text == text && published->selectionStart == selectionStart && published->selectionEnd == selectionEnd && published->windowStart == windowStart;
         const bool same = sameText && published->bounds == fieldBounds && published->caret == caret && published->options == options && published->form == form;
         if (!same) {
-            platform::TextInput::Field field{.id = active, .revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .bounds = fieldBounds, .caret = caret, .options = options, .form = form, .windowStart = windowStart};
-            input.edit(field);
-            published = std::move(field);
+            keepPublished(fieldBounds, caret);
+            input.edit(*published);
         }
 
         if (menuRequest) {
