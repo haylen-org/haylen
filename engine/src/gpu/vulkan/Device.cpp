@@ -321,6 +321,10 @@ void Device::shutdown() noexcept {
             vk.vkDestroyImageView(device, view.view, nullptr);
         }
 
+        for (const VkImageView view : record.storageViews) {
+            vk.vkDestroyImageView(device, view, nullptr);
+        }
+
         if (record.sampleView != VK_NULL_HANDLE) {
             vk.vkDestroyImageView(device, record.sampleView, nullptr);
         }
