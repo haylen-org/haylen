@@ -402,6 +402,45 @@ TEST_F(NullDeviceTest, ChecksTheAttachmentsOfPassesAndThePipelinesDrawnInThem) {
     device.commit();
 }
 
+// The rates of an image of a byte for each tile reach the draws of the pipelines of coarse shading alone, and only an offscreen pass of one view that the tiles cover takes such an image.
+TEST_F(NullDeviceTest, ShadesTheDrawsThatAskForItByTheRatesOfTheirPass) {
+    NullDevice device;
+    const int tile = device.getCapabilities().shadingRateTile;
+    const Device::Image color = device.makeImage({.width = tile * 2, .height = tile + 1, .kind = Device::ImageKind::RenderTarget, .label = "color"});
+    const Device::Image rates = device.makeImage({.width = 2, .height = 2, .format = Device::PixelFormat::R8, .kind = Device::ImageKind::ShadingRate, .label = "rates"});
+    const Device::Image few = device.makeImage({.width = 2, .height = 1, .format = Device::PixelFormat::R8, .kind = Device::ImageKind::ShadingRate, .label = "few"});
+    const Device::Buffer bytes = device.makeBuffer({.size = 512, .usage = {.storage = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "bytes"});
+    device.copyBlocks(bytes, 0, rates, 0, 0);
+
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = color}}};
+    const auto begin = [&device](const Device::PassDesc& desc) { return test::ContractRule::of([&] { device.beginPass(desc); }); };
+    EXPECT_EQ(begin({.colors = colors, .shadingRates = few}), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(begin({.colors = colors, .shadingRates = color}), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(begin({.shadingRates = rates}), gpu::ContractError::Rule::PassAttachments);
+
+    const Device::Program program = device.makeProgram({.label = "program"});
+    const std::array<Device::ColorTarget, 1> targets{};
+    const Device::Pipeline coarse = device.makePipeline({.program = program, .colors = targets, .coarseShading = true, .label = "coarse"});
+    const Device::Pipeline fine = device.makePipeline({.program = program, .colors = targets, .label = "fine"});
+    for (const Device::Image image : {rates, Device::Image{}}) {
+        device.beginPass({.colors = colors, .shadingRates = image});
+        device.applyPipeline(coarse);
+        device.draw(0, 3, 1);
+        device.applyPipeline(fine);
+        device.draw(0, 3, 1);
+        device.endPass();
+    }
+
+    device.commit();
+    EXPECT_EQ(device.getLastFrame().passes.front().coarseDraws, 1);
+    EXPECT_EQ(device.getLastFrame().passes.back().coarseDraws, 0);
+
+    Device::Capabilities capabilities = device.getCapabilities();
+    capabilities.shadingRateTile = 0;
+    NullDevice without(gpu::Language::None, capabilities);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(without.makeImage({.width = 2, .height = 2, .format = Device::PixelFormat::R8, .kind = Device::ImageKind::ShadingRate, .label = "rates"})); }), gpu::ContractError::Rule::Image);
+}
+
 // A pass of two views draws offscreen into two layers of arrays, or of cubes on a device with image views, only with the pipelines of programs of two views, which draw nowhere else, and the record of the pass keeps its views.
 TEST_F(NullDeviceTest, ChecksThePassesOfTwoViewsAndThePipelinesDrawnInThem) {
     NullDevice device;

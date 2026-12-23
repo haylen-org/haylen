@@ -357,13 +357,14 @@ class Device {
         friend bool operator==(const BufferUsage&, const BufferUsage&) = default;
     };
 
-    // A texture keeps the pixels it was made with, a dynamic image of any type takes new pixels for regions of a mip level and a layer of it through `writeImages`, a render target is a color attachment of offscreen passes that draws sample later, a depth stencil image is the depth and stencil attachment of offscreen passes, and a storage image is a flat, array or volume image of one sample that compute programs write a mip level at a time through storage image slots and that draws and compute programs sample later, of a format whose `FormatSupport::storage` holds on a device with `Capabilities::compute`. Dynamic images, render targets and storage images of a format whose `FormatSupport::mipmaps` holds fill their smaller mip levels from their first one through `generateMipmaps`. A dynamic image of a block compressed format takes its blocks through `copyBlocks` alone, holds no value in a mip level and a layer until a copy wrote them, and needs a format whose `FormatSupport::blockCopies` holds.
+    // A texture keeps the pixels it was made with, a dynamic image of any type takes new pixels for regions of a mip level and a layer of it through `writeImages`, a render target is a color attachment of offscreen passes that draws sample later, a depth stencil image is the depth and stencil attachment of offscreen passes, and a storage image is a flat, array or volume image of one sample that compute programs write a mip level at a time through storage image slots and that draws and compute programs sample later, of a format whose `FormatSupport::storage` holds on a device with `Capabilities::compute`. Dynamic images, render targets and storage images of a format whose `FormatSupport::mipmaps` holds fill their smaller mip levels from their first one through `generateMipmaps`. A dynamic image of a block compressed format takes its blocks through `copyBlocks` alone, holds no value in a mip level and a layer until a copy wrote them, and needs a format whose `FormatSupport::blockCopies` holds. A shading rate image is a flat image of `PixelFormat::R8` of one mip level that takes its bytes through `copyBlocks` alone and that only the `shadingRates` of passes read, on a device with a `Capabilities::shadingRateTile`: each byte is the size of the pixels that the fragment stage shades in one tile of the pass, the exponent of the width in its bits 2 and 3 and the exponent of the height in its bits 0 and 1, so 0 shades every pixel, 1 one pixel for two rows, 4 one for two columns and 5 one for two of each, the largest that the engine writes, and a new image shades every pixel.
     enum class ImageKind : std::uint8_t {
         Texture,
         Dynamic,
         RenderTarget,
         DepthStencil,
         Storage,
+        ShadingRate,
     };
 
     enum class Load : std::uint8_t {
@@ -613,6 +614,9 @@ class Device {
 
         // Whether the device draws into images of an owner outside it with the foveation that the owner gives them, which the device of Metal has and the device of Vulkan has on a GPU with maps of the density of fragments.
         bool foveatedImages = false;
+
+        // The side in pixels of the square tiles whose shading rates an image of `ImageKind::ShadingRate` holds, a power of two, or 0 on a device without variable rate shading by an image, which only Direct3D 12 of the second tier of it and Vulkan with `VK_KHR_fragment_shading_rate` have.
+        int shadingRateTile = 0;
 
         // The most bytes of one uniform block of a program, which a uniform buffer feeds or `applyUniforms` takes.
         std::size_t maxUniformBlockSize = 0;
@@ -886,7 +890,7 @@ class Device {
         float depthBiasSlope = 0.0F;
     };
 
-    // A pipeline that draws into the swapchain takes the color format, the depth format and the sample count of the swapchain, whatever its targets name, and the others draw into the attachments their formats and sample count describe. A pipeline without color targets draws depth alone, such as into a shadow map, and names the format of its depth stencil attachment. A device without `independentBlend` applies the blend and the write mask of the first color target to all of them. A pipeline that names a queue compiles in the background and the device returns at once, so it draws only once `getPipelineState` answers `Ready`: Metal and WebGPU compile the pipelines that a renderer makes together side by side on threads of the system, Vulkan and Direct3D 12 compile them on the queue, OpenGL lets the driver finish the program where it has `KHR_parallel_shader_compile`, and a device without any of these compiles it at once. The queue must live until the pipeline compiled or the queue stopped. A pipeline without a queue compiles when it is made, and one of the swapchain never names a queue.
+    // A pipeline that draws into the swapchain takes the color format, the depth format and the sample count of the swapchain, whatever its targets name, and the others draw into the attachments their formats and sample count describe. A pipeline without color targets draws depth alone, such as into a shadow map, and names the format of its depth stencil attachment. A device without `independentBlend` applies the blend and the write mask of the first color target to all of them. A pipeline that names a queue compiles in the background and the device returns at once, so it draws only once `getPipelineState` answers `Ready`: Metal and WebGPU compile the pipelines that a renderer makes together side by side on threads of the system, Vulkan and Direct3D 12 compile them on the queue, OpenGL lets the driver finish the program where it has `KHR_parallel_shader_compile`, and a device without any of these compiles it at once. The queue must live until the pipeline compiled or the queue stopped. A pipeline without a queue compiles when it is made, and one of the swapchain never names a queue. The draws of a pipeline with `coarseShading` take the shading rates of the image of their pass, and the draws of every other pipeline, or in a pass without such an image, shade every pixel.
     struct PipelineDesc {
         Program program{};
         std::span<const VertexBufferLayout> buffers{};
@@ -900,6 +904,7 @@ class Device {
         int sampleCount = 1;
         bool alphaToCoverage = false;
         bool swapchain = false;
+        bool coarseShading = false;
         core::SerialQueue* compileQueue = nullptr;
         std::string_view label{};
         Pipeline kept{};
@@ -987,6 +992,9 @@ class Device {
 
         // The set whose occlusion queries the pass runs, or none. Only a pass into images of one view runs queries, since Metal draws the swapchain passes of a surface that follow one another as one pass, whose queries share one set, and the graphics APIs count the samples of several views in different ways.
         QuerySet queries{};
+
+        // The image of the shading rates of the pass, or none, which holds a byte for each tile of `Capabilities::shadingRateTile` pixels of the pass from its first row and column on, and may hold more. Only an offscreen pass of one view into images of the device takes one.
+        Image shadingRates{};
     };
 
     // A set of occlusion queries, from 1 to `kMaxQueries` of them.
@@ -1268,7 +1276,7 @@ class Device {
     // Copies bytes from a buffer that is a copy source into another one that is a copy destination outside a pass, at offsets and of a size that are multiples of 4, which the passes and copies after it read.
     virtual void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) = 0;
 
-    // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `FormatSupport::blockCopies`, at any point between passes, which the passes after it sample. The buffer holds the rows of blocks of the level from the offset on, the top row first, each block in the bytes of its format. The offset is a multiple of `kBlockOffsetAlignment`, every row takes the bytes of its blocks rounded up to a multiple of `kBlockRowAlignment`, the last one too, and a level smaller than a block holds one whole block on each side it lacks, so a compute program writes one layout for every graphics API.
+    // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `FormatSupport::blockCopies` or into a shading rate image, whose blocks are its bytes, at any point between passes, which the passes after it read. The buffer holds the rows of blocks of the level from the offset on, the top row first, each block in the bytes of its format. The offset is a multiple of `kBlockOffsetAlignment`, every row takes the bytes of its blocks rounded up to a multiple of `kBlockRowAlignment`, the last one too, and a level smaller than a block holds one whole block on each side it lacks, so a compute program writes one layout for every graphics API.
     virtual void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) = 0;
 
     // Replaces the pixels of regions of mip levels and layers of dynamic images, none of them in a block compressed format, every image of a frame in one call before its first pass and its first `generateMipmaps`, so a device stages them all before it copies any of them. Each mip level and layer of an image takes at most one write in the call, whose region lies inside it, so a device copies only the pixels that changed and no copy of the call waits for another.

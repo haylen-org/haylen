@@ -66,10 +66,24 @@ VkPipeline PipelineBuild::create(PipelineCache& cache) const {
     // A device without dynamic rendering names the render pass that the pipeline draws in, and the others name none.
     const bool dynamicRendering = targets.renderPass == VK_NULL_HANDLE;
     const VkPipelineRenderingCreateInfo rendering{.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .pNext = nullptr, .viewMask = targets.viewMask, .colorAttachmentCount = targets.colorCount, .pColorAttachmentFormats = targets.colors.data(), .depthAttachmentFormat = targets.depth, .stencilAttachmentFormat = Conversions::hasStencil(targets.depth) ? targets.depth : VK_FORMAT_UNDEFINED};
+
+    // Every pipeline that draws in a pass with an image of shading rates names it, and only a pipeline of coarse shading takes the rate of the image in the place of its own rate of one pixel.
+    const VkPipelineFragmentShadingRateStateCreateInfoKHR shadingRate{.sType = VK_STRUCTURE_TYPE_PIPELINE_FRAGMENT_SHADING_RATE_STATE_CREATE_INFO_KHR, .pNext = &rendering, .fragmentSize = {.width = 1, .height = 1}, .combinerOps = {VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR, VK_FRAGMENT_SHADING_RATE_COMBINER_OP_REPLACE_KHR}};
+    const bool coarse = targets.shadingRates && desc.coarseShading;
+    const void* attachments = coarse ? static_cast<const void*>(&shadingRate) : &rendering;
+    VkPipelineCreateFlags flags = 0;
+    if (dynamicRendering && targets.foveated) {
+        flags |= VK_PIPELINE_CREATE_RENDERING_FRAGMENT_DENSITY_MAP_ATTACHMENT_BIT_EXT;
+    }
+
+    if (targets.shadingRates) {
+        flags |= VK_PIPELINE_CREATE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
+    }
+
     const VkGraphicsPipelineCreateInfo info{
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-        .pNext = dynamicRendering ? &rendering : nullptr,
-        .flags = dynamicRendering && targets.foveated ? VkPipelineCreateFlags{VK_PIPELINE_CREATE_RENDERING_FRAGMENT_DENSITY_MAP_ATTACHMENT_BIT_EXT} : VkPipelineCreateFlags{0},
+        .pNext = dynamicRendering ? attachments : nullptr,
+        .flags = flags,
         .stageCount = static_cast<std::uint32_t>(stageInfos.size()),
         .pStages = stageInfos.data(),
         .pVertexInputState = &vertexInput,

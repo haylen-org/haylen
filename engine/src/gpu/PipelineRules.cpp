@@ -23,7 +23,7 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
         throw ContractError(ContractError::Rule::Pipeline);
     }
 
-    Description description{.program = program, .bufferCount = desc.buffers.size(), .indexType = desc.indexType};
+    Description description{.program = program, .bufferCount = desc.buffers.size(), .indexType = desc.indexType, .coarseShading = desc.coarseShading};
     for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
         description.buffers[index] = desc.buffers[index];
     }

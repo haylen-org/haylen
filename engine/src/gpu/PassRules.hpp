@@ -18,7 +18,7 @@ class PassRules final {
 
     PassRules() = delete;
 
-    // Throws `ContractError` of the rule `PassAttachments` for more color attachments than `Device::kMaxColorTargets`, an attachment that breaks the rules of `checkColor` and `checkDepthStencil`, or a framebuffer of an owner outside the device with other attachments, and returns the size and the sample count of the pass. The function `find` takes an image of the pass and returns its description.
+    // Throws `ContractError` of the rule `PassAttachments` for more color attachments than `Device::kMaxColorTargets`, an attachment that breaks the rules of `checkColor` and `checkDepthStencil`, a framebuffer of an owner outside the device with other attachments, or an image of shading rates that breaks the rules of `checkShadingRates`, and returns the size and the sample count of the pass. The function `find` takes an image of the pass and returns its description.
     template <typename Find> [[nodiscard]] static Extent check(const Device::PassDesc& desc, const Device::Capabilities& capabilities, const Find& find) {
         checkCount(desc, capabilities);
 
@@ -35,6 +35,11 @@ class PassRules final {
             const ImageRules::Description& image = find(depthStencil.image);
             checkDepthStencil(depthStencil, image, depthStencil.resolve.isValid() ? &find(depthStencil.resolve) : nullptr, capabilities, extent);
             checkViews(image, extent, capabilities);
+        }
+
+        if (desc.shadingRates.isValid()) {
+            const ImageRules::Description& target = find(desc.colors.empty() ? desc.depthStencil->image : desc.colors.front().image);
+            checkShadingRates(find(desc.shadingRates), target, extent, capabilities);
         }
 
         return extent;
@@ -55,6 +60,9 @@ class PassRules final {
 
     // Throws `ContractError` of the rule `PassAttachments` for a depth stencil attachment that is no depth stencil image at a mip level and a layer it holds with a layer after it for each other view of the pass, that draws a layer after the first on a device without `depthLayers`, of another size or sample count than the pass, a transient image that loads or stores, or a depth resolve of a mode the device lacks, of an image of one sample or of a format with stencil, into an image that is no depth stencil image of one sample of the same format and size at its mip level and layer, a view or a transient image. The description of the resolve image comes when the attachment names one.
     static void checkDepthStencil(const Device::DepthStencilAttachment& depthStencil, const ImageRules::Description& image, const ImageRules::Description* resolve, const Device::Capabilities& capabilities, Extent& extent);
+
+    // Throws `ContractError` of the rule `PassAttachments` for shading rates in a pass of several views or into an image of an owner outside the device, from an image of another kind, or from one with fewer tiles than the pass covers.
+    static void checkShadingRates(const ImageRules::Description& rates, const ImageRules::Description& target, const Extent& extent, const Device::Capabilities& capabilities);
 
     static void checkLevel(const ImageRules::Description& image, int mipLevel, int layer, Extent& extent);
     static void checkResolve(const ImageRules::Description& image, int mipLevel, const ImageRules::Description& resolve, int resolveMipLevel, int resolveLayer);

@@ -226,6 +226,10 @@ void Context::createDevice(DeviceRequestList& requests) {
 
     // The draws whose count the GPU writes are a feature of Vulkan 1.2, and before it an extension without a feature of its own.
     const bool core12 = apiVersion >= VK_API_VERSION_1_2;
+
+    // A Vulkan device shades by maps of density or by images of shading rates and never by both, so the device that an XR runtime creates takes the maps, which foveate the images of its eyes, and every other device the rates.
+    const bool foveates = requests.findVulkanCreator() != nullptr;
+    const bool shadingRateExtension = !foveates && core12 && has(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME) && hasFormatFeatures(VK_FORMAT_R8_UINT, VK_FORMAT_FEATURE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR | VK_FORMAT_FEATURE_TRANSFER_DST_BIT);
     const bool drawCountExtension = !core12 && has(VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
     VkPhysicalDeviceVulkan12Features vulkan12Features{};
     vulkan12Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
@@ -236,6 +240,7 @@ void Context::createDevice(DeviceRequestList& requests) {
     VkPhysicalDeviceDynamicRenderingFeatures renderingFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .pNext = nullptr, .dynamicRendering = VK_FALSE};
     VkPhysicalDeviceMultiviewFeatures multiviewFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .pNext = nullptr, .multiview = VK_FALSE, .multiviewGeometryShader = VK_FALSE, .multiviewTessellationShader = VK_FALSE};
     VkPhysicalDeviceFragmentDensityMapFeaturesEXT densityMapFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT, .pNext = nullptr, .fragmentDensityMap = VK_FALSE, .fragmentDensityMapDynamic = VK_FALSE, .fragmentDensityMapNonSubsampledImages = VK_FALSE};
+    VkPhysicalDeviceFragmentShadingRateFeaturesKHR shadingRateFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR, .pNext = nullptr, .pipelineFragmentShadingRate = VK_FALSE, .primitiveFragmentShadingRate = VK_FALSE, .attachmentFragmentShadingRate = VK_FALSE};
     VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES, .pNext = nullptr, .samplerYcbcrConversion = VK_FALSE};
     VkPhysicalDeviceFeatures2 supported{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &multiviewFeatures, .features = {}};
     const bool canRender = apiVersion >= VK_API_VERSION_1_3 || renderingExtension;
@@ -254,6 +259,11 @@ void Context::createDevice(DeviceRequestList& requests) {
     if (densityMapExtension) {
         *supportedTail = &densityMapFeatures;
         supportedTail = &densityMapFeatures.pNext;
+    }
+
+    if (shadingRateExtension) {
+        *supportedTail = &shadingRateFeatures;
+        supportedTail = &shadingRateFeatures.pNext;
     }
 
     if (core12) {
@@ -277,8 +287,15 @@ void Context::createDevice(DeviceRequestList& requests) {
     // The frames of video in planes of YCbCr convert into colors as programs sample them through the conversions of Vulkan 1.1, where the GPU has them.
     ycbcrConversions = ycbcrFeatures.samplerYcbcrConversion == VK_TRUE;
 
+    // Only the passes of dynamic rendering take the image of their rates, and a GPU whose drivers have the extension has dynamic rendering too.
+    const bool shadesByRates = shadingRateExtension && dynamicRendering && shadingRateFeatures.attachmentFragmentShadingRate == VK_TRUE;
+    shadingRateTile = shadesByRates ? readShadingRateTile() : 0;
+    if (shadingRateTile > 0) {
+        extensions.push_back(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME);
+    }
+
     // A pass that a map shades draws into the images of the runtime and into the images of the device, which are no subsampled images, so the device takes the maps only with those.
-    densityMaps = densityMapExtension && densityMapFeatures.fragmentDensityMap == VK_TRUE && densityMapFeatures.fragmentDensityMapNonSubsampledImages == VK_TRUE;
+    densityMaps = shadingRateTile == 0 && densityMapExtension && densityMapFeatures.fragmentDensityMap == VK_TRUE && densityMapFeatures.fragmentDensityMapNonSubsampledImages == VK_TRUE;
     if (densityMaps) {
         extensions.push_back(VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME);
     }
@@ -324,6 +341,7 @@ void Context::createDevice(DeviceRequestList& requests) {
     VkPhysicalDeviceDynamicRenderingFeatures enabledRendering{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .pNext = nullptr, .dynamicRendering = VK_TRUE};
     VkPhysicalDeviceMultiviewFeatures enabledMultiview{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, .pNext = nullptr, .multiview = VK_TRUE, .multiviewGeometryShader = VK_FALSE, .multiviewTessellationShader = VK_FALSE};
     VkPhysicalDeviceFragmentDensityMapFeaturesEXT enabledDensityMaps{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT, .pNext = nullptr, .fragmentDensityMap = VK_TRUE, .fragmentDensityMapDynamic = VK_FALSE, .fragmentDensityMapNonSubsampledImages = VK_TRUE};
+    VkPhysicalDeviceFragmentShadingRateFeaturesKHR enabledShadingRate{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR, .pNext = nullptr, .pipelineFragmentShadingRate = VK_FALSE, .primitiveFragmentShadingRate = VK_FALSE, .attachmentFragmentShadingRate = VK_TRUE};
     VkPhysicalDeviceSamplerYcbcrConversionFeatures enabledYcbcr{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES, .pNext = nullptr, .samplerYcbcrConversion = VK_TRUE};
     VkPhysicalDeviceFeatures2 enabled{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = nullptr, .features = enabledFeatures};
     void** enabledTail = &enabled.pNext;
@@ -345,6 +363,11 @@ void Context::createDevice(DeviceRequestList& requests) {
     if (densityMaps) {
         *enabledTail = &enabledDensityMaps;
         enabledTail = &enabledDensityMaps.pNext;
+    }
+
+    if (shadingRateTile > 0) {
+        *enabledTail = &enabledShadingRate;
+        enabledTail = &enabledShadingRate.pNext;
     }
 
     if (core12 && (drawIndirectCount || enabledVulkan12.timelineSemaphore == VK_TRUE)) {
@@ -453,6 +476,19 @@ void Context::createAllocator() {
 bool Context::canPresent(VkSurfaceKHR surface) const {
     VkBool32 presents = VK_FALSE;
     return vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, queueFamily, surface, &presents) == VK_SUCCESS && presents == VK_TRUE;
+}
+
+// The smallest square tile that the GPU takes, since a smaller tile follows the image closer, or 0 where its tiles are never square.
+int Context::readShadingRateTile() const {
+    VkPhysicalDeviceFragmentShadingRatePropertiesKHR rates{};
+    rates.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_PROPERTIES_KHR;
+    VkPhysicalDeviceProperties2 described{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &rates, .properties = {}};
+    vkGetPhysicalDeviceProperties2(physicalDevice, &described);
+
+    const VkExtent2D& smallest = rates.minFragmentShadingRateAttachmentTexelSize;
+    const VkExtent2D& largest = rates.maxFragmentShadingRateAttachmentTexelSize;
+    const std::uint32_t side = std::max(smallest.width, smallest.height);
+    return side <= std::min(largest.width, largest.height) ? static_cast<int>(side) : 0;
 }
 
 bool Context::hasFormatFeatures(VkFormat format, VkFormatFeatureFlags features) const {

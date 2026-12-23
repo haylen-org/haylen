@@ -39,6 +39,7 @@ namespace haylen::gpu {
 class NullDevice final : public Device {
   public:
     static constexpr int kMaxImageSize = 16 * 1024;
+    static constexpr int kShadingRateTile = 16;
 
     // The bits of every kind of `FrameKind` and every format of `FrameFormat`, which the null device imports.
     static constexpr std::uint8_t kFrameImports = 0x3F;
@@ -71,7 +72,7 @@ class NullDevice final : public Device {
     static constexpr int kBundlePoolSize = 1024;
     static constexpr int kQuerySetPoolSize = 64;
 
-    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, the stencil references it applied in their order, its draws with the instances they drew, the indirect draws among them, the bundles it ran, whose draws count among its draws, and the debug groups open as it began, from the outermost, joined with slashes.
+    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, the stencil references it applied in their order, its draws with the instances they drew, the indirect draws among them, the bundles it ran, whose draws count among its draws, and the debug groups open as it began, from the outermost, joined with slashes, whether an image of shading rates came with it and how many of its draws took those rates.
     struct PassRecord {
         bool swapchain = false;
         int surface = 0;
@@ -86,6 +87,8 @@ class NullDevice final : public Device {
         int instances = 0;
         int indirectDraws = 0;
         int bundles = 0;
+        bool shadingRates = false;
+        int coarseDraws = 0;
         std::string groups;
     };
 
@@ -525,6 +528,7 @@ class NullDevice final : public Device {
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     [[nodiscard]] const ImageRules::Description& getImage(Image image) const;
     void recordPass(const PassDesc& desc);
+    void countDraw(PassRecord& record);
     void prepareDispatch();
 
     // Asks the state of a buffer or of the mip levels of a storage image that an image or a view reaches, -1 for every level of it, for the barrier of a use, and records it.

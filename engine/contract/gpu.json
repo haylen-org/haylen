@@ -472,6 +472,7 @@
             {"name": "maxWorkgroupCount", "type": "i32", "documentation": "The most workgroups that a dispatch runs along each axis."},
             {"name": "subgroups", "type": "bool", "documentation": "Whether programs whose fragment stages require subgroups run."},
             {"name": "multiview", "type": "bool", "documentation": "Whether programs whose vertex stages require multiview run."},
+            {"name": "shadingRateTile", "type": "i32", "documentation": "The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image."},
             {"name": "externalImages", "type": "bool", "documentation": "Whether the device draws into images that an owner outside it made."},
             {"name": "frameImports", "type": "u32", "documentation": "The kinds of buffers of the platform whose frames the device samples without a copy, as bits whose values are 1 shifted left by the value of each `FrameKind`, 0 on a device that imports none."},
             {"name": "frameFormats", "type": "u32", "documentation": "The formats of the frames that the device imports, as bits whose values are 1 shifted left by the value of each `FrameFormat`."},

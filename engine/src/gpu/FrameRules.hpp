@@ -56,6 +56,10 @@ class FrameRules final {
             throw ContractError(ContractError::Rule::Query);
         }
 
+        if (desc.shadingRates.isValid() && opened.targets.swapchain) {
+            throw ContractError(ContractError::Rule::PassAttachments);
+        }
+
         opened.queries = desc.queries;
         open(opened, desc.colors.empty() && !desc.depthStencil, desc.surface);
         return extent;

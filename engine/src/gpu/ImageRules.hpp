@@ -91,13 +91,13 @@ class ImageRules final {
     // Throws `ContractError` of the rule `ImageWrite` when two writes of one call reach the same mip level and layer of an image.
     static void checkDistinctWrites(std::span<const Device::ImageWrite> writes);
 
-    // Throws `ContractError` of the rule `ImageWrite` for a copy of blocks from a buffer that is no storage buffer or no copy source, from an offset that is no multiple of `Device::kBlockOffsetAlignment` or with fewer bytes after it than the rows of the level take, into an image that is no dynamic image of a format whose `FormatSupport::blockCopies` the device has, or at a mip level or a layer it lacks.
+    // Throws `ContractError` of the rule `ImageWrite` for a copy of blocks from a buffer that is no storage buffer or no copy source, from an offset that is no multiple of `Device::kBlockOffsetAlignment` or with fewer bytes after it than the rows of the level take, into an image that is neither a shading rate image nor a dynamic image of a format whose `FormatSupport::blockCopies` the device has, or at a mip level or a layer it lacks.
     static void checkBlocks(const BufferRules::Description& source, std::size_t offset, const Description& image, int mipLevel, int layer, const Device::Capabilities& capabilities);
 
     // Throws `ContractError` of the rule `Mipmaps` for an image that does not generate its mip levels: a view, an image of an owner outside the device, a texture, a depth stencil image, an image of one mip level or of several samples, or one of a format whose `FormatSupport::mipmaps` the device lacks.
     static void checkMipmaps(const Description& image, const Device::Capabilities& capabilities);
 
-    // Throws `ContractError` of the rule `Bindings` for an image that the texture slot does not take: a transient image or an image of an owner outside the device, which no draw samples, an image or a view of another type, a multisampled image for a slot of one sample or the reverse, a multisampled image of a format that the device does not read the samples of, a depth image for a slot that reads no depth or the reverse, and an image of a format that the device does not filter for a slot that filters.
+    // Throws `ContractError` of the rule `Bindings` for an image that the texture slot does not take: a transient image, a shading rate image or an image of an owner outside the device, which no draw samples, an image or a view of another type, a multisampled image for a slot of one sample or the reverse, a multisampled image of a format that the device does not read the samples of, a depth image for a slot that reads no depth or the reverse, and an image of a format that the device does not filter for a slot that filters.
     static void checkSampled(const Description& image, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities);
 
     // Throws `ContractError` of the rule `Bindings` for a storage image slot that names a view, an image that is no storage image, of another type or format than the slot, or a mip level that the image lacks.

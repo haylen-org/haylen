@@ -25,13 +25,14 @@ class PipelineRules final {
         friend bool operator==(const Targets&, const Targets&) = default;
     };
 
-    // What a device keeps of a pipeline to check the draws made with it: the slots of its program, its targets, the vertex buffers it reads and the type of its indices.
+    // What a device keeps of a pipeline to check the draws made with it: the slots of its program, its targets, the vertex buffers it reads, the type of its indices and whether its draws take the shading rates of their pass.
     struct Description {
         ProgramSlots::Description program{};
         Targets targets{};
         std::array<Device::VertexBufferLayout, Device::kMaxVertexBuffers> buffers{};
         std::size_t bufferCount = 0;
         Device::IndexType indexType = Device::IndexType::None;
+        bool coarseShading = false;
 
         // Whether the draws of the pipeline read the bindings: its vertex buffers, its index buffer, or a storage buffer, a texture or a sampler of its program.
         [[nodiscard]] bool readsBindings() const noexcept {

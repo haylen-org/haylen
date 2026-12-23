@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 287 of the contract.
+The engine follows version 288 of the contract.
 
 ## The context ai
 
@@ -2923,6 +2923,7 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `maxWorkgroupCount` | `i32` | The most workgroups that a dispatch runs along each axis. |
 | `subgroups` | `bool` | Whether programs whose fragment stages require subgroups run. |
 | `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
+| `shadingRateTile` | `i32` | The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image. |
 | `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
 | `frameImports` | `u32` | The kinds of buffers of the platform whose frames the device samples without a copy, as bits whose values are 1 shifted left by the value of each `FrameKind`, 0 on a device that imports none. |
 | `frameFormats` | `u32` | The formats of the frames that the device imports, as bits whose values are 1 shifted left by the value of each `FrameFormat`. |

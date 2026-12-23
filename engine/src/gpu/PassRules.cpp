@@ -109,6 +109,18 @@ void PassRules::checkViews(const ImageRules::Description& image, const Extent& e
     }
 }
 
+// Only a device with tiles of shading rates makes an image of that kind, so the tile is never 0 past the kind of the image.
+void PassRules::checkShadingRates(const ImageRules::Description& rates, const ImageRules::Description& target, const Extent& extent, const Device::Capabilities& capabilities) {
+    if (rates.kind != Device::ImageKind::ShadingRate || target.external || extent.views != 1) {
+        throw ContractError(ContractError::Rule::PassAttachments);
+    }
+
+    const int tile = capabilities.shadingRateTile;
+    if (rates.width * tile < extent.width || rates.height * tile < extent.height) {
+        throw ContractError(ContractError::Rule::PassAttachments);
+    }
+}
+
 // A multisampled attachment resolves into a mip level and a layer of an image of one sample of its format and of its size there, which is neither a view, transient nor the framebuffer of an owner outside the device.
 void PassRules::checkResolve(const ImageRules::Description& image, int mipLevel, const ImageRules::Description& resolve, int resolveMipLevel, int resolveLayer) {
     if (image.sampleCount == 1 || resolve.isView() || resolve.transient || resolve.framebuffer || resolve.sampleCount != 1 || resolve.format != image.format) {

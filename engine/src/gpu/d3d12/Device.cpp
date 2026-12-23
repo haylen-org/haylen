@@ -170,6 +170,7 @@ void Device::createDevice(bool validation, DeviceRequestList& requests) {
     HResult::check(list.As(&commands), "reach the render passes of Direct3D 12, which need Windows 10 version 1809 or later");
     commands->Close();
     commands->SetName(L"haylen-commands");
+    static_cast<void>(commands.As(&shadingCommands));
     list.Reset();
     HResult::check(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, frames[0].transfers.Get(), nullptr, IID_PPV_ARGS(list.GetAddressOf())), "create the transfer list of the frames");
     HResult::check(list.As(&transfers), "reach the transfer list of Direct3D 12");
@@ -236,6 +237,13 @@ void Device::readCapabilities() {
         const unsigned smallest = 1U << static_cast<unsigned>(DepthResolve::Min);
         const unsigned largest = 1U << static_cast<unsigned>(DepthResolve::Max);
         capabilities.depthResolves = static_cast<std::uint8_t>(smallest | largest);
+    }
+
+    // A pass reads its shading rates from an image on the second tier of variable rate shading, whose GPU tells the side of its tiles.
+    D3D12_FEATURE_DATA_D3D12_OPTIONS6 shading{};
+    const bool shadingKnown = shadingCommands != nullptr && SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS6, &shading, sizeof(shading)));
+    if (shadingKnown && shading.VariableShadingRateTier >= D3D12_VARIABLE_SHADING_RATE_TIER_2) {
+        capabilities.shadingRateTile = static_cast<int>(shading.ShadingRateImageTileSize);
     }
 
     // Images sample through the view of their format, depth images draw through the view of their depth, the draws of `MipmapGenerator` generate the mip levels of a color format that the GPU draws into and filters, and a format takes a sample count where the GPU draws into it with that many samples and, for a color, resolves it.
@@ -439,6 +447,17 @@ void Device::restoreListState() {
     stencilReference = 0;
     commands->OMSetBlendFactor(blendColor.data());
     commands->OMSetStencilRef(stencilReference);
+    if (pass.shadingRates != nullptr) {
+        shadingCommands->RSSetShadingRateImage(pass.shadingRates);
+        setCoarseShading(false);
+    }
+}
+
+// The rate of each tile of the image takes the place of the rate of a draw that takes the image, and the other draws shade every pixel.
+void Device::setCoarseShading(bool coarse) {
+    const std::array<D3D12_SHADING_RATE_COMBINER, D3D12_RS_SET_SHADING_RATE_COMBINER_COUNT> combiners{D3D12_SHADING_RATE_COMBINER_PASSTHROUGH, coarse ? D3D12_SHADING_RATE_COMBINER_OVERRIDE : D3D12_SHADING_RATE_COMBINER_PASSTHROUGH};
+    shadingCommands->RSSetShadingRate(D3D12_SHADING_RATE_1X1, combiners.data());
+    pass.coarseShading = coarse;
 }
 
 std::optional<gpu::Device::GpuFrameTime> Device::getGpuFrameTime() const noexcept {
@@ -884,6 +903,11 @@ void Device::stagePixels(const ImageRecord& image, std::span<const std::span<con
     list.ResourceBarrier(1, &toHome);
 }
 
+// The bytes of shading rates are whole numbers, which Direct3D 12 reads from one format alone.
+DXGI_FORMAT Device::getImageFormat(const ImageRules::Description& description) noexcept {
+    return description.kind == ImageKind::ShadingRate ? DXGI_FORMAT_R8_UINT : Formats::getResourceFormat(description.format);
+}
+
 // A dynamic or storage image of more than one mip level of a format whose mip levels the device generates takes the render target flag, since `MipmapGenerator` draws its smaller levels, and a storage image takes the flag of unordered access, through whose views compute programs write it. Cubes and cube arrays are arrays of faces that views read as cubes, and depth images are typeless resources that depth stencil views write and shader resource views sample.
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) try {
     if (isLost()) {
@@ -893,6 +917,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) try {
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
     const bool depth = ImageInfo::isDepth(desc.format);
     const bool storage = desc.kind == ImageKind::Storage;
+    const bool shadingRates = desc.kind == ImageKind::ShadingRate;
     const bool generates = (desc.kind == ImageKind::Dynamic || storage) && desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
 
     RetireQueue<Garbage>::Hold room = garbage.hold();
@@ -902,7 +927,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) try {
     resource.Height = static_cast<UINT>(desc.height);
     resource.DepthOrArraySize = static_cast<UINT16>(desc.layers);
     resource.MipLevels = static_cast<UINT16>(desc.mipLevels);
-    resource.Format = Formats::getResourceFormat(desc.format);
+    resource.Format = getImageFormat(description);
     resource.SampleDesc.Count = static_cast<UINT>(desc.sampleCount);
     resource.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
     resource.Flags = desc.kind == ImageKind::RenderTarget || generates ? D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET : (depth ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL : D3D12_RESOURCE_FLAG_NONE);
@@ -911,11 +936,13 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) try {
     }
 
     ImageRecord record{.description = description};
-    record.home = depth ? D3D12_RESOURCE_STATE_DEPTH_READ | kShaderResource : kShaderResource;
+    record.home = depth ? D3D12_RESOURCE_STATE_DEPTH_READ | kShaderResource : (shadingRates ? D3D12_RESOURCE_STATE_SHADING_RATE_SOURCE : kShaderResource);
     const D3D12_HEAP_PROPERTIES heap = StateDescriptions::makeHeap(D3D12_HEAP_TYPE_DEFAULT);
     HResult::check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &resource, record.home, nullptr, IID_PPV_ARGS(record.resource.GetAddressOf())), std::format("create the {}x{} image \"{}\"", desc.width, desc.height, desc.label));
     setName(*record.resource.Get(), desc.label);
-    record.view = makeTextureView(*record.resource.Get(), description);
+    if (!shadingRates) {
+        record.view = makeTextureView(*record.resource.Get(), description);
+    }
 
     if (desc.kind == ImageKind::Texture) {
         stagePixels(record, desc.levels);
@@ -1487,7 +1514,7 @@ void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, in
     const std::size_t columns = ImageInfo::getRowBytes(format, level.width) / block.bytes;
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
     footprint.Offset = from.range.offset + offset;
-    footprint.Footprint.Format = Formats::getResourceFormat(format);
+    footprint.Footprint.Format = getImageFormat(image.description);
     footprint.Footprint.Width = static_cast<UINT>(columns) * static_cast<UINT>(block.width);
     footprint.Footprint.Height = static_cast<UINT>(ImageInfo::getRowCount(format, level.height) * block.height);
     footprint.Footprint.Depth = 1;
@@ -1971,6 +1998,11 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         commands->ResourceBarrier(barrierCount, barriers.data());
     }
 
+    if (desc.shadingRates.isValid()) {
+        pass.shadingRates = images.get(desc.shadingRates.id).resource.Get();
+        shadingCommands->RSSetShadingRateImage(pass.shadingRates);
+    }
+
     timer->beginPass(*commands.Get(), frameIndex, desc.label, false);
     commands->BeginRenderPass(static_cast<UINT>(desc.colors.size()), colors.data(), desc.depthStencil ? &depth : nullptr, D3D12_RENDER_PASS_FLAG_NONE);
     pass.width = extent.width;
@@ -2107,7 +2139,15 @@ void Device::applyPipeline(Pipeline pipeline) {
         return;
     }
 
-    if (skipping || bound.pipeline == pipeline.id) {
+    if (skipping) {
+        return;
+    }
+
+    if (pass.shadingRates != nullptr && pass.coarseShading != record.description.coarseShading) {
+        setCoarseShading(record.description.coarseShading);
+    }
+
+    if (bound.pipeline == pipeline.id) {
         return;
     }
 
@@ -2509,6 +2549,13 @@ void Device::endPass() {
 
     if (!skipping) {
         commands->EndRenderPass();
+
+        // The rates of a pass never reach the passes after it.
+        if (pass.shadingRates != nullptr) {
+            setCoarseShading(false);
+            shadingCommands->RSSetShadingRateImage(nullptr);
+            pass.shadingRates = nullptr;
+        }
 
         if (pass.depthResolution.samples != nullptr) {
             resolveDepth();

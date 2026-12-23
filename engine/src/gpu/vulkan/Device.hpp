@@ -442,7 +442,7 @@ class Device final : public gpu::Device {
         VkResolveModeFlagBits resolveMode = VK_RESOLVE_MODE_NONE;
     };
 
-    // The attachments of a pass as both ways of recording passes take them, with the mask of its views, none for a pass of one view, and the view of the map of density that shades it, none for a pass that draws every pixel.
+    // The attachments of a pass as both ways of recording passes take them, with the mask of its views, none for a pass of one view, the view of the map of density that shades it, none for a pass that draws every pixel, and the view of the image of its shading rates, or none.
     struct PassTarget {
         std::array<AttachmentTarget, kMaxColorTargets> colors{};
         std::uint32_t colorCount = 0;
@@ -451,6 +451,7 @@ class Device final : public gpu::Device {
         VkExtent2D extent{};
         std::uint32_t viewMask = 0;
         VkImageView densityMap = VK_NULL_HANDLE;
+        VkImageView shadingRates = VK_NULL_HANDLE;
     };
 
     // A part of an image that a pass moves out of its resting layout, and back once the pass ends, with the stages and the accesses that the pass uses it in.

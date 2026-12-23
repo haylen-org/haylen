@@ -39,6 +39,66 @@ TEST_P(GpuPassTest, ClearsRenderTargetsToTheirColor) {
     }
 }
 
+// Where the image of a pass holds the rate of two by two pixels, a pipeline of coarse shading shades each block of them once, while it shades every pixel where the image says so, and a pipeline without coarse shading every pixel of the pass.
+TEST_P(GpuPassTest, ShadesTheTilesOfAPassAtTheRatesOfItsImage) {
+    const int tile = capabilities().shadingRateTile;
+    if (tile == 0) {
+        GTEST_SKIP() << "This device has no variable rate shading by an image.";
+    }
+
+    // Neighbors of the texture never share a color, so a block of one color was shaded once.
+    const int width = tile * 2;
+    std::vector<std::byte> texels;
+    for (int texel = 0; texel < width * tile; ++texel) {
+        const std::array<int, 4> channels{(texel % width) % 16 * 16, (texel / width) % 16 * 16, 0, 255};
+        for (const int channel : channels) {
+            texels.push_back(static_cast<std::byte>(channel));
+        }
+    }
+
+    const std::array<std::span<const std::byte>, 1> levels{texels};
+    const Device::Image texture = makeImage({.width = width, .height = tile, .levels = levels, .label = "haylen-test-texels"});
+    std::vector<std::byte> bytes(Device::kBlockRowAlignment);
+    bytes[1] = std::byte{5};
+    const Device::Buffer buffer = device().makeBuffer({.data = bytes, .usage = {.storage = true, .copySource = true}, .label = "haylen-test-rates"});
+    const Device::Image rates = makeImage({.width = 2, .height = 1, .format = Device::PixelFormat::R8, .kind = Device::ImageKind::ShadingRate, .label = "haylen-test-rates"});
+    device().copyBlocks(buffer, 0, rates, 0, 0);
+
+    const Device::Sampler sampler = device().makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest, .label = "haylen-test-nearest"});
+    for (const bool coarse : {true, false}) {
+        const Device::Image target = makeTarget(width, tile);
+        const std::array<Device::ColorTarget, 1> formats{};
+        const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
+        const Device::Pipeline pipeline = device().makePipeline({.program = program("textured"), .colors = formats, .coarseShading = coarse, .label = "haylen-test-rates"});
+        Device::Bindings bindings;
+        bindings.textures[0] = texture;
+        bindings.samplers[0] = sampler;
+        const std::array<float, 4> lookup{0.0F, 0.0F, 0.0F, 1.0F};
+        device().beginPass({.colors = colors, .shadingRates = rates});
+        device().applyPipeline(pipeline);
+        device().applyBindings(bindings);
+        device().applyUniforms(0, std::as_bytes(std::span(lookup)));
+        device().draw(0, 3, 1);
+        device().endPass();
+        device().commit();
+
+        const Pixels pixels = read(target, width, tile);
+        EXPECT_FALSE(isNear(pixels.at(0, 0), pixels.at(1, 0)));
+        EXPECT_FALSE(isNear(pixels.at(0, 0), pixels.at(0, 1)));
+        for (int y = 0; y < tile; y += 2) {
+            for (int x = tile; x < width; x += 2) {
+                EXPECT_EQ(static_cast<bool>(isNear(pixels.at(x, y), pixels.at(x + 1, y), 0)), coarse) << x << ", " << y;
+                EXPECT_EQ(static_cast<bool>(isNear(pixels.at(x, y), pixels.at(x, y + 1), 0)), coarse) << x << ", " << y;
+            }
+        }
+
+        device().destroy(pipeline);
+    }
+
+    device().destroy(sampler);
+    device().destroy(buffer);
+}
+
 // The viewport and the scissor count from the top-left corner of the target, and the rows read back with the top row first on every API.
 TEST_P(GpuPassTest, PlacesViewportsAndScissorsFromTheTopLeftCorner) {
     const Device::Image target = makeTarget(kSize, kSize);

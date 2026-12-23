@@ -29,7 +29,7 @@ class PipelineBuild final {
         std::vector<VkBool32> constantValues;
     };
 
-    // The formats, the samples and the views of the attachments, with the compatible render pass of a device without dynamic rendering, and whether a map of density shades the passes.
+    // The formats, the samples and the views of the attachments, with the compatible render pass of a device without dynamic rendering, whether a map of density shades the passes, and whether the passes may bring an image of shading rates.
     struct Targets {
         std::array<VkFormat, Device::kMaxColorTargets> colors{};
         std::uint32_t colorCount = 0;
@@ -38,6 +38,7 @@ class PipelineBuild final {
         std::uint32_t viewMask = 0;
         VkRenderPass renderPass = VK_NULL_HANDLE;
         bool foveated = false;
+        bool shadingRates = false;
     };
 
     // A device without independent blending blends every color as the first one.

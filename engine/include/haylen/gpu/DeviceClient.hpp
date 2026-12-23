@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3ceb014904c294aeccf5ae43704f06eaf8efa4570b6fc7dec90d029172ba33f9`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `768825bfaf1f7f72f579c077ecca61a22bc440a0c0fe5bf420f53aa375f6db62`.
 #pragma once
 
 #include <cstdint>
@@ -58,6 +58,7 @@ class DeviceClient final {
         std::int32_t maxWorkgroupCount{};
         bool subgroups{};
         bool multiview{};
+        std::int32_t shadingRateTile{};
         bool externalImages{};
         std::uint32_t frameImports{};
         std::uint32_t frameFormats{};
@@ -106,6 +107,7 @@ class DeviceClient final {
             result.maxWorkgroupCount = value.maxWorkgroupCount;
             result.subgroups = value.subgroups;
             result.multiview = value.multiview;
+            result.shadingRateTile = value.shadingRateTile;
             result.externalImages = value.externalImages;
             result.frameImports = value.frameImports;
             result.frameFormats = value.frameFormats;
@@ -152,6 +154,7 @@ class DeviceClient final {
             result.maxWorkgroupCount = value.maxWorkgroupCount;
             result.subgroups = value.subgroups;
             result.multiview = value.multiview;
+            result.shadingRateTile = value.shadingRateTile;
             result.externalImages = value.externalImages;
             result.frameImports = value.frameImports;
             result.frameFormats = value.frameFormats;

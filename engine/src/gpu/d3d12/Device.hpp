@@ -365,6 +365,9 @@ class Device final : public gpu::Device {
         int width = 0;
         int height = 0;
         NativeScope native{};
+        // The image of the shading rates of the pass, or none, and whether the draws that follow take its rates.
+        ID3D12Resource* shadingRates = nullptr;
+        bool coarseShading = false;
     };
 
     static void enableDebugLayers(bool validation);
@@ -426,6 +429,8 @@ class Device final : public gpu::Device {
     void moveNativeUses(std::span<const NativeUse> uses, bool leaving);
     void checkNativeStates(std::span<const NativeUse> uses);
     void restoreListState();
+    void setCoarseShading(bool coarse);
+    [[nodiscard]] static DXGI_FORMAT getImageFormat(const ImageRules::Description& description) noexcept;
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getAttachment(ImageRecord& image, int mipLevel, int layer, int layers = 1);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE makeTextureView(ID3D12Resource& resource, const ImageRules::Description& description);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE makePlaneView(ID3D12Resource& resource, DXGI_FORMAT format, UINT plane);
@@ -542,6 +547,8 @@ class Device final : public gpu::Device {
     bool frameOpen = false;
     Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> commands;
     Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> transfers;
+    // The face of the command list that sets shading rates, none on a runtime older than Windows 10 version 1903.
+    Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList5> shadingCommands;
     bool transfersOpen = false;
 
     // The swapchains of the surfaces at their numbers, the window at 0, with an empty place for a surface that went away, and the samples of the window, which the pipelines of the swapchain and every surface draw with.

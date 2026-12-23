@@ -110,7 +110,7 @@ ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& fram
 }
 
 ImageRules::Description ImageRules::checkView(const Description& image, const Device::ViewDesc& desc, const Device::Capabilities& capabilities) {
-    if (!capabilities.imageViews || image.isView() || image.sampleCount != 1 || image.transient || image.external || image.frame) {
+    if (!capabilities.imageViews || image.isView() || image.kind == Device::ImageKind::ShadingRate || image.sampleCount != 1 || image.transient || image.external || image.frame) {
         throw ContractError(ContractError::Rule::View);
     }
 
@@ -183,7 +183,8 @@ void ImageRules::checkDistinctWrites(std::span<const Device::ImageWrite> writes)
 }
 
 void ImageRules::checkBlocks(const BufferRules::Description& source, std::size_t offset, const Description& image, int mipLevel, int layer, const Device::Capabilities& capabilities) {
-    if (image.isView() || image.kind != Device::ImageKind::Dynamic || !capabilities.getFormat(image.format).blockCopies || mipLevel < 0 || mipLevel >= image.mipLevels || layer < 0 || layer >= image.layers) {
+    const bool taken = image.kind == Device::ImageKind::ShadingRate || (image.kind == Device::ImageKind::Dynamic && capabilities.getFormat(image.format).blockCopies);
+    if (image.isView() || !taken || mipLevel < 0 || mipLevel >= image.mipLevels || layer < 0 || layer >= image.layers) {
         throw ContractError(ContractError::Rule::ImageWrite);
     }
 
@@ -209,7 +210,7 @@ void ImageRules::checkStorage(const Description& image, int mipLevel, const Prog
 }
 
 void ImageRules::checkSampled(const Description& image, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities) {
-    if (image.transient || image.external || image.type != slot.type || (image.sampleCount > 1) != slot.multisampled) {
+    if (image.transient || image.external || image.kind == Device::ImageKind::ShadingRate || image.type != slot.type || (image.sampleCount > 1) != slot.multisampled) {
         throw ContractError(ContractError::Rule::Bindings);
     }
 
@@ -306,6 +307,12 @@ void ImageRules::checkKind(const Device::ImageDesc& desc, const Device::Capabili
     }
 
     if (desc.sampleCount > 1 && (desc.kind == Device::ImageKind::Texture || desc.kind == Device::ImageKind::Dynamic || desc.kind == Device::ImageKind::Storage)) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    // The bytes of the shading rates are one flat level of one sample, whatever tile the device has.
+    const bool rates = capabilities.shadingRateTile > 0 && desc.type == Device::TextureType::Flat && desc.mipLevels == 1 && desc.sampleCount == 1 && desc.format == Device::PixelFormat::R8;
+    if (desc.kind == Device::ImageKind::ShadingRate && !rates) {
         throw ContractError(ContractError::Rule::Image);
     }
 

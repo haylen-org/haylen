@@ -38,6 +38,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.externalImages = true;
     capabilities.externalFramebuffers = true;
     capabilities.foveatedImages = true;
+    capabilities.shadingRateTile = kShadingRateTile;
     capabilities.multiview = true;
     capabilities.occlusionQueries = true;
     capabilities.compute = true;
@@ -625,6 +626,8 @@ void NullDevice::recordPass(const PassDesc& desc) {
     record.draws = 0;
     record.indirectDraws = 0;
     record.bundles = 0;
+    record.shadingRates = desc.shadingRates.isValid();
+    record.coarseDraws = 0;
     record.instances = 0;
     record.groups.assign(groupPath);
 }
@@ -737,7 +740,7 @@ void NullDevice::draw(int first, int count, int instances) {
     }
 
     PassRecord& record = currentFrame.passes[recordedPasses - 1];
-    ++record.draws;
+    countDraw(record);
     record.instances += instances;
 
     if (recordingDraws) {
@@ -763,8 +766,15 @@ void NullDevice::drawIndirect(const IndirectDraws& indirect) {
     }
 
     PassRecord& record = currentFrame.passes[recordedPasses - 1];
-    ++record.draws;
+    countDraw(record);
     ++record.indirectDraws;
+}
+
+void NullDevice::countDraw(PassRecord& record) {
+    ++record.draws;
+    if (record.shadingRates && pipelines.get(appliedPipeline).description.coarseShading) {
+        ++record.coarseDraws;
+    }
 }
 
 void NullDevice::endPass() {

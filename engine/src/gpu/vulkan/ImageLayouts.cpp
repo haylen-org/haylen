@@ -15,6 +15,8 @@ VkPipelineStageFlags ImageLayouts::getStages(VkImageLayout layout) noexcept {
     case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
     case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
         return VK_PIPELINE_STAGE_TRANSFER_BIT;
+    case VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR:
+        return VK_PIPELINE_STAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
     case VK_IMAGE_LAYOUT_PRESENT_SRC_KHR:
         return VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
     default:
@@ -36,6 +38,8 @@ VkAccessFlags ImageLayouts::getAccess(VkImageLayout layout) noexcept {
         return VK_ACCESS_TRANSFER_READ_BIT;
     case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
         return VK_ACCESS_TRANSFER_WRITE_BIT;
+    case VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR:
+        return VK_ACCESS_FRAGMENT_SHADING_RATE_ATTACHMENT_READ_BIT_KHR;
     default:
         return 0;
     }

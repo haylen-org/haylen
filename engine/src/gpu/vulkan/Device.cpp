@@ -229,6 +229,7 @@ void Device::fillCapabilities() {
 
     // The foveation of an image of another owner is the map of density that shades every pass into the image, such as the map that an XR runtime keeps for the image of an eye.
     capabilities.foveatedImages = context->hasDensityMaps();
+    capabilities.shadingRateTile = dynamicRendering ? context->getShadingRateTile() : 0;
     for (std::size_t index = 0; index < capabilities.formats.size(); ++index) {
         const auto format = static_cast<PixelFormat>(index);
         const VkFormat vulkanFormat = resolveFormat(format);
@@ -1356,11 +1357,12 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
-    const VkFormat format = resolveFormat(desc.format);
+    const bool shadingRates = desc.kind == ImageKind::ShadingRate;
+    const VkFormat format = shadingRates ? VK_FORMAT_R8_UINT : resolveFormat(desc.format);
     const bool depth = ImageInfo::isDepth(desc.format);
     const VkSampleCountFlagBits samples = Conversions::toSampleCount(desc.sampleCount);
     const bool attachment = desc.kind == ImageKind::RenderTarget || desc.kind == ImageKind::DepthStencil;
-    const bool sampled = !desc.transient && (samples == VK_SAMPLE_COUNT_1_BIT || (capabilities.getFormat(desc.format).sampledCounts & static_cast<unsigned>(desc.sampleCount)) != 0);
+    const bool sampled = !desc.transient && !shadingRates && (samples == VK_SAMPLE_COUNT_1_BIT || (capabilities.getFormat(desc.format).sampledCounts & static_cast<unsigned>(desc.sampleCount)) != 0);
 
     // A transient image is an attachment alone, which Vulkan allows to live in memory that the GPU allocates only as its tiles need it, so it takes no use of copies or sampling. Every other image is copied into as it starts.
     VkImageUsageFlags usage = desc.transient ? VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT : VK_IMAGE_USAGE_TRANSFER_DST_BIT;
@@ -1374,6 +1376,8 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
     } else if (desc.kind == ImageKind::Storage) {
         usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+    } else if (shadingRates) {
+        usage |= VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
     }
 
     // The blits that generate the mip levels of a dynamic image, a render target or a storage image read each level as a copy source.
@@ -1417,7 +1421,9 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
     // A storage image rests in the general layout, where compute programs write it and every stage samples it, so no dispatch moves it between layouts.
     ImageRecord record{.format = format, .samples = samples, .aspects = Conversions::getAspects(format), .description = description};
-    if (!sampled) {
+    if (shadingRates) {
+        record.restLayout = VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR;
+    } else if (!sampled) {
         record.restLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     } else if (desc.kind == ImageKind::Storage) {
         record.restLayout = VK_IMAGE_LAYOUT_GENERAL;
@@ -1906,7 +1912,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
 // A pipeline that draws into the swapchain takes its formats and sample count, and the others the formats and sample count that they name.
 PipelineBuild Device::prepareBuild(std::shared_ptr<const StoredPipeline> stored, const ProgramRecord& program, VkPipelineLayout layout, bool foveated) {
     const PipelineDesc& desc = stored->getDescription();
-    PipelineBuild::Targets targets{.colorCount = desc.swapchain ? 1U : static_cast<std::uint32_t>(desc.colors.size()), .viewMask = getViewMask(program.slots.views), .foveated = foveated};
+    PipelineBuild::Targets targets{.colorCount = desc.swapchain ? 1U : static_cast<std::uint32_t>(desc.colors.size()), .viewMask = getViewMask(program.slots.views), .foveated = foveated, .shadingRates = capabilities.shadingRateTile > 0 && !desc.swapchain && program.slots.views == 1};
     targets.samples = desc.swapchain ? swapchainTarget.samples : Conversions::toSampleCount(desc.sampleCount);
     if (desc.swapchain) {
         targets.colors.front() = swapchainTarget.color;
@@ -2586,6 +2592,10 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
     const int views = extent.views;
     PassTarget target{.colorCount = static_cast<std::uint32_t>(desc.colors.size()), .extent = {static_cast<std::uint32_t>(extent.width), static_cast<std::uint32_t>(extent.height)}, .viewMask = getViewMask(views), .densityMap = findDensityView(desc, views)};
     pass.foveated = target.densityMap != VK_NULL_HANDLE;
+    if (desc.shadingRates.isValid()) {
+        target.shadingRates = getAttachmentView(images.get(desc.shadingRates.id), 0, 0, 1);
+    }
+
     for (std::size_t index = 0; index < desc.colors.size(); ++index) {
         const ColorAttachment& attachment = desc.colors[index];
         ImageRecord& record = images.get(attachment.image.id);
@@ -2732,7 +2742,18 @@ void Device::beginRendering(const PassTarget& target, std::string_view label) {
         const VkRenderingAttachmentInfo stencilInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .pNext = nullptr, .imageView = depth.view, .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, .resolveMode = VK_RESOLVE_MODE_NONE, .resolveImageView = VK_NULL_HANDLE, .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED, .loadOp = depth.stencilLoad, .storeOp = depth.stencilStore, .clearValue = depth.clear};
         const bool stencil = target.hasDepth && Conversions::hasStencil(depth.format);
         const VkRenderingFragmentDensityMapAttachmentInfoEXT densityInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_FRAGMENT_DENSITY_MAP_ATTACHMENT_INFO_EXT, .pNext = nullptr, .imageView = target.densityMap, .imageLayout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT};
-        const VkRenderingInfo info{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .pNext = target.densityMap != VK_NULL_HANDLE ? &densityInfo : nullptr, .flags = 0, .renderArea = area, .layerCount = 1, .viewMask = target.viewMask, .colorAttachmentCount = target.colorCount, .pColorAttachments = colors.data(), .pDepthAttachment = target.hasDepth ? &depthInfo : nullptr, .pStencilAttachment = stencil ? &stencilInfo : nullptr};
+        const auto tile = static_cast<std::uint32_t>(capabilities.shadingRateTile);
+        const VkRenderingFragmentShadingRateAttachmentInfoKHR shadingInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_INFO_KHR, .pNext = nullptr, .imageView = target.shadingRates, .imageLayout = VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR, .shadingRateAttachmentTexelSize = {.width = tile, .height = tile}};
+
+        // A device has the maps of density or the images of rates, so a pass brings one of them at most.
+        const void* shading = nullptr;
+        if (target.densityMap != VK_NULL_HANDLE) {
+            shading = &densityInfo;
+        } else if (target.shadingRates != VK_NULL_HANDLE) {
+            shading = &shadingInfo;
+        }
+
+        const VkRenderingInfo info{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .pNext = shading, .flags = 0, .renderArea = area, .layerCount = 1, .viewMask = target.viewMask, .colorAttachmentCount = target.colorCount, .pColorAttachments = colors.data(), .pDepthAttachment = target.hasDepth ? &depthInfo : nullptr, .pStencilAttachment = stencil ? &stencilInfo : nullptr};
         beginRenderingCommand(commands, &info);
         return;
     }

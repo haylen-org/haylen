@@ -67,6 +67,7 @@ gpu::DeviceClient::Capabilities DeviceService::getCapabilities() noexcept {
         .maxWorkgroupCount = capabilities.maxWorkgroupCount,
         .subgroups = capabilities.subgroups,
         .multiview = capabilities.multiview,
+        .shadingRateTile = capabilities.shadingRateTile,
         .externalImages = capabilities.externalImages,
         .frameImports = capabilities.frameImports,
         .frameFormats = Device::getFrameFormats(capabilities),

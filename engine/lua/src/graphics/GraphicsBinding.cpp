@@ -553,6 +553,7 @@ int GraphicsBinding::capabilities(lua_State* L) {
     setField(L, "maxWorkgroupInvocations", device.maxWorkgroupInvocations);
     setField(L, "maxWorkgroupCount", device.maxWorkgroupCount);
     setField(L, "multiview", device.multiview);
+    setField(L, "shadingRateTile", device.shadingRateTile);
     lua::Stack::push(L, static_cast<lua_Integer>(device.maxUniformBlockSize));
     lua_setfield(L, -2, "maxUniformBlockSize");
     lua::Stack::push(L, static_cast<lua_Integer>(haylen::gpu::Device::kUniformBufferAlignment));

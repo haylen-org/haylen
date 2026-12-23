@@ -96,6 +96,11 @@ class Context final {
         return densityMaps;
     }
 
+    // The side in pixels of the square tiles whose shading rate passes read from an image, through `VK_KHR_fragment_shading_rate`, or 0 without it.
+    [[nodiscard]] int getShadingRateTile() const noexcept {
+        return shadingRateTile;
+    }
+
     // Whether draws take their count from a buffer that the GPU wrote, through Vulkan 1.2 or `VK_KHR_draw_indirect_count`.
     [[nodiscard]] bool hasDrawIndirectCount() const noexcept {
         return drawIndirectCount;
@@ -179,6 +184,7 @@ class Context final {
     [[nodiscard]] static int score(VkPhysicalDeviceType type, DeviceOptions::Adapter preference) noexcept;
     [[nodiscard]] Candidate choose(VkSurfaceKHR surface, DeviceOptions::Adapter preference, DeviceRequestList& requests) const;
     void createDevice(DeviceRequestList& requests);
+    [[nodiscard]] int readShadingRateTile() const;
     [[nodiscard]] VkResult create(const VkDeviceCreateInfo& info, const DeviceRequest::Vulkan* creator);
     static void addRequestedExtensions(DeviceRequestList& requests, std::span<const VkExtensionProperties> available, std::vector<const char*>& extensions);
     void createAllocator();
@@ -201,6 +207,7 @@ class Context final {
     bool subgroups = false;
     bool multiview = false;
     bool densityMaps = false;
+    int shadingRateTile = 0;
     bool drawIndirectCount = false;
     bool swapchain = false;
     bool presentWait = false;

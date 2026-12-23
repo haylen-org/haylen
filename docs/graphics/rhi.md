@@ -80,7 +80,7 @@ A device makes five kinds of objects. Each `make` method returns a small handle,
 | Object | Made with | What it is |
 | --- | --- | --- |
 | `Buffer` | `makeBuffer(BufferDesc)` | Bytes with the usages they serve, such as vertices, indices or uniform blocks, and an update that says how they change, as [buffers](#buffers) explain. |
-| `Image` | `makeImage(ImageDesc)` and `makeView(ViewDesc)` | A flat image, an array, a cube, a cube array or a volume, with mip levels and a pixel format. Its kind is a texture, a dynamic image, a render target, a depth stencil image or a storage image that [compute programs](#compute) write. A view of a range of its mip levels and layers is an image too, as [views](#views-and-mip-levels) explain. |
+| `Image` | `makeImage(ImageDesc)` and `makeView(ViewDesc)` | A flat image, an array, a cube, a cube array or a volume, with mip levels and a pixel format. Its kind is a texture, a dynamic image, a render target, a depth stencil image, a storage image that [compute programs](#compute) write or an image of the [shading rates of a pass](#shading-rates-of-a-pass). A view of a range of its mip levels and layers is an image too, as [views](#views-and-mip-levels) explain. |
 | `Sampler` | `makeSampler(SamplerDesc)` | Filters, a wrap for each axis with a border color, levels of detail with a bias, anisotropy and an optional compare function. |
 | `Program` | `makeProgram(ProgramDesc)` | The vertex and fragment stages of a render program, or the compute stage of a compute program, in the language of the device, with the bindings that the reflection of the shader package gives. |
 | `Pipeline` | `makePipeline(PipelineDesc)` and `makeComputePipeline(ComputePipelineDesc)` | A render program with its vertex layout, primitive, index type, blend and write mask for each color target, depth and stencil tests, culling and sample count, or a compute program alone. A pipeline without color targets draws depth alone, such as into a shadow map. |
@@ -214,7 +214,7 @@ The `graphics::Device` keeps a record of every object that its `make` calls made
 | --- | --- |
 | An image with pixels in its description, a texture made from pixels | Its pixels, from a copy that a worker compresses. |
 | An immutable buffer | Its bytes, from a copy that a worker compresses. |
-| A dynamic texture, a render target, a depth stencil image, a storage image | Nothing. A dynamic texture holds zeros until it is written again. |
+| A dynamic texture, a render target, a depth stencil image, a storage image, a shading rate image | Nothing. A dynamic texture holds zeros until it is written again. |
 | A buffer that changes | Zeros, until its owner writes it again. |
 
 The option `keepContent` of `Texture::Options` and `Buffer::Options`, and the second argument of `makeImage` and `makeBuffer`, turn the copy off for content that its owner brings again by itself, such as the texture of a file. The field `memory.copies` of [`debug.stats()`](../lua-api/debug.md#debugstats) counts the bytes of the copies.
@@ -420,6 +420,44 @@ These rules hold on every device, and breaking one throws `gpu::ContractError` o
 | Vulkan | A pool of `VK_QUERY_TYPE_OCCLUSION` with a range for each frame in flight. |
 | OpenGL, OpenGL ES and WebGL2 | `GL_ANY_SAMPLES_PASSED`, read once `GL_QUERY_RESULT_AVAILABLE` says that the answer is there. |
 | WebGPU | A `GPUQuerySet` of the type `occlusion`, which the frame resolves into a buffer that the device maps. |
+
+### Shading rates of a pass
+
+The fragment stage of a pass runs once for each pixel, and a pass may run it once for a block of pixels where nobody sees the difference, such as in a flat wall or in what moves fast. A pass takes an image of such rates, whose bytes each cover one square tile of the pass, on a device whose `Capabilities::shadingRateTile` is the side of its tiles in pixels and not 0. The depth test and the edges of the triangles keep every pixel or sample, so only the shading gets coarser.
+
+```cpp
+const int tile = device.getCapabilities().shadingRateTile;
+const gpu::Device::Image rates = device.makeImage({.width = (1920 + tile - 1) / tile, .height = (1080 + tile - 1) / tile, .format = gpu::Device::PixelFormat::R8, .kind = gpu::Device::ImageKind::ShadingRate, .label = "rates"});
+const gpu::Device::Pipeline wall = device.makePipeline({.program = lit, .colors = formats, .coarseShading = true, .label = "wall"});
+
+device.copyBlocks(rateBuffer, 0, rates, 0, 0);
+device.beginPass({.colors = colors, .label = "surfaces", .shadingRates = rates});
+device.applyPipeline(wall);
+device.draw(0, 36, 1);
+device.endPass();
+```
+
+A byte holds the exponent of the width of the block in its bits 2 and 3 and the exponent of the height in its bits 0 and 1, the encoding that the graphics APIs share:
+
+| Byte | Block of one run of the fragment stage |
+| --- | --- |
+| `0` | One pixel, which a new image holds in every tile. |
+| `1` | One pixel wide and two pixels high. |
+| `4` | Two pixels wide and one pixel high. |
+| `5` | Two by two pixels. |
+
+These rules hold on every device:
+
+- The image is flat, of `PixelFormat::R8`, one mip level and one sample. It takes its bytes through [`copyBlocks`](#blocks-from-a-buffer) alone, with a row of tiles as a row of blocks, so a compute program writes them into a storage buffer. No draw samples it.
+- Only an offscreen pass of one view into images of the device takes it, and it holds a tile for every part of the pass. It may hold more, so a pass whose size follows the load of the GPU keeps one image.
+- Only the draws of a pipeline with `coarseShading` take the rates. The other draws of the pass shade every pixel, such as the ones that cut holes by an alpha. In a pass without an image, or on a device without the capability, `coarseShading` changes nothing.
+
+| Device | Shading rates |
+| --- | --- |
+| Direct3D 12 | `RSSetShadingRateImage` on a GPU of the second tier of variable rate shading, whose tiles are 8, 16 or 32 pixels wide. |
+| Vulkan | The rate attachment of `VK_KHR_fragment_shading_rate`, on a device of Vulkan 1.2 with dynamic rendering, with the smallest square tile that the GPU takes. Vulkan runs it or the maps of density that foveate the views of a headset, never both, so a device that an XR runtime makes takes the maps. |
+| Metal | None. Its rasterization rate maps scale whole columns and whole rows of a pass, so they follow neither the contrast nor the motion of a part of the image. |
+| Direct3D 11, OpenGL, OpenGL ES, WebGL2 and WebGPU | None, since these APIs have no shading rate. |
 
 ## Uploads
 
@@ -965,6 +1003,7 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `externalFramebuffers` | Whether `importImage` takes the framebuffers of other owners, which only OpenGL, OpenGL ES and WebGL2 have. |
 | `frameImports` | The bits of the kinds of `FrameKind` whose buffers `importFrame` takes, which `hasFrameImport(kind)` reads, as the section [frames of buffers of the platform](#frames-of-buffers-of-the-platform) lists for each device. |
 | `frameFormats` | The bits of the formats of `FrameFormat` that `importFrame` takes, which `hasFrameFormat(format)` reads. |
+| `shadingRateTile` | The side in pixels of the square tiles of the [shading rates of a pass](#shading-rates-of-a-pass), or 0 on a device without them. |
 | `foveatedImages` | Whether `importImage` takes the foveation of the owner of a texture in `foveation` of `ExternalImage`, which Metal has on a GPU whose rasterization rate maps take one layer, and Vulkan on a GPU with `VK_EXT_fragment_density_map` and its feature of images that are not subsampled, since a pass that a map shades draws into the depth images of the device too. Every other device refuses a foveation with `gpu::ContractError`. |
 | `multiview` | Whether a pass draws two views in one draw, whose vertex stage reads the view index, which programs that `@requires multiview` need, as the section [passes of two views](#passes-of-two-views) describes. Vulkan has it with the feature `multiview`, Metal on the Apple5 and Mac2 families, OpenGL and OpenGL ES with `GL_OVR_multiview2`, WebGL2 with `OVR_multiview2`, Direct3D 12 with shader model 6.1 and view instancing, and Direct3D 11 and WebGPU lack it. |
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |
@@ -1190,6 +1229,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | First row of a render target | Top | Top | Top | Top | Top | Top | Top |
 | Range of depth | 0 to 1 | 0 to 1 | 0 to 1 | 0 to 1 with `glClipControl` of OpenGL 4.5 or `GL_ARB_clip_control`, -1 to 1 without | 0 to 1 with `GL_EXT_clip_control`, -1 to 1 without | 0 to 1 with `EXT_clip_control`, -1 to 1 without | 0 to 1 |
 | Passes of two views | The Apple5 and Mac2 families, through layered rendering | On Direct3D 12 with shader model 6.1 and view instancing | With the feature `multiview` | With `GL_OVR_multiview2` | With `GL_OVR_multiview2` | With `OVR_multiview2` | No |
+| Shading rates by an image | No | On the second tier of variable rate shading | With `VK_KHR_fragment_shading_rate` | No | No | No | No |
 | Images of other owners | Textures, with the foveation of their owner | Textures | Textures, with the foveation of their owner where the GPU has maps of density | Textures and framebuffers | Textures and framebuffers | Textures and framebuffers | Textures |
 | [Frames of buffers of the platform](#frames-of-buffers-of-the-platform) | `PixelBuffer` and `IoSurface`, in every format | `SharedHandle` in `Rgba8` and `Bgra8`, and in `Nv12` and `P010` where the GPU samples them | `HardwareBuffer` on Android, `SharedHandle` on Windows and `DmaBuf` on Linux, where the driver has their extensions | No | `HardwareBuffer` in `Rgba8`, where EGL imports it | `VideoFrame` in `Rgba8`, in a browser that has it | `VideoFrame` in `Rgba8`, in a browser that has it |
 | Frame capture | The frame capture of Metal in the Debug runs of `haylen app run` | PIX or RenderDoc on Direct3D 12, RenderDoc on Direct3D 11, when one launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | No | No |

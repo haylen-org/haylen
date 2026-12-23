@@ -362,6 +362,9 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     case ImageKind::Storage:
         descriptor.usage = WGPUTextureUsage_StorageBinding | WGPUTextureUsage_TextureBinding | (generatesMipmaps ? WGPUTextureUsage_RenderAttachment : WGPUTextureUsage_None);
         break;
+    case ImageKind::ShadingRate:
+        // The rules refuse the kind on a device without tiles of shading rates, which WebGPU lacks.
+        break;
     }
 
     retired.hold(2).keep();
