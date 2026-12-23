@@ -99,6 +99,9 @@ class Node3D final : public nodes::Node {
 
     // Returns the 3D tree with the node checked, which stays alive while the result lives.
     [[nodiscard]] std::shared_ptr<NodeTree3D> lockTree() const;
+
+    // Returns the 3D tree as `lockTree` does for a call that changes the node, and throws `std::logic_error` first when another thread than the one of the frames makes it.
+    [[nodiscard]] std::shared_ptr<NodeTree3D> changeTree() const;
 };
 
 } // namespace haylen::nodes3d

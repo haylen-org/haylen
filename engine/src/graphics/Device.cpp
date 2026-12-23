@@ -19,6 +19,7 @@
 #include "graphics/BufferResource.hpp"
 #include "graphics/DeviceState.hpp"
 #include "graphics/ShaderResource.hpp"
+#include "haylen/core/FrameThread.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -26,6 +27,10 @@
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
+
+void Device::checkThread() {
+    core::FrameThread::check(kOwnedObjects);
+}
 
 void Device::validateSize(int width, int height, int limit) {
     if (width <= 0 || height <= 0) {
@@ -108,6 +113,7 @@ Buffer Device::createBuffer(std::size_t size, const Buffer::Options& options) {
 }
 
 Buffer Device::createBuffer(std::span<const std::byte> data, const Buffer::Options& options) {
+    checkThread();
     validateBuffer(data.size(), true, options);
     auto resource = std::make_shared<BufferResource>();
     resource->buffer = state->own(state->gpu->makeBuffer({.data = data, .usage = options.usage, .update = options.update, .label = options.label}));
@@ -120,6 +126,7 @@ Buffer Device::createBuffer(std::span<const std::byte> data, const Buffer::Optio
 }
 
 void Device::writeBuffer(const Buffer& buffer, std::size_t offset, std::span<const std::byte> data) {
+    checkThread();
     if (buffer.isValid() && buffer.getUpdate() == Buffer::Update::Immutable) {
         throw std::invalid_argument("An immutable buffer keeps the data it was made with. Make it dynamic or stream to write into it.");
     }
@@ -131,6 +138,7 @@ void Device::writeBuffer(const Buffer& buffer, std::size_t offset, std::span<con
 }
 
 void Device::copyBuffer(const Buffer& source, std::size_t sourceOffset, const Buffer& destination, std::size_t destinationOffset, std::size_t size) {
+    checkThread();
     validateRange(source, sourceOffset, size, "copy from", true);
     validateRange(destination, destinationOffset, size, "copy into", true);
     if (!source.getUsage().copySource || !destination.getUsage().copyDestination) {
@@ -145,6 +153,7 @@ void Device::copyBuffer(const Buffer& source, std::size_t sourceOffset, const Bu
 }
 
 void Device::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, BufferReadCallback done, core::Lifetime owner) {
+    checkThread();
     done = owner.guard(std::move(done));
     validateRange(buffer, offset, size, "read", true);
     if (!buffer.getUsage().copySource) {
@@ -221,6 +230,7 @@ void Device::processPreparations() {
 
 // An image of Display P3 reaches the GPU as the half floats of a prepared image, which this converts on the frame thread.
 Texture Device::createTexture(const Image& image, Texture::Options options) {
+    checkThread();
     if (options.colorSpace == Texture::ColorSpace::DisplayP3) {
         return createTexture(TextureImage::prepare(image, options), options);
     }
@@ -245,6 +255,7 @@ Texture Device::createTexture(const Image& image, Texture::Options options) {
 // A texture takes the levels of its data from the largest down, and keeps only the first one when it keeps no mipmaps. A texture that brings its first level alone and keeps mipmaps takes them from the GPU, which generates them from that level once it reached the image.
 // A texture whose one level is its whole chain of mipmaps, such as one of a single pixel, needs no levels from the GPU.
 Texture Device::createTexture(const TextureData& data, Texture::Options options) {
+    checkThread();
     validateData(data, options);
     const gpu::Device::ImageDesc shape{.type = data.type, .width = data.width, .height = data.height, .layers = DeviceState::getLayers(data), .format = data.format};
     if (options.mipmaps.value_or(false) && data.levels.size() == 1 && gpu::ImageInfo::getMaxMipLevels(shape) > 1) {
@@ -339,6 +350,7 @@ std::vector<std::uint8_t> Device::fillLayers(const TextureData& shape, math::Col
 }
 
 Texture Device::createDynamicTexture(const TextureData& data, Texture::Options options) {
+    checkThread();
     validateData(data, options);
     if (data.levels.size() != 1) {
         throw std::invalid_argument("A dynamic texture takes the pixels of its first level alone, and the GPU generates the others when it keeps mipmaps.");
@@ -353,6 +365,7 @@ Texture Device::createDynamicTexture(const TextureData& data, Texture::Options o
 
 // A storage texture keeps the full chain of its mip levels when it asks for mipmaps, since each dispatch writes one level, and its values are linear unless its format decodes sRGB.
 Texture Device::createStorageTexture(const TextureData& shape, Texture::Options options) {
+    checkThread();
     validateStorage(shape, options);
     const bool mipmaps = options.mipmaps.value_or(false);
     options.mipmaps = mipmaps;
@@ -427,6 +440,7 @@ void Device::validateSampling(gpu::Device::PixelFormat format, Texture::Options 
 
 // A view shows its range of the image of its texture with the sampler of that texture, at the size of its first mip level.
 Texture Device::createView(const Texture& texture, const TextureView& view) {
+    checkThread();
     validateView(texture, view);
     const std::shared_ptr<TextureResource>& viewed = texture.getResource();
     const bool volume = view.type == gpu::Device::TextureType::Volume;
@@ -613,6 +627,7 @@ const Texture& Device::getWhiteTexture(gpu::Device::TextureType type) {
 }
 
 RenderTarget Device::createRenderTarget(int width, int height, Texture::Options options, const RenderTarget::Options& attachments) {
+    checkThread();
     validateSize(width, height, getMaxTextureSize());
 
     validateAttachments(attachments);
@@ -636,6 +651,7 @@ void Device::validateTargetMipmaps(const RenderTarget::Options& attachments) con
 }
 
 void Device::generateMipmaps(const RenderTarget& target) {
+    checkThread();
     const TextureResource& texture = *target.getTexture().getResource();
     if (texture.generatesMipmaps) {
         state->gpu->generateMipmaps(texture.getImage());
@@ -643,6 +659,7 @@ void Device::generateMipmaps(const RenderTarget& target) {
 }
 
 RenderTarget Device::importRenderTarget(const RenderTarget::External& images) {
+    checkThread();
     const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
     const gpu::Device::ExternalImage& color = images.color;
     const bool framebuffer = color.kind == gpu::Device::ExternalImage::Kind::Framebuffer;
@@ -745,6 +762,7 @@ void Device::setTextureLabel(const Texture& texture, std::string_view label) {
 }
 
 void Device::replaceTexture(const Texture& texture, const Image& image) {
+    checkThread();
     validateSize(image.getWidth(), image.getHeight(), getMaxTextureSize());
     const std::shared_ptr<TextureResource>& resource = texture.getResource();
     if (resource->type != gpu::Device::TextureType::Flat || resource->viewed != nullptr) {
@@ -774,6 +792,10 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
 
 // The device imports the frame first, so a frame that it refuses leaves the texture as it was, and the image of the texture stays for the frames that follow at its size and format. The pixels that waited for an upload belong to the image that the frame replaces, so they go with it.
 void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&& frame) {
+    if (!core::FrameThread::isCurrent()) {
+        refuseFrame(frame, core::FrameThread::describeRefusal(kOwnedObjects));
+    }
+
     const std::shared_ptr<TextureResource>& resource = texture.getResource();
     gpu::Device& gpu = *state->gpu;
     if (resource->type != gpu::Device::TextureType::Flat || resource->viewed != nullptr || !resource->dynamic) {
@@ -840,6 +862,7 @@ void Device::refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& m
 
 // A prepared image of bytes replaces the pixels as an image does, and one of half floats takes the place of the image of a texture that keeps its pixels.
 void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
+    checkThread();
     if (image.getFormat() == gpu::Device::PixelFormat::Rgba8 && image.getFileLevels().empty()) {
         replaceTexture(texture, image.getImage());
         return;
@@ -877,12 +900,14 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
 }
 
 void Device::readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner) {
+    checkThread();
     done = owner.guard(std::move(done));
     validateReadTarget(target);
     state->readbacks.readTarget(target, std::move(done));
 }
 
 void Device::readTargetLight(const RenderTarget& target, LightReadCallback done, core::Lifetime owner) {
+    checkThread();
     done = owner.guard(std::move(done));
     validateReadTarget(target);
     state->readbacks.readTarget(target, std::move(done));
@@ -895,12 +920,14 @@ void Device::validateReadTarget(const RenderTarget& target) {
 }
 
 void Device::readTexture(const Texture& texture, TextureLayer place, ReadCallback done, core::Lifetime owner) {
+    checkThread();
     done = owner.guard(std::move(done));
     validateReadTexture(texture, place);
     state->textureReads.read(texture, place, std::move(done));
 }
 
 void Device::readTextureLight(const Texture& texture, TextureLayer place, LightReadCallback done, core::Lifetime owner) {
+    checkThread();
     done = owner.guard(std::move(done));
     validateReadTexture(texture, place);
     state->textureReads.read(texture, place, std::move(done));
@@ -990,6 +1017,7 @@ void Device::updateTexture(const Texture& texture, std::span<const std::uint8_t>
 }
 
 void Device::updateTexture(const Texture& texture, int layer, std::span<const std::uint8_t> pixels, Region changed) {
+    checkThread();
     const std::shared_ptr<TextureResource>& resource = texture.getResource();
     if (!resource || !resource->dynamic) {
         throw std::logic_error("Only a dynamic texture changes its pixels in place.");

@@ -23,6 +23,11 @@ std::shared_ptr<NodeTree> Node::lock() const {
     return owner;
 }
 
+std::shared_ptr<NodeTree> Node::change() const {
+    NodeTree::checkThread();
+    return lock();
+}
+
 NodeTree& Node::getTree() const {
     return *lock();
 }
@@ -32,7 +37,7 @@ const std::string& Node::getName() const {
 }
 
 void Node::setName(std::string value) {
-    lock()->details[index].name = std::move(value);
+    change()->details[index].name = std::move(value);
 }
 
 bool Node::isEnabled() const {
@@ -40,7 +45,7 @@ bool Node::isEnabled() const {
 }
 
 void Node::setEnabled(bool value) {
-    lock()->setEnabled(index, value);
+    change()->setEnabled(index, value);
 }
 
 bool Node::isWorldEnabled() const {
@@ -52,15 +57,15 @@ const core::Json& Node::getData() const {
 }
 
 void Node::setData(core::Json value) {
-    lock()->details[index].data = std::move(value);
+    change()->details[index].data = std::move(value);
 }
 
 void Node::addTag(std::string_view tag) {
-    lock()->addTag(index, tag);
+    change()->addTag(index, tag);
 }
 
 void Node::removeTag(std::string_view tag) {
-    lock()->removeTag(index, tag);
+    change()->removeTag(index, tag);
 }
 
 bool Node::hasTag(std::string_view tag) const {
@@ -78,7 +83,7 @@ Node Node::getParent() const {
 }
 
 void Node::setParent(const Node& value, bool keepWorld) {
-    const std::shared_ptr<NodeTree> owner = lock();
+    const std::shared_ptr<NodeTree> owner = change();
     const std::int32_t parent = value == Node{} ? NodeTree::kNone : static_cast<std::int32_t>(owner->check(value));
     owner->setParent(index, parent, keepWorld);
 }
@@ -147,7 +152,7 @@ core::Connection Node::on(NodeEvent event, core::Signal<const Node&>::Slot slot,
 }
 
 void Node::destroy() {
-    lock()->release(static_cast<std::int32_t>(index));
+    change()->release(static_cast<std::int32_t>(index));
 }
 
 } // namespace haylen::nodes

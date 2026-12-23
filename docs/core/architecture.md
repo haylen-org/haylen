@@ -819,6 +819,19 @@ A plugin may also provide a display of its own, such as the car display of CarPl
 
 The frame thread owns the GPU, the Lua state, scenes, UI, audio control and physics. It never blocks. Between two frames the frame thread of an Apple app, the main thread, waits in the run loop of AppKit or UIKit until the display link, a timer or an event wakes it, so the system and its tools, such as XCUITest, see the app idle there.
 
+A job reads what it was given and hands its result back, and the frame thread makes the change. A call from another thread that adds, moves, changes or destroys a node, or that makes, changes or reads a texture, a render target or a buffer of the GPU, throws `std::logic_error` with a sentence that says so, before it touches anything. The class `core::FrameThread` of `haylen/core/FrameThread.hpp` is the one check behind both, and a plugin that keeps state for the frame thread alone asks it the same way:
+
+```cpp
+#include "haylen/core/FrameThread.hpp"
+
+void Flock::setTarget(haylen::math::Vec3 value) {
+    haylen::core::FrameThread::check("The flocks of a scene change");
+    target = value;
+}
+```
+
+A job may read the world state of nodes that are up to date, as the jobs of a frame do. A read that would first bring a changed tree up to date changes the tree, so it throws there too.
+
 `JobSystem`, reached with `engine.getJobs()`, owns the Varn scheduler with its worker pools and its event loop, and runs tasks in the background on it. The HTTP clients, the WebSockets of `haylen.net` and the Varn runtime of the Lua state, which the script plugin makes, run on the same scheduler. It is the one scheduler of the engine. The development session is the one other owner of an event loop: its connection to the development server keeps a `JobSystem` of its own with one worker in each pool, which starts only for the lookup of the host of the server, and which exists only while a session exists, so shipped apps have none. The reason is that the Lua debugger halts the app inside a callback of the event loop of the engine, such as a timer, and a loop cannot run again from inside one of its own callbacks. During a halt the debugger runs the loop of the session alone, so the editor still talks to the app while no timer, promise or socket of the app runs. The player runs that loop in every frame and between two engines, so the connection outlives every restart of the app.
 
 | Method | Where the work runs |

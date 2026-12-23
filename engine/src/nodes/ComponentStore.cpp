@@ -15,6 +15,7 @@
 namespace haylen::nodes {
 
 void ComponentStore::add(const Node& node, const std::shared_ptr<const ComponentType>& type, const core::Json& options) {
+    NodeTree::checkThread();
     static_cast<void>(tree.check(node));
     if (!type) {
         throw std::invalid_argument("A component needs a type.");
@@ -56,6 +57,7 @@ void ComponentStore::add(const Node& node, const std::shared_ptr<const Component
 }
 
 void ComponentStore::remove(const Node& node, const ComponentType& type) {
+    NodeTree::checkThread();
     static_cast<void>(tree.check(node));
     Pool* pool = findPool(type);
     if (pool == nullptr) {
@@ -69,6 +71,7 @@ void ComponentStore::remove(const Node& node, const ComponentType& type) {
 }
 
 void ComponentStore::removeType(const ComponentType& type) {
+    NodeTree::checkThread();
     Pool* pool = findPool(type);
     if (pool == nullptr) {
         return;
@@ -119,6 +122,7 @@ core::Variant ComponentStore::get(const Node& node, const ComponentType& type, s
 
 // A value that the component cannot take with the rest of its values goes back to the value it had, so a refused write changes nothing.
 void ComponentStore::set(const Node& node, const ComponentType& type, std::string_view property, const core::Variant& value) {
+    NodeTree::checkThread();
     const Pool& pool = requirePool(node, type);
     const std::size_t index = place(pool, node);
     const core::TypeDescriptor& values = type.getValues();

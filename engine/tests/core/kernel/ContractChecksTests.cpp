@@ -17,6 +17,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/FrameThread.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/LogClient.hpp"
@@ -35,11 +36,11 @@ class ContractChecksTest : public ::testing::Test {
     void SetUp() override {
         enabled = ContractChecks::isEnabled();
         ContractChecks::enable(&ContractChecksTest::report);
-        ContractChecks::setFrameThread(std::this_thread::get_id());
+        FrameThread::set(std::this_thread::get_id());
     }
 
     void TearDown() override {
-        ContractChecks::setFrameThread(std::thread::id());
+        FrameThread::set(std::thread::id());
         if (!enabled) {
             ContractChecks::disable();
         }

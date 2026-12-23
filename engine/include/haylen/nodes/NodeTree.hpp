@@ -16,6 +16,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/core/FrameThread.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
@@ -210,6 +211,11 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Gives the node the local state of its words, and returns whether it changed.
     virtual bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept = 0;
+
+    // Throws `std::logic_error` when another thread than the one of the frames changes the tree, before it reads anything of it.
+    static void checkThread() {
+        core::FrameThread::check("The nodes of a scene change");
+    }
 
     // Marks that the local state of the node changed, so its subtree computes its world state again.
     void markChanged(std::uint32_t index);

@@ -14,6 +14,7 @@
 namespace haylen::nodes {
 
 std::uint32_t NodeTree::insert(std::int32_t parent, const CommonProperties& properties) {
+    checkThread();
     if (count >= kMaxNodes) {
         throw std::length_error("A node tree holds at most 16777216 nodes.");
     }
@@ -37,6 +38,7 @@ std::uint32_t NodeTree::insert(std::int32_t parent, const CommonProperties& prop
 
 // The copy reads the whole subtree before it adds a node, so a parent inside the subtree never takes part of its own copy, and no listener runs until the copy is complete.
 Node NodeTree::clone(const Node& source, const Node& parent) {
+    checkThread();
     const std::uint32_t root = check(source);
     const std::int32_t target = parent == Node{} ? kNone : static_cast<std::int32_t>(check(parent));
 
@@ -131,12 +133,14 @@ Node NodeTree::getNodeAt(std::uint32_t index) const {
 }
 
 void NodeTree::clear() {
+    checkThread();
     while (firstRoot != kNone) {
         release(firstRoot);
     }
 }
 
 core::Connection NodeTree::on(const Node& node, NodeEvent event, core::Signal<const Node&>::Slot slot, core::Signal<const Node&>::Options options) {
+    checkThread();
     static_cast<void>(check(node));
     std::shared_ptr<Watchers>& watcher = watchers[node.getKey()];
     if (!watcher) {
@@ -556,9 +560,14 @@ void NodeTree::update(core::JobSystem* jobs) {
     refresh(jobs);
 }
 
+// A read of a tree that is up to date changes nothing, so the jobs of a frame read the world state of the nodes side by side.
 void NodeTree::refresh(core::JobSystem* jobs) {
-    updateOrder();
+    if (!orderChanged && dirty.empty()) {
+        return;
+    }
 
+    checkThread();
+    updateOrder();
     if (dirty.empty()) {
         return;
     }
@@ -715,6 +724,7 @@ void NodeTree::save(State& state) const {
 }
 
 void NodeTree::restore(const State& state) {
+    checkThread();
     prepareRestore(state);
     restoreNodes(state);
 

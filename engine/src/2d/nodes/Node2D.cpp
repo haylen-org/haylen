@@ -42,6 +42,10 @@ std::shared_ptr<NodeTree2D> Node2D::lockTree() const {
     return std::static_pointer_cast<NodeTree2D>(lock());
 }
 
+std::shared_ptr<NodeTree2D> Node2D::changeTree() const {
+    return std::static_pointer_cast<NodeTree2D>(change());
+}
+
 NodeTree2D& Node2D::getTree() const {
     return *lockTree();
 }
@@ -51,7 +55,7 @@ math::Vec2 Node2D::getPosition() const {
 }
 
 void Node2D::setPosition(math::Vec2 value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].position = value;
     owner->markChanged(index);
 }
@@ -61,7 +65,7 @@ float Node2D::getX() const {
 }
 
 void Node2D::setX(float value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].position.x = value;
     owner->markChanged(index);
 }
@@ -71,7 +75,7 @@ float Node2D::getY() const {
 }
 
 void Node2D::setY(float value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].position.y = value;
     owner->markChanged(index);
 }
@@ -81,7 +85,7 @@ float Node2D::getRotation() const {
 }
 
 void Node2D::setRotation(float value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].rotation = value;
     owner->markChanged(index);
 }
@@ -91,7 +95,7 @@ math::Vec2 Node2D::getScale() const {
 }
 
 void Node2D::setScale(math::Vec2 value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].scale = value;
     owner->markChanged(index);
 }
@@ -101,7 +105,7 @@ float Node2D::getScaleX() const {
 }
 
 void Node2D::setScaleX(float value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].scale.x = value;
     owner->markChanged(index);
 }
@@ -111,7 +115,7 @@ float Node2D::getScaleY() const {
 }
 
 void Node2D::setScaleY(float value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].scale.y = value;
     owner->markChanged(index);
 }
@@ -121,7 +125,7 @@ math::Color Node2D::getColor() const {
 }
 
 void Node2D::setColor(math::Color value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].color = value;
     owner->markChanged(index);
 }
@@ -131,7 +135,7 @@ bool Node2D::isVisible() const {
 }
 
 void Node2D::setVisible(bool value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].visible = value;
     owner->markChanged(index);
 }
@@ -141,7 +145,7 @@ int Node2D::getLayer() const {
 }
 
 void Node2D::setLayer(int value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].layer = value;
     owner->markChanged(index);
 }
@@ -151,7 +155,7 @@ float Node2D::getDepth() const {
 }
 
 void Node2D::setDepth(float value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].depth = value;
     owner->markChanged(index);
 }
@@ -161,7 +165,7 @@ float Node2D::getSortOffset() const {
 }
 
 void Node2D::setSortOffset(float value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->slots[index].sortOffset = value;
     owner->markChanged(index);
 }
@@ -202,7 +206,7 @@ math::Vec2 Node2D::getWorldPosition() const {
 }
 
 void Node2D::setWorldPosition(math::Vec2 value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->refresh(nullptr);
     const Placement2D placement = Placement2D::of(owner->slots[index].world.transform);
     owner->setWorldTransform(index, math::Transform2D::compose(value, placement.rotation, placement.scale));
@@ -213,7 +217,7 @@ float Node2D::getWorldRotation() const {
 }
 
 void Node2D::setWorldRotation(float value) {
-    const std::shared_ptr<NodeTree2D> owner = lockTree();
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->refresh(nullptr);
     const Placement2D placement = Placement2D::of(owner->slots[index].world.transform);
     owner->setWorldTransform(index, math::Transform2D::compose(placement.position, value, placement.scale));

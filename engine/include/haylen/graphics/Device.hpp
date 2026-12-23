@@ -36,7 +36,7 @@ namespace haylen::graphics {
 struct DeviceState;
 struct ShaderResource;
 
-// Creates textures and render targets on the GPU device of the platform, which it owns. Every method must be called on the frame thread.
+// Creates textures and render targets on the GPU device of the platform, which it owns. Every method must be called on the frame thread, and one that makes, changes or reads an object of the GPU throws `std::logic_error` on another thread before it does anything.
 class Device final {
   public:
     // Receives the pixels of a render target or of a layer of a texture, or the reason they could not be read.
@@ -312,6 +312,12 @@ class Device final {
 
     // Keeps a program whose code decodes on the queue of preparations, which `processPreparations` hands to the GPU device once it decoded.
     void prepareDecoded(const std::shared_ptr<ShaderResource>& shader, std::string program, core::TaskHandle decode);
+
+    // What the frame thread owns here, as the sentence of a refused call starts.
+    static constexpr std::string_view kOwnedObjects = "The textures, render targets and buffers of the GPU are made, changed and read";
+
+    // Throws `std::logic_error` when another thread than the one of the frames makes, changes or reads an object of the GPU.
+    static void checkThread();
 
     static void validateSize(int width, int height, int limit);
     static void validateReadTarget(const RenderTarget& target);

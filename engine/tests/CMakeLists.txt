@@ -299,6 +299,7 @@ set(HAYLEN_TEST_SOURCES
   core/FloatBufferTests.cpp
   core/Fnv1aTests.cpp
   core/FrameOrderTests.cpp
+  core/FrameThreadTests.cpp
   core/FunctionTests.cpp
   core/JobSystemTests.cpp
   core/JsonReaderTests.cpp

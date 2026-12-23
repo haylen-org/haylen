@@ -26,10 +26,10 @@
 #include "haylen/assets/TypesClient.hpp"
 #include "haylen/content/PackSourcesClient.hpp"
 #include "haylen/core/AppConfigClient.hpp"
-#include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ErrorScreensClient.hpp"
 #include "haylen/core/EventsClient.hpp"
 #include "haylen/core/ExecutorClient.hpp"
+#include "haylen/core/FrameThread.hpp"
 #include "haylen/core/FramesClient.hpp"
 #include "haylen/core/JobsClient.hpp"
 #include "haylen/core/JsonNumber.hpp"
@@ -125,7 +125,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
         platform::EmbeddedScope::apply(current.services, setup);
     }
 
-    ContractChecks::setFrameThread(std::this_thread::get_id());
+    FrameThread::set(std::this_thread::get_id());
     registerEvents(current.types);
     current.frameRunner = std::make_unique<FrameRunner>(*this, current);
 

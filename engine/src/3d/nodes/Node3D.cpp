@@ -38,6 +38,10 @@ std::shared_ptr<NodeTree3D> Node3D::lockTree() const {
     return std::static_pointer_cast<NodeTree3D>(lock());
 }
 
+std::shared_ptr<NodeTree3D> Node3D::changeTree() const {
+    return std::static_pointer_cast<NodeTree3D>(change());
+}
+
 NodeTree3D& Node3D::getTree() const {
     return *lockTree();
 }
@@ -47,7 +51,7 @@ math::Vec3 Node3D::getPosition() const {
 }
 
 void Node3D::setPosition(math::Vec3 value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->slots[index].position = value;
     owner->markChanged(index);
 }
@@ -57,7 +61,7 @@ float Node3D::getX() const {
 }
 
 void Node3D::setX(float value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->slots[index].position.x = value;
     owner->markChanged(index);
 }
@@ -67,7 +71,7 @@ float Node3D::getY() const {
 }
 
 void Node3D::setY(float value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->slots[index].position.y = value;
     owner->markChanged(index);
 }
@@ -77,7 +81,7 @@ float Node3D::getZ() const {
 }
 
 void Node3D::setZ(float value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->slots[index].position.z = value;
     owner->markChanged(index);
 }
@@ -87,7 +91,7 @@ math::Quat Node3D::getRotation() const {
 }
 
 void Node3D::setRotation(math::Quat value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->slots[index].rotation = value.getNormalized();
     owner->markChanged(index);
 }
@@ -97,7 +101,7 @@ math::Vec3 Node3D::getScale() const {
 }
 
 void Node3D::setScale(math::Vec3 value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->slots[index].scale = value;
     owner->markChanged(index);
 }
@@ -109,7 +113,7 @@ math::Transform3D Node3D::getTransform() const {
 }
 
 void Node3D::setTransform(const math::Transform3D& value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     const math::Quat rotation = value.rotation.getNormalized();
     NodeTree3D::Slot& slot = owner->slots[index];
     slot.position = value.position;
@@ -123,7 +127,7 @@ bool Node3D::isVisible() const {
 }
 
 void Node3D::setVisible(bool value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->slots[index].visible = value;
     owner->markChanged(index);
 }
@@ -133,7 +137,7 @@ std::uint32_t Node3D::getLayers() const {
 }
 
 void Node3D::setLayers(std::uint32_t value) {
-    lockTree()->slots[index].layers = value;
+    changeTree()->slots[index].layers = value;
 }
 
 bool Node3D::isStatic() const {
@@ -141,7 +145,7 @@ bool Node3D::isStatic() const {
 }
 
 void Node3D::setStatic(bool value) {
-    lockTree()->slots[index].isStatic = value;
+    changeTree()->slots[index].isStatic = value;
 }
 
 bool Node3D::hasFrustumCulling() const {
@@ -149,7 +153,7 @@ bool Node3D::hasFrustumCulling() const {
 }
 
 void Node3D::setFrustumCulling(bool value) {
-    lockTree()->slots[index].frustumCulling = value;
+    changeTree()->slots[index].frustumCulling = value;
 }
 
 int Node3D::getRenderOrder() const {
@@ -157,7 +161,7 @@ int Node3D::getRenderOrder() const {
 }
 
 void Node3D::setRenderOrder(int value) {
-    lockTree()->slots[index].renderOrder = value;
+    changeTree()->slots[index].renderOrder = value;
 }
 
 Inheritance3D Node3D::getInheritance() const {
@@ -165,7 +169,7 @@ Inheritance3D Node3D::getInheritance() const {
 }
 
 void Node3D::setInheritance(Inheritance3D value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->slots[index].inheritance = value;
     owner->markChanged(index);
 }
@@ -206,7 +210,7 @@ math::Vec3 Node3D::getWorldPosition() const {
 }
 
 void Node3D::setWorldPosition(math::Vec3 value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->refresh(nullptr);
     owner->setWorldPosition(index, value);
 }
@@ -218,7 +222,7 @@ math::Quat Node3D::getWorldRotation() const {
 }
 
 void Node3D::setWorldRotation(math::Quat value) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->refresh(nullptr);
     owner->setWorldRotation(index, value);
 }
@@ -249,7 +253,7 @@ math::Vec3 Node3D::toLocal(math::Vec3 point) const {
 }
 
 void Node3D::lookAt(math::Vec3 target, math::Vec3 up) {
-    const std::shared_ptr<NodeTree3D> owner = lockTree();
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->refresh(nullptr);
 
     // A world position carries the rounding of the matrices of the chain, so a target counts as the place of the node within the tolerance of `Vec3::approximately`, the same on every machine.

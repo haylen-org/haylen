@@ -6,10 +6,10 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
-#include <thread>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/FrameThread.hpp"
 
 namespace haylen::core {
 
@@ -55,11 +55,6 @@ class ContractChecks final {
         return enabled.load();
     }
 
-    // Names the thread of the frames, which the checks of the functions of the frame thread compare with, from the engine that the thread makes.
-    static void setFrameThread(std::thread::id value) noexcept {
-        frameThread.store(value);
-    }
-
     // Returns the result of the first check that fails, with its sentence written into the error of the caller, or `HAYLEN_RESULT_OK`.
     [[nodiscard]] static HaylenResult refuse(HaylenError* error, const Call& call) noexcept {
         if (!enabled.load()) {
@@ -102,8 +97,7 @@ class ContractChecks final {
 
   private:
     [[nodiscard]] static HaylenResult find(const Call& call, std::string& message) {
-        const std::thread::id frame = frameThread.load();
-        if (call.thread == Thread::Frame && frame != std::thread::id() && frame != std::this_thread::get_id()) {
+        if (call.thread == Thread::Frame && !FrameThread::isCurrent()) {
             message = std::format("The function \"{}\" of the service \"{}\" runs on the frame thread, and a plugin called it from another thread.", call.function, call.service);
             return HAYLEN_RESULT_WRONG_THREAD;
         }
@@ -127,7 +121,6 @@ class ContractChecks final {
 
     inline static std::atomic<bool> enabled{false};
     inline static std::atomic<Reporter> reporter{nullptr};
-    inline static std::atomic<std::thread::id> frameThread{};
 };
 
 } // namespace haylen::core

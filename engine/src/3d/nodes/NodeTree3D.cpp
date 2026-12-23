@@ -119,6 +119,7 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
 }
 
 void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const float> values) {
+    checkThread();
     if (values.size() < nodes.size() * kTransformFloats) {
         throw std::invalid_argument("The transforms of 3D nodes take seven floats for each node.");
     }

@@ -414,6 +414,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/FrameClock.cpp
   src/core/FrameQueue.cpp
   src/core/Frames.cpp
+  src/core/FrameThread.cpp
   src/core/InterpolatorRegistry.cpp
   src/core/JobSystem.cpp
   src/core/JsonBytes.cpp

@@ -96,6 +96,9 @@ class Node {
     // Returns the tree with the node checked, which stays alive while the result lives.
     [[nodiscard]] std::shared_ptr<NodeTree> lock() const;
 
+    // Returns the tree as `lock` does for a call that changes the node, and throws `std::logic_error` first when another thread than the one of the frames makes it.
+    [[nodiscard]] std::shared_ptr<NodeTree> change() const;
+
     std::weak_ptr<NodeTree> tree;
     std::uint32_t index = 0;
     std::uint32_t generation = 0;

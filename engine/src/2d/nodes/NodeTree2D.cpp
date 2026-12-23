@@ -120,6 +120,7 @@ void NodeTree2D::updateNode(std::uint32_t index) noexcept {
 }
 
 void NodeTree2D::writeTransforms(std::span<const Node2D> nodes, std::span<const float> values) {
+    checkThread();
     if (values.size() < nodes.size() * kTransformFloats) {
         throw std::invalid_argument("The transforms of 2D nodes take three floats for each node: x, y and rotation.");
     }
