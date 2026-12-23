@@ -42,14 +42,15 @@ void WebRtcConnection::start(std::string_view configuration, std::string hint) {
 rtc::Configuration WebRtcConnection::readConfiguration(std::string_view text) {
     constexpr std::string_view kSubject = "configuration of the WebRTC connection";
     const core::Json document = core::JsonReader::parseSubject(text, kSubject);
-    const core::JsonReader servers = core::JsonReader::fromSubject(document, std::string(kSubject)).section("iceServers");
+    const std::optional<core::JsonReader> servers = core::JsonReader::fromSubject(document, std::string(kSubject)).find("iceServers");
+    const std::size_t count = servers ? servers->size() : 0;
 
     rtc::Configuration configuration;
     configuration.disableAutoNegotiation = true;
     bool relayed = false;
     bool reachable = false;
-    for (std::size_t index = 0; index < servers.size(); ++index) {
-        const core::JsonReader entry = servers.item(index);
+    for (std::size_t index = 0; index < count; ++index) {
+        const core::JsonReader entry = servers->item(index);
         const core::JsonReader addresses = entry.at("urls");
         for (std::size_t place = 0; place < addresses.size(); ++place) {
             rtc::IceServer server = readServer(addresses.item(place).readText());
