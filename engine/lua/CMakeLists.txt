@@ -422,12 +422,14 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/CameraComponent3DBinding.cpp
   src/3d/graphics/CameraControl3DBinding.cpp
   src/3d/graphics/CameraEffects3DBinding.cpp
+  src/3d/graphics/Captions3DBinding.cpp
   src/3d/graphics/ContactShadows3DBinding.cpp
   src/3d/graphics/DebugDraw3DBinding.cpp
   src/3d/graphics/EnvironmentComponent3DBinding.cpp
   src/3d/graphics/Fxaa3DBinding.cpp
   src/3d/graphics/Gizmo3DBinding.cpp
   src/3d/graphics/Graphics3DBinding.cpp
+  src/3d/graphics/GuiPanel3DBinding.cpp
   src/3d/graphics/LensFlares3DBinding.cpp
   src/3d/graphics/LightProfile3DBinding.cpp
   src/3d/graphics/LightShafts3DBinding.cpp

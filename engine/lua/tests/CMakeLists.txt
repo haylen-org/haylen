@@ -57,6 +57,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/CameraControl3DTests.cpp
   3d/graphics/CameraEffects3DTests.cpp
   3d/graphics/Gizmo3DTests.cpp
+  3d/graphics/GuiPanel3DTests.cpp
   3d/graphics/Mesh3DTests.cpp
   3d/graphics/MeshTools3DTests.cpp
   3d/graphics/Model3DTests.cpp

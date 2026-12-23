@@ -5,6 +5,7 @@
 
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
@@ -70,7 +71,7 @@ std::shared_ptr<const Material3D> BillboardKit3D::getSpriteMaterial(const Sprite
     options.alphaCutoff = kept.alphaCutoff;
     Material3D material = Material3D::create(options);
     kept.billboard.setFacing(material, "sprite_facing");
-    material.set("sprite_settings", math::Color{texture.isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F});
+    material.set("sprite_settings", math::Color{texture.isSampledEncoded() ? 1.0F : 0.0F, texture.getResource()->isTarget() ? 1.0F : 0.0F, 0.0F, 0.0F});
     material.setTexture("sprite_texture", texture);
     auto made = std::make_shared<const Material3D>(std::move(material));
     sprites.push_back({.look = kept, .texture = id, .material = made});

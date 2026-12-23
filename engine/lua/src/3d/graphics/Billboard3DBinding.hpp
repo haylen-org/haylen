@@ -23,7 +23,7 @@
 
 namespace haylen::lua::graphics3d {
 
-// What the bindings of `Sprite3D` and `Text3D` share: the options of a `Billboard3D` and the properties of the parts of a render world, `Part` being the class of the sprite or the text.
+// What the bindings of the parts of a render world share, `Part` being the class of the part, such as `Sprite3D`: the properties of their options, the options of the `Billboard3D` of a sprite and a text, and how a part joins and leaves its world.
 class Billboard3DBinding final {
   public:
     static constexpr std::array<std::string_view, 10> kFields{"billboard", "screenSize", "pixelsPerMeter", "depthTest", "lit", "toneMapped", "renderOrder", "layers", "castsShadows", "visible"};
@@ -35,6 +35,10 @@ class Billboard3DBinding final {
 
     // Adds a property of a field of the options, where the other fields keep their values and a new one takes the checks of the part.
     template <typename Part, auto Field> static void addOption(lua::ClassBuilder<Part>& builder, const char* name);
+
+    // Adds `transform` and `valid`, whether the part is in a world.
+    template <typename Part> static void addTransform(lua::ClassBuilder<Part>& builder);
+    template <typename Part> static void addValid(lua::ClassBuilder<Part>& builder);
 
     // Hands the part to the world at index 1 and leaves its userdata, which keeps the world alive, on the stack.
     template <typename Part> static int add(lua_State* L, std::shared_ptr<Part> part);
@@ -123,6 +127,14 @@ template <typename Part> int Billboard3DBinding::getValid(lua_State* L) {
     return 1;
 }
 
+template <typename Part> void Billboard3DBinding::addTransform(lua::ClassBuilder<Part>& builder) {
+    builder.property("transform", &lua::Binding::native<&getTransform<Part>>, &lua::Binding::native<&setTransform<Part>>);
+}
+
+template <typename Part> void Billboard3DBinding::addValid(lua::ClassBuilder<Part>& builder) {
+    builder.property("valid", &lua::Binding::native<&getValid<Part>>);
+}
+
 template <typename Part> void Billboard3DBinding::addProperties(lua::ClassBuilder<Part>& builder) {
     using haylen::graphics3d::Billboard3D;
     addBillboard<Part, &Billboard3D::mode>(builder, "billboard");
@@ -136,9 +148,9 @@ template <typename Part> void Billboard3DBinding::addProperties(lua::ClassBuilde
     addBillboard<Part, &Billboard3D::castsShadows>(builder, "castsShadows");
     addBillboard<Part, &Billboard3D::visible>(builder, "visible");
     builder.property("color", &lua::Binding::native<&getColor<Part>>, &lua::Binding::native<&setColor<Part>>);
-    builder.property("transform", &lua::Binding::native<&getTransform<Part>>, &lua::Binding::native<&setTransform<Part>>);
     builder.property("worldSize", &lua::Binding::native<&getWorldSize<Part>>);
-    builder.property("valid", &lua::Binding::native<&getValid<Part>>);
+    addTransform(builder);
+    addValid(builder);
 }
 
 template <typename Part> int Billboard3DBinding::add(lua_State* L, std::shared_ptr<Part> part) {
@@ -167,7 +179,7 @@ template <typename Part> bool Billboard3DBinding::remove(lua_State* L) {
     }
 
     if (part->isInWorld() && !contains<Part>(L)) {
-        throw std::invalid_argument("This sprite or text belongs to another render world.");
+        throw std::invalid_argument("This sprite, text, panel or set of captions belongs to another render world.");
     }
 
     lua::Userdata::check<haylen::graphics3d::RenderWorld3D>(L, 1).removePart(*part);

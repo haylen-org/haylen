@@ -281,6 +281,15 @@ TEST(GraphicsTest, MakesViewsOfTheMipLevelsAndLayersOfTextures) {
     EXPECT_NE(fixture.lua("return cube:view({slices = 2})").find("Unknown option \"slices\"."), std::string::npos);
 }
 
+// A render target keeps mipmaps once its options ask for them, which a target of several colors refuses.
+TEST(GraphicsTest, MakesRenderTargetsWithMipmaps) {
+    test::LuaFixture fixture;
+    fixture.runLua("graphics = require('haylen.graphics')");
+    EXPECT_EQ(fixture.lua("local t = graphics.newRenderTarget(64, 16, {filter = 'linear', mipmaps = true}).texture return tostring(t.mipmaps) .. ' ' .. t.mipLevels"), "true 7");
+    EXPECT_EQ(fixture.lua("local t = graphics.newRenderTarget(64, 16).texture return tostring(t.mipmaps) .. ' ' .. t.mipLevels"), "false 1");
+    EXPECT_NE(fixture.lua("graphics.newRenderTarget(64, 16, {mipmaps = true, colors = {'rgba8', 'rgba8'}})").find("error: "), std::string::npos);
+}
+
 // A dynamic texture of layers takes new pixels for one layer at a time, and one that keeps mipmaps has the GPU generate them after each upload.
 TEST(GraphicsTest, UpdatesTheLayersOfDynamicTextures) {
     test::LuaFixture fixture;

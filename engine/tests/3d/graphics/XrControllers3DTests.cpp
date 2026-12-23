@@ -10,17 +10,23 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/GuiPanel3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/XrControllers3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Surface.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Session.hpp"
 #include "haylen/xr/Xr.hpp"
@@ -204,6 +210,43 @@ TEST_F(XrControllers3DTest, TellsWhatEachRayPointsAtAndPresses) {
     ASSERT_EQ(heard.size(), 1U);
     EXPECT_EQ(heard[0].type, XrControllers3D::RayEvent::Type::Release);
     EXPECT_EQ(heard[0].button, XrControllers3D::RayEvent::Button::Squeeze);
+}
+
+// The trigger presses a button of a GUI on a panel that the ray meets, whose event tells that the panel took the press, and a press beside the panel stays with the app.
+TEST_F(XrControllers3DTest, PressesTheGuiOfAPanelWithTheTrigger) {
+    core::Engine& engine = fixture.engine();
+    const math::Mat4 ahead = math::Mat4::compose({0.0F, 1.4F, -1.3F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    const std::shared_ptr<GuiPanel3D> panel = engine.getService<Graphics3DPlugin>().createGuiPanel({.size = {0.4F, 0.4F}, .transform = ahead});
+    world->addPart(panel);
+    ui::Ui& ui = engine.getService<ui::Ui>();
+    const std::shared_ptr<ui::Gui> gui = ui.createGui(core::Json::parse(R"({"kind": "button", "id": "start", "text": "Start", "width": 160, "height": 160})"));
+    ui.mount(gui, *panel->getSurface());
+    fixture.frames(2);
+    world->prepareParts();
+
+    XrControllers3D controllers(engine.getGraphics(), engine.getJobs(), engine.getService<graphics::ImageDecoders>(), world, {});
+    std::vector<XrControllers3D::RayEvent> heard;
+    const core::LifetimeSource owner;
+    static_cast<void>(controllers.onRay([&heard](const XrControllers3D::RayEvent& event) { heard.push_back(event); }, {.owner = owner.getLifetime()}));
+    // clang-format off
+    const auto press = [&](float x) {
+        const xr::SessionClient::Location aim{.tracked = true, .pose = {.position = {x, 1.4F, -0.3F}, .orientation = math::Quat::identity()}};
+        bool taken = false;
+        for (const std::uint32_t buttons : {0U, xr::Session::kTrigger, 0U}) {
+            const xr::SessionClient::InputSource right{.id = 4, .handedness = xr::Session::Handedness::Right, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = aim, .buttons = buttons};
+            runtime.inputs = {{.state = right, .profile = ""}};
+            heard.clear();
+            fixture.frames(1);
+            controllers.update(*session, camera);
+            taken = taken || std::ranges::any_of(heard, [](const XrControllers3D::RayEvent& event) { return event.type == XrControllers3D::RayEvent::Type::Press && event.taken; });
+        }
+
+        return taken;
+    };
+    // clang-format on
+    EXPECT_TRUE(press(0.0F));
+    EXPECT_EQ(ui.getFocusedSurface(), panel->getSurface().get());
+    EXPECT_FALSE(press(1.5F));
 }
 
 // A runtime that draws its own models of the controllers asks for the extensions of glTF that the engine reads, and once the file of the right one loaded it takes the place of the model of Haylen, with the node that the runtime moves at its new place and the node it hides gone with its child, while the left one, whose file does not load, leaves the model of Haylen, and every model leaves once the runtime no longer offers it.

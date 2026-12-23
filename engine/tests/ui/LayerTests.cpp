@@ -14,6 +14,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/input/InputRouter.hpp"
 #include "haylen/ui/layers/Layer.hpp"
@@ -165,6 +166,27 @@ TEST_F(LayerTest, ALayerUnderTheGuisHearsOnlyWhatTheGuisLeave) {
     // The GUIs let go of the press that the layer under them took, so the button still clicks after it.
     click(button.getCenter());
     EXPECT_EQ(countClicks(), 2);
+}
+
+// A play area shows what the app draws, so the layers under the GUIs hear the pointers over it, while a control in front of the area keeps its own. A press that nothing under the area takes focuses the area.
+TEST_F(LayerTest, ALayerUnderAPlayAreaHearsThePointersOverIt) {
+    const auto gui = mount(R"({"kind": "stack", "children": [{"kind": "playArea", "id": "game", "width": 800, "height": 600}, {"kind": "button", "id": "play", "text": "Play"}]})");
+    frames(2);
+    const math::Vec2 button = getBounds(*gui, "play").getCenter();
+    const math::Rect2D game = getBounds(*gui, "game");
+    const math::Vec2 free{game.x + 10.0F, game.getBottom() - 10.0F};
+    ASSERT_FALSE(getBounds(*gui, "play").contains(free));
+    click(free);
+    EXPECT_TRUE(getComponent(*gui, "game").getInteraction().has(InteractionState::State::Focused));
+
+    const auto ground = addLayer(-10, {0.0F, 0.0F, 1920.0F, 1080.0F}, "ground");
+    click(free);
+    EXPECT_TRUE(ground->heard(PointerEvent::Kind::Down));
+    EXPECT_TRUE(ground->heard(PointerEvent::Kind::Up));
+
+    ground->forget();
+    click(button);
+    EXPECT_FALSE(ground->heard(PointerEvent::Kind::Down));
 }
 
 TEST_F(LayerTest, ALayerThatLetsAPressPassHearsItCancelled) {

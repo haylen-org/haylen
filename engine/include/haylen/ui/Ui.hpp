@@ -152,6 +152,9 @@ class Ui final {
         return focus;
     }
 
+    // What holds the keys, the gamepads and the remotes: a control or a play area of the screen, or of the surface that holds the keys in its place, or nothing.
+    [[nodiscard]] ui::FocusNavigator::Owner getFocusOwner() const noexcept;
+
     // The drag and drop that every GUI shares, which the pointer drags and the focus carries.
     [[nodiscard]] ui::DragSession& getDrag() noexcept {
         return drag;
@@ -184,6 +187,9 @@ class Ui final {
 
     // Mounts a GUI on a surface, where it lays out in the area of the surface and draws in layer order with the other GUIs of the surface. Throws `std::invalid_argument` for a surface that the UI did not make or that ended, and as `mount` does.
     void mount(std::shared_ptr<ui::Gui> gui, ui::Surface& surface, int layer = 0, core::Lifetime lifetime = {});
+
+    // Hands the GUIs of a surface a pointer in its UI units at once, and returns whether they take it, by the rule that the GUIs of the screen follow, so the caller hands a pointer that they leave to what lies behind the surface, such as the world around a panel. Throws `std::invalid_argument` for a surface that the UI did not make or that ended, and for a position that is not finite.
+    bool pointer(const ui::Surface& surface, const ui::PointerEvent& event);
 
     // The surface that takes the keys, the text and the navigation of the player in place of the screen, such as a panel that the player turned to, or null for the screen, which is how the UI starts. Throws `std::invalid_argument` for a surface that the UI did not make or that ended.
     void setFocusedSurface(const ui::Surface* value);
@@ -376,6 +382,9 @@ class Ui final {
     [[nodiscard]] static std::shared_ptr<platform::EmbeddedRuntime> findRuntime(core::Engine& engine, std::uint64_t id);
 
     [[nodiscard]] input::ActionMap::Capture getCapture() const;
+
+    // The context whose GUIs hear the keys: that of the surface that holds them, or that of the screen.
+    [[nodiscard]] const ui::Context& getKeysContext() const noexcept;
 
     // Whether the focus or the navigation answers a press of a navigation action itself.
     [[nodiscard]] bool answers(ui::NavigationInput::Action action) const;

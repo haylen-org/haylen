@@ -606,7 +606,7 @@ void Component::commitInteraction(Context& context, std::size_t firstTarget) {
     const bool focusWithin = focus.findFocusedSince(firstTarget).has_value();
     const bool ownFocus = isDragNode() && !isFocusable() && focus.getFocusedTarget() == drawId;
     const bool focused = (focusWithin && isFocusable() && children.empty()) || ownFocus;
-    pendingInteraction.set(State::Disabled, !common.enabled);
+    pendingInteraction.set(State::Disabled, !isEnabled());
     pendingInteraction.set(State::FocusWithin, focusWithin);
     pendingInteraction.set(State::Focused, focused);
     pendingInteraction.set(State::FocusVisible, focused && focus.isRingVisible());
@@ -1022,7 +1022,8 @@ void Component::draw(Context& context) {
         context.playSound(Theme::Sound::Focus);
     }
 
-    if (!common.enabled) {
+    const bool enabled = isEnabled();
+    if (!enabled) {
         context.beginDisabled(true);
     }
 
@@ -1030,7 +1031,7 @@ void Component::draw(Context& context) {
     DisplayList* displayList = context.getDisplayList();
     const bool ignoresPointer = common.pointer == Pointer::None || lifted.has_value();
     if (displayList != nullptr) {
-        displayList->enter({.handle = handle, .rect = bounds, .pane = context.getPointerPane(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = common.enabled, .polygon = getPolygon(), .clipsContent = getStyle().getNode().clip == Effects::Clip::Shape});
+        displayList->enter({.handle = handle, .rect = bounds, .pane = context.getPointerPane(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = enabled, .polygon = getPolygon(), .clipsContent = getStyle().getNode().clip == Effects::Clip::Shape});
     }
 
     if (ignoresPointer) {
@@ -1114,7 +1115,7 @@ void Component::draw(Context& context) {
         reportPointer(context);
     }
 
-    if (!common.enabled) {
+    if (!enabled) {
         context.endDisabled();
     }
 

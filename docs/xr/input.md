@@ -81,7 +81,9 @@ function Scene:update(dt)
 end
 ```
 
-The rays also tell what they do. `controllers:on(event, fn, {owner})` in Lua and `XrControllers3D::onRay` in C++ hear a ray `enter` a pickable mesh, `move` over it, `leave` it, and the trigger or the squeeze of its source `press` and `release`, each with the mesh, the hit with the coordinate of the texture where the ray meets it and the button. A release names the mesh of its press, also once the ray slid off it, so a GUI drawn on a panel of the world takes the coordinate of the texture as the place of its pointer and keeps a press that leaves the panel, as a mouse that drags out of a window does. The listeners run inside the update, after it placed every source.
+The rays also tell what they do. `controllers:on(event, fn, {owner})` in Lua and `XrControllers3D::onRay` in C++ hear a ray `enter` a pickable mesh, `move` over it, `leave` it, and the trigger or the squeeze of its source `press` and `release`, each with the mesh, the hit with the coordinate of the texture where the ray meets it and the button. A release names the mesh of its press, also once the ray slid off it, so what an app drags stays held until the hand lets go. The listeners run inside the update, after it placed every source.
+
+The rays press the [panels of GUIs](../3d/world-guis.md#panels-in-a-headset) of the world without any code. The trigger, and the pinch of a hand, is the press, a drag scrolls, and each hand has a pointer of its own, so both press at once. The field `taken` of every event tells that a panel took it, so the app leaves alone what the GUI answered.
 
 ```lua
 local m = require('haylen.math')

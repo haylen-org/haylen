@@ -14,6 +14,8 @@
 #include "3d/graphics/BillboardKit3D.hpp"
 #include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
+#include "3d/graphics/GuiPanelComponent3D.hpp"
+#include "3d/graphics/GuiPanels3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
 #include "3d/graphics/MaterialFile3D.hpp"
 #include "3d/graphics/MaterialTrack3D.hpp"
@@ -170,6 +172,11 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         texts = std::make_shared<TextComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets(), *fonts);
     }
 
+    if (ui::Ui* ui = engine.findService<ui::Ui>()) {
+        panels = std::make_shared<GuiPanels3D>(engine, *ui, billboards, getLifetime());
+        guiPanels = std::make_shared<GuiPanelComponent3D>(engine.getTypes(), mesh, panels);
+    }
+
     meshPicks = renderer.addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
@@ -180,6 +187,10 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(sprites);
         if (texts) {
             plugin->getComponentTypes().add(texts);
+        }
+
+        if (guiPanels) {
+            plugin->getComponentTypes().add(guiPanels);
         }
     }
 
@@ -411,6 +422,10 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         engine.getFrameComposer().removeSource(renderer);
     }
 
+    if (panels) {
+        panels->stop();
+    }
+
     // A sprite or a text that a script holds past the end of the plugin draws no more.
     if (billboards) {
         billboards->stop();
@@ -433,6 +448,10 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
 void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer.drawDebug();
     renderer.drawCaptures();
+    if (panels && engine.isDrawing() && !panels->endViews()) {
+        engine.getFrames().markIncomplete();
+    }
+
     if (renderer.isReadingShaders() || renderer.isBakingEnvironments()) {
         engine.getFrames().markIncomplete();
     }
@@ -445,7 +464,8 @@ void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::Sta
 }
 
 void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (isMoving()) {
+    const bool settled = panels && panels->settle();
+    if (settled || isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }
@@ -629,6 +649,36 @@ std::shared_ptr<Text3D> Graphics3DPlugin::createText(Text3D::Options options) co
     }
 
     return std::make_shared<Text3D>(billboards, fonts->getDefaultFamily(), std::move(options));
+}
+
+std::shared_ptr<GuiPanel3D> Graphics3DPlugin::createGuiPanel(const GuiPanel3D::Options& options, core::Lifetime owner) const {
+    checkRunning();
+    if (!panels) {
+        throw std::logic_error("A panel of GUIs in the world needs the plugin \"haylen.ui\". Take it out of \"engine.remove\" in \"haylen.json\" to use it.");
+    }
+
+    return std::make_shared<GuiPanel3D>(panels, options, std::move(owner));
+}
+
+std::shared_ptr<Captions3D> Graphics3DPlugin::createCaptions(const Captions3D::Options& options, core::Lifetime owner) const {
+    checkRunning();
+    if (!panels) {
+        throw std::logic_error("The captions of a world need the plugin \"haylen.ui\". Take it out of \"engine.remove\" in \"haylen.json\" to use them.");
+    }
+
+    return std::make_shared<Captions3D>(panels, options, std::move(owner));
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getGuiPanelType() const noexcept {
+    return guiPanels;
+}
+
+std::shared_ptr<GuiPanel3D> Graphics3DPlugin::getGuiPanel(const nodes::Component& component) const {
+    if (!guiPanels || component.getType() != guiPanels) {
+        throw std::invalid_argument("The component is no \"guiPanel3d\" component.");
+    }
+
+    return GuiPanelComponent3D::getPanel(component);
 }
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getSpriteType() const noexcept {

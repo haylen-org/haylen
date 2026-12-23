@@ -46,6 +46,11 @@ class ButtonBase : public Component {
         builder.template choiceOf<Typography::kAlignments, &ButtonBase::content, &Widgets::ButtonContent::justify>("justify", {.invalidation = Invalidation::kLayout, .flags = inspected});
     }
 
+    // The text that the button shows, which a kind whose text follows its state answers itself, and lays the button out again when it changes.
+    [[nodiscard]] virtual const TextValue& getLabel() const noexcept {
+        return text;
+    }
+
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
 
     // Runs the item of the button over its whole box and returns whether the person pressed it, which plays the press sound.

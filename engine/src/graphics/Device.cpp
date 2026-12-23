@@ -610,12 +610,31 @@ const Texture& Device::getWhiteTexture(gpu::Device::TextureType type) {
 RenderTarget Device::createRenderTarget(int width, int height, Texture::Options options, const RenderTarget::Options& attachments) {
     validateSize(width, height, getMaxTextureSize());
 
+    validateAttachments(attachments);
     if (options.mipmaps.value_or(false)) {
-        throw std::invalid_argument("A render target has no mipmaps.");
+        validateTargetMipmaps(attachments);
     }
 
-    validateAttachments(attachments);
     return state->createRenderTarget(width, height, options, attachments);
+}
+
+// Canvases and captures draw into the first color alone, so the levels of a second color would hold what nothing generated.
+void Device::validateTargetMipmaps(const RenderTarget::Options& attachments) const {
+    if (attachments.colors.size() > 1) {
+        throw std::invalid_argument(std::format("A render target with mipmaps has one color, not {}.", attachments.colors.size()));
+    }
+
+    const gpu::Device::PixelFormat format = attachments.colors.front();
+    if (!state->gpu->getCapabilities().getFormat(format).mipmaps) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device generates no mipmaps of the format \"{}\". Make the render target without mipmaps or in a format whose \"mipmaps\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
+    }
+}
+
+void Device::generateMipmaps(const RenderTarget& target) {
+    const TextureResource& texture = *target.getTexture().getResource();
+    if (texture.generatesMipmaps) {
+        state->gpu->generateMipmaps(texture.getImage());
+    }
 }
 
 RenderTarget Device::importRenderTarget(const RenderTarget::External& images) {

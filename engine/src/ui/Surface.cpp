@@ -12,10 +12,9 @@
 
 namespace haylen::ui {
 
-// The target samples smoothly, since the app shows it at any size and angle, such as on a panel that turns in a 3D world.
 Surface::Surface(graphics::Device& device, const Options& value) : graphics(device), options(value) {
     checkOptions(options);
-    target = graphics.createRenderTarget(options.width, options.height, {.filter = graphics::Texture::Filter::Linear});
+    target = createTarget();
 }
 
 Surface::Surface(graphics::Device& device, std::shared_ptr<platform::Output> shown) : graphics(device), output(std::move(shown)) {
@@ -24,6 +23,11 @@ Surface::Surface(graphics::Device& device, std::shared_ptr<platform::Output> sho
     }
 
     options.clear = output->getClearColor();
+}
+
+// The target samples smoothly, since the app shows it at any size and angle, such as on a panel that turns in a 3D world.
+graphics::RenderTarget Surface::createTarget() const {
+    return graphics.createRenderTarget(options.width, options.height, {.filter = graphics::Texture::Filter::Linear, .mipmaps = options.mipmaps});
 }
 
 void Surface::checkOptions(const Options& value) {
@@ -45,7 +49,11 @@ void Surface::checkOptions(const Options& value) {
 }
 
 const graphics::RenderTarget& Surface::getTarget() const noexcept {
-    return output ? output->getTarget() : target;
+    if (output) {
+        return output->getTarget();
+    }
+
+    return sharedTarget ? *sharedTarget : target;
 }
 
 math::Vec2 Surface::getPixelSize() const noexcept {
@@ -84,11 +92,28 @@ void Surface::reshape(const Options& value) {
     }
 
     checkOptions(value);
-    if (value.width != options.width || value.height != options.height) {
-        target = graphics.createRenderTarget(value.width, value.height, {.filter = graphics::Texture::Filter::Linear});
+    const bool resized = value.width != options.width || value.height != options.height;
+    const bool remade = resized || value.mipmaps != options.mipmaps;
+    options = value;
+    if (resized) {
+        sharedTarget.reset();
     }
 
-    options = value;
+    if (remade) {
+        target = createTarget();
+    }
+}
+
+void Surface::setSharedTarget(const std::optional<graphics::RenderTarget>& value) {
+    if (output) {
+        throw std::logic_error("The surface of an output draws into the target of its output.");
+    }
+
+    if (value && value->isValid() && value->getTexture().getSize() != getPixelSize()) {
+        throw std::invalid_argument("The target that a surface of the UI shares must have the size of the surface.");
+    }
+
+    sharedTarget = value;
 }
 
 void Surface::setScreenCorners(const std::optional<std::array<math::Vec2, 4>>& value) {
@@ -103,11 +128,22 @@ void Surface::setScreenCorners(const std::optional<std::array<math::Vec2, 4>>& v
     screenCorners = value;
 }
 
-void Surface::pointer(const PointerEvent& event) {
+void Surface::setScreenMap(ScreenMap value) {
+    if (output) {
+        throw std::logic_error("The surface of an output shows on its own display, so it has no place on the screen.");
+    }
+
+    screenMap = std::move(value);
+}
+
+void Surface::checkPointer(const PointerEvent& event) {
     if (!std::isfinite(event.position.x) || !std::isfinite(event.position.y)) {
         throw std::invalid_argument("The position of a pointer on a surface of the UI must be finite.");
     }
+}
 
+void Surface::pointer(const PointerEvent& event) {
+    checkPointer(event);
     pointers.push_back(event);
     if (event.inputTime == 0.0) {
         pointers.back().inputTime = platform::InputClock::toSeconds(platform::InputClock::now());

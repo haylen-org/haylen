@@ -1383,7 +1383,7 @@ int UiBinding::focused(lua_State* L) {
 }
 
 int UiBinding::focusOwner(lua_State* L) {
-    lua::Stack::push(L, getUi(L).getFocus().getOwner());
+    lua::Stack::push(L, getUi(L).getFocusOwner());
     return 1;
 }
 

@@ -14,7 +14,7 @@
 
 namespace haylen::graphics3d {
 
-// The components of a tree that each show one `Sprite3D` or `Text3D` at their node: `Settings` holds the values of a component, `Source` what it draws with besides them, such as a texture made in code, and `Drawn` is the class of the sprite or the text. After the scenes update, in every frame, it follows the render world of the tree and places what every component shows, which leaves the world while its node is off.
+// The components of a tree that each show one `Sprite3D`, `Text3D` or `GuiPanel3D` at their node: `Settings` holds the values of a component, `Source` what it draws with besides them, such as a texture made in code, and `Drawn` is the class of what they show. After the scenes update, in every frame, it follows the render world of the tree and places what every component shows, which leaves the world while its node is off.
 template <typename Settings, typename Source, typename Drawn> class BillboardPool3D : public nodes::ComponentPool {
   public:
     BillboardPool3D(const nodes::ComponentType& componentType, std::shared_ptr<const MeshComponent3D> meshType, nodes3d::NodeTree3D& owner) : ComponentPool(componentType), meshes(std::move(meshType)), tree(owner) {}
@@ -92,6 +92,10 @@ template <typename Settings, typename Source, typename Drawn> class BillboardPoo
         std::shared_ptr<Drawn> drawn{};
         math::Mat4 placed = math::Mat4::identity();
     };
+
+    [[nodiscard]] Entry& getEntry(std::size_t index) noexcept {
+        return entries[index];
+    }
 
     // Makes what the component shows follow its values, and leaves it null for nothing to show. Throws for values that do not load or do not go together, and leaves what shows as it was.
     virtual void refresh(Entry& entry) = 0;

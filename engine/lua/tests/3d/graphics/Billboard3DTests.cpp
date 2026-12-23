@@ -73,7 +73,7 @@ TEST_F(Billboard3DTest, RefusesSpritesThatDrawNothing) {
     EXPECT_NE(lua("world:addSprite({texture = sheet, billboard = 'round'})").find("round"), std::string::npos);
 
     fixture.runLua("other = graphics3d.renderWorld(require('haylen.nodes').newWorld()) sprite = world:addSprite({texture = sheet})");
-    EXPECT_NE(lua("other:remove(sprite)").find("This sprite or text belongs to another render world."), std::string::npos);
+    EXPECT_NE(lua("other:remove(sprite)").find("This sprite, text, panel or set of captions belongs to another render world."), std::string::npos);
     EXPECT_NE(lua("sprite.pixelsPerMeter = 0").find("must be a finite number above 0"), std::string::npos);
     EXPECT_EQ(lua("return f(sprite.pixelsPerMeter)"), "100.00");
 }

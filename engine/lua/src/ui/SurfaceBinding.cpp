@@ -10,18 +10,17 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "haylen/ui/input/PointerEvent.hpp"
 #include "platform/OutputBinding.hpp"
-#include "runtime/Owners.hpp"
 #include "ui/UiBinding.hpp"
 
 namespace haylen::lua::ui {
 
-// Makes a surface with `ui.newSurface({width, height[, scale, safeInsets, clearColor, decorative, owner]})` for a render target of that many pixels, or `ui.newSurface({output[, clearColor, decorative, owner]})` for an output that `display.open` opened. The surface ends with its owner, or with the default owner without one.
+// Makes a surface with `ui.newSurface({width, height[, scale, safeInsets, mipmaps, clearColor, decorative, owner]})` for a render target of that many pixels, or `ui.newSurface({output[, clearColor, decorative, owner]})` for an output that `display.open` opened. The surface ends with its owner, or with the default owner without one.
 int SurfaceBinding::create(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions});
     if (!fields) {
@@ -36,9 +35,9 @@ int SurfaceBinding::create(lua_State* L) {
 
     haylen::ui::Surface::Options options;
     if (shown) {
-        const bool shaped = fields->push("width") || fields->push("height") || fields->push("scale") || fields->push("safeInsets");
+        const bool shaped = fields->push("width") || fields->push("height") || fields->push("scale") || fields->push("safeInsets") || fields->push("mipmaps");
         if (shaped) {
-            throw std::runtime_error("A surface of an output takes its size, scale and safe area from the output, so leave out \"width\", \"height\", \"scale\" and \"safeInsets\".");
+            throw std::runtime_error("A surface of an output takes its size, scale, safe area and image from the output, so leave out \"width\", \"height\", \"scale\", \"safeInsets\" and \"mipmaps\".");
         }
     } else {
         readShape(*fields, options);
@@ -65,6 +64,15 @@ void SurfaceBinding::readShape(const lua::Options& fields, haylen::ui::Surface::
     fields.read("height", options.height);
     fields.read("scale", options.scale);
     fields.read("safeInsets", options.safeInsets);
+    fields.read("mipmaps", options.mipmaps);
+}
+
+void SurfaceBinding::readPointerOptions(const lua::Options& fields, haylen::ui::PointerEvent& event) {
+    fields.read("id", event.id);
+    fields.read("device", event.device);
+    fields.read("button", event.button);
+    fields.read("scrollX", event.scroll.x);
+    fields.read("scrollY", event.scroll.y);
 }
 
 std::shared_ptr<haylen::ui::Surface> SurfaceBinding::toSurface(lua_State* L, int index) {
@@ -156,6 +164,21 @@ int SurfaceBinding::setClearColor(lua_State* L) {
     return 0;
 }
 
+int SurfaceBinding::mipmaps(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::ui::Surface>(L, 1).hasMipmaps());
+    return 1;
+}
+
+int SurfaceBinding::visible(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::ui::Surface>(L, 1).isVisible());
+    return 1;
+}
+
+int SurfaceBinding::setVisible(lua_State* L) {
+    lua::Userdata::check<haylen::ui::Surface>(L, 1).setVisible(lua::Stack::read<bool>(L, 3));
+    return 0;
+}
+
 int SurfaceBinding::decorative(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::ui::Surface>(L, 1).isDecorative());
     return 1;
@@ -205,27 +228,53 @@ int SurfaceBinding::setScreenCorners(lua_State* L) {
     return 0;
 }
 
-// Hands the surface a pointer with `surface:pointer(kind, x, y[, {id, device, button, scrollX, scrollY}])` at a place in its UI units, such as where a ray from the camera meets a panel that shows the surface.
-int SurfaceBinding::pointer(lua_State* L) {
+// Tells where the points of the surface show on the screen with `surface:setScreenMap(map[, {owner}])`, whose function takes a point in UI units and returns its place in design units, or nil for one that shows nowhere, and `nil` in place of the function takes it away.
+int SurfaceBinding::setScreenMap(lua_State* L) {
     haylen::ui::Surface& surface = lua::Userdata::check<haylen::ui::Surface>(L, 1);
-    haylen::ui::PointerEvent event;
-    event.kind = lua::Stack::read<haylen::ui::PointerEvent::Kind>(L, 2);
-    event.position = {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
-    if (!lua_isnoneornil(L, 5)) {
-        luaL_checktype(L, 5, LUA_TTABLE);
-        const lua::Options fields(L, 5, {kPointerOptions});
-        fields.read("id", event.id);
-        fields.read("device", event.device);
-        fields.read("button", event.button);
-        fields.read("scrollX", event.scroll.x);
-        fields.read("scrollY", event.scroll.y);
+    if (lua_isnil(L, 2)) {
+        surface.setScreenMap(nullptr);
+        return 0;
     }
 
-    surface.pointer(event);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 2, 3);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    surface.setScreenMap([function = listener.function, main](haylen::math::Vec2 point) { return mapToScreen(*function, main, point); });
     return 0;
 }
 
-// Gives a surface of a render target a new shape with `surface:reshape({width, height, scale, safeInsets})`, where a missing field keeps its value.
+std::optional<haylen::math::Vec2> SurfaceBinding::mapToScreen(const lua::Owners::Function& function, lua_State* main, haylen::math::Vec2 point) {
+    std::optional<haylen::math::Vec2> shown;
+    if (function.push(main)) {
+        lua::Stack::push(main, point);
+        lua::Runtime::protectedCall(main, 1, 1);
+        shown = lua::Stack::read<std::optional<haylen::math::Vec2>>(main, -1);
+        lua_pop(main, 1);
+    }
+
+    return shown;
+}
+
+// Draws the GUIs into a target of the script from the next frame on with `surface:setSharedTarget(target)`, or into that of the surface again with `nil`.
+int SurfaceBinding::setSharedTarget(lua_State* L) {
+    lua::Userdata::check<haylen::ui::Surface>(L, 1).setSharedTarget(lua::Stack::read<std::optional<haylen::graphics::RenderTarget>>(L, 2));
+    return 0;
+}
+
+// Hands the surface a pointer with `surface:pointer(kind, x, y[, {id, device, button, scrollX, scrollY}])` at a place in its UI units, such as where a ray from the camera meets a panel that shows the surface, and returns whether its GUIs take it.
+int SurfaceBinding::pointer(lua_State* L) {
+    const haylen::ui::Surface& surface = lua::Userdata::check<haylen::ui::Surface>(L, 1);
+    haylen::ui::PointerEvent event;
+    event.kind = lua::Stack::read<haylen::ui::PointerEvent::Kind>(L, 2);
+    event.position = {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 5, {kPointerOptions})) {
+        readPointerOptions(*fields, event);
+    }
+
+    lua::Stack::push(L, UiBinding::getUi(L).pointer(surface, event));
+    return 1;
+}
+
+// Gives a surface of a render target a new shape with `surface:reshape({width, height, scale, safeInsets, mipmaps})`, where a missing field keeps its value.
 int SurfaceBinding::reshape(lua_State* L) {
     haylen::ui::Surface& surface = lua::Userdata::check<haylen::ui::Surface>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -238,6 +287,7 @@ int SurfaceBinding::reshape(lua_State* L) {
         .scale = surface.getScale(),
         .safeInsets = {.left = safe.x, .top = safe.y, .right = size.x - safe.getRight(), .bottom = size.y - safe.getBottom()},
         .clear = surface.getClearColor(),
+        .mipmaps = surface.hasMipmaps(),
     };
     const lua::Options fields(L, 2, {kShapeOptions});
     readShape(fields, options);
@@ -263,7 +313,11 @@ void SurfaceBinding::install(lua_State* L) {
         .property("focused", &lua::Binding::native<&focused>, &lua::Binding::native<&setFocused>)
         .property("clearColor", &lua::Binding::native<&clearColor>, &lua::Binding::native<&setClearColor>)
         .property("decorative", &lua::Binding::native<&decorative>, &lua::Binding::native<&setDecorative>)
+        .property("mipmaps", &lua::Binding::native<&mipmaps>)
+        .property("visible", &lua::Binding::native<&visible>, &lua::Binding::native<&setVisible>)
         .property("screenCorners", &lua::Binding::native<&screenCorners>, &lua::Binding::native<&setScreenCorners>)
+        .function("setScreenMap", &lua::Binding::native<&setScreenMap>)
+        .function("setSharedTarget", &lua::Binding::native<&setSharedTarget>)
         .function("pointer", &lua::Binding::native<&pointer>)
         .function("reshape", &lua::Binding::native<&reshape>)
         .function("close", &lua::Binding::native<&close>)

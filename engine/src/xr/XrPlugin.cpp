@@ -1,5 +1,7 @@
 #include "xr/XrPlugin.hpp"
 
+#include <memory>
+#include <string>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
@@ -7,9 +9,12 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/input/DevicesClient.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/xr/ExtensionsClient.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/SystemRuntimeClient.hpp"
+#include "xr/SessionButton.hpp"
 
 namespace haylen::xr {
 
@@ -22,6 +27,7 @@ void XrPlugin::define(core::PluginDefinition& definition) {
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(SystemRuntimeClient::kName, systemObject, core::PluginDefinition::Need::Optional);
     definition.require(input::DevicesClient::kName, devicesObject, core::PluginDefinition::Need::Optional);
+    definition.require(ui::Ui::kService, uiObject, core::PluginDefinition::Need::Optional);
     definition.hook<&XrPlugin::followRuntimes>(core::Stages::kPlatform);
     definition.hook<&XrPlugin::beginFrames>(core::Stages::kInput, {.before = {"haylen.input"}, .after = {}});
     definition.hook<&XrPlugin::endFrames>(core::Stages::kEndFrame);
@@ -39,6 +45,11 @@ void XrPlugin::start(core::Engine& engine) {
     const SystemRuntimeClient system(systemObject);
     if (system.isPresent()) {
         systemHandle = xr.add(system.getRuntime(), 0);
+    }
+
+    // The button that enters XR joins the UI of an app that keeps the UI.
+    if (ui::Ui* ui = engine.findService<ui::Ui>()) {
+        button = ui->getComponents().add<SessionButton>(std::string(SessionButton::kKind), [this] { return std::make_unique<SessionButton>(xr); }, getLifetime());
     }
 }
 

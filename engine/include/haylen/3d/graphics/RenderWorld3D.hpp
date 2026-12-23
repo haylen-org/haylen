@@ -29,10 +29,12 @@
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
 
 namespace haylen::animation3d {
 class Pose3D;
@@ -40,6 +42,8 @@ class Skin3D;
 } // namespace haylen::animation3d
 
 namespace haylen::graphics3d {
+
+class Camera3D;
 
 // What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread.
 class RenderWorld3D final {
@@ -263,6 +267,16 @@ class RenderWorld3D final {
         }
     };
 
+    // How a view that draws the world in the frame sees it: the world, its camera, the whole area of its destination, in whose units the camera places points and casts rays, such as the design units of the screen, the pixels of the view and the point that the viewer sees from, the middle of the eyes for a view of a headset. A view that shows one picture of the world on the screen has its order among the views and canvases there, and the view of an eye, of a capture or of a render target has none.
+    struct View {
+        const std::shared_ptr<RenderWorld3D>& world;
+        const Camera3D& camera;
+        math::Rect2D destination{};
+        math::Vec2 pixels{};
+        math::Vec3 viewer{};
+        std::optional<int> screenOrder{};
+    };
+
     // A thing that keeps instances of its own in a world, such as a `Sprite3D`, a `Text3D` or an effect of a plugin, which one world holds at a time. The world asks it to bring its instances up to date before the views of a frame draw it, so its setters only note what changed and a part that holds still costs one call.
     class Part {
       public:
@@ -273,6 +287,15 @@ class RenderWorld3D final {
 
         // Adds, changes or removes its instances in the world that holds it. It runs on the frame thread, once for each view that draws the world, and what it leaves as it is must cost nothing.
         virtual void prepare(RenderWorld3D& world) = 0;
+
+        // Hears of each view that the app draws of the world in the frame, before `prepare`, such as to follow its camera or to take the detail that the view shows.
+        virtual void see(const View& view);
+
+        // Whether the instance is one of its own that hears pointers, which `RenderWorld3D::point` then hands it.
+        [[nodiscard]] virtual bool takesPointers(MeshInstance3D instance) const noexcept;
+
+        // Hears a pointer whose ray meets an instance that takes pointers, or that the part holds since its press, and returns whether it takes it. The hit is where the ray meets the instance, or null once a pointer that the part holds left it or meets something else first. The place of the event stays unset, since the ray tells it.
+        virtual bool handlePointer(const ui::PointerEvent& event, const math::Ray3D& ray, const Hit* hit);
 
         // Takes its instances out of the world, which lets go of it or ends.
         virtual void leave(RenderWorld3D& world) noexcept = 0;
@@ -435,8 +458,19 @@ class RenderWorld3D final {
         return parts.size();
     }
 
+    // Tells every part of a view that draws the world in the frame, which the renderer does as the app draws it.
+    void seeParts(const View& view);
+
     // Brings the instances of every part up to date, which the renderer does before it draws the world.
     void prepareParts();
+
+    // Hands a pointer that a device of the person casts into the world, such as the mouse through a camera or the aim of a controller, to the part whose instance its ray meets first, such as a GUI on a panel, and returns whether the part took it. A part that took a press holds every later event of that pointer until it is released, wherever its ray goes, and a part that a hovering pointer leaves hears it leave. An event of the kind `Enter` is a move, and one of the kind `Leave` tells that the device went away. The options are those of `raycast`, whose layers are those of the camera.
+    bool point(const ui::PointerEvent& event, const math::Ray3D& ray, const RaycastOptions& options);
+
+    // Whether a part of the world holds the press of a pointer or hovers under one, so a caller that hands out pointers casts no ray for the others.
+    [[nodiscard]] bool hasPointers() const noexcept {
+        return !pointers.empty();
+    }
 
     // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle or reaches it in a spot light that casts shadows, a count of cascades outside 1 to 4, a shadow distance that is not a finite number above 0, biases that are not finite numbers of 0 or more, a source radius that is not a finite number of 0 or more, a source angle outside 0 to `kMaxSourceAngle`, a blur outside 0 to `kMaxShadowBlur`, a shadow intensity outside 0 to 1, a shadow plane whose normal or distance is not finite or whose normal has a length of 0, a profile of a light that is no point light, a width axis of a light with a profile that is not finite or lies along its direction and a profile past the `kMaxLightProfiles` different profiles that the lights of the world shine by, and keeps the normal of the shadow plane at a length of 1 and the width axis of a light with a profile across its direction at a length of 1.
     LightInstance3D addLight(const LightOptions& options);
@@ -572,6 +606,16 @@ class RenderWorld3D final {
         std::vector<std::uint32_t> entryOfPlace;
     };
 
+    // A pointer that a part of the world holds, whose press the part took or that hovers over it.
+    struct PointerRecord {
+        ui::PointerEvent::Device device{};
+        std::uint64_t id = 0;
+        std::weak_ptr<Part> part;
+        bool pressed = false;
+    };
+
+    [[nodiscard]] std::shared_ptr<Part> findPointed(const Hit& hit) const;
+
     // The share of the product of the lengths of two axes of a matrix that their dot product may reach while they still meet at a right angle.
     static constexpr float kShearTolerance = 1e-4F;
 
@@ -667,6 +711,7 @@ class RenderWorld3D final {
     Places changed;
 
     std::vector<std::shared_ptr<Part>> parts;
+    std::vector<PointerRecord> pointers;
 
     double time = 0.0;
     float timeScale = 1.0F;

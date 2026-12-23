@@ -156,6 +156,10 @@ bool GuiLayer::isPlayArea(const Target& target) const {
     return getInterest(target, {}).appPress;
 }
 
+bool GuiLayer::keepsPointer(std::size_t depth) const {
+    return depth > 0 && !(playAreasOpen && isPlayArea(path[0]));
+}
+
 // A field that edits keeps the keyboard, so the keys that no node takes stay with the UI meanwhile.
 bool GuiLayer::isUsingKeyboard(bool held) const {
     return held || backend.isEditingText();
@@ -453,6 +457,7 @@ bool GuiLayer::press(const PointerEvent& event) {
         }
     }
 
+    const bool kept = keepsPointer(depth);
     if (depth > 0) {
         record.gui = path[0].gui;
     }
@@ -503,7 +508,7 @@ bool GuiLayer::press(const PointerEvent& event) {
 
     // A press on what the GUIs drew is the UI's alone, while a press elsewhere moves the pointer of the UI and goes on to the game.
     collectDecisions(event.time);
-    record.taken = depth > 0;
+    record.taken = kept;
     backend.handlePointer(down);
     return record.taken;
 }
@@ -561,18 +566,19 @@ bool GuiLayer::startPinch(Press& record, const PointerEvent& down, std::size_t c
     return true;
 }
 
-// A pointer that moves reaches the pointer frame of the UI, and over what the GUIs drew it is the UI's alone.
+// A pointer that moves reaches the pointer frame of the UI, and over what the GUIs drew it is the UI's alone, besides an open play area.
 bool GuiLayer::move(const PointerEvent& event) {
     Press* record = findPress(event.device, event.id);
     if (record == nullptr) {
         const std::size_t depth = findPath(event.position, path);
+        const bool kept = keepsPointer(depth);
         backend.handlePointer(event);
-        hover(event, depth, depth > 0);
+        hover(event, depth, kept);
         if (depth > 0 && takesHoverAndWheel(path[0])) {
             static_cast<void>(deliver(path[0], event, path[0].part));
         }
 
-        return depth > 0;
+        return kept;
     }
 
     const PointerEvent moved = withPrecision(event, *record);
@@ -634,7 +640,7 @@ bool GuiLayer::end(const PointerEvent& event) {
     *record = Press{};
     if (event.kind == PointerEvent::Kind::Up && event.device != PointerEvent::Device::Touch) {
         const std::size_t depth = findPath(event.position, path);
-        hover(event, depth, depth > 0);
+        hover(event, depth, keepsPointer(depth));
     }
 
     return taken;
@@ -653,7 +659,7 @@ bool GuiLayer::wheel(const PointerEvent& event) {
     }
 
     backend.handlePointer(event);
-    return true;
+    return keepsPointer(depth);
 }
 
 bool GuiLayer::takesHoverAndWheel(const Target& target) const {

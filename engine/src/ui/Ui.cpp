@@ -118,6 +118,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     backend = std::make_unique<ui::Backend>(panes, engine.getWindow(), engine.getSystem());
     guiLayer = std::make_shared<ui::GuiLayer>(*backend, focus);
     guiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
+    guiLayer->setPlayAreasOpen(true);
     debugLayer = std::make_shared<ui::DebugLayer>(*guiLayer, *backend);
     layers.add(guiLayer);
     layers.add(debugLayer);
@@ -392,7 +393,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     currentDrawn = false;
     host->beginFrame();
     items.beginFrame();
-    navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
+    navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), getFocusOwner() == ui::FocusNavigator::Owner::PlayArea);
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
     backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getDpiScale(), viewport.getVisibleRect().getSize()));
@@ -671,12 +672,21 @@ std::shared_ptr<platform::EmbeddedRuntime> Ui::findRuntime(core::Engine& engine,
     return runtimes != nullptr ? runtimes->find(id) : nullptr;
 }
 
-// A text field that edits takes every key, and a control that listens for a binding or shows an embedded app takes every key and gamepad. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself.
+const ui::Context& Ui::getKeysContext() const noexcept {
+    return focusedSurface != nullptr ? focusedSurface->getContext() : *context;
+}
+
+ui::FocusNavigator::Owner Ui::getFocusOwner() const noexcept {
+    return focusedSurface != nullptr ? focusedSurface->getFocus().getOwner() : focus.getOwner();
+}
+
+// A text field that edits takes every key, and a control that listens for a binding or shows an embedded app takes every key and gamepad. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself. The GUIs of the surface that holds the keys take them the same way in place of those of the screen.
 input::ActionMap::Capture Ui::getCapture() const {
     using Action = ui::NavigationInput::Action;
-    const ui::GuiLayer::Focused focused = guiLayer->findFocused();
+    const ui::GuiLayer& layer = focusedSurface != nullptr ? focusedSurface->getGuiLayer() : *guiLayer;
+    const ui::GuiLayer::Focused focused = layer.findFocused();
     const bool holding = focused.node != nullptr && focused.node->holdsKeysAndGamepads();
-    input::ActionMap::Capture capture{.keyboard = holding || backend->isEditingText()};
+    input::ActionMap::Capture capture{.keyboard = holding || getKeysContext().getBackend().isEditingText()};
     // A node that holds the keys and the gamepads, such as a key capture that listens or the view of an embedded app, hears every gamepad, and the navigation the gamepads that the UI hears.
     if (holding) {
         capture.buttons.set();
@@ -688,7 +698,7 @@ input::ActionMap::Capture Ui::getCapture() const {
         }
     }
 
-    if (focus.getOwner() != ui::FocusNavigator::Owner::None) {
+    if (getFocusOwner() != ui::FocusNavigator::Owner::None) {
         capture.keys.set(static_cast<std::size_t>(input::Key::Tab));
     }
 
@@ -700,7 +710,7 @@ input::ActionMap::Capture Ui::getCapture() const {
     }
 
     // The keys that nodes hold, and the keys and actions that the nodes from the focus out name, stay with the UI.
-    capture.keys |= guiLayer->getHeldKeys();
+    capture.keys |= layer.getHeldKeys();
     for (const ui::Component* node = focused.node; node != nullptr; node = node->getParent()) {
         for (const input::Key key : node->getCommon().keys) {
             capture.keys.set(static_cast<std::size_t>(key));
@@ -716,14 +726,15 @@ input::ActionMap::Capture Ui::getCapture() const {
 // A control with the focus answers every navigation action, and otherwise the focus answers the actions it acts on and the navigation the cancel that goes back.
 bool Ui::answers(ui::NavigationInput::Action action) const {
     using Action = ui::NavigationInput::Action;
-    const bool control = focus.getOwner() == ui::FocusNavigator::Owner::Control;
+    const ui::FocusNavigator& keys = getKeysContext().getFocus();
+    const bool control = keys.getOwner() == ui::FocusNavigator::Owner::Control;
     switch (action) {
     case Action::Accept:
-        return focus.answersAccept();
+        return keys.answersAccept();
     case Action::Cancel:
-        return focus.answersCancel() || navigation->canGoBack();
+        return keys.answersCancel() || navigation->canGoBack();
     case Action::Focus:
-        return focus.answersFocus();
+        return keys.answersFocus();
     case Action::Left:
     case Action::Right:
     case Action::Up:
@@ -809,7 +820,7 @@ ui::SurfaceRunner& Ui::findRunner(const ui::Surface& surface) const {
         }
     }
 
-    throw std::invalid_argument("The surface is not open in the UI. Make it with \"ui.surface\" and mount before it closes.");
+    throw std::invalid_argument("The surface is not open in the UI. Make it with \"ui.newSurface\" and mount before it closes.");
 }
 
 void Ui::mount(std::shared_ptr<ui::Gui> gui, ui::Surface& surface, int layer, core::Lifetime lifetime) {
@@ -822,6 +833,11 @@ void Ui::mount(std::shared_ptr<ui::Gui> gui, ui::Surface& surface, int layer, co
     runner.getContext().getHandover().give(runner.getContext(), *gui);
     host->add({.gui = gui, .lifetime = std::move(lifetime), .layer = layer, .surface = &surface});
     attach(gui);
+}
+
+bool Ui::pointer(const ui::Surface& surface, const ui::PointerEvent& event) {
+    ui::Surface::checkPointer(event);
+    return findRunner(surface).handlePointer(event);
 }
 
 void Ui::setFocusedSurface(const ui::Surface* value) {

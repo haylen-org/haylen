@@ -31,7 +31,7 @@ scene.push({
 
 ### Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 81 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 82 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -116,6 +116,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`treeTable`](#uitreetableproperties) | [Lists and grids](#lists-and-grids) | Nested items that open and close, in rows of values under a header of columns. |
 | [`videoView`](#uivideoviewproperties) | [Media](#media) | A video file with its sound, a bar with a button that plays and pauses it and a track that moves its playhead. |
 | [`window`](#uiwindowproperties) | [Overlays](#overlays) | A floating panel that the player drags by its title bar. |
+| [`xrButton`](#uixrbuttonproperties) | [Buttons](#buttons) | A button that takes the person into XR and out of it. |
 
 ### Containers
 
@@ -784,6 +785,35 @@ ui.mount(ui.menuButton{
         print('Picked ' .. event.item .. '.')
     end,
 })
+```
+
+#### ui.xrButton(properties)
+
+An XR button takes the person into a [session of XR](../xr/xr.md#entering-and-leaving) and out of it. It asks the device whether it runs the `mode`. Where it does not, the button says so in its label and turns off. A press opens the session at once, inside the press of the person, which a browser asks for, and a press while the session is open closes it. The label follows the session, also when the app or the system opens or ends it. The session belongs to the app, so it goes on once the GUI of the button closes, and the app finds it in [`xr.sessions`](xr.md#xrsessions). The button takes the properties of `button` besides its own, and the plugin `haylen.xr` brings it.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | string | `'immersiveVr'` | The mode of the session, `'immersiveVr'` or `'immersiveAr'`. |
+| `text` | text | `'Enter VR'` or `'Enter AR'` | The label while no session is open. |
+| `exitText` | text | `'Exit VR'` or `'Exit AR'` | The label while the session is open. |
+| `unsupportedText` | text | `'VR is not available'` or `'AR is not available'` | The label where the device does not run the mode. |
+| `space` | string | `'local'` | The space of the session, as in [`xr.requestSessionAsync`](xr.md#xrrequestsessionasyncoptions). |
+| `required` | list of strings | empty | The features of the runtime that the session needs. |
+| `optional` | list of strings | empty | The features that the session uses where the runtime has them. |
+
+It reports `enter` once the session of its mode opened and `exit` once it ended, whoever asked for it. A request that the device or the person refused reports `fail`, with the `code` and the `message` of [`xr.requestSessionAsync`](xr.md#xrrequestsessionasyncoptions).
+
+```lua
+local ui = require('haylen.ui')
+local xr = require('haylen.xr')
+
+ui.mount(ui.xrButton{
+    space = 'localFloor',
+    optional = {'handTracking'},
+    onEnter = function() print('The headset shows ' .. #xr.sessions()[1].views .. ' views.') end,
+    onExit = function() print('Welcome back.') end,
+    onFail = function(event) print(event.code, event.message) end,
+}, {placement = 'safe'})
 ```
 
 ### Choices
@@ -2759,7 +2789,7 @@ A play area is the part of a screen where the game shows, as a place the focus c
 
 - While it has the focus, the directions, accept and menu of the keyboard, gamepads and TV remotes reach the action map of the app. They do not move the focus or press a control.
 - Cancel still reaches the `onCancel` handlers of the GUI. Tab and `uiFocus` move the focus to the controls of the GUI and back.
-- It never takes the pointer. A click or a touch on it gives it the focus and reaches the game too, which reads `mouse:` bindings and touches as usual. A control drawn over it, such as a touch button, takes the press instead.
+- It never takes the pointer. A click or a touch on it gives it the focus and reaches the game too, which reads `mouse:` bindings and touches as usual. A control drawn over it, such as a touch button, takes the press instead. A [GUI panel](../3d/world-guis.md#pointing-at-a-panel) of a 3D world that shows inside it takes the pointer over its items too.
 - It reports `focus` and `blur` like every node. The method `gui:bounds(id)` tells where it lies, so a camera can draw the world inside it.
 - Screen readers read it as one play area. The method [`gui:describeElements(id, elements)`](#guidescribeelementsid-elements) describes the pieces that the game draws inside it, which screen readers read and activate.
 
@@ -3388,6 +3418,7 @@ Any other key names a part of the kind and holds a table of values and blocks fo
 | --- | --- |
 | `button` | `icon`, `label` |
 | `menuButton` | `icon`, `label`, `item`, `popup` |
+| `xrButton` | `icon`, `label` |
 | `checkbox` | `box`, `mark` with its `color`, `label` |
 | `toggle` | `track`, `knob`, `label` |
 | `slider` | `track`, `fill`, `knob` |
@@ -4027,7 +4058,7 @@ scene.push({
 
 #### ui.focusOwner()
 
-Returns what holds the keyboard, gamepad and remote focus. The value `'control'` means a control of a GUI. The value `'playArea'` means a [play area](#uiplayareaproperties), whose game gets the directions, accept and menu. The value `'none'` means nothing.
+Returns what holds the keyboard, gamepad and remote focus. The value `'control'` means a control of a GUI. The value `'playArea'` means a [play area](#uiplayareaproperties), whose game gets the directions, accept and menu. The value `'none'` means nothing. While a [surface](#surfacefocused) holds the keys, the answer is about its GUIs in place of those of the screen.
 
 ```lua
 local input = require('haylen.input')
@@ -4648,7 +4679,7 @@ scene.push({
 
 #### ui.newSurface(options)
 
-Returns a [`Surface`](#surface), a place besides the screen where GUIs draw, with its own size, scale, safe area, focus and input. A surface of a render target has the size in pixels that `width` and `height` give, from 1 to 4096 each, and the app shows its [`target`](#surfacetarget) anywhere, such as on a sprite or on a panel of a 3D world, and hands it the pointer with [`surface:pointer`](#surfacepointerkind-x-y-options). A surface of an [`Output`](display.md#output) shows its GUIs on another display, takes the size, the scale and the work area of the output, and takes the pointer over the window of the output by itself. The GUIs that the `surface` option of `ui.mount` puts on a surface draw into its target in every frame, before any view draws, so a view that shows the target shows what they drew in the same frame. Every surface keeps a focus of its own, and the surface that [`surface.focused`](#surfacefocused) names takes the keys, the text and the navigation of the player in place of the screen.
+Returns a [`Surface`](#surface), a place besides the screen where GUIs draw, with its own size, scale, safe area, focus and input. A surface of a render target has the size in pixels that `width` and `height` give, from 1 to 4096 each, and the app shows its [`target`](#surfacetarget) anywhere, such as on a sprite or on a mesh of a 3D world, and hands it the pointer with [`surface:pointer`](#surfacepointerkind-x-y-options). A surface of an [`Output`](display.md#output) shows its GUIs on another display, takes the size, the scale and the work area of the output, and takes the pointer over the window of the output by itself. The GUIs that the `surface` option of `ui.mount` puts on a surface draw into its target in every frame, before any view draws, so a view that shows the target shows what they drew in the same frame. Every surface keeps a focus of its own, and the surface that [`surface.focused`](#surfacefocused) names takes the keys, the text and the navigation of the player in place of the screen.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4656,12 +4687,13 @@ Returns a [`Surface`](#surface), a place besides the screen where GUIs draw, wit
 | `height` | integer | none | The height of the target in pixels, for a surface of a render target. |
 | `scale` | number | `1` | The pixels of one UI unit, so a surface of 400 by 200 pixels at the scale 2 lays its GUIs out in 200 by 100 units. |
 | `safeInsets` | number or table | `0` | The insets of the safe area in UI units, one number for every side or a table with `left`, `top`, `right` and `bottom`, where the GUIs of the `'safe'` placement lay out. |
+| `mipmaps` | boolean | `false` | Whether the target keeps [mipmaps](../graphics/rendering.md#render-targets), which follow each draw, so a mesh that shows it small or from the side samples it cleanly. |
 | `clearColor` | color | transparent, or the clear color of the output | The color that the target clears to before the GUIs draw. |
 | `decorative` | boolean | `false` | Whether screen readers leave the GUIs of the surface out, as [`surface.decorative`](#surfacedecorative) describes. |
-| `output` | [`Output`](display.md#output) | none | The output that the surface shows, which takes no `width`, `height`, `scale` or `safeInsets`. |
+| `output` | [`Output`](display.md#output) | none | The output that the surface shows, which takes no `width`, `height`, `scale`, `safeInsets` or `mipmaps`. |
 | `owner` | table or userdata | the default owner | Closes the surface when the owner is released, like the other [owners of `haylen.events`](events.md#owners). |
 
-A surface ends when its owner ends, when `surface:close()` closes it or when its output closes, and its GUIs then unmount in the next update. Screen readers find the GUIs of a surface of a render target where [`surface.screenCorners`](#surfacescreencorners) says the target shows on the screen. A surface of an output shows the native views of its GUIs in the window of the output, a surface of a render target shows a native view only as the picture of the `texture` or the `stream` mode, as [views on surfaces](../ui/native-views.md#views-on-surfaces) describes, and a field that edits on a surface takes the keys of the surface that holds them, with the handles and the edit menu of the UI. An output shows one surface at a time.
+A surface ends when its owner ends, when `surface:close()` closes it or when its output closes, and its GUIs then unmount in the next update. Screen readers find the GUIs of a surface of a render target where [`surface.screenCorners`](#surfacescreencorners) or [`surface:setScreenMap`](#surfacesetscreenmapmap-options) says the target shows on the screen. A flat or curved panel of a 3D world makes a surface of its own and keeps its size, its pointer and its place on the screen, as the [guide of GUIs in the world](../3d/world-guis.md) explains. A surface of an output shows the native views of its GUIs in the window of the output, a surface of a render target shows a native view only as the picture of the `texture` or the `stream` mode, as [views on surfaces](../ui/native-views.md#views-on-surfaces) describes, and a field that edits on a surface takes the keys of the surface that holds them, with the handles and the edit menu of the UI. An output shows one surface at a time.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4732,7 +4764,7 @@ ui.mount(card)
 
 #### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 81 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
+Returns a sorted list of the names of every component kind: the 82 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
 
 ```lua
 local ui = require('haylen.ui')
@@ -6719,7 +6751,7 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
 - The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'`, `'markSaved'`, `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView`, `videoView`, `modelView3d`, `runtimeView` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `xrButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView`, `videoView`, `modelView3d`, `runtimeView` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.
@@ -6970,7 +7002,7 @@ A `Surface`, named `haylen.Surface` in messages, is a place besides the screen w
 
 ### surface:pointer(kind, x, y, options)
 
-Hands the surface a pointer at a place in its UI units, which its GUIs hear in the next frame, such as where a ray from the camera meets a panel that shows the surface. The `kind` is `'down'`, `'move'`, `'up'`, `'cancel'`, `'wheel'`, `'enter'` or `'leave'`. The table `options` is optional, with the `id` of the pointer, `0` by default, its `device`, `'mouse'`, `'touch'` or `'pen'`, `'mouse'` by default, the `button` of a press, `'left'` by default, and the `scrollX` and `scrollY` of a wheel in steps, with positive values for scrolling up and to the left. A place that is not a finite number raises `The position of a pointer on a surface of the UI must be finite.`.
+Hands the surface a pointer at a place in its UI units at once, such as where a ray from the camera meets a mesh that shows the surface, and returns whether its GUIs take it. They take a pointer over an item, such as a button, a list or a card, and one that they hold since its press, so the app hands a pointer that they leave to what lies behind the surface. The `kind` is `'down'`, `'move'`, `'up'`, `'cancel'`, `'wheel'`, `'enter'` or `'leave'`. The table `options` is optional, with the `id` of the pointer, `0` by default, its `device`, `'mouse'`, `'touch'` or `'pen'`, `'mouse'` by default, the `button` of a press, `'left'` by default, and the `scrollX` and `scrollY` of a wheel in steps, with positive values for scrolling up and to the left. A place that is not a finite number raises `The position of a pointer on a surface of the UI must be finite.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -6982,20 +7014,48 @@ local Panel = {}
 
 function Panel.press(u, v)
     local x, y = u * panel.width / panel.scale, v * panel.height / panel.scale
-    panel:pointer('down', x, y)
-    panel:pointer('up', x, y)
+    if panel:pointer('down', x, y) then
+        panel:pointer('up', x, y)
+    end
 end
 ```
 
 ### surface:reshape(options)
 
-Gives a surface of a render target a new `width`, `height`, `scale` or `safeInsets`, where a field that the table leaves out keeps its value, and a new size gives the surface a new target. A surface of an output takes its shape from the output and raises `The surface of an output takes its size, scale and safe area from its output.`.
+Gives a surface of a render target a new `width`, `height`, `scale`, `safeInsets` or `mipmaps`, where a field that the table leaves out keeps its value, and a new size or other mipmaps give the surface a new target. A surface of an output takes its shape from the output and raises `The surface of an output takes its size, scale and safe area from its output.`.
 
 ```lua
 local ui = require('haylen.ui')
 
 local panel = ui.newSurface({width = 512, height = 256})
 panel:reshape({width = 1024, scale = 2})
+```
+
+### surface:setScreenMap(map, options)
+
+Tells where the points of the surface show on the screen, for a target that shows on something other than a flat rectangle, such as a bent mesh, where four [`screenCorners`](#surfacescreencorners) are not enough. The function `map` takes a `Vec2` of the surface in UI units and returns the `Vec2` of the screen in design units where it shows, or `nil` where it does not show. [Screen readers](accessibility.md#screen-readers) place the elements of the GUIs with it. It replaces the corners while it is set, and `nil` takes it away. The table `options` is optional and takes the `owner` of the function, whose end ends it. A surface of an output raises `The surface of an output shows on its own display, so it has no place on the screen.`.
+
+```lua
+local m = require('haylen.math')
+local ui = require('haylen.ui')
+
+local banner = ui.newSurface({width = 640, height = 160})
+-- The banner hangs in a wave of 12 units on the screen.
+banner:setScreenMap(function(point)
+    return m.vec2(200 + point.x, 100 + point.y + 12 * math.sin(point.x / 80))
+end)
+```
+
+### surface:setSharedTarget(target)
+
+Draws the GUIs into a [`RenderTarget`](graphics.md#rendertarget) of the app from the next frame on, such as the [`target`](xr.md#xrlayer) of a layer of XR, or into the target of the surface again with `nil`. A target of another size raises `The target that a surface of the UI shares must have the size of the surface.`, and a surface of an output raises `The surface of an output draws into the target of its output.`.
+
+```lua
+local graphics = require('haylen.graphics')
+local ui = require('haylen.ui')
+
+local panel = ui.newSurface({width = 512, height = 256})
+panel:setSharedTarget(graphics.newRenderTarget(512, 256, {filter = 'linear'}))
 ```
 
 ### surface:close()
@@ -7027,6 +7087,14 @@ The pixels of one UI unit, read-only.
 #### surface.safeArea
 
 The safe area in UI units from the top left corner, as a `haylen.Rect2D`, read-only, which is the work area of the output for a surface of an output.
+
+#### surface.mipmaps
+
+Whether the target keeps mipmaps, read-only, as the option of `ui.newSurface` and [`surface:reshape`](#surfacereshapeoptions) set it.
+
+#### surface.visible
+
+A readable and writable boolean, `true` at first. The app sets it to `false` while nobody sees the target, such as a screen in another room. The GUIs then keep their state and the target its last image, and neither costs a frame.
 
 #### surface.target
 
@@ -7183,7 +7251,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `A surface of the UI is between 1 and 4096 pixels on each side.` | Raised by `ui.newSurface` and `surface:reshape` for a size out of range. |
 | `The scale of a surface of the UI, the pixels of one UI unit, must be a finite number above 0.` | Raised by `ui.newSurface` and `surface:reshape` for a wrong `scale`. |
 | `The safe insets of a surface of the UI are numbers of 0 or more that leave room inside the surface.` | Raised by `ui.newSurface` and `surface:reshape` for wrong `safeInsets`. |
-| `A surface of an output takes its size, scale and safe area from the output, so leave out "width", "height", "scale" and "safeInsets".` | Raised by `ui.newSurface` for an `output` with a shape. |
+| `A surface of an output takes its size, scale, safe area and image from the output, so leave out "width", "height", "scale", "safeInsets" and "mipmaps".` | Raised by `ui.newSurface` for an `output` with a shape. |
 | `The output shows another surface of the UI. Close that surface first.` | Raised by `ui.newSurface` for an output that another surface shows. |
 | `The "screenCorners" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil.` | Raised by `surface.screenCorners` for any other value. |
 | `The corners of a surface of the UI on the screen must be finite.` | Raised by `surface.screenCorners` for a corner that is not finite. |
@@ -7191,6 +7259,9 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The surface is not open in the UI. Make it with "ui.newSurface" and mount before it closes.` | Raised by `ui.mount` and `surface.focused` for a surface that closed. |
 | `The "surface" option must be a surface that "ui.newSurface" made.` | Raised by `ui.mount` for any other value. |
 | `The position of a pointer on a surface of the UI must be finite.` | Raised by `surface:pointer`. |
+| `The target that a surface of the UI shares must have the size of the surface.` | Raised by `surface:setSharedTarget`. |
+| `The surface of an output draws into the target of its output.` | Raised by `surface:setSharedTarget` on a surface of an output. |
+| `The surface of an output shows on its own display, so it has no place on the screen.` | Raised by `surface:setScreenMap` on a surface of an output. |
 | `The property "axis" of a "scroll" must be "vertical" or "horizontal".` | Raised by `ui.scroll`, as its section explains. |
 | `The property "expanded" of an "accordion" must be a list of item ids.` | Raised by `ui.accordion`, as its section explains. |
 | `The property "iconColor" of a "button" must name a theme color such as "accent" or "textMuted", or be "false".` | Raised by `ui.button`, as its section explains. |

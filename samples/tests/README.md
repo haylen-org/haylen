@@ -515,6 +515,7 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-046` | Panoramas | A terrace with a table and a lamp under a valley that a 2D canvas paints into a render target in every frame, with drifting clouds and a floating balloon, shown around the camera as a panorama of the whole turn or of the half turn in front, or on the inside of a dome, from one image or from an image for each eye whose half the picked eye reads, so the balloon shifts against the hills, while the person looks around. |  |
 | `G3D-047` | Fur | A plush creature with a long coat and a carpet whose pattern its texture weaves and trims, each drawn in one call as many shells of its mesh, in a wind of the scene that runs through the coat in gusts and a hand that parts and combs it where it strokes it, with the count of the shells, the length of the coat and the wind to pick. |  |
 | `G3D-048` | Billboards and text | Two boxers of an animated sheet that spar on the plinth as billboards that turn around their up axis, face the camera from every side or stay flat, with their names over them that keep their size on the screen or in the world and show through what covers them, under a sign of rich text on a board and in front of them a drum whose words run around it along a closed path. |  |
+| `G3D-049` | GUIs in the world | A curved panel on a post whose GUI drives the wind turbine beside it, pressed and dragged where the mouse, a finger or the aim cursor points at it, with the bend of the panel and the pixels it draws with to pick, and captions of the keeper before the eyes of the person or over the turbine. |  |
 
 #### 3D materials (M3D)
 
@@ -1265,6 +1266,7 @@ The runtimes of XR with the support of each mode, the sessions of the app with t
 | `XRS-001` | Sessions and the inline runtime | The support of every mode of XR, an inline session opened and closed with the states it goes through, and the one view that the runtime "inline" gives each frame, drawn from above with its field of view. |  |
 | `XRS-002` | Controllers and rays | Three targets that an immersive session points at, with the controllers at the grips and the beams of their rays, the targets that a ray meets lit and those that a trigger picked marked, and the actions of the app that the runtime reads itself. |  |
 | `XRS-003` | Augmented reality | A crate and a floor lamp that a session of augmented reality places in a room that a runtime of the plugin "native-demo" makes up, with the image of its camera behind them, the depth of the room hiding the foot of the lamp behind the sideboard, the light of the room on the crates, and a ring on the hits of a ray where a tap places a crate on an anchor. |  |
+| `XRS-004` | The way into XR | The button of the UI that opens an immersive session and closes it, beside the scene and on a panel of the world, which the rays of the controllers and hands press in the headset to light three lamps, with the panel in the world or as a layer that the runtime composes and captions that greet who enters. |  |
 
 ### Stress
 

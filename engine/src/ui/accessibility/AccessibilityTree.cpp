@@ -86,7 +86,7 @@ void AccessibilityTree::enter(Context& context, const Component& component, Item
         element.hint.assign(context.getText(common.tooltip));
     }
 
-    if (!common.enabled) {
+    if (!component.isEnabled()) {
         element.states |= Element::Disabled;
     }
 

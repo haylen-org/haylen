@@ -31,7 +31,7 @@ core::Json ButtonBase::writeIconColor(std::string_view) const {
 
 math::Vec2 ButtonBase::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
-    const std::string_view label = context.getText(text);
+    const std::string_view label = context.getText(getLabel());
     const Widgets::ButtonVariant variant = getButtonVariant();
     const math::Vec2 size = Widgets::measureButton(context, label, !icon.empty(), variant, content, constraints.getAvailableWidth());
     if (const std::optional<float> firstLine = Widgets::getButtonBaseline(context, size, label, !icon.empty(), variant, content)) {
@@ -61,7 +61,7 @@ void ButtonBase::paint(PaintContext& paintContext, Painter& painter) {
     const float iconSize = context.getMetric(Theme::Metric::IconSize);
     const graphics::Texture iconTexture = icon.empty() ? graphics::Texture{} : context.getImage(icon, {iconSize, iconSize});
     const math::Color textColor = getStyle().getNode().textColor.value_or(context.getColor(Theme::Color::Text));
-    Widgets::paintButtonLabel(painter, context, paintContext.getContent(), context.getText(text), icon.empty() ? nullptr : &iconTexture, getButtonVariant(), iconColor, content, getInteraction(), textColor);
+    Widgets::paintButtonLabel(painter, context, paintContext.getContent(), context.getText(getLabel()), icon.empty() ? nullptr : &iconTexture, getButtonVariant(), iconColor, content, getInteraction(), textColor);
 }
 
 Widgets::ButtonVariant ButtonBase::getButtonVariant() const noexcept {
@@ -141,7 +141,7 @@ void ButtonBase::writeBackground(PartStyle& node, StyleKey key, std::initializer
 
 bool ButtonBase::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
-    element.label.assign(context.getText(text));
+    element.label.assign(context.getText(getLabel()));
     element.actions = platform::AccessibilityElement::Activate;
     return true;
 }

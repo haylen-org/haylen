@@ -46,6 +46,18 @@ A space is a frame of reference whose poses are in meters, with `y` up, as every
 
 The method `session:locate(space)` tells where another space is in the space of the session, for the moment that the frame shows.
 
+## Entering and leaving
+
+The component `xrButton` of `haylen.ui` is the usual way into XR. It asks the device whether it runs the mode, says so where it does not, and opens the session inside the press of the person, which a browser asks for. While the session is open, the same button closes it. An app shows it in its menu, and it can also stand on a [panel in the world](../3d/world-guis.md#panels-in-a-headset), where the person finds the way out inside the headset. The [reference](../lua-api/ui.md#uixrbuttonproperties) lists its properties and events.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.xrButton{mode = 'immersiveVr', space = 'localFloor', optional = {'handTracking'}}, {placement = 'safe'})
+```
+
+An app that opens a session another way calls [`xr.requestSessionAsync`](../lua-api/xr.md#xrrequestsessionasyncoptions).
+
 ## States
 
 A session goes through these states, and the bus publishes each change as `xrSessionStateChanged` with the `state` and the `mode`.

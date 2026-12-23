@@ -231,6 +231,33 @@ TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The button of the UI that enters XR tells what the device runs and hears a press as any button.
+TEST_F(XrTest, EntersThroughTheButtonOfTheUi) {
+    test::LuaFixture fixture;
+    test::TestXrRuntime runtime;
+    // clang-format off
+    fixture.runLua(R"(
+        ui, heard = require('haylen.ui'), {}
+        function hear(event) heard[#heard + 1] = event.name .. (event.code and ' ' .. event.code or '') end
+        gui = ui.mount(ui.column{ui.xrButton{id = 'enter', mode = 'immersiveVr', optional = {'handTracking'}, width = 200, height = 50, onEnter = hear, onExit = hear, onFail = hear}})
+    )");
+    // clang-format on
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return gui:get('enter', 'mode') .. ' ' .. gui:get('enter', 'optional')[1]"), "immersiveVr handTracking");
+    EXPECT_NE(fixture.lua("ui.mount(ui.xrButton{mode = 'inline'})").find("mode"), std::string::npos);
+
+    runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
+    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    fixture.runLua("require('haylen.xr').requestSessionAsync({mode = 'immersiveVr'}):catch(function() end)");
+    ASSERT_NE(runtime.getSession(), nullptr);
+    runtime.getSession()->report(haylen::xr::Session::State::Focused);
+    fixture.frames(2);
+    runtime.getSession()->report(haylen::xr::Session::State::Ended);
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "enter, exit");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A rig carries the session through the world around the head that the session reads, and the bounds of the area arrive with their event and measure a point of the session.
 TEST_F(XrTest, MovesARigAroundTheHeadAndMeasuresTheBoundsOfTheArea) {
     test::LuaFixture fixture;

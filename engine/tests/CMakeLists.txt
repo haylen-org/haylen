@@ -112,9 +112,12 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/BehaviorOperations3DContractTests.cpp
   3d/graphics/Camera3DTests.cpp
   3d/graphics/CameraControl3DTests.cpp
+  3d/graphics/Captions3DTests.cpp
   3d/graphics/Frame3DTests.cpp
   3d/graphics/Gizmo3DTests.cpp
   3d/graphics/Graphics3DContractTests.cpp
+  3d/graphics/GuiPanel3DTests.cpp
+  3d/graphics/GuiPanelShape3DTests.cpp
   3d/graphics/LightClusters3DTests.cpp
   3d/graphics/MapTexture3DTests.cpp
   3d/graphics/Material3DTests.cpp
@@ -676,6 +679,7 @@ set(HAYLEN_TEST_SOURCES
   ui/WheelTests.cpp
   viewport/ViewportTests.cpp
   xr/RigTests.cpp
+  xr/SessionButtonTests.cpp
   xr/XrTests.cpp
 )
 

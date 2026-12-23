@@ -115,7 +115,7 @@ std::size_t DeviceState::getImageBytes(int width, int height, gpu::Device::Pixel
 
 // Each color takes a texture of one sample and, when the target has several, the samples that resolve into it, and a depth takes the texture that draws sample when the target keeps it, with the samples that resolve into it, or else an attachment alone. The first texture counts the bytes of the attachments that no texture holds, which take no memory where the device keeps the transient images of a memoryless target in its tiles.
 RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Options options, const RenderTarget::Options& attachments) {
-    options.mipmaps = false;
+    options.mipmaps = options.mipmaps.value_or(false);
     options = samplers.settle(options);
     auto resource = std::make_shared<RenderTargetResource>();
     resource->options = attachments;
@@ -134,6 +134,7 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
         if (attachments.depthTexture) {
             Texture::Options sampling = options;
             sampling.filter = Texture::Filter::Nearest;
+            sampling.mipmaps = false;
             sampling.anisotropy = 1;
             resource->depthTexture = createTargetTexture(width, height, format, gpu::Device::ImageKind::DepthStencil, samplers.settle(sampling));
         }
@@ -149,7 +150,7 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
     }
 
     TextureResource& first = *resource->textures.front().getResource();
-    first.tracked.setBytes(getImageBytes(width, height, first.format) + attachmentBytes);
+    first.tracked.setBytes(first.getBytes() + attachmentBytes);
     return RenderTarget(std::move(resource));
 }
 
@@ -179,8 +180,19 @@ RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& image
 Texture DeviceState::createTargetTexture(int width, int height, gpu::Device::PixelFormat format, gpu::Device::ImageKind kind, Texture::Options options) {
     settleColorSpace(options, format);
     auto texture = std::make_shared<TextureResource>(TextureResource::targets);
-    texture->image = own(gpu->makeImage({.width = width, .height = height, .format = format, .kind = kind, .label = "haylen-render-target"}));
-    texture->tracked.setBytes(getImageBytes(width, height, format));
+    const bool mipmaps = options.mipmaps.value_or(false);
+    gpu::Device::ImageDesc shape{.width = width, .height = height, .format = format, .kind = kind, .label = "haylen-render-target"};
+    const int levels = mipmaps ? gpu::ImageInfo::getMaxMipLevels(shape) : 1;
+    shape.mipLevels = levels;
+    texture->image = own(gpu->makeImage(shape));
+    std::size_t bytes = 0;
+    for (int level = 0; level < levels; ++level) {
+        bytes += gpu::ImageInfo::getLevelBytes(shape, level);
+    }
+
+    texture->tracked.setBytes(bytes);
+    texture->mipLevels = levels;
+    texture->generatesMipmaps = mipmaps;
     texture->sampler = samplers.get(options);
     texture->width = width;
     texture->height = height;

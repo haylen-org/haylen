@@ -559,6 +559,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
             state.getGpu().applyViewport(rect);
             drawCommands(canvas, canvas.sceneBegin, canvas.sceneEnd, PassTarget2D::Offscreen, rect, &canvas.target);
             endPass();
+            state.device.generateMipmaps(canvas.target);
         }
 
         if (canvas.group) {
@@ -605,6 +606,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
         state.getGpu().applyViewport(rect);
         drawFinal(canvas, PassTarget2D::Offscreen);
         endPass();
+        state.device.generateMipmaps(canvas.target);
     }
 }
 

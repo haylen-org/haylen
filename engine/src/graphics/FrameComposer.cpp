@@ -530,6 +530,7 @@ void FrameComposer::renderCapture(std::size_t index) {
     pass.destination = index + 1;
     compositeEntries(pass.destination, pass);
     endPass();
+    state->device.generateMipmaps(capture.target);
     popDebugGroup();
 }
 

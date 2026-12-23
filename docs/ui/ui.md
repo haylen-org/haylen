@@ -473,11 +473,13 @@ marker:anchorTo(goal)
 
 ### GUIs on surfaces
 
-A GUI can draw somewhere other than the screen, on a surface. A surface is a place with its own size, scale, safe area, focus and input. A surface of a render target, such as a terminal on the wall of a 3D room or the screen of a console in a game, is a texture that the app shows anywhere, on a sprite, on a quad of 2D or on a material of 3D. A surface of an [output](../platform/displays.md#content-on-another-display) shows GUIs on another display, such as a scoreboard on a TV, with the size, the scale and the work area of the output. The function [`ui.newSurface`](../lua-api/ui.md#uinewsurfaceoptions) makes one, and the `surface` option of `ui.mount` mounts a GUI on it.
+A GUI can draw somewhere other than the screen, on a surface. A surface is a place with its own size, scale, safe area, focus and input. A surface of a render target, such as the screen of a console in a game, is a texture that the app shows anywhere, on a sprite, on a quad of 2D or on a material of 3D. A flat or curved sheet in a 3D world, such as a terminal on a wall, needs none of this by hand: the [panels of 3D worlds](../3d/world-guis.md) bring a surface that takes its pointers, its size in pixels and its place for screen readers by itself. A surface of an [output](../platform/displays.md#content-on-another-display) shows GUIs on another display, such as a scoreboard on a TV, with the size, the scale and the work area of the output. The function [`ui.newSurface`](../lua-api/ui.md#uinewsurfaceoptions) makes one, and the `surface` option of `ui.mount` mounts a GUI on it.
 
-The GUIs of a surface lay out in its area in UI units, where the scale of the surface says how many pixels one unit covers, and draw into its target in every frame before any view draws, so a 3D panel that shows the target shows what they drew in that frame. The UI hands a surface of an output the pointer over the window of the output, in its points. The app hands a surface of a render target its pointer with [`surface:pointer`](../lua-api/ui.md#surfacepointerkind-x-y-options), at the place in UI units where the pointer meets the picture, such as where a ray from the camera meets a panel, so the UI never guesses how the app shows the texture. Every surface keeps a focus of its own. The keys, the text and the navigation of the player go to the screen, or to the one surface that [`surface.focused`](../lua-api/ui.md#surfacefocused) names, such as a terminal that the player walked up to, while the focus of the screen waits where it was. The bounds and the hit tests of a GUI on a surface are in the UI units of the surface, the same places that `surface:pointer` takes.
+The GUIs of a surface lay out in its area in UI units, where the scale of the surface says how many pixels one unit covers, and draw into its target in every frame before any view draws, so a mesh that shows the target shows what they drew in that frame. The UI hands a surface of an output the pointer over the window of the output, in its points. The app hands a surface of a render target its pointer with [`surface:pointer`](../lua-api/ui.md#surfacepointerkind-x-y-options), at the place in UI units where the pointer meets the picture, such as where a ray from the camera meets a mesh, so the UI never guesses how the app shows the texture. The method answers whether the GUIs took the pointer, so the app hands the others to what lies behind. Every surface keeps a focus of its own. The keys, the text and the navigation of the player go to the screen, or to the one surface that [`surface.focused`](../lua-api/ui.md#surfacefocused) names, such as a terminal that the player walked up to, while the focus of the screen waits where it was. The bounds and the hit tests of a GUI on a surface are in the UI units of the surface, the same places that `surface:pointer` takes.
 
-A surface shares the themes, the pictures, the fonts and the drag and drop of the UI. A surface of an output shows the [native views](native-views.md#views-on-surfaces) of its GUIs in the window of the output, as the window of the app shows them, and a surface of a render target, which lies in no window, shows a native view only as the picture of the `texture` or the `stream` mode. Screen readers read the GUIs of a surface of a render target where the app shows its target on the screen, which the app tells with [`surface.screenCorners`](../lua-api/ui.md#surfacescreencorners), such as the corners of a panel that the camera projects, so a person who listens finds the buttons of a terminal on a wall where they show and presses them through the focus of the surface. The GUIs on the surface of an output form a tree of their own in the window of the output where the platform holds elements there, as the [guide of screen readers](../lua-api/accessibility.md#screen-readers) lists. A surface that only decorates, such as a poster, says so with its [`decorative`](../lua-api/ui.md#surfacedecorative) option and gives screen readers nothing. A surface ends when its owner ends, when the app closes it or when its output closes, and its GUIs unmount in the next update.
+A surface shares the themes, the pictures, the fonts and the drag and drop of the UI. A surface of an output shows the [native views](native-views.md#views-on-surfaces) of its GUIs in the window of the output, as the window of the app shows them, and a surface of a render target, which lies in no window, shows a native view only as the picture of the `texture` or the `stream` mode. Screen readers read the GUIs of a surface of a render target where the app shows its target on the screen, which the app tells with [`surface.screenCorners`](../lua-api/ui.md#surfacescreencorners), such as the corners of a quad that the camera projects, or with [`surface:setScreenMap`](../lua-api/ui.md#surfacesetscreenmapmap-options) for a bent shape, so a person who listens finds the buttons of a terminal on a wall where they show and presses them through the focus of the surface. The GUIs on the surface of an output form a tree of their own in the window of the output where the platform holds elements there, as the [guide of screen readers](../lua-api/accessibility.md#screen-readers) lists. A surface that only decorates, such as a poster, says so with its [`decorative`](../lua-api/ui.md#surfacedecorative) option and gives screen readers nothing. One that nobody sees for a while stops drawing with [`surface.visible`](../lua-api/ui.md#surfacevisible) set to `false`, and one that shows small or from the side keeps mipmaps with the option `mipmaps`. A surface ends when its owner ends, when the app closes it or when its output closes, and its GUIs unmount in the next update.
+
+The example shows a surface on a mesh of the app and does by hand what a panel does by itself.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -485,7 +487,7 @@ local m = require('haylen.math')
 local nodes = require('haylen.nodes')
 local ui = require('haylen.ui')
 
-local screen = ui.newSurface({width = 512, height = 320, scale = 2, clearColor = '#FF1B2430'})
+local screen = ui.newSurface({width = 512, height = 320, scale = 2, mipmaps = true, clearColor = '#FF1B2430'})
 ui.mount(ui.column{
     padding = 12,
     gap = 8,
@@ -523,7 +525,7 @@ function Door.place(camera)
 end
 ```
 
-C++ code makes a surface with `ui::Ui::createSurface`, from `ui::Surface::Options` or from a `std::shared_ptr<platform::Output>`, mounts a GUI on it with the `mount` that takes a `ui::Surface&`, hands it a pointer with `ui::Surface::pointer`, gives it the keys with `ui::Ui::setFocusedSurface` and tells screen readers where it shows with `ui::Surface::setScreenCorners` or that it decorates with `ui::Surface::setDecorative`.
+C++ code makes a surface with `ui::Ui::createSurface`, from `ui::Surface::Options` or from a `std::shared_ptr<platform::Output>`, mounts a GUI on it with the `mount` that takes a `ui::Surface&`, hands it a pointer with `ui::Ui::pointer`, which returns whether its GUIs took it, gives it the keys with `ui::Ui::setFocusedSurface` and tells screen readers where it shows with `ui::Surface::setScreenCorners` or `setScreenMap`, or that it decorates with `setDecorative`, and draws into a target of its own with `setSharedTarget`.
 
 ### Layers and drawing order
 
@@ -1070,7 +1072,7 @@ The router hears every event of the window as it arrives and keeps it until the 
 - A press that no layer takes belongs to the game. Its later moves and its release reach every layer, and their answers change nothing.
 - A move of the pointer without a press, a wheel and typed text go to the first layer that takes them. A layer that the pointer leaves for a layer above it hears that the pointer left.
 
-The GUIs take what lands on a control, a card, a panel or an open popup, and let empty space through, as [the pointer](#the-pointer) explains. So a layer under the GUIs hears what lands between the controls, and a layer over them takes what it covers before any control sees it. The functions `ui.usingPointer()`, `ui.usingPointer(id)` and `ui.usingKeyboard()` answer for the whole stack.
+The GUIs take what lands on a control, a card, a panel or an open popup, and let empty space through, as [the pointer](#the-pointer) explains. So a layer under the GUIs hears what lands between the controls and on a play area, and a layer over them takes what it covers before any control sees it. The functions `ui.usingPointer()`, `ui.usingPointer(id)` and `ui.usingKeyboard()` answer for the whole stack.
 
 Layers are a C++ extension point, as [layers of the UI](../core/architecture.md#layers-of-the-ui) in the architecture guide describes.
 
@@ -1734,13 +1736,13 @@ ui.mount(ui.row{gap = 24,
 
 ## Component catalog
 
-The engine ships 81 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
+The engine ships 82 component kinds, and `ui.kinds()` lists them. This table groups them by purpose, and each group links to its section of the reference.
 
 | Purpose | Kinds |
 | --- | --- |
 | [Containers](../lua-api/ui.md#containers) | `column`, `row`, `grid`, `stack`, `scroll` (vertical or horizontal, with snapping), `card`, `panel`, `spacer`, `divider`, `tabs`, `accordion`, `carousel`, `form`, `formField`, `splitter`, `safeArea` |
 | [Text](../lua-api/ui.md#text) | `label`, `richText` (markup with links, effects and a typewriter reveal), `pageHeader`, `sectionTitle`, `emptyState`, `alert` |
-| [Buttons](../lua-api/ui.md#buttons) | `button` (variants `default`, `primary`, `destructive`, `toolbar`, `icon` and `link`), `imageButton`, `chip`, `menuButton` |
+| [Buttons](../lua-api/ui.md#buttons) | `button` (variants `default`, `primary`, `destructive`, `toolbar`, `icon` and `link`), `imageButton`, `chip`, `menuButton`, `xrButton` |
 | [Choices](../lua-api/ui.md#choices) | `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl` |
 | [Inputs](../lua-api/ui.md#inputs) | `textField`, `secretField`, `textArea`, `textEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `colorField`, `datePicker` and `timePicker` (a date or a time in the patterns, the calendar and the clock of the language), `keyCapture` |
 | [Indicators](../lua-api/ui.md#indicators) | `badge`, `statusIndicator`, `busyIndicator`, `progress`, `circularProgress`, `chart` (lines, areas, bars, points and histograms of series of numbers), `icon`, `image`, `avatar` |

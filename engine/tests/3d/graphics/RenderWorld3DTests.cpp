@@ -31,6 +31,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
 
 namespace haylen::graphics3d {
 
@@ -110,6 +111,44 @@ class RenderWorld3DTest : public ::testing::Test {
         Material3D material;
         std::optional<MeshInstance3D> instance;
         int prepared = 0;
+    };
+
+    // A part with one pickable instance that takes the presses of the pointers it hears unless it is told to leave them, and records every event with whether its ray met the part.
+    class Listener final : public RenderWorld3D::Part {
+      public:
+        struct Heard {
+            ui::PointerEvent::Kind kind = ui::PointerEvent::Kind::Move;
+            bool met = false;
+
+            friend bool operator==(const Heard&, const Heard&) = default;
+        };
+
+        Listener(Mesh3D shownMesh, Material3D shownMaterial) : mesh(std::move(shownMesh)), material(std::move(shownMaterial)) {}
+
+        void prepare(RenderWorld3D& holder) override {
+            if (!instance) {
+                instance = holder.add({.mesh = mesh, .materials = {material}});
+            }
+        }
+
+        void leave(RenderWorld3D& holder) noexcept override {
+            holder.remove(*std::exchange(instance, std::nullopt));
+        }
+
+        [[nodiscard]] bool takesPointers(MeshInstance3D value) const noexcept override {
+            return instance == value;
+        }
+
+        bool handlePointer(const ui::PointerEvent& event, const math::Ray3D&, const RenderWorld3D::Hit* hit) override {
+            heard.push_back({event.kind, hit != nullptr});
+            return takes;
+        }
+
+        Mesh3D mesh;
+        Material3D material;
+        std::optional<MeshInstance3D> instance;
+        std::vector<Heard> heard;
+        bool takes = true;
     };
 
     core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
@@ -852,6 +891,54 @@ TEST_F(RenderWorld3DTest, HoldsPartsThatKeepInstancesOfTheirOwn) {
 
     EXPECT_FALSE(beacon->isInWorld());
     EXPECT_FALSE(beacon->instance.has_value());
+}
+
+// A pointer reaches the part that its ray meets, stays with it from its press to its release wherever the ray goes, and leaves it once it points elsewhere.
+TEST_F(RenderWorld3DTest, HandsPointersToThePartsThatTheirRaysMeet) {
+    using Kind = ui::PointerEvent::Kind;
+    using Heard = Listener::Heard;
+    MeshData3D data;
+    data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    data.indices = {0, 1, 2};
+    const auto part = std::make_shared<Listener>(Mesh3D::create(device, data, {.pickable = true}), material);
+    world.addPart(part);
+    world.prepareParts();
+    const math::Ray3D at{{0.0F, 0.0F, 2.0F}, {0.0F, 0.0F, -1.0F}};
+    const math::Ray3D beside{{5.0F, 0.0F, 2.0F}, {0.0F, 0.0F, -1.0F}};
+    const auto send = [this](Kind kind, const math::Ray3D& ray) { return world.point({.kind = kind}, ray, {}); };
+
+    EXPECT_FALSE(send(Kind::Move, beside));
+    EXPECT_FALSE(world.hasPointers());
+    EXPECT_TRUE(send(Kind::Move, at));
+    EXPECT_TRUE(world.hasPointers());
+    EXPECT_TRUE(send(Kind::Down, at));
+    EXPECT_TRUE(send(Kind::Move, beside));
+    EXPECT_TRUE(send(Kind::Up, beside));
+    EXPECT_FALSE(world.hasPointers());
+    EXPECT_EQ(part->heard, (std::vector<Heard>{{Kind::Move, true}, {Kind::Down, true}, {Kind::Move, false}, {Kind::Up, false}}));
+
+    // A device that goes away in a press cancels it, and one that hovers leaves.
+    part->heard.clear();
+    EXPECT_TRUE(send(Kind::Down, at));
+    EXPECT_FALSE(send(Kind::Leave, at));
+    EXPECT_EQ(part->heard, (std::vector<Heard>{{Kind::Down, true}, {Kind::Cancel, false}, {Kind::Leave, false}}));
+
+    // A press that the part leaves goes on to the caller, a finger reaches only the part that it goes down on, and the layers of the caller choose what its ray meets.
+    part->heard.clear();
+    part->takes = false;
+    EXPECT_FALSE(send(Kind::Down, at));
+    EXPECT_FALSE(world.point({.kind = Kind::Down}, at, {.layers = 0U}));
+    static_cast<void>(send(Kind::Leave, at));
+    part->takes = true;
+    part->heard.clear();
+    EXPECT_FALSE(world.point({.id = 3, .kind = Kind::Move, .device = ui::PointerEvent::Device::Touch}, at, {}));
+    EXPECT_TRUE(part->heard.empty());
+
+    // A part that leaves the world takes its pointers along.
+    EXPECT_TRUE(send(Kind::Down, at));
+    world.removePart(*part);
+    static_cast<void>(send(Kind::Up, at));
+    EXPECT_FALSE(world.hasPointers());
 }
 
 } // namespace haylen::graphics3d

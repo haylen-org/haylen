@@ -8,6 +8,8 @@ This guide explains the flat things of a 3D world: sprites, which show a picture
 | --- | --- |
 | A tree, a character of a sheet, a marker or a spark that belongs to the world | A [`Sprite3D`](../lua-api/graphics3d.md#sprite3d) |
 | A sign on a wall, a name over a head, words around a drum | A [`Text3D`](../lua-api/graphics3d.md#text3d) |
+| A GUI with buttons, lists and fields on a wall, a machine or a curved screen | A [panel of GUIs](world-guis.md) |
+| What a character says, for people who do not hear it | [Captions](world-guis.md#captions) |
 | A GUI with buttons, bars and focus over a thing of the world | An [anchor](anchors.md) with a GUI of `haylen.ui` |
 | Thousands of sparks, puffs or leaves with a life of their own | An emitter of [particles](particles.md) |
 | Letters with depth, made of a mesh | The [text of the primitives](meshes.md#primitives) |

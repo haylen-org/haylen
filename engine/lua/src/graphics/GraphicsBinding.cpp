@@ -195,7 +195,6 @@ int GraphicsBinding::newRenderTarget(lua_State* L) {
     return 1;
 }
 
-// Creates a texture from raw RGBA bytes or a fill color with `newTexture(width, height, {pixels = bytes or fill = color, dynamic, filter, wrap})`, where a dynamic texture changes its pixels with `update`, or from the bytes of an image file with `newTexture(bytes, {dynamic, filter, wrap})`, where bytes are a string or a data view.
 haylen::graphics::RenderTarget::Options GraphicsBinding::readTargetOptions(lua_State* L, int index) {
     haylen::graphics::RenderTarget::Options attachments;
     if (lua_isnoneornil(L, index)) {
@@ -212,6 +211,7 @@ haylen::graphics::RenderTarget::Options GraphicsBinding::readTargetOptions(lua_S
     return attachments;
 }
 
+// Creates a texture from raw RGBA bytes or a fill color with `newTexture(width, height, {pixels = bytes or fill = color, dynamic, filter, wrap})`, where a dynamic texture changes its pixels with `update`, or from the bytes of an image file with `newTexture(bytes, {dynamic, filter, wrap})`, where bytes are a string or a data view.
 int GraphicsBinding::newTexture(lua_State* L) {
     if (lua_type(L, 1) == LUA_TSTRING || luaL_testudata(L, 1, varn::dataview::DataViewModule::kMetatable) != nullptr) {
         pushImageTexture(L);

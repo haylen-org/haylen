@@ -615,6 +615,16 @@ class Component {
         return false;
     }
 
+    // A kind that knows when it has nothing to offer, such as a button for a capability that the device lacks, turns its nodes off by itself, as their `enabled` does.
+    [[nodiscard]] virtual bool isAvailable() const noexcept {
+        return true;
+    }
+
+    // Whether the node itself takes the input of the person, by its `enabled` and its kind.
+    [[nodiscard]] bool isEnabled() const noexcept {
+        return common.enabled && isAvailable();
+    }
+
     // What changed in the node since its GUI last drew it.
     [[nodiscard]] Invalidation getInvalidation() const noexcept {
         return invalidation;

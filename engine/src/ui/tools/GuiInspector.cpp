@@ -41,7 +41,7 @@ void GuiInspector::collectNode(const Component& node, std::size_t depth, bool ri
     entry.padding = node.getStylePadding();
     entry.states = node.getInteraction();
     entry.visible = common.visible;
-    entry.enabled = common.enabled;
+    entry.enabled = node.isEnabled();
     if (const LayoutCache::Measure* measure = node.layoutCache.getLast()) {
         entry.constraints = measure->constraints;
         entry.measured = measure->size;

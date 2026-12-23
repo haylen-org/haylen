@@ -762,9 +762,10 @@ Makes a `RenderTarget` of `width` by `height` pixels. The table `options` takes 
 | `samples` | integer | `1` | The samples of each pixel, one of the `sampleCounts` of every format of the target. With more than one, each pass draws into the samples and resolves them into the textures when it ends, so edges come out smooth. |
 | `depthTexture` | boolean | `false` | Keeps the depth as `target.depthTexture`, which a material texture of the sample type `depth` reads. A target of several samples resolves it from a format without stencil. |
 | `depthResolve` | string | `'sampleZero'` | How a target of several samples resolves its kept depth: `'sampleZero'`, the depth of the first sample, `'min'`, the nearest, or `'max'`, the farthest. It is one of the `depthResolves` of [`graphics.capabilities()`](#graphicscapabilities). |
+| `mipmaps` | boolean | `false` | Keeps smaller copies of its color down to one pixel, which the GPU makes after each canvas and capture that draws into it, so a mesh or a sprite that shows it small samples it cleanly. |
 | `memoryless` | boolean | `false` | Keeps the samples and a depth without a texture only inside each pass. On GPUs with `memorylessAttachments` they take no memory, since the GPU holds them in its tiles. Every canvas clears them, and a glass cannot draw into a memoryless target of several samples, since it reads what its canvas drew before it. |
 
-A render target has no mipmaps, so `mipmaps = true` raises `A render target has no mipmaps.`. A size of 0 or less raises `Texture dimensions must be positive.`, and a size above [`graphics.maxTextureSize()`](#graphicsmaxtexturesize) raises `Texture dimensions exceed the device limit.`. A format, a sample count or a depth resolve that the device lacks raises a sentence that names it and the graphics API.
+A target of several colors with `mipmaps` raises `A render target with mipmaps has one color, not <count>.`, and a format that the device cannot shrink raises `The graphics API "<api>" of this device generates no mipmaps of the format "<format>". Make the render target without mipmaps or in a format whose "mipmaps" its format support holds.`. A size of 0 or less raises `Texture dimensions must be positive.`, and a size above [`graphics.maxTextureSize()`](#graphicsmaxtexturesize) raises `Texture dimensions exceed the device limit.`. A format, a sample count or a depth resolve that the device lacks raises a sentence that names it and the graphics API.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -2169,7 +2170,8 @@ These messages come from the functions and methods of the module.
 | `The pixels of <width> by <height> are <bytes> bytes, four for each pixel, but <count> were given.` | The `pixels` of `graphics.newTexture` have another length than `width * height * 4`. |
 | `The external texture has no event "<name>". Its only event is "frame".` | The method `external:on` of an external texture names another event. |
 | `A texture that changes in place has no mipmaps.` | A dynamic texture asked for mipmaps. |
-| `A render target has no mipmaps.` | A render target asked for mipmaps. |
+| `A render target with mipmaps has one color, not <count>.` | A render target of several colors asked for mipmaps. |
+| `The graphics API "<api>" of this device generates no mipmaps of the format "<format>". Make the render target without mipmaps or in a format whose "mipmaps" its format support holds.` | A render target asked for mipmaps in a format that the device cannot shrink. |
 | `A render target has from 1 to 4 colors, not <count>.` | The list `colors` of a render target is empty or holds more than four formats. |
 | `The samples of a render target are a power of two from 1, not <samples>.` | The `samples` of a render target are not 1, 2, 4, 8 or a larger power of two. |
 | `The graphics API "<api>" of this device draws into no color of the format "<format>". ...` | A color format of a render target is a depth or compressed format, or one the device does not draw into. |

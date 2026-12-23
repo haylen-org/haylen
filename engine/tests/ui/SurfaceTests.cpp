@@ -15,7 +15,11 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/gpu/Surface.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/ActionMap.hpp"
+#include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -25,6 +29,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/Outputs.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Surface.hpp"
@@ -126,6 +131,37 @@ TEST_F(SurfaceTest, TakesThePointersThatTheAppHandsIt) {
     EXPECT_FALSE(getUi().isUsingPointer());
 }
 
+// A surface that holds the keys takes them from the game of a play area that has the focus of the screen, and the game hears them again once the surface gives them back.
+TEST_F(SurfaceTest, TakesTheKeysFromAPlayAreaOfTheScreen) {
+    input::ActionMap& actions = *getEngine().getService<input::ActionMaps>().getDefault();
+    actions.load(core::Json::parse(R"({"actions": [{"name": "jump", "type": "button", "bindings": ["key:down"]}]})"));
+    const std::shared_ptr<Gui> screen = mount(R"({"kind": "playArea", "id": "game", "width": 400, "height": 300, "autofocus": true})");
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 300, .height = 200});
+    const std::shared_ptr<Gui> panel = mountOn(*surface, std::string(kTwoButtons));
+    ASSERT_EQ(getUi().getFocusOwner(), FocusNavigator::Owner::PlayArea);
+
+    getUi().setFocusedSurface(surface.get());
+    frames();
+    EXPECT_EQ(getUi().getFocusOwner(), FocusNavigator::Owner::Control);
+    key(input::Key::Down);
+    EXPECT_TRUE(hasFocus(*panel, "two"));
+
+    // clang-format off
+    const auto hold = [this, &actions](bool down) {
+        getEngine().handleEvent({.type = down ? platform::Event::Type::KeyDown : platform::Event::Type::KeyUp, .key = input::Key::Down});
+        frames();
+        return actions.isDown("jump");
+    };
+    // clang-format on
+    EXPECT_FALSE(hold(true));
+    static_cast<void>(hold(false));
+
+    getUi().setFocusedSurface(nullptr);
+    frames();
+    EXPECT_TRUE(hold(true));
+    static_cast<void>(hold(false));
+}
+
 // The keys go to the surface that holds them and leave the focus of the screen alone, and the screen takes them back once no surface holds them.
 TEST_F(SurfaceTest, KeepsAFocusOfItsOwn) {
     const std::shared_ptr<Gui> screen = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "first", "text": "First", "autofocus": true}, {"kind": "button", "id": "second", "text": "Second"}]})");
@@ -186,7 +222,50 @@ TEST_F(SurfaceTest, ShowsAGuiOnAnOutputWithTheInputOfItsWindow) {
     EXPECT_FALSE(findOutputButton(output->getId(), "Two").has_value());
 }
 
-// A surface checks its shape before it makes its target.
+// A pointer handed to the UI tells at once whether the GUIs of the surface take it, so the caller hands the ones they leave to what lies behind the surface.
+TEST_F(SurfaceTest, TellsWhetherTheGuisTakeAPointer) {
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 300, .height = 200});
+    const std::shared_ptr<Gui> gui = mountOn(*surface, std::string(kTwoButtons));
+    const math::Vec2 two = getBounds(*gui, "two").getCenter();
+    const math::Vec2 empty{290.0F, 190.0F};
+    EXPECT_FALSE(getUi().pointer(*surface, {.kind = PointerEvent::Kind::Down, .position = empty}));
+    EXPECT_FALSE(getUi().pointer(*surface, {.kind = PointerEvent::Kind::Up, .position = empty}));
+
+    EXPECT_TRUE(getUi().pointer(*surface, {.kind = PointerEvent::Kind::Down, .position = two}));
+    frames();
+    EXPECT_TRUE(getUi().pointer(*surface, {.kind = PointerEvent::Kind::Up, .position = two}));
+    frames();
+    EXPECT_EQ(getLastEvent().id + ":" + getLastEvent().name, "two:click");
+
+    surface->close();
+    frames();
+    EXPECT_THROW(static_cast<void>(getUi().pointer(*surface, {.position = two})), std::invalid_argument);
+}
+
+// A surface that nobody sees draws nothing and keeps its GUIs, and one that draws into a target of the caller waits while that target is missing.
+TEST_F(SurfaceTest, DrawsOnlyWhereSomeoneSeesIt) {
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 300, .height = 200, .mipmaps = true});
+    const std::shared_ptr<Gui> gui = mountOn(*surface, std::string(kTwoButtons));
+    const auto getMipmaps = [this] { return getFixture().device().getGpu().getLastFrame().mipmapGenerations; };
+    frames();
+    EXPECT_EQ(getMipmaps(), 1);
+
+    surface->setVisible(false);
+    frames();
+    EXPECT_EQ(getMipmaps(), 0);
+    EXPECT_TRUE(getUi().isMounted(*gui));
+
+    surface->setVisible(true);
+    surface->setSharedTarget(graphics::RenderTarget{});
+    frames();
+    EXPECT_EQ(getMipmaps(), 0);
+
+    surface->setSharedTarget(std::nullopt);
+    frames();
+    EXPECT_EQ(getMipmaps(), 1);
+    EXPECT_THROW(surface->setSharedTarget(getEngine().getGraphics().createRenderTarget(64, 64)), std::invalid_argument);
+}
+
 // Screen readers find the elements of a surface of a render target where the app shows its target on the screen, act on them through the focus of the surface, and leave out a surface that shows nowhere or only decorates.
 TEST_F(SurfaceTest, GivesScreenReadersTheElementsOfASurfaceWhereItShowsOnTheScreen) {
     static_cast<void>(mount(R"({"kind": "label", "text": "Screen"})"));
@@ -229,10 +308,22 @@ TEST_F(SurfaceTest, GivesScreenReadersTheElementsOfASurfaceWhereItShowsOnTheScre
     frames(2);
     EXPECT_FALSE(findButton("Two").has_value());
 
+    // The map of a target that shows on a curved panel places the elements in place of the corners, and a point that it shows nowhere hides the element there.
+    surface->setDecorative(false);
+    surface->setScreenMap([](math::Vec2 point) { return std::optional(point + math::Vec2{10.0F, 20.0F}); });
+    frames(2);
+    const std::optional<platform::AccessibilityElement> mapped = findButton("Two");
+    ASSERT_TRUE(mapped.has_value());
+    EXPECT_NEAR(mapped->box.x, toScreen({bounds.x + 10.0F, bounds.y + 20.0F, bounds.width, bounds.height}).x, 0.01F);
+    surface->setScreenMap([](math::Vec2) { return std::optional<math::Vec2>(); });
+    frames(2);
+    EXPECT_FALSE(findButton("Two").has_value());
+
     const float nan = std::numeric_limits<float>::quiet_NaN();
     EXPECT_THROW(surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{nan, 0.0F}, math::Vec2{}, math::Vec2{}, math::Vec2{}}), std::invalid_argument);
 }
 
+// A surface checks its shape before it makes its target.
 TEST_F(SurfaceTest, RefusesAShapeWithoutRoom) {
     EXPECT_THROW(static_cast<void>(getUi().createSurface({.width = 0, .height = 100})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(getUi().createSurface({.width = Surface::kMaxSide + 1, .height = 100})), std::invalid_argument);

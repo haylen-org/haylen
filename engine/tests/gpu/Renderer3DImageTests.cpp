@@ -41,6 +41,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/GuiPanel3D.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
@@ -79,6 +80,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Counters.hpp"
@@ -102,6 +104,9 @@
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Surface.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -6221,6 +6226,41 @@ TEST_P(GpuRenderer3DTest, FacesTheCameraWithSprites) {
 
     expectCorners(Mode::Spherical, awayAndDown, kWhole, upright);
     expectCorners(Mode::Spherical, lean, kWhole, {kGreen, kYellow, kRed, kBlue});
+}
+
+// A panel of the world shows its GUI upright with the colors of its theme, flat and bent around the viewer, and multiplies them by its own color.
+TEST_P(GpuRenderer3DTest, ShowsAGuiOnAPanel) {
+    ui::Ui& ui = fixture->engine().getService<ui::Ui>();
+    // clang-format off
+    const std::shared_ptr<ui::Gui> gui = ui.createGui(core::Json::parse(R"({"kind": "column", "gap": 0, "style": {"metrics": {"panelRadius": 0}}, "children": [
+        {"kind": "row", "gap": 0, "children": [{"kind": "panel", "width": 100, "height": 100, "style": {"colors": {"panel": "#FF0000"}}}, {"kind": "panel", "width": 100, "height": 100, "style": {"colors": {"panel": "#00FF00"}}}]},
+        {"kind": "row", "gap": 0, "children": [{"kind": "panel", "width": 100, "height": 100, "style": {"colors": {"panel": "#0000FF"}}}, {"kind": "panel", "width": 100, "height": 100, "style": {"colors": {"panel": "#FFFF00"}}}]}
+    ]})"));
+    // clang-format on
+    const std::shared_ptr<graphics3d::GuiPanel3D> panel = fixture->engine().getService<graphics3d::Graphics3DPlugin>().createGuiPanel({.size = {2.0F, 2.0F}, .unitsPerMeter = 100.0F});
+    world->addPart(panel);
+    ui.mount(gui, *panel->getSurface());
+
+    constexpr std::array<std::uint32_t, 4> kQuarters{0xFF0000FFU, 0x00FF00FFU, 0x0000FFFFU, 0xFFFF00FFU};
+    for (const auto& [curveRadius, brightness] : {std::pair{0.0F, 1.0F}, std::pair{1.5F, 1.0F}, std::pair{-1.5F, 0.5F}}) {
+        SCOPED_TRACE(std::format("curve radius {}", curveRadius));
+        graphics3d::GuiPanel3D::Options options = panel->getOptions();
+        options.curveRadius = curveRadius;
+        options.color = {.r = brightness, .g = brightness, .b = brightness, .a = 1.0F};
+        panel->setOptions(options);
+        const graphics::Image image = readScene({}, 6);
+        for (std::size_t quarter = 0; quarter < kQuarters.size(); ++quarter) {
+            SCOPED_TRACE(std::format("quarter {}", quarter));
+            const math::Color drawn = image.getPixel(kSize / 2 + (quarter % 2 == 0 ? -7 : 7), kSize / 2 + (quarter < 2 ? -7 : 7));
+            const math::Color full = math::Color::fromHex(kQuarters[quarter]);
+            EXPECT_EQ(drawn.r > 0.4F, full.r > 0.5F);
+            EXPECT_EQ(drawn.g > 0.4F, full.g > 0.5F);
+            EXPECT_EQ(drawn.b > 0.4F, full.b > 0.5F);
+            if (brightness == 1.0F) {
+                expectColor(image, kSize / 2 + (quarter % 2 == 0 ? -7 : 7), kSize / 2 + (quarter < 2 ? -7 : 7), full);
+            }
+        }
+    }
 }
 
 // A sprite that the lights reach shows its lit side toward the camera and the light beside it, however it turned and whether its transform mirrors it.

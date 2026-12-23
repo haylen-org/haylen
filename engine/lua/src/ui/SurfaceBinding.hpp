@@ -2,11 +2,14 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/ui/Surface.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
+#include "runtime/Owners.hpp"
 
 struct lua_State;
 
@@ -30,10 +33,13 @@ class SurfaceBinding final {
     // Returns the surface that the `surface` option of a mount names at the index, or null for `nil`, and raises an error for any other value.
     [[nodiscard]] static std::shared_ptr<haylen::ui::Surface> toSurface(lua_State* L, int index);
 
-  private:
-    static constexpr std::array<std::string_view, 8> kOptions{"width", "height", "scale", "safeInsets", "clearColor", "decorative", "output", "owner"};
-    static constexpr std::array<std::string_view, 4> kShapeOptions{"width", "height", "scale", "safeInsets"};
+    // The options of a pointer that a script hands a surface or a render world.
     static constexpr std::array<std::string_view, 5> kPointerOptions{"id", "device", "button", "scrollX", "scrollY"};
+    static void readPointerOptions(const lua::Options& fields, haylen::ui::PointerEvent& event);
+
+  private:
+    static constexpr std::array<std::string_view, 9> kOptions{"width", "height", "scale", "safeInsets", "mipmaps", "clearColor", "decorative", "output", "owner"};
+    static constexpr std::array<std::string_view, 5> kShapeOptions{"width", "height", "scale", "safeInsets", "mipmaps"};
 
     static void readShape(const lua::Options& fields, haylen::ui::Surface::Options& options);
 
@@ -48,10 +54,16 @@ class SurfaceBinding final {
     static int setFocused(lua_State* L);
     static int clearColor(lua_State* L);
     static int setClearColor(lua_State* L);
+    static int mipmaps(lua_State* L);
+    static int visible(lua_State* L);
+    static int setVisible(lua_State* L);
     static int decorative(lua_State* L);
     static int setDecorative(lua_State* L);
     static int screenCorners(lua_State* L);
     static int setScreenCorners(lua_State* L);
+    static int setScreenMap(lua_State* L);
+    [[nodiscard]] static std::optional<haylen::math::Vec2> mapToScreen(const lua::Owners::Function& function, lua_State* main, haylen::math::Vec2 point);
+    static int setSharedTarget(lua_State* L);
     static int pointer(lua_State* L);
     static int reshape(lua_State* L);
     static int close(lua_State* L);

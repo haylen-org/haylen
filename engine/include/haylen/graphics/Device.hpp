@@ -106,8 +106,11 @@ class Device final {
     // Creates a texture of its type from its levels in their format, which keeps mipmaps when it brings more than one level and `mipmaps` is not `false`. A texture that brings its first level alone with `mipmaps` set to `true` keeps the smaller levels that the GPU generates from it, in a format whose mipmaps the device generates. Throws `std::invalid_argument` for a format that is no format of textures, a type or a size that the device lacks, sides that hold no whole blocks, levels of another count or size, or a format that the device does not sample, filter or generate mipmaps of, with a sentence that names what is wrong and the graphics API.
     [[nodiscard]] Texture createTexture(const TextureData& data, Texture::Options options = {});
 
-    // Creates a render target of the size with the attachments that the render target options name, whose textures sample as the texture options say. Throws `std::invalid_argument` for a size the device lacks, mipmaps, no color or more than four, a color format that the device does not draw into or filter, a format that is no depth format for the depth, a sample count that a format does not take, or a kept depth that the device does not sample or resolve, with a sentence that names what is wrong and the graphics API.
+    // Creates a render target of the size with the attachments that the render target options name, whose textures sample as the texture options say. With `mipmaps` set to `true` a target of one color keeps the smaller levels that the GPU generates after each canvas or capture that draws into it, so a picture that shrinks or tilts, such as a screen on a wall of a 3D world, stays smooth. Throws `std::invalid_argument` for a size the device lacks, no color or more than four, mipmaps of more than one color or of a format whose mipmaps the device does not generate, a color format that the device does not draw into or filter, a format that is no depth format for the depth, a sample count that a format does not take, or a kept depth that the device does not sample or resolve, with a sentence that names what is wrong and the graphics API.
     [[nodiscard]] RenderTarget createRenderTarget(int width, int height, Texture::Options options = {}, const RenderTarget::Options& attachments = {});
+
+    // Fills the smaller levels of a render target that keeps mipmaps from what its first color holds, outside a pass, which a renderer calls once a pass of its own into the target ended, as the canvases of 2D and the captures of the frame do by themselves. A target without mipmaps takes nothing.
+    void generateMipmaps(const RenderTarget& target);
 
     // Creates a render target over the images of an owner outside the engine, which passes draw into without owning them, so destroying the target leaves the images of their owner as they were. Throws `std::invalid_argument` for images that the device does not draw into, as `gpu::Device::Capabilities::externalImages` tells, a size it lacks, a format that it draws no attachment of, a depth of another size than the color, or a color in a depth format or a depth in a color format, with a sentence that names what is wrong and the graphics API.
     [[nodiscard]] RenderTarget importRenderTarget(const RenderTarget::External& images);
@@ -299,6 +302,7 @@ class Device final {
     [[nodiscard]] static std::vector<std::uint8_t> fillLayers(const TextureData& shape, math::Color fill);
     void validateView(const Texture& texture, const TextureView& view) const;
     void validateAttachments(const RenderTarget::Options& attachments) const;
+    void validateTargetMipmaps(const RenderTarget::Options& attachments) const;
     void validateSamples(gpu::Device::PixelFormat format, int samples) const;
     [[nodiscard]] static std::string_view getDepthResolveName(gpu::Device::DepthResolve mode) noexcept;
 

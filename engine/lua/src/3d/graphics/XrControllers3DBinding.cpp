@@ -98,9 +98,9 @@ void XrControllers3DBinding::notify(const lua::Owners::Function& function, const
     lua::Runtime::protectedCall(state, 1, 0);
 }
 
-// Pushes `{type, source, button, ray, instance, hit}`, whose `button` is there for a press and a release, `instance` for a ray that names a mesh and `hit` where the ray meets it.
+// Pushes `{type, source, button, ray, instance, hit, taken}`, whose `button` is there for a press and a release, `instance` for a ray that names a mesh, `hit` where the ray meets it and `taken` whether a panel of the world took the press.
 void XrControllers3DBinding::pushEvent(lua_State* L, const XrControllers3D::RayEvent& event, const lua::Reference& world) {
-    lua_createtable(L, 0, 6);
+    lua_createtable(L, 0, 7);
     world.push(L);
     const int worldIndex = lua_gettop(L);
     lua::Stack::push(L, event.type);
@@ -125,6 +125,8 @@ void XrControllers3DBinding::pushEvent(lua_State* L, const XrControllers3D::RayE
         lua_setfield(L, -3, "hit");
     }
 
+    lua::Stack::push(L, event.taken);
+    lua_setfield(L, -3, "taken");
     lua_pop(L, 1);
 }
 

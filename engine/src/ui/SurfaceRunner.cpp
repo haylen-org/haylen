@@ -12,6 +12,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/localization/CatalogsClient.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/Window.hpp"
@@ -75,19 +76,27 @@ void SurfaceRunner::queue(const platform::Event& input) {
 void SurfaceRunner::handleInput() {
     router.handleQueued();
     surface->takePointers(pointers);
-    const float scale = surface->getScale();
-    for (PointerEvent pointer : pointers) {
-        pointer.framebufferPosition = pointer.position * scale;
-        pointer.time = elapsed;
-        static_cast<void>(router.handle(pointer));
+    for (const PointerEvent& pointer : pointers) {
+        static_cast<void>(handlePointer(pointer));
     }
 
     guiLayer->advance(elapsed);
 }
 
+bool SurfaceRunner::handlePointer(const PointerEvent& event) {
+    PointerEvent pointer = event;
+    pointer.framebufferPosition = pointer.position * surface->getScale();
+    pointer.time = elapsed;
+    if (pointer.inputTime == 0.0) {
+        pointer.inputTime = platform::InputClock::toSeconds(platform::InputClock::now());
+    }
+
+    return router.handle(pointer);
+}
+
 // A surface that does not hold the keys reads the navigation of the player as idle, so only its pointers move its focus.
 void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys, bool describing) {
-    drawing = surface->getTarget().isValid();
+    drawing = surface->isVisible() && surface->getTarget().isValid();
     keys = holdsKeys;
     const std::shared_ptr<platform::Output>& output = surface->getOutput();
     const bool wanted = output ? accessibility.isOutputTreeWanted(output->getId()) : describing;
@@ -200,11 +209,48 @@ bool SurfaceRunner::perform(const platform::Accessibility::Request& request) {
     return AccessibilityActions::perform(request, context->getAccessibility(), focus, backend.getTextSession(), context->isRightToLeft());
 }
 
+// A box of a surface that shows on a curve covers on the screen what a row of points along its edges covers, and one that shows nowhere has no box.
+std::optional<math::Rect2D> SurfaceRunner::mapBox(const math::Rect2D& box, const Backend& screenBackend) const {
+    std::optional<math::Rect2D> covered{};
+    for (int step = 0; step <= kMapSteps; ++step) {
+        const float x = box.x + box.width * static_cast<float>(step) / static_cast<float>(kMapSteps);
+        for (const float y : {box.y, box.getBottom()}) {
+            const std::optional<math::Vec2> shown = surface->getScreenMap()({x, y});
+            if (!shown) {
+                continue;
+            }
+
+            const math::Vec2 place = screenBackend.toUi(*shown);
+            const math::Vec2 min = covered ? covered->getMin() : place;
+            const math::Vec2 max = covered ? covered->getMax() : place;
+            covered = math::Rect2D::fromMinMax({std::min(min.x, place.x), std::min(min.y, place.y)}, {std::max(max.x, place.x), std::max(max.y, place.y)});
+        }
+    }
+
+    return covered;
+}
+
 // The corners come in the design coordinates of the screen, and the elements of the surface lie in its UI units, so each box goes through the perspective of the corners into the UI coordinates of the screen.
 void SurfaceRunner::showOnScreen(AccessibilityTree& screen, const Backend& screenBackend) const {
-    const std::optional<std::array<math::Vec2, 4>>& corners = surface->getScreenCorners();
     AccessibilityTree& tree = context->getAccessibility();
-    if (!corners || !tree.isEnabled()) {
+    if (!tree.isEnabled()) {
+        return;
+    }
+
+    if (surface->getScreenMap()) {
+        for (const platform::AccessibilityElement& element : tree.getElements()) {
+            const std::optional<math::Rect2D> box = mapBox(element.box, screenBackend);
+            const std::optional<math::Rect2D> bounds = mapBox(element.bounds, screenBackend);
+            if (box && bounds) {
+                screen.adopt(element, *box, *bounds);
+            }
+        }
+
+        return;
+    }
+
+    const std::optional<std::array<math::Vec2, 4>>& corners = surface->getScreenCorners();
+    if (!corners) {
         return;
     }
 
@@ -225,7 +271,11 @@ void SurfaceRunner::showTheme(const Theme& theme, const Theme::Changes& changes,
 }
 
 bool SurfaceRunner::isMoving() const {
-    return context->isFrameRequested() || router.hasQueued() || guiLayer->isAnimating();
+    if (!surface->isVisible()) {
+        return false;
+    }
+
+    return surface->hasPointers() || context->isFrameRequested() || router.hasQueued() || guiLayer->isAnimating();
 }
 
 bool SurfaceRunner::isUsingKeyboard() const {

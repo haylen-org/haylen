@@ -84,6 +84,7 @@ class RenderWorld3DBinding final {
     static int teleport(lua_State* L);
     static int raycast(lua_State* L);
     static int raycastAll(lua_State* L);
+    static int point(lua_State* L);
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D::RaycastOptions readRaycastOptions(lua_State* L, int index);
     static int getMinDistance(lua_State* L);
     static int setMinDistance(lua_State* L);

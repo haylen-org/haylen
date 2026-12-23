@@ -1,8 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <string>
 
+#include "gpu/NullDevice.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -91,6 +96,65 @@ TEST_F(SurfaceTest, KeepsWhereTheTargetShowsOnTheScreenAndWhetherItDecorates) {
     EXPECT_EQ(fixture.lua("return tostring(surface.decorative) .. ' ' .. tostring(surface.screenCorners)"), "false nil");
     EXPECT_EQ(fixture.lua("return select(2, pcall(function() surface.screenCorners = {m.vec2(0, 0)} end))"), "The \"screenCorners\" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil.");
     EXPECT_EQ(fixture.lua("return select(2, pcall(function() surface.screenCorners = {m.vec2(0 / 0, 0), m.vec2(0, 0), m.vec2(0, 0), m.vec2(0, 0)} end))"), "The corners of a surface of the UI on the screen must be finite.");
+}
+
+// The pointer of the script answers at once whether the GUIs take it, and a surface that nobody sees or that waits for a target of the script keeps its GUIs.
+TEST_F(SurfaceTest, TellsWhichPointersItTakesAndDrawsWhereTheScriptSays) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        m = require('haylen.math')
+        graphics = require('haylen.graphics')
+        surface = ui.newSurface({width = 300, height = 200, mipmaps = true})
+        panel = ui.mount(ui.column{ui.button{id = 'open', text = 'Open', width = 100, height = 50}}, {surface = surface})
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(surface:pointer('down', 50, 25)) .. ' ' .. tostring(surface:pointer('up', 50, 25)) .. ' ' .. tostring(surface:pointer('down', 290, 190))"), "true true false");
+    EXPECT_EQ(fixture.lua("return tostring(surface.mipmaps) .. ' ' .. tostring(surface.visible) .. ' ' .. surface.target.texture.mipLevels"), "true true 9");
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().mipmapGenerations, 1);
+
+    fixture.runLua("surface.visible = false");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().mipmapGenerations, 0);
+    EXPECT_EQ(fixture.lua("return tostring(surface.visible) .. ' ' .. tostring(panel.mounted)"), "false true");
+
+    fixture.runLua("surface.visible = true own = surface.target image = graphics.newRenderTarget(300, 200) surface:setSharedTarget(image)");
+    EXPECT_EQ(fixture.lua("return tostring(surface.target.texture == image.texture)"), "true");
+    fixture.runLua("surface:setSharedTarget(nil)");
+    EXPECT_EQ(fixture.lua("return tostring(surface.target.texture == own.texture)"), "true");
+    EXPECT_NE(fixture.lua("surface:setSharedTarget(graphics.newRenderTarget(10, 10))").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("surface:close() return surface:pointer('down', 1, 1)").find("error: "), std::string::npos);
+}
+
+// A function of the script places the elements of screen readers on the screen until its owner ends.
+TEST_F(SurfaceTest, PlacesItsElementsWithTheMapOfTheScript) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        m = require('haylen.math')
+        surface = ui.newSurface({width = 300, height = 200})
+        ui.mount(ui.column{ui.button{id = 'open', text = 'Open'}}, {surface = surface})
+        asked, owner = 0, {}
+        surface:setScreenMap(function(point) asked = asked + 1 return m.vec2(point.x + 10, point.y + 20) end, {owner = owner})
+    )");
+    // clang-format on
+    fixture.engine().getAccessibility().setTreeEnabled(true);
+    fixture.frames(2);
+    // clang-format off
+    const auto hasButton = [this] {
+        const auto& elements = fixture.engine().getAccessibility().getElements();
+        return std::ranges::any_of(elements, [](const haylen::platform::AccessibilityElement& element) { return element.label == "Open"; });
+    };
+    // clang-format on
+    EXPECT_TRUE(hasButton());
+    EXPECT_EQ(fixture.lua("return tostring(asked > 0)"), "true");
+
+    fixture.runLua("owner = nil collectgarbage()");
+    fixture.frames(2);
+    EXPECT_FALSE(hasButton());
+    fixture.runLua("surface:setScreenMap(nil)");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 TEST_F(SurfaceTest, RefusesWrongShapesAndValues) {

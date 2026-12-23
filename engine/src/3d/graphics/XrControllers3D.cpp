@@ -71,6 +71,7 @@ void XrControllers3D::update(xr::Session& session, const Camera3D& camera) {
     }
 
     rays.clear();
+    aims.clear();
     events.clear();
     if (session.isRunning()) {
         prepare();
@@ -110,13 +111,10 @@ core::Connection XrControllers3D::onRay(RaySignal::Slot slot, RaySignal::Options
 
 // The listeners hear a copy of the events, which the next update reuses, so they never see a list that changes under them.
 void XrControllers3D::deliver() {
-    if (events.empty()) {
-        return;
-    }
-
-    delivered.assign(events.begin(), events.end());
     delivering = true;
     try {
+        point();
+        delivered.assign(events.begin(), events.end());
         for (const RayEvent& event : delivered) {
             listeners.emit(event);
         }
@@ -126,6 +124,34 @@ void XrControllers3D::deliver() {
     }
 
     delivering = false;
+}
+
+bool XrControllers3D::send(const Aim& aim, ui::PointerEvent::Kind kind, bool hovering) const {
+    return world->point({.id = aim.source, .kind = kind, .device = ui::PointerEvent::Device::Pen, .hovering = hovering}, aim.ray, {.layers = options.rayLayers});
+}
+
+// The rays reach the parts of the world before the listeners hear of them, so the event of a press tells whether a part took it.
+void XrControllers3D::point() {
+    using Kind = ui::PointerEvent::Kind;
+    for (std::size_t index = 0; index < aims.size(); ++index) {
+        const Aim aim = aims[index];
+        if (aim.gone) {
+            static_cast<void>(send(aim, Kind::Leave, true));
+            continue;
+        }
+
+        static_cast<void>(send(aim, Kind::Move, !aim.wasDown));
+        if (aim.down == aim.wasDown) {
+            continue;
+        }
+
+        const bool taken = send(aim, aim.down ? Kind::Down : Kind::Up, false);
+        for (RayEvent& event : events) {
+            if (event.source == aim.source && event.type == RayEvent::Type::Press && event.button == RayEvent::Button::Trigger) {
+                event.taken = taken;
+            }
+        }
+    }
 }
 
 void XrControllers3D::trackRay(Controller& controller, const xr::Session::InputSource& source, const Ray& cast) {
@@ -147,6 +173,7 @@ void XrControllers3D::trackRay(Controller& controller, const xr::Session::InputS
     }
 
     const std::uint32_t buttons = source.state.buttons;
+    aims.push_back({.source = controller.source, .ray = cast.ray, .wasDown = (controller.buttons & xr::Session::kTrigger) != 0, .down = (buttons & xr::Session::kTrigger) != 0});
     for (std::size_t index = 0; index < kRayButtons.size(); ++index) {
         const std::uint32_t button = kRayButtons[index];
         const bool down = (buttons & button) != 0;
@@ -165,6 +192,7 @@ void XrControllers3D::trackRay(Controller& controller, const xr::Session::InputS
 }
 
 void XrControllers3D::leaveRay(Controller& controller) {
+    aims.push_back({.source = controller.source, .ray = controller.ray, .gone = true});
     if (controller.hovered.isValid()) {
         events.push_back({.type = RayEvent::Type::Leave, .source = controller.source, .ray = controller.ray, .instance = controller.hovered});
         controller.hovered = {};

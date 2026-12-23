@@ -406,6 +406,12 @@ struct Renderer3D::State {
         Lines lines = Lines::All;
         int parity = 0;
 
+        // The order of a view that shows one picture of its world on the screen, which the parts of the world hear.
+        std::optional<int> order{};
+
+        // The point that the viewer of a view of a group sees from, the middle of the views of the group, or nothing for the position of the camera.
+        std::optional<math::Vec3> viewer{};
+
         // The eye that a view of a stereo camera shows, which takes the place of the eye of the camera.
         std::optional<Camera3D::Eye> eye{};
 
@@ -9038,6 +9044,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
     view.tone = toneMappings.find(camera.post.toneMapping)->second;
     ++stats.views;
+    world->seeParts({.world = world, .camera = view.camera, .destination = view.onScreen ? composer.getViewport().getVisibleRect() : destination, .pixels = {static_cast<float>(width), static_cast<float>(height)}, .viewer = sight.viewer.value_or(camera.position), .screenOrder = view.onScreen ? sight.order : std::nullopt});
     return viewCount++;
 }
 
@@ -9840,7 +9847,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
 
     if (!camera.stereo) {
         const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
-        const State::Sight sight{.camera = &camera, .position = camera.position, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area};
+        const State::Sight sight{.camera = &camera, .position = camera.position, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area, .order = options.order};
         current.composer.addEntry(*this, current.addView(world, sight, destination, samples, format), options.order);
         if (current.composer.getCurrentDestination() == 0) {
             current.offerPicks(*world, camera, options.order);
@@ -9938,6 +9945,7 @@ std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorl
     const math::Vec2 groupSize{std::max(1.0F, std::round(groupArea.width)), std::max(1.0F, std::round(groupArea.height))};
     const math::Mat4 groupProjection = group.getProjectionMatrix(groupSize, current.depth.depthRange, current.depth.reversedDepth);
     std::array<std::optional<State::Placement>, kMaxSubcameras> placements{};
+    math::Vec3 viewer{};
     for (std::size_t index = 0; index < subcameras.size(); ++index) {
         const Camera3D* subcamera = subcameras[index];
         if (subcamera == nullptr) {
@@ -9949,6 +9957,7 @@ std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorl
         }
 
         placements[index] = current.placeView(*subcamera, destination);
+        viewer = viewer + subcamera->position / static_cast<float>(subcameras.size());
     }
 
     if (current.waitsForShaders()) {
@@ -9964,7 +9973,7 @@ std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorl
         const Camera3D& subcamera = *subcameras[index];
         const State::Placement& placed = *placements[index];
         const math::Mat4 projection = subcamera.getProjectionMatrix(placed.size, current.depth.depthRange, current.depth.reversedDepth);
-        const State::Sight sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .group = &group, .groupProjection = groupProjection, .leader = leader};
+        const State::Sight sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .order = options.order, .viewer = viewer, .group = &group, .groupProjection = groupProjection, .leader = leader};
         const std::size_t view = current.addView(world, sight, destination, placed.samples, placed.format);
         current.composer.addEntry(*this, view, options.order);
         leader = leader.value_or(view);

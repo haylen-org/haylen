@@ -88,6 +88,9 @@ class SurfaceRunner final {
     [[nodiscard]] FocusNavigator& getFocus() noexcept {
         return focus;
     }
+    [[nodiscard]] const GuiLayer& getGuiLayer() const noexcept {
+        return *guiLayer;
+    }
 
     // Keeps a key, a character or an edit of text while the surface holds the keys, and the pointer over the window of its output in the points of the output.
     void queue(const platform::Event& input);
@@ -95,6 +98,9 @@ class SurfaceRunner final {
 
     // Hands the surface the input that arrived since the last frame: the queued events and the pointers that the app handed it.
     void handleInput();
+
+    // Hands the GUIs a pointer in the UI units of the surface at once and returns whether they take it.
+    bool handlePointer(const PointerEvent& event);
 
     // Starts the frame of the surface, whose focus follows the navigation of the player while the surface holds the keys. A surface that is no decoration builds the elements of screen readers: a surface of a render target while `describing` the screen, and a surface of an output while the platform wants the tree of the output.
     void beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys, bool describing);
@@ -120,6 +126,11 @@ class SurfaceRunner final {
     void forget(const Gui& gui);
 
   private:
+    // How many stretches of an edge of a box a surface that shows on a curve maps onto the screen.
+    static constexpr int kMapSteps = 8;
+
+    [[nodiscard]] std::optional<math::Rect2D> mapBox(const math::Rect2D& box, const Backend& screenBackend) const;
+
     // The pane of the GUIs of a surface.
     static constexpr Panes::Id kGuisPane = Panes::makeId("surface");
 

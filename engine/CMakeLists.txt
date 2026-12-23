@@ -1236,6 +1236,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/xr/Rig.cpp
   src/xr/RuntimeImages.cpp
   src/xr/Session.cpp
+  src/xr/SessionButton.cpp
   src/xr/SimulatorRuntime.cpp
   src/xr/SimulatorSession.cpp
   src/xr/TrackingSource.cpp
@@ -1579,6 +1580,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/CameraEffect3D.cpp
     src/3d/graphics/CameraShake3D.cpp
     src/3d/graphics/CameraComponent3D.cpp
+    src/3d/graphics/Captions3D.cpp
     src/3d/graphics/CameraTransition3D.cpp
     src/3d/graphics/ContactShadows3D.cpp
     src/3d/graphics/ContractAntialiasing3D.cpp
@@ -1606,6 +1608,10 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Impostor3D.cpp
     src/3d/graphics/InstanceCulling3D.cpp
     src/3d/graphics/Lens3D.cpp
+    src/3d/graphics/GuiPanel3D.cpp
+    src/3d/graphics/GuiPanelComponent3D.cpp
+    src/3d/graphics/GuiPanelShape3D.cpp
+    src/3d/graphics/GuiPanels3D.cpp
     src/3d/graphics/LensFlares3D.cpp
     src/3d/graphics/LightComponent3D.cpp
     src/3d/graphics/LightClusters3D.cpp

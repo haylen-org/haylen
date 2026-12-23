@@ -27,12 +27,14 @@
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/FrameRenderer.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::graphics {
@@ -320,6 +322,36 @@ TEST(DeviceTest, KeepsMipmapsOfLinearTexturesByDefault) {
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
     EXPECT_EQ(graphics::TextureImage::decode(png, {.filter = kLinear}, gpu::Device::Capabilities{}, graphics::ImageDecoders{}).getImage().getMipmaps().size(), 2U);
     EXPECT_TRUE(graphics::TextureImage::decode(png, {}, gpu::Device::Capabilities{}, graphics::ImageDecoders{}).getImage().getMipmaps().empty());
+}
+
+// A render target asked for mipmaps keeps every smaller level, which the GPU generates after each canvas and each capture that draws into it, while a target of several colors, of which canvases draw only the first, takes none.
+TEST(DeviceTest, GeneratesTheMipmapsOfARenderTargetAfterEachPass) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    graphics::Device& device = engine.getGraphics();
+    const graphics::Texture::Options smooth{.filter = graphics::Texture::Filter::Linear, .mipmaps = true};
+    const graphics::RenderTarget target = device.createRenderTarget(64, 16, smooth);
+    const graphics::RenderTarget plain = device.createRenderTarget(64, 16, {.filter = graphics::Texture::Filter::Linear});
+    EXPECT_EQ(target.getTexture().getMipLevels(), 7);
+    EXPECT_EQ(plain.getTexture().getMipLevels(), 1);
+    EXPECT_GT(target.getTexture().getResource()->getBytes(), plain.getTexture().getResource()->getBytes());
+    EXPECT_THROW(static_cast<void>(device.createRenderTarget(64, 16, smooth, {.colors = {gpu::Device::PixelFormat::Rgba8, gpu::Device::PixelFormat::Rgba8}})), std::invalid_argument);
+
+    // clang-format off
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&target, &plain](core::Engine& drawing) {
+        graphics2d::Renderer2D& renderer = drawing.getService<graphics2d::Renderer2D>();
+        renderer.beginTarget(target, graphics2d::Camera{});
+        renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
+        renderer.beginTarget(plain, graphics2d::Camera{});
+        renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
+        drawing.getFrameComposer().beginCapture(target);
+        renderer.beginScreen();
+        renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
+        drawing.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+    ASSERT_EQ(engine.getError(), nullptr);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().mipmapGenerations, 2);
 }
 
 // A texture holds colors of sRGB in the formats of images and of sRGB, and values as they are in the other formats, unless its options say otherwise, while an image of Display P3 becomes half floats of sRGB and only an image takes that color space.

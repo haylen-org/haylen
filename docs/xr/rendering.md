@@ -50,6 +50,8 @@ function Scene:render()
 end
 ```
 
+A [panel of GUIs](../3d/world-guis.md#panels-in-a-headset) of the world shows as a layer with one call in each frame, `panel:updateLayer(session, camera)`, which makes, moves and fills a layer of its own.
+
 The runtime `webXr` composes layers where the browser granted the feature `layers`, as [WebXR](webxr.md) describes. Every other runtime, such as `inline` and a browser without the feature, answers `unsupported` to the layer, and the engine then draws the image of the layer into an image of its own, which `graphics3d.renderSession` lays into the views as an unlit surface of the same shape at the same place, each layer in a view of its own after the world and the layers before it, so the app draws its layers the same way on every runtime and `layer.composed` tells which one it got. The surfaces of a layer infinitely far, a cube and an equirect of a radius of 0, lie around the head halfway to the far plane of the camera, where the eyes see them without parallax. A runtime that composes some kinds and not others draws the layers of the other kinds into the views, under the layers that it composes.
 
 The faces of a cube follow the layout of the cube panoramas of `capturePanorama`, in the order positive x, negative x, positive y, negative y, positive z and negative z, with the rows of each face from the top, as graphics APIs lay out cube textures, so an app fills a sky with six images of a cube or with the faces of a panorama that the renderer captured.

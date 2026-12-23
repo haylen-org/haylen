@@ -34,7 +34,7 @@ class FocusNavigator;
 class InputContext;
 class InputRouter;
 
-// The layer of the GUIs of the app, which owns the input of the backend of the UI, so the backend hears every event that reaches the layer once, and hit tests what the GUIs drew in the last frame, from the top, in the pane that the pointer is over, so a popup or a sheet takes the pointer from the GUIs under it. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out, and the areas of the UI that are no node, such as the surface of a sheet or a message, take the pointer through their pointer regions where they lie on top. A node that wins the pointer at once, such as a touch control or a slider that claims it, hears every later event of the pointer until it goes up. A press goes down on the innermost node that wants a press, which hears the pointer until it goes up or until the arena gives it to another member, such as an area that scrolls once the finger travels past the slop, which cancels the press. Every other pointer reaches the pointer frame of the UI, which the areas that scroll read, and the layer takes it only over what the GUIs drew. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are, and tell the innermost node which of its parts they are over. Keys, text and navigation actions go to the node with the focus and out from it to the root of its GUI, and a node that takes a key or an action that goes down hears it until it goes up. The keys and the text that no node takes reach the backend, which keeps them while a field edits.
+// The layer of the GUIs of the app, which owns the input of the backend of the UI, so the backend hears every event that reaches the layer once, and hit tests what the GUIs drew in the last frame, from the top, in the pane that the pointer is over, so a popup or a sheet takes the pointer from the GUIs under it. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out, and the areas of the UI that are no node, such as the surface of a sheet or a message, take the pointer through their pointer regions where they lie on top. A node that wins the pointer at once, such as a touch control or a slider that claims it, hears every later event of the pointer until it goes up. A press goes down on the innermost node that wants a press, which hears the pointer until it goes up or until the arena gives it to another member, such as an area that scrolls once the finger travels past the slop, which cancels the press. Every other pointer reaches the pointer frame of the UI, which the areas that scroll read, and the layer takes it only over what the GUIs drew, besides the play areas of the screen, where what the app shows under them, such as a panel of a 3D world, comes next. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are, and tell the innermost node which of its parts they are over. Keys, text and navigation actions go to the node with the focus and out from it to the root of its GUI, and a node that takes a key or an action that goes down hears it until it goes up. The keys and the text that no node takes reach the backend, which keeps them while a field edits.
 class GuiLayer final : public Layer {
   public:
     // How an arena ended, the GUI and node of the member that won, and the real time of the UI when it ended.
@@ -63,6 +63,11 @@ class GuiLayer final : public Layer {
 
     void setActionAnswer(ActionAnswer value) {
         actionAnswer = std::move(value);
+    }
+
+    // Whether the layers under this one hear the pointers over a play area, as the world that the app shows there does under the GUIs of the screen. A surface keeps them, since nothing of the app lies between its GUIs and what shows it.
+    void setPlayAreasOpen(bool value) noexcept {
+        playAreasOpen = value;
     }
 
     // Starts the frame of the backend, where the navigation actions that a node or a layer above this one holds stay up.
@@ -220,6 +225,9 @@ class GuiLayer final : public Layer {
     [[nodiscard]] bool isUsingPress(const Press& record) const;
     [[nodiscard]] bool isPlayArea(const Target& target) const;
 
+    // Whether the layer keeps a pointer from the layers under it, from the count of the targets of the path that the layer found under it last.
+    [[nodiscard]] bool keepsPointer(std::size_t depth) const;
+
     // Whether the node of a target hears the hover and the wheel over it.
     [[nodiscard]] bool takesHoverAndWheel(const Target& target) const;
 
@@ -262,6 +270,7 @@ class GuiLayer final : public Layer {
     std::array<Target, Gui::kMaxDepth> tracked{};
     std::size_t trackedCount = 0;
     bool trackedTouch = false;
+    bool playAreasOpen = false;
     std::array<Target, input::Controls::kKeyCount> keyHolders{};
     std::array<Target, NavigationInput::kActionCount> actionHolders{};
     std::bitset<input::Controls::kKeyCount> heldKeys;

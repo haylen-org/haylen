@@ -21,6 +21,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/xr/Session.hpp"
 
 namespace haylen::core {
@@ -35,7 +36,7 @@ namespace haylen::graphics3d {
 
 class XrRuntimeModels3D;
 
-// The controllers and the rays of the sources of input of an XR session in a 3D world, whose rays tell their listeners what they point at and press, so a GUI on a panel or an object of the world reacts to them. A controller that a hand holds shows the model that the runtime draws for it where the runtime has one, a file of glTF that loads on the task pool and whose nodes move and hide as the runtime tells, and otherwise the model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and every source casts its ray from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand takes no model of a controller, and a source that points with the head or a finger on a screen shows only its dot. The meshes are unlit, cast no shadow, take the layers of the options and are not pickable, so the rays and the raycasts of the world never meet them. The camera places the space of the session in the world, as `Renderer3D::renderSession` does.
+// The controllers and the rays of the sources of input of an XR session in a 3D world, whose rays tell their listeners what they point at and press, so an object of the world reacts to them, and reach the parts of the world that take pointers, such as the GUIs of a `GuiPanel3D`, as pens that hover, press with the trigger or the pinch of a hand, and scroll as they drag. A controller that a hand holds shows the model that the runtime draws for it where the runtime has one, a file of glTF that loads on the task pool and whose nodes move and hide as the runtime tells, and otherwise the model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and every source casts its ray from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand takes no model of a controller, and a source that points with the head or a finger on a screen shows only its dot. The meshes are unlit, cast no shadow, take the layers of the options and are not pickable, so the rays and the raycasts of the world never meet them. The camera places the space of the session in the world, as `Renderer3D::renderSession` does.
 class XrControllers3D final {
   public:
     struct Options {
@@ -59,7 +60,7 @@ class XrControllers3D final {
         std::optional<RenderWorld3D::Hit> hit{};
     };
 
-    // What a ray did in an update. It enters the pickable mesh that it starts to meet, moves while it meets the same mesh at another point, and leaves it as it meets another mesh, none or the source goes away. A press is the trigger or the squeeze of its source going down, which `button` names, on the mesh that the ray meets then, or on none, and its release names the same mesh, with the hit of the ray on it while the ray still meets it, so a GUI on a panel follows a press that slides off it. The `hit` of an enter, a move and a press is where the ray meets the mesh, with the coordinate of its texture in `uv`, and a leave has none.
+    // What a ray did in an update. It enters the pickable mesh that it starts to meet, moves while it meets the same mesh at another point, and leaves it as it meets another mesh, none or the source goes away. A press is the trigger or the squeeze of its source going down, which `button` names, on the mesh that the ray meets then, or on none, and its release names the same mesh, with the hit of the ray on it while the ray still meets it, so an object follows a press that slides off it. The `hit` of an enter, a move and a press is where the ray meets the mesh, with the coordinate of its texture in `uv`, and a leave has none.
     struct RayEvent {
         enum class Type : std::uint8_t {
             Enter,
@@ -81,6 +82,9 @@ class XrControllers3D final {
         math::Ray3D ray{};
         MeshInstance3D instance{};
         std::optional<RenderWorld3D::Hit> hit{};
+
+        // Whether a part of the world took the press of the trigger, such as a button of a GUI on a panel, so the app does nothing else for it.
+        bool taken = false;
     };
 
     using RaySignal = core::Signal<const RayEvent&>;
@@ -158,7 +162,18 @@ class XrControllers3D final {
         bool seen = false;
     };
 
+    // What the ray of a source does as a pointer of the world in an update.
+    struct Aim {
+        std::uint64_t source = 0;
+        math::Ray3D ray{};
+        bool wasDown = false;
+        bool down = false;
+        bool gone = false;
+    };
+
     void prepare();
+    void point();
+    bool send(const Aim& aim, ui::PointerEvent::Kind kind, bool hovering) const;
     [[nodiscard]] Controller& findController(std::uint64_t source);
     void place(Controller& controller, const xr::Session::InputSource& source, const Camera3D& camera, const Ray& cast);
     void placeModel(Controller& controller, const xr::Session::InputSource& source, const math::Mat4& grip);
@@ -181,6 +196,7 @@ class XrControllers3D final {
     std::unique_ptr<XrRuntimeModels3D> runtimeModels;
     std::vector<Controller> controllers;
     std::vector<Ray> rays;
+    std::vector<Aim> aims;
     std::vector<RayEvent> events;
     std::vector<RayEvent> delivered;
     RaySignal listeners;

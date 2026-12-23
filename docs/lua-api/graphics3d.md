@@ -57,6 +57,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newTextPath(curve, options)`](#graphics3dnewtextpathcurve-options) | A curve that a text follows | [TextPath3D](#textpath3d) |
 | [`graphics3d.setTexture(component, texture)`](#graphics3dsettexturecomponent-texture) | Nothing | [The sprite component](#the-sprite-component) |
 | [`graphics3d.setFont(component, font)`](#graphics3dsetfontcomponent-font) | Nothing | [The text component](#the-text-component) |
+| [`graphics3d.guiPanel(component)`](#graphics3dguipanelcomponent) | The panel of a component | [The panel component](#the-panel-component) |
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setMorphWeights(component, weights)`](#graphics3dsetmorphweightscomponent-weights) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.morphWeights(component)`](#graphics3dmorphweightscomponent) | A list of numbers | [The mesh component](#the-mesh-component) |
@@ -671,6 +672,23 @@ The properties of the `text3d` component, which `node:addComponent('text3d', opt
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
 | `visible` | boolean | `true` | Whether it shows while its node is on. |
+
+### The panel component
+
+The `guiPanel3d` component of a [3D node](nodes.md#component) shows a [`GuiPanel3D`](#guipanel3d) at the world transform of its node in the render world of the [world](nodes.md#world) of its tree, as the [guide of GUIs in the world](../3d/world-guis.md#on-nodes) explains. The panel leaves the render world while its node is off. An app without the plugin `haylen.ui` has no such component.
+
+```lua
+local component = machine:addComponent('guiPanel3d', {size = m.vec2(0.6, 0.4)})
+ui.mount(ui.button{text = 'Brew'}, {surface = graphics3d.guiPanel(component).surface})
+```
+
+#### graphics3d.guiPanel(component)
+
+Returns the [`GuiPanel3D`](#guipanel3d) of a [`Component`](nodes.md#component) of the type `guiPanel3d`, whose `surface` takes its GUIs. The component keeps the panel, so change it through the properties of the component. A component of another type raises `The component is no "guiPanel3d" component.`.
+
+#### Panel component properties
+
+The properties of the `guiPanel3d` component are the options of [`GuiPanel3D`](#guipanel3d) without `transform`, which is that of the node, with the same defaults, meanings and errors: `size`, `unitsPerMeter`, `curveRadius`, `resolution`, `maxSide`, `clearColor`, `color`, `interactive`, `focusOnPress`, `decorative`, `depthTest`, `lit`, `toneMapped`, `renderOrder`, `layers`, `castsShadows` and `visible`. Tweens animate `color`.
 
 ### The environment component
 
@@ -3040,9 +3058,27 @@ Adds a [`Text3D`](#text3d) and returns it. The table `options` takes every prope
 local sign = world:addText({text = 'Harbor', style = {size = 40, color = '#FFFFE9A8'}, transform = m.compose({0, 2.3, 0})})
 ```
 
+### world:addGuiPanel(options)
+
+Adds a [`GuiPanel3D`](#guipanel3d) and returns it. The table `options` is optional and takes every property of a panel and `owner`, whose end closes the surface of the panel, or the default owner without one. An unknown key raises `Unknown option "<key>".`, a value that no panel takes raises one of the errors of [GuiPanel3D](#guipanel3d), and an app without the plugin `haylen.ui` raises `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.`.
+
+```lua
+local menu = world:addGuiPanel({size = m.vec2(1.2, 0.8), curveRadius = 1.5, transform = m.compose({0, 1.5, -1.5}), owner = self})
+ui.mount(ui.button{text = 'Start'}, {surface = menu.surface})
+```
+
+### world:addCaptions(options)
+
+Adds a set of captions, [`Captions3D`](#captions3d), and returns it. The table `options` is optional and takes every property of the captions and `owner`, whose end ends them, or the default owner without one. An unknown key raises `Unknown option "<key>".`, a value that no captions take raises one of the errors of [Captions3D](#captions3d), and an app without the plugin `haylen.ui` raises `The captions of a world need the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use them.`.
+
+```lua
+local captions = world:addCaptions({owner = self})
+captions:show('Mind the step.', {speaker = 'Guide'})
+```
+
 ### world:remove(instance)
 
-Removes an instance, a [`Sprite3D`](#sprite3d) or a [`Text3D`](#text3d) of the world. A sprite or a text of another world raises `This sprite or text belongs to another render world.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
+Removes an instance, a [`Sprite3D`](#sprite3d), a [`Text3D`](#text3d), a [`GuiPanel3D`](#guipanel3d) or a [`Captions3D`](#captions3d) of the world. One of the last four of another world raises `This sprite, text, panel or set of captions belongs to another render world.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
 
 ```lua
 local m = require('haylen.math')
@@ -3095,9 +3131,31 @@ for _, hit in ipairs(world:raycastAll(camera:ray(input.mousePosition()))) do
 end
 ```
 
+### world:point(ray, kind, options)
+
+Hands a pointer that an aim casts along the [`Ray3D`](math.md#ray3d) `ray` to the first pickable thing that the ray meets, and returns whether a [`GuiPanel3D`](#guipanel3d) took it, as [pointing at a panel](../3d/world-guis.md#pointing-at-a-panel) explains. The mouse, fingers and pens of the screen reach the panels by themselves, and so do the rays of [`XrControllers3D`](#xrcontrollers3d), so this function serves every other aim, such as the middle of the view while the mouse is locked. The `kind` is `'down'`, `'move'`, `'up'`, `'cancel'`, `'wheel'`, `'enter'` or `'leave'`, where `'leave'` tells that the aim is gone. A panel that took a `'down'` hears every later event of that pointer until its `'up'` or `'cancel'`, wherever the ray goes.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | integer | `0` | The number of the pointer among those of its device, so several aims press at once. |
+| `device` | string | `'mouse'` | What the panel takes it for: `'mouse'`, `'touch'` or `'pen'`. A `'touch'` and a `'pen'` scroll by dragging. |
+| `button` | string | `'left'` | The mouse button of a press. |
+| `scrollX`, `scrollY` | number | `0` | The steps of a wheel, positive for scrolling up and to the left. |
+| `layers` | integer | every layer | The layers whose instances the ray reaches, as in [`world:raycast`](#worldraycastray-options). |
+| `hidden` | boolean | `false` | Whether the ray reaches what does not show, as in [`world:raycast`](#worldraycastray-options). |
+
+An unknown option raises `Unknown option "<key>".`.
+
+```lua
+local aim = camera:ray(960, 540)
+if input.mousePressed('left') and not world:point(aim, 'down') then
+    self:shoot(aim)
+end
+```
+
 ### world:contains(instance)
 
-Returns whether the mesh instance, the [`Sprite3D`](#sprite3d) or the [`Text3D`](#text3d) is in this world.
+Returns whether the mesh instance, the [`Sprite3D`](#sprite3d), the [`Text3D`](#text3d), the [`GuiPanel3D`](#guipanel3d) or the [`Captions3D`](#captions3d) is in this world.
 
 ```lua
 local m = require('haylen.math')
@@ -3454,6 +3512,136 @@ Gives the text the [text style](graphics2d.md#text-style) `style` in place of al
 local score = world:addText({text = '0', style = {size = 48}, transform = m.compose({0, 3, 0})})
 score.text = '100'
 score:setStyle({size = 64, color = '#FFFFC93C', outlineWidth = 4, outlineColor = '#FF241733'})
+```
+
+## GuiPanel3D
+
+A flat or curved panel of the world that shows GUIs, with its size in meters, which [`world:addGuiPanel`](#worldaddguipaneloptions) adds to a render world and which keeps its world alive, as the [guide of GUIs in the world](../3d/world-guis.md) explains. Its properties read and write the panel, and `surface`, `layer` and `valid` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | `Vec2` | `(1.6, 0.9)` | Its width and height in meters, whose width runs along the arc of a curved panel. |
+| `unitsPerMeter` | number | `400` | The units of the UI in one meter. |
+| `curveRadius` | number | `0` | The radius of its curve in meters: 0 for a flat panel, above 0 for one that bends around the viewer and below 0 for one that bends away. |
+| `resolution` | number | `0` | The pixels in a unit of the UI, or 0 for the pixels that the views of each frame show. |
+| `maxSide` | integer | `2048` | The most pixels of the longest side of its image. |
+| `clearColor` | `Color` | transparent | The color that its image clears to before the GUIs draw. |
+| `color` | `Color` | white | The color that multiplies the panel. |
+| `interactive` | boolean | `true` | Whether pointers and rays meet it. Without it, every ray of the world passes through. |
+| `focusOnPress` | boolean | `true` | Whether a press that its GUIs take gives it the keys, which any other press gives back to the screen. |
+| `decorative` | boolean | `false` | Whether screen readers leave it out. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides it. |
+| `lit` | boolean | `false` | Whether the lights of the world reach it. |
+| `toneMapped` | boolean | `false` | Whether the exposure and the tone mapping of the view reach its colors, which otherwise show as the theme gives them. |
+| `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see it. |
+| `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `visible` | boolean | `true` | Whether it shows. |
+| `transform` | `Mat4` | identity | Its world matrix, whose origin is the middle of the panel, which faces positive `z`. |
+| `surface` | [`Surface`](ui.md#surface) | | Where its GUIs mount, with the option `surface` of [`ui.mount`](ui.md#uimounttree-options). The panel sets its size, its scale and whether it is visible. |
+| `layer` | boolean | | Whether it shows as a composition layer of XR. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two values of one panel are `==`. A value that a property refuses leaves the panel as it was. A size that is not above 0 raises `The size of a panel of the world must be two finite numbers of meters above 0.`, a curve that closes on itself raises `The radius of a panel of the world must be a finite number of meters, 0 for a flat panel, whose whole turn is at least as long as the width of the panel.`, and the other numbers raise `The units per meter of a panel of the world must be a finite number above 0.`, `The resolution of a panel of the world, the pixels in a unit of the UI, must be a finite number above 0, or 0 for the pixels that the views show.`, `The longest side of the image of a panel of the world must be from 1 to <count> pixels.` and `The render order of a panel of the world must be from <least> to <most>.`.
+
+```lua
+local screen = world:addGuiPanel({size = m.vec2(0.8, 0.5), transform = m.compose({0, 1.4, -2})})
+ui.mount(ui.label{text = 'Ready'}, {surface = screen.surface})
+screen.color = m.color(1, 1, 1, 0.6)
+```
+
+### panel:worldPoint(point)
+
+Returns the `Vec3` of the world where the `Vec2` `point` of the surface lies, in units of the UI from its top left corner, such as to start an effect at a button.
+
+```lua
+local bounds = gui:bounds('open')
+self:sparkle(screen:worldPoint(m.vec2(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)))
+```
+
+### panel:findPoint(ray)
+
+Returns the `Vec2` of the surface, in units of the UI, where the [`Ray3D`](math.md#ray3d) `ray` of the world meets the front of the panel within its length, or `nil`.
+
+```lua
+local at = screen:findPoint(camera:ray(input.mousePosition()))
+```
+
+### panel:screenPoint(point)
+
+Returns the `Vec2` in design units where the topmost view of the last frame shows the `point` of the surface on the screen, or `nil` while no view on the screen shows it.
+
+```lua
+local corner = screen:screenPoint(m.vec2(0, 0))
+```
+
+### panel:updateLayer(session, camera)
+
+Shows the panel as a [composition layer](../xr/rendering.md#composition-layers) of the [`XrSession`](xr.md#xrsession) `session`, over the world and as sharp as the headset can show, and returns whether it does. The app calls it in each frame with the [`Camera3D`](#camera3d) that places the space of the session, as [`controllers:update`](#controllersupdatesession-camera) takes it. The panel stays in the world where the runtime composes no layers and while the session does not run. Pointers reach it in both cases. A panel with a `curveRadius` below 0 raises `A panel of the world that bends away from the viewer has no layer of XR. Give it a curve radius of 0 or above.`.
+
+```lua
+local sharp = menu:updateLayer(session, camera)
+```
+
+### panel:removeLayer()
+
+Takes the panel from its layer back into the world.
+
+```lua
+menu:removeLayer()
+```
+
+## Captions3D
+
+The captions of what is heard in a world, which [`world:addCaptions`](#worldaddcaptionsoptions) adds to a render world and which keep their world alive, as the [guide of GUIs in the world](../3d/world-guis.md#captions) explains. Their properties read and write them, and `count` and `valid` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `placement` | string | `'head'` | Where they show: `'head'`, before the eyes of the person, or `'world'`, over the `point`. |
+| `point` | `Vec3` | zero | The point of the world under the middle of their lower edge, for the placement `'world'`. |
+| `distance` | number | `2` | How far from the person they lie, in meters, for the placement `'head'`. |
+| `elevation` | number | `0.35` | How far under the middle of the sight their lower edge lies, in radians, for the placement `'head'`. A view too narrow to show it there lifts them. |
+| `width` | number | `0.75` | The angle that they span at most, in radians. |
+| `slack` | number | `0.25` | How far the head turns in a headset before they follow, in radians. |
+| `followTime` | number | `0.4` | About how long they take to follow, in seconds. They follow at once for 0 and while the system asks for reduced motion. |
+| `depthTest` | boolean | `false` | Whether things of the world in front of them hide them. |
+| `layers` | integer | every layer | The layers whose cameras see them. |
+| `visible` | boolean | `true` | Whether they show. |
+| `count` | integer | | The captions whose time did not end. |
+| `valid` | boolean | | Whether they are still in their world. |
+
+Two values of one set of captions are `==`. A value that a property refuses leaves them as they were. The errors are `The point of the captions of a world must be of finite numbers.`, `The distance of the captions of a world must be a finite number of meters above 0.`, `The elevation of the captions of a world must be an angle within a quarter turn, in radians.`, `The width of the captions of a world must be an angle from 0.1 to 2 radians.` and `The slack and the time to follow of the captions of a world must be finite numbers of 0 or more.`.
+
+### captions:show(text, options)
+
+Shows a caption under those that show, and returns its number, which `captions:remove` takes. The `text` is a [text value](ui.md#value-types) of the UI, such as a string or a translation. At most three captions show at once, so the oldest one leaves for a fourth.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `speaker` | text | none | Who says it, which shows over the text. |
+| `duration` | number | the time to read it | The seconds that it shows, or 0 until the app removes it. Without it, a caption shows for a second for each 15 characters, from 1.5 to 8 seconds. |
+
+An empty text raises `A caption needs a text.`, a duration that is not a finite number of 0 or more raises `The duration of a caption must be a finite number of seconds of 0 or more.`, and captions whose owner ended raise `These captions of a world ended with their owner or with the app. Add new ones to the world.`.
+
+```lua
+captions:show('The tide is coming in.', {speaker = 'Fisher', duration = 4})
+```
+
+### captions:remove(caption)
+
+Takes away the caption with the number `caption` before its time ends, and returns whether it still showed.
+
+```lua
+local waiting = captions:show('Waiting for the other players.', {duration = 0})
+captions:remove(waiting)
+```
+
+### captions:clear()
+
+Takes every caption away.
+
+```lua
+captions:clear()
 ```
 
 ## TextPath3D
@@ -4177,7 +4365,7 @@ graphics3d.renderSession(world, session, camera)
 
 ### controllers:on(event, fn, options)
 
-Calls `fn(event)` with what the rays do in each update and returns a [`Connection`](signal.md#connection). The table `options` takes `owner`, whose end ends the listener. A listener runs inside `controllers:update`, whose caller hears its error, once the update placed every source, in the order of the sources. A name that is no event raises the error of the enum.
+Calls `fn(event)` with what the rays do in each update and returns a [`Connection`](signal.md#connection). The table `options` takes `owner`, whose end ends the listener. A listener runs inside `controllers:update`, whose caller hears its error, once the update placed every source, in the order of the sources. The rays point at the GUIs of the panels of the world by themselves: the trigger presses and a drag scrolls. A name that is no event raises the error of the enum.
 
 | Event | When |
 | --- | --- |
@@ -4187,7 +4375,7 @@ Calls `fn(event)` with what the rays do in each update and returns a [`Connectio
 | `press` | The trigger or the squeeze of the source goes down, on the mesh that the ray meets then, or on none. |
 | `release` | The button goes up, or its source goes away, which names the mesh of its press, so a GUI on a panel follows a press that slides off it. |
 
-The table `event` holds `type`, the name of the event, `source`, the number of its source of input, `button`, `trigger` or `squeeze` for a press and a release, `ray`, the `Ray3D` of the update, `instance`, the `MeshInstance3D` that the event is about, absent for a press or a release on no mesh, and `hit`, what [`world:raycast`](#worldraycastray-options) reports where the ray meets that mesh, with its `uv`, absent for a leave and for a release away from the mesh.
+The table `event` holds `type`, the name of the event, `source`, the number of its source of input, `button`, `trigger` or `squeeze` for a press and a release, `ray`, the `Ray3D` of the update, `instance`, the `MeshInstance3D` that the event is about, absent for a press or a release on no mesh, and `hit`, what [`world:raycast`](#worldraycastray-options) reports where the ray meets that mesh, with its `uv`, absent for a leave and for a release away from the mesh. Its `taken` tells whether a [`GuiPanel3D`](#guipanel3d) under the ray took the event, so the app leaves a press that a button of a panel answers.
 
 ```lua
 controllers:on('press', function(event)
@@ -4958,7 +5146,25 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `A text along a path stays on its curve, so it faces no camera and keeps no size on the screen.` | Raised by [Text3D](#text3d), as its section explains. |
 | `The style of a text of 3D takes no anchor, rotation, scale or pixel snap. Use the anchor and the transform of the text instead.` | Raised by [Text3D](#text3d), as its section explains. |
 | `Text in the world needs the plugin "haylen.text". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addText`, as its section explains. |
-| `This sprite or text belongs to another render world.` | Raised by `world:remove`, as its section explains. |
+| `This sprite, text, panel or set of captions belongs to another render world.` | Raised by `world:remove`, as its section explains. |
+| `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addGuiPanel`, as its section explains. |
+| `The size of a panel of the world must be two finite numbers of meters above 0.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
+| `The radius of a panel of the world must be a finite number of meters, 0 for a flat panel, whose whole turn is at least as long as the width of the panel.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
+| `The units per meter of a panel of the world must be a finite number above 0.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
+| `The resolution of a panel of the world, the pixels in a unit of the UI, must be a finite number above 0, or 0 for the pixels that the views show.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
+| `The longest side of the image of a panel of the world must be from 1 to <count> pixels.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
+| `The render order of a panel of the world must be from <least> to <most>.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
+| `A panel of the world that bends away from the viewer has no layer of XR. Give it a curve radius of 0 or above.` | Raised by `panel:updateLayer`, as its section explains. |
+| `The component is no "guiPanel3d" component.` | Raised by `graphics3d.guiPanel`, as its section explains. |
+| `The captions of a world need the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use them.` | Raised by `world:addCaptions`, as its section explains. |
+| `The point of the captions of a world must be of finite numbers.` | Raised by [Captions3D](#captions3d), as its section explains. |
+| `The distance of the captions of a world must be a finite number of meters above 0.` | Raised by [Captions3D](#captions3d), as its section explains. |
+| `The elevation of the captions of a world must be an angle within a quarter turn, in radians.` | Raised by [Captions3D](#captions3d), as its section explains. |
+| `The width of the captions of a world must be an angle from 0.1 to 2 radians.` | Raised by [Captions3D](#captions3d), as its section explains. |
+| `The slack and the time to follow of the captions of a world must be finite numbers of 0 or more.` | Raised by [Captions3D](#captions3d), as its section explains. |
+| `A caption needs a text.` | Raised by `captions:show`, as its section explains. |
+| `The duration of a caption must be a finite number of seconds of 0 or more.` | Raised by `captions:show`, as its section explains. |
+| `These captions of a world ended with their owner or with the app. Add new ones to the world.` | Raised by `captions:show`, as its section explains. |
 | `A text path of 3D follows a curve of "haylen.math", such as one of "spline3d", "curvePath3d" or "helix".` | Raised by `graphics3d.newTextPath`, as its section explains. |
 | `The offset of the path of a text of 3D must be a finite number of meters.` | Raised by [TextPath3D](#textpath3d), as its section explains. |
 | `The distance of a text of 3D from its path must be a finite number of meters.` | Raised by [TextPath3D](#textpath3d), as its section explains. |

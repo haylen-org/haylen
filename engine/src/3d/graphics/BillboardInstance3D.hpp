@@ -14,6 +14,9 @@ class BillboardInstance3D final {
     // Adds the instance or gives it what changed, with the layers, the shadows, the visibility and the culling that the billboard says.
     void show(RenderWorld3D& world, const Billboard3D& billboard, RenderWorld3D::InstanceOptions options);
     void remove(RenderWorld3D& world) noexcept;
+    [[nodiscard]] bool holds(MeshInstance3D value) const noexcept {
+        return instance == value;
+    }
 
   private:
     std::optional<MeshInstance3D> instance;

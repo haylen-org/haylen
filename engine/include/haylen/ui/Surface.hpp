@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -25,14 +26,18 @@ namespace haylen::ui {
 // A place besides the screen where GUIs draw, with its own size, scale, safe area, focus and input: a render target that the app shows anywhere, such as on a panel in a 3D world, which takes the pointer that the app hands it, or an output of the app on another display, whose window hands it the pointer where the platform reports it. The GUIs that mount on a surface lay out in its area and draw into its target in every frame of the UI. `Ui::createSurface` makes one.
 class Surface final {
   public:
-    // The size of a render target in pixels, the pixels of one UI unit, the insets of its safe area in UI units and the color that its target clears to before the GUIs draw.
+    // The size of a render target in pixels, the pixels of one UI unit, the insets of its safe area in UI units, the color that its target clears to before the GUIs draw, and whether the target keeps mipmaps, which the UI makes after each draw, so what shows it small or at an angle samples it cleanly.
     struct Options {
         int width = 0;
         int height = 0;
         float scale = 1.0F;
         math::Insets safeInsets{};
         math::Color clear = math::Color::transparent();
+        bool mipmaps = false;
     };
+
+    // Where a point of the surface in its UI units shows on the screen, in the design coordinates of the screen, or nothing for a point that shows nowhere, such as one behind the camera.
+    using ScreenMap = std::function<std::optional<math::Vec2>(math::Vec2)>;
 
     // The longest side of the target of a surface in pixels.
     static constexpr int kMaxSide = 4096;
@@ -60,6 +65,10 @@ class Surface final {
     [[nodiscard]] math::Vec2 getSize() const noexcept;
     [[nodiscard]] math::Rect2D getSafeRect() const noexcept;
 
+    [[nodiscard]] bool hasMipmaps() const noexcept {
+        return options.mipmaps;
+    }
+
     [[nodiscard]] math::Color getClearColor() const noexcept {
         return options.clear;
     }
@@ -81,11 +90,36 @@ class Surface final {
     }
     void setScreenCorners(const std::optional<std::array<math::Vec2, 4>>& value);
 
+    // The map of the points of the surface onto the screen, for a target that shows on something other than a flat rectangle, such as a curved panel, which takes the place of the corners while it is set, or null. Throws `std::logic_error` for the surface of an output.
+    [[nodiscard]] const ScreenMap& getScreenMap() const noexcept {
+        return screenMap;
+    }
+    void setScreenMap(ScreenMap value);
+
+    // Whether anyone sees what the surface shows, which the app turns off while its target shows nowhere, such as a panel behind the camera: its GUIs then keep their state and the target its last image, and neither costs a frame.
+    [[nodiscard]] bool isVisible() const noexcept {
+        return visible;
+    }
+    void setVisible(bool value) noexcept {
+        visible = value;
+    }
+
+    // Draws the GUIs into a target of the caller in place of that of the surface from the next frame on, such as the image that a composition layer of XR hands out for the frame, or into its own again with nothing. While the caller hands an invalid target, the GUIs do not draw. Throws `std::invalid_argument` for a target whose size is not that of the surface, and `std::logic_error` for the surface of an output.
+    void setSharedTarget(const std::optional<graphics::RenderTarget>& value);
+
     // Gives a surface of a render target a new size in pixels, scale and safe area, with a new target. Throws `std::invalid_argument` as the constructor does, and `std::logic_error` for the surface of an output, whose output sets them.
     void reshape(const Options& value);
 
     // Hands the surface a pointer in its UI units, such as where a ray from a camera meets a panel that shows the surface, which the GUIs of the surface hear in the next frame of the UI. Throws `std::invalid_argument` for a position that is not finite.
     void pointer(const PointerEvent& event);
+
+    // Throws `std::invalid_argument` for a pointer whose position is not finite.
+    static void checkPointer(const PointerEvent& event);
+
+    // Whether pointers that the app handed the surface wait for the next frame of the UI.
+    [[nodiscard]] bool hasPointers() const noexcept {
+        return !pointers.empty();
+    }
 
     // Moves the pointers that the app handed the surface since the last frame into the storage of the UI, which the next call reuses.
     void takePointers(std::vector<PointerEvent>& out);
@@ -98,13 +132,17 @@ class Surface final {
 
   private:
     static void checkOptions(const Options& value);
+    [[nodiscard]] graphics::RenderTarget createTarget() const;
 
     graphics::Device& graphics;
     Options options;
     std::shared_ptr<platform::Output> output;
     graphics::RenderTarget target;
+    std::optional<graphics::RenderTarget> sharedTarget;
     std::vector<PointerEvent> pointers;
     std::optional<std::array<math::Vec2, 4>> screenCorners;
+    ScreenMap screenMap;
+    bool visible = true;
     bool decorative = false;
     bool closed = false;
 };

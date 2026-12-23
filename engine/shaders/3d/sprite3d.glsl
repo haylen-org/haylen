@@ -19,7 +19,7 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The settings hold 1 in their first number when the texture holds sRGB values that the sampler does not decode.
+// The settings hold 1 in their first number when the texture holds sRGB values that the sampler does not decode, and 1 in the second for the texture of a render target, whose colors a draw left multiplied by their alpha.
 layout(binding=6) uniform sprite3d_material {
     vec4 sprite_settings;
 };
@@ -29,6 +29,9 @@ layout(binding=0) uniform sampler sprite_sampler;
 
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec4 texel = texture(sampler2D(sprite_texture, sprite_sampler), f.uv);
+    if (sprite_settings.y > 0.5) {
+        texel.rgb /= max(texel.a, 1.0 / 255.0);
+    }
     if (sprite_settings.x > 0.5) {
         texel.rgb = haylen_decode_srgb(texel.rgb);
     }

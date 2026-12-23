@@ -86,6 +86,99 @@ RenderWorld3D::ContourReach RenderWorld3D::measureContours(std::span<const Mater
     return reach;
 }
 
+void RenderWorld3D::seeParts(const View& view) {
+    for (std::size_t index = 0; index < parts.size(); ++index) {
+        const std::shared_ptr<Part> part = parts[index];
+        part->see(view);
+    }
+}
+
+void RenderWorld3D::Part::see(const View&) {}
+
+bool RenderWorld3D::Part::takesPointers(MeshInstance3D) const noexcept {
+    return false;
+}
+
+bool RenderWorld3D::Part::handlePointer(const ui::PointerEvent&, const math::Ray3D&, const Hit*) {
+    return false;
+}
+
+std::shared_ptr<RenderWorld3D::Part> RenderWorld3D::findPointed(const Hit& hit) const {
+    const auto found = std::ranges::find_if(parts, [&hit](const std::shared_ptr<Part>& part) { return part->takesPointers(hit.instance); });
+    return found != parts.end() ? *found : nullptr;
+}
+
+// A part may leave the world or change the pointers while it hears one, so the record is found again after each call.
+bool RenderWorld3D::point(const ui::PointerEvent& event, const math::Ray3D& ray, const RaycastOptions& options) {
+    using Kind = ui::PointerEvent::Kind;
+    const auto find = [this, &event] { return std::ranges::find_if(pointers, [&event](const PointerRecord& record) { return record.device == event.device && record.id == event.id; }); };
+    const auto known = find();
+    const std::shared_ptr<Part> before = known != pointers.end() ? known->part.lock() : nullptr;
+    const bool pressed = known != pointers.end() && known->pressed;
+    if (known != pointers.end() && (!before || !before->isInWorld(*this))) {
+        pointers.erase(known);
+        return pressed;
+    }
+
+    if (event.kind == Kind::Leave) {
+        if (before) {
+            pointers.erase(known);
+            if (pressed) {
+                ui::PointerEvent cancel = event;
+                cancel.kind = Kind::Cancel;
+                static_cast<void>(before->handlePointer(cancel, ray, nullptr));
+            }
+
+            static_cast<void>(before->handlePointer(event, ray, nullptr));
+        }
+
+        return false;
+    }
+
+    const std::optional<Hit> hit = raycast(ray, options);
+    const std::shared_ptr<Part> over = hit ? findPointed(*hit) : nullptr;
+    if (pressed) {
+        const bool ends = event.kind == Kind::Up || event.kind == Kind::Cancel;
+        if (ends) {
+            known->pressed = false;
+        }
+
+        if (ends && (over != before || event.device == ui::PointerEvent::Device::Touch)) {
+            pointers.erase(known);
+        }
+
+        static_cast<void>(before->handlePointer(event, ray, over == before ? &*hit : nullptr));
+        return true;
+    }
+
+    if (before && over != before) {
+        ui::PointerEvent leave = event;
+        leave.kind = Kind::Leave;
+        pointers.erase(known);
+        static_cast<void>(before->handlePointer(leave, ray, nullptr));
+    }
+
+    // A finger does not hover, so a part hears only the fingers that went down on it.
+    const bool finger = event.device == ui::PointerEvent::Device::Touch;
+    if (!over || (finger && event.kind != Kind::Down)) {
+        return false;
+    }
+
+    const bool taken = over->handlePointer(event, ray, &*hit);
+    const bool press = taken && event.kind == Kind::Down;
+    if (finger && !press) {
+        return false;
+    }
+
+    if (const auto record = find(); record != pointers.end()) {
+        record->pressed = press;
+    } else {
+        pointers.push_back({.device = event.device, .id = event.id, .part = over, .pressed = press});
+    }
+
+    return taken;
+}
+
 MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     if (!options.mesh.isValid()) {
         throw std::invalid_argument("A mesh instance needs a mesh.");
