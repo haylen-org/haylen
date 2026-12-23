@@ -2804,7 +2804,12 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
     }
 
     const std::string program = getProgram(shader);
-    throw std::invalid_argument(std::format("The shader \"{}\" has no variant with the features {}, which a draw of its material needs. Add them to its \"@variants {}\" lines, or leave those lines out to take the variants of \"haylen/3d/{}.glsl\".", shader.getName(), names, program, program));
+
+    // Only the shadows draw a surface whose shader has no caster at all, and most such surfaces, such as a sky, cast none.
+    const std::vector<std::string_view> declared = shader.getFeatures();
+    const bool casts = pass != Pass::Caster || std::ranges::find(declared, Material3D::kCasterFeature) != declared.end();
+    const std::string_view advice = casts ? "Add them" : "If the surface should cast no shadow, such as a sky, set \"castsShadows\" to \"false\" on its instance. Otherwise add them";
+    throw std::invalid_argument(std::format("The shader \"{}\" has no variant with the features {}, which a draw of its material needs. {} to its \"@variants {}\" lines, or leave those lines out to take the variants of \"haylen/3d/{}.glsl\".", shader.getName(), names, advice, program, program));
 }
 
 // The variant with the features of the bits, or, for a surface shader of its own, the variant that leaves out the fewest attributes of the mesh, with the features that the bits asked for.

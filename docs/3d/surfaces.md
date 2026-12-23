@@ -262,7 +262,7 @@ An instance with an outline draws its mask with the variant of `outline`, which 
 
 A skinned or morphed caster of depth draws with the variant of `preskinned` in the place of `skin` and `morph` on a device that bends such instances for the shadow maps in a compute program, as [skinned and morphed instances](render-worlds.md#skinned-and-morphed-instances) describe, which reads the positions that the program bent and runs the vertex hook on them. A source that declares its own caster lines takes it next to the skin and the morph targets, such as `@variants surface3d (caster) [mask] [skin|morph|skin morph|preskinned]`, and a source whose variants leave it out bends its casters in every shadow map.
 
-A draw that needs a variant the package lacks raises `The shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants surface3d" lines, or leave those lines out to take the variants of "haylen/3d/surface3d.glsl".` at its first draw.
+A draw that needs a variant the package lacks raises `The shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants surface3d" lines, or leave those lines out to take the variants of "haylen/3d/surface3d.glsl".` at its first draw. A surface whose shader declares no variant of `caster` stops the first shadow map that it would cast into with the same sentence, which then also says `If the surface should cast no shadow, such as a sky, set "castsShadows" to "false" on its instance.`
 
 ## Shapes that a ray marches through
 
@@ -446,8 +446,39 @@ Three libraries of the shader library build contracts of their own on the surfac
 | Library | What it draws | What a source does | What its material needs |
 | --- | --- | --- | --- |
 | `haylen/3d/particles3d.glsl` | Particles, each copy of a batch of the quad of `particles3d.newQuadMesh` a quad that faces the camera, sized and turned by the first axis of its matrix, as the `'particle'` surface of the engine draws them. | Pastes `haylen_particle3d_vertex` into its `surface_vertex` block, calls `haylen_particle_billboard(v)` from its vertex hook and gives each point its color, its alpha and its `additive` share. | The settings of particles, as the [particles guide](particles.md) explains. |
-| `haylen/3d/skydome3d.glsl` | A sky on a closed mesh around the camera, such as a sphere larger than the world and inside the far end of the view, which stays centered on the eye, so it never comes closer as the camera moves. | Pastes `haylen_skydome3d_vertex` into its `surface_vertex` block and calls `haylen_skydome(v)` from its vertex hook, and pastes `haylen_skydome3d_fragment` into its `surface_fragment` block and reads the direction of each point of the sky with `haylen_sky_direction(f)`. | The `unlit` model, faces that the camera sees from inside, such as `doubleSided`, and instances that cast no shadow. |
-| `haylen/3d/fog3d.glsl` | A volume of fog inside a box mesh from -0.5 to 0.5 along each axis, such as `graphics3d.newBoxMesh` of size 1, which the matrix of its instance places, scales and turns, seen from outside or from within. | Pastes `haylen_fog3d_vertex` into its `surface_vertex` block and calls `haylen_fog_volume(v)` from its vertex hook, and pastes `haylen_fog3d_fragment` into its `surface_fragment` block, finds the part of the ray of the pixel inside the box and in front of the opaque surfaces with `haylen_fog_segment(f)`, marches its density along it, sets `position` to the start of the segment and its alpha to the share of the light that the fog hides. | The `blend` alpha mode, the `unlit` model, `doubleSided`, a `softDistance` above 0, which gives the fog the depth of the surfaces behind it, and instances that cast no shadow. |
+| `haylen/3d/skydome3d.glsl` | A sky on a closed mesh around the camera, such as a sphere larger than the world and inside the far end of the view, which stays centered on the eye, so it never comes closer as the camera moves. | Pastes `haylen_skydome3d_vertex` into its `surface_vertex` block and calls `haylen_skydome(v)` from its vertex hook, and pastes `haylen_skydome3d_fragment` into its `surface_fragment` block and reads the direction of each point of the sky with `haylen_sky_direction(f)`. | The `unlit` model, faces that the camera sees from inside, such as `doubleSided`, and `castsShadows` set to `false` on its instance, as the example below does, since a sky has no variants for the shadow maps. |
+| `haylen/3d/fog3d.glsl` | A volume of fog inside a box mesh from -0.5 to 0.5 along each axis, such as `graphics3d.newBoxMesh` of size 1, which the matrix of its instance places, scales and turns, seen from outside or from within. | Pastes `haylen_fog3d_vertex` into its `surface_vertex` block and calls `haylen_fog_volume(v)` from its vertex hook, and pastes `haylen_fog3d_fragment` into its `surface_fragment` block, finds the part of the ray of the pixel inside the box and in front of the opaque surfaces with `haylen_fog_segment(f)`, marches its density along it, sets `position` to the start of the segment and its alpha to the share of the light that the fog hides. | The `blend` alpha mode, the `unlit` model, `doubleSided`, a `softDistance` above 0, which gives the fog the depth of the surfaces behind it, and `castsShadows` set to `false` on its instance. |
+
+A sky gives each direction its color, and its instance casts no shadow.
+
+```glsl
+@include haylen/3d/skydome3d.glsl
+
+@block surface_vertex
+@include_block haylen_skydome3d_vertex
+
+void haylen_vertex(inout HaylenVertex v) {
+    haylen_skydome(v);
+}
+@end
+
+@block surface_fragment
+@include_block haylen_skydome3d_fragment
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    float height = max(haylen_sky_direction(f).y, 0.0);
+    s.base_color = mix(vec3(0.6, 0.8, 1.0), vec3(0.1, 0.3, 0.8), height);
+}
+@end
+```
+
+```lua
+local sky = graphics3d.newMaterial({shader = assets.shader('shaders/sky.shader'), model = 'unlit', doubleSided = true})
+local dome = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 450}))
+world:add({mesh = dome, materials = {sky}, castsShadows = false})
+```
+
+A fog marches the ray of each pixel through its box.
 
 ```glsl
 @include haylen/3d/fog3d.glsl

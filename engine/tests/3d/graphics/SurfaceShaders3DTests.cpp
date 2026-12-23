@@ -243,6 +243,17 @@ TEST_F(SurfaceShaders3DTest, DrawsASkyThatHasNoCasterBehindALargeBatch) {
     EXPECT_EQ(draws, std::vector<int>{1});
 }
 
+// A sky whose instance casts shadows as every instance does by default stops at the first shadow map with the sentence that says how a sky casts none.
+TEST_F(SurfaceShaders3DTest, TellsASkyInAShadowMapHowToCastNoShadow) {
+    const graphics::Shader sky = graphics::Shader::parse(test::MaterialShaders::read("surface-sky"));
+    static_cast<void>(world->add({.mesh = makeQuad(), .materials = {Material3D::create({.model = Material3D::Model::Unlit, .shader = sky})}}));
+    static_cast<void>(world->addLight({.direction = {0.3F, -1.0F, -0.2F}, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(2);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("If the surface should cast no shadow, such as a sky, set \"castsShadows\" to \"false\" on its instance."), std::string_view::npos) << fixture.engine().getError()->what();
+}
+
 // The vertex hook of a surface shader may move its vertices with the time of its world, as the wind moves the foliage, so the tile of a spot light that sees such a caster draws again in every frame instead of keeping its depths.
 TEST_F(SurfaceShaders3DTest, DrawsTheShadowTilesOfHookedCastersInEveryFrame) {
     static_cast<void>(world->add({.mesh = makeQuad(), .materials = {makeMaterial("foliage")}}));
