@@ -371,17 +371,20 @@ void DebugPlugin::readRecentLog(std::vector<debug::LogLine>& recent) const {
     }
 }
 
-// The observer is global to the process, so only a running plugin installs it, and events go through the queue because objects come and go on any thread.
+// Events go through the queue because objects come and go on any thread. Every app that runs in the process, such as an embedded one, observes the objects by itself.
 void DebugPlugin::setObjectEvents(bool value) {
-    objectEvents = value && owner != nullptr;
-    if (!objectEvents) {
-        debug::ObjectCounter::setObserver({});
+    if (hasObjectEvents() == value || owner == nullptr) {
+        return;
+    }
+
+    if (!value) {
+        objectEvents.disconnect();
         return;
     }
 
     core::EventBus* events = &owner->getEvents();
     // clang-format off
-    debug::ObjectCounter::setObserver([events](std::string_view type, bool created, std::size_t count) {
+    objectEvents = debug::ObjectCounter::addObserver([events](std::string_view type, bool created, std::size_t count) {
         if (created) {
             events->post(ObjectCreated{.type = std::string(type), .count = count});
             return;

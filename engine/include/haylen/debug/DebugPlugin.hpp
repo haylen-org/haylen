@@ -86,7 +86,7 @@ class DebugPlugin final : public core::Plugin {
         }
     };
 
-    // An object of a counted type came or went, with the count of that type after it. Objects come and go on any thread, so these events reach their listeners at the end of the frame.
+    // Objects of a counted type came or went, with how many of them did at once. Objects come and go on any thread, so these events reach their listeners at the end of the frame.
     struct ObjectCreated {
         std::string type;
         std::size_t count = 0;
@@ -187,7 +187,7 @@ class DebugPlugin final : public core::Plugin {
     // Publishes `objectCreated` and `objectDestroyed` on the event bus, queued for the end of the frame, for every object the statistics count. It costs time with many objects, so it starts off.
     void setObjectEvents(bool value);
     [[nodiscard]] bool hasObjectEvents() const noexcept {
-        return objectEvents;
+        return objectEvents.isConnected();
     }
 
     // Measures how long the GPU takes for each pass, whose times `graphics::Device::getPassTimes` returns, where the GPU device has the capability `passTiming`. It costs the GPU a little, so it starts off, and a trace measures the passes while it records.
@@ -463,6 +463,7 @@ class DebugPlugin final : public core::Plugin {
     std::unique_ptr<AudioDrawing> audioDrawing;
     debug::Picking picker;
     std::vector<core::Connection> builtInCommands;
+    core::Connection objectEvents;
     std::optional<input::Key> inspectorKey = input::Key::F2;
     std::function<std::size_t()> scriptMemory;
     std::function<void(std::vector<core::EventBus::Topic>&)> scriptSignals;
@@ -477,7 +478,6 @@ class DebugPlugin final : public core::Plugin {
     std::uint64_t lastPassFrame = 0;
     bool passTiming = false;
     bool tracing = false;
-    bool objectEvents = false;
     bool development = false;
     bool consoleEnabled = false;
     bool inspectorVisible = false;

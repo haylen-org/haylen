@@ -9,6 +9,8 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
+
 namespace haylen::debug {
 
 // Counts the objects of one type that the process created and destroyed, with the memory they hold. Every userdata type exported to Lua has one through the binding toolkit, and engine resources such as textures, fonts, bodies and tweens keep their own. Counting takes no lock, so objects may come and go on any thread. A counter of a type is created with `new` and never destroyed, because an `exit()` on another thread runs the destructors of static objects while other threads still count.
@@ -29,7 +31,7 @@ class ObjectCounter final {
         std::int64_t bytes = 0;
     };
 
-    // Receives every creation and destruction while object events are on, on the thread that counted it. It must not throw, because objects are also counted while they are destroyed.
+    // Receives how many objects of a type came or went at once, on the thread that counted them. It must not throw, because objects are also counted while they are destroyed.
     using Observer = std::function<void(std::string_view name, bool created, std::size_t count)>;
 
     ObjectCounter(std::string_view counterName, Kind counterKind);
@@ -51,14 +53,15 @@ class ObjectCounter final {
     static void readAll(std::vector<Snapshot>& snapshots);
     [[nodiscard]] static std::optional<Snapshot> find(std::string_view counterName);
 
-    // Turns object events on with an observer, or off with an empty one.
-    static void setObserver(Observer value);
+    // Hands every creation and destruction of the process to the observer until the connection disconnects, which waits for a call that runs on another thread.
+    static core::Connection addObserver(Observer value);
     [[nodiscard]] static bool isObserved() noexcept {
         return observed.load(std::memory_order_relaxed);
     }
 
   private:
     struct Registry;
+    struct ObserverEntry;
 
     [[nodiscard]] static Registry& getRegistry();
     void notify(bool wasCreated, std::size_t count) const;

@@ -109,15 +109,17 @@ TEST_F(ObjectCounterTest, CountsTrackedObjectsAndTheirMemory) {
 
     std::vector<std::string> seen;
     // clang-format off
-    haylen::debug::ObjectCounter::setObserver([&seen](std::string_view name, bool created, std::size_t count) {
+    haylen::core::Connection observer = haylen::debug::ObjectCounter::addObserver([&seen](std::string_view name, bool created, std::size_t count) {
         if (name == "StatsTests.Thing") {
             seen.push_back((created ? "+" : "-") + std::to_string(count));
         }
     });
     // clang-format on
+    // An observer that leaves, such as the one of an embedded app that ended, takes no other along.
+    haylen::debug::ObjectCounter::addObserver([](std::string_view, bool, std::size_t) {}).disconnect();
     EXPECT_TRUE(haylen::debug::ObjectCounter::isObserved());
     { const haylen::debug::TrackedObject observed(counter); }
-    haylen::debug::ObjectCounter::setObserver({});
+    observer.disconnect();
     EXPECT_FALSE(haylen::debug::ObjectCounter::isObserved());
     { const haylen::debug::TrackedObject unobserved(counter); }
     EXPECT_EQ(seen, (std::vector<std::string>{"+1", "-1"}));

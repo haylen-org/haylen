@@ -1264,7 +1264,7 @@ The module publishes these events on [`haylen.events`](events.md):
 
 | Event | Payload | When |
 | --- | --- | --- |
-| `objectCreated` | `{type, count}` | A counted object was created, while [`debug.setObjectEvents`](#debugsetobjecteventsenabled) has the events on. The events queue for the end of the frame, because objects come and go on any thread, even inside the garbage collector. |
+| `objectCreated` | `{type, count}` | Counted objects of a type were created, `count` of them at once, while [`debug.setObjectEvents`](#debugsetobjecteventsenabled) has the events on. The events queue for the end of the frame, because objects come and go on any thread, even inside the garbage collector. |
 | `objectDestroyed` | `{type, count}` | A counted object was destroyed, in the same way. |
 | `breadcrumbAdded` | `{message, data, time}` | [`debug.addBreadcrumb`](#debugaddbreadcrumbmessage-data) added a breadcrumb, where `time` counts the seconds since 1970. |
 

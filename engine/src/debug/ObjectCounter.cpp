@@ -10,7 +10,31 @@ namespace haylen::debug {
 struct ObjectCounter::Registry {
     std::mutex mutex;
     std::vector<ObjectCounter*> counters;
-    std::shared_ptr<const Observer> observer;
+    std::shared_ptr<const std::vector<std::shared_ptr<ObserverEntry>>> observers = std::make_shared<const std::vector<std::shared_ptr<ObserverEntry>>>();
+};
+
+// An observer and the link of its connection. Its mutex is held while it runs, by a thread that may count more objects inside it.
+struct ObjectCounter::ObserverEntry final : core::Connection::Link {
+    explicit ObserverEntry(Observer value) : observer(std::move(value)) {}
+
+    void disconnect() override;
+
+    [[nodiscard]] bool isConnected() const noexcept override {
+        return connected;
+    }
+
+    void setBlocked(bool value) override {
+        blocked = value;
+    }
+
+    [[nodiscard]] bool isBlocked() const noexcept override {
+        return blocked;
+    }
+
+    std::recursive_mutex mutex;
+    Observer observer;
+    std::atomic<bool> connected{true};
+    std::atomic<bool> blocked{false};
 };
 
 std::atomic<bool> ObjectCounter::observed{false};
@@ -88,24 +112,46 @@ std::optional<ObjectCounter::Snapshot> ObjectCounter::find(std::string_view coun
     return found != registry.counters.end() ? std::optional<Snapshot>((*found)->getSnapshot()) : std::nullopt;
 }
 
-void ObjectCounter::setObserver(Observer value) {
+// The list of observers never changes once a thread may read it, so a change replaces it.
+core::Connection ObjectCounter::addObserver(Observer value) {
+    const auto entry = std::make_shared<ObserverEntry>(std::move(value));
     Registry& registry = getRegistry();
     const std::scoped_lock lock(registry.mutex);
-    registry.observer = value ? std::make_shared<const Observer>(std::move(value)) : nullptr;
-    observed.store(registry.observer != nullptr, std::memory_order_relaxed);
+    auto next = std::make_shared<std::vector<std::shared_ptr<ObserverEntry>>>(*registry.observers);
+    next->push_back(entry);
+    registry.observers = std::move(next);
+    observed.store(true, std::memory_order_relaxed);
+    return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
 
-// The observer runs outside the lock, so it may create and destroy counted objects itself.
-void ObjectCounter::notify(bool wasCreated, std::size_t count) const {
-    std::shared_ptr<const Observer> observer;
+void ObjectCounter::ObserverEntry::disconnect() {
     {
         Registry& registry = getRegistry();
         const std::scoped_lock lock(registry.mutex);
-        observer = registry.observer;
+        auto next = std::make_shared<std::vector<std::shared_ptr<ObserverEntry>>>(*registry.observers);
+        std::erase_if(*next, [this](const std::shared_ptr<ObserverEntry>& entry) { return entry.get() == this; });
+        observed.store(!next->empty(), std::memory_order_relaxed);
+        registry.observers = std::move(next);
     }
 
-    if (observer) {
-        (*observer)(name, wasCreated, count);
+    const std::scoped_lock running(mutex);
+    connected = false;
+}
+
+// The observers run outside the lock of the registry, so they may create and destroy counted objects themselves.
+void ObjectCounter::notify(bool wasCreated, std::size_t count) const {
+    std::shared_ptr<const std::vector<std::shared_ptr<ObserverEntry>>> observers;
+    {
+        Registry& registry = getRegistry();
+        const std::scoped_lock lock(registry.mutex);
+        observers = registry.observers;
+    }
+
+    for (const std::shared_ptr<ObserverEntry>& entry : *observers) {
+        const std::scoped_lock running(entry->mutex);
+        if (entry->connected && !entry->blocked) {
+            entry->observer(name, wasCreated, count);
+        }
     }
 }
 
