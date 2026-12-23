@@ -95,9 +95,11 @@ class Model3D final {
     [[nodiscard]] const std::shared_ptr<const ModelData3D::Sounds>& getSounds() const;
     [[nodiscard]] std::span<const Material3D> getMaterials() const;
 
-    // The meshes of the file, a mesh without triangles an invalid handle, such as a mesh of splats alone, and the cloud of gaussian splats of each mesh, if it holds one.
+    // The meshes of the file, a mesh without triangles an invalid handle, such as a mesh of splats alone, and the cloud of gaussian splats, the lines and the points of each mesh, if it holds them.
     [[nodiscard]] std::span<const Mesh3D> getMeshes() const;
     [[nodiscard]] const std::optional<Splats3D>& getSplats(std::size_t mesh) const;
+    [[nodiscard]] const std::shared_ptr<const LineData3D>& getLines(std::size_t mesh) const;
+    [[nodiscard]] const std::shared_ptr<const PointData3D>& getPoints(std::size_t mesh) const;
 
     // The material of each submesh of a mesh, which is the default material of glTF for a primitive without one, as the file gives it or in a variant of its materials by its place among `getMaterialVariants`.
     [[nodiscard]] std::span<const Material3D> getMeshMaterials(std::size_t mesh) const;
@@ -126,7 +128,7 @@ class Model3D final {
     [[nodiscard]] std::span<const std::shared_ptr<const animation3d::Skin3D>> getSkins() const;
     [[nodiscard]] std::span<const std::shared_ptr<const animation3d::Clip3D>> getClips() const;
 
-    // The primitives of points and lines of the file, which the model does not draw.
+    // The primitives of points and lines of the file that the model does not draw, as `ModelData3D::skippedPrimitives` tells.
     [[nodiscard]] std::size_t getSkippedPrimitives() const;
 
     // The channels of the animations of the file that the clips of the model do not key, such as a pointer of `KHR_animation_pointer` to the aspect ratio of a camera or to a property of an extension that Haylen does not read.

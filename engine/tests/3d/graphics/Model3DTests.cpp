@@ -240,12 +240,22 @@ TEST_F(Model3DTest, ReadsCompressedAndQuantizedMeshes) {
     }
 }
 
-// Primitives of points and lines are counted and left out, and the triangles, strips and fans become the submeshes of their mesh.
-TEST_F(Model3DTest, LeavesOutPrimitivesOfPointsAndLines) {
+// The triangles, strips and fans of a mesh become its submeshes, its points and its lines join into one set of each, where a strip and a loop keep their own lines.
+TEST_F(Model3DTest, ReadsThePointsAndLinesOfAMesh) {
     const ModelData3D data = read("primitive-modes.gltf");
-    EXPECT_EQ(data.skippedPrimitives, 4U);
+    EXPECT_EQ(data.skippedPrimitives, 0U);
     ASSERT_EQ(data.meshes.size(), 1U);
-    EXPECT_EQ(data.meshes[0].materials.size(), 3U);
+    const ModelData3D::Mesh& mesh = data.meshes[0];
+    EXPECT_EQ(mesh.materials.size(), 3U);
+    ASSERT_TRUE(mesh.points && mesh.lines);
+    EXPECT_EQ(mesh.points->points.size(), 3U);
+
+    // The two pairs of points become a line each, the loop repeats its first point at its end, and the strip stays as it is.
+    EXPECT_FALSE(mesh.lines->segments);
+    EXPECT_FALSE(mesh.lines->closed);
+    EXPECT_EQ(mesh.lines->starts, (std::vector<std::uint32_t>{0, 2, 4, 8}));
+    ASSERT_EQ(mesh.lines->points.size(), 11U);
+    EXPECT_EQ(mesh.lines->points[7], mesh.lines->points[4]);
 }
 
 // A model keeps every scene of its file and shows the one that the file names, a scene without a name of its own takes its place in the file, a file without scenes gives one scene of its nodes, and an animation without a name takes its place too.

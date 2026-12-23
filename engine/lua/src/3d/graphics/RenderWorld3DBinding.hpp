@@ -61,7 +61,7 @@ class RenderWorld3DBinding final {
     // Returns the mesh instance at `value`, and raises an error unless the world at `world` holds it.
     [[nodiscard]] static haylen::graphics3d::MeshInstance3D checkInstance(lua_State* L, int world, int value);
 
-    // Pushes the table of a hit of a raycast, `{instance, copy, submesh, triangle, point, normal, smoothNormal, uv, front, distance, part}` with the submesh and the triangle counted from 1, whose instance names the world at `world`, and with the sprite, text, panel or captions that hold the instance as the part.
+    // Pushes the table of a hit of a raycast, `{instance, copy, submesh, triangle, point, normal, smoothNormal, uv, front, distance, part}` with the submesh and the triangle counted from 1, whose instance names the world at `world`, and with the sprite, text, panel, captions, lines or points that hold the instance as the part.
     static void pushHit(lua_State* L, const haylen::graphics3d::RenderWorld3D::Hit& hit, int world);
 
     // Sets the fields of a hit that name no instance, from `copy` to `distance`, into the table on the top of the stack.
@@ -87,6 +87,7 @@ class RenderWorld3DBinding final {
     static constexpr std::array<std::string_view, 4> kCopyFields{"tints", "customData", "attributes", "visible"};
     static constexpr std::array<std::string_view, 6> kOutlineFields{"color", "width", "hiddenOpacity", "hiddenColor", "glow", "pulse"};
     static constexpr std::array<std::string_view, 4> kRaycastFields{"layers", "hidden", "camera", "viewSize"};
+    static constexpr std::array<std::string_view, 2> kThresholdFields{"threshold", "screenThreshold"};
     static constexpr std::array<std::string_view, 2> kFrustumFields{"whole", "inverted"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 4> kOccluderFields{"transform", "size", "mesh", "layers"};

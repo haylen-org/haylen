@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <numeric>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "3d/graphics/GltfSplats3D.hpp"
+#include "3d/graphics/GltfStrokes3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
@@ -36,6 +38,10 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
         parts.push_back(readPart(document, part, jointCount, wide ? &influences : nullptr));
     }
 
+    GltfStrokes3D::Result strokes = GltfStrokes3D::read(document, mesh, jointCount > 0, materials);
+    result.mesh.lines = std::move(strokes.lines);
+    result.mesh.points = std::move(strokes.points);
+    result.skippedPrimitives = strokes.skipped;
     result.mesh.splats = GltfSplats3D::read(document, mesh);
     if (parts.empty()) {
         return result;
@@ -150,12 +156,7 @@ std::vector<GltfMesh3D::Part> GltfMesh3D::listParts(const gltf::Document& docume
     const std::vector<gltf::Mesh::Primitive>& primitives = document.meshes.at(mesh).primitives;
     for (std::size_t primitive = 0; primitive < primitives.size(); ++primitive) {
         const gltf::Mesh::Primitive& entry = primitives[primitive];
-        if (entry.gaussianSplatting) {
-            continue;
-        }
-
-        if (!drawsTriangles(entry.mode)) {
-            ++into.skippedPrimitives;
+        if (entry.gaussianSplatting || !drawsTriangles(entry.mode)) {
             continue;
         }
 
@@ -424,17 +425,18 @@ void GltfMesh3D::readTargets(const gltf::Document& document, const gltf::Mesh::P
 }
 
 // Strips and fans become lists of triangles that keep the winding of their first triangle, as glTF orders their corners.
-std::vector<std::uint32_t> GltfMesh3D::readTriangles(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::size_t vertices) {
-    std::vector<std::uint32_t> corners;
+std::vector<std::uint32_t> GltfMesh3D::readCorners(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::size_t vertices) {
     if (primitive.indices) {
-        corners = gltf::AccessorReader::readUnsigned(document, *primitive.indices);
-    } else {
-        corners.resize(vertices);
-        for (std::size_t vertex = 0; vertex < vertices; ++vertex) {
-            corners[vertex] = static_cast<std::uint32_t>(vertex);
-        }
+        return gltf::AccessorReader::readUnsigned(document, *primitive.indices);
     }
 
+    std::vector<std::uint32_t> corners(vertices);
+    std::iota(corners.begin(), corners.end(), 0U);
+    return corners;
+}
+
+std::vector<std::uint32_t> GltfMesh3D::readTriangles(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::size_t vertices) {
+    std::vector<std::uint32_t> corners = readCorners(document, primitive, vertices);
     if (primitive.mode == gltf::Mesh::Primitive::Mode::Triangles) {
         corners.resize(corners.size() / 3 * 3);
         return corners;

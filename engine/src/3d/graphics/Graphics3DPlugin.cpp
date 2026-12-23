@@ -19,6 +19,7 @@
 #include "3d/graphics/GuiPanelComponent3D.hpp"
 #include "3d/graphics/GuiPanels3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
+#include "3d/graphics/LineComponent3D.hpp"
 #include "3d/graphics/LodGroupComponent3D.hpp"
 #include "3d/graphics/MaterialFile3D.hpp"
 #include "3d/graphics/MaterialTrack3D.hpp"
@@ -33,11 +34,13 @@
 #include "3d/graphics/ModelView3D.hpp"
 #include "3d/graphics/Parameters3DService.hpp"
 #include "3d/graphics/Passes3DService.hpp"
+#include "3d/graphics/PointComponent3D.hpp"
 #include "3d/graphics/PointerComponent3D.hpp"
 #include "3d/graphics/PostEffects3DService.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
 #include "3d/graphics/SoundTrack3D.hpp"
 #include "3d/graphics/SpriteComponent3D.hpp"
+#include "3d/graphics/StrokeKit3D.hpp"
 #include "3d/graphics/SvgExporter3D.hpp"
 #include "3d/graphics/TextComponent3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
@@ -193,6 +196,9 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
     sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets());
+    strokes = std::make_shared<StrokeKit3D>(engine.getGraphics(), *shaders);
+    lines = std::make_shared<LineComponent3D>(engine.getTypes(), mesh, strokes);
+    points = std::make_shared<PointComponent3D>(engine.getTypes(), mesh, strokes, engine.getAssets());
     fonts = engine.findService<text::FontLibrary>();
     if (fonts != nullptr) {
         texts = std::make_shared<TextComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets(), *fonts);
@@ -215,6 +221,8 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(camera);
         plugin->getComponentTypes().add(behavior);
         plugin->getComponentTypes().add(sprites);
+        plugin->getComponentTypes().add(lines);
+        plugin->getComponentTypes().add(points);
         plugin->getComponentTypes().add(nodePointers);
         if (texts) {
             plugin->getComponentTypes().add(texts);
@@ -231,7 +239,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         }
     }
 
-    const ModelInstancer3D::Types types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light, .behavior = behavior};
+    const ModelInstancer3D::Types types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light, .behavior = behavior, .lines = lines, .points = points};
     media = std::make_unique<ModelMedia3D>(engine, audio::MixerClient(mixerObject));
     copies = std::make_unique<ModelCopies3D>(types, *media);
     behavior->setCopies(copies.get(), media.get(), types);
@@ -465,7 +473,7 @@ void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {
     }
 
     if (data.skippedPrimitives > 0) {
-        core::Log::warning("The model \"{}\" holds {} primitives of points or lines, which a model does not draw. Make them triangles in the tool that made the file to draw them.", data.file, data.skippedPrimitives);
+        core::Log::warning("The model \"{}\" holds {} primitives of points or lines, which a model draws only in a mesh without a skin, morph targets, levels of detail and copies. Make them triangles in the tool that made the file to draw them there.", data.file, data.skippedPrimitives);
     }
 
     if (data.skippedChannels > 0) {
@@ -570,9 +578,13 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         worldPointers->stop();
     }
 
-    // A sprite or a text that a script holds past the end of the plugin draws no more.
+    // What a script holds past the end of the plugin, such as a sprite or lines, draws no more.
     if (billboards) {
         billboards->stop();
+    }
+
+    if (strokes) {
+        strokes->stop();
     }
 
     renderer.setPicking(nullptr);
@@ -853,6 +865,40 @@ std::shared_ptr<Text3D> Graphics3DPlugin::createText(Text3D::Options options) co
     return std::make_shared<Text3D>(billboards, fonts->getDefaultFamily(), std::move(options));
 }
 
+std::shared_ptr<Lines3D> Graphics3DPlugin::createLines(Lines3D::Options options) const {
+    checkRunning();
+    return std::make_shared<Lines3D>(strokes, std::move(options));
+}
+
+std::shared_ptr<Points3D> Graphics3DPlugin::createPoints(Points3D::Options options) const {
+    checkRunning();
+    return std::make_shared<Points3D>(strokes, std::move(options));
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLinesType() const noexcept {
+    return lines;
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getPointsType() const noexcept {
+    return points;
+}
+
+void Graphics3DPlugin::setLineData(const nodes::Component& component, std::shared_ptr<const LineData3D> data) const {
+    if (component.getType() != lines) {
+        throw std::invalid_argument("The lines of a node need a component of the type \"lines3d\".");
+    }
+
+    LineComponent3D::setData(component, std::move(data));
+}
+
+void Graphics3DPlugin::setPointData(const nodes::Component& component, std::shared_ptr<const PointData3D> data) const {
+    if (component.getType() != points) {
+        throw std::invalid_argument("The points of a node need a component of the type \"points3d\".");
+    }
+
+    PointComponent3D::setData(component, std::move(data));
+}
+
 std::shared_ptr<GuiPanel3D> Graphics3DPlugin::createGuiPanel(const GuiPanel3D::Options& options, core::Lifetime owner) const {
     checkRunning();
     if (!panels) {
@@ -888,8 +934,13 @@ std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getSpriteType() co
 }
 
 void Graphics3DPlugin::setTexture(const nodes::Component& component, const graphics::Texture& texture) const {
+    if (component.getType() == points) {
+        PointComponent3D::setTexture(component, texture);
+        return;
+    }
+
     if (component.getType() != sprites) {
-        throw std::invalid_argument("A texture of a node needs a component of the type \"sprite3d\".");
+        throw std::invalid_argument("A texture of a node needs a component of the type \"sprite3d\" or \"points3d\".");
     }
 
     SpriteComponent3D::setTexture(component, texture);
@@ -950,7 +1001,7 @@ std::optional<Graphics3DPlugin::NodeHit> Graphics3DPlugin::pick(core::Engine& en
         return std::nullopt;
     }
 
-    return raycast(tree, viewer.getRay(point, destination), {.layers = options.layers.value_or(viewer.layers), .hidden = options.hidden, .camera = &viewer, .viewSize = getViewSize(engine, viewer, destination)});
+    return raycast(tree, viewer.getRay(point, destination), {.layers = options.layers.value_or(viewer.layers), .hidden = options.hidden, .camera = &viewer, .viewSize = getViewSize(engine, viewer, destination), .threshold = options.threshold, .screenThreshold = options.screenThreshold});
 }
 
 std::vector<nodes3d::Node3D> Graphics3DPlugin::pickRect(core::Engine& engine, const nodes3d::NodeTree3D& tree, const Camera3D& viewer, const math::Rect2D& rect, const math::Rect2D& destination, const PickOptions& options, bool whole) {

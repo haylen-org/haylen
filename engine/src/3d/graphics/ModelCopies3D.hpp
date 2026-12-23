@@ -28,7 +28,7 @@ namespace haylen::graphics3d {
 
 struct ModelMedia3D;
 
-// The copies of models that the app placed in trees, and the clones of their roots that their trees made, each a copy of its own, which a file that hot reload reads again changes in place. Every handle of the model shows the new file. In each copy, the nodes of the file match the nodes of the new file by their paths of names: a node that stays keeps its transform and the components and children that the app gave it and takes the mesh, the materials, the skin and the morph weights of the new file, while a material that the app gave its mesh stays, a node that the file lost goes with its subtree, and a node that the file gained is placed where the file puts it. Every `animator3d` component that holds the skeleton or the clips of the model takes the new skeleton and the clips of the same names, and every other `mesh3d` component that shows a mesh of the model takes the mesh of the same place in the new file.
+// The copies of models that the app placed in trees, and the clones of their roots that their trees made, each a copy of its own, which a file that hot reload reads again changes in place. Every handle of the model shows the new file. In each copy, the nodes of the file match the nodes of the new file by their paths of names: a node that stays keeps its transform and the components and children that the app gave it and takes the mesh, the materials, the skin and the morph weights of the new file, while a material that the app gave its mesh stays, a node that the file lost goes with its subtree, and a node that the file gained is placed where the file puts it. Every `animator3d` component that holds the skeleton or the clips of the model takes the new skeleton and the clips of the same names, and every other `mesh3d`, `lines3d` and `points3d` component that shows a mesh, lines or points of the model takes those of the same place in the new file.
 class ModelCopies3D final {
   public:
     // The videos and the sounds of the models play for the copies, and must outlive them.
@@ -106,6 +106,11 @@ class ModelCopies3D final {
         void refreshNode(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;
         void refreshMesh(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;
         void refreshMeshes(nodes::ComponentPool& pool) const;
+
+        // Gives the lines and the points of a node the data of the new file, while those that the app gave the node stay.
+        void refreshStrokes(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;
+        void refreshLines(nodes::ComponentPool& pool) const;
+        void refreshPoints(nodes::ComponentPool& pool) const;
         void refreshAnimator(animation3d::Animator3D animator) const;
         void addAnimator(const nodes3d::Node3D& root) const;
         void refreshBehavior(const nodes3d::Node3D& root) const;

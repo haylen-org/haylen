@@ -29,6 +29,8 @@ struct Model3D::State {
     std::vector<Material3D> materials;
     std::vector<Mesh3D> meshes;
     std::vector<std::optional<Splats3D>> meshSplats;
+    std::vector<std::shared_ptr<const LineData3D>> meshLines;
+    std::vector<std::shared_ptr<const PointData3D>> meshPoints;
     std::vector<std::vector<Material3D>> meshMaterials;
     std::vector<std::vector<std::vector<Material3D>>> variantMaterials;
     std::vector<std::string> variants;
@@ -159,6 +161,8 @@ void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh&
         cloud.reset();
     }
 
+    made->meshLines.push_back(mesh.lines);
+    made->meshPoints.push_back(mesh.points);
     made->meshWeights.push_back(mesh.weights);
     made->meshMaterials.push_back(getSlots(mesh.materials));
     std::vector<std::vector<Material3D>>& variants = made->variantMaterials.emplace_back();
@@ -258,6 +262,14 @@ std::span<const Mesh3D> Model3D::getMeshes() const {
 
 const std::optional<Splats3D>& Model3D::getSplats(std::size_t mesh) const {
     return getState().meshSplats.at(mesh);
+}
+
+const std::shared_ptr<const LineData3D>& Model3D::getLines(std::size_t mesh) const {
+    return getState().meshLines.at(mesh);
+}
+
+const std::shared_ptr<const PointData3D>& Model3D::getPoints(std::size_t mesh) const {
+    return getState().meshPoints.at(mesh);
 }
 
 std::span<const Material3D> Model3D::getMeshMaterials(std::size_t mesh) const {

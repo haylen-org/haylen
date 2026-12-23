@@ -213,7 +213,7 @@ tree:writeTransforms(flock, places)
 
 ### tree:raycast(ray, options)
 
-Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against what the nodes of the tree show, and returns a table of the nearest hit, or `nil`. The ray meets the pickable meshes, sprites, texts and panels of the components of the nodes where the last frame drew them, as [`world:raycast`](graphics3d.md#worldraycastray-options) of the render world does with the same options, `layers`, `hidden`, `camera` and `viewSize`, and passes what no node of the tree shows, such as an instance that the app added to the render world itself. The table holds `node`, the [`Node3D`](#node3d) whose component the ray met, and the fields `copy`, `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance` of a hit of the render world.
+Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against what the nodes of the tree show, and returns a table of the nearest hit, or `nil`. The ray meets the pickable meshes, sprites, texts, lines, points and panels of the components of the nodes where the last frame drew them, as [`world:raycast`](graphics3d.md#worldraycastray-options) of the render world does with the same options, `layers`, `hidden`, `camera`, `viewSize`, `threshold` and `screenThreshold`, and passes what no node of the tree shows, such as an instance that the app added to the render world itself. The table holds `node`, the [`Node3D`](#node3d) whose component the ray met, and the fields `copy`, `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance` of a hit of the render world.
 
 The methods `tree:raycast`, `tree:pick` and `tree:pickRect` come from the 3D graphics, so a tree of an app that leaves out the plugin `haylen.graphics3d` has none of them.
 
@@ -236,6 +236,8 @@ Returns the node that the person sees at `x` and `y` of the screen through the `
 | `hidden` | boolean | `false` | Whether the pick reaches what the world hides, as in [`world:raycast`](graphics3d.md#worldraycastray-options). |
 | `destination` | `Rect2D` | the visible part of the screen | The rectangle that the camera draws its view into, in the units of the point. |
 | `throughUi` | boolean | `false` | Whether the pick looks through the interface. |
+| `threshold` | number | `0` | The meters past the edge of a line of [`Lines3D`](graphics3d.md#lines3d) or a point of [`Points3D`](graphics3d.md#points3d) within which the pick still meets it. |
+| `screenThreshold` | number | `0` | The same distance in points of the screen, which stays the same at any distance and density, for a tap or a click. |
 
 ```lua
 local input = require('haylen.input')

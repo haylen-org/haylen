@@ -15,12 +15,16 @@
 #include "haylen/3d/graphics/CameraControls3DProvider.hpp"
 #include "haylen/3d/graphics/Captions3D.hpp"
 #include "haylen/3d/graphics/GuiPanel3D.hpp"
+#include "haylen/3d/graphics/LineData3D.hpp"
+#include "haylen/3d/graphics/Lines3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/3d/graphics/PluginCameraControl3D.hpp"
+#include "haylen/3d/graphics/PointData3D.hpp"
+#include "haylen/3d/graphics/Points3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -56,10 +60,13 @@ class EnvironmentComponent3D;
 class GuiPanelComponent3D;
 class GuiPanels3D;
 class LightComponent3D;
+class LineComponent3D;
 class LodGroupComponent3D;
 class MeshComponent3D;
+class PointComponent3D;
 class PointerComponent3D;
 class SpriteComponent3D;
+class StrokeKit3D;
 class TextComponent3D;
 class WorldInspector3D;
 class WorldPointers3D;
@@ -110,7 +117,7 @@ class SoundTrack3D;
 class ToneMappings3DService;
 class VideoTrack3D;
 
-// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Parameters3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D`, `haylen.graphics3d.ToneMappings3D`, `haylen.graphics3d.Antialiasings3D` and `haylen.graphics3d.BehaviorOperations3D`, through which plugins of every language add materials, parameters that materials share, passes, effects of the post chain, tone mappings and antialiasing methods to the renderer and operations to the behavior graphs of models. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, the `light3d` component type, whose lights shine in that render world, the `camera3d` component type, whose cameras ride on their nodes, and the `sprite3d`, `text3d` and `guiPanel3d` component types, whose sprites, texts and panels of GUIs show in that render world, the `environment3d` component type, whose environment surrounds that render world, and the `pointer3d` component type, whose nodes hear the pointers over what they show, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
+// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Parameters3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D`, `haylen.graphics3d.ToneMappings3D`, `haylen.graphics3d.Antialiasings3D` and `haylen.graphics3d.BehaviorOperations3D`, through which plugins of every language add materials, parameters that materials share, passes, effects of the post chain, tone mappings and antialiasing methods to the renderer and operations to the behavior graphs of models. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, the `light3d` component type, whose lights shine in that render world, the `camera3d` component type, whose cameras ride on their nodes, and the `sprite3d`, `text3d`, `guiPanel3d`, `lines3d` and `points3d` component types, whose sprites, texts, panels of GUIs, lines and points show in that render world, the `environment3d` component type, whose environment surrounds that render world, and the `pointer3d` component type, whose nodes hear the pointers over what they show, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
 class Graphics3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
@@ -222,7 +229,17 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<Sprite3D> createSprite(Sprite3D::Options options) const;
     [[nodiscard]] std::shared_ptr<Text3D> createText(Text3D::Options options) const;
 
-    // The `sprite3d` component type, and showing a texture in a component of it, which saving names by the package path it loaded from. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
+    // Make lines and points of the world, which show once `RenderWorld3D::addPart` adds them to a render world, and which draw no more once the plugin stops. Throw as the constructors of `Lines3D` and `Points3D` do, and `std::logic_error` before the plugin starts and after it stops.
+    [[nodiscard]] std::shared_ptr<Lines3D> createLines(Lines3D::Options options) const;
+    [[nodiscard]] std::shared_ptr<Points3D> createPoints(Points3D::Options options) const;
+
+    // The `lines3d` and `points3d` component types, and showing data in a component of them, which the components that show the same data share and which takes the place of the points of its values, so saving leaves it out. Throw `std::invalid_argument` for a component of another type and for data that `validate` of the data refuses, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLinesType() const noexcept;
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getPointsType() const noexcept;
+    void setLineData(const nodes::Component& component, std::shared_ptr<const LineData3D> data) const;
+    void setPointData(const nodes::Component& component, std::shared_ptr<const PointData3D> data) const;
+
+    // The `sprite3d` component type, and showing a texture in a component of it or of the type `points3d`, which saving names by the package path it loaded from. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getSpriteType() const noexcept;
     void setTexture(const nodes::Component& component, const graphics::Texture& texture) const;
 
@@ -288,7 +305,7 @@ class Graphics3DPlugin final : public core::Plugin {
     // Tells the behavior graphs which node a pointer is over by its ray, as `selectNode` finds it by the nodes that may be hovered, or that the pointer left them for no ray, such as a finger that lifted. An app calls it in every frame that the pointer is over the world, since the nodes and the camera move under a pointer that rests.
     std::optional<PickedNode> hoverNode(const RenderWorld3D& world, const std::optional<math::Ray3D>& ray, std::int32_t controller = 0, std::uint32_t layers = 0xFFFFFFFFU);
 
-    // The node of 3D whose component shows as the instance of the world, a mesh, a sprite, a text or a panel, or nothing when no node holds it, such as for the inspector of the debug tools, which edits a node that a pick of its instance selects.
+    // The node of 3D whose component shows as the instance of the world, a mesh, a sprite, a text, a panel, lines or points, or nothing when no node holds it, such as for the inspector of the debug tools, which edits a node that a pick of its instance selects.
     [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
 
     // A node of a tree that a ray met, with where the ray met what a component of it shows.
@@ -297,14 +314,16 @@ class Graphics3DPlugin final : public core::Plugin {
         RenderWorld3D::Hit hit{};
     };
 
-    // Which nodes a pick through a camera reaches: those of the layers, by default the layers of the camera, and, for a pick at a point, also behind the interface of the app where it asks for them.
+    // Which nodes a pick through a camera reaches: those of the layers, by default the layers of the camera, and, for a pick at a point, also behind the interface of the app where it asks for them and beside thin lines and small points by the thresholds of `RenderWorld3D::RaycastOptions`.
     struct PickOptions {
         std::optional<std::uint32_t> layers{};
         bool hidden = false;
         bool throughUi = false;
+        float threshold = 0.0F;
+        float screenThreshold = 0.0F;
     };
 
-    // The node of the tree that a ray of its world meets first, or nothing. It asks what `RenderWorld3D::raycast` asks, the pickable meshes, sprites, texts and panels where the last frame drew them, and passes what no node of the tree shows, such as an instance that the app added to the render world itself.
+    // The node of the tree that a ray of its world meets first, or nothing. It asks what `RenderWorld3D::raycast` asks, the pickable meshes, sprites, texts, panels, lines and points where the last frame drew them, and passes what no node of the tree shows, such as an instance that the app added to the render world itself.
     [[nodiscard]] std::optional<NodeHit> raycast(const nodes3d::NodeTree3D& tree, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options);
 
     // The node of the tree that the person sees at a point of a destination through a camera, or nothing outside the part of the destination that the camera draws and where the interface of the app covers the point.
@@ -399,11 +418,14 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<DecalComponent3D> decal;
     std::shared_ptr<CameraComponent3D> camera;
     std::shared_ptr<BillboardKit3D> billboards;
+    std::shared_ptr<StrokeKit3D> strokes;
     nodes3d::BehaviorOperations3D behaviorOperations;
     std::shared_ptr<BehaviorComponent3D> behavior;
     std::vector<RenderWorld3D::Hit> hits;
     std::vector<RenderWorld3D::Reached> reachedInstances;
     std::shared_ptr<SpriteComponent3D> sprites;
+    std::shared_ptr<LineComponent3D> lines;
+    std::shared_ptr<PointComponent3D> points;
     std::shared_ptr<TextComponent3D> texts;
     text::FontLibrary* fonts = nullptr;
     std::shared_ptr<WorldPointers3D> worldPointers;

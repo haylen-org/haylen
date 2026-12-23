@@ -15,10 +15,12 @@
 #include "haylen/3d/gltf/Node.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/LightProfile3D.hpp"
+#include "haylen/3d/graphics/LineData3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/PointData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/audio/Emitter.hpp"
@@ -105,10 +107,14 @@ class ModelData3D final {
         std::optional<Impostor> impostor{};
     };
 
-    // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, and the material of each slot in each variant of the materials of the file, the joints and weights of its skin in its vertices, or in `skinWeights` with 8 influences for a mesh whose file gives its vertices more than one set of joints, the morph weights that its nodes start from and its name, with the gaussian splats of its primitives of `KHR_gaussian_splatting` in one cloud, as `GltfSplats3D` reads them. A mesh of splats alone holds no submeshes.
+    // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, and the material of each slot in each variant of the materials of the file, the joints and weights of its skin in its vertices, or in `skinWeights` with 8 influences for a mesh whose file gives its vertices more than one set of joints, the morph weights that its nodes start from and its name, with the gaussian splats of its primitives of `KHR_gaussian_splatting` in one cloud, as `GltfSplats3D` reads them. A mesh without triangles holds no submeshes.
     struct Mesh {
         MeshData3D data{};
         std::optional<SplatData3D> splats{};
+
+        // The primitives of lines and of points of the mesh in the colors of their materials, each kind joined into the data that every node of the mesh shares, or null for none.
+        std::shared_ptr<const LineData3D> lines{};
+        std::shared_ptr<const PointData3D> points{};
         std::vector<std::optional<std::size_t>> materials{};
         std::vector<std::vector<std::optional<std::size_t>>> variantMaterials{};
         std::optional<animation3d::SkinWeights3D> skinWeights{};
@@ -211,7 +217,7 @@ class ModelData3D final {
     std::vector<std::shared_ptr<const animation3d::Skin3D>> skins{};
     std::vector<std::shared_ptr<const animation3d::Clip3D>> clips{};
 
-    // The primitives of points and lines of the file, which a model does not draw, besides the points of gaussian splats.
+    // The primitives of points and lines of the file that a model does not draw: those that a skin or morph targets move, and those of the meshes that a node draws by levels of detail or as copies.
     std::size_t skippedPrimitives = 0;
 
     // The channels of the animations of the file that the clips do not key, as `Clip3D::keysGltfChannel` tells.
@@ -243,7 +249,7 @@ class ModelData3D final {
     // Gives every mesh of triangles the coordinates of `MeshTools3D::addBarycentrics`, which the wireframes of materials take, with its morph targets, its skin weights and the normals of its contours.
     void addBarycentrics(const MeshTools3D::BarycentricOptions& options);
 
-    // Joins the meshes of the nodes that never move into meshes of up to 65535 vertices, one for each scene, material and set of vertex attributes, whose parts lie near each other, so a scene of many small meshes draws in few draws that the culling still skips one by one. Each joined mesh draws at a node of its own at the root of its scene, named `merged` with its place, such as `merged 0`, and the nodes that it drew for keep everything but their meshes. A mesh stays with its node when something may move, hide or pick it apart from the others, or when it draws in a way of its own: under a node that a clip moves, that physics moves, that is a bone, that is hidden or that `KHR_node_selectability` or `KHR_node_hoverability` leaves out, with a skin, morph targets, levels of detail, copies or gaussian splats, with a material that blends or lets light through, with materials that the variants of the file change, in a node that several scenes show, for a mesh that several nodes draw, which already share one draw, and for one whose materials no other mesh shares. A model with behavior graphs keeps every mesh, since its graphs name them.
+    // Joins the meshes of the nodes that never move into meshes of up to 65535 vertices, one for each scene, material and set of vertex attributes, whose parts lie near each other, so a scene of many small meshes draws in few draws that the culling still skips one by one. Each joined mesh draws at a node of its own at the root of its scene, named `merged` with its place, such as `merged 0`, and the nodes that it drew for keep everything but their meshes. A mesh stays with its node when something may move, hide or pick it apart from the others, or when it draws in a way of its own: under a node that a clip moves, that physics moves, that is a bone, that is hidden or that `KHR_node_selectability` or `KHR_node_hoverability` leaves out, with a skin, morph targets, levels of detail, copies, lines, points or gaussian splats, with a material that blends or lets light through, with materials that the variants of the file change, in a node that several scenes show, for a mesh that several nodes draw, which already share one draw, and for one whose materials no other mesh shares. A model with behavior graphs keeps every mesh, since its graphs name them.
     void mergeStaticMeshes();
 
     // The projection of a camera of a file, a light of `KHR_lights_punctual` and the light of a profile that a node places by `EXT_lights_ies`, as the nodes of a model take them.
@@ -267,6 +273,7 @@ class ModelData3D final {
     void readSkins(const gltf::Document& document);
     void readMeshes(const gltf::Document& document);
     void readLevels(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
+    void countHiddenStrokes(const gltf::Document& document);
     void splitSplats();
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);

@@ -12,7 +12,7 @@
 
 namespace haylen::graphics3d {
 
-// Reads a mesh of a glTF document into one mesh of a model: every primitive of triangles, strips or fans becomes a submesh of triangles over vertices of one set of attributes, so primitives that lack an attribute that another holds take the value that changes nothing, while primitives of points and lines stay out, and the primitives of gaussian splats become the cloud of the mesh.
+// Reads a mesh of a glTF document into one mesh of a model: every primitive of triangles, strips or fans becomes a submesh of triangles over vertices of one set of attributes, so primitives that lack an attribute that another holds take the value that changes nothing, while the primitives of points and lines become the points and lines of the mesh, as `GltfStrokes3D` reads them, and those of gaussian splats its cloud.
 class GltfMesh3D final {
   public:
     struct Result {
@@ -22,6 +22,12 @@ class GltfMesh3D final {
 
     // Reads the joints and weights of the vertices against a skin of `jointCount` joints, or none for 0, when no node bends the mesh with a skin, and the sets of texture coordinates that the materials of the file, read as those of the model, take. Without materials, the mesh holds the sets 0 and 1 of the file. Throws as `ModelData3D::fromGltf` does.
     [[nodiscard]] static Result read(const gltf::Document& document, std::size_t mesh, std::size_t jointCount, std::span<const ModelData3D::Material> materials);
+
+    // Whether a mode joins the vertices into triangles, the vertices of a primitive in the order that it joins them, and the values of an accessor of places, and of one of linear colors. Throw as `gltf::AccessorReader` does.
+    [[nodiscard]] static bool drawsTriangles(gltf::Mesh::Primitive::Mode mode) noexcept;
+    [[nodiscard]] static std::vector<std::uint32_t> readCorners(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::size_t vertices);
+    [[nodiscard]] static std::vector<math::Vec3> readVec3(const gltf::Document& document, std::size_t accessor);
+    [[nodiscard]] static std::vector<math::Color> readColors(const gltf::Document& document, std::size_t accessor);
 
     // A primitive of triangles that a mesh draws, with the slot of its material and the sets of texture coordinates of the file that its vertices take.
     struct Part {
@@ -70,7 +76,7 @@ class GltfMesh3D final {
     [[nodiscard]] static std::array<std::uint32_t, 2> findCoordinateSets(const gltf::Document& document, std::size_t mesh, std::size_t primitive, std::span<const ModelData3D::Material> materials);
     static void lowerMaterials(const gltf::Document& document, std::size_t level, ModelData3D::Mesh& mesh, std::vector<Part>& parts);
 
-    // Lists the primitives of triangles of a mesh with a slot for the material of each, and counts the primitives of points and lines, which stay out, in the result.
+    // Lists the primitives of triangles of a mesh with a slot for the material of each, without the primitives of points and lines.
     [[nodiscard]] static std::vector<Part> listParts(const gltf::Document& document, std::size_t mesh, std::span<const ModelData3D::Material> materials, Result& into);
     [[nodiscard]] static bool anyHasSet(const gltf::Document& document, const Levels& levels, std::size_t set);
 
@@ -88,10 +94,7 @@ class GltfMesh3D final {
     [[nodiscard]] static bool anyHas(std::span<const MeshData3D> parts, MeshData3D::Semantic semantic) noexcept;
     [[nodiscard]] static std::vector<std::string> readTargetNames(const gltf::Mesh& mesh);
     [[nodiscard]] static std::vector<math::Vec2> readVec2(const gltf::Document& document, std::size_t accessor);
-    [[nodiscard]] static std::vector<math::Vec3> readVec3(const gltf::Document& document, std::size_t accessor);
     [[nodiscard]] static std::vector<math::Vec4> readVec4(const gltf::Document& document, std::size_t accessor);
-    [[nodiscard]] static std::vector<math::Color> readColors(const gltf::Document& document, std::size_t accessor);
-    [[nodiscard]] static bool drawsTriangles(gltf::Mesh::Primitive::Mode mode) noexcept;
 };
 
 } // namespace haylen::graphics3d

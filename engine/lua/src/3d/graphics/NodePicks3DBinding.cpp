@@ -63,14 +63,14 @@ int NodePicks3DBinding::pushNodeHit(lua_State* L, const std::optional<Graphics3D
     return 1;
 }
 
-// Returns the node of the tree that a ray of the world meets first with `tree:raycast(ray[, {layers, hidden, camera, viewSize}])`, or nil.
+// Returns the node of the tree that a ray of the world meets first with `tree:raycast(ray[, {layers, hidden, camera, viewSize, threshold, screenThreshold}])`, or nil.
 int NodePicks3DBinding::raycast(lua_State* L) {
     const haylen::nodes3d::NodeTree3D& tree = lua::Userdata::check<haylen::nodes3d::NodeTree3D>(L, 1);
     const auto ray = lua::Stack::read<haylen::math::Ray3D>(L, 2);
     return pushNodeHit(L, lua::Runtime::getEngine(L).getService<Graphics3DPlugin>().raycast(tree, ray, RenderWorld3DBinding::readRaycastOptions(L, 3)));
 }
 
-// Returns the node of the tree that the person sees at a point through a camera with `tree:pick(camera, x, y[, {layers, hidden, destination, throughUi}])`, or nil.
+// Returns the node of the tree that the person sees at a point through a camera with `tree:pick(camera, x, y[, {layers, hidden, destination, throughUi, threshold, screenThreshold}])`, or nil.
 int NodePicks3DBinding::pick(lua_State* L) {
     const haylen::nodes3d::NodeTree3D& tree = lua::Userdata::check<haylen::nodes3d::NodeTree3D>(L, 1);
     const auto& camera = lua::Userdata::check<Camera3D>(L, 2);
@@ -80,6 +80,8 @@ int NodePicks3DBinding::pick(lua_State* L) {
     Graphics3DPlugin::PickOptions options = readReach(fields);
     if (fields) {
         fields->read("throughUi", options.throughUi);
+        fields->read("threshold", options.threshold);
+        fields->read("screenThreshold", options.screenThreshold);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);

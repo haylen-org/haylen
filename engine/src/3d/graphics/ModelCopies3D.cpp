@@ -14,8 +14,10 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/LineComponent3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelMedia3D.hpp"
+#include "3d/graphics/PointComponent3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -471,6 +473,7 @@ void ModelCopies3D::Change::refreshNode(std::size_t from, std::size_t to, const 
     const ModelData3D::Node& was = before.getNodes()[from];
     const ModelData3D::Node& is = after.getNodes()[to];
     refreshMesh(from, to, node);
+    refreshStrokes(from, to, node);
 
     nodes::Component camera = node.findComponent(types.camera);
     if (is.camera && !camera.isValid()) {
@@ -545,6 +548,16 @@ void ModelCopies3D::Change::refreshTree(nodes::NodeTree& tree) const {
             continue;
         }
 
+        if (type == types.lines.get()) {
+            refreshLines(column.pool);
+            continue;
+        }
+
+        if (type == types.points.get()) {
+            refreshPoints(column.pool);
+            continue;
+        }
+
         if (type != types.animator.get()) {
             continue;
         }
@@ -559,6 +572,60 @@ void ModelCopies3D::Change::refreshTree(nodes::NodeTree& tree) const {
 }
 
 // A component outside the copies that shows a mesh of the model, which the app gave it, takes the mesh of the same place in the new file, and keeps it when the new file has fewer meshes.
+void ModelCopies3D::Change::refreshStrokes(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const {
+    const std::shared_ptr<const LineData3D> lines = ModelInstancer3D::getLines(after, to);
+    const std::shared_ptr<const PointData3D> points = ModelInstancer3D::getPoints(after, to);
+    nodes::Component lineComponent = node.findComponent(types.lines);
+    if (lineComponent.isValid() && ModelInstancer3D::getLines(before, from)) {
+        if (lines) {
+            LineComponent3D::setData(lineComponent, lines);
+        } else {
+            lineComponent.remove();
+        }
+    }
+
+    nodes::Component pointComponent = node.findComponent(types.points);
+    if (pointComponent.isValid() && ModelInstancer3D::getPoints(before, from)) {
+        if (points) {
+            PointComponent3D::setData(pointComponent, points);
+        } else {
+            pointComponent.remove();
+        }
+    }
+
+    ModelInstancer3D::addStrokes(after, to, node, types);
+}
+
+void ModelCopies3D::Change::refreshLines(nodes::ComponentPool& components) const {
+    auto& pool = static_cast<LineComponent3D::Pool&>(components);
+    const std::size_t meshes = std::min(before.getMeshes().size(), after.getMeshes().size());
+    for (std::size_t index = 0; index < pool.size(); ++index) {
+        std::shared_ptr<const LineData3D>& data = pool.getSource(index);
+        for (std::size_t mesh = 0; data && mesh < meshes; ++mesh) {
+            if (before.getLines(mesh) == data) {
+                data = after.getLines(mesh);
+                pool.apply(index);
+                break;
+            }
+        }
+    }
+}
+
+void ModelCopies3D::Change::refreshPoints(nodes::ComponentPool& components) const {
+    auto& pool = static_cast<PointComponent3D::Pool&>(components);
+    const std::size_t meshes = std::min(before.getMeshes().size(), after.getMeshes().size());
+    for (std::size_t index = 0; index < pool.size(); ++index) {
+        std::shared_ptr<const PointData3D>& data = pool.getSource(index).data;
+        for (std::size_t mesh = 0; data && mesh < meshes; ++mesh) {
+            if (before.getPoints(mesh) == data) {
+                data = after.getPoints(mesh);
+                pool.apply(index);
+                break;
+            }
+        }
+    }
+}
+
 void ModelCopies3D::Change::refreshMeshes(nodes::ComponentPool& components) const {
     auto& pool = static_cast<MeshComponent3D::Pool&>(components);
     const std::span<const Mesh3D> previous = before.getMeshes();

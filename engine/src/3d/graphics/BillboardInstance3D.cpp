@@ -1,17 +1,16 @@
 #include "3d/graphics/BillboardInstance3D.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <utility>
 
 #include "3d/graphics/FrustumCut3D.hpp"
+#include "3d/graphics/PointScale3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/RayHit3D.hpp"
 #include "haylen/math/Triangle3D.hpp"
-#include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
@@ -21,34 +20,15 @@ void BillboardInstance3D::show(RenderWorld3D& world, const Billboard3D& billboar
     options.castsShadows = billboard.castsShadows;
     options.visible = billboard.visible;
     options.culled = !billboard.screenSize;
-    if (!instance) {
-        instance = world.add(options);
-        return;
-    }
-
-    // The mesh of a text moves its vertices in place, so its instance takes the bounds again even with the same mesh.
-    world.setMesh(*instance, options.mesh);
-    if (world.getMaterials(*instance) != options.materials) {
-        world.setMaterials(*instance, std::move(options.materials));
-    }
-
-    world.setTransform(*instance, options.transform);
-    world.setTint(*instance, options.tint);
-    world.setCustomData(*instance, options.customData);
-    world.setLayers(*instance, options.layers);
-    world.setCastsShadows(*instance, options.castsShadows);
-    world.setVisible(*instance, options.visible);
-    world.setCulled(*instance, options.culled);
+    instance.show(world, std::move(options));
 }
 
 void BillboardInstance3D::remove(RenderWorld3D& world) noexcept {
-    if (instance) {
-        world.remove(*std::exchange(instance, std::nullopt));
-    }
+    instance.remove(world);
 }
 
 bool BillboardInstance3D::isReached(const Billboard3D& billboard, const RenderWorld3D::RaycastOptions& options) const noexcept {
-    return instance && billboard.pickable && (billboard.layers & options.layers) != 0 && (billboard.visible || options.hidden);
+    return billboard.pickable && instance.isReached(billboard.layers, billboard.visible, options);
 }
 
 std::optional<RenderWorld3D::Hit> BillboardInstance3D::raycast(const RenderWorld3D& world, const Billboard3D& billboard, const math::Rect2D& area, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options) const {
@@ -56,7 +36,7 @@ std::optional<RenderWorld3D::Hit> BillboardInstance3D::raycast(const RenderWorld
         return std::nullopt;
     }
 
-    const std::optional<math::Mat4> placed = place(billboard, world.getTransform(*instance), ray, options);
+    const std::optional<math::Mat4> placed = place(billboard, world.getTransform(*instance.get()), ray, options);
     if (!placed) {
         return std::nullopt;
     }
@@ -78,7 +58,7 @@ std::optional<RenderWorld3D::Hit> BillboardInstance3D::raycast(const RenderWorld
     const math::Vec3 weights = (below ? lower : upper).getBarycentric(met->point);
     const math::Vec2 share = below ? math::Vec2{weights.y, 1.0F - weights.z} : math::Vec2{1.0F - weights.y, weights.z};
     const math::Vec3 facing = math::Vec3::cross(lowRight - low, highLeft - low).getNormalized();
-    return RenderWorld3D::Hit{.instance = *instance, .point = met->point, .normal = met->normal, .smoothNormal = facing, .uv = share, .front = math::Vec3::dot(facing, ray.direction) < 0.0F, .distance = met->distance};
+    return RenderWorld3D::Hit{.instance = *instance.get(), .point = met->point, .normal = met->normal, .smoothNormal = facing, .uv = share, .front = math::Vec3::dot(facing, ray.direction) < 0.0F, .distance = met->distance};
 }
 
 std::optional<RenderWorld3D::Hit> BillboardInstance3D::raycast(const RenderWorld3D& world, const Billboard3D& billboard, const MeshData3D& data, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options) const {
@@ -86,7 +66,7 @@ std::optional<RenderWorld3D::Hit> BillboardInstance3D::raycast(const RenderWorld
         return std::nullopt;
     }
 
-    const math::Mat4& model = world.getTransform(*instance);
+    const math::Mat4& model = world.getTransform(*instance.get());
     std::optional<RenderWorld3D::Hit> nearest;
     for (std::size_t corner = 0; corner + 2 < data.indices.size(); corner += 3) {
         const math::Triangle3D triangle{model.apply(data.positions[data.indices[corner]]), model.apply(data.positions[data.indices[corner + 1]]), model.apply(data.positions[data.indices[corner + 2]])};
@@ -96,7 +76,7 @@ std::optional<RenderWorld3D::Hit> BillboardInstance3D::raycast(const RenderWorld
         }
 
         const math::Vec3 facing = math::Vec3::cross(triangle.b - triangle.a, triangle.c - triangle.a).getNormalized();
-        nearest = RenderWorld3D::Hit{.instance = *instance, .triangle = static_cast<std::uint32_t>(corner / 3), .point = met->point, .normal = met->normal, .smoothNormal = facing, .front = math::Vec3::dot(facing, ray.direction) < 0.0F, .distance = met->distance};
+        nearest = RenderWorld3D::Hit{.instance = *instance.get(), .triangle = static_cast<std::uint32_t>(corner / 3), .point = met->point, .normal = met->normal, .smoothNormal = facing, .front = math::Vec3::dot(facing, ray.direction) < 0.0F, .distance = met->distance};
     }
 
     return nearest;
@@ -107,7 +87,7 @@ std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3
         return std::nullopt;
     }
 
-    const std::optional<math::Mat4> placed = place(billboard, world.getTransform(*instance), {}, options.reach);
+    const std::optional<math::Mat4> placed = place(billboard, world.getTransform(*instance.get()), {}, options.reach);
     if (!placed) {
         return std::nullopt;
     }
@@ -117,7 +97,7 @@ std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3
         {{area.getRight(), area.getBottom(), 0.0F}, {area.x, area.getBottom(), 0.0F}, {area.getRight(), area.y, 0.0F}},
     }};
     const bool reached = FrustumCut3D(frustum, *placed).reaches(halves.size(), [&halves](std::size_t half) { return halves[half]; }, options.whole);
-    return reached != options.inverted ? instance : std::nullopt;
+    return reached != options.inverted ? instance.get() : std::nullopt;
 }
 
 std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3D& world, const Billboard3D& billboard, const MeshData3D& data, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const {
@@ -131,8 +111,8 @@ std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3
         return math::Triangle3D{data.positions[data.indices[corner]], data.positions[data.indices[corner + 1]], data.positions[data.indices[corner + 2]]};
     };
     // clang-format on
-    const bool reached = FrustumCut3D(frustum, world.getTransform(*instance)).reaches(data.indices.size() / 3, getTriangle, options.whole);
-    return reached != options.inverted ? instance : std::nullopt;
+    const bool reached = FrustumCut3D(frustum, world.getTransform(*instance.get())).reaches(data.indices.size() / 3, getTriangle, options.whole);
+    return reached != options.inverted ? instance.get() : std::nullopt;
 }
 
 // Without a camera, the viewer stands at the origin of the ray and holds the head level.
@@ -153,11 +133,17 @@ std::optional<math::Mat4> BillboardInstance3D::place(const Billboard3D& billboar
         return model;
     }
 
-    if (billboard.screenSize && (options.camera == nullptr || !(options.viewSize.x > 0.0F) || !(options.viewSize.y > 0.0F))) {
-        return std::nullopt;
+    const math::Vec3 center = model.getTranslation();
+    float scale = 1.0F;
+    if (billboard.screenSize) {
+        const PointScale3D points(options);
+        if (!points.isKnown()) {
+            return std::nullopt;
+        }
+
+        scale = points.getMeters(center);
     }
 
-    const math::Vec3 center = model.getTranslation();
     const math::Vec3 columnX = model.getColumn(0).getXyz();
     const math::Vec3 columnY = model.getColumn(1).getXyz();
     math::Vec2 size{columnX.getLength(), columnY.getLength()};
@@ -174,18 +160,9 @@ std::optional<math::Mat4> BillboardInstance3D::place(const Billboard3D& billboar
         up = viewer.up * lean.x - viewer.right * lean.y;
     }
 
-    size = size * (billboard.screenSize ? getPointMeters(center, options) : 1.0F);
+    size = size * scale;
     const math::Vec3 normal = math::Vec3::cross(right, up);
     return math::Mat4::fromLinear(math::Mat3::fromColumns(right * size.x, up * size.y, normal), center);
-}
-
-// The scale of the projection along the up axis of the camera gives the height of the view at the depth of the point.
-float BillboardInstance3D::getPointMeters(math::Vec3 point, const RenderWorld3D::RaycastOptions& options) {
-    const Camera3D& camera = *options.camera;
-    const math::Mat4 viewProjection = camera.getProjectionMatrix(options.viewSize, math::Mat4::DepthRange::ZeroToOne, false) * camera.getViewMatrix();
-    const math::Vec4 clip = viewProjection * math::Vec4::fromVec3(point, 1.0F);
-    const math::Vec4 above = viewProjection * math::Vec4::fromVec3(camera.getUp(), 0.0F);
-    return 2.0F * std::abs(clip.w) / std::max(options.viewSize.y * math::Vec2{above.x, above.y}.getLength(), kLeastHeight);
 }
 
 math::Vec2 BillboardInstance3D::getLean(math::Vec3 right, math::Vec3 up) noexcept {

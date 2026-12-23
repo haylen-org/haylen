@@ -83,7 +83,7 @@ TEST_F(GuiPanel3DTest, EndsWithItsOwnerAndRefusesWrongPanels) {
 
     EXPECT_NE(lua("world:addGuiPanel({size = m.vec2(0, 1)})").find("panel"), std::string::npos);
     EXPECT_NE(lua("world:addGuiPanel({curve = 2})").find("Unknown option \"curve\"."), std::string::npos);
-    EXPECT_NE(lua("graphics3d.renderWorld(require('haylen.nodes').newWorld()):remove(world:addGuiPanel())").find("This sprite, text, panel or set of captions belongs to another render world."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.renderWorld(require('haylen.nodes').newWorld()):remove(world:addGuiPanel())").find("This part belongs to another render world. Remove it from the world that you added it to."), std::string::npos);
 }
 
 // The component of a node of 3D shows its GUI where the node stands, and a scene names its properties.

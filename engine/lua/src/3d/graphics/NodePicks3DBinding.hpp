@@ -18,7 +18,7 @@ class NodePicks3DBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 4> kPickFields{"layers", "hidden", "destination", "throughUi"};
+    static constexpr std::array<std::string_view, 6> kPickFields{"layers", "hidden", "destination", "throughUi", "threshold", "screenThreshold"};
     static constexpr std::array<std::string_view, 4> kRectFields{"layers", "hidden", "destination", "whole"};
 
     static int raycast(lua_State* L);

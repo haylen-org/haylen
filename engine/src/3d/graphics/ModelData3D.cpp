@@ -19,6 +19,7 @@
 #include "3d/graphics/GltfMaterial3D.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "3d/graphics/GltfSounds3D.hpp"
+#include "3d/graphics/GltfStrokes3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshStream3D.hpp"
 #include "3d/graphics/ModelMerger3D.hpp"
@@ -126,6 +127,7 @@ void ModelData3D::readShapes(const gltf::Document& document, const Options& opti
     readNodes(document);
     readMeshes(document);
     readLevels(document, options, device);
+    countHiddenStrokes(document);
     splitSplats();
     variants = document.variants;
     readScenes(document);
@@ -372,6 +374,17 @@ void ModelData3D::readLevels(const gltf::Document& document, const Options& opti
 
         nodes[index].mesh = meshes.size();
         meshes.push_back(std::move(read.mesh));
+    }
+}
+
+// The levels of detail of a node and the copies of a mesh draw triangles alone, so the lines and points of the meshes behind them stay out.
+void ModelData3D::countHiddenStrokes(const gltf::Document& document) {
+    for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
+        const bool counted = !document.meshes[mesh].source && !meshes[mesh].lines && !meshes[mesh].points;
+        const bool hidden = std::ranges::any_of(document.nodes, [mesh](const gltf::Node& node) { return node.mesh == mesh && (!node.lodCoverages.empty() || !node.instanceAttributes.empty()); });
+        if (hidden && !counted) {
+            skippedPrimitives += GltfStrokes3D::count(document, mesh);
+        }
     }
 }
 

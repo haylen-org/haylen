@@ -64,6 +64,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newTextPath(curve, options)`](#graphics3dnewtextpathcurve-options) | A curve that a text follows | [TextPath3D](#textpath3d) |
 | [`graphics3d.setTexture(component, texture)`](#graphics3dsettexturecomponent-texture) | Nothing | [The sprite component](#the-sprite-component) |
 | [`graphics3d.setFont(component, font)`](#graphics3dsetfontcomponent-font) | Nothing | [The text component](#the-text-component) |
+| [`graphics3d.setLineData(component, data)`](#graphics3dsetlinedatacomponent-data) | Nothing | [The line component](#the-line-component) |
+| [`graphics3d.setPointData(component, data)`](#graphics3dsetpointdatacomponent-data) | Nothing | [The point component](#the-point-component) |
 | [`graphics3d.guiPanel(component)`](#graphics3dguipanelcomponent) | The panel of a component | [The panel component](#the-panel-component) |
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setMorphWeights(component, weights)`](#graphics3dsetmorphweightscomponent-weights) | Nothing | [The mesh component](#the-mesh-component) |
@@ -676,7 +678,7 @@ sprite:set('color', {r = 0.8, g = 1, b = 0.8, a = 1})
 
 #### graphics3d.setTexture(component, texture)
 
-Shows the `Texture` `texture` in a [`Component`](nodes.md#component) of the type `sprite3d`, such as a texture that the app made itself. A texture that loaded from the package saves by its path. A component of another type raises `A texture of a node needs a component of the type "sprite3d".`.
+Shows the `Texture` `texture` in a [`Component`](nodes.md#component) of the type `sprite3d` or `points3d`, such as a texture that the app made itself. A texture that loaded from the package saves by its path. A component of another type raises `A texture of a node needs a component of the type "sprite3d" or "points3d".`.
 
 #### Sprite component properties
 
@@ -760,6 +762,90 @@ The properties of the `text3d` component, which `node:addComponent('text3d', opt
 | `visible` | boolean | `true` | Whether it shows while its node is on. |
 | `followsTextScale` | boolean | `true` | Whether a text with `screenSize` grows with the text size of the system. |
 | `followsContrast` | boolean | `true` | Whether its letters take an outline of black or white that stands out from their color while the system asks for more contrast. |
+
+### The line component
+
+The `lines3d` component of a [3D node](nodes.md#component) shows [`Lines3D`](#lines3d) at the world transform of its node in the render world of the [world](nodes.md#world) of its tree, as the [lines and points guide](../3d/lines-and-points.md#on-nodes) explains. The lines leave the render world while their node is off, and a component without points shows nothing.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local field = tree:add({name = 'field'})
+local border = field:addComponent('lines3d', {points = {m.vec3(-5, 0, -5), m.vec3(5, 0, -5), m.vec3(5, 0, 5), m.vec3(-5, 0, 5)}, closed = true, width = 3})
+border:set('color', {r = 1, g = 0.9, b = 0.4, a = 1})
+```
+
+#### graphics3d.setLineData(component, data)
+
+Gives a [`Component`](nodes.md#component) of the type `lines3d` the points of the table `data`, which takes the options of [`lines:setData`](#linessetdatadata) and raises its errors. A component of another type raises `The lines of a node need a component of the type "lines3d".`.
+
+#### Line component properties
+
+The properties of the `lines3d` component, which `node:addComponent('lines3d', options)` takes and `component:set` changes, with the meanings and the errors of the options of [`world:addLines`](#worldaddlinesoptions). Tweens animate `width`, `dashOffset` and `color`.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `points` | list of `Vec3` | none | The points in meters of the node. |
+| `colors` | list of `Color` | none | One color for each point, which `color` multiplies and which blends along each segment. |
+| `widths` | list of numbers | none | One width for each point, which takes the place of `width` and blends along each segment. |
+| `starts` | list of integers | none | The places of the first points of the lines, counted from 1, for points that hold several lines. |
+| `closed` | boolean | `false` | Whether the last point of each line joins its first. |
+| `segments` | boolean | `false` | Whether each pair of points is a line of its own. |
+| `width` | number | `2` | The width in points of the screen, or in meters without `screenSize`. |
+| `join` | string | `'round'` | How two segments join: `'miter'`, `'round'` or `'bevel'`. |
+| `cap` | string | `'butt'` | How a line ends: `'butt'`, `'round'` or `'square'`. |
+| `miterLimit` | number | `4` | How far a corner of `'miter'` reaches at most, in halves of the width, before it is cut off. |
+| `dashes` | list of numbers | none | The lengths of the dashes and the gaps in turn, in the unit of the width, up to 8 of them, or 3 for an odd count, which repeats twice. |
+| `dashOffset` | number | `0` | How far into the dashes each line starts. |
+| `color` | Color | white | The color that multiplies the colors of the points. |
+| `screenSize` | boolean | `true` | Whether the width and the dashes are in points of the screen, the same at any distance, and in meters otherwise. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides them. |
+| `lit` | boolean | `false` | Whether the lights of the world shade each line as a tube. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach their colors. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
+| `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see them. |
+| `castsShadows` | boolean | `false` | Whether they cast shadows. |
+| `visible` | boolean | `true` | Whether they show while their node is on. |
+
+### The point component
+
+The `points3d` component of a [3D node](nodes.md#component) shows [`Points3D`](#points3d) at the world transform of its node in the render world of the [world](nodes.md#world) of its tree, as the [lines and points guide](../3d/lines-and-points.md#on-nodes) explains. The points leave the render world while their node is off, and a component without points shows nothing.
+
+```lua
+local marks = tree:add({name = 'marks'}):addComponent('points3d', {points = {m.vec3(0, 1, 0), m.vec3(1, 2, 0)}, size = 12})
+marks:set('shape', 'square')
+```
+
+#### graphics3d.setPointData(component, data)
+
+Gives a [`Component`](nodes.md#component) of the type `points3d` the points of the table `data`, which takes the options of [`points:setData`](#pointssetdatadata) and raises its errors. A component of another type raises `The points of a node need a component of the type "points3d".`.
+
+#### Point component properties
+
+The properties of the `points3d` component, which `node:addComponent('points3d', options)` takes and `component:set` changes, with the meanings and the errors of the options of [`world:addPoints`](#worldaddpointsoptions). Tweens animate `size`, `rotation` and `color`. The function [`graphics3d.setTexture`](#graphics3dsettexturecomponent-texture) gives it a texture that the app made itself.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `points` | list of `Vec3` | none | The places of the points in meters of the node. |
+| `colors` | list of `Color` | none | One color for each point, which `color` multiplies. |
+| `sizes` | list of numbers | none | One size for each point, which takes the place of `size`. |
+| `rotations` | list of numbers | none | One turn for each point in radians, which joins `rotation`. |
+| `size` | number | `4` | The whole width of a point in points of the screen, or in meters without `screenSize`. |
+| `shape` | string | `'circle'` | The shape of the points, `'circle'` or `'square'`. |
+| `texture` | string | `''` | The package path of the picture that covers the square around each point, or `''` for none. |
+| `filter` | string | `'linear'` | The filter of the texture, `'nearest'` or `'linear'`. |
+| `wrap` | string | `'clamp'` | How the texture goes on past its edges, as in [`assets.texture`](assets.md). |
+| `rotation` | number | `0` | The turn of every point in radians, counter-clockwise as the viewer sees it. |
+| `color` | Color | white | The color that multiplies the texture and the colors of the points. |
+| `screenSize` | boolean | `true` | Whether the sizes are in points of the screen, the same at any distance, and in meters otherwise. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides them. |
+| `lit` | boolean | `false` | Whether the lights of the world shade a round point as a ball. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach their colors. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
+| `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see them. |
+| `castsShadows` | boolean | `false` | Whether they cast shadows. |
+| `visible` | boolean | `true` | Whether they show while their node is on. |
 
 ### The panel component
 
@@ -1461,7 +1547,7 @@ The table holds these fields, which say the same as those of [`world:raycast`](#
 | `submesh` | integer | The submesh, counted from 1. |
 | `point` | `Vec3` | The point of the surface in the world. |
 | `distance` | number | The meters from the start of the ray of the camera to the point. |
-| `part` | userdata | The [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, absent for every other instance. |
+| `part` | userdata | The [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, absent for every other instance. |
 
 An unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
 
@@ -2774,7 +2860,7 @@ A model of a glTF file, whose meshes, materials and textures are on the GPU, wit
 | `materials` | list of [`Material3D`](#material3d) | The materials of the file, in its order. |
 | `skeleton` | [`Skeleton3D`](animation3d.md#skeleton3d) or `nil` | The one skeleton of every skin of the file, with the joints and the nodes above them as its bones, or `nil` for a file without skins. |
 | `clips` | list of [`Clip3D`](animation3d.md#clip3d) | The clips of the animations of the file, each named after its animation, or `animation` with its place in the file for an animation without a name or with the name of one before it, such as `animation 2`. |
-| `skippedPrimitives` | integer | The primitives of points and lines of the file, which the model does not draw, besides the points of gaussian splats. |
+| `skippedPrimitives` | integer | The primitives of points and lines of the file that the model does not draw, which are those of a mesh with a skin, morph targets, levels of detail or copies. The points of gaussian splats do not count. |
 | `skippedChannels` | integer | The channels of the animations of the file that the clips of the model do not play, such as a pointer of `KHR_animation_pointer` to the aspect ratio of a camera or to a property of an extension that Haylen does not read. |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | The environment of the image-based light of `EXT_lights_image_based` that the scene of the file shows, with a sky of the faces of its reflection and ambient harmonics, which a world or a camera takes, or `nil` for a file without one. |
 | `metadata` | table or `nil` | The packet of metadata of `KHR_xmp_json_ld` that the asset of the file names, such as its title, author and license under the keys of JSON-LD like `dc:title` and `xmpRights:UsageTerms`, or `nil` for a file without one. |
@@ -3688,6 +3774,23 @@ Adds a [`Text3D`](#text3d) and returns it. The table `options` takes every prope
 local sign = world:addText({text = 'Harbor', style = {size = 40, color = '#FFFFE9A8'}, transform = m.compose({0, 2.3, 0})})
 ```
 
+### world:addLines(options)
+
+Adds [`Lines3D`](#lines3d) and returns them. The table `options` takes every property of lines besides the read-only ones, the options of [`lines:setData`](#linessetdatadata) and `data`, other `Lines3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `points` together with `data` raise `Lines take their "points", or in "data" the lines whose points they share, and not both.`, and a value that no lines take raises one of the errors of [Lines3D](#lines3d).
+
+```lua
+local orbit = world:addLines({points = circle, closed = true, width = 1.5, dashes = {6, 4}})
+local farther = world:addLines({data = orbit, width = 1.5, transform = m.compose({0, 0, 0}, nil, {2, 2, 2})})
+```
+
+### world:addPoints(options)
+
+Adds [`Points3D`](#points3d) and returns them. The table `options` takes every property of points besides the read-only ones, the options of [`points:setData`](#pointssetdatadata) and `data`, other `Points3D` whose points these share. An unknown key raises `Unknown option "<key>".`, `points` together with `data` raise `Points take their "points", or in "data" the points of the world that they share them with, and not both.`, and a value that no points take raises one of the errors of [Points3D](#points3d).
+
+```lua
+local stars = world:addPoints({points = positions, sizes = sizes, color = {r = 1, g = 0.95, b = 0.8, a = 1}})
+```
+
 ### world:addGuiPanel(options)
 
 Adds a [`GuiPanel3D`](#guipanel3d) and returns it. The table `options` is optional and takes every property of a panel and `owner`, whose end closes the surface of the panel, or the default owner without one. An unknown key raises `Unknown option "<key>".`, a value that no panel takes raises one of the errors of [GuiPanel3D](#guipanel3d), and an app without the plugin `haylen.ui` raises `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.`.
@@ -3708,7 +3811,7 @@ captions:show('Mind the step.', {speaker = 'Guide'})
 
 ### world:remove(instance)
 
-Removes an instance, a [`Sprite3D`](#sprite3d), a [`Text3D`](#text3d), a [`GuiPanel3D`](#guipanel3d) or a [`Captions3D`](#captions3d) of the world. One of the last four of another world raises `This sprite, text, panel or set of captions belongs to another render world.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
+Removes an instance or a part of the world, which is a [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d). A part of another world raises `This part belongs to another render world. Remove it from the world that you added it to.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
 
 ```lua
 local m = require('haylen.math')
@@ -3733,7 +3836,7 @@ world:teleport(player, m.compose({0, 0, 40}))
 
 ### world:raycast(ray, options)
 
-Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances whose meshes are `pickable`, and returns a table of the nearest hit within the length of the ray, or `nil`. The ray first meets the sphere around each instance, which turns most of them away, and then the triangles of the first level of its mesh, in each copy of the batch of a batched instance, as [picking](../3d/render-worlds.md#picking) explains. A skinned or morphed instance meets the ray in its pose. The sprites and texts whose `pickable` is `true` meet it on their rectangle. The instances of meshes that are not pickable stay out.
+Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances whose meshes are `pickable`, and returns a table of the nearest hit within the length of the ray, or `nil`. The ray first meets the sphere around each instance, which turns most of them away, and then the triangles of the first level of its mesh, in each copy of the batch of a batched instance, as [picking](../3d/render-worlds.md#picking) explains. A skinned or morphed instance meets the ray in its pose. The sprites and texts whose `pickable` is `true` meet it on their rectangle, and such lines and points within their width and the thresholds past it. The instances of meshes that are not pickable stay out.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3741,8 +3844,10 @@ Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances wh
 | `hidden` | boolean | `false` | Whether the ray reaches the instances whose `visible` is `false`, those that are `shadowOnly` and the hidden copies of a batch. |
 | `camera` | `Camera3D` | none | The camera that the person looks through, by which the sprites and texts that face the camera turn and those with `screenSize` take their size. Without it they face the start of the ray, and the ray passes those with `screenSize`. |
 | `viewSize` | `Vec2` | the view of `camera` over the visible part of the screen | The size in points of the screen of the view that `camera` draws, for a view that covers another place, such as an image of a GUI. |
+| `threshold` | number | `0` | The meters past the edge of a line of [`Lines3D`](#lines3d) or a point of [`Points3D`](#points3d) within which the ray still meets it. |
+| `screenThreshold` | number | `0` | The same distance in points of the screen, which stays the same at any distance and density, for a tap or a click. It needs `camera`. |
 
-The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. The field `part` holds the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, and is absent for every other instance. The `uv` of a sprite is the place in its texture, and that of a text the place in its block, from `(0, 0)` at the top left to `(1, 1)` at the bottom right. An unknown option raises `Unknown option "<key>".`
+The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. The field `part` holds the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, and is absent for every other instance. For lines and points, `triangle` is the number of the point that the segment starts at or that the ray met, counted from 1, and `uv.x` how far along the segment the ray met it, from 0 to 1. The `uv` of a sprite is the place in its texture, and that of a text the place in its block, from `(0, 0)` at the top left to `(1, 1)` at the bottom right. An unknown option raises `Unknown option "<key>".`
 
 ```lua
 local input = require('haylen.input')
@@ -3767,7 +3872,7 @@ end
 
 Returns the list of what the [`Frustum3D`](math.md#frustum3d) `frustum` reaches, in no order: every instance that a ray of [`world:raycast`](#worldraycastray-options) could meet, and every copy of a batch. It tells by the triangles of the first level of each mesh in the pose of its instance, so a frustum that reaches only an empty corner of the bounds of an instance leaves it out. The function [`camera:frustum`](#camerafrustumrect-destination) makes the frustum of a rectangle of the screen, and [`tree:pickRect`](nodes3d.md#treepickrectcamera-rect-options) selects the nodes of a tree in one call.
 
-The options are those of [`world:raycast`](#worldraycastray-options) and two booleans that are `false` by default. With `whole` the list holds only what lies inside the frustum with every triangle, and with `inverted` it holds what a ray could meet and the frustum leaves out instead, such as everything that does not lie inside as a whole with both. A sprite or a text that turns toward the camera or keeps its size on the screen joins the list only with the option `camera`. Each entry is a table with `instance`, the [`MeshInstance3D`](#meshinstance3d), `copy`, the copy of its batch counted from 1, and `part`, as in a hit of a ray.
+The options are those of [`world:raycast`](#worldraycastray-options) without its thresholds, and two booleans that are `false` by default. With `whole` the list holds only what lies inside the frustum with every triangle, and with `inverted` it holds what a ray could meet and the frustum leaves out instead, such as everything that does not lie inside as a whole with both. A sprite or a text that turns toward the camera or keeps its size on the screen joins the list only with the option `camera`. Each entry is a table with `instance`, the [`MeshInstance3D`](#meshinstance3d), `copy`, the copy of its batch counted from 1, and `part`, as in a hit of a ray.
 
 ```lua
 local m = require('haylen.math')
@@ -3803,7 +3908,7 @@ end
 
 ### world:contains(instance)
 
-Returns whether the mesh instance, the [`Sprite3D`](#sprite3d), the [`Text3D`](#text3d), the [`GuiPanel3D`](#guipanel3d) or the [`Captions3D`](#captions3d) is in this world.
+Returns whether the mesh instance, or the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d), is in this world.
 
 ```lua
 local m = require('haylen.math')
@@ -4237,6 +4342,138 @@ Gives the text the [text style](graphics2d.md#text-style) `style` in place of al
 local score = world:addText({text = '0', style = {size = 48}, transform = m.compose({0, 3, 0})})
 score.text = '100'
 score:setStyle({size = 64, color = '#FFFFC93C', outlineWidth = 4, outlineColor = '#FF241733'})
+```
+
+## Lines3D
+
+Lines in the world that face the camera, which [`world:addLines`](#worldaddlinesoptions) adds to a render world and which keep their world alive, as the [lines and points guide](../3d/lines-and-points.md) explains. Their properties read and write the lines, and `pointCount` and `valid` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | number | `2` | The width in points of the screen, or in meters without `screenSize`. |
+| `join` | string | `'round'` | How two segments join: `'miter'`, `'round'` or `'bevel'`. |
+| `cap` | string | `'butt'` | How a line ends: `'butt'`, `'round'` or `'square'`. |
+| `miterLimit` | number | `4` | How far a corner of `'miter'` reaches at most, in halves of the width, before it is cut off. |
+| `dashes` | list of numbers | none | The lengths of the dashes and the gaps in turn, in the unit of the width, up to 8 of them, or 3 for an odd count, which repeats twice. |
+| `dashOffset` | number | `0` | How far into the dashes each line starts. |
+| `color` | Color | white | The color that multiplies the colors of the points. |
+| `transform` | `Mat4` | identity | Their world matrix. |
+| `screenSize` | boolean | `true` | Whether the width and the dashes are in points of the screen, the same at any distance, and in meters otherwise. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides them. |
+| `lit` | boolean | `false` | Whether the lights of the world shade each line as a tube. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach their colors. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
+| `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see them. |
+| `castsShadows` | boolean | `false` | Whether they cast shadows. |
+| `visible` | boolean | `true` | Whether they show. |
+| `pointCount` | integer | | How many points they hold. |
+| `valid` | boolean | | Whether they are still in their world. |
+
+Two values of the same lines are `==`. A value that a property refuses leaves the lines as they were and raises one of these sentences:
+
+- `The width of the lines of 3D must be a finite number of 0 or more.`
+- `The miter limit of the lines of 3D must be a finite number of 1 or more.`
+- `The dashes of the lines of 3D are at most 8 lengths, or 3 for an odd count, which repeats twice.`
+- `The dashes of the lines of 3D must be finite numbers of 0 or more, at least one of them above 0, and their offset a finite number.`
+- `The dash offset of the lines of 3D must be a finite number.`
+- `The render order of lines or points of 3D must be from <least> to <most>.`
+
+```lua
+local fence = world:addLines({points = corners, closed = true, join = 'miter'})
+fence.width = 4
+fence.dashes = {10, 6}
+```
+
+### lines:setData(data)
+
+Gives the lines the points of the table `data` in place of all that they hold. The lines then keep a mesh of their own, which later calls write into, so lines that move in every frame take no new memory once they have grown.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `points` | list of `Vec3` or [`FloatBuffer`](collections.md#floatbuffer) | none | The points in meters. |
+| `colors` | list of `Color` or [`FloatBuffer`](collections.md#floatbuffer) | none | One color for each point, which `color` multiplies and which blends along each segment. |
+| `widths` | list of numbers or [`FloatBuffer`](collections.md#floatbuffer) | none | One width for each point, which takes the place of `width` and blends along each segment. |
+| `starts` | list of integers | none | The places of the first points of the lines, counted from 1, for points that hold several lines. |
+| `closed` | boolean | `false` | Whether the last point of each line joins its first. |
+| `segments` | boolean | `false` | Whether each pair of points is a line of its own. |
+| `count` | integer | all | How many of the entries of `points` and of the other lists count, for a buffer with room for more. |
+
+A float buffer holds 3 numbers for each point, 4 for each color and 1 for each width. These raise their sentences, and the lines stay as they were:
+
+- `The positions of the lines of 3D must be finite.`
+- `The colors of the lines of 3D must be finite.`
+- `The widths of the lines of 3D must be finite numbers of 0 or more.`
+- `The lines of 3D hold <count> positions and <count> <list>. Give one for each point, or none.`
+- `The "starts" of the lines of 3D count the points from 1.`
+- `The "starts" of the lines of 3D must begin at the first point and rise from line to line within the points.`
+- `The lines of 3D with "segments" join their points in pairs, so they take an even count of points and neither "closed" nor "starts".`
+- `The list "<list>" holds <count> entries, which is fewer than the "count" of <count>.`
+- `The float buffer of "<list>" holds <count> numbers, where each entry takes <count>. Give a buffer with every entry, and how many of them count as "count" when it holds room for more.`
+
+```lua
+fence:setData({points = {m.vec3(0, 0, 0), m.vec3(2, 0, 0), m.vec3(2, 0, 2)}, widths = {2, 6, 2}})
+```
+
+## Points3D
+
+Points in the world that face the camera, which [`world:addPoints`](#worldaddpointsoptions) adds to a render world and which keep their world alive, as the [lines and points guide](../3d/lines-and-points.md#points) explains. Their properties read and write the points, and `pointCount` and `valid` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | number | `4` | The whole width of a point in points of the screen, or in meters without `screenSize`. |
+| `shape` | string | `'circle'` | The shape of the points, `'circle'` or `'square'`. |
+| `texture` | `Texture` or `nil` | `nil` | The picture that covers the square around each point, cut by the shape. |
+| `rotation` | number | `0` | The turn of every point in radians, counter-clockwise as the viewer sees it. |
+| `color` | Color | white | The color that multiplies the texture and the colors of the points. |
+| `transform` | `Mat4` | identity | Their world matrix. |
+| `screenSize` | boolean | `true` | Whether the sizes are in points of the screen, the same at any distance, and in meters otherwise. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides them. |
+| `lit` | boolean | `false` | Whether the lights of the world shade a round point as a ball. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach their colors. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
+| `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see them. |
+| `castsShadows` | boolean | `false` | Whether they cast shadows. |
+| `visible` | boolean | `true` | Whether they show. |
+| `pointCount` | integer | | How many points they hold. |
+| `valid` | boolean | | Whether they are still in their world. |
+
+Two values of the same points are `==`. A value that a property refuses leaves the points as they were and raises one of these sentences:
+
+- `The size of the points of 3D must be a finite number of 0 or more.`
+- `The rotation of the points of 3D must be a finite number.`
+- `The points of 3D take a flat texture.`
+- `The render order of lines or points of 3D must be from <least> to <most>.`
+
+```lua
+local cloud = world:addPoints({points = scan, size = 0.02, screenSize = false})
+cloud.color = {r = 0.6, g = 0.9, b = 1, a = 1}
+```
+
+### points:setData(data)
+
+Gives the points the data of the table `data` in place of all that they hold. The points then keep a mesh of their own, which later calls write into, so points that move in every frame take no new memory once they have grown.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `points` | list of `Vec3` or [`FloatBuffer`](collections.md#floatbuffer) | none | The places of the points in meters. |
+| `colors` | list of `Color` or [`FloatBuffer`](collections.md#floatbuffer) | none | One color for each point, which `color` multiplies. |
+| `sizes` | list of numbers or [`FloatBuffer`](collections.md#floatbuffer) | none | One size for each point, which takes the place of `size`. |
+| `rotations` | list of numbers or [`FloatBuffer`](collections.md#floatbuffer) | none | One turn for each point in radians, which joins `rotation`. |
+| `count` | integer | all | How many of the entries of `points` and of the other lists count, for a buffer with room for more. |
+
+A float buffer holds 3 numbers for each point, 4 for each color and 1 for each size and each turn. These raise their sentences, and the points stay as they were:
+
+- `The positions of the points of 3D must be finite.`
+- `The colors of the points of 3D must be finite.`
+- `The sizes of the points of 3D must be finite numbers of 0 or more.`
+- `The rotations of the points of 3D must be finite numbers.`
+- `The points of 3D hold <count> positions and <count> <list>. Give one for each point, or none.`
+- The two sentences about `count` and float buffers of [`lines:setData`](#linessetdatadata).
+
+```lua
+cloud:setData({points = positions, colors = colors, count = 2000})
 ```
 
 ## GuiPanel3D
@@ -6463,7 +6700,34 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A text along a path stays on its curve, so it faces no camera and keeps no size on the screen.` | Raised by [Text3D](#text3d), as its section explains. |
 | `The style of a text of 3D takes no anchor, rotation, scale or pixel snap. Use the anchor and the transform of the text instead.` | Raised by [Text3D](#text3d), as its section explains. |
 | `Text in the world needs the plugin "haylen.text". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addText`, as its section explains. |
-| `This sprite, text, panel or set of captions belongs to another render world.` | Raised by `world:remove`, as its section explains. |
+| `This part belongs to another render world. Remove it from the world that you added it to.` | Raised by `world:remove`, as its section explains. |
+| `The width of the lines of 3D must be a finite number of 0 or more.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The miter limit of the lines of 3D must be a finite number of 1 or more.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The dashes of the lines of 3D are at most 8 lengths, or 3 for an odd count, which repeats twice.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The dashes of the lines of 3D must be finite numbers of 0 or more, at least one of them above 0, and their offset a finite number.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The dash offset of the lines of 3D must be a finite number.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The render order of lines or points of 3D must be from <least> to <most>.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The positions of the lines of 3D must be finite.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The colors of the lines of 3D must be finite.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The widths of the lines of 3D must be finite numbers of 0 or more.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The lines of 3D hold <count> positions and <count> <list>. Give one for each point, or none.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The "starts" of the lines of 3D count the points from 1.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The "starts" of the lines of 3D must begin at the first point and rise from line to line within the points.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The lines of 3D with "segments" join their points in pairs, so they take an even count of points and neither "closed" nor "starts".` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The list "<list>" holds <count> entries, which is fewer than the "count" of <count>.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The float buffer of "<list>" holds <count> numbers, where each entry takes <count>. Give a buffer with every entry, and how many of them count as "count" when it holds room for more.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The size of the points of 3D must be a finite number of 0 or more.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The rotation of the points of 3D must be a finite number.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The points of 3D take a flat texture.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The positions of the points of 3D must be finite.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The colors of the points of 3D must be finite.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The sizes of the points of 3D must be finite numbers of 0 or more.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The rotations of the points of 3D must be finite numbers.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The points of 3D hold <count> positions and <count> <list>. Give one for each point, or none.` | Raised by [Points3D](#points3d), as its section explains. |
+| `Lines take their "points", or in "data" the lines whose points they share, and not both.` | Raised by `world:addLines`, as its section explains. |
+| `Points take their "points", or in "data" the points of the world that they share them with, and not both.` | Raised by `world:addPoints`, as its section explains. |
+| `The lines of a node need a component of the type "lines3d".` | Raised by `graphics3d.setLineData`, as its section explains. |
+| `The points of a node need a component of the type "points3d".` | Raised by `graphics3d.setPointData`, as its section explains. |
 | `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addGuiPanel`, as its section explains. |
 | `The size of a panel of the world must be two finite numbers of meters above 0.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
 | `The radius of a panel of the world must be a finite number of meters, 0 for a flat panel, whose whole turn is at least as long as the width of the panel.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
@@ -6485,7 +6749,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A text path of 3D follows a curve of "haylen.math", such as one of "spline3d", "curvePath3d" or "helix".` | Raised by `graphics3d.newTextPath`, as its section explains. |
 | `The offset of the path of a text of 3D must be a finite number of meters.` | Raised by [TextPath3D](#textpath3d), as its section explains. |
 | `The distance of a text of 3D from its path must be a finite number of meters.` | Raised by [TextPath3D](#textpath3d), as its section explains. |
-| `A texture of a node needs a component of the type "sprite3d".` | Raised by `graphics3d.setTexture`, as its section explains. |
+| `A texture of a node needs a component of the type "sprite3d" or "points3d".` | Raised by `graphics3d.setTexture`, as its section explains. |
 | `A font of a node needs a component of the type "text3d".` | Raised by `graphics3d.setFont`, as its section explains. |
 | `The point that a 3D anchor follows must be finite.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
 | `The width of the leader of a 3D anchor must be a finite number above 0.` | Raised by [Anchor3D](#anchor3d), as its section explains. |

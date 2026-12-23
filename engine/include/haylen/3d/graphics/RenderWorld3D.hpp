@@ -245,12 +245,14 @@ class RenderWorld3D final {
         std::uint64_t turn = 0;
     };
 
-    // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones that are not shadow only. The camera that the person looks through and the size of its view in points of the screen tell how the sprites and texts that turn toward a camera or keep their size on the screen lie, so the ray meets them where the person sees them. Without a camera they turn toward the origin of the ray, and the ray passes those that keep their size on the screen.
+    // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones that are not shadow only. The camera that the person looks through and the size of its view in points of the screen tell how the sprites and texts that turn toward a camera or keep their size on the screen lie, so the ray meets them where the person sees them. Without a camera they turn toward the origin of the ray, and the ray passes those that keep their size on the screen. A ray meets the lines and the points of `Lines3D` and `Points3D` also where it passes them by up to `threshold` meters and `screenThreshold` points of the screen past their edge, as a finger that taps near a thin line does, and without a camera a width in points of the screen counts as 0.
     struct RaycastOptions {
         std::uint32_t layers = 0xFFFFFFFFU;
         bool hidden = false;
         const Camera3D* camera = nullptr;
         math::Vec2 viewSize{};
+        float threshold = 0.0F;
+        float screenThreshold = 0.0F;
     };
 
     // Which instances a frustum reaches, in the terms of a ray, where a sprite or a text that turns toward a camera or keeps its size on the screen needs the camera, whether it takes only what lies inside it as a whole, and whether it takes what a ray could meet and the frustum leaves out instead.
@@ -266,7 +268,7 @@ class RenderWorld3D final {
         std::uint32_t copy = 0;
     };
 
-    // Where a ray meets an instance of a pickable mesh, or a pickable sprite or text, in the world, with what `Mesh3D::raycast` reports and the copy of its batch that it met, 0 for an instance without a batch. A sprite gives the place in its texture and a text the place in its block, from the top left at 0 to the bottom right at 1, besides a text along a path, whose letters give none.
+    // Where a ray meets an instance of a pickable mesh, or a pickable sprite or text, in the world, with what `Mesh3D::raycast` reports and the copy of its batch that it met, 0 for an instance without a batch. A sprite gives the place in its texture and a text the place in its block, from the top left at 0 to the bottom right at 1, besides a text along a path, whose letters give none. A line and a point give the nearest place on their middle, the place of the point, or of the point that the segment starts from, among their points as the triangle, and a line the share of the way along the segment as the first texture coordinate.
     struct Hit {
         MeshInstance3D instance{};
         std::uint32_t copy = 0;

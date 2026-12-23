@@ -12,7 +12,9 @@
 
 #include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
+#include "3d/graphics/LineComponent3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
+#include "3d/graphics/PointComponent3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/core/Json.hpp"
@@ -157,6 +159,7 @@ void ModelInstancer3D::addParts(std::size_t node, const nodes3d::Node3D& holder)
     const ModelData3D::Node& source = model.getNodes()[node];
     if (source.mesh) {
         addMesh(model, node, holder, types);
+        addStrokes(model, node, holder, types);
     }
 
     if (source.camera) {
@@ -200,6 +203,30 @@ void ModelInstancer3D::addMesh(const Model3D& model, std::size_t node, const nod
     if (std::optional<Copies3D> copies = getCopies(source)) {
         MeshComponent3D::setCopies(component, std::move(copies));
     }
+}
+
+// The pixels of glTF lines and points are points of the screen, so a file looks alike on every display. The meshes of a file with behavior graphs are pickable, and so are their lines and points.
+void ModelInstancer3D::addStrokes(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types) {
+    const bool pickable = model.getObjects() != nullptr;
+    std::shared_ptr<const LineData3D> lines = getLines(model, node);
+    if (lines && !holder.findComponent(types.lines).isValid()) {
+        LineComponent3D::setData(holder.addComponent(types.lines, {{"width", 1.0F}, {"pickable", pickable}}), std::move(lines));
+    }
+
+    std::shared_ptr<const PointData3D> points = getPoints(model, node);
+    if (points && !holder.findComponent(types.points).isValid()) {
+        PointComponent3D::setData(holder.addComponent(types.points, {{"size", 1.0F}, {"shape", "square"}, {"pickable", pickable}}), std::move(points));
+    }
+}
+
+std::shared_ptr<const LineData3D> ModelInstancer3D::getLines(const Model3D& model, std::size_t node) {
+    const ModelData3D::Node& source = model.getNodes()[node];
+    return source.mesh && source.copies.empty() ? model.getLines(*source.mesh) : nullptr;
+}
+
+std::shared_ptr<const PointData3D> ModelInstancer3D::getPoints(const Model3D& model, std::size_t node) {
+    const ModelData3D::Node& source = model.getNodes()[node];
+    return source.mesh && source.copies.empty() ? model.getPoints(*source.mesh) : nullptr;
 }
 
 std::optional<Copies3D> ModelInstancer3D::getCopies(const ModelData3D::Node& node) {

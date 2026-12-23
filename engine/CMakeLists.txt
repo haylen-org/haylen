@@ -1702,6 +1702,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Denoiser3D.cpp
     src/3d/graphics/DepthOfField3D.cpp
     src/3d/graphics/DepthPyramid3D.cpp
+    src/3d/graphics/DrawOptions3D.cpp
     src/3d/graphics/EdgeLines3D.cpp
     src/3d/graphics/EffectMaterial3D.cpp
     src/3d/graphics/EnvironmentBaker3D.cpp
@@ -1723,6 +1724,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GltfPixels3D.cpp
     src/3d/graphics/GltfProcedurals3D.cpp
     src/3d/graphics/GltfSplats3D.cpp
+    src/3d/graphics/GltfStrokes3D.cpp
     src/3d/graphics/Graphics3DPlugin.cpp
     src/3d/graphics/Halftone3D.cpp
     src/3d/graphics/IesReader3D.cpp
@@ -1743,6 +1745,10 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/LinearTints3D.cpp
     src/3d/graphics/LightmapSeams3D.cpp
+    src/3d/graphics/LineComponent3D.cpp
+    src/3d/graphics/LineData3D.cpp
+    src/3d/graphics/LineMesher3D.cpp
+    src/3d/graphics/Lines3D.cpp
     src/3d/graphics/LodGroupComponent3D.cpp
     src/3d/graphics/LodGroups3D.cpp
     src/3d/graphics/LodLevels3D.cpp
@@ -1806,10 +1812,17 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/PointerTarget3D.cpp
     src/3d/graphics/Outline3D.cpp
     src/3d/graphics/PanoramaCapture3D.cpp
+    src/3d/graphics/PartInstance3D.cpp
     src/3d/graphics/Parameters3D.cpp
     src/3d/graphics/Parameters3DService.cpp
     src/3d/graphics/Passes3DService.cpp
     src/3d/graphics/PlanarCamera3D.cpp
+    src/3d/graphics/PointComponent3D.cpp
+    src/3d/graphics/PointData3D.cpp
+    src/3d/graphics/PointListCheck3D.cpp
+    src/3d/graphics/PointMesher3D.cpp
+    src/3d/graphics/Points3D.cpp
+    src/3d/graphics/PointScale3D.cpp
     src/3d/graphics/PostEffects3DService.cpp
     src/3d/graphics/Posterize3D.cpp
     src/3d/graphics/PostMaterial3D.cpp
@@ -1846,6 +1859,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Sprite3D.cpp
     src/3d/graphics/SpriteComponent3D.cpp
     src/3d/graphics/StreamedMesh3D.cpp
+    src/3d/graphics/StrokeBody3D.cpp
+    src/3d/graphics/StrokeKit3D.cpp
     src/3d/graphics/SurfaceMask3D.cpp
     src/3d/graphics/SvgExport3D.cpp
     src/3d/graphics/SvgExporter3D.cpp
@@ -2109,7 +2124,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" S
 if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d octahedral3d particle3d trail3d vertexanimation3d sprite3d text3d wire3d retro3d)
+  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d octahedral3d particle3d trail3d vertexanimation3d sprite3d text3d line3d point3d wire3d retro3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   foreach(material effects3d energy3d)

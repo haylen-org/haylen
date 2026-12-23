@@ -453,6 +453,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/LensFlares3DBinding.cpp
   src/3d/graphics/LightProfile3DBinding.cpp
   src/3d/graphics/LightShafts3DBinding.cpp
+  src/3d/graphics/Lines3DBinding.cpp
   src/3d/graphics/LodGroup3DBinding.cpp
   src/3d/graphics/Material3DBinding.cpp
   src/3d/graphics/MaterialGraph3DBinding.cpp
@@ -470,6 +471,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/Parameters3DBinding.cpp
   src/3d/graphics/PlanarCamera3DBinding.cpp
   src/3d/graphics/Pointer3DBinding.cpp
+  src/3d/graphics/Points3DBinding.cpp
   src/3d/graphics/PostEffects3D.cpp
   src/3d/graphics/PostMaterial3DBinding.cpp
   src/3d/graphics/Primitives3DBinding.cpp
@@ -480,6 +482,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/Smaa3DBinding.cpp
   src/3d/graphics/Splats3DBinding.cpp
   src/3d/graphics/Sprite3DBinding.cpp
+  src/3d/graphics/Strokes3DBinding.cpp
   src/3d/graphics/StyleEffects3DBinding.cpp
   src/3d/graphics/TemporalAntialiasing3DBinding.cpp
   src/3d/graphics/Text3DBinding.cpp

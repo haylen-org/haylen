@@ -58,6 +58,8 @@
 #include "haylen/3d/graphics/Halftone3D.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
+#include "haylen/3d/graphics/LineData3D.hpp"
+#include "haylen/3d/graphics/Lines3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MaterialPresets3D.hpp"
@@ -70,6 +72,8 @@
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/Pixelation3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
+#include "haylen/3d/graphics/PointData3D.hpp"
+#include "haylen/3d/graphics/Points3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
@@ -7183,6 +7187,141 @@ TEST_P(GpuRenderer3DTest, KeepsTheSizeOfTextOnTheScreen) {
     const float wide = countLit(false, 2.0F);
     EXPECT_GT(wide, 100.0F);
     EXPECT_NEAR(countLit(false, 4.0F), wide * 0.25F, wide * 0.08F);
+}
+
+// Lines and points light as much of the screen as their shapes cover, at any angle: the joints and the caps add what their kind adds and no pixel of a translucent joint blends twice, the dashes leave their gaps out, and the edges lose or add nothing where they fade.
+TEST_P(GpuRenderer3DTest, CoversTheAreaOfLinesAndPoints) {
+    using Join = graphics3d::Lines3D::Join;
+    using Cap = graphics3d::Lines3D::Cap;
+    using Shape = graphics3d::Points3D::Shape;
+
+    // The orthographic view spans one meter in each pixel.
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = static_cast<float>(kSize);
+    graphics3d::Graphics3DPlugin& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
+
+    // clang-format off
+    const auto readArea = [&](std::shared_ptr<graphics3d::RenderWorld3D::Part> part) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->addPart(std::move(part));
+        const graphics::Image image = readScene();
+        float area = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                area += readLight(image, x, y);
+            }
+        }
+
+        return area;
+    };
+    // clang-format on
+    const auto straight = std::make_shared<const graphics3d::LineData3D>(graphics3d::LineData3D{.points = {{-18.0F, -7.0F, 0.0F}, {18.0F, 8.0F, 0.0F}}});
+    const auto corner = std::make_shared<const graphics3d::LineData3D>(graphics3d::LineData3D{.points = {{-20.0F, -20.0F, 0.0F}, {10.0F, -20.0F, 0.0F}, {10.0F, 10.0F, 0.0F}}});
+    const auto ring = std::make_shared<const graphics3d::LineData3D>(graphics3d::LineData3D{.points = {{-15.0F, -15.0F, 0.0F}, {15.0F, -15.0F, 0.0F}, {15.0F, 15.0F, 0.0F}, {-15.0F, 15.0F, 0.0F}}, .closed = true});
+    const math::Color faint{.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F};
+    constexpr float kPi = std::numbers::pi_v<float>;
+    struct LineCase {
+        const char* name;
+        graphics3d::Lines3D::Options options;
+        float area;
+    };
+
+    // clang-format off
+    const std::array lineCases{
+        LineCase{"Slanted", {.data = straight, .width = 6.5F}, 39.0F * 6.5F},
+        LineCase{"Thinner than a pixel", {.data = straight, .width = 0.5F}, 39.0F * 0.5F},
+        LineCase{"Square caps", {.data = straight, .width = 10.0F, .cap = Cap::Square}, 39.0F * 10.0F + 100.0F},
+        LineCase{"Round caps", {.data = straight, .width = 10.0F, .cap = Cap::Round}, 39.0F * 10.0F + kPi * 25.0F},
+        LineCase{"Dashes", {.data = straight, .width = 8.0F, .dashes = {7.0F, 6.0F}}, 21.0F * 8.0F},
+        LineCase{"Mitered joint", {.data = corner, .width = 16.0F, .join = Join::Miter}, 960.0F},
+        LineCase{"Joint past the miter limit", {.data = corner, .width = 16.0F, .join = Join::Miter, .miterLimit = 1.0F}, 960.0F - 32.0F},
+        LineCase{"Bevelled joint", {.data = corner, .width = 16.0F, .join = Join::Bevel}, 960.0F - 32.0F},
+        LineCase{"Round joint", {.data = corner, .width = 16.0F, .join = Join::Round}, 960.0F - 64.0F + kPi * 16.0F},
+        LineCase{"Translucent joint", {.data = corner, .width = 16.0F, .join = Join::Miter, .color = faint}, 480.0F},
+        LineCase{"Closed line", {.data = ring, .width = 8.0F, .join = Join::Miter, .draw = {.screenSize = false}}, 960.0F},
+    };
+    // clang-format on
+    for (const LineCase& current : lineCases) {
+        SCOPED_TRACE(current.name);
+        EXPECT_NEAR(readArea(graphics.createLines(current.options)), current.area, current.area * 0.015F + 1.0F);
+    }
+
+    const auto pair = std::make_shared<const graphics3d::PointData3D>(graphics3d::PointData3D{.points = {{-15.0F, 0.3F, 0.0F}, {12.0F, 0.0F, 0.0F}}, .sizes = {10.0F, 24.0F}});
+    EXPECT_NEAR(readArea(graphics.createPoints({.data = pair})), kPi * (25.0F + 144.0F), 9.0F);
+    EXPECT_NEAR(readArea(graphics.createPoints({.data = pair, .shape = Shape::Square, .rotation = 0.5F})), 100.0F + 576.0F, 11.0F);
+}
+
+// A line and a point in points of the screen are as wide from near as from far, those in meters shrink with the distance, a point shows its texture upright, and a pick finds each one where it draws.
+TEST_P(GpuRenderer3DTest, KeepsTheSizeOfLinesAndPointsOnTheScreen) {
+    using Shape = graphics3d::Points3D::Shape;
+    graphics3d::Graphics3DPlugin& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
+    const auto level = std::make_shared<const graphics3d::LineData3D>(graphics3d::LineData3D{.points = {{-50.0F, 0.0F, 0.0F}, {50.0F, 0.0F, 0.0F}}});
+    const auto middle = std::make_shared<const graphics3d::PointData3D>(graphics3d::PointData3D{.points = {{}}});
+    camera.fieldOfView = math::Math::kPi * 0.5F;
+
+    // Reads how many pixels the middle column of the view lights.
+    // clang-format off
+    const auto readHeight = [&](std::shared_ptr<graphics3d::RenderWorld3D::Part> part) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->addPart(std::move(part));
+        const graphics::Image image = readScene();
+        float height = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            height += readLight(image, kSize / 2, y);
+        }
+
+        return height;
+    };
+    // clang-format on
+    for (const float distance : {2.0F, 8.0F}) {
+        SCOPED_TRACE(std::format("distance {}", distance));
+        camera.position = {0.0F, 0.0F, distance};
+        const float meter = static_cast<float>(kSize) * 0.5F / distance;
+        EXPECT_NEAR(readHeight(graphics.createLines({.data = level, .width = 9.0F})), 9.0F, 0.2F);
+        EXPECT_NEAR(readHeight(graphics.createLines({.data = level, .width = 1.0F, .draw = {.screenSize = false}})), meter, 0.2F);
+        EXPECT_NEAR(readHeight(graphics.createPoints({.data = middle, .size = 9.0F, .shape = Shape::Square})), 9.0F, 0.2F);
+        EXPECT_NEAR(readHeight(graphics.createPoints({.data = middle, .size = 1.0F, .shape = Shape::Square, .draw = {.screenSize = false}})), meter, 0.2F);
+    }
+
+    constexpr math::Color kRed{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
+    constexpr math::Color kGreen{.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F};
+    constexpr math::Color kBlue{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F};
+    graphics::Image picture(2, 2);
+    picture.setPixel(0, 0, kRed);
+    picture.setPixel(1, 0, kGreen);
+    picture.setPixel(0, 1, kBlue);
+    picture.setPixel(1, 1, math::Color::white());
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(picture, {.filter = graphics::Texture::Filter::Nearest});
+    const std::shared_ptr<graphics3d::Points3D> point = graphics.createPoints({.data = middle, .size = 20.0F, .shape = Shape::Square, .texture = texture});
+    const std::shared_ptr<graphics3d::Lines3D> line = graphics.createLines({.data = level, .width = 6.0F, .transform = math::Mat4::compose({0.0F, -4.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    world->addPart(point);
+    world->addPart(line);
+    const graphics::Image image = readScene();
+    expectColor(image, kSize / 2 - 5, kSize / 2 - 5, kRed);
+    expectColor(image, kSize / 2 + 5, kSize / 2 - 5, kGreen);
+    expectColor(image, kSize / 2 - 5, kSize / 2 + 5, kBlue);
+    expectColor(image, kSize / 2 + 5, kSize / 2 + 5, math::Color::white());
+
+    // From 8 meters, a meter spans 4 pixels, so the line runs 16 pixels under the middle.
+    constexpr float kMiddle = static_cast<float>(kSize) * 0.5F;
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    const std::array<math::Vec2, 3> places{{{kMiddle + 8.0F, kMiddle + 2.0F}, {kMiddle, kMiddle + 18.0F}, {kMiddle, kMiddle + 24.0F}}};
+    std::array<std::shared_ptr<graphics3d::RenderWorld3D::Part>, places.size()> found{};
+    const core::LifetimeSource owner;
+    // clang-format off
+    for (std::size_t index = 0; index < places.size(); ++index) {
+        renderer.pick(world, camera, {.point = places[index], .destination = destination, .pixels = destination.getSize()}, [this, &found, index](const std::optional<graphics3d::Renderer3D::Pick>& picked, const std::string& error) {
+            EXPECT_EQ(error, "");
+            found[index] = picked ? world->findPart(picked->instance) : nullptr;
+        }, owner.getLifetime());
+    }
+    // clang-format on
+    ASSERT_TRUE(fixture->frameUntil([&renderer] { return !renderer.isCapturing(); })) << "The picks never answered.";
+    EXPECT_EQ(found[0], point);
+    EXPECT_EQ(found[1], line);
+    EXPECT_EQ(found[2], nullptr);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

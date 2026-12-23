@@ -80,7 +80,7 @@ class Model3DTest : public ::testing::Test {
 TEST_F(Model3DTest, LoadsAModelAsAnAsset) {
     fixture.runLua("character = assets.load('character.glb') modes = assets.load('primitive-modes.gltf')");
     EXPECT_EQ(lua("return character.file .. ' ' .. #character.meshes .. ' ' .. #character.materials .. ' ' .. character.skeleton.boneCount .. ' ' .. character.clips[1].name"), "character.glb 1 0 5 Wave");
-    EXPECT_EQ(lua("return tostring(assets.load('character.glb') == character) .. ' ' .. modes.skippedPrimitives .. ' ' .. tostring(modes.skeleton)"), "true 4 nil");
+    EXPECT_EQ(lua("return tostring(assets.load('character.glb') == character) .. ' ' .. modes.skippedPrimitives .. ' ' .. tostring(modes.skeleton)"), "true 0 nil");
     EXPECT_EQ(lua("local glow = assets.load('animation-pointer.glb') return glow.skippedChannels .. ' ' .. character.skippedChannels"), "1 0");
 }
 
