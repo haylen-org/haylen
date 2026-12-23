@@ -168,7 +168,7 @@ TEST_F(VertexAnimation3DTest, BakesTheSkinAndTheMorphTargetsOfACharacter) {
     }
 }
 
-// A mesh of 8 influences for each vertex, which keeps its weights beside its data, bakes the same frames as the mesh of 4 that it equals, since the file gives each vertex three of them, two in its first set and one in its second.
+// A mesh of 8 influences for each vertex, which keeps its weights beside its data, bakes the same frames as the mesh of 4 that it equals, since the file gives each vertex at most three of them in its two sets, which the mesh keeps first, the largest before the others.
 TEST_F(VertexAnimation3DTest, BakesAMeshOfEightInfluences) {
     ModelData3D model = read("character.glb");
     const VertexAnimationData3D eight = VertexAnimationBaker3D::bake(model, {.framesPerSecond = 10.0F});
@@ -179,9 +179,9 @@ TEST_F(VertexAnimation3DTest, BakesAMeshOfEightInfluences) {
     for (std::size_t first = 0; first < mesh.skinWeights->getJoints().size(); first += 8) {
         const std::span<const std::uint16_t> joints = mesh.skinWeights->getJoints().subspan(first, 8);
         const std::span<const float> weights = mesh.skinWeights->getWeights().subspan(first, 8);
-        ASSERT_NEAR(weights[0] + weights[1] + weights[4], 1.0F, 1e-5F);
-        mesh.data.joints.push_back({joints[0], joints[1], joints[4], 0});
-        mesh.data.weights.push_back({weights[0], weights[1], weights[4], 0.0F});
+        ASSERT_NEAR(weights[0] + weights[1] + weights[2], 1.0F, 1e-5F);
+        mesh.data.joints.push_back({joints[0], joints[1], joints[2], 0});
+        mesh.data.weights.push_back({weights[0], weights[1], weights[2], 0.0F});
     }
 
     mesh.skinWeights.reset();

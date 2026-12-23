@@ -188,7 +188,7 @@ TEST_F(Contour3DTest, DrawsTheContourOfEverySurfaceThatTakesOne) {
     const Mesh3D sphere = Mesh3D::create(getDevice(), painted);
 
     renderEachFrame();
-    for (const std::string& antialiasing : {std::string("none"), std::string("temporal")}) {
+    for (const std::string& antialiasing : {std::string(), std::string("temporal")}) {
         camera.antialiasing = antialiasing;
         for (const Options& options : {masked, hashed, toon}) {
             for (const Mesh3D& mesh : {box, sphere}) {

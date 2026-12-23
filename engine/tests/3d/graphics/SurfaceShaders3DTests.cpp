@@ -442,12 +442,13 @@ TEST(SurfaceShaders3DTierTest, DrawsTheShellsOfFurInOneDrawForEveryCopyOfItsMesh
             drawn.getService<graphics3d::Renderer3D>().render(fluffy, camera);
         }));
         // clang-format on
-        fixture.device().getGpu().setRecordingDraws(true);
+        auto& device = dynamic_cast<gpu::NullDevice&>(engine.getGraphics().getGpu());
+        device.setRecordingDraws(true);
         ASSERT_NO_THROW(fixture.frames(2));
 
         int pairs = 0;
         int batches = 0;
-        for (const gpu::NullDevice::DrawRecord& draw : fixture.device().getGpu().getLastDraws()) {
+        for (const gpu::NullDevice::DrawRecord& draw : device.getLastDraws()) {
             pairs += draw.vertices == 3 && draw.instances == 2 * 12 ? 1 : 0;
             batches += draw.vertices == 3 && draw.instances == 3 * 12 ? 1 : 0;
         }
