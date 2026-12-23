@@ -658,7 +658,7 @@ void Device::pollFrames() {
 
 void Device::markLost(VkResult result) {
     if (!lost) {
-        core::Log::error("The Vulkan device stopped working ({}), so the app starts again on a new device.", Conversions::describe(result));
+        core::Log::error("The Vulkan device stopped working ({}), so the app goes on with a new device.", Conversions::describe(result));
     }
 
     lost = true;
@@ -1277,7 +1277,7 @@ VkFormat Device::resolveFormat(PixelFormat format) const noexcept {
 // A stream buffer stays mapped with one copy for each frame in flight. An immutable or dynamic one lives where the GPU reads fastest, and takes its first data directly when the CPU sees that memory and through the staging arena otherwise, while the writes into a dynamic buffer copy from the staging arena among the passes of the frame.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
-        return {};
+        return {buffers.reserve()};
     }
 
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
@@ -1308,7 +1308,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
             uploadBuffer(record, desc.data);
         }
 
-        return {buffers.add(std::move(record))};
+        return {buffers.add(std::move(record), desc.kept.id)};
     } catch (...) {
         releases.retire(Retired::Buffer{.buffer = record.buffer, .allocation = record.allocation}, nextSerial);
         throw;
@@ -1349,7 +1349,7 @@ void Device::checkImageLimits(const ImageDesc& desc, const VkImageCreateInfo& in
 
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
@@ -1443,7 +1443,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
         // A transient image holds nothing between passes, so it stays undefined until a pass clears it or draws into it from undefined contents. An image that a device lost while it made it stays inert, since no frame of that device draws again.
         if (desc.transient || !ensureFrame()) {
-            return {images.add(std::move(record))};
+            return {images.add(std::move(record), desc.kept.id)};
         }
 
         if (desc.kind == ImageKind::Texture && !desc.levels.empty()) {
@@ -1452,7 +1452,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
             clearImage(record);
         }
 
-        return {images.add(std::move(record))};
+        return {images.add(std::move(record), desc.kept.id)};
     } catch (...) {
         releaseImage(record, nextSerial);
         throw;
@@ -1462,7 +1462,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 // An image of another owner is a `VkImage` that this device made through the runtime of an XR session, which hands it in the layout of an attachment and takes it back in that layout, so the image rests there between the passes that draw into it. A face of a cube is its own record, whose passes draw into the layer of that face. Its foveation is the `VkImage` of a map of density, which its owner hands in the layout of maps and moves itself, so the passes read it in that layout and leave it there, as the samples of the XR runtimes do.
 gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
@@ -1472,7 +1472,7 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     record.restLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     record.densityMap = std::bit_cast<VkImage>(desc.foveation);
     context->setName(VK_OBJECT_TYPE_IMAGE, record.image, desc.label);
-    return {images.add(std::move(record))};
+    return {images.add(std::move(record), desc.kept.id)};
 }
 
 // A video frame in a buffer of the platform becomes an image over the memory of the buffer. The uploads of the open frame take it from its producer, a queue outside Vulkan, into the layout that programs sample, after the fence of the producer, which the submission waits for, and the release of the frame runs once the GPU read it last.
@@ -1480,7 +1480,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
     if (!ensureFrame()) {
-        return {};
+        return {images.reserve()};
     }
 
     Retired::Queue::Hold imageRoom = releases.hold();
@@ -1512,13 +1512,13 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     const HardwareBuffers::Acquire producer = HardwareBuffers::getAcquire();
     const VkImageMemoryBarrier acquire{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = 0, .dstAccessMask = VK_ACCESS_SHADER_READ_BIT, .oldLayout = producer.layout, .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .srcQueueFamilyIndex = producer.queueFamily, .dstQueueFamilyIndex = context->getQueueFamily(), .image = record.image, .subresourceRange = range};
     vk.vkCmdPipelineBarrier(frames[frameIndex].uploads, kFrameWaitStages, ImageLayouts::getStages(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL), 0, 0, nullptr, 0, nullptr, 1, &acquire);
-    return {images.add(std::move(record))};
+    return {images.add(std::move(record), desc.kept.id)};
 }
 
 // A view samples its range of the image as an image of its own type. Array views of the faces of cubes need nothing of their image, and cube views of the cubes of a cube array need the cube compatible image that `makeImage` makes of every cube array.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     ImageRecord& image = images.get(desc.image.id);
@@ -1529,7 +1529,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     Retired::Queue::Hold room = releases.hold();
     record.sampleView = makeSampleView(image, desc);
     try {
-        const std::uint64_t id = images.add(std::move(record));
+        const std::uint64_t id = images.add(std::move(record), desc.kept.id);
         image.views.push_back(id);
         room.keep();
         return {id};
@@ -1617,7 +1617,7 @@ void Device::clearImage(const ImageRecord& record) {
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     if (isLost()) {
-        return {};
+        return {samplers.reserve()};
     }
 
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
@@ -1647,7 +1647,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     Context::check(vk.vkCreateSampler(context->getDevice(), &info, nullptr, &record.sampler), "make a sampler");
     context->setName(VK_OBJECT_TYPE_SAMPLER, record.sampler, desc.label);
     try {
-        const Sampler made{samplers.add(std::move(record))};
+        const Sampler made{samplers.add(std::move(record), desc.kept.id)};
         room.keep();
         return made;
     } catch (...) {
@@ -1659,7 +1659,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 // The blocks of a program take one set of dynamic uniform buffers, and its storage buffers, storage images, textures and samplers another, at the sets and bindings of the SPIR-V of its package. The layouts that a program skips are empty.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
-        return {};
+        return {programs.reserve()};
     }
 
     const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, Language::Spirv);
@@ -1754,7 +1754,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         Retired::Queue::Hold room = releases.hold();
         record.compute = makeModule(desc.compute.bytecode, desc.label);
         try {
-            const Program made{programs.add(std::move(record))};
+            const Program made{programs.add(std::move(record), desc.kept.id)};
             room.keep();
             return made;
         } catch (...) {
@@ -1768,7 +1768,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     record.vertex = makeModule(desc.vertex.bytecode, desc.label);
     try {
         record.fragment = makeModule(desc.fragment.bytecode, desc.label);
-        const Program made{programs.add(std::move(record))};
+        const Program made{programs.add(std::move(record), desc.kept.id)};
         vertexRoom.keep();
         fragmentRoom.keep();
         return made;
@@ -1825,7 +1825,7 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparat
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     // A program that its destroy keeps for the pipelines made from it takes no new pipeline.
@@ -1843,7 +1843,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     if (desc.compileQueue != nullptr) {
         PipelineBuild build = prepareBuild(stored, program, program.layout);
         record.compile = PipelineRules::Compile::Running;
-        const std::uint64_t id = pipelines.add(std::move(record));
+        const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
         ++program.pipelines;
         room.keep();
         compiles.start(*desc.compileQueue, {.pipeline = id, .program = desc.program.id, .label = std::string(desc.label)}, [this, build = std::move(build)] { return build.create(*pipelineCache); });
@@ -1852,7 +1852,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 
     record.pipeline = buildPipeline(stored, program, program.layout);
     try {
-        const std::uint64_t id = pipelines.add(std::move(record));
+        const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
         ++program.pipelines;
         room.keep();
         return {id};
@@ -1864,7 +1864,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     ProgramRecord* found = programs.find(desc.program.id);
@@ -1886,7 +1886,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     Context::check(pipelineCache->make(info, record.pipeline), std::format("make the compute pipeline \"{}\"", desc.label));
     context->setName(VK_OBJECT_TYPE_PIPELINE, record.pipeline, desc.label);
     try {
-        const std::uint64_t id = pipelines.add(std::move(record));
+        const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
         ++program.pipelines;
         room.keep();
         return {id};
@@ -2044,7 +2044,7 @@ void Device::retireConvertedPipelines(PipelineRecord& record) noexcept {
 // Each frame in flight runs the queries of a set in a part of the pool of its own, so the answers of a frame stay readable while the next one runs the same queries.
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
-        return {};
+        return {querySets.reserve()};
     }
 
     QueryResults::check(desc, capabilities);
@@ -2053,7 +2053,7 @@ gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     Retired::Queue::Hold room = releases.hold();
     Context::check(vk.vkCreateQueryPool(context->getDevice(), &info, nullptr, &record.pool), "make a set of occlusion queries");
     room.keep();
-    return {querySets.add(std::move(record))};
+    return {querySets.add(std::move(record), desc.kept.id)};
 }
 
 std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
@@ -2068,6 +2068,20 @@ void Device::destroy(QuerySet queries) noexcept {
     if (const std::optional<QuerySetRecord> record = querySets.remove(queries.id)) {
         releases.retire(Retired::QueryPool{.pool = record->pool}, nextSerial);
     }
+}
+
+void Device::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
+    buffers.continueAfter(losses, slots);
+    images.continueAfter(losses, slots);
+    samplers.continueAfter(losses, slots);
+    programs.continueAfter(losses, slots);
+    pipelines.continueAfter(losses, slots);
+    querySets.continueAfter(losses, slots);
+    bundles.continueAfter(losses, slots);
+}
+
+std::size_t Device::getLastSlot() const noexcept {
+    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
 }
 
 void Device::destroy(Buffer buffer) noexcept {

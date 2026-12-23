@@ -504,6 +504,7 @@ class Device {
         std::uint64_t fenceValue = 0;
         core::InplaceFunction<void()> release{};
         std::string_view label{};
+        Image kept{};
     };
 
     // What the device and its graphics API can do, which the renderers read instead of the API. A capability that a device lacks is never used by the engine.
@@ -638,12 +639,14 @@ class Device {
     };
 
     // A buffer of the size, or of the size of its data, with at least one usage. An immutable buffer comes with its data and is no copy destination, and the others may start with it. A stream buffer is never the source or the destination of a copy, since each frame holds its own contents.
+    // The `kept` of each description names the handle that the object had on a lost device, as `continueHandles` explains, or none for a new object.
     struct BufferDesc {
         std::size_t size = 0;
         std::span<const std::byte> data{};
         BufferUsage usage{};
         BufferUpdate update = BufferUpdate::Immutable;
         std::string_view label{};
+        Buffer kept{};
     };
 
     // The pixels of a texture come with the image, one span per mip level from the largest, each holding every layer of its level, and the other kinds start without pixels. The layers count the slices of a volume, the layers of an array, the six faces of a cube and six faces for each cube of a cube array, in the order +X, -X, +Y, -Y, +Z and -Z. A transient image is a flat render target or depth stencil image of one mip level and one layer whose contents never leave the pass that draws into it, which takes no memory on a device with `Capabilities::memorylessAttachments`: each pass clears it or leaves it undefined and discards it, and nothing samples it, views it, resolves into it or reads it back.
@@ -659,6 +662,7 @@ class Device {
         bool transient = false;
         std::span<const std::span<const std::byte>> levels{};
         std::string_view label{};
+        Image kept{};
     };
 
     // A view of a range of the mip levels and layers of an image that is no view, which draws sample as a texture of the type of the view, while attachments name the mip level and the layer of the image itself. A view takes the type of its image, or `TextureType::Array` for faces of a cube or a cube array. The layers count faces as the image does, so a cube view takes six of them and a cube array view whole cubes from a layer that is a multiple of six. A volume view takes every slice, so `baseLayer` is 0 and `layers` the slices of the volume. A multisampled image has no views. Views need `Capabilities::imageViews`.
@@ -670,6 +674,7 @@ class Device {
         int baseLayer = 0;
         int layers = 1;
         std::string_view label{};
+        Image kept{};
     };
 
     // The filters, the wrap of each axis with the border color that `Wrap::ClampToBorder` reads, the levels of detail that lookups stay within with the bias they add, the most samples of anisotropic filtering and an optional compare function, within the capabilities of the device and with linear filters for anisotropy.
@@ -687,6 +692,7 @@ class Device {
         std::optional<CompareFunction> compare{};
         BorderColor borderColor = BorderColor::TransparentBlack;
         std::string_view label{};
+        Sampler kept{};
     };
 
     // An image of the graphics API that something outside the device owns and hands it to draw into, such as the image of an eye that an XR runtime gives a frame: a texture, a layer of an array of textures or a face of a cube texture, of a color or a depth format, or on OpenGL, OpenGL ES and WebGL2 a framebuffer whose attachments its owner keeps. The handle is the name of the texture or the framebuffer on OpenGL, OpenGL ES and WebGL2, an `id<MTLTexture>` on Metal, a `VkImage` on Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` on Direct3D and a `WGPUTexture` on WebGPU. The layer of a cube names its face in the order positive x, negative x, positive y, negative y, positive z and negative z of its six layers. A color image is a render target and a depth image a depth stencil image of one mip level, which passes draw into and nothing samples, views or reads back, and a framebuffer is the one attachment of the passes that draw into it, which draw into the depth that its owner keeps. The foveation, 0 for none, is the object of the graphics API by which every pass that draws into the image shades fewer pixels away from where the person looks, with `Capabilities::foveatedImages`: an `id<MTLRasterizationRateMap>` on Metal, whose screen size is the size of the image while its texture holds fewer pixels, and on Vulkan the `VkImage` of a map of density in the format `VK_FORMAT_R8G8_UNORM`, with a layer for each layer of the image, which its owner keeps in the layout `VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT`, so passes draw into the image as into an image of its whole size on both.
@@ -706,6 +712,7 @@ class Device {
         PixelFormat format = PixelFormat::Rgba8;
         std::uint64_t foveation = 0;
         std::string_view label{};
+        Image kept{};
     };
 
     // One stage of a program in the language of the device, with the source it runs and its entry point, and the profile that HLSL compiles it for. SPIR-V and DXIL come as the bytes of the module, and the language of a port as the bytes its shader tool wrote.
@@ -809,6 +816,7 @@ class Device {
         int views = 1;
         std::uint64_t constants = 0;
         std::string_view label{};
+        Program kept{};
 
         [[nodiscard]] bool isCompute() const noexcept {
             return !compute.entry.empty();
@@ -885,6 +893,7 @@ class Device {
         bool swapchain = false;
         core::SerialQueue* compileQueue = nullptr;
         std::string_view label{};
+        Pipeline kept{};
     };
 
     // How many pipelines a device made: those that the driver compiled, and those that it took from the pipelines it had, which an earlier run of the app kept. A driver that does not tell the two apart counts every pipeline as compiled.
@@ -899,6 +908,7 @@ class Device {
     struct ComputePipelineDesc {
         Program program{};
         std::string_view label{};
+        Pipeline kept{};
     };
 
     // A color attachment of an offscreen pass, at a mip level and a layer of its image, with the image of one sample that resolves a multisampled attachment into a mip level and a layer of its own when the pass ends. The layer of a volume is its slice at that mip level.
@@ -951,6 +961,7 @@ class Device {
     struct QuerySetDesc {
         int count = 1;
         std::string_view label{};
+        QuerySet kept{};
     };
 
     // The time that the GPU took for a pass or a compute pass of a frame, with the label of its description. The GPU overlaps the work of the passes that follow one another, so the time of a pass counts from the end of the pass before it. A device that draws a swapchain pass that keeps what the one right before it drew as part of that one counts its time there.
@@ -1159,7 +1170,7 @@ class Device {
     // The bytes of memory that the device holds for later beyond what its objects take, such as memory blocks that hold no object and the chunks of its upload rings that its last frames left empty, which `trim` gives back. A reader may ask in every frame, since the answer allocates nothing.
     [[nodiscard]] virtual std::size_t getSpareBytes() const noexcept = 0;
 
-    // Whether the device stopped working, such as after a reset of the GPU or a lost context, after which the platform creates a new device and the app starts again. A lost device makes empty handles, records nothing and fails its reads, without throwing.
+    // Whether the device stopped working, such as after a reset of the GPU or a lost context, after which the platform creates a new device that takes over the objects of the lost one. A lost device records nothing and fails its reads, without throwing. Each object that it is asked to make takes a handle of its own that names nothing there, under which the new device makes the object, and each import returns an empty handle.
     [[nodiscard]] virtual bool isLost() const noexcept = 0;
 
     [[nodiscard]] virtual Buffer makeBuffer(const BufferDesc& desc) = 0;
@@ -1195,6 +1206,13 @@ class Device {
 
     // Whether any sample of the draws of the query passed the depth and stencil tests in the last frame that ran the query and that the GPU finished, or nothing until such a frame finished. The device reads the answers without waiting, so they come a few frames after the frame that asked.
     [[nodiscard]] virtual std::optional<bool> getOcclusionResult(QuerySet queries, int index) const = 0;
+
+    // Starts the handles of a device that replaces a lost one past those of the devices lost before it, before it makes any object, so a handle that anything still keeps from them names nothing here. An object of the lost device keeps its handle through the `kept` of its description. The kept objects come before every new one, which could otherwise take the slot of a handle that is still to come, and a kept handle whose slot is taken breaks the rule `KeptHandle` of the contract.
+    // The device that stands in for a lost one makes nothing, and the handles that it answers start past the slots of the lost one, so none of them takes the place of an object that comes back. The device that replaces the lost one passes no slots.
+    virtual void continueHandles(std::uint32_t losses, std::size_t slots) noexcept = 0;
+
+    // The largest number of a slot that a handle of the device names, past which the handles of its stand-in start.
+    [[nodiscard]] virtual std::size_t getLastSlot() const noexcept = 0;
 
     // Destroys an object once the frames in flight that use it finished on the GPU.
     virtual void destroy(Buffer buffer) noexcept = 0;

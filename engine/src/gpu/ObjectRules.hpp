@@ -24,6 +24,13 @@ class ObjectRules final {
 
         return *object;
     }
+
+    // Throws `ContractError` of the rule `KeptHandle` for a handle that a live object already has or that names nothing.
+    static void requireKept(bool free) {
+        if (!free) {
+            throw ContractError(ContractError::Rule::KeptHandle);
+        }
+    }
 };
 
 } // namespace haylen::gpu

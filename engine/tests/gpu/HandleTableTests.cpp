@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "gpu/HandleTable.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -59,6 +60,46 @@ TEST(HandleTableTest, KeepsTheGenerationsOfItsSlotsThroughAClear) {
     EXPECT_EQ(table.find(before), nullptr);
     ASSERT_NE(table.find(after), nullptr);
     EXPECT_EQ(*table.find(after), 2);
+}
+
+// The table of a device that replaces a lost one holds the live records of that device under their ids, whatever order they come in, and neither a new record nor a slot that is taken again answers to an id that the lost device gave.
+TEST(HandleTableTest, KeepsTheIdsOfTheRecordsOfALostDevice) {
+    HandleTable<int> lost("image");
+    std::vector<std::uint64_t> ids;
+    for (int record = 0; record < 6; ++record) {
+        ids.push_back(lost.add(int{record}));
+    }
+
+    const std::uint64_t destroyed = ids[1];
+    static_cast<void>(lost.remove(destroyed));
+    static_cast<void>(lost.remove(ids[4]));
+    ids[4] = lost.add(40);
+
+    HandleTable<int> table("image");
+    table.continueAfter(1, 0);
+    EXPECT_EQ(table.add(5, ids[5]), ids[5]);
+    EXPECT_EQ(table.add(40, ids[4]), ids[4]);
+    EXPECT_EQ(table.add(0, ids[0]), ids[0]);
+    EXPECT_THROW(static_cast<void>(table.add(9, ids[4])), ContractError);
+    EXPECT_EQ(*table.find(ids[4]), 40);
+
+    std::vector<std::uint64_t> added;
+    for (int record = 0; record < 8; ++record) {
+        added.push_back(table.add(100 + record));
+    }
+
+    EXPECT_EQ(table.size(), 11);
+    EXPECT_EQ(table.find(destroyed), nullptr);
+    EXPECT_EQ(*table.find(ids[0]), 0);
+    EXPECT_EQ(*table.find(ids[5]), 5);
+    for (std::size_t index = 0; index < added.size(); ++index) {
+        EXPECT_EQ(lost.find(added[index]), nullptr);
+        EXPECT_EQ(*table.find(added[index]), 100 + static_cast<int>(index));
+    }
+
+    static_cast<void>(table.remove(ids[5]));
+    static_cast<void>(table.add(7));
+    EXPECT_EQ(table.find(ids[5]), nullptr);
 }
 
 } // namespace haylen::gpu

@@ -168,92 +168,92 @@ bool NullDevice::isLost() const noexcept {
 
 Device::Buffer NullDevice::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
-        return {};
+        return {buffers.reserve()};
     }
 
     const BufferRules::Description description = BufferRules::check(desc, features);
     requireRoom(buffers.size(), kBufferPoolSize, "The graphics device has no room for another buffer. At most {} baked sprite batches and draw buffers can exist at once.");
-    return {buffers.add(BufferState{.description = description})};
+    return {buffers.add(BufferState{.description = description}, desc.kept.id)};
 }
 
 Device::Image NullDevice::makeImage(const ImageDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::check(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     std::vector<AccessState> levels(desc.kind == ImageKind::Storage ? static_cast<std::size_t>(desc.mipLevels) : 0);
-    return {images.add(ImageState{.description = description, .views = {}, .levels = std::move(levels)})};
+    return {images.add(ImageState{.description = description, .views = {}, .levels = std::move(levels)}, desc.kept.id)};
 }
 
 // An image of an owner outside the device is a handle that the null device only checks and keeps, since it draws nothing.
 Device::Image NullDevice::importImage(const ExternalImage& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::checkExternal(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     ++externalImages;
-    return {images.add(ImageState{.description = description, .views = {}, .levels = {}})};
+    return {images.add(ImageState{.description = description, .views = {}, .levels = {}}, desc.kept.id)};
 }
 
 // A frame is a handle that the null device only checks, keeping its release until the image goes, since it never reads the buffer.
 Device::Image NullDevice::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::checkFrame(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     ++frameImages;
-    return {images.add(ImageState{.description = description, .views = {}, .hold = std::move(hold), .levels = {}})};
+    return {images.add(ImageState{.description = description, .views = {}, .hold = std::move(hold), .levels = {}}, desc.kept.id)};
 }
 
 // The image keeps the id of the view, and holds room for it before the view exists, so a view that the table holds always joins its image.
 Device::Image NullDevice::makeView(const ViewDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::checkView(getImage(desc.image), desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     ImageState& image = images.get(desc.image.id);
     image.views.reserve(image.views.size() + 1);
-    const std::uint64_t view = images.add(ImageState{.description = description, .views = {}, .levels = {}});
+    const std::uint64_t view = images.add(ImageState{.description = description, .views = {}, .levels = {}}, desc.kept.id);
     image.views.push_back(view);
     return {view};
 }
 
 Device::Sampler NullDevice::makeSampler(const SamplerDesc& desc) {
     if (isLost()) {
-        return {};
+        return {samplers.reserve()};
     }
 
     const SamplerRules::Description description = SamplerRules::check(desc, features);
     requireRoom(samplers.size(), kSamplerPoolSize, "The graphics device has no room for another sampler. At most {} samplers can exist at once.");
     SamplerState state{.desc = desc, .description = description};
     state.desc.label = {};
-    return {samplers.add(std::move(state))};
+    return {samplers.add(std::move(state), desc.kept.id)};
 }
 
 Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
-        return {};
+        return {programs.reserve()};
     }
 
     const ProgramSlots::Description slots = ProgramSlots::check(desc, features, language);
     ProgramRecord program{.blocks = {desc.blocks.begin(), desc.blocks.end()}, .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .storageImages = {desc.storageImages.begin(), desc.storageImages.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .vertexBytes = desc.vertex.bytecode.size(), .fragmentBytes = desc.fragment.bytecode.size(), .computeBytes = desc.compute.bytecode.size(), .constants = desc.constants, .slots = slots};
 
     requireRoom(programs.size(), kProgramPoolSize, "The graphics device has no room for another shader. At most {} shader programs can exist at once.");
-    return {programs.add(std::move(program))};
+    return {programs.add(std::move(program), desc.kept.id)};
 }
 
 Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
@@ -261,12 +261,12 @@ Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
     ++pipelineCounts.compiled;
-    return {pipelines.add(std::move(state))};
+    return {pipelines.add(std::move(state), desc.kept.id)};
 }
 
 Device::Pipeline NullDevice::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
@@ -274,7 +274,7 @@ Device::Pipeline NullDevice::makeComputePipeline(const ComputePipelineDesc& desc
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
     ++pipelineCounts.compiled;
-    return {pipelines.add(std::move(state))};
+    return {pipelines.add(std::move(state), desc.kept.id)};
 }
 
 void NullDevice::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
@@ -299,6 +299,20 @@ Device::PipelineCounts NullDevice::getPipelineCounts() const noexcept {
 
 void NullDevice::keepPipelines(core::SerialQueue&) {
     ++pipelineWrites;
+}
+
+void NullDevice::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
+    buffers.continueAfter(losses, slots);
+    images.continueAfter(losses, slots);
+    samplers.continueAfter(losses, slots);
+    programs.continueAfter(losses, slots);
+    pipelines.continueAfter(losses, slots);
+    querySets.continueAfter(losses, slots);
+    bundles.continueAfter(losses, slots);
+}
+
+std::size_t NullDevice::getLastSlot() const noexcept {
+    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
 }
 
 void NullDevice::destroy(Buffer buffer) noexcept {
@@ -362,12 +376,12 @@ void NullDevice::destroy(QuerySet queries) noexcept {
 
 Device::QuerySet NullDevice::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
-        return {};
+        return {querySets.reserve()};
     }
 
     QueryResults::check(desc, features);
     requireRoom(querySets.size(), kQuerySetPoolSize, "The graphics device has no room for another set of queries. At most {} sets can exist at once.");
-    return {querySets.add({.results = QueryResults(desc.count, 1), .visible = std::vector<bool>(static_cast<std::size_t>(desc.count))})};
+    return {querySets.add({.results = QueryResults(desc.count, 1), .visible = std::vector<bool>(static_cast<std::size_t>(desc.count))}, desc.kept.id)};
 }
 
 std::optional<bool> NullDevice::getOcclusionResult(QuerySet queries, int index) const {
@@ -924,6 +938,7 @@ void NullDevice::commit() {
     passTimes.beginFrame(0);
     querySets.forEach([](QuerySetState& state) { state.results.collect(0, [&state](std::uint32_t index) { return static_cast<bool>(state.visible[index]); }); });
     ++frame;
+    lost = losesAtCommit;
 }
 
 // The headless platform has no window, so the device only records that the frame asked.

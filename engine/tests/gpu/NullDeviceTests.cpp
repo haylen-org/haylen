@@ -306,7 +306,6 @@ TEST_F(NullDeviceTest, ActsTheSameWayOnEveryCallOnceLost) {
     EXPECT_NO_THROW(device.commit());
 
     const Device::Image image = device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "target"});
-    EXPECT_FALSE(image.isValid());
     EXPECT_NO_THROW(drawFrame(device, {}));
     EXPECT_NO_THROW(device.destroy(image));
 

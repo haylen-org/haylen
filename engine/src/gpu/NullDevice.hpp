@@ -185,6 +185,8 @@ class NullDevice final : public Device {
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
     [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
 
+    void continueHandles(std::uint32_t losses, std::size_t slots) noexcept override;
+    [[nodiscard]] std::size_t getLastSlot() const noexcept override;
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
     void destroy(Sampler sampler) noexcept override;
@@ -383,6 +385,11 @@ class NullDevice final : public Device {
         lost = true;
     }
 
+    // Loses the device once the frame that records is committed, where most devices find that the GPU went.
+    void loseAtCommit() noexcept {
+        losesAtCommit = true;
+    }
+
     // Holds the frames or lets them go on, as a device of a page holds them while the GPU still runs as many frames as it keeps in flight, so `canTakeFrame` answers `false` while they are held.
     void holdFrames(bool value) noexcept {
         framesHeld = value;
@@ -515,6 +522,7 @@ class NullDevice final : public Device {
     FrameRules rules;
 
     bool lost = false;
+    bool losesAtCommit = false;
     bool framesHeld = false;
     bool pipelinesHeld = false;
     PipelineCounts pipelineCounts;

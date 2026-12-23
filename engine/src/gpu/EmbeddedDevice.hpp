@@ -68,6 +68,9 @@ class EmbeddedDevice final : public Device {
 
     void setImages(const Images& value) noexcept;
 
+    // Forwards to another device from now on, the one that replaced the lost device of the host, whose objects kept their handles.
+    void setHost(Device& device) noexcept;
+
     [[nodiscard]] Language getLanguage() const noexcept override;
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
@@ -99,6 +102,8 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    void continueHandles(std::uint32_t losses, std::size_t slots) noexcept override;
+    [[nodiscard]] std::size_t getLastSlot() const noexcept override;
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
     void destroy(Sampler sampler) noexcept override;
@@ -157,9 +162,9 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] std::filesystem::path endCapture() override;
 
   private:
-    // Counts an object that the host made, or one that goes, besides the empty handle, which names none.
-    template <typename Handle> [[nodiscard]] Handle count(Census::Kind kind, Handle handle) noexcept {
-        if (handle.isValid()) {
+    // Counts an object that the host made, or one that goes, besides the empty handle, which names none, and an object that the host made again under the handle it had, which counts already.
+    template <typename Handle> [[nodiscard]] Handle count(Census::Kind kind, Handle handle, Handle kept = {}) noexcept {
+        if (handle.isValid() && !kept.isValid()) {
             census.add(kind);
         }
 
@@ -171,7 +176,7 @@ class EmbeddedDevice final : public Device {
         }
     }
 
-    Device& host;
+    Device* host;
     Census& census;
     Images images;
     Capabilities features;

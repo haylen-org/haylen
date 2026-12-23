@@ -439,7 +439,7 @@ TEST_P(GpuLifetimeTest, ReleasesADeviceWithoutReportingItLost) {
     }
 }
 
-// A device whose GPU goes away finds its loss as it commits frames, logs it once, and from then on makes empty handles, fails its reads and draws and destroys without throwing, so the platform can replace it. The devices of Vulkan and OpenGL lose theirs in suites of their own.
+// A device whose GPU goes away finds its loss as it commits frames, logs it once, and from then on hands out handles that name nothing on it, each of its own, fails its reads and draws and destroys without throwing, so the platform can replace it. The devices of Vulkan and OpenGL lose theirs in suites of their own.
 TEST_P(GpuLifetimeTest, StopsWithoutThrowingOnceItsGpuIsTakenAway) {
     const Device::Image target = makeTarget(kSize, kSize);
     const std::array<Device::ColorTarget, 1> formats{};
@@ -459,8 +459,8 @@ TEST_P(GpuLifetimeTest, StopsWithoutThrowingOnceItsGpuIsTakenAway) {
     ASSERT_TRUE(device().isLost());
     EXPECT_TRUE(getErrors().take("lost"));
     EXPECT_NO_THROW(drawFrame(target, pipeline, buffer, math::Color::white()));
-    EXPECT_FALSE(device().makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-after-loss"}).isValid());
-    EXPECT_FALSE(device().makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-after-loss"}).isValid());
+    EXPECT_NE(device().makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-after-loss"}).id, target.id);
+    EXPECT_NE(device().makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-after-loss"}).id, buffer.id);
     EXPECT_THROW(static_cast<void>(device().readImage(target, kSize, kSize, Device::ReadbackLayout::Rgba8)->poll()), std::runtime_error);
     EXPECT_NO_THROW(device().destroy(buffer));
 }

@@ -714,7 +714,7 @@ void Device::moveInTransfers(ID3D12GraphicsCommandList4& list, BufferRecord& rec
 // A buffer that copies or the list of the passes write, and storage, which stages read as shader resources, take resources of their own, whose states no other buffer shares. A dynamic storage buffer also takes the flag of unordered access, through which compute programs write it.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
-        return {};
+        return {buffers.reserve()};
     }
 
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
@@ -744,7 +744,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
         list.CopyBufferRegion(record.resource.Get(), record.range.offset, staged.memory->resource.Get(), staged.offset, description.size);
     }
 
-    const Buffer made{buffers.add(std::move(record))};
+    const Buffer made{buffers.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
 }
@@ -867,7 +867,7 @@ void Device::stagePixels(const ImageRecord& image, std::span<const std::span<con
 // A dynamic or storage image of more than one mip level of a format whose mip levels the device generates takes the render target flag, since `MipmapGenerator` draws its smaller levels, and a storage image takes the flag of unordered access, through whose views compute programs write it. Cubes and cube arrays are arrays of faces that views read as cubes, and depth images are typeless resources that depth stencil views write and shader resource views sample.
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
@@ -905,7 +905,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         record.storageViews.resize(static_cast<std::size_t>(desc.mipLevels));
     }
 
-    const Image made{images.add(std::move(record))};
+    const Image made{images.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
 }
@@ -913,7 +913,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 // The image is the texture of a runtime, which keeps it in the state of a render target or of depth writes between the frames that draw into it, so the image rests in that state, and its one attachment writes the layer or the face of the texture that the runtime names.
 gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
@@ -952,7 +952,7 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     }
 
     record.attachments.push_back(attachment);
-    const Image made{images.add(std::move(record))};
+    const Image made{images.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
 }
@@ -962,7 +962,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     RetireQueue<Garbage>::Hold room = garbage.hold();
@@ -998,7 +998,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
         record.view = makeTextureView(*record.resource.Get(), description);
     }
 
-    const Image made{images.add(std::move(record))};
+    const Image made{images.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
 }
@@ -1025,7 +1025,7 @@ bool Device::samplesPlanes(DXGI_FORMAT format) const {
 // The view shares the resource of its image and rests in its state, and the image keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     ImageRecord& image = images.get(desc.image.id);
@@ -1035,7 +1035,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 
     ImageRecord view{.resource = image.resource, .description = description, .home = image.home};
     view.view = makeTextureView(*image.resource.Get(), description);
-    const std::uint64_t id = images.add(std::move(view));
+    const std::uint64_t id = images.add(std::move(view), desc.kept.id);
     room.keep();
     image.views.push_back(id);
     return {id};
@@ -1043,7 +1043,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     if (isLost()) {
-        return {};
+        return {samplers.reserve()};
     }
 
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
@@ -1051,26 +1051,26 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     RetireQueue<Garbage>::Hold room = garbage.hold();
     SamplerRecord record{.handle = samplerViews->allocate(), .description = description};
     device->CreateSampler(&sampler, record.handle);
-    const Sampler made{samplers.add(std::move(record))};
+    const Sampler made{samplers.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
 }
 
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
-        return {};
+        return {programs.reserve()};
     }
 
     const ProgramSlots::Description slots = direct3d::ShaderRegisters::check(desc, capabilities, language);
     ProgramRecord record{.layout = rootSignatures->make(desc), .frames = readFrames(desc), .slots = slots, .key = PipelineKey::ofProgram(desc)};
     if (desc.isCompute()) {
         record.computeCode = compiler->compile(desc.compute, desc.label);
-        return {programs.add(std::move(record))};
+        return {programs.add(std::move(record), desc.kept.id)};
     }
 
     record.vertexCode = compiler->compile(desc.vertex, desc.label);
     record.fragmentCode = compiler->compile(desc.fragment, desc.label);
-    return {programs.add(std::move(record))};
+    return {programs.add(std::move(record), desc.kept.id)};
 }
 
 std::vector<Device::FrameSlot> Device::readFrames(const ProgramDesc& desc) {
@@ -1098,7 +1098,7 @@ int Device::getSwapchainSampleCount() const noexcept {
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
@@ -1115,14 +1115,14 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     RetireQueue<Garbage>::Hold room = garbage.hold();
     if (desc.compileQueue != nullptr) {
         record.compile = PipelineRules::Compile::Running;
-        const Pipeline compiling{pipelines.add(std::move(record))};
+        const Pipeline compiling{pipelines.add(std::move(record), desc.kept.id)};
         room.keep();
         compiles.start(*desc.compileQueue, compiling.id, [this, source] { return source->make(*library); });
         return compiling;
     }
 
     record.state = source->make(*library);
-    const Pipeline made{pipelines.add(std::move(record))};
+    const Pipeline made{pipelines.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
 }
@@ -1173,7 +1173,7 @@ void Device::keepPipelines(core::SerialQueue& writes) {
 
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
@@ -1184,7 +1184,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     RetireQueue<Garbage>::Hold room = garbage.hold();
     record.state = library->make(program.key, state, desc.label);
     setName(*record.state.Get(), desc.label);
-    const Pipeline made{pipelines.add(std::move(record))};
+    const Pipeline made{pipelines.add(std::move(record), desc.kept.id)};
     room.keep();
     return made;
 }
@@ -1207,7 +1207,7 @@ void Device::rebuildSwapchainPipelines() {
 
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
-        return {};
+        return {querySets.reserve()};
     }
 
     QueryResults::check(desc, capabilities);
@@ -1222,7 +1222,7 @@ gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
 
     // The heap and the buffer each take a room of their own among the objects that wait for the GPU.
     garbage.hold(2).keep();
-    return {querySets.add(std::move(record))};
+    return {querySets.add(std::move(record), desc.kept.id)};
 }
 
 std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
@@ -1262,6 +1262,20 @@ void Device::resolveQueries() {
 // The GPU finished the last frame of the slot that opens, whose answers its queries resolved.
 void Device::collectQueries() {
     querySets.forEach([this](QuerySetRecord& record) { record.results.collect(frameIndex, [this, &record](std::uint32_t index) { return std::optional<bool>(record.mapped[record.getQuery(frameIndex, index)] != 0); }); });
+}
+
+void Device::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
+    buffers.continueAfter(losses, slots);
+    images.continueAfter(losses, slots);
+    samplers.continueAfter(losses, slots);
+    programs.continueAfter(losses, slots);
+    pipelines.continueAfter(losses, slots);
+    querySets.continueAfter(losses, slots);
+    bundles.continueAfter(losses, slots);
+}
+
+std::size_t Device::getLastSlot() const noexcept {
+    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
 }
 
 void Device::destroy(Buffer buffer) noexcept {

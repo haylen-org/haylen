@@ -582,7 +582,7 @@ bool Device::isLost() const noexcept {
 // A buffer of indices takes its data while the vertex array of uploads is bound, since the element array binding belongs to a vertex array, and WebGL2 fixes a buffer to indices by the first target it is bound to, after which only the targets of copies take it. The other buffers take their data through the target of copy destinations, which fixes no kind of buffer on WebGL2.
 Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
-        return {};
+        return {buffers.reserve()};
     }
 
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
@@ -603,7 +603,7 @@ Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     }
 
     debug.label(Gl::kBuffer, name, desc.label);
-    return {buffers.add(BufferRecord{.name = name, .description = description})};
+    return {buffers.add(BufferRecord{.name = name, .description = description}, desc.kept.id)};
 }
 
 Gl::Uint Device::makeRenderbuffer(const ImageDesc& desc, const Conversions::Pixel& pixel) {
@@ -729,7 +729,7 @@ void Device::uploadTexture(const ImageDesc& desc, const ImageRecord& record) {
 // Every image of one sample is a texture of immutable storage, which views of it need, and a texture of 32-bit float depth on a driver that needs it takes a stencil plane, which no pass attaches or clears, since its depth still attaches alone. A multisampled image that programs may read is a multisampled texture, and the other multisampled images are renderbuffers.
 Device::Image Device::makeImage(const ImageDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
@@ -742,13 +742,13 @@ Device::Image Device::makeImage(const ImageDesc& desc) {
         record.target = Gl::kTexture2dMultisample;
         record.name = makeMultisampledTexture(desc, pixel);
         debug.label(Gl::kTexture, record.name, desc.label);
-        return {images.add(std::move(record))};
+        return {images.add(std::move(record), desc.kept.id)};
     }
 
     if (multisampled) {
         record.name = makeRenderbuffer(desc, pixel);
         debug.label(Gl::kRenderbuffer, record.name, desc.label);
-        return {images.add(std::move(record))};
+        return {images.add(std::move(record), desc.kept.id)};
     }
 
     if (floatDepthWithStencil && desc.format == PixelFormat::Depth32Float) {
@@ -761,13 +761,13 @@ Device::Image Device::makeImage(const ImageDesc& desc) {
     }
 
     debug.label(Gl::kTexture, record.name, desc.label);
-    return {images.add(std::move(record))};
+    return {images.add(std::move(record), desc.kept.id)};
 }
 
 // A texture of an owner outside the device attaches by its name like a texture of the device, a face of a cube through the target of that face, and a framebuffer of such an owner becomes the framebuffer of the passes that draw into it.
 Device::Image Device::importImage(const ExternalImage& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
@@ -777,7 +777,7 @@ Device::Image Device::importImage(const ExternalImage& desc) {
     }
 
     ImageRecord record{.name = static_cast<Gl::Uint>(desc.handle), .target = target, .pixel = Conversions::getPixel(desc.format, gl.isDesktop()), .description = description, .layer = desc.layer};
-    return {images.add(std::move(record))};
+    return {images.add(std::move(record), desc.kept.id)};
 }
 
 // A video frame in a buffer of the platform becomes a texture over the image of EGL of the buffer, a flat texture for colors and an external one for video, whose colors the driver makes as a program samples it, so the device keeps it as a frame of colors. The GPU reads it once the fence of the producer signals, and the release of the frame runs once the GPU finished the last frame that may read it. A video frame of the page fills a texture of its own through one copy on the GPU, after which the page closes it at once.
@@ -785,7 +785,7 @@ Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     if (desc.kind == FrameKind::VideoFrame) {
@@ -818,7 +818,7 @@ Device::Image Device::importFrame(ExternalFrame&& desc) {
 
     // The releases of every frame that the device holds fit in the room of the ended frames, so a destroy, which allocates nothing, never grows it.
     endedFrames.reserve(endedFrames.size() + heldFrames + 1);
-    const Image made{images.add(std::move(record))};
+    const Image made{images.add(std::move(record), desc.kept.id)};
     ++heldFrames;
     return made;
 }
@@ -836,13 +836,13 @@ Device::Image Device::importPageFrame(const ExternalFrame& desc, const ImageRule
 
     gl.texParameteri(Gl::kTexture2d, Gl::kTextureMaxLevel, 0);
     debug.label(Gl::kTexture, name, desc.label);
-    return {images.add(ImageRecord{.name = name, .target = Gl::kTexture2d, .pixel = Conversions::getPixel(PixelFormat::Rgba8, gl.isDesktop()), .description = description})};
+    return {images.add(ImageRecord{.name = name, .target = Gl::kTexture2d, .pixel = Conversions::getPixel(PixelFormat::Rgba8, gl.isDesktop()), .description = description}, desc.kept.id)};
 }
 
 // A view is a texture of its own that shares the immutable storage of its image over the range of the view, in the format the image is stored in. The layers of a view of a volume are its one layer of slices, and those of a cube or a cube array count faces.
 Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     ImageRecord& image = images.get(desc.image.id);
@@ -860,14 +860,14 @@ Device::Image Device::makeView(const ViewDesc& desc) {
     gl.texParameteri(target, Gl::kTextureMaxLevel, desc.mipLevels - 1);
     debug.label(Gl::kTexture, name, desc.label);
 
-    const std::uint64_t id = images.add(ImageRecord{.name = name, .target = target, .pixel = image.pixel, .description = description});
+    const std::uint64_t id = images.add(ImageRecord{.name = name, .target = target, .pixel = image.pixel, .description = description}, desc.kept.id);
     image.views.push_back(id);
     return {id};
 }
 
 Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     if (isLost()) {
-        return {};
+        return {samplers.reserve()};
     }
 
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
@@ -900,12 +900,12 @@ Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     }
 
     debug.label(Gl::kSampler, name, desc.label);
-    return {samplers.add({.name = name, .description = description})};
+    return {samplers.add({.name = name, .description = description}, desc.kept.id)};
 }
 
 Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
-        return {};
+        return {programs.reserve()};
     }
 
     const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, getLanguage());
@@ -915,7 +915,7 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     auto program = std::make_shared<ShaderProgram>(*context, desc, !gl.getFeatures().clipControl);
     debug.label(Gl::kProgram, program->getName(), desc.label);
-    return {programs.add({.shader = std::move(program), .slots = slots})};
+    return {programs.add({.shader = std::move(program), .slots = slots}, desc.kept.id)};
 }
 
 // OpenGL compiles and links a program only in its context, which belongs to the frame thread, so a program goes to the driver when it is made, and nothing starts earlier.
@@ -958,7 +958,7 @@ StateCache::Raster Device::toRaster(const PipelineDesc& desc) const {
 
 Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
@@ -969,11 +969,11 @@ Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const bool background = desc.compileQueue != nullptr && !record.shader->isCompiled();
     if (!background) {
         record.shader->finish();
-        return {pipelines.add(std::move(record))};
+        return {pipelines.add(std::move(record), desc.kept.id)};
     }
 
     record.compile = PipelineRules::Compile::Running;
-    const Pipeline pipeline{pipelines.add(std::move(record))};
+    const Pipeline pipeline{pipelines.add(std::move(record), desc.kept.id)};
     compilingPipelines.push_back(pipeline.id);
     return pipeline;
 }
@@ -1024,7 +1024,7 @@ void Device::keepPipelines(core::SerialQueue& queue) {
 
 Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
@@ -1032,19 +1032,19 @@ Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     record.shader = program.shader;
     record.description = PipelineRules::checkCompute(program.slots);
     record.shader->finish();
-    return {pipelines.add(std::move(record))};
+    return {pipelines.add(std::move(record), desc.kept.id)};
 }
 
 // Each frame in flight runs the queries of a set in names of its own, so the answers of a frame stay readable while the next one runs the same queries.
 Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
-        return {};
+        return {querySets.reserve()};
     }
 
     QueryResults::check(desc, capabilities);
     QuerySetRecord record{.results = QueryResults(desc.count, kFramesInFlight), .names = std::vector<Gl::Uint>(static_cast<std::size_t>(desc.count) * kFramesInFlight)};
     gl.genQueries(static_cast<Gl::Sizei>(record.names.size()), record.names.data());
-    return {querySets.add(std::move(record))};
+    return {querySets.add(std::move(record), desc.kept.id)};
 }
 
 std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
@@ -1079,6 +1079,20 @@ void Device::destroy(QuerySet queries) noexcept {
     if (record && !context->isLost()) {
         gl.deleteQueries(static_cast<Gl::Sizei>(record->names.size()), record->names.data());
     }
+}
+
+void Device::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
+    buffers.continueAfter(losses, slots);
+    images.continueAfter(losses, slots);
+    samplers.continueAfter(losses, slots);
+    programs.continueAfter(losses, slots);
+    pipelines.continueAfter(losses, slots);
+    querySets.continueAfter(losses, slots);
+    bundles.continueAfter(losses, slots);
+}
+
+std::size_t Device::getLastSlot() const noexcept {
+    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
 }
 
 void Device::destroy(Buffer buffer) noexcept {

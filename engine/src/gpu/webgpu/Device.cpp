@@ -274,7 +274,7 @@ bool Device::isLost() const noexcept {
 // Buffers with data start mapped, which hands their contents over without a copy through the queue, and every size is a multiple of four bytes, which WebGPU maps, writes and copies in. A buffer that is not immutable takes the queue writes of a stream buffer or the copies of the writes into a dynamic buffer.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
-        return {};
+        return {buffers.reserve()};
     }
 
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
@@ -296,7 +296,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
         wgpuBufferUnmap(buffer);
     }
 
-    return {buffers.add({.buffer = buffer, .description = description})};
+    return {buffers.add({.buffer = buffer, .description = description}, desc.kept.id)};
 }
 
 // A compressed level copies whole blocks, so its extent reaches the edge of its last block.
@@ -321,7 +321,7 @@ void Device::writeLevel(WGPUTexture texture, int level, int width, int height, i
 // A dynamic image or a render target of more than one mip level whose format generates them is drawn into by the passes of `MipmapGenerator`, which sample its levels too. A transient image is an attachment alone, which nothing samples or copies.
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
@@ -369,13 +369,13 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         writeLevel(texture, static_cast<int>(level), extent.width, extent.height, extent.depth, desc.format, desc.levels[level]);
     }
 
-    return {images.add(std::move(record))};
+    return {images.add(std::move(record), desc.kept.id)};
 }
 
 // A view is a texture view of the range of its image, of the type of the view, which samples the depth of a depth stencil image. A volume view takes the one layer that WebGPU gives the views of volumes.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     ImageRecord& image = images.get(desc.image.id);
@@ -393,14 +393,14 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     image.views.reserve(image.views.size() + 1);
     retired.hold(1).keep();
 
-    const std::uint64_t id = images.add({.sampled = wgpuTextureCreateView(image.texture, &descriptor), .description = description});
+    const std::uint64_t id = images.add({.sampled = wgpuTextureCreateView(image.texture, &descriptor), .description = description}, desc.kept.id);
     image.views.push_back(id);
     return {id};
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     if (isLost()) {
-        return {};
+        return {samplers.reserve()};
     }
 
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
@@ -417,7 +417,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     descriptor.compare = desc.compare ? Conversions::toCompare(*desc.compare) : WGPUCompareFunction_Undefined;
     descriptor.maxAnisotropy = static_cast<std::uint16_t>(desc.maxAnisotropy);
     retired.hold(1).keep();
-    return {samplers.add({.sampler = wgpuDeviceCreateSampler(device, &descriptor), .description = description})};
+    return {samplers.add({.sampler = wgpuDeviceCreateSampler(device, &descriptor), .description = description}, desc.kept.id)};
 }
 
 // Programs that run the same source share its module, and a module that `prepareProgram` made earlier is ready to use.
@@ -592,7 +592,7 @@ WGPUPipelineLayout Device::getPipelineLayout(WGPUBindGroupLayout blocks, WGPUBin
 // WebGPU programs of Haylen keep their uniform blocks in bind group 0 and their storage buffers, storage images, textures and samplers in bind group 1, as the shader compiler writes them.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
-        return {};
+        return {programs.reserve()};
     }
 
     const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, Language::Wgsl);
@@ -619,7 +619,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         record.blockSlots[record.blockCount++] = block.slot;
     }
 
-    return {programs.add(std::move(record))};
+    return {programs.add(std::move(record), desc.kept.id)};
 }
 
 // A program holds a reference to the module of each of its stages, which the modules of the device count, so the module stays while a program runs it.
@@ -824,14 +824,14 @@ void Device::keepPipelines(core::SerialQueue&) {}
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const PipelineRules::Description description = PipelineRules::check(desc, programs.get(desc.program.id).slots, capabilities);
     PipelineRecord record{.program = desc.program.id, .indexFormat = Conversions::toIndexFormat(desc.indexType), .description = description};
     if (desc.compileQueue != nullptr) {
         record.compile = PipelineRules::Compile::Running;
-        const std::uint64_t id = pipelines.add(std::move(record));
+        const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
         compilePipeline(desc, id);
         return {id};
     }
@@ -841,13 +841,13 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         record.swapchain = SwapchainPipeline::from(desc);
     }
 
-    return {pipelines.add(std::move(record))};
+    return {pipelines.add(std::move(record), desc.kept.id)};
 }
 
 // The browser makes a compute pipeline while the device records, so a dispatch never waits for a compilation that a later pass would land.
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
@@ -865,7 +865,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     retired.hold(1).keep();
     record.computePipeline = wgpuDeviceCreateComputePipeline(device, &descriptor);
     tally.record(false);
-    return {pipelines.add(std::move(record))};
+    return {pipelines.add(std::move(record), desc.kept.id)};
 }
 
 void Device::rebuildSwapchainPipelines() {
@@ -966,12 +966,12 @@ void Device::releaseImage(ImageRecord& image) noexcept {
 
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
-        return {};
+        return {querySets.reserve()};
     }
 
     QueryResults::check(desc, capabilities);
     endedQueries.reserve(endedQueries.size() + static_cast<std::size_t>(querySets.size()) + 1);
-    return {querySets.add(std::make_unique<OcclusionQueries>(device, desc.count))};
+    return {querySets.add(std::make_unique<OcclusionQueries>(device, desc.count), desc.kept.id)};
 }
 
 std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
@@ -987,6 +987,20 @@ void Device::destroy(QuerySet queries) noexcept {
     if (std::optional<std::unique_ptr<OcclusionQueries>> record = querySets.remove(queries.id)) {
         endedQueries.push_back(std::move(*record));
     }
+}
+
+void Device::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
+    buffers.continueAfter(losses, slots);
+    images.continueAfter(losses, slots);
+    samplers.continueAfter(losses, slots);
+    programs.continueAfter(losses, slots);
+    pipelines.continueAfter(losses, slots);
+    querySets.continueAfter(losses, slots);
+    bundles.continueAfter(losses, slots);
+}
+
+std::size_t Device::getLastSlot() const noexcept {
+    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
 }
 
 // A destroyed object may hand its address to the next one, so the state the pass encoder holds is sent again. The commands that recorded a bind group keep what it points at, so the groups of a destroyed buffer go away at once.
@@ -1254,7 +1268,7 @@ void Device::openEncoder() {
 // A texture of an owner outside the device draws through a view of the layer that the owner named, which takes the place of the attachment of its first layer, and the device holds a reference to the texture until the image is destroyed, while its owner keeps destroying it.
 gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
@@ -1268,7 +1282,7 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     retired.hold(1).keep();
     ImageRecord record{.texture = texture, .description = description};
     record.attachments.emplace_back(0U, wgpuTextureCreateView(texture, &descriptor));
-    return {images.add(std::move(record))};
+    return {images.add(std::move(record), desc.kept.id)};
 }
 
 // The `VideoFrame` of a producer becomes an external texture, which the program of a stream frame samples without a copy, and the frame stays open until the frame that last samples it is submitted.
@@ -1276,7 +1290,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     WGPUExternalTexture external = haylen_js_import_external_texture(device, static_cast<std::uint32_t>(desc.handle), desc.width, desc.height);
@@ -1286,7 +1300,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
 
     retired.hold(1).keep();
     endedFrames.reserve(endedFrames.size() + heldFrames + 1);
-    const Image made{images.add({.description = description, .external = external, .frame = std::move(hold)})};
+    const Image made{images.add({.description = description, .external = external, .frame = std::move(hold)}, desc.kept.id)};
     ++heldFrames;
     return made;
 }

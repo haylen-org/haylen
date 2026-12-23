@@ -125,6 +125,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
     [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
 
+    void continueHandles(std::uint32_t losses, std::size_t slots) noexcept override;
+    [[nodiscard]] std::size_t getLastSlot() const noexcept override;
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
     void destroy(Sampler sampler) noexcept override;

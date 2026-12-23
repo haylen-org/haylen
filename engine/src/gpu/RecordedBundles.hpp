@@ -48,6 +48,14 @@ class RecordedBundles final {
         return bundles.size();
     }
 
+    void continueAfter(std::uint32_t losses, std::size_t taken) noexcept {
+        bundles.continueAfter(losses, taken);
+    }
+
+    [[nodiscard]] std::size_t getLastSlot() const noexcept {
+        return bundles.getLastSlot();
+    }
+
     // Makes the calls of the bundle on the device, as the pass that runs it would make them.
     static void replay(Device& device, const Bundle& bundle);
 

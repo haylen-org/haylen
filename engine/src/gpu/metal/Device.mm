@@ -536,7 +536,7 @@ void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std
         const bool lost = isLostError(code);
         std::string message = code == MTLCommandBufferErrorNotPermitted ? "The system refused the GPU work of a frame, which happens while the app is in the background." : std::format("The GPU failed a frame. {}", describeError(commands));
         if (lost && !state.lost.exchange(true)) {
-            message += " The GPU stopped working, so the app starts again on a new device.";
+            message += " The GPU stopped working, so the app goes on with a new device.";
         }
 
         const std::scoped_lock lock(state.mutex);
@@ -1205,7 +1205,7 @@ bool Device::isLost() const noexcept {
 // Stream buffers hold a region for each frame in flight in shared memory, which the CPU writes while the GPU reads the regions of the frames before. Dynamic buffers live in the memory of the GPU, where the blits of the frames write them. Immutable buffers live in shared memory on GPUs that share the memory of the CPU, and in the memory of the GPU elsewhere. A Metal buffer serves every usage, so the usages only decide what the contract lets the buffer do.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
-        return {};
+        return {native->buffers.reserve()};
     }
 
     const BufferRules::Description description = BufferRules::check(desc, native->capabilities);
@@ -1239,14 +1239,14 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     }
 
     RetireQueue<id>::Hold room = native->retired.hold();
-    const Buffer made{native->buffers.add(std::move(entry))};
+    const Buffer made{native->buffers.add(std::move(entry), desc.kept.id)};
     room.keep();
     return made;
 }
 
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     if (isLost()) {
-        return {};
+        return {native->images.reserve()};
     }
 
     Native::ImageEntry entry{.texture = nil, .description = ImageRules::check(desc, native->capabilities), .views = {}};
@@ -1267,7 +1267,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     }
 
     RetireQueue<id>::Hold room = native->retired.hold(entry.levels == nil ? 1 : 2);
-    const Image image{native->images.add(std::move(entry))};
+    const Image image{native->images.add(std::move(entry), desc.kept.id)};
     room.keep();
     if (desc.kind == ImageKind::Texture) {
         try {
@@ -1309,7 +1309,7 @@ void Device::uploadLevels(Image image, std::span<const std::span<const std::byte
 // The device keeps a reference to the texture of the owner, which stays the owner's, and draws into its slice. A texture without foveation has the size of the image, and one with foveation the size that its rate map gives for the size of the image.
 gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     if (isLost()) {
-        return {};
+        return {native->images.reserve()};
     }
 
     Native::ImageEntry entry{.texture = (__bridge id<MTLTexture>)reinterpret_cast<void*>(static_cast<std::uintptr_t>(desc.handle)), .description = ImageRules::checkExternal(desc, native->capabilities), .views = {}, .layer = desc.layer, .rateMap = nil};
@@ -1331,14 +1331,14 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
         entry.texture.label = Native::toText(desc.label);
     }
 
-    return Image{native->images.add(std::move(entry))};
+    return Image{native->images.add(std::move(entry), desc.kept.id)};
 }
 
 // Core Video makes a texture over each plane of the IOSurface of the pixel buffer, which holds the buffer while the device keeps the textures, so the GPU samples the pixels of the producer without a copy. An IOSurface of a producer reaches Core Video through a pixel buffer over it, which the frame keeps with its textures. Video keeps its luma and its chroma in two textures, which the programs that sample a frame convert.
 gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     if (isLost()) {
-        return {};
+        return {native->images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::checkFrame(desc, native->capabilities);
@@ -1386,7 +1386,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     }
 
     RetireQueue<id>::Hold room = native->retired.hold(2);
-    const std::uint64_t image = native->images.add(std::move(entry));
+    const std::uint64_t image = native->images.add(std::move(entry), desc.kept.id);
     room.keep();
     return {image};
 }
@@ -1400,7 +1400,7 @@ OSType Device::Native::toPixelBufferFormat(const ExternalFrame& frame) noexcept 
 // A view is a texture view of Metal of the same pixel format, which changes the type of a cube or a cube array to a 2D array of its faces without a usage of its own. Metal counts the faces of cubes as slices, as the contract counts layers, and a volume as one slice.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {
-        return {};
+        return {native->images.reserve()};
     }
 
     Native::ImageEntry& image = native->requireImage(desc.image);
@@ -1422,7 +1422,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     // The records of the table never move, so the image keeps its place while the view takes one, and its list holds room for the view first.
     image.views.reserve(image.views.size() + 1);
     RetireQueue<id>::Hold room = native->retired.hold();
-    const std::uint64_t view = native->images.add(std::move(entry));
+    const std::uint64_t view = native->images.add(std::move(entry), desc.kept.id);
     room.keep();
     image.views.push_back(view);
     return {view};
@@ -1430,7 +1430,7 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
-        return {};
+        return {native->querySets.reserve()};
     }
 
     QueryResults::check(desc, native->capabilities);
@@ -1447,7 +1447,7 @@ gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     }
 
     RetireQueue<id>::Hold room = native->retired.hold(entry.answers.size());
-    const QuerySet made{native->querySets.add(std::move(entry))};
+    const QuerySet made{native->querySets.add(std::move(entry), desc.kept.id)};
     room.keep();
     return made;
 }
@@ -1462,7 +1462,7 @@ std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) cons
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     if (isLost()) {
-        return {};
+        return {native->samplers.reserve()};
     }
 
     const SamplerRules::Description description = SamplerRules::check(desc, native->capabilities);
@@ -1495,7 +1495,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     }
 
     RetireQueue<id>::Hold room = native->retired.hold();
-    const Sampler made{native->samplers.add({.state = sampler, .description = description})};
+    const Sampler made{native->samplers.add({.state = sampler, .description = description}, desc.kept.id)};
     room.keep();
     return made;
 }
@@ -1503,7 +1503,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 // The stages come from the library cache, where a program that `prepareProgram` announced finds its libraries made or in the making on the queue of preparations. The bytecode of a stage is the Metal library that its package holds next to its source.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
-        return {};
+        return {native->programs.reserve()};
     }
 
     const ProgramSlots::Description slots = ProgramSlots::check(desc, native->capabilities, getLanguage());
@@ -1555,7 +1555,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     }
 
     core::Log::debug("The Metal device made the program \"{}\" in {:.2f} ms.", desc.label, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
-    return {native->programs.add(std::move(entry))};
+    return {native->programs.add(std::move(entry), desc.kept.id)};
 }
 
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
@@ -1578,7 +1578,7 @@ void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparat
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {native->pipelines.reserve()};
     }
 
     const Native::ProgramEntry& program = native->requireProgram(desc.program);
@@ -1655,7 +1655,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 
     entry.depthStencil = native->getDepthStencilState(desc.depthStencil, depth, stencil);
     RetireQueue<id>::Hold room = native->retired.hold();
-    const Pipeline pipeline{native->pipelines.add(std::move(entry))};
+    const Pipeline pipeline{native->pipelines.add(std::move(entry), desc.kept.id)};
     room.keep();
     if (background) {
         native->compilePipeline(made, pipeline.id, desc.label);
@@ -1667,7 +1667,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 // A compute pipeline compiles at once, and a kernel whose registers leave fewer threads to a threadgroup than its workgroups hold cannot run on the GPU.
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {native->pipelines.reserve()};
     }
 
     const Native::ProgramEntry& program = native->requireProgram(desc.program);
@@ -1692,7 +1692,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     }
 
     RetireQueue<id>::Hold room = native->retired.hold();
-    const Pipeline pipeline{native->pipelines.add(std::move(entry))};
+    const Pipeline pipeline{native->pipelines.add(std::move(entry), desc.kept.id)};
     room.keep();
     return pipeline;
 }
@@ -1713,6 +1713,20 @@ gpu::Device::PipelineCounts Device::getPipelineCounts() const noexcept {
 
 // Metal keeps the compiled pipelines of every app between its runs in a cache of the system, and Apple advises against writing a `MTLBinaryArchive` while an app runs, so the device keeps none of its own.
 void Device::keepPipelines(core::SerialQueue&) {}
+
+void Device::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
+    native->buffers.continueAfter(losses, slots);
+    native->images.continueAfter(losses, slots);
+    native->samplers.continueAfter(losses, slots);
+    native->programs.continueAfter(losses, slots);
+    native->pipelines.continueAfter(losses, slots);
+    native->querySets.continueAfter(losses, slots);
+    native->bundles.continueAfter(losses, slots);
+}
+
+std::size_t Device::getLastSlot() const noexcept {
+    return std::max({native->buffers.getLastSlot(), native->images.getLastSlot(), native->samplers.getLastSlot(), native->programs.getLastSlot(), native->pipelines.getLastSlot(), native->querySets.getLastSlot(), native->bundles.getLastSlot()});
+}
 
 void Device::destroy(Buffer buffer) noexcept {
     if (std::optional<Native::BufferEntry> entry = native->buffers.remove(buffer.id)) {

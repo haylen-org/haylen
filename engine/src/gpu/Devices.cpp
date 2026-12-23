@@ -119,4 +119,10 @@ std::unique_ptr<Device> Devices::createChecking(Api api, Language language) {
     return std::make_unique<NullDevice>(language, NullDevice::getDefaultCapabilities(), api);
 }
 
+std::unique_ptr<Device> Devices::createLost(const Device& lost) {
+    auto device = std::make_unique<NullDevice>(lost.getLanguage(), lost.getCapabilities(), lost.getApi());
+    device->lose();
+    return device;
+}
+
 } // namespace haylen::gpu

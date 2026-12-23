@@ -37,6 +37,7 @@ class ContractError final : public std::logic_error {
         Context,
         NativeScope,
         Query,
+        KeptHandle,
     };
 
     // The race that a call would start: a read of what a command wrote before anything makes it visible, a write over what the same command or pass writes, a draw that samples what its pass draws into, and an access past the end of a buffer or an image.

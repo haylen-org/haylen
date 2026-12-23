@@ -134,6 +134,14 @@ std::optional<bool> OffscreenSwapchain::getOcclusionResult(QuerySet queries, int
     return device->getOcclusionResult(queries, index);
 }
 
+void OffscreenSwapchain::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
+    device->continueHandles(losses, slots);
+}
+
+std::size_t OffscreenSwapchain::getLastSlot() const noexcept {
+    return device->getLastSlot();
+}
+
 void OffscreenSwapchain::destroy(Buffer buffer) noexcept {
     device->destroy(buffer);
 }

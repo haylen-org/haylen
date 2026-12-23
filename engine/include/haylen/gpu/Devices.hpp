@@ -56,6 +56,9 @@ class Devices final {
     // A device that draws nothing and checks every call of the engine against the contract of `Device`, reporting the API and running the shader language it is given, on which a runtime plays apps before its own device draws.
     [[nodiscard]] static std::unique_ptr<Device> createChecking(Api api, Language language);
 
+    // A device that was lost itself, with the API, the language and the capabilities of the one that it stands in for until the platform starts the next, so an engine that lets go of objects or stops meanwhile reaches a device that answers.
+    [[nodiscard]] static std::unique_ptr<Device> createLost(const Device& lost);
+
   private:
     struct Entry {
         Api api = Api::None;

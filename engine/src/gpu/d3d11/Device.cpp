@@ -375,7 +375,7 @@ UINT Device::getByteWidth(const BufferRules::Description& description) noexcept 
 // The CPU maps a stream buffer, which hands the GPU a fresh copy every frame, and an immutable buffer keeps its data, while the other buffers, the destinations of copies, storage and the buffers that only serve as the source of copies, which Direct3D 11 neither maps nor makes immutable without a bind flag, keep their bytes in GPU memory and take new ones through copies. A dynamic storage buffer also binds as the unordered access view that compute shaders write.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
-        return {};
+        return {buffers.reserve()};
     }
 
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
@@ -427,7 +427,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
         HResult::check(device->CreateUnorderedAccessView(record.buffer.Get(), &view, record.writableView.GetAddressOf()), std::format("create the writable view of the storage buffer \"{}\"", desc.label));
     }
 
-    return {buffers.add(std::move(record))};
+    return {buffers.add(std::move(record), desc.kept.id)};
 }
 
 // Direct3D orders the subresources of a texture by layer and then by mip level, and those of a volume by mip level alone.
@@ -502,7 +502,7 @@ UINT Device::getSubresource(const ImageRules::Description& description, int mipL
 // A dynamic image, a render target or a storage image of more than one mip level, of a format whose mip levels the driver generates, takes the binds that `GenerateMips` draws through. Cubes and cube arrays are arrays of faces that views read as cubes, depth images are typeless resources that depth stencil views write and shader resource views sample, and a storage image binds as the unordered access views that compute shaders write.
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
@@ -556,7 +556,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
         record.storageViews.resize(static_cast<std::size_t>(desc.mipLevels));
     }
 
-    return {images.add(std::move(record))};
+    return {images.add(std::move(record), desc.kept.id)};
 }
 
 // The unordered access view of a mip level of a storage image covers every layer of an array and every slice of a volume at that level.
@@ -591,7 +591,7 @@ ID3D11UnorderedAccessView* Device::getStorageView(ImageRecord& image, int mipLev
 // The image keeps a reference to the texture of the runtime, and its one attachment writes the layer or the face of the texture that the runtime names.
 gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
@@ -624,7 +624,7 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     }
 
     record.attachments.push_back(std::move(attachment));
-    return {images.add(std::move(record))};
+    return {images.add(std::move(record), desc.kept.id)};
 }
 
 // A video frame in a shared texture of Direct3D 11 opens on the device by its NT handle, and the context waits for the shared fence of the producer before the commands after it. The release of the frame runs once the GPU finished the last frame that may read it.
@@ -632,7 +632,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     ComPtr<ID3D11Texture2D> texture;
@@ -668,7 +668,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     }
 
     endedFrames.reserve(endedFrames.size() + heldFrames + 1);
-    const Image made{images.add(std::move(record))};
+    const Image made{images.add(std::move(record), desc.kept.id)};
     ++heldFrames;
     return made;
 }
@@ -676,7 +676,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
 // The view shares the resource of its image, which keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     if (isLost()) {
-        return {};
+        return {images.reserve()};
     }
 
     ImageRecord& image = images.get(desc.image.id);
@@ -685,20 +685,20 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 
     ImageRecord view{.resource = image.resource, .description = description};
     view.view = makeTextureView(*image.resource.Get(), description, desc.label);
-    const std::uint64_t id = images.add(std::move(view));
+    const std::uint64_t id = images.add(std::move(view), desc.kept.id);
     image.views.push_back(id);
     return {id};
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     if (isLost()) {
-        return {};
+        return {samplers.reserve()};
     }
 
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     ComPtr<ID3D11SamplerState> sampler = StateObjects::makeSampler(*device.Get(), desc);
     setName(*sampler.Get(), desc.label);
-    return {samplers.add({.state = std::move(sampler), .description = description})};
+    return {samplers.add({.state = std::move(sampler), .description = description}, desc.kept.id)};
 }
 
 std::size_t Device::toStageIndex(Stage stage) noexcept {
@@ -787,7 +787,7 @@ bool Device::samplesPlanes(DXGI_FORMAT format) const {
 
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
-        return {};
+        return {programs.reserve()};
     }
 
     ProgramRecord record{.slots = direct3d::ShaderRegisters::check(desc, capabilities, getLanguage(), {.blocks = D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT, .samplers = static_cast<int>(kMaxSamplers)})};
@@ -803,7 +803,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     record.samplers = readRegisters(desc.samplers);
     record.frames = readFrames(desc);
     makeStages(desc, record);
-    return {programs.add(std::move(record))};
+    return {programs.add(std::move(record), desc.kept.id)};
 }
 
 void Device::makeStages(const ProgramDesc& desc, ProgramRecord& record) {
@@ -841,7 +841,7 @@ void Device::keepPipelines(core::SerialQueue& queue) {
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
@@ -868,23 +868,23 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     }
 
     record.indexFormat = Formats::getIndexFormat(desc.indexType);
-    return {pipelines.add(std::move(record))};
+    return {pipelines.add(std::move(record), desc.kept.id)};
 }
 
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
-        return {};
+        return {pipelines.reserve()};
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
     PipelineRecord record{.compute = program.compute, .blocks = program.blocks, .storageBuffers = program.storageBuffers, .writableBuffers = program.writableBuffers, .storageImages = program.storageImages, .textures = program.textures, .samplers = program.samplers, .description = PipelineRules::checkCompute(program.slots)};
-    return {pipelines.add(std::move(record))};
+    return {pipelines.add(std::move(record), desc.kept.id)};
 }
 
 // Each frame in flight runs the queries of a set in objects of its own, so the answers of a frame stay readable while the next one runs the same queries.
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
-        return {};
+        return {querySets.reserve()};
     }
 
     QueryResults::check(desc, capabilities);
@@ -894,7 +894,7 @@ gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
         HResult::check(device->CreateQuery(&occlusion, query.GetAddressOf()), "make a set of occlusion queries");
     }
 
-    return {querySets.add(std::move(record))};
+    return {querySets.add(std::move(record), desc.kept.id)};
 }
 
 std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) const {
@@ -920,6 +920,20 @@ void Device::collectQueries() {
         });
     });
     // clang-format on
+}
+
+void Device::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
+    buffers.continueAfter(losses, slots);
+    images.continueAfter(losses, slots);
+    samplers.continueAfter(losses, slots);
+    programs.continueAfter(losses, slots);
+    pipelines.continueAfter(losses, slots);
+    querySets.continueAfter(losses, slots);
+    bundles.continueAfter(losses, slots);
+}
+
+std::size_t Device::getLastSlot() const noexcept {
+    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
 }
 
 void Device::destroy(Buffer buffer) noexcept {

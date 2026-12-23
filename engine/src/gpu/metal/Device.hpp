@@ -57,6 +57,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
 
+    void continueHandles(std::uint32_t losses, std::size_t slots) noexcept override;
+    [[nodiscard]] std::size_t getLastSlot() const noexcept override;
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
     void destroy(Sampler sampler) noexcept override;
