@@ -50,7 +50,7 @@ TEST_P(GpuMetaballMesh3DTest, LooksLikeTheSurfaceOfTheTaskPool) {
     // The second surface lies in other cells and holds fewer triangles, so nothing of the first one stays.
     const std::vector<Balls> steps{
         {{.position = {-0.6F, 0.1F, 0.0F}, .radius = 0.7F, .color = {.r = 1.0F, .g = 0.2F, .b = 0.1F, .a = 1.0F}}, {.position = {0.5F, 0.0F, 0.3F}, .color = {.r = 0.1F, .g = 0.8F, .b = 0.3F, .a = 1.0F}}, {.position = {-0.6F, 0.9F, 0.0F}, .strength = -1.0F}, {.position = {1.6F, -1.0F, 0.0F}}},
-        {{.position = {0.9F, -0.8F, -1.1F}, .radius = 0.4F}},
+        {{.position = {0.9F, -0.8F, -1.1F}}},
     };
     for (const Balls& balls : steps) {
         built.update(balls);
