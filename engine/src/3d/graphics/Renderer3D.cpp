@@ -5016,10 +5016,12 @@ void Renderer3D::State::classify(View& view, const RenderWorld3D::Instances& ins
     // clang-format on
 }
 
-// The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level.
+// The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level. A view of a part of an image, whose projection enlarges the part, measures the share on the whole image, so the tiles of a capture draw the levels of the whole view.
 float Renderer3D::State::getProjectionScale(const View& view) noexcept {
     const math::Mat4& projection = view.grouped ? view.groupProjection : view.projection;
-    return std::max(projection.get(0, 0), projection.get(1, 1));
+    const float across = static_cast<float>(view.width) / static_cast<float>(view.tile.width);
+    const float down = static_cast<float>(view.height) / static_cast<float>(view.tile.height);
+    return std::max(projection.get(0, 0) * across, projection.get(1, 1) * down);
 }
 
 float Renderer3D::State::getShare(const View& view, const math::Sphere3D& bounds, float scale) noexcept {

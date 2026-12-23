@@ -2727,6 +2727,30 @@ TEST_F(Renderer3DTest, DrawsACaptureInTilesWithAGuardBandAndTellsWhatItChanged) 
     EXPECT_EQ(effect->tiles[1].capture, effect->tiles[0].capture);
 }
 
+// Each tile of a capture draws the level of detail of the whole image, though the instance fills more of the tile.
+TEST_F(Renderer3DTest, DrawsTheLevelsOfTheWholeImageInTheTilesOfACapture) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2};
+    data.lods = {{.screenSize = 0.5F, .submeshes = {{.firstIndex = 0, .indexCount = 3}}}};
+    const Mesh3D detailed = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const MeshInstance3D instance = world->add({.mesh = detailed, .materials = {Material3D::create()}});
+    const float share = detailed.getSphere().radius * camera.getProjectionMatrix({1.0F, 1.0F}, math::Mat4::DepthRange::ZeroToOne, false).get(1, 1) / 10.0F;
+    world->setLodBias(instance, 0.25F / share);
+
+    std::optional<Renderer3D::Capture> captured;
+    const core::LifetimeSource owner;
+    // clang-format off
+    getRenderer().capture(world, camera, {.width = 1024, .height = 1024, .tileSize = 64}, [&captured](std::optional<Renderer3D::Capture> capture, const std::string& error) {
+        EXPECT_EQ(error, "");
+        captured = std::move(capture);
+    }, owner.getLifetime());
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
+    ASSERT_TRUE(captured.has_value());
+    EXPECT_EQ(world->getLodLevel(instance), 1U);
+}
+
 // The tiles of a capture whose camera shows lens flares read what the view of its whole image measured of each light, while the app draws the same world with flares on the screen in every frame of the capture.
 TEST_F(Renderer3DTest, DrawsTheFlaresOfACaptureWhileTheScreenDrawsFlaresOfItsOwn) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
