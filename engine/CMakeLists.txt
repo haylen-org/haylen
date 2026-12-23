@@ -279,6 +279,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/assets/ContractType.cpp
   src/assets/GroupManifest.cpp
   src/assets/LoadError.cpp
+  src/assets/LoadListeners.cpp
   src/assets/Manager.cpp
   src/assets/TypesService.cpp
   src/audio/Analyzer.cpp
