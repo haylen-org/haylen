@@ -379,6 +379,24 @@ TEST_F(MixerTest, StealsTheOldestVoiceWhenFull) {
     EXPECT_EQ(mixer.getVoiceCount(), 0U);
 }
 
+// A stop of every voice with a long fade leaves a voice that already stops its own ramp, and a stop without a fade cuts a long one short.
+TEST_F(MixerTest, AnotherStopEndsAVoiceOnlySooner) {
+    const Sound sound = makeTone(toFrames(1.0F));
+    mixer.stop(mixer.play(sound));
+    mixer.stopAll(0.5F);
+    peak(toFrames(Mixer::kDeclickSeconds) + 1024);
+    mixer.update(1.0F / 60.0F);
+    EXPECT_EQ(mixer.getVoiceCount(), 0U);
+
+    const Mixer::VoiceId slow = mixer.play(sound);
+    mixer.stop(slow, 0.5F);
+    peak(256);
+    mixer.stop(slow);
+    peak(toFrames(Mixer::kDeclickSeconds) + 1024);
+    mixer.update(1.0F / 60.0F);
+    EXPECT_EQ(mixer.getVoiceCount(), 0U);
+}
+
 TEST_F(MixerTest, LimitsTheVoicesOfOneSound) {
     const Sound coin = makeTone(toFrames(1.0F));
     const Sound other = makeTone(toFrames(1.0F));

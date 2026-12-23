@@ -119,6 +119,9 @@ struct MixerState {
         bool stopped = false;
         bool music = false;
 
+        // The frame of the engine clock where the fade of the stop ends.
+        ma_uint64 silentAt = 0;
+
         // Whether the voice of a streamed sound plays silence while the bytes of its file have not arrived, as the last update found it.
         bool buffering = false;
 

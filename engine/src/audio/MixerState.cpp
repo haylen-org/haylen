@@ -630,14 +630,21 @@ void MixerState::spatialize(float deltaSeconds) {
     }
 }
 
-// A voice that something holds already went quiet with its own ramp, so its stop changes nothing more.
+// A voice that something holds already went quiet with its own ramp, so its stop changes nothing more. Another stop ends a voice that fades out only sooner, never later.
 void MixerState::fadeOut(Voice& voice, float seconds) {
-    voice.stopped = true;
+    const bool fading = std::exchange(voice.stopped, true);
     if (!voice.started) {
         return;
     }
 
-    ma_sound_stop_with_fade_in_milliseconds(&voice.handle, toMilliseconds(std::max(seconds, Mixer::kDeclickSeconds)));
+    const ma_uint64 milliseconds = toMilliseconds(std::max(seconds, Mixer::kDeclickSeconds));
+    const ma_uint64 silentAt = ma_engine_get_time_in_pcm_frames(&engine) + milliseconds * ma_engine_get_sample_rate(&engine) / 1000;
+    if (fading && silentAt >= voice.silentAt) {
+        return;
+    }
+
+    voice.silentAt = silentAt;
+    ma_sound_stop_with_fade_in_milliseconds(&voice.handle, milliseconds);
 }
 
 MixerState::Limited* MixerState::findLimit(const Sound& sound) {
