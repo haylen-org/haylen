@@ -1945,8 +1945,8 @@ std::vector<float> DocumentParser::readCoverages(const Node& node, const std::st
 
     float above = 1.0F;
     for (const float coverage : coverages) {
-        if (!(coverage > 0.0F && coverage < above)) {
-            diagnostics.invalid(Problem::InvalidValue, key + " holds shares that are not above 0, below 1 and each below the one before it");
+        if (!(coverage >= 0.0F && coverage < above)) {
+            diagnostics.invalid(Problem::InvalidValue, key + " holds shares that do not run from below 1 down to 0, each below the one before it");
         }
 
         above = coverage;

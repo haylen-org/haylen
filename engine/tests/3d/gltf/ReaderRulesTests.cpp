@@ -382,7 +382,7 @@ TEST_F(ReaderRulesTest, RefusesDoublesThatBreakTheirRules) {
     EXPECT_EQ(doubles([](test::GltfFiles::File& file) { file.document["accessors"][0]["max"][0] = 6378138.0; }), Problem::BoundsMismatch);
 }
 
-// The levels of `MSFT_lod` name other objects of the same list, and the shares of the screen go down from below 1 to above 0, one for each lower level and at most one more.
+// The levels of `MSFT_lod` name other objects of the same list, and the shares of the screen go down from below 1 to 0, one for each lower level and at most one more.
 TEST_F(ReaderRulesTest, RefusesLevelsOfDetailThatBreakTheirRules) {
     const auto levels = [](const Change& change) { return problemOfFile("lod.glb", change); };
     // clang-format off

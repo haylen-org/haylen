@@ -105,7 +105,7 @@ class DocumentParser final {
     // Reads the lower levels of detail that `MSFT_lod` on an object names, each an object of the same list other than the object itself, or none without the extension.
     [[nodiscard]] std::vector<std::size_t> readLevels(const core::Json& extensions, const std::string& owner, std::size_t self, std::size_t count, std::string_view kind);
 
-    // Reads the shares of the screen of `MSFT_screencoverage` in the extras of a node with levels of detail: the share below which each level but the lowest gives way to the next, from the highest, and one more below which the lowest gives way to nothing, each above 0, below 1 and below the one before it.
+    // Reads the shares of the screen of `MSFT_screencoverage` in the extras of a node with levels of detail: the share below which each level but the lowest gives way to the next, from the highest, and one more below which the lowest gives way to nothing, each below 1 and below the one before it, down to 0 for a level that never gives way.
     [[nodiscard]] std::vector<float> readCoverages(const Node& node, const std::string& owner);
 
     // The object of an extension of the document itself, such as its lights or the variants of its materials, or null when the document lacks it.

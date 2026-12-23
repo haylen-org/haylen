@@ -6908,7 +6908,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The attribute "<attribute>" of a mesh and its positions differ in count, <count> against <size>. Give it one value for each vertex, or none.` | An attribute of a mesh does not match its positions. |
 | `The attribute "<attribute>" of a mesh holds a number that is not finite at vertex <index>.` | A value of an attribute is not finite. |
 | `The morph target "<name>" of a mesh moves <count> <attribute> of a mesh of <size> vertices. Give it one offset for each vertex, or none.` | A morph target does not match the vertices of its mesh. |
-| `The levels of detail of a mesh must have screen sizes above 0 and below 1, each below the one before it.` | The levels of a mesh are out of order or out of range. |
+| `The levels of detail of a mesh must have screen sizes from 0 to below 1, each below the one before it.` | The levels of a mesh are out of order or out of range. |
 | `The smoothing angle of the normals of a mesh must be an angle from 0 to pi radians.` | The angle of the normals of a mesh is out of range. |
 | `The submesh <index> of a mesh must start at a whole triangle and take whole triangles.` | The range of a submesh does not divide by three. |
 | `The submesh <index> of a mesh takes indices past the end of its <count> indices.` | The range of a submesh passes the indices of its mesh. |

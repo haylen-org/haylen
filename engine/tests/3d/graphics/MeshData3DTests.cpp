@@ -72,7 +72,7 @@ TEST_F(MeshData3DTest, RefusesWhatADrawCannotTakeWithClearSentences) {
 
     mesh = square();
     mesh.lods = {{.screenSize = 0.5F, .submeshes = {{.firstIndex = 0, .indexCount = 3, .material = 0}}}, {.screenSize = 0.6F, .submeshes = {{.firstIndex = 0, .indexCount = 3, .material = 0}}}};
-    EXPECT_EQ(refusal(mesh), "The levels of detail of a mesh must have screen sizes above 0 and below 1, each below the one before it.");
+    EXPECT_EQ(refusal(mesh), "The levels of detail of a mesh must have screen sizes from 0 to below 1, each below the one before it.");
 
     mesh = square();
     mesh.lods = {{.screenSize = 0.5F, .submeshes = {}}, {.screenSize = 0.2F, .submeshes = {{.firstIndex = 0, .indexCount = 3, .material = 0}}}};

@@ -146,8 +146,8 @@ void MeshData3D::validate() const {
     float above = 1.0F;
     for (std::size_t level = 0; level < lods.size(); ++level) {
         const Lod& lod = lods[level];
-        if (!(lod.screenSize > 0.0F && lod.screenSize < above)) {
-            throw std::invalid_argument("The levels of detail of a mesh must have screen sizes above 0 and below 1, each below the one before it.");
+        if (!(lod.screenSize >= 0.0F && lod.screenSize < above)) {
+            throw std::invalid_argument("The levels of detail of a mesh must have screen sizes from 0 to below 1, each below the one before it.");
         }
 
         above = lod.screenSize;
