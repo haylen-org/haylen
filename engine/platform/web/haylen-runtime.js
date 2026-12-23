@@ -1431,6 +1431,13 @@ class HaylenMixer {
         }
     }
 
+    // The page refuses an output after it opened, so in the Worker mode the output may have closed meanwhile, and the engine no longer knows it.
+    fail(device, reason) {
+        if (this.outputs.has(device)) {
+            HaylenEngineCalls.call("haylen_web_audio_failed", null, ["number", "string"], [device, reason]);
+        }
+    }
+
     static played(output, report) {
         output.queued -= report.played;
         output.underruns = report.underruns;
@@ -2021,7 +2028,7 @@ class HaylenPageLink {
         );
     }
 
-    // The page posts the calls of its page side into the engine, its input, the state that the engine reads during a frame, the requests of the editor, the engine parts of its plugins, the ports of the audio outputs, the pushes of streams, the pictures, state and sound of videos and the canvases of outputs.
+    // The page posts the calls of its page side into the engine, its input, the state that the engine reads during a frame, the requests of the editor, the engine parts of its plugins, the ports and the failures of the audio outputs, the pushes of streams, the pictures, state and sound of videos and the canvases of outputs.
     receive(message) {
         const runtime = this.runtime;
         switch (message.type) {
@@ -2039,6 +2046,9 @@ class HaylenPageLink {
             return;
         case "audioPort":
             runtime.mixer.connect(message.device, message.port);
+            return;
+        case "audioFailed":
+            runtime.mixer.fail(message.device, message.reason);
             return;
         case "stream":
             runtime.whenReady(() => this.receiveStream(message));
@@ -2607,6 +2617,10 @@ class HaylenRuntime {
 
     connectAudio(device, port) {
         this.mixer.connect(device, port);
+    }
+
+    failAudio(device, reason) {
+        this.mixer.fail(device, reason);
     }
 
     mixerStats() {

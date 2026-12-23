@@ -3334,7 +3334,7 @@ class HaylenPageAudio {
 
     // The engine hears of an output that the browser refuses, whose context it does not create or whose processor does not load, and leaves the app without sound with the reason in its log, as it does for an output that the system refuses.
     fail(device, message) {
-        this.page.callEngine("haylen_web_audio_failed", ["number", "string"], [device, message]);
+        this.page.engine.failAudio(device, message);
     }
 
     // Takes the context of the sample rate and connects the processor once it loaded, which may still be loading when the engine starts the output. An output that closed while the processor loaded is gone, whatever the loading gave.
@@ -6214,6 +6214,10 @@ class HaylenWorkerBridge {
 
     connectAudio(device, port) {
         this.post({ type: "audioPort", device, port }, [port]);
+    }
+
+    failAudio(device, reason) {
+        this.post({ type: "audioFailed", device, reason });
     }
 
     mixerStats() {
