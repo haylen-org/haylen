@@ -102,6 +102,7 @@
 #include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/LightShafts3D.hpp"
+#include "haylen/3d/graphics/MaterialGraph3D.hpp"
 #include "haylen/3d/graphics/Mirror3D.hpp"
 #include "haylen/3d/graphics/MotionBlur3D.hpp"
 #include "haylen/3d/graphics/Pixelation3D.hpp"
@@ -2241,6 +2242,7 @@ struct Renderer3D::State {
     [[nodiscard]] std::optional<std::string> findNearestVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass, std::vector<std::string_view>& asked) const;
     [[nodiscard]] std::optional<std::string> findVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass, std::vector<std::string_view>& asked) const;
     void checkLibrary(const graphics::Shader& shader, std::string_view variant) const;
+    void checkTakenFeatures(const graphics::Shader& shader, const std::vector<std::string_view>& asked) const;
 
     [[nodiscard]] std::array<float, 4> getRay(const std::array<float, 16>& viewProjection) const;
 
@@ -3758,7 +3760,9 @@ void Renderer3D::State::bindShells(gpu::Device::Bindings& bindings, std::size_t 
 // The features of a variant follow the order that its shader declares them in, which the packages name their variants by. The standard surface reads its texture coordinates through its maps once it has them. A surface shader of its own reads the attributes of the mesh that its variants take, so the variant takes the most of the normals, tangents, texture coordinates and colors of the mesh that a variant of the shader takes, as a program leaves out the attributes it does not read.
 std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass) const {
     std::vector<std::string_view> features;
-    if (std::optional<std::string> variant = findNearestVariant(shader, bits, pass, features)) {
+    std::optional<std::string> variant = findNearestVariant(shader, bits, pass, features);
+    checkTakenFeatures(shader, features);
+    if (variant) {
         checkLibrary(shader, *variant);
         return std::move(*variant);
     }
@@ -3784,6 +3788,33 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
     const bool casts = pass != Pass::Caster || std::ranges::find(declared, Material3D::kCasterFeature) != declared.end();
     const std::string_view advice = casts ? "Add them" : "If the surface should cast no shadow, such as a sky, set \"castsShadows\" to \"false\" on its instance. Otherwise add them";
     throw std::invalid_argument(std::format("The shader \"{}\" has no variant with the features {}, which a draw of its material needs. {} to its \"@variants {}\" lines, or leave those lines out to take the variants of \"haylen/3d/{}.glsl\".", shader.getName(), names, advice, program, program));
+}
+
+// The package of a surface shader of its own tells the features that its variants take, so a draw that asks for one that its material graph or the app leaves out names that feature, also where a variant without an attribute of the mesh, such as its colors, would draw another image.
+void Renderer3D::State::checkTakenFeatures(const graphics::Shader& shader, const std::vector<std::string_view>& asked) const {
+    if (meshShader && shader == *meshShader) {
+        return;
+    }
+
+    std::vector<std::string_view> needed;
+    for (const std::string_view feature : shader.getTakenFeatures()) {
+        if (std::ranges::find(asked, feature) != asked.end()) {
+            needed.push_back(feature);
+        }
+    }
+
+    const Features3D& kept = shaders.getFeatures();
+    if (const std::optional<std::vector<std::string_view>> names = shader.getGraphFeatures()) {
+        const std::string graph = std::format("{}{}", shader.getName(), MaterialGraph3D::kExtension);
+        const Features3D named = Features3D::of(*names, std::format("The \"features\" of the material graph \"{}\"", graph));
+        if (const std::optional<std::string_view> missing = named.findMissing(needed, kept)) {
+            throw std::invalid_argument(Features3D::describeMissingInGraph(*missing, graph, !kept.has(*missing)));
+        }
+    }
+
+    if (const std::optional<std::string_view> missing = kept.findMissing(needed)) {
+        throw std::invalid_argument(Features3D::describeMissing(*missing, shader.getName()));
+    }
 }
 
 // The variant with the features of the bits, or, for a surface shader of its own, the variant that leaves out the fewest attributes of the mesh, with the features that the bits asked for.

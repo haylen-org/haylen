@@ -20,7 +20,7 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 16;
+    static constexpr std::uint32_t kVersion = 17;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `dxil`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
@@ -255,6 +255,14 @@ class ShaderPackage final {
     [[nodiscard]] const std::vector<Property>& getProperties() const noexcept {
         return properties;
     }
+    // The bits of the features that the variants of the source take by its own lines, also of those that the build left out, or 0 for a source whose variants the shader library declares.
+    [[nodiscard]] std::uint64_t getTaken() const noexcept {
+        return taken;
+    }
+    // The features of 3D that the material graph of the package names, or nothing for a graph without the list and for any other source.
+    [[nodiscard]] const std::optional<std::vector<std::string_view>>& getGraphFeatures() const noexcept {
+        return graphFeatures;
+    }
     [[nodiscard]] const std::vector<std::uint8_t>& getTargets() const noexcept {
         return targets;
     }
@@ -355,6 +363,8 @@ class ShaderPackage final {
     std::string_view name;
     std::vector<Feature> features;
     std::vector<Property> properties;
+    std::uint64_t taken = 0;
+    std::optional<std::vector<std::string_view>> graphFeatures;
     std::vector<std::uint8_t> targets;
     std::vector<Part> dictionaries;
     std::vector<Chunk> chunks;

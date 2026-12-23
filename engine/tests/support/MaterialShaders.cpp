@@ -1,5 +1,6 @@
 #include "support/MaterialShaders.hpp"
 
+#include <algorithm>
 #include <memory>
 
 #include "graphics/ShaderPackage.hpp"
@@ -22,6 +23,18 @@ std::vector<std::uint8_t> MaterialShaders::withGrownLibraryBlock(const std::vect
         }
     }
 
+    return graphics::ShaderPackageWriter::write(contents);
+}
+
+std::vector<std::uint8_t> MaterialShaders::without(const std::vector<std::uint8_t>& package, std::string_view leftOut, const std::optional<std::vector<std::string_view>>& graphFeatures) {
+    const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(package);
+    // clang-format off
+    graphics::ShaderPackageWriter::Contents contents = graphics::ShaderPackageWriter::keep(*read, [&read, leftOut](const graphics::ShaderPackage::Program& program) {
+        const std::vector<std::string_view> names = read->getFeatureNames(program.key);
+        return std::ranges::find(names, leftOut) == names.end();
+    });
+    // clang-format on
+    contents.graphFeatures = graphFeatures;
     return graphics::ShaderPackageWriter::write(contents);
 }
 

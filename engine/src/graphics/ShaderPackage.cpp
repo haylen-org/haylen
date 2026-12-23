@@ -128,6 +128,20 @@ void ShaderPackage::readIndex(std::uint64_t area) {
         properties.push_back(readProperty(cursor));
     }
 
+    taken = cursor.readLong();
+    const std::uint8_t named = cursor.readByte();
+    if (named > 1 || (features.size() < kMaxFeatures && (taken >> features.size()) != 0)) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    if (named == 1) {
+        graphFeatures.emplace();
+        const std::uint8_t nameCount = cursor.readByte();
+        for (std::uint8_t entry = 0; entry < nameCount; ++entry) {
+            graphFeatures->push_back(cursor.readString());
+        }
+    }
+
     const std::uint8_t targetCount = cursor.readByte();
     for (std::uint8_t target = 0; target < targetCount; ++target) {
         const std::uint8_t read = cursor.readByte();

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "3d/gltf/ObjectWriter.hpp"
+#include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JsonValidator.hpp"
@@ -48,7 +49,15 @@ void MaterialGraph3D::checkShape(const core::Json& document, std::string_view na
 
     check(document.is_object(), "is no JSON object.");
     for (const auto& [key, section] : document.items()) {
-        check(key == "parameters" || key == "nodes" || key == "functions" || key == "subgraphs", std::format("holds the key \"{}\", while a graph takes \"parameters\", \"nodes\", \"functions\" and \"subgraphs\".", key));
+        if (key == "features") {
+            check(section.is_array() && std::ranges::all_of(section, &core::Json::is_string), R"(needs "features" to be a list of the features of 3D it draws with, such as ["shadows"].)");
+            const auto names = section.get<std::vector<std::string>>();
+            const std::vector<std::string_view> views(names.begin(), names.end());
+            static_cast<void>(Features3D::of(views, std::format("The \"features\" of the material graph \"{}\"", name)));
+            continue;
+        }
+
+        check(key == "parameters" || key == "nodes" || key == "functions" || key == "subgraphs", std::format("holds the key \"{}\", while a graph takes \"features\", \"parameters\", \"nodes\", \"functions\" and \"subgraphs\".", key));
         check(section.is_object() && std::ranges::all_of(section, &core::Json::is_object), std::format("needs \"{}\" to be an object that maps each name to an object.", key));
     }
 
@@ -111,6 +120,22 @@ core::Json MaterialGraph3D::writeInput(const Input& value) {
     }
 
     return gltf::ObjectWriter::numbers(std::get<math::Vec4>(value));
+}
+
+void MaterialGraph3D::setFeatures(const std::optional<std::vector<std::string>>& names) {
+    if (!names) {
+        document.erase("features");
+        return;
+    }
+
+    const std::vector<std::string_view> views(names->begin(), names->end());
+    static_cast<void>(Features3D::of(views, "The \"features\" of the material graph"));
+    document["features"] = *names;
+}
+
+std::optional<std::vector<std::string>> MaterialGraph3D::getFeatures() const {
+    const auto features = document.find("features");
+    return features != document.end() ? std::optional(features->get<std::vector<std::string>>()) : std::nullopt;
 }
 
 void MaterialGraph3D::addParameter(const std::string& name, const Parameter& parameter) {

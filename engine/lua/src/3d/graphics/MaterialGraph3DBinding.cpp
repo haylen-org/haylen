@@ -26,7 +26,7 @@
 namespace haylen::lua::graphics3d {
 
 void MaterialGraph3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<MaterialGraph3D>(L).function("addParameter", &lua::Binding::native<&addParameter>).function("addFunction", &lua::Binding::native<&addFunction>).function("addSubgraph", &lua::Binding::native<&addSubgraph>).function("removeParameter", &lua::Binding::native<&removeParameter>).function("removeFunction", &lua::Binding::native<&removeFunction>).function("removeSubgraph", &lua::Binding::native<&removeSubgraph>).function("addNode", &lua::Binding::native<&addNode>).function("removeNode", &lua::Binding::native<&removeNode>).function("setInput", &lua::Binding::native<&setInput>).function("document", &lua::Binding::native<&getDocument>).function("problems", &lua::Binding::native<&getProblems>).function("saveAsync", &lua::Binding::native<&saveAsync>).property("text", &lua::Binding::native<&getText>).install();
+    lua::ClassBuilder<MaterialGraph3D>(L).function("addParameter", &lua::Binding::native<&addParameter>).function("addFunction", &lua::Binding::native<&addFunction>).function("addSubgraph", &lua::Binding::native<&addSubgraph>).function("removeParameter", &lua::Binding::native<&removeParameter>).function("removeFunction", &lua::Binding::native<&removeFunction>).function("removeSubgraph", &lua::Binding::native<&removeSubgraph>).function("addNode", &lua::Binding::native<&addNode>).function("removeNode", &lua::Binding::native<&removeNode>).function("setInput", &lua::Binding::native<&setInput>).function("document", &lua::Binding::native<&getDocument>).function("problems", &lua::Binding::native<&getProblems>).function("saveAsync", &lua::Binding::native<&saveAsync>).property("text", &lua::Binding::native<&getText>).property("features", &lua::Binding::native<&getFeatures>, &lua::Binding::native<&setFeatures>).install();
 }
 
 int MaterialGraph3DBinding::create(lua_State* L) {
@@ -132,6 +132,16 @@ int MaterialGraph3DBinding::getDocument(lua_State* L) {
 int MaterialGraph3DBinding::getText(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<MaterialGraph3D>(L, 1).getText());
     return 1;
+}
+
+int MaterialGraph3DBinding::getFeatures(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<MaterialGraph3D>(L, 1).getFeatures());
+    return 1;
+}
+
+int MaterialGraph3DBinding::setFeatures(lua_State* L) {
+    lua::Userdata::check<MaterialGraph3D>(L, 1).setFeatures(lua::Stack::read<std::optional<std::vector<std::string>>>(L, 3));
+    return 0;
 }
 
 int MaterialGraph3DBinding::getProblems(lua_State* L) {

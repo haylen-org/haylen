@@ -53,6 +53,9 @@ class Features3D final {
     // Reads the key `features` of the `graphics3d` section of `haylen.json`, whose other keys `RenderSettings3D` reads. Throws `std::invalid_argument` with the key as `haylen.json` writes it for a value that is no list of the names of `kFeatures`, or a name given twice.
     [[nodiscard]] static Features3D readSection(const core::Json& section);
 
+    // The features that a list names, such as the `features` of a material graph. Throws `std::invalid_argument` for a name that is not in `kFeatures`, or a name given twice, with the sentence that starts with the place of the list.
+    [[nodiscard]] static Features3D of(std::span<const std::string_view> names, std::string_view place);
+
     [[nodiscard]] bool has(std::string_view feature) const noexcept;
 
     // Whether the app declared the key, which keeps the features it lists.
@@ -68,17 +71,24 @@ class Features3D final {
     // The first feature of the app that the features of a variant need and the app lacks, the first that would keep it where several would, or nothing when the app keeps the variant.
     [[nodiscard]] std::optional<std::string_view> findMissing(std::span<const std::string_view> shaderFeatures) const noexcept;
 
+    // The first feature that the features of a variant need and the list of a material graph lacks, by the name that the app lists where several would keep it, or nothing when the list keeps the variant.
+    [[nodiscard]] std::optional<std::string_view> findMissing(std::span<const std::string_view> shaderFeatures, const Features3D& app) const noexcept;
+
     // The features of the shaders of 3D that the app lacks, in the order of `kShaderFeatures`, none for an app without the key, whose variants the compiler of the surface and raw shaders of the app leaves out.
     [[nodiscard]] std::vector<std::string_view> getLeftOutShaderFeatures() const;
 
     // The feature of the app that a shader package of 3D needs and the app lacks, or nothing when the app carries the package. Throws `std::invalid_argument` for a name that is no package of 3D.
     [[nodiscard]] std::optional<std::string_view> findMissingPackage(std::string_view package) const;
 
-    // The sentence that a draw which needs a feature the app lacks fails with, which names the key to add.
-    [[nodiscard]] static std::string describeMissing(std::string_view feature);
+    // The sentence that a draw which needs a feature the app lacks fails with, which names the key to add and the surface shader or the material graph of the draw, if it has one of its own.
+    [[nodiscard]] static std::string describeMissing(std::string_view feature, std::string_view shader = {});
+
+    // The sentence that a draw fails with when the material graph of its shader, named by its file, leaves out the feature, alone or along with the app.
+    [[nodiscard]] static std::string describeMissingInGraph(std::string_view feature, std::string_view graph, bool missingInApp);
 
   private:
     [[nodiscard]] static std::optional<std::size_t> find(std::string_view feature) noexcept;
+    [[nodiscard]] static std::string listNames();
     [[nodiscard]] bool keeps(const ShaderFeature& feature) const noexcept;
 
     bool declared = false;

@@ -380,9 +380,9 @@ TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
     // Every chunk lies inside the file and decodes to the size it declares, and every program names a reflection of the file.
     EXPECT_EQ(readError(std::span(valid).first(valid.size() - 1)), Problem::Code);
 
-    // The dictionary of the first chunk follows the name of the package, the counts of its features and properties, its targets, the count of its dictionaries and chunks and the place of the chunk, and names a dictionary that the package holds or none.
+    // The dictionary of the first chunk follows the name of the package, the counts of its features and properties, the features its variants take, the mark of the list of a graph, its targets, the count of its dictionaries and chunks and the place of the chunk, and names a dictionary that the package holds or none.
     std::vector<std::uint8_t> index = test::ShaderPackages::index(valid);
-    const std::size_t dictionary = 2 + test::ShaderPackages::small().name.size() + 1 + 2 + 3 + 1 + 4 + 12;
+    const std::size_t dictionary = 2 + test::ShaderPackages::small().name.size() + 1 + 2 + 8 + 1 + 3 + 1 + 4 + 12;
     ASSERT_EQ(index.at(dictionary), 0U);
     index[dictionary] = 1;
     EXPECT_EQ(readError(test::ShaderPackages::withIndex(valid, index)), Problem::Code);
@@ -424,6 +424,7 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     // clang-format on
     EXPECT_EQ(changeError(withUnknownLanguage), Problem::UnknownLanguage);
     EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).key = 1; }), Problem::Structure);
+    EXPECT_EQ(changeError([](Contents& contents) { contents.taken = 1; }), Problem::Structure);
     EXPECT_EQ(changeError([](Contents& contents) { contents.programs.push_back(contents.programs.front()); }), Problem::Structure);
 
     // Blocks hold whole vectors, OpenGL finds each block of the program by a name, and every other language binds every slot.

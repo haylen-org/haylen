@@ -33,4 +33,10 @@ class ContentTool:
     def shader_features(self, app: Path) -> ShaderFeatures:
         """The features of the shaders of 3D that the features of 3D of the `haylen.json` of an app leave out, and whether it draws in 3D, which the compiler of its surface and raw shaders takes."""
         report = json.loads(self.capture(["features", "--app", app, "--json"]))
-        return ShaderFeatures(draws3d=bool(report["draws3d"]), left_out=tuple(str(name) for name in report["leftOut"]))
+        return ShaderFeatures(
+            draws3d=bool(report["draws3d"]),
+            left_out=tuple(report["leftOut"]),
+            names=tuple(report["features"]),
+            kept=tuple(report["kept"]),
+            kept_by={name: tuple(owners) for name, owners in report["keptBy"].items()},
+        )

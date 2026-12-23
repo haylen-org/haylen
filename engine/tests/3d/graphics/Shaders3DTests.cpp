@@ -2,7 +2,9 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -26,8 +28,10 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/MaterialShaders.hpp"
 #include "support/ReadRecordingPackage.hpp"
 
 namespace haylen::graphics3d {
@@ -75,11 +79,11 @@ class Shaders3DTest : public ::testing::Test {
         return std::string(R"({"name": "Test App", "identifier": "com.haylen.app.tests", "graphics3d": {"features": )") + std::string(list) + "}}";
     }
 
-    // Draws an instance of a triangle, outlined or with a material of its options, in an app with the features of the list until the shader packages of 3D read, and two frames more, and returns the sentence of the error of the engine, or nothing.
-    [[nodiscard]] static std::string drawFirstFrames(std::string_view list, bool outlined, const Material3D::Options& material = {}) {
+    // Draws an instance of a triangle, with colors in its vertices or without, outlined or with a material of its options, in an app with the features of the list until the shader packages of 3D read, and two frames more, and returns the sentence of the error of the engine, or nothing.
+    [[nodiscard]] static std::string drawFirstFrames(std::string_view list, bool outlined, const Material3D::Options& material = {}, bool colors = false) {
         test::EngineFixture fixture({{"haylen.json", features(list)}});
         const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
-        RenderWorld3D::InstanceOptions instance{.mesh = makeMesh(fixture.engine(), false), .materials = {Material3D::create(material)}};
+        RenderWorld3D::InstanceOptions instance{.mesh = makeMesh(fixture.engine(), colors), .materials = {Material3D::create(material)}};
         if (outlined) {
             instance.outline = RenderWorld3D::Outline{};
         }
@@ -147,6 +151,17 @@ TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing("vertexColors"));
+}
+
+// The package of a material graph or a surface shader holds only the variants that the features of the app and the list of the graph keep, so a draw that needs another fails with the sentence that names each list that lacks the feature, and never draws the mesh without its colors.
+TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureThatTheBuildLeftOutOfItsShader) {
+    const std::vector<std::uint8_t> glow = test::MaterialShaders::read("surface-glow");
+    const Material3D::Options graph{.model = Material3D::Model::Unlit, .shader = graphics::Shader::parse(test::MaterialShaders::without(glow, "color", std::vector<std::string_view>{"shadows"}))};
+    const Material3D::Options plain{.model = Material3D::Model::Unlit, .shader = graphics::Shader::parse(test::MaterialShaders::without(glow, "color", std::nullopt))};
+    EXPECT_EQ(drawFirstFrames(R"(["shadows", "vertexColors"])", false, graph), "");
+    EXPECT_EQ(drawFirstFrames(R"(["shadows", "vertexColors"])", false, graph, true), Features3D::describeMissingInGraph("vertexColors", "surface-glow.materialgraph", false));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, graph, true), Features3D::describeMissingInGraph("vertexColors", "surface-glow.materialgraph", true));
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, plain, true), Features3D::describeMissing("vertexColors", "surface-glow"));
 }
 
 // A skinned mesh needs the feature `skinning` and a mesh with morph targets the feature `morphTargets`, so only the apps that deform meshes carry their variants.
@@ -263,6 +278,9 @@ TEST_F(Shaders3DTest, KeepsTheGBufferForTheEffectsOfTheScreenOrForTransmission) 
     EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["transmission"]})")).findMissing(gbuffer), std::nullopt);
     EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["screenEffects"]})")).findMissing(gbuffer), std::nullopt);
     EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["shadows"]})")).findMissing(gbuffer), "screenEffects");
+    const Features3D app = Features3D::readSection(core::Json::parse(R"({"features": ["shadows", "transmission"]})"));
+    const std::vector<std::string_view> shadows{"shadows"};
+    EXPECT_EQ(Features3D::of(shadows, "The list").findMissing(gbuffer, app), "transmission");
     const std::vector<std::string_view> motion{"gbuffer", "motion"};
     EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["transmission"]})")).findMissing(motion), "screenEffects");
 }

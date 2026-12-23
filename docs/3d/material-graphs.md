@@ -59,7 +59,7 @@ Every graph has exactly one output, which decides what the graph is:
 
 The tooling compiles every graph with the shaders of the app, as [compiling](../graphics/shaders.md#compiling) explains, and leaves out the variants of the features that `graphics3d.features` of `haylen.json` leaves out. The package takes the name of the graph, so a graph and a `.glsl` source of one folder never share a name, and the tooling stops with a sentence that names both when they do. A graph compiles alone, so a change to one graph compiles only that graph.
 
-The output decides how long the first build of a graph takes. The outputs `particle`, `sky`, `fog` and `post` compile in a few variants, which takes seconds. The outputs `surface`, `toon`, `hair` and `unlit` compile in every variant that the features of the app keep, which takes many minutes for an app that keeps them all, so an app lists the features that it draws with in [`graphics3d.features`](../reference/haylen-json.md). Later builds read what did not change from the cache.
+The output decides how long the first build of a graph takes. The outputs `particle`, `sky`, `fog` and `post` compile in a few variants, which takes seconds. The outputs `surface`, `toon`, `hair` and `unlit` compile in every variant that the features of the app keep, which takes many minutes for an app that keeps them all. [The features of a graph](#the-features-of-a-graph) make that time short. Later builds read what did not change from the cache.
 
 A mistake names the file, the line and the node:
 
@@ -68,6 +68,30 @@ content/shaders/tinted.materialgraph:9:53: error: The input "emission" of the no
 ```
 
 In development, a saved graph compiles again and its new package reaches the running app, whose materials draw with it from the next frame and keep their values. A graph that does not compile shows its mistake on the error screen and in the terminal of `haylen app run`. The app keeps the last program that worked and resumes once the graph compiles.
+
+## The features of a graph
+
+A graph draws in many situations, such as with shadows, on a skinned mesh or behind an effect of the screen, and each one is a variant that the build compiles. Three things decide which variants a graph compiles:
+
+- **The nodes of the graph.** A graph that never reads the texture coordinates, the tangents or the vertex colors of the mesh compiles no variant for them. A normal map reads the tangents and the texture coordinates, and a function reads what its code names. Nobody has to list this.
+- **The features of the app.** The list [`graphics3d.features`](rendering.md#features-of-3d) of `haylen.json` holds for every graph of the app.
+- **The features of the graph.** The optional key `features` of a graph takes the same words and keeps fewer of them for this graph alone. A graph without the key takes the list of the app.
+
+This graph glows, takes shadows and draws on skinned meshes, and compiles nothing else:
+
+```json
+{
+  "features": ["shadows", "skinning"],
+  "parameters": {
+    "glow": {"type": "vec3", "color": true}
+  },
+  "nodes": {
+    "out": {"type": "surface", "inputs": {"emission": {"parameter": "glow"}}}
+  }
+}
+```
+
+An empty list keeps only the plain surface. Add a word when a draw asks for it: a draw that needs a feature the graph leaves out fails at its first draw with a sentence that names the feature and the graph, and names `haylen.json` too when the list of the app lacks the feature as well. It never draws another variant. A graph with a normal map needs `materialTextures` on a mesh with tangents, and a graph that reads the vertex colors needs `vertexColors` on a mesh that has them. A graph that names a feature the app leaves out, or a word that is no feature of 3D, stops the build with the name of the graph.
 
 ## Graphs that an app builds
 

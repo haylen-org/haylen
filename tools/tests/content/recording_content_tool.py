@@ -49,5 +49,5 @@ class RecordingContentTool(ContentTool):
         command = [str(argument) for argument in arguments]
         self.commands.append(command)
         if command[0] == "features":
-            return json.dumps({"declared": False, "draws3d": True, "leftOut": []})
+            return json.dumps({"declared": False, "draws3d": True, "leftOut": [], "features": [], "kept": [], "keptBy": {}})
         return "The report of the tool.\n"

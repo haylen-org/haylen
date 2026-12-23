@@ -5,6 +5,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -42,6 +43,8 @@ class ShaderPackageWriter final {
         std::deque<std::string> names{};
         std::vector<ShaderPackage::Feature> features{};
         std::vector<ShaderPackage::Property> properties{};
+        std::uint64_t taken = 0;
+        std::optional<std::vector<std::string_view>> graphFeatures{};
         std::vector<std::uint8_t> targets{};
         std::vector<Source> sources{};
         std::vector<ShaderPackage::Layout> layouts{};

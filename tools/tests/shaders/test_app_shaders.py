@@ -322,6 +322,28 @@ class AppShadersTest:
             shaders.update(package)
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    def test_a_material_graph_compiles_only_what_its_own_features_and_those_of_the_app_keep(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = AppShadersTest.app(fixture, monkeypatch)
+        graph = app / "content" / "shaders" / "lava.materialgraph"
+        package = PackageLayout.of(app, {}, True)
+        kept_by = {"caster": ("shadows",), "gbuffer": ("screenEffects", "transmission"), "morph": ("morphTargets",), "skin": ("skinning",)}
+        names = ("morphTargets", "screenEffects", "shadows", "skinning", "transmission")
+        shaders = AppShaders(fixture.context, ShaderFeatures(draws3d=True, left_out=("morph",), names=names, kept=("screenEffects", "shadows", "skinning", "transmission"), kept_by=kept_by))
+        for features, without in ((["shadows", "transmission"], ["morph", "skin"]), ([], ["caster", "gbuffer", "morph", "skin"])):
+            graph.write_text(json.dumps({"features": features}), encoding="utf-8")
+            shaders.update(package)
+            arguments = json.loads(AppShadersTest.compiled(app, "lava").read_text(encoding="utf-8"))
+            assert [arguments[index + 1] for index, argument in enumerate(arguments) if argument == "--without"] == without
+
+        for name, rule in (("morphTargets", '"graphics3d.features" of `haylen.json` leaves it out of the app.'), ("shadow", 'while a feature of 3D is one of "morphTargets", "screenEffects"')):
+            graph.write_text(json.dumps({"features": [name]}), encoding="utf-8")
+            with pytest.raises(ShaderError, match=re.escape(rule)) as raised:
+                shaders.update(package)
+            assert f'names "{name}" in its "features"' in str(raised.value)
+            assert "lava.materialgraph" in str(raised.value)
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
     def test_an_app_that_draws_nothing_in_3d_compiles_and_carries_none_of_its_shaders_of_3d(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)

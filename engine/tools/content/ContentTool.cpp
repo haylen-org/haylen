@@ -361,7 +361,25 @@ void ContentTool::runFeatures(common::CommandLine& arguments) {
             names.push_back(std::string(feature));
         }
 
-        output << core::Json{{"declared", features.isDeclared()}, {"draws3d", features.hasAny()}, {"leftOut", names}}.dump() << '\n';
+        // The list of a material graph narrows the features of the app, which the build computes from the features that keep each feature of the shaders.
+        core::Json kept = core::Json::array();
+        for (const std::string_view feature : graphics3d::Features3D::kFeatures) {
+            if (features.has(feature)) {
+                kept.push_back(std::string(feature));
+            }
+        }
+
+        core::Json keptBy = core::Json::object();
+        for (const graphics3d::Features3D::ShaderFeature& feature : graphics3d::Features3D::kShaderFeatures) {
+            core::Json& owners = keptBy[std::string(feature.name)] = core::Json::array();
+            for (const std::string_view owner : feature.keptBy) {
+                if (!owner.empty()) {
+                    owners.push_back(std::string(owner));
+                }
+            }
+        }
+
+        output << core::Json{{"declared", features.isDeclared()}, {"draws3d", features.hasAny()}, {"leftOut", names}, {"features", graphics3d::Features3D::kFeatures}, {"kept", kept}, {"keptBy", keptBy}}.dump() << '\n';
         return;
     }
 

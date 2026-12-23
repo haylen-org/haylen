@@ -29,7 +29,7 @@ Features3D Features3D::readSection(const core::Json& section) {
         const core::Json& entry = (*found)[index];
         const std::optional<std::size_t> place = entry.is_string() ? find(entry.get_ref<const std::string&>()) : std::nullopt;
         if (!place) {
-            throw std::invalid_argument(std::format("Item {} of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"contours\", \"displayModels\", \"logarithmicDepth\", \"materialDisplacement\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"pathTracing\", \"readyMaterials\", \"screenEffects\", \"shadows\", \"simpleModels\", \"skinning\", \"softShadows\", \"stereoViews\", \"transmission\", \"transparentViews\", \"vertexColors\", \"weightedTransparency\" and \"wireframes\".", index + 1));
+            throw std::invalid_argument(std::format("Item {} of \"graphics3d.features\" in \"haylen.json\" must be one of {}.", index + 1, listNames()));
         }
 
         const std::uint32_t bit = std::uint32_t{1} << *place;
@@ -41,6 +41,37 @@ Features3D Features3D::readSection(const core::Json& section) {
     }
 
     return features;
+}
+
+Features3D Features3D::of(std::span<const std::string_view> names, std::string_view place) {
+    // A list without names keeps the plain surfaces, since only an empty list of the app leaves 3D out, so the features stay undeclared.
+    Features3D features;
+    features.kept = 0;
+    for (const std::string_view name : names) {
+        const std::optional<std::size_t> found = find(name);
+        if (!found) {
+            throw std::invalid_argument(std::format("{} name \"{}\", while a feature of 3D is one of {}.", place, name, listNames()));
+        }
+
+        const std::uint32_t bit = std::uint32_t{1} << *found;
+        if ((features.kept & bit) != 0) {
+            throw std::invalid_argument(std::format("{} name \"{}\" twice.", place, name));
+        }
+
+        features.kept |= bit;
+    }
+
+    return features;
+}
+
+std::string Features3D::listNames() {
+    std::string names;
+    for (std::size_t index = 0; index < kFeatures.size(); ++index) {
+        const std::string_view separator = index == 0 ? "" : index + 1 == kFeatures.size() ? " and " : ", ";
+        names += std::format("{}\"{}\"", separator, kFeatures[index]);
+    }
+
+    return names;
 }
 
 std::optional<std::size_t> Features3D::find(std::string_view feature) noexcept {
@@ -75,14 +106,15 @@ std::vector<std::string_view> Features3D::getLeftOutShaderFeatures() const {
 }
 
 std::optional<std::string_view> Features3D::findMissing(std::span<const std::string_view> shaderFeatures) const noexcept {
-    if (!hasAny()) {
-        return std::string_view();
-    }
+    return hasAny() ? findMissing(shaderFeatures, *this) : std::string_view();
+}
 
+std::optional<std::string_view> Features3D::findMissing(std::span<const std::string_view> shaderFeatures, const Features3D& app) const noexcept {
     for (const std::string_view shaderFeature : shaderFeatures) {
         const auto found = std::ranges::find(kShaderFeatures, shaderFeature, &ShaderFeature::name);
         if (found != kShaderFeatures.end() && !keeps(*found)) {
-            return found->keptBy[0];
+            const auto listed = std::ranges::find_if(found->keptBy, [&app](std::string_view name) { return app.has(name); });
+            return listed != found->keptBy.end() ? *listed : found->keptBy[0];
         }
     }
 
@@ -108,12 +140,21 @@ std::optional<std::string_view> Features3D::findMissingPackage(std::string_view 
     return std::nullopt;
 }
 
-std::string Features3D::describeMissing(std::string_view feature) {
+std::string Features3D::describeMissing(std::string_view feature, std::string_view shader) {
     if (feature.empty()) {
         return "The app draws in 3D, while \"graphics3d.features\" in \"haylen.json\" is an empty list, which leaves 3D out of the app. List the features of 3D the app draws with, or remove the key so the app keeps every feature.";
     }
 
-    return std::format("The draw needs the feature of 3D \"{}\", which \"graphics3d.features\" in \"haylen.json\" does not list, so the app holds no shaders for it. Add \"{}\" to \"graphics3d.features\", or remove the key so the app keeps every feature.", feature, feature);
+    const std::string draw = shader.empty() ? "The draw" : std::format("The draw of the shader \"{}\"", shader);
+    return std::format("{} needs the feature of 3D \"{}\", which \"graphics3d.features\" in \"haylen.json\" does not list, so the app holds no shaders for it. Add \"{}\" to \"graphics3d.features\", or remove the key so the app keeps every feature.", draw, feature, feature);
+}
+
+std::string Features3D::describeMissingInGraph(std::string_view feature, std::string_view graph, bool missingInApp) {
+    if (missingInApp) {
+        return std::format("The draw needs the feature of 3D \"{}\", which neither \"graphics3d.features\" in \"haylen.json\" nor the \"features\" of the material graph \"{}\" list, so the app holds no shaders for it. Add \"{}\" to both lists.", feature, graph, feature);
+    }
+
+    return std::format("The draw needs the feature of 3D \"{}\", which the \"features\" of the material graph \"{}\" do not list, so its shader holds no code for it. Add \"{}\" to them, or remove the key so the graph keeps every feature of the app.", feature, graph, feature);
 }
 
 } // namespace haylen::graphics3d

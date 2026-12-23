@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace haylen::test {
@@ -14,6 +16,9 @@ class MaterialShaders final {
 
     // The compiled package as a former version of the shader library would have compiled it, whose block of the library of the name holds more bytes in every program.
     [[nodiscard]] static std::vector<std::uint8_t> withGrownLibraryBlock(const std::vector<std::uint8_t>& package, const std::string& block, std::uint32_t bytes);
+
+    // The package as a build that leaves out the variants with the feature writes it, with the list of a material graph, if any.
+    [[nodiscard]] static std::vector<std::uint8_t> without(const std::vector<std::uint8_t>& package, std::string_view leftOut, const std::optional<std::vector<std::string_view>>& graphFeatures);
 
     // The material of 2D of the test data, `shaders/tint.glsl`, with uniform blocks of every kind of member, a texture of its own and properties for inspectors.
     [[nodiscard]] static const std::vector<std::uint8_t>& tint();
