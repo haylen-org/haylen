@@ -47,17 +47,29 @@ void CaptureRequest::process(gpu::Device& gpu) {
 }
 
 void CaptureRequest::cancel(gpu::Device& gpu) noexcept {
+    static_cast<void>(abandon(gpu));
+}
+
+void CaptureRequest::fail(gpu::Device& gpu, const std::string& reason) {
+    if (const Device::CaptureCallback done = abandon(gpu)) {
+        done(std::nullopt, reason);
+    }
+}
+
+Device::CaptureCallback CaptureRequest::abandon(gpu::Device& gpu) noexcept {
     if (!pending) {
-        return;
+        return {};
     }
 
+    Device::CaptureCallback done = std::move(pending->done);
     pending.reset();
-
     try {
         static_cast<void>(gpu.endCapture());
     } catch (const std::exception& error) {
-        core::Log::warning("The GPU capture that the app stopped during failed to end: {}", error.what());
+        core::Log::warning("The GPU capture that stopped before its last frame failed to end: {}", error.what());
     }
+
+    return done;
 }
 
 } // namespace haylen::graphics

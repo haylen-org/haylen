@@ -259,7 +259,7 @@ void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor)
     const int width = std::max(1, static_cast<int>(std::lround(size.x)));
     const int height = std::max(1, static_cast<int>(std::lround(size.y)));
     if (!state->readImage.isValid() || state->readImage.getWidth() != width || state->readImage.getHeight() != height) {
-        state->readImage = state->device.createRenderTarget(width, height);
+        state->readImage = state->device.createRenderTarget(width, height, {}, {.announcesLoss = false});
     }
 
     beginCapture(state->readImage, clearColor);
@@ -362,6 +362,7 @@ void FrameComposer::addImageWrite(const gpu::Device::ImageWrite& write) {
 void FrameComposer::beginPass(const gpu::Device::PassDesc& desc) {
     pushPendingGroups();
     state->device.getGpu().beginPass(desc);
+    state->device.noteWritten(desc);
     state->passOpen = true;
 
     PassInfo& pass = recordPass(desc.label);
@@ -694,8 +695,13 @@ void FrameComposer::cutWindow() noexcept {
     state->cutsWindow = true;
 }
 
+// A device that was lost inside the frame keeps the reads and the capture until its loss is handled, which asks again for what the engine reads and ends the others with the reason.
 void FrameComposer::processReads() {
     State& current = *state;
+    if (current.device.getGpu().isLost()) {
+        return;
+    }
+
     current.device.processCapture();
     for (Device::ReadCallback& done : current.frameReads) {
         current.device.readTarget(current.readImage, std::move(done));
@@ -797,7 +803,7 @@ void FrameComposer::addScreen(bool transparent) {
     const int height = std::max(1, static_cast<int>(std::lround(size.y)));
     const gpu::Device::PixelFormat format = getScreenFormat();
     if (!current.screenImage.isValid() || current.screenImage.getWidth() != width || current.screenImage.getHeight() != height) {
-        current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}});
+        current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}, .announcesLoss = false});
     }
 
     current.graph.pushGroup("haylen-screen");
@@ -879,7 +885,7 @@ void FrameComposer::keepSpareImages(math::Vec2 size) {
     current.spareImages.resize(current.needs.spareImages);
     for (RenderTarget& spare : current.spareImages) {
         if (!spare.isValid() || spare.getWidth() != width || spare.getHeight() != height) {
-            spare = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}});
+            spare = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}, .announcesLoss = false});
         }
     }
 }
@@ -1079,7 +1085,7 @@ gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool
     }
 
     const Shader::Program& program = current.filter->getProgram(current.device, "filter");
-    GpuObject<gpu::Device::Pipeline> made = current.device.own(current.device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .swapchain = true, .label = "haylen-composer-copy"}));
+    GpuObject<gpu::Device::Pipeline> made = current.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .swapchain = true, .label = "haylen-composer-copy"});
     return current.filter->keepPipeline(key, std::move(made));
 }
 

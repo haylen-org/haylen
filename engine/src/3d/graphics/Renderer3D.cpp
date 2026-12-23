@@ -1806,6 +1806,7 @@ struct Renderer3D::State {
     void renderView(View& view);
     void renderPreparation(View& view);
     [[nodiscard]] static Camera3D makeSkyCamera(const Camera3D& camera, std::size_t face);
+    void forgetImages();
     void claimBuffer(View& view);
     void prepareTarget(View& view);
     void measureSurfaces(View& view);
@@ -2309,6 +2310,7 @@ struct Renderer3D::State {
 };
 
 Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize) {
+    device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
@@ -2339,6 +2341,38 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
                 shadowFormat = format;
             }
         }
+    }
+}
+
+// Runs before a lost GPU device goes, whose images and buffers held the frames so far. The views and the worlds start as new ones do, without a history, and a capture measures its whole view again before it goes on with the tile it was at.
+void Renderer3D::State::forgetImages() {
+    views.clear();
+    viewCount = 0;
+    buffers.clear();
+    shadowCache.forgetDrawn();
+    shadowsHeld = 0;
+    pickSceneCleared = false;
+    anchors.forgetMeasures();
+    environments.forgetReads();
+    decalAtlas.forgetCopies();
+    sessions.forget();
+    if (!captures.empty()) {
+        CaptureJob& job = captures.front();
+        job.step = CaptureStep::Measure;
+        job.number = ++captureNumber;
+        job.frames = 0;
+        job.exposure = {};
+    }
+
+    for (PickJob& job : picks) {
+        if (job.step == PickStep::Reading) {
+            job.step = PickStep::Drawing;
+            job.number = ++captureNumber;
+        }
+    }
+
+    for (PreparationJob& job : preparations) {
+        job.ready = 0;
     }
 }
 
@@ -3686,12 +3720,12 @@ void Renderer3D::State::prepareTarget(View& view) {
     std::vector<gpu::Device::PixelFormat> formats(colors, view.format);
     if (!weighted) {
         view.sampleDepth = {};
-        view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .depthFormat = view.depthFormat, .samples = view.samples, .memoryless = memoryless});
+        view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .depthFormat = view.depthFormat, .samples = view.samples, .memoryless = memoryless, .announcesLoss = false});
         return;
     }
 
-    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .samples = view.samples});
-    view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
+    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .samples = view.samples, .announcesLoss = false});
+    view.sampleDepth = device.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"});
 }
 
 // A stencil takes the place of the depth of the views on a device whose format with a stencil draws, samples and multisamples wherever that of the views does, so a view that draws surfaces with a stencil loses nothing else.
@@ -3783,7 +3817,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
             return;
         }
 
-        image = device.own(gpu.makeImage({.type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat, .width = view.width, .height = view.height, .layers = layers, .format = format, .kind = kind, .label = label}));
+        image = device.makeImage({.type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat, .width = view.width, .height = view.height, .layers = layers, .format = format, .kind = kind, .label = label});
         made = true;
     };
     // clang-format on
@@ -3844,7 +3878,7 @@ void Renderer3D::State::releaseSteps(View& view) {
 graphics::GpuObject<gpu::Device::Image> Renderer3D::State::makeStepImage(const View& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label) {
     const int layers = getViews(view);
     const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    return device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label}));
+    return device.makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label});
 }
 
 // Every effect that the camera names must be connected, and the effects read the depth image of the G-buffer, which the device must sample.
@@ -4635,7 +4669,7 @@ bool Renderer3D::State::writeReflectionEnvironments(View& view) {
         }
 
         if (!reflection.buffer.isValid()) {
-            reflection.buffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-reflection"});
+            reflection.buffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-reflection", .announcesLoss = false});
         }
 
         device.writeBuffer(reflection.buffer, 0, std::as_bytes(std::span(&reflection.lights, 1)));
@@ -5547,7 +5581,7 @@ void Renderer3D::State::prepareSplats(View& view) {
     view.splatLayer = makeStepImage(view, view.width, view.height, format, "haylen-splats3d");
     view.splatSamples = {};
     if (view.samples > 1) {
-        view.splatSamples = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .transient = true, .label = "haylen-splats3d-samples"}));
+        view.splatSamples = device.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .transient = true, .label = "haylen-splats3d-samples"});
     }
 }
 
@@ -6100,18 +6134,17 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
 
 // The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget with the most decals of a view, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
-    gpu::Device& gpu = device.getGpu();
     const bool storage = tier == Tier3D::Modern;
     bool made = false;
     if (!view.lightsBuffer.isValid()) {
-        view.lightsBuffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d"});
+        view.lightsBuffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d", .announcesLoss = false});
         view.writtenLights.reset();
         view.writtenRecords.clear();
         view.writtenProfiles.clear();
-        view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d"});
+        view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d", .announcesLoss = false});
         view.writtenShadows.reset();
         if (storage) {
-            view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (lightBudget + RenderWorld3D::kMaxViewDecals * kDecalRecords) * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records"});
+            view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + (lightBudget + RenderWorld3D::kMaxViewDecals * kDecalRecords) * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records", .announcesLoss = false});
         }
     }
 
@@ -6120,10 +6153,10 @@ void Renderer3D::State::prepareClusters(View& view) {
         view.clusterRows = std::min(std::max(rows, view.clusterRows * 2), kMaxClusterRows);
         if (storage) {
             const std::size_t bytes = static_cast<std::size_t>(view.clusterRows) * LightClusters3D::kWidth * 4;
-            view.clusterBuffer = device.createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d"});
+            view.clusterBuffer = device.createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d", .announcesLoss = false});
         } else {
             const int height = kLtcRows + kProfileRows + kLightRows + (view.clusterRows + 1) / 2;
-            view.lightImage = device.own(gpu.makeImage({.width = LightClusters3D::kWidth, .height = height, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-lights3d"}));
+            view.lightImage = device.makeImage({.width = LightClusters3D::kWidth, .height = height, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-lights3d"});
             view.lightPixels.assign(static_cast<std::size_t>(height) * kLightRowFloats, 0.0F);
             std::ranges::copy(ltcCells, view.lightPixels.begin());
             view.writtenRecords.clear();
@@ -6446,9 +6479,8 @@ void Renderer3D::State::prepareBlackTexel() {
     constexpr std::array<std::byte, 4 * gpu::Device::kMultiviewViews> kBlack{};
     const std::array<std::span<const std::byte>, 1> texel{std::span<const std::byte>(kBlack).first(4)};
     const std::array<std::span<const std::byte>, 1> layers{std::span<const std::byte>(kBlack)};
-    gpu::Device& gpu = device.getGpu();
-    blackTexel = device.own(gpu.makeImage({.width = 1, .height = 1, .format = ViewEffect3D::kOcclusionFormat, .levels = texel, .label = "haylen-light3d-black"}));
-    blackLayers = device.own(gpu.makeImage({.type = gpu::Device::TextureType::Array, .width = 1, .height = 1, .layers = gpu::Device::kMultiviewViews, .format = ViewEffect3D::kOcclusionFormat, .levels = layers, .label = "haylen-light3d-black-layers"}));
+    blackTexel = device.makeImage({.width = 1, .height = 1, .format = ViewEffect3D::kOcclusionFormat, .levels = texel, .label = "haylen-light3d-black"});
+    blackLayers = device.makeImage({.type = gpu::Device::TextureType::Array, .width = 1, .height = 1, .layers = gpu::Device::kMultiviewViews, .format = ViewEffect3D::kOcclusionFormat, .levels = layers, .label = "haylen-light3d-black-layers"});
 }
 
 void Renderer3D::State::prepareScaleShader() {
@@ -6468,7 +6500,7 @@ void Renderer3D::State::prepareShadowSampler() {
     const bool filters = gpu.getCapabilities().getFormat(*shadowFormat).compareFilter;
     const gpu::Device::Filter filter = filters ? gpu::Device::Filter::Linear : gpu::Device::Filter::Nearest;
     const gpu::Device::CompareFunction compare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual;
-    shadowSampler = device.own(gpu.makeSampler({.minification = filter, .magnification = filter, .compare = compare, .label = "haylen-shadows3d"}));
+    shadowSampler = device.makeSampler({.minification = filter, .magnification = filter, .compare = compare, .label = "haylen-shadows3d"});
 }
 
 // A buffer without room for the world, or new to it, takes the record of every instance, and the others take the instances that changed, whose world matrix of the frame before is the one their record held. The instances that moved in the frame before take their own matrix as that of the frame before, so they show no motion while they hold still. The batches of the places that changed or moved write their copies the same way. The records of the deformed instances and of those with attributes take their links again when the images of the world laid their blocks out again.
@@ -6628,7 +6660,7 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
 // The records of the instances lie in a storage buffer on the modern tier, which the draws read by the indices of their vertex streams, and in a vertex buffer that steps once for each instance on the portable tier.
 graphics::Buffer::Options Renderer3D::State::getRecordOptions(std::string_view label) const noexcept {
     const bool storage = tier == Tier3D::Modern;
-    return {.usage = {.vertex = !storage, .storage = storage}, .update = gpu::Device::BufferUpdate::Dynamic, .label = label};
+    return {.usage = {.vertex = !storage, .storage = storage}, .update = gpu::Device::BufferUpdate::Dynamic, .label = label, .announcesLoss = false};
 }
 
 // The vertex buffer of the indices 0, 1, 2 and on, which a draw of one instance reads at the offset of its place and a draw of a batch from its start, holds as many as the largest world or batch of the modern tier.
@@ -6662,7 +6694,7 @@ void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
     const std::size_t count = stream.runPlaces.size();
     if (!stream.buffer.isValid() || stream.capacity < count) {
         stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
-        stream.buffer = device.createBuffer(stream.capacity * kInstanceRecordSize, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d"});
+        stream.buffer = device.createBuffer(stream.capacity * kInstanceRecordSize, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d", .announcesLoss = false});
     }
 
     stream.records.resize(count);
@@ -6690,7 +6722,7 @@ void Renderer3D::State::writeStreamIndices(Stream& stream) {
     const std::size_t count = stream.runPlaces.size();
     if (!stream.buffer.isValid() || stream.capacity < count) {
         stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
-        stream.buffer = device.createBuffer(stream.capacity * kInstanceIndexSize, {.usage = {.vertex = true, .storage = cullingShader.has_value()}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d"});
+        stream.buffer = device.createBuffer(stream.capacity * kInstanceIndexSize, {.usage = {.vertex = true, .storage = cullingShader.has_value()}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d", .announcesLoss = false});
     }
 
     const std::span<const std::byte> written = std::as_bytes(std::span(stream.runPlaces));
@@ -6708,7 +6740,7 @@ void Renderer3D::State::writeArguments(Stream& stream) {
     const std::size_t count = stream.arguments.size();
     if (!stream.argumentsBuffer.isValid() || stream.argumentsCapacity < count) {
         stream.argumentsCapacity = std::max({kInitialCapacity, count, stream.argumentsCapacity * 2});
-        stream.argumentsBuffer = device.createBuffer(stream.argumentsCapacity * sizeof(DrawArguments), {.usage = {.indirect = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-arguments3d"});
+        stream.argumentsBuffer = device.createBuffer(stream.argumentsCapacity * sizeof(DrawArguments), {.usage = {.indirect = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-arguments3d", .announcesLoss = false});
     }
 
     const std::span<const std::byte> written = std::as_bytes(std::span(stream.arguments));
@@ -6728,7 +6760,7 @@ void Renderer3D::State::writeShells(ShellStream& stream, const WorldBuffer& buff
     const std::size_t size = modern ? kInstanceIndexSize : sizeof(ShellRecord);
     if (!stream.buffer.isValid() || stream.capacity < count) {
         stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
-        stream.buffer = device.createBuffer(stream.capacity * size, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shells3d"});
+        stream.buffer = device.createBuffer(stream.capacity * size, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shells3d", .announcesLoss = false});
         stream.writtenEntries.clear();
         stream.records.clear();
     }
@@ -6868,7 +6900,7 @@ gpu::Device::Pipeline Renderer3D::State::getCullingPipeline(std::size_t program)
     }
 
     const std::string_view name = kCullingPrograms[program];
-    return cullingShader->keepPipeline(program, device.own(device.getGpu().makeComputePipeline({.program = cullingShader->getProgram(device, name).program.get(), .label = name})));
+    return cullingShader->keepPipeline(program, device.makeComputePipeline({.program = cullingShader->getProgram(device, name).program.get(), .label = name}));
 }
 
 // The first view that draws from a stream culls the copies of its draws and of the cascades of its shadows by their planes, before the shadows draw, and the surfaces that hide copies draw their depth for the pyramid that the other copies ask. A pass of two views draws every copy, since the copies of a pass follow the arguments of its draws alone.
@@ -6920,7 +6952,7 @@ void Renderer3D::State::preskinCasters() {
     gpu::Device::Pipeline pipeline = preskinShader->findPipeline(kPreskinKey);
     if (!pipeline.isValid()) {
         const graphics::Shader::Program& program = preskinShader->getProgram(device, kPreskinProgram);
-        pipeline = preskinShader->keepPipeline(kPreskinKey, device.own(device.getGpu().makeComputePipeline({.program = program.program.get(), .label = kPreskinProgram})));
+        pipeline = preskinShader->keepPipeline(kPreskinKey, device.makeComputePipeline({.program = program.program.get(), .label = kPreskinProgram}));
     }
 
     for (WorldBuffer& buffer : buffers) {
@@ -7476,10 +7508,9 @@ Renderer3D::State::MomentsScratch& Renderer3D::State::getMomentsScratch(int size
         return scratch;
     }
 
-    gpu::Device& gpu = device.getGpu();
-    scratch.moments = device.own(gpu.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-casters"}));
-    scratch.depth = device.own(gpu.makeImage({.width = size, .height = size, .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-moments3d-depth"}));
-    scratch.blurred = device.own(gpu.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-blurred"}));
+    scratch.moments = device.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-casters"});
+    scratch.depth = device.makeImage({.width = size, .height = size, .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-moments3d-depth"});
+    scratch.blurred = device.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-blurred"});
     return scratch;
 }
 
@@ -7493,12 +7524,12 @@ gpu::Device::Pipeline Renderer3D::State::getTilesPipeline(bool blur) {
     if (blur) {
         const gpu::Device::ColorTarget color{.format = kMomentsFormat};
         const graphics::Shader::Program& program = tilesShader->getProgram(device, "shadowtiles3d_blur");
-        return tilesShader->keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-moments3d-blur"})));
+        return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-moments3d-blur"}));
     }
 
     const gpu::Device::DepthStencil depthStencil{.format = *shadowFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = true};
     const graphics::Shader::Program& program = tilesShader->getProgram(device, "shadowtiles3d_clear");
-    return tilesShader->keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .label = "haylen-shadows3d-clear"})));
+    return tilesShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .label = "haylen-shadows3d-clear"}));
 }
 
 // The clear of a part of the transmittance map writes white with the farthest depth, which the triangle of the clear of a tile of depths carries to its fragments.
@@ -7510,7 +7541,7 @@ gpu::Device::Pipeline Renderer3D::State::getWhitePipeline() {
 
     const gpu::Device::ColorTarget color{.format = kTransmittanceFormat};
     const graphics::Shader::Program& program = tilesShader->getProgram(device, "shadowtiles3d_white");
-    return tilesShader->keepPipeline(kKey, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-transmittance3d-clear"})));
+    return tilesShader->keepPipeline(kKey, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-transmittance3d-clear"}));
 }
 
 // A caster draws a hashed surface against its noise and a masked one against its cutoff, and a transparent caster lets through the share of the light that the alpha of a blended surface leaves uncovered.
@@ -7850,7 +7881,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
     const gpu::Device::ColorTarget color{.format = SurfaceMask3D::kFormat};
     const bool doubleSided = ((bits >> 8U) & 1U) != 0;
     const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
         .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
@@ -7862,7 +7893,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
         .sampleCount = samples,
         .compileQueue = &device.getPipelineQueue(),
         .label = "haylen-outline3d-mask",
-    }));
+    });
     return keepPipeline(shader, key, program, std::move(made));
 }
 
@@ -8105,7 +8136,7 @@ void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<Ren
     const int width = static_cast<int>(size.x);
     const int height = static_cast<int>(size.y);
     if (!image.isValid() || image.getWidth() != width || image.getHeight() != height) {
-        image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
+        image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear}, {.announcesLoss = false});
     }
 
     Camera3D through = camera;
@@ -8161,7 +8192,7 @@ gpu::Device::Pipeline Renderer3D::State::getCoverPipeline(graphics::Shader& shad
 
     const gpu::Device::ColorTarget color{.format = pass.color, .writeMask = swapchain && !pass.transparent ? gpu::Device::ColorMask::Rgb : gpu::Device::ColorMask::All};
     const graphics::Shader::Program& program = shader.getProgram(device, name);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-cover3d"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-cover3d"});
     return shader.keepPipeline(key, std::move(made));
 }
 
@@ -8737,12 +8768,11 @@ void Renderer3D::State::prepareStereoImages(View& view) {
         return;
     }
 
-    gpu::Device& gpu = device.getGpu();
     constexpr auto kArray = gpu::Device::TextureType::Array;
     const bool kept = view.stereoColor.isValid() && view.stereoWidth == view.width && view.stereoHeight == view.height && view.stereoFormat == view.format && view.stereoDepthFormat == view.depthFormat;
     if (!kept) {
-        view.stereoColor = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-view3d-stereo"}));
-        view.stereoDepth = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-view3d-stereo-depth"}));
+        view.stereoColor = device.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-view3d-stereo"});
+        view.stereoDepth = device.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-view3d-stereo-depth"});
         view.stereoAdded = {};
         view.stereoWidth = view.width;
         view.stereoHeight = view.height;
@@ -8753,7 +8783,7 @@ void Renderer3D::State::prepareStereoImages(View& view) {
     if (!view.blendsAdded) {
         view.stereoAdded = {};
     } else if (!view.stereoAdded.isValid()) {
-        view.stereoAdded = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-added3d-stereo"}));
+        view.stereoAdded = device.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-added3d-stereo"});
     }
 }
 
@@ -8985,7 +9015,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
         const int count = levels ? static_cast<int>(std::bit_width(static_cast<unsigned>(std::max(view.width, view.height)))) : 1;
         const bool copyKept = view.lightCopy.isValid() && view.copyWidth == view.width && view.copyHeight == view.height && view.copyLevels == count && view.copyLayers == layers && view.copyFormat == view.format;
         if (!copyKept) {
-            view.lightCopy = device.own(gpu.makeImage({.type = type, .width = view.width, .height = view.height, .layers = layers, .mipLevels = count, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-copy3d"}));
+            view.lightCopy = device.makeImage({.type = type, .width = view.width, .height = view.height, .layers = layers, .mipLevels = count, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-copy3d"});
             view.copyWidth = view.width;
             view.copyHeight = view.height;
             view.copyLevels = count;
@@ -8994,7 +9024,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
         }
 
         if (!shadowAtlas.isValid() && !shadowStandIn.isValid()) {
-            shadowStandIn = device.own(gpu.makeImage({.width = 1, .height = 1, .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d-stand-in"}));
+            shadowStandIn = device.makeImage({.width = 1, .height = 1, .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d-stand-in"});
         }
 
         prepareShadowSampler();
@@ -9019,13 +9049,13 @@ void Renderer3D::State::prepareTransparency(View& view) {
     view.weightedHeight = view.height;
     view.weightedSamples = view.samples;
     view.weightedLayers = layers;
-    view.weightedSums = device.own(gpu.makeImage({.type = type, .width = view.width, .height = view.height, .layers = layers, .format = kSumsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-weighted3d-sums"}));
-    view.revealage = device.own(gpu.makeImage({.type = type, .width = view.width, .height = view.height, .layers = layers, .format = kRevealageFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-weighted3d-revealage"}));
+    view.weightedSums = device.makeImage({.type = type, .width = view.width, .height = view.height, .layers = layers, .format = kSumsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-weighted3d-sums"});
+    view.revealage = device.makeImage({.type = type, .width = view.width, .height = view.height, .layers = layers, .format = kRevealageFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-weighted3d-revealage"});
     view.sumSamples = {};
     view.revealSamples = {};
     if (view.samples > 1) {
-        view.sumSamples = device.own(gpu.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = kSumsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .transient = true, .label = "haylen-weighted3d-sum-samples"}));
-        view.revealSamples = device.own(gpu.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = kRevealageFormat, .kind = gpu::Device::ImageKind::RenderTarget, .transient = true, .label = "haylen-weighted3d-reveal-samples"}));
+        view.sumSamples = device.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = kSumsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .transient = true, .label = "haylen-weighted3d-sum-samples"});
+        view.revealSamples = device.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = kRevealageFormat, .kind = gpu::Device::ImageKind::RenderTarget, .transient = true, .label = "haylen-weighted3d-reveal-samples"});
     }
 }
 
@@ -9189,7 +9219,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
     const gpu::Device::ColorTarget color{.format = kRevealageFormat, .blend = {.enabled = true, .sourceColor = source, .destinationColor = Factor::OneMinusSourceColor, .sourceAlpha = source, .destinationAlpha = Factor::OneMinusSourceAlpha}};
     const bool doubleSided = ((bits >> 8U) & 1U) != 0;
     const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = false};
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
         .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
@@ -9201,7 +9231,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
         .sampleCount = samples,
         .compileQueue = &device.getPipelineQueue(),
         .label = reactive ? "haylen-reactive3d" : "haylen-reveal3d",
-    }));
+    });
     return keepPipeline(shader, key, program, std::move(made));
 }
 
@@ -9249,7 +9279,7 @@ void Renderer3D::State::layWeighted(const View& view) {
 
         const std::optional<std::string> name = weightedShader->findVariant("weighted3d", std::span(features).first(count));
         const graphics::Shader::Program& program = weightedShader->getProgram(device, name.value(), getViews(view));
-        pipeline = weightedShader->keepPipeline(key, device.own(gpu.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-weighted3d"})));
+        pipeline = weightedShader->keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-weighted3d"}));
     }
 
     gpu.applyPipeline(pipeline);
@@ -9584,7 +9614,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     }
 
     constexpr std::array<gpu::Device::CullMode, 3> kCullModes{gpu::Device::CullMode::None, gpu::Device::CullMode::Back, gpu::Device::CullMode::Front};
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
         .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
@@ -9597,7 +9627,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         .alphaToCoverage = meshState.alpha == AlphaDraw::Coverage,
         .compileQueue = &device.getPipelineQueue(),
         .label = "haylen-mesh3d",
-    }));
+    });
     return keepPipeline(shader, key, program, std::move(made));
 }
 
@@ -9763,7 +9793,7 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
     const bool doubleSided = ((bits >> 8U) & 1U) != 0;
     gpu::Device::DepthStencil depthStencil = getDepthState(depthState);
     depthStencil.depthWrite = true;
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
         .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
@@ -9775,7 +9805,7 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
         .sampleCount = prepass ? view.samples : 1,
         .compileQueue = &device.getPipelineQueue(),
         .label = prepass ? "haylen-prepass3d" : "haylen-gbuffer3d",
-    }));
+    });
     return keepPipeline(shader, key, program, std::move(made));
 }
 
@@ -9815,7 +9845,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
         depthStencil = {.format = format, .depthCompare = gpu::Device::CompareFunction::Always, .stencilEnabled = true, .stencilFront = marks, .stencilBack = marks};
     }
 
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
         .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
@@ -9827,7 +9857,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
         .sampleCount = samples,
         .compileQueue = &device.getPipelineQueue(),
         .label = label,
-    }));
+    });
     return keepPipeline(shader, key, program, std::move(made));
 }
 
@@ -10147,7 +10177,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const View& view, SkyPro
     const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
     const std::string_view name = kSkyPrograms[static_cast<std::size_t>(program) * 2 + (stereo ? 1 : 0)];
     const graphics::Shader::Program& skyProgram = skyShader->getProgram(device, name, stereo ? gpu::Device::kMultiviewViews : 1);
-    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = skyProgram.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-sky3d"}));
+    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = skyProgram.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-sky3d"});
     return skyShader->keepPipeline(key, std::move(pipeline));
 }
 
@@ -10171,7 +10201,7 @@ gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const View& 
 
     const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = true};
     const graphics::Shader::Program& program = skyShader->getProgram(device, stereo ? "sky3d_depth_stereo" : "sky3d_depth", stereo ? gpu::Device::kMultiviewViews : 1);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-sky3d-depth"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-sky3d-depth"});
     return skyShader->keepPipeline(key, std::move(made));
 }
 
@@ -10385,11 +10415,11 @@ void Renderer3D::State::adaptExposure(View& view) {
     const bool fresh = !view.adapted[0].isValid();
     if (fresh) {
         for (std::size_t index = 0; index < kLuminanceSides.size(); ++index) {
-            view.luminance[index] = device.createRenderTarget(kLuminanceSides[index], kLuminanceSides[index], {.filter = graphics::Texture::Filter::Nearest}, {.colors = {gpu::Device::PixelFormat::R16Float}});
+            view.luminance[index] = device.createRenderTarget(kLuminanceSides[index], kLuminanceSides[index], {.filter = graphics::Texture::Filter::Nearest}, {.colors = {gpu::Device::PixelFormat::R16Float}, .announcesLoss = false});
         }
 
         for (graphics::RenderTarget& image : view.adapted) {
-            image = device.createRenderTarget(1, 1, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {gpu::Device::PixelFormat::R16Float}});
+            image = device.createRenderTarget(1, 1, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {gpu::Device::PixelFormat::R16Float}, .announcesLoss = false});
         }
     }
 
@@ -10453,7 +10483,7 @@ gpu::Device::Pipeline Renderer3D::State::getExposurePipeline(std::string_view pr
     const std::string name = exposureShader->findVariant(program, layers ? std::span<const std::string_view>(kLayer) : std::span<const std::string_view>()).value();
     const gpu::Device::ColorTarget color{.format = gpu::Device::PixelFormat::R16Float};
     const graphics::Shader::Program& made = exposureShader->getProgram(device, name);
-    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-exposure3d"}));
+    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-exposure3d"});
     return exposureShader->keepPipeline(key, std::move(pipeline));
 }
 
@@ -10507,7 +10537,7 @@ gpu::Device::Pipeline Renderer3D::State::getResolvePipeline(gpu::Device::PixelFo
 
     const gpu::Device::ColorTarget color{.format = format};
     const graphics::Shader::Program& program = resolveShader->getProgram(device, "resolve3d");
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-resolve3d"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-resolve3d"});
     return resolveShader->keepPipeline(key, std::move(made));
 }
 
@@ -10607,7 +10637,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const gpu::Device::Co
     std::array<std::string_view, kOutputFeatures.size()> storage{};
     const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), getOutputFeatures(variant, storage));
     const graphics::Shader::Program& program = tone.getProgram(device, name.value());
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = samples, .swapchain = swapchain, .label = "haylen-output3d"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = samples, .swapchain = swapchain, .label = "haylen-output3d"});
     return tone.keepPipeline(key, std::move(made));
 }
 
@@ -10649,7 +10679,7 @@ gpu::Device::Pipeline Renderer3D::State::getPresentPipeline(const graphics::Fram
 
     const std::string name = presentShader->findVariant("present3d", std::span<const std::string_view>(features.data(), count)).value();
     const graphics::Shader::Program& program = presentShader->getProgram(device, name);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-present3d"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-present3d"});
     return presentShader->keepPipeline(key, std::move(made));
 }
 
@@ -10844,7 +10874,7 @@ void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& sour
     const int height = std::max(1, static_cast<int>(std::lround(tile.part.height * shrink)));
     const math::Vec2 kept = job.target.isValid() ? job.target.getSize() : math::Vec2{};
     if (static_cast<int>(kept.x) != width || static_cast<int>(kept.y) != height) {
-        job.target = device.createRenderTarget(width, height);
+        job.target = device.createRenderTarget(width, height, {}, {.announcesLoss = false});
     }
 
     const auto [format, samples] = checkCamera(job.camera);
@@ -10955,7 +10985,7 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
 // A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads.
 void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSource& source) {
     if (!job.target.isValid()) {
-        job.target = device.createRenderTarget(kPreparedSide, kPreparedSide);
+        job.target = device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
     }
 
     constexpr auto kSide = static_cast<float>(kPreparedSide);
@@ -11245,9 +11275,9 @@ void Renderer3D::State::preparePickImages() {
         return;
     }
 
-    pickTarget = device.createRenderTarget(1, 1);
-    pickDepth = device.own(device.getGpu().makeImage({.width = 2, .height = 1, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-depth"}));
-    pickScene = device.own(device.getGpu().makeImage({.width = 1, .height = 1, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-scene"}));
+    pickTarget = device.createRenderTarget(1, 1, {}, {.announcesLoss = false});
+    pickDepth = device.makeImage({.width = 2, .height = 1, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-depth"});
+    pickScene = device.makeImage({.width = 1, .height = 1, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-scene"});
 }
 
 // Every surface that the pixel may see takes a number of its own, the surfaces of the overlays after the others, as the view orders them.
@@ -11332,7 +11362,7 @@ void Renderer3D::State::renderPick(View& view) {
     }
 
     if (!job.texels.isValid()) {
-        job.texels = device.createRenderTarget(2, 1);
+        job.texels = device.createRenderTarget(2, 1, {}, {.announcesLoss = false});
     }
 
     if (!pickSceneCleared) {

@@ -377,10 +377,12 @@ void Engine::frame(double frameSeconds) {
     }
 
     // A halted app lets no time pass, and an app in the background draws nothing, so it does no GPU work. A covered app draws one frame once the cover began, which shows it covered and stays on screen, and no more while the cover lasts, and an opaque screen of a plugin hides the app, which draws nothing under it. A window without area, such as a canvas that its page hides, shows nothing, so the app draws nothing and lays nothing out until it has an area again.
-    const bool halted = platform.isHalted();
+    finishRestoring();
+    const bool restoring = current.restoringGraphics;
+    const bool halted = platform.isHalted() || restoring;
     const bool hidden = platform.isHidden();
     const bool taking = platform.isTakingFrames();
-    runner.beginFrame(platform.canDraw());
+    runner.beginFrame(platform.canDraw() && !restoring);
     current.clock.advance(halted ? 0.0 : frameSeconds);
     const double delta = current.clock.getDelta();
 
@@ -445,6 +447,50 @@ void Engine::frame(double frameSeconds) {
     }
 
     endFrame(frameSeconds);
+}
+
+void Engine::loseGraphics(std::unique_ptr<gpu::Device> standIn) {
+    EngineState& current = *state;
+    current.composer->dropFrame();
+    current.waitingFrame.reset();
+    reportFailures(current.graphics->releaseGpu(std::move(standIn)));
+}
+
+void Engine::loseGraphicsObjects(gpu::Device& standIn) {
+    EngineState& current = *state;
+    current.composer->dropFrame();
+    current.waitingFrame.reset();
+    reportFailures(current.graphics->releaseObjects(standIn));
+}
+
+void Engine::restoreGraphics(std::unique_ptr<gpu::Device> device) {
+    state->graphics->restore(std::move(device));
+    refillGraphics();
+}
+
+void Engine::refillGraphics() {
+    EngineState& current = *state;
+    current.restoringGraphics = true;
+    reportFailures(current.graphics->refill());
+    current.assets->restore();
+}
+
+void Engine::reportFailures(const std::vector<std::exception_ptr>& failures) {
+    for (const std::exception_ptr& failure : failures) {
+        runReporting([&failure] { std::rethrow_exception(failure); });
+    }
+}
+
+// The app hears that its graphics came back in the frame that plays on, before anything of it updates or draws.
+void Engine::finishRestoring() {
+    EngineState& current = *state;
+    if (!current.restoringGraphics || current.assets->isRestoring() || current.graphics->isRestoringLevels()) {
+        return;
+    }
+
+    current.restoringGraphics = false;
+    requestRedraw();
+    runReporting([&current] { current.events.emit(current.graphics->describeRestored()); });
 }
 
 bool Engine::isFrameWaiting() const noexcept {
@@ -1076,6 +1122,7 @@ void Engine::registerEvents(TypeRegistry& types) {
     types.add<AudioServicesReset>();
     types.add<BackRequested>();
     types.add<PackageChanged>();
+    types.add<graphics::Device::GraphicsRestored>();
     platform::Displays::registerEvents(types);
     platform::Outputs::registerEvents(types);
     platform::System::registerEvents(types);

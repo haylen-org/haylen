@@ -21,7 +21,7 @@ namespace haylen::platform {
 GraphicsStartup::GraphicsStartup(std::vector<gpu::Api> order) : apis(std::move(order)) {}
 
 // A device that replaces a lost one draws through a renewed context, since a lost context takes no more commands.
-std::unique_ptr<gpu::Device> GraphicsStartup::open(const WindowClient& window, const gpu::DeviceOptions& options) {
+std::unique_ptr<gpu::Device> GraphicsStartup::open(const WindowClient& window, const gpu::DeviceOptions& options, std::chrono::steady_clock::time_point now) {
     for (; next < apis.size(); ++next) {
         const gpu::Api api = apis[next];
         const bool renewed = renewing && api == started;
@@ -52,6 +52,8 @@ std::unique_ptr<gpu::Device> GraphicsStartup::open(const WindowClient& window, c
             answer(std::nullopt);
             started = api;
             renewing = false;
+            opened = now;
+            presented.reset();
             return device;
         } catch (const std::exception& error) {
             core::Log::warning("The graphics API \"{}\" could not start. {}", core::EnumNames<gpu::Api>::name(api), error.what());
@@ -183,16 +185,23 @@ std::unique_ptr<gpu::Device> GraphicsStartup::createDevice(gpu::Api api, const W
     return device;
 }
 
-std::optional<std::string> GraphicsStartup::recordLoss() {
+std::optional<std::string> GraphicsStartup::recordLoss(std::chrono::steady_clock::time_point now) {
     const std::string_view name = core::EnumNames<gpu::Api>::name(started);
-    if (replaced) {
+    if (replaced && now - presented.value_or(opened) < kRepeatedLoss) {
         return std::format("The GPU device of \"{}\" stopped working again after it replaced a lost one, so the app cannot draw.", name);
     }
 
     replaced = true;
     renewing = true;
-    core::Log::warning("The GPU device of \"{}\" stopped working, so the app starts again on a new one.", name);
+    presented.reset();
+    core::Log::warning("The GPU device of \"{}\" stopped working, so the app goes on with a new one.", name);
     return std::nullopt;
+}
+
+void GraphicsStartup::recordFrame(std::chrono::steady_clock::time_point now) noexcept {
+    if (!presented) {
+        presented = now;
+    }
 }
 
 } // namespace haylen::platform

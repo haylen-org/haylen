@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8e6c9c5bbcc6cfdf321e12edfc589f4207c822af111b13da4cd5263ca30ef721`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d740ea7506e862c860695807453e4566d09d33a4c4a70db6007f2b86579b2c66`.
 #pragma once
 
 #include <array>
@@ -23,6 +23,7 @@ class EmbeddingClient final {
         StartFailed,
         Stopped,
         FrameFinished,
+        DeviceChanged,
     };
 
     // A launch phase of the process.
@@ -174,7 +175,7 @@ class EmbeddingClient final {
 };
 
 template <> struct EnumNames<haylen::core::EmbeddingClient::ReportKind> : EnumTable<haylen::core::EmbeddingClient::ReportKind> {
-    static constexpr std::array<Entry, 4> kNames{{{"started", Value::Started}, {"startFailed", Value::StartFailed}, {"stopped", Value::Stopped}, {"frameFinished", Value::FrameFinished}}};
+    static constexpr std::array<Entry, 5> kNames{{{"started", Value::Started}, {"startFailed", Value::StartFailed}, {"stopped", Value::Stopped}, {"frameFinished", Value::FrameFinished}, {"deviceChanged", Value::DeviceChanged}}};
 };
 
 template <> struct EnumNames<haylen::core::EmbeddingClient::Phase> : EnumTable<haylen::core::EmbeddingClient::Phase> {

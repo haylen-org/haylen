@@ -41,6 +41,11 @@ class SessionViews3D final {
 
     SessionViews3D(graphics::Device& value, graphics::FrameComposer& frames) noexcept : device(value), composer(frames), images(value) {}
 
+    // Takes the depths of the session into new images, since those that held them went with their GPU device.
+    void forget() noexcept {
+        depthImages = {};
+    }
+
     void render(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, const Camera3D& camera, const Renderer3D::SessionOptions& options, std::uint64_t frame);
 
     // Lets go of the render targets over images that no frame named for a while, such as those of a session that ended.

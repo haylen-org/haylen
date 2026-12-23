@@ -51,11 +51,17 @@ class EnvironmentBaker3D final {
     // Lets go of the cubes of the environments that no view asked for in the last `kKeptFrames` frames.
     void endFrame(std::uint64_t frame);
 
+    // Lets go of the reads that wait on a GPU device that was lost, which `refill` asks for again.
+    void forgetReads();
+
+    // Bakes every environment again on the GPU device that replaced a lost one. An environment whose textures come back later bakes once more with them, and its ambient light stays meanwhile.
+    void refill();
+
     // The harmonics of the illuminance of a bake for its sky turned by a rotation of length one, as the views of a turned sky read them, since the cubes and the harmonics of a bake hold the sky without its rotation.
     [[nodiscard]] static std::array<std::array<float, 4>, 9> turnIrradiance(const std::array<std::array<float, 4>, 9>& irradiance, const math::Quat& rotation) noexcept;
 
   private:
-    // An environment with what its cubes and harmonics hold: the options of its last bake, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the reads of its harmonics, which tells a read that a later one replaced, its harmonics of illuminance without its ambient intensity, the count of the bakes of its sky, and the mip levels that the streamed textures of that sky lacked in the last one, added up.
+    // An environment with what its cubes and harmonics hold: the options of its last bake, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the reads of its harmonics, which tells a read that a later one replaced, its harmonics of illuminance without its ambient intensity, the count of the bakes of its sky, and the mip levels that the streamed textures of that sky lacked in the last one, added up. An entry awaits its textures after a lost GPU device took their pixels.
     struct Entry {
         lighting3d::Environment3D environment;
         lighting3d::Environment3D::Options baked{};
@@ -74,6 +80,7 @@ class EnvironmentBaker3D final {
         std::array<std::array<float, 4>, 9> irradiance{};
         std::uint32_t revision = 0;
         int missingLevels = 0;
+        bool awaitsTextures = false;
     };
 
     // The blocks of the bake, whose numbers `environment3d.glsl` describes.
@@ -129,6 +136,12 @@ class EnvironmentBaker3D final {
     [[nodiscard]] Entry& find(const lighting3d::Environment3D& environment);
     void prepareImages(Entry& entry, int resolution);
 
+    // The textures that the sky of an entry reads, or none for a sky that the baker draws by itself.
+    [[nodiscard]] static std::span<const graphics::Texture> getTextures(const Entry& entry) noexcept;
+
+    // Whether a texture of the sky of an entry lost its pixels with a GPU device and waits for them.
+    [[nodiscard]] static bool isEmptied(const Entry& entry) noexcept;
+
     // The mip levels larger than the loaded ones that the faces of the cube of an entry would show of the streamed textures of its sky, added up, which it asks for.
     [[nodiscard]] int askLevels(const Entry& entry) const;
     void bakeEntry(Entry& entry);
@@ -141,6 +154,9 @@ class EnvironmentBaker3D final {
     [[nodiscard]] gpu::Device::Pipeline getSourcePipeline(lighting3d::Environment3D::Sky sky);
     void beginFace(gpu::Device::Image image, int level, int face, int side, gpu::Device::Pipeline pipeline);
     [[nodiscard]] static FaceBlock makeFaceBlock(int face, int side) noexcept;
+
+    // Whether the ambient light of an environment is the light of its sky, which the GPU adds up.
+    [[nodiscard]] static bool takesSkyLight(const lighting3d::Environment3D::Options& options) noexcept;
 
     // Sets the irradiance of an entry whose ambient light the baker works out itself and tells whether it did.
     [[nodiscard]] static bool workOutIrradiance(Entry& entry);

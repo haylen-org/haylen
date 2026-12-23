@@ -227,7 +227,7 @@ const GpuAlgorithms::Programs& GpuAlgorithms::getPrograms() {
 Buffer GpuAlgorithms::grow(Buffer& buffer, std::size_t count) const {
     const std::size_t size = std::max<std::size_t>(count, 1) * sizeof(std::uint32_t);
     if (!buffer.isValid() || buffer.getSize() < size) {
-        buffer = composer.getDevice().createBuffer(size, {.usage = {.storage = true}, .update = Buffer::Update::Dynamic, .label = "haylen-algorithms"});
+        buffer = composer.getDevice().createBuffer(size, {.usage = {.storage = true}, .update = Buffer::Update::Dynamic, .label = "haylen-algorithms", .announcesLoss = false});
     }
 
     return buffer;

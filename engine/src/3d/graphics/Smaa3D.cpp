@@ -93,10 +93,9 @@ Smaa3D::State::Images& Smaa3D::State::prepareImages(std::size_t view, int width,
         return images;
     }
 
-    gpu::Device& gpu = device.getGpu();
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    images.edges = device.own(gpu.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-smaa3d-edges"}));
-    images.weights = device.own(gpu.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-smaa3d-weights"}));
+    images.edges = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-smaa3d-edges"});
+    images.weights = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-smaa3d-weights"});
     images.width = width;
     images.height = height;
     images.views = views;

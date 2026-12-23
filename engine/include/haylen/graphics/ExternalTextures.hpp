@@ -31,6 +31,9 @@ class ExternalTextures final {
     // Uploads the newest frame of every texture that holds a new one. The listeners of a frame may add more textures, which wait for the next frame. Throws the first failure of a texture once every other texture updated.
     void update(Device& device);
 
+    // Uploads the pixels of every texture again, for a GPU device that replaced a lost one.
+    void refill(Device& device);
+
     // Lets go of the GPU textures and the listeners of every texture when the engine stops, and keeps no entry.
     void clear();
 

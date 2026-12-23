@@ -1,4 +1,4 @@
-// Opens the page of the context loss check in a headless browser over its debugging protocol, makes the browser lose the WebGL2 context of the canvas of the app through the extension "WEBGL_lose_context" and restore it, then prints what happened as JSON. The app clears to magenta and shows a green circle that it draws into a render target, and the check expects the app to wait while the context is lost, to start again once the browser restored the context and to draw both colors on the new device. With "page" the module runs on the page, with "worker" in the dedicated worker of the Worker mode, whose `OffscreenCanvas` holds the context, and with "background" the page hides while the browser loses and restores the context, so no frame of the app runs in between, and the app must start again once the page shows.
+// Opens the page of the context loss check in a headless browser over its debugging protocol, makes the browser lose the WebGL2 context of the canvas of the app through the extension "WEBGL_lose_context" and restore it, then prints what happened as JSON. The app clears to magenta, shows a green circle that it draws into a render target once and fills a corner with a blue texture that it makes from pixels, and the check expects the app to wait while the context is lost, to go on with its state once the browser restored the context, without a new start, and to draw the three colors on the new device. With "page" the module runs on the page, with "worker" in the dedicated worker of the Worker mode, whose `OffscreenCanvas` holds the context, and with "background" the page hides while the browser loses and restores the context, so no frame of the app runs in between, and the app must go on once the page shows.
 // Run it with Node: `node context-loss-check.mjs <debugging port> <page address> <page|worker|background>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 import { Screenshot } from "./support/screenshot.mjs";
@@ -8,8 +8,10 @@ class ContextLossCheck {
     static kHeight = 540;
     static kMagenta = [255, 0, 255];
     static kGreen = [0, 255, 0];
+    static kBlue = [0, 0, 255];
     static kReady = "The context loss check is ready.";
-    static kWaiting = "so the app starts again once the context comes back.";
+    static kWaiting = "so the app goes on once the context comes back.";
+    static kRestored = "The app goes on: render target empty true, texture empty false.";
     // The device that finds its context lost says so as an error, which this check expects.
     static kLost = "was lost, so the device stops drawing.";
     // The extension stays with the canvas for the restore, since a lost context answers no extension.
@@ -39,13 +41,14 @@ class ContextLossCheck {
         this.target = session.sessionId;
     }
 
-    // The app draws its magenta around the green circle once the frames drew them, which the check waits for over a few seconds.
+    // The app draws its magenta around the green circle and its blue corner once the frames drew them, which the check waits for over a few seconds.
     async draws() {
         for (let attempt = 0; attempt < 20; attempt += 1) {
             const pixel = await Screenshot.capture(this.session);
             const corner = pixel(ContextLossCheck.kWidth - 4, 4);
+            const texture = pixel(4, 4);
             const middle = pixel(ContextLossCheck.kWidth / 2, ContextLossCheck.kHeight / 2);
-            if (Screenshot.near(corner, ContextLossCheck.kMagenta) && Screenshot.near(middle, ContextLossCheck.kGreen)) {
+            if (Screenshot.near(corner, ContextLossCheck.kMagenta) && Screenshot.near(texture, ContextLossCheck.kBlue) && Screenshot.near(middle, ContextLossCheck.kGreen)) {
                 return true;
             }
 
@@ -83,15 +86,25 @@ class ContextLossCheck {
             return;
         }
 
-        // The app starts again only once the browser restored the context, so nothing starts while it stays lost.
+        // The app goes on only once the browser restored the context, so it hears of no new device while the context stays lost.
         await DevtoolsSession.pause(1000);
-        if (!session.step("waited for the browser", !session.log.slice(since).some((line) => line.includes(ContextLossCheck.kReady)))) {
+        if (!session.step("waited for the browser", !session.log.slice(since).some((line) => line.includes(ContextLossCheck.kRestored)))) {
             return;
         }
 
         const restoring = session.log.length;
         if (session.step("restored", (await this.run(ContextLossCheck.kRestore)) === true)) {
-            session.step("drew again", (await session.waitForLine(ContextLossCheck.kReady, { since: restoring })) && (await this.draws()));
+            await this.followRestored(restoring);
+        }
+    }
+
+    // The app that goes on keeps its state, so its source never runs a second time.
+    async followRestored(since) {
+        const session = this.session;
+        const heard = await session.waitForLine(ContextLossCheck.kRestored, { since });
+        const kept = !session.log.slice(since).some((line) => line.includes(ContextLossCheck.kReady));
+        if (session.step("went on", heard && kept)) {
+            session.step("drew again", await this.draws());
         }
     }
 
@@ -113,7 +126,7 @@ class ContextLossCheck {
 
         await session.send("Target.activateTarget", { targetId: session.pageTarget }, null);
         await session.send("Page.bringToFront");
-        session.step("drew again", (await session.waitForLine(ContextLossCheck.kReady, { since })) && (await this.draws()));
+        await this.followRestored(since);
     }
 
     async follow() {

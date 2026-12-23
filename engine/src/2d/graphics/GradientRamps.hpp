@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -17,7 +18,7 @@ class GradientRamps final {
     static constexpr int kWidth = 256;
     static constexpr int kRows = 128;
 
-    explicit GradientRamps(graphics::Device& graphicsDevice) : device(graphicsDevice) {}
+    explicit GradientRamps(graphics::Device& graphicsDevice);
 
     // Returns the row of the gradient for a draw of the frame, painting it when no row holds its stops. Throws `std::length_error` when the draws of one frame take more than `kRows` gradients.
     [[nodiscard]] int find(const graphics::Gradient& gradient, std::uint64_t frame);
@@ -46,11 +47,15 @@ class GradientRamps final {
     [[nodiscard]] int takeRow(std::uint64_t frame) const;
     void paint(int row, const graphics::Gradient& gradient);
 
+    // Hands every row to the device again, for a GPU device that replaced a lost one.
+    void refill();
+
     graphics::Device& device;
     graphics::Texture texture;
     std::vector<Row> rows;
     std::vector<std::uint8_t> pixels;
     std::optional<graphics::Device::Region> changed;
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::graphics2d

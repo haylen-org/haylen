@@ -135,6 +135,9 @@ class PlayerTest : public ::testing::Test {
     // The frames that the player plays in the test of its waits for the display.
     static constexpr int kPlayedFrames = 5;
 
+    // Whether the platform has the next GPU device ready, which a page has only in a later turn of its event loop.
+    static inline bool devicesReady = true;
+
     using DeviceMaker = std::function<std::unique_ptr<gpu::Device>(const gpu::DeviceOptions&)>;
 
     // The GPU devices of the API `port`, which the function makes for each app that the player starts.
@@ -143,7 +146,7 @@ class PlayerTest : public ::testing::Test {
         explicit PortDevices(DeviceMaker make) noexcept : makeDevice(std::move(make)) {}
 
         [[nodiscard]] bool prepare(const gpu::DeviceOptions&) override {
-            return true;
+            return devicesReady;
         }
 
         [[nodiscard]] std::unique_ptr<gpu::Device> create(const std::optional<gpu::Surface>&, const gpu::DeviceOptions& options) override {
@@ -553,7 +556,7 @@ class PlayerTest : public ::testing::Test {
         return heard == expected && paused && resumed ? Outcome::Clean : Outcome::ReportsMissed;
     }
 
-    // Plays an app whose GPU device stops working twice, and tells whether the app started again on a new device after the first loss and ended with the status 1 once that replacement stopped working too.
+    // Plays an app whose GPU device stops working twice within moments, and tells whether the app went on with the same engine on a new device after the first loss and ended with the status 1 once that replacement stopped working too.
     [[nodiscard]] static Outcome loseDevices(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
         if (!startProcess(platform)) {
@@ -580,9 +583,20 @@ class PlayerTest : public ::testing::Test {
             return Outcome::DeviceNotReplaced;
         }
 
+        std::vector<std::string_view> states;
+        core::EventBus& events = startedEngines.back()->getEvents();
+        events.on<core::Engine::AppBackground>([&states](const core::Engine::AppBackground&, core::EventBus::Event&) { states.emplace_back("background"); }, {.owner = listeners.getLifetime()});
+        events.on<core::Engine::AppActive>([&states](const core::Engine::AppActive&, core::EventBus::Event&) { states.emplace_back("active"); }, {.owner = listeners.getLifetime()});
         made.back()->lose();
+        devicesReady = false;
         Player::frame(1.0 / 60.0);
-        const bool replaced = made.size() == 2 && startedEngines.size() == 2 && Player::isPlaying();
+        Player::setPaused(true);
+        devicesReady = true;
+        Player::frame(1.0 / 60.0);
+        Player::setPaused(false);
+        Player::frame(1.0 / 60.0);
+        const bool ordered = states == std::vector<std::string_view>{"background", "active"};
+        const bool replaced = ordered && made.size() == 2 && startedEngines.size() == 1 && Player::getEngine() == startedEngines.back() && Player::isPlaying();
 
         made.back()->lose();
         Player::frame(1.0 / 60.0);
@@ -790,8 +804,8 @@ TEST_F(PlayerTest, PlaysAnAppThatTheEmbedderDrivesThroughTheContract) {
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(driveThroughTheContract))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
-// A GPU device that stops working gives the app one replacement at the start of the next frame, on which the app starts again, and a replacement that stops working too ends the app with the status 1.
-TEST_F(PlayerTest, ReplacesALostDeviceOnceAtTheStartOfAFrame) {
+// A GPU device that stops working gives way to a replacement at the start of the next frame, on which the app goes on with its state and hears what it missed in its order, and a replacement that stops working within moments ends the app with the status 1.
+TEST_F(PlayerTest, GoesOnWithTheAppOnTheReplacementOfALostDevice) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(loseDevices))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }

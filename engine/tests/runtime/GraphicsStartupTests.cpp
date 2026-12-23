@@ -170,7 +170,7 @@ class GraphicsStartupTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::unique_ptr<gpu::Device> open() {
-        return startup.open(client, {});
+        return startup.open(client, {}, {});
     }
 
     [[nodiscard]] static std::string name(gpu::Api api) {
@@ -246,10 +246,12 @@ TEST_F(GraphicsStartupTest, StartsTheNextDeviceFromTheApiThatStarted) {
     EXPECT_EQ(script.calls, (std::vector<std::string>{"prepare openGl", "create openGl"}));
 }
 
-// The first loss renews the device of the same API once, on a new context, and a loss of that replacement ends the app with the reason, which names the graphics API.
-TEST_F(GraphicsStartupTest, ReplacesALostDeviceOnceOnANewContextAndEndsTheAppWhenTheReplacementIsLost) {
+// A loss renews the device of the same API on a new context, a loss long after the replacement presented is a loss of its own, and a loss soon after it ends the app with the reason, which names the graphics API.
+TEST_F(GraphicsStartupTest, ReplacesALostDeviceOnANewContextAndEndsTheAppWhenTheReplacementIsLostSoon) {
+    const std::chrono::steady_clock::time_point start{};
     ASSERT_NE(open(), nullptr);
-    EXPECT_EQ(startup.recordLoss(), std::nullopt);
+    startup.recordFrame(start);
+    EXPECT_EQ(startup.recordLoss(start), std::nullopt);
 
     script.calls.clear();
     ASSERT_NE(open(), nullptr);
@@ -258,13 +260,20 @@ TEST_F(GraphicsStartupTest, ReplacesALostDeviceOnceOnANewContextAndEndsTheAppWhe
     script.calls.clear();
     ASSERT_NE(open(), nullptr);
     EXPECT_EQ(script.calls, (std::vector<std::string>{"prepare vulkan", "create vulkan"}));
-    EXPECT_EQ(startup.recordLoss(), std::optional<std::string>("The GPU device of \"vulkan\" stopped working again after it replaced a lost one, so the app cannot draw."));
+
+    const std::chrono::steady_clock::time_point presented = start + std::chrono::hours(1);
+    startup.recordFrame(presented);
+    const std::chrono::steady_clock::time_point later = presented + GraphicsStartup::kRepeatedLoss;
+    EXPECT_EQ(startup.recordLoss(later), std::nullopt);
+    ASSERT_NE(open(), nullptr);
+    startup.recordFrame(later);
+    EXPECT_EQ(startup.recordLoss(later + GraphicsStartup::kRepeatedLoss / 2), std::optional<std::string>("The GPU device of \"vulkan\" stopped working again after it replaced a lost one, so the app cannot draw."));
 }
 
 // A replacement whose API no longer starts gives way to the next API in the order.
 TEST_F(GraphicsStartupTest, FallsBackToTheNextApiWhenTheReplacementDoesNotStart) {
     ASSERT_NE(open(), nullptr);
-    ASSERT_EQ(startup.recordLoss(), std::nullopt);
+    ASSERT_EQ(startup.recordLoss({}), std::nullopt);
 
     script.refusedDevices.insert(gpu::Api::Vulkan);
     script.calls.clear();
@@ -277,7 +286,7 @@ TEST_F(GraphicsStartupTest, FallsBackToTheNextApiWhenTheReplacementDoesNotStart)
 // The replacement of a lost device waits while the window waits for its context, as a page waits for the browser to restore the WebGL2 context of its canvas.
 TEST_F(GraphicsStartupTest, WaitsForTheContextOfTheWindowBeforeItReplacesALostDevice) {
     ASSERT_NE(open(), nullptr);
-    ASSERT_EQ(startup.recordLoss(), std::nullopt);
+    ASSERT_EQ(startup.recordLoss({}), std::nullopt);
 
     script.contextLost = true;
     script.calls.clear();

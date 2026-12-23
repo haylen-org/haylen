@@ -127,7 +127,7 @@ const AmbientOcclusion3D::State::Half& AmbientOcclusion3D::State::prepareHalf(st
     }
 
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    half.image = device.own(device.getGpu().makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-occlusion3d-half"}));
+    half.image = device.makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-occlusion3d-half"});
     half.width = halfWidth;
     half.height = halfHeight;
     half.views = views;

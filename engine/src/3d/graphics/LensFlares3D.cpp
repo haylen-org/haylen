@@ -178,7 +178,7 @@ LensFlares3D::State::Flares& LensFlares3D::State::prepareFlares(std::size_t view
     }
 
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    flares.image = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFlareFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-flare3d"}));
+    flares.image = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFlareFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-flare3d"});
     flares.width = width;
     flares.height = height;
     flares.views = views;
@@ -192,7 +192,7 @@ void LensFlares3D::State::prepareSeen(Seen& target, int width, int views) {
     }
 
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    target.image = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = 1, .layers = views, .format = kSeenFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-flare3d-seen"}));
+    target.image = device.makeImage({.type = type, .width = width, .height = 1, .layers = views, .format = kSeenFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-flare3d-seen"});
     target.width = width;
     target.views = views;
 }
@@ -269,7 +269,7 @@ gpu::Device::Pipeline LensFlares3D::State::getElementPipeline(int views) {
     gpu::Device::ColorTarget color{.format = kFlareFormat};
     color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
     const graphics::Shader::Program& program = shader->getProgram(device, getProgram(0, views), views);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-flare3d"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-flare3d"});
     return shader->keepPipeline(key, std::move(made));
 }
 

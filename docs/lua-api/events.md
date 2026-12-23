@@ -316,6 +316,7 @@ end)
 | `systemLanguagesChanged` | The languages that the person prefers on the device changed, as [`system.languages()`](system.md#systemlanguages) reports them. | `{languages}`, most preferred first, in their canonical form. |
 | `languageChanged` | The current language of [`haylen.localization`](localization.md#events) changed, because the app picked one, the languages of the system changed or a language that the app added matches better. It comes at the start of the frame after the change, once however many changes the frame made. | `{language, previous}`, where `previous` is empty when no language was current before. |
 | `accessibilitySettingsChanged` | The text size, reduced motion, high contrast, reduced transparency, forced colors or screen reader of the system changed, as [`accessibility.settings()`](accessibility.md#accessibilitysettings) reports them. | `{textScale, reducedMotion, highContrast, reducedTransparency, screenReader, forcedColors}` |
+| `graphicsRestored` | Another GPU device replaced a lost one, and the engine brought back what it keeps, as [`haylen.graphics`](graphics.md#events) describes. | `{textures, renderTargets, buffers}`, lists of what came back empty. |
 | `saveSlotWritten` | The function `storage.writeSlot()` or `storage.writeSlotAsync()` of [`haylen.storage`](storage.md) wrote a slot. A cloud save plugin uploads it. | `{slot, revision, version}` |
 
 ```lua

@@ -39,8 +39,8 @@ class Model3D final {
     // Makes a model on the frame thread in steps, one texture, material, mesh or image of a cloud at a time, so the asset type `model3d` spreads the uploads of a large model over the frames that follow within the upload budget of the asset manager. The data outlives the upload.
     class Upload final {
       public:
-        // Packs the clouds of gaussian splats of the model, on any thread. Throws as `Splats3D::Upload` does.
-        Upload(const ModelData3D& source, const gpu::Device::Capabilities& capabilities);
+        // Packs the clouds of gaussian splats of the model, on any thread. The textures and the meshes keep a copy of their content for a GPU device that replaces a lost one unless `keepContent` is `false`, for a model that `restore` brings back from its file. Throws as `Splats3D::Upload` does.
+        Upload(const ModelData3D& source, const gpu::Device::Capabilities& capabilities, bool keepContent = true);
 
         // Makes the next texture, material or mesh, and returns true once nothing is left, and true again for every later call. Throws as `create` does.
         bool step(graphics::Device& device, const Shaders3D& shaders);
@@ -61,6 +61,7 @@ class Model3D final {
         [[nodiscard]] lighting3d::Environment3D makeEnvironment(const ModelData3D::Environment& environment) const;
 
         const ModelData3D* data;
+        bool keepContent = true;
         std::shared_ptr<State> made;
         std::vector<std::optional<Splats3D::Upload>> clouds;
         std::optional<Material3D> fallback;
@@ -144,6 +145,9 @@ class Model3D final {
     [[nodiscard]] std::span<const std::string> getBehaviors() const;
     [[nodiscard]] std::size_t getBehavior() const;
     [[nodiscard]] const std::shared_ptr<const gltf::Document>& getObjects() const;
+
+    // Gives the textures and the meshes of the model the content of one that was made again from the same file, once another GPU device replaced a lost one. Throws `std::runtime_error` when the file holds other textures or meshes since.
+    void restore(graphics::Device& device, const Model3D& made) const;
 
     [[nodiscard]] bool operator==(const Model3D& other) const noexcept {
         return state == other.state;

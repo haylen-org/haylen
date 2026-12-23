@@ -1171,7 +1171,7 @@ void SceneManager::prepareImages(const TransitionEffect& effect) {
     }
 
     const graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear};
-    const graphics::RenderTarget::Options attachments{.depthFormat = depthFormat, .depthTexture = depthFormat.has_value()};
+    const graphics::RenderTarget::Options attachments{.depthFormat = depthFormat, .depthTexture = depthFormat.has_value(), .announcesLoss = false};
     outgoingImage = engine->getGraphics().createRenderTarget(width, height, options, attachments);
     incomingImage = engine->getGraphics().createRenderTarget(width, height, options, attachments);
 }
@@ -1182,7 +1182,7 @@ void SceneManager::prepareLoadingImage() {
         return;
     }
 
-    loadingImage = engine->getGraphics().createRenderTarget(outgoingImage.getWidth(), outgoingImage.getHeight(), {.filter = graphics::Texture::Filter::Linear});
+    loadingImage = engine->getGraphics().createRenderTarget(outgoingImage.getWidth(), outgoingImage.getHeight(), {.filter = graphics::Texture::Filter::Linear}, {.announcesLoss = false});
 }
 
 void SceneManager::endTransition() noexcept {

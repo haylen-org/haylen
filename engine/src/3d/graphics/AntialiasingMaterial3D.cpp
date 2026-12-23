@@ -99,7 +99,7 @@ AntialiasingMaterial3D::State::Slot& AntialiasingMaterial3D::State::prepareSlot(
 
 graphics::GpuObject<gpu::Device::Image> AntialiasingMaterial3D::State::makeImage(const Frame& frame, std::string_view label) {
     const gpu::Device::TextureType type = frame.getViews() > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    return device.own(device.getGpu().makeImage({.type = type, .width = frame.width, .height = frame.height, .layers = frame.getViews(), .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label}));
+    return device.makeImage({.type = type, .width = frame.width, .height = frame.height, .layers = frame.getViews(), .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label});
 }
 
 // The frames in a row that a still view gathers: whole turns of the jitter that hold every pattern of the noise of the effects.

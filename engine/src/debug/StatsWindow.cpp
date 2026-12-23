@@ -336,7 +336,7 @@ void StatsWindow::updateLayout(ui::Gui& gui) {
 
 void StatsWindow::updateResources(ui::Gui& gui) {
     const Stats::Memory& memory = stats.memory;
-    showText(gui, "memory", formatLine("Lua {}, textures {}, render targets {}, static batches {}, 3D meshes {}, render buffers {}, sounds {}, GPU memory held for later {}", formatBytes(0, static_cast<std::int64_t>(memory.lua)), formatBytes(1, memory.textures), formatBytes(2, memory.targets), formatBytes(3, memory.batches), formatBytes(4, memory.meshes), formatBytes(5, memory.buffers), formatBytes(6, memory.sounds), formatBytes(7, static_cast<std::int64_t>(memory.gpuSpare))));
+    showText(gui, "memory", formatLine("Lua {}, textures {}, render targets {}, static batches {}, 3D meshes {}, render buffers {}, sounds {}, GPU memory held for later {}, copies of GPU content {}", formatBytes(0, static_cast<std::int64_t>(memory.lua)), formatBytes(1, memory.textures), formatBytes(2, memory.targets), formatBytes(3, memory.batches), formatBytes(4, memory.meshes), formatBytes(5, memory.buffers), formatBytes(6, memory.sounds), formatBytes(7, static_cast<std::int64_t>(memory.gpuSpare)), formatBytes(8, memory.copies)));
 
     line.assign("Memory of plugins:");
     for (const core::MemoryClient::Category& category : memory.tracked) {

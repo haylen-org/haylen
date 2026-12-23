@@ -312,7 +312,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, sounds, features = settings.features](assets::Manager::Request& request) {
             const gltf::Document document = readDocument(request);
             auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features, sounds)));
-            Model3D::Upload upload(*data, capabilities);
+            Model3D::Upload upload(*data, capabilities, request.inMemory);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
         .finalize = [](ModelLoad load, const assets::Manager::Request&) {
@@ -329,6 +329,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
                 prefabs->reload(request.path);
             }
         },
+        .restore = [&device](const std::shared_ptr<Model3D>& model, const std::shared_ptr<Model3D>& made) { model->restore(device, *made); },
         .upload = [this, &device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device, getShaders()); },
     }, getLifetime());
     // clang-format on

@@ -7,6 +7,8 @@
 
 namespace haylen::graphics {
 
+class DeviceObjects;
+
 // Collects the GPU objects whose owners died, from any thread, so they are destroyed on the frame thread once no queued draw can use them.
 class ResourceGraveyard final {
   public:
@@ -16,7 +18,9 @@ class ResourceGraveyard final {
     void bury(gpu::Device::Pipeline pipeline);
     void bury(gpu::Device::Sampler sampler);
     void bury(gpu::Device::QuerySet queries);
-    void collect(gpu::Device& device);
+
+    // Destroys what was buried so far on the device, whose descriptions the graphics device then keeps no longer.
+    void collect(gpu::Device& device, DeviceObjects& objects);
 
   private:
     struct Dead {

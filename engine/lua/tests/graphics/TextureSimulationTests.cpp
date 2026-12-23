@@ -50,6 +50,31 @@ TEST_F(TextureSimulationTest, StepsAndReadsItsStates) {
     EXPECT_NE(fixture.lua("return select(2, pcall(simulation.step, simulation, {programs = {color = 'halt'}}))").find("has no state \"color\""), std::string::npos);
 }
 
+// The states hold what only the GPU knew, so they start at zero on the device that replaces a lost one, and the event names them so the app writes its start again.
+TEST_F(TextureSimulationTest, StartsItsStatesAtZeroAgainAfterTheGpuIsLost) {
+    test::LuaFixture fixture{makeFiles()};
+    fixture.runLua(kMake);
+    // clang-format off
+    fixture.runLua(R"(
+        simulation = failure
+        require('haylen.events').on('graphicsRestored', function(restored)
+            local named = 0
+            for _, texture in ipairs(restored.textures) do
+                if texture == simulation:texture('position') or texture == simulation:texture('velocity') then named = named + 1 end
+            end
+            lost = named
+        end)
+    )");
+    // clang-format on
+    fixture.frames(2);
+    const std::size_t idle = fixture.device().getGpu().getLastFrame().passes.size();
+    fixture.device().getGpu().lose();
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(lost)") != "nil"; }));
+    EXPECT_EQ(fixture.lua("return tostring(lost)"), "2");
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().passes.size(), idle + 4) << "The first frame clears both images of each state.";
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(TextureSimulationTest, AnswersUnsupportedWithoutFloatTargets) {
     // clang-format off
     const auto makeDevice = []() -> std::unique_ptr<haylen::gpu::Device> {

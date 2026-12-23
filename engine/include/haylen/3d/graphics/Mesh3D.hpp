@@ -69,6 +69,9 @@ class Mesh3D final {
 
         // The pool whose buffers hold the vertices and the indices of the mesh, with the layout of the pool, 32 bits for each index and the attributes of the pool and no other. A mesh with a skin or morph targets takes no pool, since the GPU finds the ones of a vertex by its place in the buffers of the mesh.
         const MeshPool3D* pool = nullptr;
+
+        // Whether the mesh comes back by itself once another GPU device replaced a lost one, from a compressed copy of its bytes. A mesh whose owner makes it again from its file, which `takeContent` brings back, keeps none, while a dynamic mesh always comes back from the bytes that its updates change.
+        bool keepContent = true;
         std::string_view label{};
     };
 
@@ -258,6 +261,9 @@ class Mesh3D final {
     // Writes indices from the index at `firstIndex`, before the passes of the frame. Throws `std::logic_error` for a mesh that is not dynamic and `std::invalid_argument` for indices past the end of the mesh or that name a vertex past its last one.
     void updateIndices(graphics::Device& device, std::span<const std::uint32_t> values, std::uint32_t firstIndex);
 
+    // Takes the bytes on the GPU of a mesh that was made again from the same data, which every handle of this one then draws. Neither of them lies in a pool.
+    void takeContent(const Mesh3D& made) const;
+
     [[nodiscard]] bool operator==(const Mesh3D& other) const noexcept {
         return state == other.state;
     }
@@ -272,9 +278,14 @@ class Mesh3D final {
     static void checkPool(const MeshPool3D& pool, const MeshData3D& data, const Options& options);
     void makeBuffers(graphics::Device& device, std::span<const std::vector<std::byte>> vertices, std::span<const std::byte> indices, const Options& options) const;
 
-    // Writes the values of the attributes of every vertex of the data into the bytes of each vertex buffer, laid out as the mesh lays them.
-    void packVertices(const MeshData3D& data, std::span<std::vector<std::byte>> buffers) const;
+    // Writes the values of the attributes of every vertex of the data into the bytes of each vertex buffer, from the first vertex on, laid out as the mesh lays them.
+    void packVertices(const MeshData3D& data, std::span<std::vector<std::byte>> buffers, std::uint32_t firstVertex) const;
+
+    // Keeps the bytes that bring back a mesh that changes or lies in a pool, whose buffers keep no copy.
+    void holdContent(graphics::Device& device, std::vector<std::vector<std::byte>> vertices, std::vector<std::byte> indices, const Options& options) const;
     [[nodiscard]] std::vector<std::byte> packIndices(std::span<const std::uint32_t> values) const;
+    void writeIndices(std::span<const std::uint32_t> values, std::byte* target) const;
+    [[nodiscard]] std::size_t getIndexSize() const noexcept;
     static void writeValue(const MeshData3D& data, MeshData3D::Semantic semantic, std::size_t vertex, std::byte* target);
     void checkUpdate(const char* what) const;
     void checkPickable() const;
@@ -286,7 +297,7 @@ class Mesh3D final {
     void buildDeformation(graphics::Device& device, const MeshData3D& data, const Options& options) const;
     void buildContourNormals(graphics::Device& device, const MeshData3D& data, const Options& options) const;
     void buildBarycentrics(graphics::Device& device, const MeshData3D& data, const Options& options) const;
-    void packBarycentrics(const MeshData3D& data) const;
+    void packBarycentrics(const MeshData3D& data, std::uint32_t firstVertex) const;
     void buildShadowVolume(graphics::Device& device, const MeshData3D& data, const Options& options) const;
 
     // Makes the mesh stream its levels from the stream while it holds the level, with the bounds of every level.

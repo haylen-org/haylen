@@ -25,6 +25,7 @@ namespace haylen::particles2d {
 
 GpuEmitter2D::GpuEmitter2D(GpuSimulation2D& simulation, const EmitterConfig& config, const Derived& derived) : gpu(simulation) {
     configure(config, derived);
+    gpu.getDevice().follow({.refill = [this] { refill(); }}, reads.getLifetime());
 }
 
 GpuEmitter2D::~GpuEmitter2D() = default;
@@ -86,14 +87,14 @@ void GpuEmitter2D::build(const Layout& planned) {
 
     using Update = gpu::Device::BufferUpdate;
     for (graphics::Buffer& buffer : particles) {
-        buffer = device.createBuffer(planned.capacity * kParticleBytes, {.usage = {.storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-particles"});
+        buffer = device.createBuffer(planned.capacity * kParticleBytes, {.usage = {.storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-particles", .announcesLoss = false});
     }
 
-    state = device.createBuffer(std::as_bytes(std::span(header)), {.usage = {.storage = true, .copySource = true}, .update = Update::Dynamic, .label = "haylen-particles2d-state"});
-    arguments = device.createBuffer(kArgumentWords * sizeof(std::uint32_t), {.usage = {.storage = true, .indirect = true}, .update = Update::Dynamic, .label = "haylen-particles2d-arguments"});
-    instances = device.createBuffer(planned.capacity * graphics2d::SpriteBuffer2D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-sprites"});
-    lights = planned.lights > 0 ? device.createBuffer(planned.lights * graphics2d::LightBuffer2D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-lights"}) : graphics::Buffer{};
-    trailVertices = planned.trailLength > 0 ? device.createBuffer(vertices, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-trails"}) : graphics::Buffer{};
+    state = device.createBuffer(std::as_bytes(std::span(header)), {.usage = {.storage = true, .copySource = true}, .update = Update::Dynamic, .label = "haylen-particles2d-state", .announcesLoss = false});
+    arguments = device.createBuffer(kArgumentWords * sizeof(std::uint32_t), {.usage = {.storage = true, .indirect = true}, .update = Update::Dynamic, .label = "haylen-particles2d-arguments", .announcesLoss = false});
+    instances = device.createBuffer(planned.capacity * graphics2d::SpriteBuffer2D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-sprites", .announcesLoss = false});
+    lights = planned.lights > 0 ? device.createBuffer(planned.lights * graphics2d::LightBuffer2D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-lights", .announcesLoss = false}) : graphics::Buffer{};
+    trailVertices = planned.trailLength > 0 ? device.createBuffer(vertices, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-trails", .announcesLoss = false}) : graphics::Buffer{};
     trailIndices = {};
     if (planned.trailLength > 0) {
         const std::vector<std::uint32_t> indices = makeTrailIndices(planned.capacity, planned.trailLength);
@@ -101,7 +102,7 @@ void GpuEmitter2D::build(const Layout& planned) {
     }
 
     collisionWords.assign(kWorldHeader, 0U);
-    collision = device.createBuffer(std::as_bytes(std::span(collisionWords)), {.usage = {.storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-world"});
+    collision = device.createBuffer(std::as_bytes(std::span(collisionWords)), {.usage = {.storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-world", .announcesLoss = false});
 
     layout = planned;
     current = 0;
@@ -114,6 +115,13 @@ void GpuEmitter2D::build(const Layout& planned) {
     readChange = changes;
     ++generation;
     reading = false;
+}
+
+// The particles lived on the lost device alone, so the emitter goes on without any, as after a clear, with the settings it has.
+void GpuEmitter2D::refill() {
+    const Layout kept = layout;
+    build(kept);
+    gpu.getDevice().writeBuffer(inputs, 0, std::as_bytes(std::span(inputWords)));
 }
 
 // Every segment between two points of a ribbon joins the four vertices across each point with three quads, the fade, the core and the other fade.
@@ -197,14 +205,14 @@ std::uint32_t GpuEmitter2D::appendColors(std::vector<std::uint32_t>& words, std:
 }
 
 void GpuEmitter2D::writeInputs(const EmitterConfig& config, const Derived& derived) {
-    const std::vector<std::uint32_t> words = makeInputs(config, derived, layout);
-    const std::span<const std::byte> bytes = std::as_bytes(std::span(words));
+    inputWords = makeInputs(config, derived, layout);
+    const std::span<const std::byte> bytes = std::as_bytes(std::span(inputWords));
     if (inputs.isValid() && inputs.getSize() >= bytes.size()) {
         gpu.getDevice().writeBuffer(inputs, 0, bytes);
         return;
     }
 
-    inputs = gpu.getDevice().createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-settings"});
+    inputs = gpu.getDevice().createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-settings", .announcesLoss = false});
 }
 
 // The settings lie where `particles2d_settings` names them, and the lists that a configuration sizes follow them, each named by its count and its first word.
@@ -455,7 +463,7 @@ void GpuEmitter2D::writeCollision() {
 
     const std::span<const std::byte> bytes = std::as_bytes(std::span(collisionWords));
     if (collision.getSize() < bytes.size()) {
-        collision = gpu.getDevice().createBuffer(std::max(collision.getSize() * 2, bytes.size()), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-world"});
+        collision = gpu.getDevice().createBuffer(std::max(collision.getSize() * 2, bytes.size()), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-world", .announcesLoss = false});
     }
 
     gpu.getDevice().writeBuffer(collision, 0, bytes);
@@ -708,6 +716,10 @@ void GpuEmitter2D::readCount() {
         }
 
         reading = false;
+        if (gpu.getDevice().getGpu().isLost()) {
+            return;
+        }
+
         if (!bytes || bytes->size() < sizeof(std::uint32_t)) {
             throw std::runtime_error(std::format("The GPU could not count the particles of an emitter: {}", error));
         }

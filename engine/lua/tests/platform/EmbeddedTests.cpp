@@ -2,7 +2,9 @@
 
 #include <string>
 
+#include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 
@@ -70,6 +72,52 @@ TEST_F(EmbeddedTest, StopsAnAppThatNeverReturnsAlone) {
     EXPECT_EQ(fixture.lua("return heard[1]"), "error executionBudget frame");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(fixture.lua("return 1 + 1"), "2");
+}
+
+// Both apps draw in every frame with what they made at their start, so a texture, a font or a target that did not come back under the handle it had breaks the contract of the device in the first frame after the loss.
+TEST_F(EmbeddedTest, GoesOnWithTheStateOfBothAppsAfterTheGpuIsLost) {
+    // clang-format off
+    const std::string app = R"(
+        local events = require('haylen.events')
+        local graphics = require('haylen.graphics')
+        local graphics2d = require('haylen.graphics2d')
+        app = {frames = 0, kept = graphics.newTexture(4, 4, {fill = '#FFFF0000'}), painted = graphics.newTexture(4, 4, {dynamic = true}), lean = graphics.newTexture(4, 4, {keepContent = false}), target = graphics.newRenderTarget(8, 8)}
+        function app.holds(list, value)
+            for _, item in ipairs(list) do
+                if item == value then return true end
+            end
+            return false
+        end
+        require('haylen.scene').push({render = function()
+            app.frames = app.frames + 1
+            graphics2d.beginTarget(app.target)
+            graphics2d.draw(app.kept, 4, 4)
+            graphics2d.beginScreen()
+            graphics2d.draw(app.target.texture, 20, 20)
+            graphics2d.draw(app.painted, 40, 20)
+            graphics2d.draw(app.lean, 60, 20)
+            graphics2d.drawText(nil, 'Here', 80, 20)
+        end})
+        events.on('graphicsRestored', function(restored)
+            app.lost = table.concat({tostring(app.holds(restored.textures, app.kept)), tostring(app.holds(restored.textures, app.painted)), tostring(app.holds(restored.textures, app.lean)), tostring(app.holds(restored.renderTargets, app.target))}, ' ')
+            if app.report then app.report() end
+        end)
+    )";
+    // clang-format on
+    runApp(app + "function app.report() require('haylen.embedded').send(app.lost, {count = app.frames}) end");
+    fixture.runLua(app);
+    fixture.frames(3);
+    const core::Engine* engine = &fixture.engine();
+    const std::string frames = fixture.lua("return app.frames");
+
+    dynamic_cast<gpu::NullDevice&>(fixture.engine().getGraphics().getGpu()).lose();
+    ASSERT_TRUE(heardSomething());
+    fixture.frames(2);
+    EXPECT_EQ(&fixture.engine(), engine);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(fixture.lua("return app.lost"), "false true true true");
+    EXPECT_EQ(fixture.lua("return app.frames > " + frames), "true");
+    EXPECT_EQ(fixture.lua("return heard[1]:match('^message false true true true (%d+)') ~= nil and runtime.status"), "running");
 }
 
 TEST_F(EmbeddedTest, HearsTheAppQuit) {

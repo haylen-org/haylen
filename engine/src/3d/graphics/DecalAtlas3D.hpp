@@ -52,6 +52,9 @@ class DecalAtlas3D final {
     // Lets go of the textures that no decal asked for in the last `kKeptFrames` frames, and of the array once none is left.
     void endFrame(std::uint64_t frame);
 
+    // Copies every texture again, since the array that held them went with its GPU device. A texture whose pixels come back later copies once more by its revision.
+    void forgetCopies() noexcept;
+
     // The texture array, or no image while no decal of a frame has a texture.
     [[nodiscard]] gpu::Device::Image getImage() const noexcept {
         return image.get();

@@ -77,13 +77,21 @@ void StreamedTexture::showSmallest(Device& device) {
     show(device, stream->getSmallLevels(), stream->getStarts().back());
 }
 
-// The texture made for the image goes at once and leaves its image to the texture that streams, whose old image the graveyard keeps until the frame that drew it was submitted.
+bool StreamedTexture::restore(Device& device) {
+    showSmallest(device);
+    return true;
+}
+
+// The texture made for the image goes at once and leaves its image to the texture that streams, whose old image the graveyard keeps until the frame that drew it was submitted. A lost GPU device brings the levels back from the stream, so the image keeps no copy of them.
 void StreamedTexture::show(Device& device, const TextureImage& levels, const Start& start) {
     const std::shared_ptr<TextureResource> shown = texture.lock();
-    const Texture made = device.createTexture(levels, shown->options);
+    Texture::Options options = shown->options;
+    options.keepContent = false;
+    const Texture made = device.createTexture(levels, options);
     shown->image = std::move(made.getResource()->image);
     shown->tracked.setBytes(start.bytes);
     shown->loadedLevel = start.level;
+    shown->emptied = false;
     ++shown->revision;
 }
 

@@ -198,6 +198,9 @@ struct EmbeddedRuntime::State {
     gpu::EmbeddedDevice::Census gpuObjects;
     std::vector<debug::ObjectAccount::Entry> leaks;
     gpu::EmbeddedDevice* device = nullptr;
+
+    // The owner of the follower of the GPU device of the app around it, for as long as the engine lives.
+    std::optional<core::LifetimeSource> graphicsFollower;
     std::unique_ptr<core::Engine> engine;
     audio::MixerClient mixer;
     HaylenHandle bus = 0;
@@ -403,7 +406,7 @@ void EmbeddedRuntime::resize(math::Vec2 size, float density, const math::Insets&
 
     graphics::Device& graphics = current.host.getGraphics();
     const gpu::Device::PixelFormat depth = gpu::EmbeddedDevice::getDepthFormat(graphics.getGpu());
-    current.target = graphics.createRenderTarget(width, height, {}, {.colors = {gpu::EmbeddedDevice::kColorFormat}, .depthFormat = depth});
+    current.target = graphics.createRenderTarget(width, height, {}, {.colors = {gpu::EmbeddedDevice::kColorFormat}, .depthFormat = depth, .announcesLoss = false});
     current.options.size = size;
     current.options.density = density;
     current.options.safeArea = safeArea;
@@ -484,6 +487,9 @@ void EmbeddedRuntime::frame(double seconds) {
 
         current.engine->frame(seconds);
     }
+
+    // The passes of the app draw on the GPU device through its own graphics device, so the one of the host never sees them.
+    current.host.getGraphics().noteWritten(current.drawn.getTexture());
 
     if (playing && current.playback->next == current.playback->recording->getFrames().size()) {
         finishPlaying(true);
@@ -610,6 +616,24 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     }
 
     current.device = opened;
+    // The app loses its GPU device with the app around it and goes on with it on the next one, whose objects take the handles that both know.
+    // clang-format off
+    current.host.getGraphics().follow({
+        .released = [&current](gpu::Device& standIn) {
+            const State::Scope scope(current);
+            current.engine->loseGraphicsObjects(standIn);
+            current.device->setHost(standIn);
+        },
+        .restored = [&current](gpu::Device& replacement) {
+            current.device->setHost(replacement);
+            current.engine->getGraphics().restoreObjects();
+        },
+        .refill = [&current] {
+            const State::Scope scope(current);
+            current.engine->refillGraphics();
+        },
+    }, current.graphicsFollower.emplace().getLifetime());
+    // clang-format on
     current.contributions = current.host.getKernel().getLifetimes().create({});
     current.textInput.connect(current.host.findClient<ui::TextInputSessionsClient>(), current.host.getKernel().getLifetimes(), current.contributions);
     current.textInput.setFocused(current.hasInput());
@@ -653,6 +677,8 @@ void EmbeddedRuntime::close() {
         current.mixer.stop(current.voice, 0.0F);
         current.voice = 0;
     }
+
+    current.graphicsFollower.reset();
 
     // What the runtime added to the app ends before its engine stops, so the app that stops reaches no session of the app around it.
     current.textInput.reset();

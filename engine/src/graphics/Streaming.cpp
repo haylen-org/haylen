@@ -235,9 +235,14 @@ void Streaming::decode(const std::shared_ptr<Entry>& entry) {
 
 // A file that is damaged or gone for good keeps drawing with the levels that it holds, while bytes that a reader still brings only make their load wait.
 void Streaming::fail(Entry& entry, const std::string& error) {
+    const bool restoring = isRestoring(entry);
     dropLoad(entry);
     entry.failed = true;
-    core::Log::error("The larger levels of \"{}\" did not load, so it draws with the smaller ones. {}", entry.resource->getFile(), error);
+    if (restoring) {
+        core::Log::error("The levels of \"{}\" did not load again after the graphics device was lost, so it does not draw. {}", entry.resource->getFile(), error);
+    } else {
+        core::Log::error("The larger levels of \"{}\" did not load, so it draws with the smaller ones. {}", entry.resource->getFile(), error);
+    }
 }
 
 void Streaming::dropLoad(Entry& entry) noexcept {
@@ -263,7 +268,7 @@ void Streaming::release(Device& device, bool every) {
     cautionEnd = std::chrono::steady_clock::now() + kCaution;
 
     for (const std::shared_ptr<Entry>& entry : entries) {
-        if (!every && entry->seen == frame) {
+        if ((!every && entry->seen == frame) || isRestoring(*entry)) {
             continue;
         }
 
@@ -274,6 +279,29 @@ void Streaming::release(Device& device, bool every) {
     }
 
     letGo();
+}
+
+void Streaming::restore(Device& device) {
+    holdAll();
+    leaving.clear();
+    for (const std::shared_ptr<Entry>& entry : entries) {
+        dropLoad(*entry);
+        entry->held = getSmallest(*entry);
+        entry->target = entry->held;
+        if (!entry->resource->restore(device)) {
+            entry->coming = entry->held;
+            entry->load = entry->resource->makeLoad(entry->held);
+            read(entry);
+        }
+    }
+
+    busy = true;
+    letGo();
+}
+
+// An entry whose last handle went waits for nothing, and the next update drops it.
+bool Streaming::isRestoring() const noexcept {
+    return std::ranges::any_of(entries, [](const std::shared_ptr<Entry>& entry) { return isRestoring(*entry) && entry->resource->hold() != nullptr; });
 }
 
 void Streaming::setBudget(std::size_t bytes) noexcept {

@@ -18,6 +18,7 @@
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics3d {
 
@@ -56,7 +57,7 @@ Model3D Model3D::create(graphics::Device& device, const Shaders3D& shaders, cons
     return upload.finish();
 }
 
-Model3D::Upload::Upload(const ModelData3D& source, const gpu::Device::Capabilities& capabilities) : data(&source), made(std::make_shared<State>()), clouds(source.meshes.size()) {
+Model3D::Upload::Upload(const ModelData3D& source, const gpu::Device::Capabilities& capabilities, bool keeps) : data(&source), keepContent(keeps), made(std::make_shared<State>()), clouds(source.meshes.size()) {
     made->file = source.file;
     made->metadata = source.metadata;
     for (std::size_t mesh = 0; mesh < source.meshes.size(); ++mesh) {
@@ -75,7 +76,9 @@ bool Model3D::Upload::step(graphics::Device& device, const Shaders3D& shaders) {
             made->textures.push_back(device.createDynamicTexture(texture.video->poster, texture.options));
             made->videos.push_back({.texture = made->textures.back(), .source = *texture.video});
         } else {
-            made->textures.push_back(device.createTexture(texture.image, texture.options));
+            graphics::Texture::Options options = texture.options;
+            options.keepContent = keepContent;
+            made->textures.push_back(device.createTexture(texture.image, options));
         }
 
         ++textures;
@@ -174,7 +177,7 @@ Material3D Model3D::Upload::makeImpostor(const Shaders3D& shaders, const Materia
 // A mesh of splats alone holds no triangles, so it has no mesh on the GPU, and only its cloud draws.
 // The meshes of a file with behavior graphs are pickable, so the presses that its graphs hear find them.
 void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
-    Mesh3D::Options options{.pickable = data->objects != nullptr, .keepData = data->keepData, .contourNormals = mesh.contourNormals ? &*mesh.contourNormals : nullptr, .skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr};
+    Mesh3D::Options options{.pickable = data->objects != nullptr, .keepData = data->keepData, .contourNormals = mesh.contourNormals ? &*mesh.contourNormals : nullptr, .skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr, .keepContent = keepContent};
     if (mesh.stream) {
         options.indexType = mesh.stream->getIndexType();
     }
@@ -257,6 +260,33 @@ lighting3d::Environment3D Model3D::Upload::makeEnvironment(const ModelData3D::En
 Model3D Model3D::share(std::shared_ptr<const Model3D> owner) noexcept {
     State* shared = owner->state.get();
     return Model3D(std::shared_ptr<State>(std::move(owner), shared));
+}
+
+void Model3D::restore(graphics::Device& device, const Model3D& made) const {
+    const State& live = getState();
+    const State& fresh = made.getState();
+    // clang-format off
+    const bool same = live.textures.size() == fresh.textures.size() && std::ranges::equal(live.meshes, fresh.meshes, [](const Mesh3D& mesh, const Mesh3D& other) {
+        return mesh.isValid() == other.isValid();
+    });
+    // clang-format on
+    if (!same) {
+        throw std::runtime_error("The file of the model changed since the model loaded.");
+    }
+
+    // The texture of a video that plays holds its frames again by now, and only one that no video filled takes its poster.
+    for (std::size_t texture = 0; texture < live.textures.size(); ++texture) {
+        const bool plays = std::ranges::find(live.videos, live.textures[texture], &Video::texture) != live.videos.end() && !live.textures[texture].getResource()->isEmptied();
+        if (!plays) {
+            device.restoreTexture(live.textures[texture], fresh.textures[texture]);
+        }
+    }
+
+    for (std::size_t mesh = 0; mesh < live.meshes.size(); ++mesh) {
+        if (live.meshes[mesh].isValid()) {
+            live.meshes[mesh].takeContent(fresh.meshes[mesh]);
+        }
+    }
 }
 
 Model3D Model3D::take(Model3D fresh) {

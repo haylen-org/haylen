@@ -805,6 +805,28 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     return compiled.emplace(std::string(program), std::move(made)).first->second;
 }
 
+// Every program asks for its code before the first one waits, so the workers decode ahead of the frame thread.
+void ShaderResource::restore(gpu::Device& device, core::SerialQueue& preparations, std::unordered_set<std::uint64_t>& restored) {
+    for (const auto& [program, made] : compiled) {
+        request(device, preparations, program);
+    }
+
+    for (const auto& [program, made] : compiled) {
+        const Decode decoded = request(device, preparations, program);
+        wait(decoded);
+        if (decoded.outcome->failure) {
+            std::rethrow_exception(decoded.outcome->failure);
+        }
+
+        const std::string label = std::format("{}/{}", name, program);
+        Described described;
+        describe(getInfo(program), decoded.outcome->code, device, label, described);
+        described.desc.kept = made.program.get();
+        restored.insert(device.makeProgram(described.desc).id);
+        decodes.erase(program);
+    }
+}
+
 // The pipelines go before the programs they were made from, and the graveyard destroys them in that order too.
 void ShaderResource::release() noexcept {
     pipelines.clear();

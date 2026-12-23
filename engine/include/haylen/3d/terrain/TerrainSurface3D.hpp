@@ -8,11 +8,8 @@
 
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
-
-namespace haylen::graphics {
-class Device;
-}
 
 namespace haylen::terrain3d {
 
@@ -57,10 +54,10 @@ class TerrainSurface3D final {
 
     // The images of the weights of the layers 1 to 4 and 5 to 8, which are empty before the first update.
     [[nodiscard]] const graphics::Texture& getLowWeights() const noexcept {
-        return lowWeights;
+        return weights->low;
     }
     [[nodiscard]] const graphics::Texture& getHighWeights() const noexcept {
-        return highWeights;
+        return weights->high;
     }
 
     // Writes the weights of four paint layers from `firstLayer` into the channels of RGBA pixels, one pixel for each sample of the terrain, row after row from the smallest z, with 0 for a layer the terrain does not have. Throws `std::invalid_argument` for pixels that are not 4 bytes for each sample.
@@ -69,17 +66,27 @@ class TerrainSurface3D final {
   private:
     static constexpr int kLayersPerImage = 4;
 
-    void makeImages(graphics::Device& device, int resolution);
+    // The images of the weights with the terrain and the revision they hold, which a copy of the surface shares.
+    struct Weights final : graphics::Device::Content {
+        void make(graphics::Device& device, int side);
+        void take(graphics::Device& device, const std::shared_ptr<const Terrain3D>& terrain);
+
+        // Writes the weights of the terrain again while it lives.
+        void write(graphics::Device& device) override;
+
+        graphics::Texture low;
+        graphics::Texture high;
+        std::vector<std::uint8_t> pixels;
+        std::weak_ptr<const Terrain3D> written;
+        std::uint32_t revision = 0;
+        int resolution = 0;
+    };
+
     void writeUniforms(const Terrain3D& terrain, graphics3d::Material3D& material) const;
     static void checkMaterial(const graphics3d::Material3D& material);
 
     Options options;
-    graphics::Texture lowWeights;
-    graphics::Texture highWeights;
-    std::vector<std::uint8_t> pixels;
-    std::weak_ptr<const Terrain3D> written;
-    std::uint32_t writtenRevision = 0;
-    int resolution = 0;
+    std::shared_ptr<Weights> weights = std::make_shared<Weights>();
 };
 
 } // namespace haylen::terrain3d

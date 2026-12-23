@@ -35,6 +35,9 @@ class TextureReads final {
     // Draws a layer of a texture as a picture over the whole of a render target of one color, before the dispatches of the frame of the composer.
     void show(FrameComposer& composer, const Texture& source, const TextureDisplay& display, const RenderTarget& picture);
 
+    // Hands the reason to the callback of every read that waits.
+    void failAll(const std::string& reason, core::FailureList& failures);
+
     void cancel() noexcept;
 
     // Lets go of the program, before the device that owns it goes.

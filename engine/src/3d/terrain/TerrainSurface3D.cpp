@@ -70,36 +70,52 @@ void TerrainSurface3D::update(graphics::Device& device, const std::shared_ptr<co
     }
 
     const int side = terrain->getOptions().resolution;
-    const bool fresh = side != resolution;
+    const bool fresh = side != weights->resolution;
     if (fresh) {
-        makeImages(device, side);
+        const bool first = !weights->low.isValid();
+        weights->make(device, side);
+        if (first) {
+            device.follow(weights);
+        }
     }
 
     // The images take the weights again only when the terrain changed or another terrain takes the surface.
+    const std::weak_ptr<const Terrain3D>& written = weights->written;
     const bool same = !written.owner_before(terrain) && !terrain.owner_before(written) && !written.expired();
-    if (fresh || !same || terrain->getRevision() != writtenRevision) {
-        writeWeights(*terrain, 0, pixels);
-        device.updateTexture(lowWeights, pixels);
-        writeWeights(*terrain, kLayersPerImage, pixels);
-        device.updateTexture(highWeights, pixels);
-        written = terrain;
-        writtenRevision = terrain->getRevision();
+    if (fresh || !same || terrain->getRevision() != weights->revision) {
+        weights->take(device, terrain);
     }
 
-    material.setTexture("terrain_weights_low", lowWeights);
-    material.setTexture("terrain_weights_high", highWeights);
+    material.setTexture("terrain_weights_low", weights->low);
+    material.setTexture("terrain_weights_high", weights->high);
     writeUniforms(*terrain, material);
 }
 
-void TerrainSurface3D::makeImages(graphics::Device& device, int side) {
+void TerrainSurface3D::Weights::make(graphics::Device& device, int side) {
     graphics::Texture::Options imageOptions;
     imageOptions.filter = graphics::Texture::Filter::Linear;
     imageOptions.mipmaps = false;
     imageOptions.colorSpace = graphics::Texture::ColorSpace::Linear;
-    lowWeights = device.createDynamicTexture(side, side, math::Color{0.0F, 0.0F, 0.0F, 0.0F}, imageOptions);
-    highWeights = device.createDynamicTexture(side, side, math::Color{0.0F, 0.0F, 0.0F, 0.0F}, imageOptions);
+    imageOptions.announcesLoss = false;
+    low = device.createDynamicTexture(side, side, math::Color{0.0F, 0.0F, 0.0F, 0.0F}, imageOptions);
+    high = device.createDynamicTexture(side, side, math::Color{0.0F, 0.0F, 0.0F, 0.0F}, imageOptions);
     pixels.resize(static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 4);
     resolution = side;
+}
+
+void TerrainSurface3D::Weights::take(graphics::Device& device, const std::shared_ptr<const Terrain3D>& terrain) {
+    writeWeights(*terrain, 0, pixels);
+    device.updateTexture(low, pixels);
+    writeWeights(*terrain, kLayersPerImage, pixels);
+    device.updateTexture(high, pixels);
+    written = terrain;
+    revision = terrain->getRevision();
+}
+
+void TerrainSurface3D::Weights::write(graphics::Device& device) {
+    if (const std::shared_ptr<const Terrain3D> terrain = written.lock()) {
+        take(device, terrain);
+    }
 }
 
 // The images cover the terrain from half a sample before its first sample to half a sample past its last, so the center of each pixel lies on its sample.

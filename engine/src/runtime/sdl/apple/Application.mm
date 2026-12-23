@@ -87,9 +87,9 @@ void Application::followScreen() {
     [pacer followScreen];
 }
 
-// The pacer paces the window through the device of each app that starts, and through nothing once the app stopped and its device is gone.
+// The pacer paces the window through the device of each app that starts and the ones that replace it, and through nothing once the app stopped and its device is gone.
 void Application::hearPlayer(const core::EmbeddingClient::Report& report) {
-    if (report.kind == core::EmbeddingClient::ReportKind::Started) {
+    if (report.kind == core::EmbeddingClient::ReportKind::Started || report.kind == core::EmbeddingClient::ReportKind::DeviceChanged) {
         [pacer followDevice:Player::getGpuDevice()];
         return;
     }

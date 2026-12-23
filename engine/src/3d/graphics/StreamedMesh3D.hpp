@@ -39,6 +39,7 @@ class StreamedMesh3D final : public graphics::StreamedResource {
     [[nodiscard]] std::unique_ptr<Load> makeLoad(std::size_t start) const override;
     void show(graphics::Device& device, std::size_t start, Load& load) override;
     void showSmallest(graphics::Device& device) override;
+    [[nodiscard]] bool restore(graphics::Device& device) override;
 
   private:
     // The vertices of a level and of those below it.

@@ -26,12 +26,12 @@ std::unique_ptr<StreamedMesh3D::Load> StreamedMesh3D::makeLoad(std::size_t start
 
 void StreamedMesh3D::show(graphics::Device& device, std::size_t start, Load& load) {
     const ModelData3D::Mesh& levels = static_cast<const Levels&>(load).getMesh();
-    const Mesh3D fresh = Mesh3D::create(device, levels.data, {.contourNormals = &*levels.contourNormals, .skinWeights = levels.skinWeights ? &*levels.skinWeights : nullptr, .indexType = stream->getIndexType()});
+    const Mesh3D fresh = Mesh3D::create(device, levels.data, {.contourNormals = &*levels.contourNormals, .skinWeights = levels.skinWeights ? &*levels.skinWeights : nullptr, .indexType = stream->getIndexType(), .keepContent = false});
     starts[start].bytes = fresh.countBytes() + (start < getSmallest() ? starts.back().bytes : 0);
 
     const Mesh3D shown(mesh.lock());
     shown.exchange(fresh, static_cast<std::uint32_t>(start));
-    if (!lowest.isValid()) {
+    if (!lowest.isValid() && start < getSmallest()) {
         lowest = fresh;
     }
 }
@@ -41,6 +41,12 @@ void StreamedMesh3D::showSmallest(graphics::Device&) {
         Mesh3D(mesh.lock()).exchange(lowest, static_cast<std::uint32_t>(getSmallest()));
         lowest = {};
     }
+}
+
+// The lowest level lives on the GPU alone, so it comes back from the file.
+bool StreamedMesh3D::restore(graphics::Device&) {
+    lowest = {};
+    return false;
 }
 
 } // namespace haylen::graphics3d

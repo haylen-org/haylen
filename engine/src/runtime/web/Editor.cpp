@@ -109,6 +109,8 @@ void Editor::hear(const core::EmbeddingClient::Report& report) {
 
         finishFrame();
         return;
+    case core::EmbeddingClient::ReportKind::DeviceChanged:
+        return;
     }
 }
 

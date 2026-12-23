@@ -194,6 +194,7 @@ const Shader::Program& Shader::getProgram(Device& device, std::string_view progr
     ShaderResource& shader = getWritable();
     if (shader.graveyard.expired()) {
         shader.graveyard = device.state->graveyard;
+        device.state->shaders.add(resource);
     }
 
     const std::size_t before = shader.compiled.size();

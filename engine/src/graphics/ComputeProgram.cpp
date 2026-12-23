@@ -263,7 +263,7 @@ gpu::Device::Pipeline ComputeProgram::getPipeline(Device& device) const {
     }
 
     const Shader::Program& made = state->shader.getProgram(device, state->name);
-    GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makeComputePipeline({.program = made.program.get(), .label = state->name}));
+    GpuObject<gpu::Device::Pipeline> pipeline = device.makeComputePipeline({.program = made.program.get(), .label = state->name});
     return state->shader.keepPipeline(state->pipelineKey, std::move(pipeline));
 }
 
@@ -283,6 +283,7 @@ gpu::Device::ComputeBindings ComputeProgram::bind(Device& device, const Dispatch
             bound.storageBuffers[slot] = resource.buffer.getGpuBuffer();
             break;
         case Kind::StorageImage:
+            device.noteWritten(resource.texture);
             bound.storageImages[slot] = {.image = resource.texture.getResource()->getImage(), .mipLevel = resource.mipLevel};
             break;
         case Kind::Texture:

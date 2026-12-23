@@ -7,6 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/text/Font.hpp"
@@ -79,6 +80,9 @@ class TrueTypeFont final : public Font {
     [[nodiscard]] Glyph paintColors(Glyph glyph, std::uint32_t index) const;
     void grow();
 
+    // Uploads the whole atlas again, for a GPU device that replaced a lost one.
+    void refill();
+
     std::unique_ptr<Face> face;
 
     // The id that the shapers know the file of the font by, and the storage that they write their glyphs into.
@@ -98,6 +102,7 @@ class TrueTypeFont final : public Font {
 
     // The smallest region of the atlas that holds the glyphs added since the last upload.
     std::optional<graphics::Device::Region> changed;
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::text

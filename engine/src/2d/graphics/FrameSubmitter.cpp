@@ -157,7 +157,7 @@ void FrameSubmitter::castShadows() {
     const std::size_t rows = std::max<std::size_t>(casts.size(), 1);
     if (state.shadowRows < static_cast<int>(rows)) {
         state.shadowRows = static_cast<int>(std::bit_ceil(static_cast<unsigned>(std::max<std::size_t>(rows, 8))));
-        state.shadowImage = state.device.own(state.getGpu().makeImage({.width = lighting2d::ShadowMap::kRowTexels, .height = state.shadowRows, .format = gpu::Device::PixelFormat::R32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-shadow-atlas"}));
+        state.shadowImage = state.device.makeImage({.width = lighting2d::ShadowMap::kRowTexels, .height = state.shadowRows, .format = gpu::Device::PixelFormat::R32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-shadow-atlas"});
     }
 
     FrameStorage::reserveFor(state.shadowTexels, rows * lighting2d::ShadowMap::kRowTexels);

@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <span>
+#include <vector>
 
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -26,17 +27,18 @@ class GraphicsBinding final {
     static constexpr double kMegabyte = 1024.0 * 1024.0;
     static constexpr double kMaxStreamingBudget = 1024.0 * 1024.0;
 
-    static constexpr std::array<std::string_view, 6> kTextureContentFields{"fill", "pixels", "dynamic", "kind", "layers", "depth"};
-    static constexpr std::array<std::string_view, 1> kImageTextureFields{"dynamic"};
-    static constexpr std::array<std::string_view, 5> kTextureDataFields{"format", "levels", "kind", "layers", "depth"};
+    static constexpr std::array<std::string_view, 8> kTextureContentFields{"fill", "pixels", "dynamic", "kind", "layers", "depth", "keepContent", "announcesLoss"};
+    static constexpr std::array<std::string_view, 3> kImageTextureFields{"dynamic", "keepContent", "announcesLoss"};
+    static constexpr std::array<std::string_view, 7> kTextureDataFields{"format", "levels", "kind", "layers", "depth", "keepContent", "announcesLoss"};
+    static constexpr std::array<std::string_view, 2> kKeptTextureFields{"keepContent", "announcesLoss"};
     static constexpr std::array<std::string_view, 2> kUpdateFields{"region", "layer"};
     static constexpr std::array<std::string_view, 5> kViewFields{"kind", "mipLevel", "mipLevels", "layer", "layers"};
-    static constexpr std::array<std::string_view, 4> kBufferFields{"data", "usage", "update", "label"};
+    static constexpr std::array<std::string_view, 6> kBufferFields{"data", "usage", "update", "label", "keepContent", "announcesLoss"};
     static constexpr std::array<std::string_view, 3> kCopyFields{"sourceOffset", "offset", "size"};
-    static constexpr std::array<std::string_view, 6> kTargetFields{"colors", "depthFormat", "samples", "depthTexture", "depthResolve", "memoryless"};
+    static constexpr std::array<std::string_view, 7> kTargetFields{"colors", "depthFormat", "samples", "depthTexture", "depthResolve", "memoryless", "announcesLoss"};
     static constexpr std::array<std::string_view, 1> kCaptureFields{"clear"};
     static constexpr std::array<std::string_view, 1> kStreamingFields{"budget"};
-    static constexpr std::array<std::string_view, 4> kStorageTextureFields{"format", "kind", "layers", "depth"};
+    static constexpr std::array<std::string_view, 5> kStorageTextureFields{"format", "kind", "layers", "depth", "announcesLoss"};
 
     static int newBuffer(lua_State* L);
     static int beginCapture(lua_State* L);
@@ -56,6 +58,9 @@ class GraphicsBinding final {
     // Reads the attachments that the options of a render target at the index name besides the sampling of its textures.
     [[nodiscard]] static haylen::graphics::RenderTarget::Options readTargetOptions(lua_State* L, int index);
     static int newTexture(lua_State* L);
+
+    // Reads the sampling of a texture that the app makes and whether the engine keeps a copy of its pixels, from the options at the index, which also accept the other fields of the call.
+    [[nodiscard]] static haylen::graphics::Texture::Options readMadeOptions(lua_State* L, int index, std::span<const std::string_view> accepted);
     static int newStorageTexture(lua_State* L);
     static void pushDataTexture(lua_State* L, int width, int height);
 
@@ -71,6 +76,8 @@ class GraphicsBinding final {
     // Pushes the texture of the image file whose bytes lie at index 1, with the options at index 2.
     static void pushImageTexture(lua_State* L);
     static int updateTexture(lua_State* L);
+    static void pushRestored(lua_State* L, const haylen::graphics::Device::GraphicsRestored& event);
+    template <typename T> static void pushList(lua_State* L, const char* name, const std::vector<T>& objects);
     static int maxTextureSize(lua_State* L);
     static int trim(lua_State* L);
     static int setStreaming(lua_State* L);

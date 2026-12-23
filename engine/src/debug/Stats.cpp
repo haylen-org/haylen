@@ -112,6 +112,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     memory.meshes = bytesOf("Mesh3D") + bytesOf("MeshPool3D");
     memory.buffers = bytesOf("RendererBuffers");
     memory.sounds = bytesOf("Sound");
+    memory.copies = bytesOf("GpuContentCopy");
     memory.gpuSpare = engine.getGraphics().getSpareBytes();
     memory.tracked.clear();
     engine.getClient<core::MemoryClient>().listUsages(HaylenSink{.write = &Stats::addTracked, .user = &memory.tracked});

@@ -522,7 +522,7 @@ struct RendererState {
     [[nodiscard]] Targets describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) const;
 
     // Makes a pipeline of a program of a package with the layout of a program of the renderer and the colors of a pass target.
-    [[nodiscard]] gpu::Device::Pipeline makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::string_view label, std::uint8_t features = 0);
+    [[nodiscard]] graphics::GpuObject<gpu::Device::Pipeline> makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::string_view label, std::uint8_t features = 0);
 };
 
 } // namespace haylen::graphics2d

@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "graphics/DeviceObjects.hpp"
+
 namespace haylen::graphics {
 
 void ResourceGraveyard::Dead::clear() noexcept {
@@ -43,7 +45,7 @@ void ResourceGraveyard::bury(gpu::Device::QuerySet queries) {
     buried.querySets.push_back(queries);
 }
 
-void ResourceGraveyard::collect(gpu::Device& device) {
+void ResourceGraveyard::collect(gpu::Device& device, DeviceObjects& objects) {
     {
         std::scoped_lock lock(mutex);
         std::swap(buried, collected);
@@ -51,6 +53,7 @@ void ResourceGraveyard::collect(gpu::Device& device) {
 
     // Pipelines go before the programs they were made from.
     for (const gpu::Device::Pipeline pipeline : collected.pipelines) {
+        objects.forget(pipeline);
         device.destroy(pipeline);
     }
 
@@ -59,18 +62,22 @@ void ResourceGraveyard::collect(gpu::Device& device) {
     }
 
     for (const gpu::Device::Image image : collected.images) {
+        objects.forget(image);
         device.destroy(image);
     }
 
     for (const gpu::Device::Buffer buffer : collected.buffers) {
+        objects.forget(buffer);
         device.destroy(buffer);
     }
 
     for (const gpu::Device::Sampler sampler : collected.samplers) {
+        objects.forget(sampler);
         device.destroy(sampler);
     }
 
     for (const gpu::Device::QuerySet queries : collected.querySets) {
+        objects.forget(queries);
         device.destroy(queries);
     }
 

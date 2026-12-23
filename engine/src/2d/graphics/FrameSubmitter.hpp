@@ -438,8 +438,7 @@ class FrameSubmitter final {
     void applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport);
     void applyTurn();
 
-    // Applies the fragment parameters of a draw: the edges of a fade of the frame, or of none for 0, moved with draws that the offset moves, and the form of its texture.
-    // Applies the fade of a draw, taken to the coordinates of the draw through its transform, the form of its texture and its tint.
+    // Applies the edges of a fade of the frame, or of none for 0, taken to the coordinates of the draw through its transform, the form of its texture and its tint.
     void applyDraw(std::uint32_t fade, const math::Transform2D& transform, TextureForm form, math::Color tint = math::Color::white());
     [[nodiscard]] TextureForm getTextureForm(const graphics::TextureResource& texture) const noexcept;
 

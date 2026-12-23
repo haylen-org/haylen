@@ -115,7 +115,7 @@ struct MeshPool3D::State {
 
     // Makes a buffer of the bytes that keeps the bytes of the one before it.
     [[nodiscard]] graphics::Buffer grow(graphics::Device& device, const graphics::Buffer& before, std::size_t bytes, bool index) const {
-        graphics::Buffer grown = device.createBuffer(bytes, {.usage = {.vertex = !index, .index = index, .copySource = true, .copyDestination = true}, .update = graphics::Buffer::Update::Dynamic, .label = label});
+        graphics::Buffer grown = device.createBuffer(bytes, {.usage = {.vertex = !index, .index = index, .copySource = true, .copyDestination = true}, .update = graphics::Buffer::Update::Dynamic, .label = label, .announcesLoss = false});
         if (before.isValid()) {
             device.copyBuffer(before, 0, grown, 0, before.getSize());
         }

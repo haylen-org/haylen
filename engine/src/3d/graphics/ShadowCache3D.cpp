@@ -168,4 +168,10 @@ void ShadowCache3D::markDrawn(std::size_t entry) noexcept {
     entries[entry].drawnDigest = entries[entry].digest;
 }
 
+void ShadowCache3D::forgetDrawn() noexcept {
+    for (Entry& entry : entries) {
+        entry.drawn = false;
+    }
+}
+
 } // namespace haylen::graphics3d

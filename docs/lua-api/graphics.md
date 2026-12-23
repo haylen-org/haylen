@@ -319,6 +319,8 @@ Makes a `Texture` of `width` by `height` pixels from code. The table `options` i
 | `fill` | Color | `'#FFFFFFFF'` | The color of every pixel when `pixels` is absent. |
 | `pixels` | string or data view | none | Raw RGBA bytes, four per pixel, row by row from the top, in a string or in a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md). Its length must be `width * height * 4`, or the call raises `The pixels of <width> by <height> are <bytes> bytes, four for each pixel, but <count> were given.`. A texture of another kind takes every layer or slice one after another, the first one first. |
 | `dynamic` | boolean | `false` | Makes a texture whose pixels change in place with [`texture:update(pixels, options)`](#textureupdatepixels-options), such as a minimap that code draws. |
+| `keepContent` | boolean | `true` | Whether the engine keeps a compressed copy of the pixels in memory, which brings the texture back after the GPU lost it. Turn it off to save the memory, and fill the texture again when [`graphicsRestored`](#events) names it. A dynamic texture keeps no copy. |
+| `announcesLoss` | boolean | `true` | Whether [`graphicsRestored`](#events) names the texture once it came back empty. Turn it off for one that its owner fills again by itself, such as one of a plugin. |
 | `filter` | string | `'nearest'` | The `'nearest'` or `'linear'` sampling. |
 | `minFilter` | string | `filter` | The sampling of a texture drawn smaller than its size, `'nearest'` or `'linear'`, while `filter` samples it drawn larger. |
 | `mipFilter` | string | `minFilter` | How a texture with mipmaps reads between two of them, `'nearest'` for the closest one or `'linear'` for a blend of both. |
@@ -338,7 +340,7 @@ With the options `format` and `levels`, the texture takes its pixels in a pixel 
 | `format` | string | `'rgba8'` | A format of [`graphics.formatSupport`](#graphicsformatsupportformat) that the device samples, such as `'bc7'` or `'astc6x6'`. A format whose `filter` is `false` there takes only the filter `'nearest'`, as [below](#textures-that-the-device-does-not-filter). |
 | `levels` | list of strings or data views | none | The bytes of each mip level, the largest level first, each holding the rows of blocks of every layer or slice of its level tightly packed, the first layer first. A level smaller than a block takes one whole block. With more than one level the texture keeps mipmaps, unless `mipmaps = false` keeps only the first level. With one level and `mipmaps = true`, the GPU generates the others in a format whose `formatSupport` has `mipmaps`. |
 
-These options also take `kind`, `layers` and `depth`, and a texture of the kind `'volume'` takes no block compressed format.
+These options also take `kind`, `layers`, `depth`, `keepContent` and `announcesLoss`, and a texture of the kind `'volume'` takes no block compressed format.
 
 A texture made in a format checks it before any byte reaches the GPU. A depth format raises `The format "<format>" belongs to depth attachments, so no texture is made in it.`. A format that the device does not sample raises `The graphics API "<api>" of this device samples no texture of the format "<format>". Make the texture in a format that the device samples, as its format support tells.`, and one that it samples only without filtering refuses a texture that blends its pixels, as [below](#textures-that-the-device-does-not-filter). Sides that hold no whole blocks raise `A texture of the format "<format>" has sides of whole blocks of <w> by <h> pixels, which <width> by <height> pixels are not.`. A missing list raises `A texture made in a format takes the bytes of each of its levels in the list "levels", the largest level first.`, a list of another count raises `A texture of <width> by <height> pixels brings from 1 to <count> levels, not <given>.`, a level of another size raises `The level <n> of a texture of <width> by <height> pixels of the format "<format>" holds <bytes> bytes, and it needs <expected>.`, and `mipmaps = true` with one level of a format whose mipmaps the GPU does not generate raises `The graphics API "<api>" of this device generates no mipmaps of the format "<format>", so a texture of it brings each of its levels.`.
 
@@ -384,7 +386,7 @@ end
 
 ### graphics.newTexture(bytes, options)
 
-Makes a `Texture` from `bytes`, a string or a data view with the contents of an image file: a PNG, JPEG, WebP, TGA, BMP, GIF, Radiance `.hdr` or KTX2 file, or a file of a format that a plugin of the app decodes. Use it for an image that a plugin returns from native code or a file the app downloaded. The texture has the size of the image. The table `options` takes `dynamic`, `filter`, `wrap` and `mipmaps` as above. The options `fill` and `pixels` raise `Unknown option "<key>".`, since the image gives the pixels. Bytes that are not an image raise `The image is damaged, or it is not a file of an image format that the engine or a plugin decodes, which are <extensions>.`, which lists the extensions of the formats that the decoders read. Raw RGBA pixels take the form with the width and the height, and images of the package load with `assets.texture`.
+Makes a `Texture` from `bytes`, a string or a data view with the contents of an image file: a PNG, JPEG, WebP, TGA, BMP, GIF, Radiance `.hdr` or KTX2 file, or a file of a format that a plugin of the app decodes. Use it for an image that a plugin returns from native code or a file the app downloaded. The texture has the size of the image. The table `options` takes `dynamic`, `keepContent`, `announcesLoss`, `filter`, `wrap` and `mipmaps` as above. The options `fill` and `pixels` raise `Unknown option "<key>".`, since the image gives the pixels. Bytes that are not an image raise `The image is damaged, or it is not a file of an image format that the engine or a plugin decodes, which are <extensions>.`, which lists the extensions of the formats that the decoders read. Raw RGBA pixels take the form with the width and the height, and images of the package load with `assets.texture`.
 
 ```lua
 local async = require('async')
@@ -414,7 +416,7 @@ scene.push({
 
 ### graphics.newTexture(image, options)
 
-Makes a `Texture` from an [`Image`](#image), with the options `filter`, `wrap` and `mipmaps` of `graphics.newTexture`. Other keys raise `Unknown option "<key>".`. Unlike textures loaded from files, it takes the pixels as they are. So call `image:bleed()` first for a `'linear'` texture whose transparent edges should not darken.
+Makes a `Texture` from an [`Image`](#image), with the options `keepContent`, `announcesLoss`, `filter`, `wrap` and `mipmaps` of `graphics.newTexture`. Other keys raise `Unknown option "<key>".`. Unlike textures loaded from files, it takes the pixels as they are. So call `image:bleed()` first for a `'linear'` texture whose transparent edges should not darken.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -450,6 +452,7 @@ Makes a storage `Texture`, which [compute programs](#computeprogram) write one m
 | --- | --- | --- | --- |
 | `format` | string | `'rgba8'` | The pixel format, one whose `storage` [`graphics.formatSupport(format)`](#graphicsformatsupportformat) holds, such as `'rgba8'`, `'rgba16Float'`, `'r32Float'` or `'rgba32Float'`. One whose `filter` is `false` there takes only the filter `'nearest'`, as [above](#textures-that-the-device-does-not-filter). |
 | `mipmaps` | boolean | `false` | Whether the texture keeps every mip level down to one pixel, which dispatches write level by level. |
+| `announcesLoss` | boolean | `true` | Whether [`graphicsRestored`](#events) names the texture once it came back empty. Turn it off for one that its owner fills again by itself, such as one of a plugin. |
 
 A device without compute programs raises `The graphics API "<api>" of this device runs no compute programs, so it makes no storage textures. ...`, another kind raises `A storage texture is of the kind "flat", "array" or "volume", not "<kind>".`, a format that the device does not write raises `The graphics API "<api>" of this device writes no storage texture of the format "<format>". ...`, and one that it does not filter refuses a texture that blends its pixels, as [above](#textures-that-the-device-does-not-filter).
 
@@ -742,6 +745,8 @@ Makes a `Buffer` of `size` bytes, which starts with zeros, or, when the first ar
 | `usage` | table | required | A list of what the buffer serves as: `'vertex'`, `'index'`, `'uniform'`, `'storage'`, `'indirect'`, `'copySource'` and `'copyDestination'`. `'storage'` needs `maxVertexStorageBuffers` and `maxFragmentStorageBuffers` of at least 4 or `compute`, and `'indirect'` needs `indirectBuffers` of [`graphics.capabilities()`](#graphicscapabilities). A storage buffer holds whole words of 4 bytes, at most `maxStorageBufferSize`, and is `'immutable'` or `'dynamic'`, while only a dynamic one takes the writes of compute programs. |
 | `update` | string | `'immutable'` | How its contents change: `'immutable'` keeps the bytes it is made with, `'dynamic'` keeps what the last write or copy left, and `'stream'` holds in a frame only what that frame wrote. |
 | `label` | string | `''` | The name of the buffer in GPU debuggers and captures. |
+| `keepContent` | boolean | `true` | Whether the engine keeps a compressed copy of the bytes of an immutable buffer in memory, which brings it back after the GPU lost it. The bytes of a dynamic buffer are lost, and [`graphicsRestored`](#events) names it. |
+| `announcesLoss` | boolean | `true` | Whether [`graphicsRestored`](#events) names the buffer once it came back empty. Turn it off for one that its owner fills again by itself, such as one of a plugin. |
 
 A size of 0 or less raises `The size of "graphics.newBuffer" must be a positive number of bytes.`, a buffer without a usage raises `A buffer needs at least one usage: ...`, and an unknown usage raises `The buffer usage "<name>" does not exist. ...`. A uniform buffer serves no other draw and raises `A uniform buffer serves no other draw. ...` with another one, an index buffer that holds vertices raises `An index buffer holds no vertices. ...`, an immutable buffer made with a size alone or with `'copyDestination'` raises `An immutable buffer keeps the data it is made with, so it needs data and takes no "copyDestination" usage.`, a stream buffer with a copy usage raises `A stream buffer holds new contents every frame, so it takes no "copySource" or "copyDestination" usage.`, a storage buffer on a device without them raises `The graphics API "<api>" has no storage buffers.`, one whose size is no whole number of words or too large raises `A storage buffer holds whole words of 4 bytes, ...`, and a stream storage buffer raises `A storage buffer keeps its contents across frames, so it is "immutable" or "dynamic", never "stream".`.
 
@@ -913,6 +918,7 @@ Makes a `RenderTarget` of `width` by `height` pixels. The table `options` takes 
 | `depthResolve` | string | `'sampleZero'` | How a target of several samples resolves its kept depth: `'sampleZero'`, the depth of the first sample, `'min'`, the nearest, or `'max'`, the farthest. It is one of the `depthResolves` of [`graphics.capabilities()`](#graphicscapabilities). |
 | `mipmaps` | boolean | `false` | Keeps smaller copies of its color down to one pixel, which the GPU makes after each canvas and capture that draws into it, so a mesh or a sprite that shows it small samples it cleanly. |
 | `memoryless` | boolean | `false` | Keeps the samples and a depth without a texture only inside each pass. On GPUs with `memorylessAttachments` they take no memory, since the GPU holds them in its tiles. Every canvas clears them, and a glass cannot draw into a memoryless target of several samples, since it reads what its canvas drew before it. |
+| `announcesLoss` | boolean | `true` | Whether [`graphicsRestored`](#events) names the target once it came back empty. Turn it off for one that its owner fills again by itself, such as one of a plugin. |
 
 A target of several colors with `mipmaps` raises `A render target with mipmaps has one color, not <count>.`, and a format that the device cannot shrink raises `The graphics API "<api>" of this device generates no mipmaps of the format "<format>". Make the render target without mipmaps or in a format whose "mipmaps" its format support holds.`. A size of 0 or less raises `Texture dimensions must be positive.`, and a size above [`graphics.maxTextureSize()`](#graphicsmaxtexturesize) raises `Texture dimensions exceed the device limit.`. A format, a sample count or a depth resolve that the device lacks raises a sentence that names it and the graphics API.
 
@@ -2413,6 +2419,35 @@ async.spawn(function()
     local image = cover:rasterizeImageAsync(2):await()
     local png = image:encodePngAsync():await()
     print(image.width, image.height, #png .. ' bytes')
+end)
+```
+
+## Events
+
+The engine publishes this event on [`haylen.events`](events.md#engine-events).
+
+| Event | When | Value |
+| --- | --- | --- |
+| `graphicsRestored` | The GPU lost everything it held, such as when its driver reset, and another device replaced it. The engine already brought back what it keeps, as the [RHI guide](../graphics/rhi.md#the-app-goes-on) lists. | `{textures, renderTargets, buffers}`, the lists of the [`Texture`](#texture), [`RenderTarget`](#rendertarget) and [`Buffer`](#buffer) values that came back empty, with the size and the options that they had. |
+
+The app writes a texture or a buffer of the lists again, and draws a render target again unless it draws it in every frame anyway. Each value compares equal to the one that the app holds. The textures of a [`TextureSimulation`](#texturesimulation) are in the lists too, since its states start at zero again. The lists leave out what the engine draws by itself and what was made with `announcesLoss = false`, and a render target stands for its textures.
+
+```lua
+local events = require('haylen.events')
+local graphics = require('haylen.graphics')
+
+local function paint(texture)
+    texture:update(string.rep('\46\125\50\255', 64 * 64))
+end
+
+local minimap = graphics.newTexture(64, 64, {dynamic = true})
+paint(minimap)
+events.on('graphicsRestored', function(restored)
+    for _, texture in ipairs(restored.textures) do
+        if texture == minimap then
+            paint(minimap)
+        end
+    end
 end)
 ```
 

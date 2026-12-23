@@ -18,6 +18,15 @@ class TextureUploads final {
     // Keeps the pixels of the region of a layer of a texture that changed for the next upload, out of every pixel of the layer. A layer that already waits for an upload keeps the smallest region that holds both changes, from the newer pixels.
     void stage(const std::shared_ptr<TextureResource>& resource, int layer, std::span<const std::uint8_t> pixels, gpu::Device::Region region);
 
+    // Stages every layer of a texture whose image a new device made empty again, out of the pixels of all of them one after another, with the regions that still waited for an upload on top, whose pixels are newer.
+    void restage(const std::shared_ptr<TextureResource>& resource, std::span<std::uint8_t> pixels);
+
+    // Whether every pixel of the texture still waits for an upload.
+    [[nodiscard]] static bool isWaitingWhole(const TextureResource& resource) noexcept;
+
+    // Gives a texture what another one waits to upload, whose image it took.
+    void move(TextureResource& from, const std::shared_ptr<TextureResource>& to);
+
     // Drops what a layer of the texture waits to upload, such as when the texture takes a new image.
     static void discard(TextureResource& resource, int layer) noexcept;
 
@@ -28,6 +37,9 @@ class TextureUploads final {
     void finish(gpu::Device& gpu);
 
   private:
+    // Lists the texture for the next upload, once however many of its layers changed.
+    void add(const std::shared_ptr<TextureResource>& resource);
+
     std::vector<std::weak_ptr<TextureResource>> changed;
     std::vector<std::weak_ptr<TextureResource>> uploaded;
     std::vector<std::weak_ptr<TextureResource>> walking;

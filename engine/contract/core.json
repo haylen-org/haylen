@@ -1940,6 +1940,10 @@
             {
               "name": "frameFinished",
               "documentation": "The player finished a frame of the app, which it plays whether or not the frame drew."
+            },
+            {
+              "name": "deviceChanged",
+              "documentation": "Another GPU device draws the app that plays, since the one before it was lost, or none does until the platform starts one, so nothing may use the device before it."
             }
           ]
         },

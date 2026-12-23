@@ -56,7 +56,7 @@ void ScreenShadows3D::prepare(graphics::Device& device, int viewWidth, int viewH
     format = stencilFormat;
     views = eyes;
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    image = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-screenshadows3d-stencil"}));
+    image = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-screenshadows3d-stencil"});
 }
 
 void ScreenShadows3D::release() noexcept {
@@ -72,7 +72,7 @@ void ScreenShadows3D::fill(graphics::Device& device, graphics::FrameComposer& co
     if (!pipeline.isValid()) {
         const gpu::Device::ColorTarget color{.format = ViewEffect3D::kOcclusionFormat, .writeMask = channels};
         const graphics::Shader::Program& program = shader.getProgram(device, getVariant(shader, "screenshadows3d", false), views);
-        pipeline = shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-screenshadows3d-fill"})));
+        pipeline = shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-screenshadows3d-fill"}));
     }
 
     const gpu::Device::ColorAttachment color{.image = target.occlusion, .load = gpu::Device::Load::Keep};
@@ -122,7 +122,7 @@ gpu::Device::Pipeline ScreenShadows3D::getVolumePipeline(graphics::Device& devic
         .stencilBack = {.compare = gpu::Device::CompareFunction::Always, .depthFail = Operation::IncrementWrap},
     };
     const graphics::Shader::Program& program = shader.getProgram(device, name, views);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(&layout, 1),
         .attributes = std::span(attributes.data(), attributeCount),
@@ -131,7 +131,7 @@ gpu::Device::Pipeline ScreenShadows3D::getVolumePipeline(graphics::Device& devic
         .cullMode = gpu::Device::CullMode::None,
         .frontFace = mirrored ? gpu::Device::FrontFace::Clockwise : gpu::Device::FrontFace::CounterClockwise,
         .label = "haylen-screenshadows3d-volume",
-    }));
+    });
     return shader.keepPipeline(key, std::move(made));
 }
 
@@ -180,7 +180,7 @@ gpu::Device::Pipeline ScreenShadows3D::getDepthPipeline(graphics::Device& device
 
     const graphics::Shader::Program& program = shader.getProgram(device, getVariant(shader, "screenshadows3d_depth", false), views);
     const gpu::Device::DepthStencil depthStencil{.format = format, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = true};
-    return shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .label = "haylen-screenshadows3d-depth"})));
+    return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .label = "haylen-screenshadows3d-depth"}));
 }
 
 gpu::Device::Pipeline ScreenShadows3D::getApplyPipeline(graphics::Device& device, graphics::Shader& shader, gpu::Device::ColorMask channel) const {
@@ -194,7 +194,7 @@ gpu::Device::Pipeline ScreenShadows3D::getApplyPipeline(graphics::Device& device
     const gpu::Device::DepthStencil depthStencil{.format = format, .depthCompare = gpu::Device::CompareFunction::Always, .stencilEnabled = true, .stencilFront = marked, .stencilBack = marked, .stencilWriteMask = 0};
     const gpu::Device::ColorTarget color{.format = ViewEffect3D::kOcclusionFormat, .writeMask = channel};
     const graphics::Shader::Program& program = shader.getProgram(device, getVariant(shader, "screenshadows3d", false), views);
-    return shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .label = "haylen-screenshadows3d-apply"})));
+    return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .label = "haylen-screenshadows3d-apply"}));
 }
 
 // The images of the shadows are never turned, so the turn of the vertex stage is the identity.

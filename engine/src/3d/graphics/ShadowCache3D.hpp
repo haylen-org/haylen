@@ -64,6 +64,9 @@ class ShadowCache3D final {
     // Records that the tile of an entry drew what it shows.
     void markDrawn(std::size_t entry) noexcept;
 
+    // Draws every tile again, since the atlas that held them went with its GPU device.
+    void forgetDrawn() noexcept;
+
     // The entry that `request` returned in this frame, where `place` moved it.
     [[nodiscard]] std::size_t getPlaced(std::size_t requested) const noexcept {
         return moves[requested];

@@ -1,18 +1,16 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <vector>
 
 #include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
-
-namespace haylen::graphics {
-class Device;
-}
 
 namespace haylen::graphics2d {
 
@@ -76,10 +74,18 @@ class DistanceField2D final {
 
     // The texture of the last upload, invalid before the first.
     [[nodiscard]] const graphics::Texture& getTexture() const noexcept {
-        return texture;
+        return image->texture;
     }
 
   private:
+    // The texture of the field with the half floats it holds, which a copy of the field shares.
+    struct Image final : graphics::Device::Content {
+        void write(graphics::Device& device) override;
+
+        std::vector<std::uint16_t> halves;
+        graphics::Texture texture;
+    };
+
     [[nodiscard]] static math::Vec2 nearestOnSegment(math::Vec2 point, math::Vec2 from, math::Vec2 to) noexcept;
     [[nodiscard]] static math::Vec2 nearestOnCircle(math::Vec2 point, const math::Circle2D& circle) noexcept;
     [[nodiscard]] math::Vec2 getCenter(int column, int row) const noexcept;
@@ -107,8 +113,7 @@ class DistanceField2D final {
     std::vector<std::uint8_t> inside;
     std::vector<float> values;
     std::vector<float> crossings;
-    std::vector<std::uint16_t> halves;
-    graphics::Texture texture;
+    std::shared_ptr<Image> image = std::make_shared<Image>();
 };
 
 } // namespace haylen::graphics2d

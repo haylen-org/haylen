@@ -14,6 +14,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/debug/TraceSpan.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/Package.hpp"
@@ -327,6 +328,7 @@ void Manager::reloadInPlace(const std::string& key, const std::shared_ptr<void>&
     uses.files = listCompanions(fresh);
     if (const auto found = cache.find(key); found != cache.end()) {
         found->second.uses = std::move(uses);
+        ++found->second.reloads;
     }
 }
 
@@ -387,6 +389,64 @@ std::vector<std::string> Manager::listCompanions(const Request& request) {
     }
 
     return companions;
+}
+
+void Manager::restore() {
+    std::vector<Restore> live;
+    for (const auto& [key, entry] : cache) {
+        const std::shared_ptr<const TypeEntry> source = findType(entry.type);
+        std::shared_ptr<void> asset = entry.asset.lock();
+        if (asset && source && source->type.restore) {
+            live.push_back({.key = key, .type = entry.type, .path = entry.path, .asset = std::move(asset), .reloads = entry.reloads, .holds = isLocal(entry.path)});
+        }
+    }
+
+    restartUpload();
+    restoring += static_cast<std::size_t>(std::ranges::count(live, true, &Restore::holds));
+    // clang-format off
+    for (Restore& restore : live) {
+        const Request request{.type = restore.type, .path = restore.path, .options = cache.at(restore.key).options, .restores = true};
+        startLoad(request, {.done = [this, restore = std::move(restore)](const std::shared_ptr<void>& made, const std::optional<LoadError>& error) {
+            restoring -= restore.holds ? 1U : 0U;
+            finishRestore(restore, made, error);
+        }});
+    }
+    // clang-format on
+}
+
+// An upload that outlasted the budget of its frame made its first objects on the lost device, where the assets of the cache are not, so it starts again from its file. An asset from memory keeps copies of what its objects hold, so it goes on from its next step.
+void Manager::restartUpload() {
+    if (uploads.empty() || !uploads.front().begun || uploads.front().request->inMemory) {
+        return;
+    }
+
+    const Upload upload = std::move(uploads.front());
+    uploads.pop_front();
+    bringAndDecode(upload.request, upload.key, upload.source);
+}
+
+// A type that left while its asset loaded has nothing to restore it with, so the asset stays as the lost GPU device left it, and one that a reload changed meanwhile holds its new contents already.
+void Manager::finishRestore(const Restore& restore, const std::shared_ptr<void>& made, const std::optional<LoadError>& error) const {
+    const auto cached = cache.find(restore.key);
+    if (cached != cache.end() && cached->second.reloads != restore.reloads) {
+        return;
+    }
+
+    if (error) {
+        core::Log::error("The asset \"{}\" did not come back after the graphics device was lost. {}", restore.path, error->what());
+        return;
+    }
+
+    const std::shared_ptr<const TypeEntry> source = findType(restore.type);
+    if (!source || !source->type.restore) {
+        return;
+    }
+
+    try {
+        source->type.restore(restore.asset, made);
+    } catch (const std::exception& failure) {
+        core::Log::error("The asset \"{}\" did not come back after the graphics device was lost. {}", restore.path, failure.what());
+    }
 }
 
 std::string Manager::cacheKey(std::string_view type, std::string_view path, const core::Json& options) {
@@ -541,12 +601,11 @@ std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request&
 }
 
 void Manager::startLoad(Request request, Waiter waiter) {
-    if (request.inMemory) {
+    if (request.isApart()) {
         const std::shared_ptr<const TypeEntry> source = getType(request.type);
-        const std::string key = std::string(kMemoryKey) + std::to_string(++memoryLoads);
+        const std::string key = std::string(kApartKey) + std::to_string(++loadsApart);
         pending[key].waiters.push_back(std::move(waiter));
-        request.package = std::make_shared<const io::RecordingPackage>(package);
-        readAndDecode(std::make_shared<Request>(std::move(request)), key, source);
+        bringAndDecode(std::make_shared<Request>(std::move(request)), key, source);
         return;
     }
 
@@ -566,14 +625,17 @@ void Manager::startLoad(Request request, Waiter waiter) {
     }
 
     const std::shared_ptr<const TypeEntry> source = getType(request.type);
-    request.package = std::make_shared<const io::RecordingPackage>(package);
-    auto loading = std::make_shared<Request>(std::move(request));
-    if (isLocal(loading->path)) {
+    bringAndDecode(std::make_shared<Request>(std::move(request)), key, source);
+}
+
+// An asset whose bytes are not on the device comes down first, and then loads like any other.
+void Manager::bringAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source) {
+    loading->package = std::make_shared<const io::RecordingPackage>(package);
+    if (loading->inMemory || isLocal(loading->path)) {
         readAndDecode(loading, key, source);
         return;
     }
 
-    // An asset whose bytes are not on the device comes down first, and then loads like any other.
     // clang-format off
     acquire({loading->path}, {}, [this, owner = lifetime.getLifetime(), loading, key, source](const std::string& error) {
         if (owner.isEnded()) {
@@ -1327,8 +1389,8 @@ bool Manager::finalizePending() {
             continue;
         }
 
-        // A synchronous load may have cached the asset while this one decoded, and every load of an asset shares that one object, while an asset from memory stays out of the cache and its events.
-        const bool cached = !upload.request->inMemory;
+        // A synchronous load may have cached the asset while this one decoded, and every load of an asset shares that one object, while an asset from memory or one that restores another stays out of the cache and its events.
+        const bool cached = !upload.request->isApart();
         std::shared_ptr<void> asset = cached ? findCached(upload.key) : nullptr;
         if (asset) {
             upload.error.reset();
@@ -1342,6 +1404,7 @@ bool Manager::finalizePending() {
 
                 // An asset whose steps outlast the budget keeps its place at the front of the queue and goes on in the next frame.
                 if (!advanceUpload(upload.decoded, request, upload.source->type, deadline)) {
+                    upload.begun = true;
                     uploads.push_front(std::move(upload));
                     return finished;
                 }
@@ -1375,6 +1438,7 @@ void Manager::setUploadBudget(double seconds) {
 void Manager::cancelAll() noexcept {
     uploads.clear();
     pending.clear();
+    restoring = 0;
 
     for (auto& [name, group] : groups) {
         group.progressListeners.clear();

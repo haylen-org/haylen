@@ -2754,6 +2754,46 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfACameraOnTheSurfacesOfItsGBuffer) {
     EXPECT_EQ(second->runs, 1);
 }
 
+// A still view keeps its shadows and its sky on the GPU, so the first frame on the device that replaces a lost one draws both again, and a capture whose frame the lost device committed last goes on to its end, next to what the app made before the next frame.
+TEST_F(Renderer3DTest, DrawsTheShadowsTheSkyAndTheCaptureAgainAfterTheGpuIsLost) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 30.0F, .position = {0.0F, 2.0F, 0.0F}, .castsShadows = true}));
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Procedural, .resolution = 16}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    const std::size_t firstPasses = getGpu().getLastFrame().passes.size();
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingEnvironments(); }));
+    fixture.frames(1);
+    ASSERT_EQ(getRenderer().getStats().shadowTiles, 0U);
+    ASSERT_LT(getGpu().getLastFrame().passes.size(), firstPasses);
+
+    std::optional<Renderer3D::Capture> captured;
+    std::string failure;
+    const core::LifetimeSource owner;
+    Camera3D measured = camera;
+    measured.autoExposure = Camera3D::AutoExposure{};
+    // clang-format off
+    getRenderer().capture(world, measured, {.width = 64, .height = 64}, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
+        captured = std::move(capture);
+        failure = error;
+    }, owner.getLifetime());
+    // clang-format on
+    getGpu().loseAtCommit();
+    fixture.frames(1);
+    ASSERT_TRUE(getGpu().isLost());
+    EXPECT_EQ(failure, "");
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2};
+    static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data), .materials = {Material3D::create()}, .transform = placedAt({1.0F, 0.0F, 0.0F})}));
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().shadowTiles > 0; }));
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 6U);
+    EXPECT_GE(getGpu().getLastFrame().passes.size(), firstPasses);
+    ASSERT_TRUE(fixture.frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); }));
+    EXPECT_TRUE(captured.has_value()) << failure;
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A capture larger than its tiles draws its image over the next frames, next to the view of the screen: the whole view measures the automatic exposure first, then each tile draws its part with the guard band that lies within the image, whose place, reach and capture its effects read, and the image comes back with the count of the tiles and the sentences of what the capture changed.
 TEST_F(Renderer3DTest, DrawsACaptureInTilesWithAGuardBandAndTellsWhatItChanged) {
     const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});

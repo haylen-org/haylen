@@ -541,9 +541,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/CaptureRequest.cpp
   src/graphics/ComputeProgram.cpp
   src/graphics/ColorLut.cpp
+  src/graphics/ContentCopy.cpp
   src/graphics/ColorVision.cpp
   src/graphics/ContractFrameSource.cpp
   src/graphics/Device.cpp
+  src/graphics/DeviceObjects.cpp
   src/graphics/DeviceState.cpp
   src/graphics/ContractImageDecoder.cpp
   src/graphics/DeviceService.cpp

@@ -12,8 +12,8 @@ namespace haylen::graphics3d {
 
 LightCulling3D::LightCulling3D(graphics::Device& graphics, const graphics::Shader& shader, std::uint32_t lightBudget) : device(graphics), count(graphics, shader, "clusters3d_count"), scan(graphics, shader, "clusters3d_scan"), fill(graphics, shader, "clusters3d_fill") {
     const std::size_t boxBytes = static_cast<std::size_t>(std::max<std::uint32_t>(lightBudget, 1)) * 2 * sizeof(std::uint32_t);
-    params = device.createBuffer(sizeof(std::array<std::int32_t, 4>), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d-params"});
-    boxes = device.createBuffer(boxBytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d-boxes"});
+    params = device.createBuffer(sizeof(std::array<std::int32_t, 4>), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d-params", .announcesLoss = false});
+    boxes = device.createBuffer(boxBytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d-boxes", .announcesLoss = false});
 }
 
 // The count clears the list and counts the lights of each cluster, the scan places the lists after the table in the order of the clusters, and the fill writes each list, so the three run in that order in the compute pass of the frame.

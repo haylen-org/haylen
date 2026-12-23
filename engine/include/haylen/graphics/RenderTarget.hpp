@@ -23,6 +23,9 @@ class RenderTarget final {
         bool depthTexture = false;
         gpu::Device::DepthResolve depthResolve = gpu::Device::DepthResolve::SampleZero;
         bool memoryless = false;
+
+        // Whether the event `graphicsRestored` names it once it came back empty from another GPU device that replaced a lost one, so whoever made it fills it again. What the engine and its plugins fill or draw again by themselves turns it off.
+        bool announcesLoss = true;
     };
 
     // The images of an owner outside the engine that a render target draws into, a color and an optional depth, such as the image of an eye that an XR runtime gives a frame with the depth that the runtime reprojects it with. The target never samples or reads them back, and they stay valid only while their owner keeps them.

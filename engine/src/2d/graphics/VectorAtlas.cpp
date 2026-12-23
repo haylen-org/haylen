@@ -11,7 +11,9 @@
 
 namespace haylen::graphics2d {
 
-VectorAtlas::VectorAtlas(graphics::Device& graphicsDevice, core::JobSystem& jobSystem) : device(graphicsDevice), jobs(jobSystem) {}
+VectorAtlas::VectorAtlas(graphics::Device& graphicsDevice, core::JobSystem& jobSystem) : device(graphicsDevice), jobs(jobSystem) {
+    device.follow({.refill = [this] { refill(); }}, lifetime.getLifetime());
+}
 
 VectorAtlas::~VectorAtlas() {
     link->atlas = nullptr;
@@ -158,7 +160,15 @@ void VectorAtlas::clearPage(std::size_t index, int side) {
     }
 
     page = Page{.pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 4U, 0), .width = side, .height = side};
-    page.texture = device.createDynamicTexture(graphics::Image(side, side, page.pixels), {.filter = graphics::Texture::Filter::Linear});
+    page.texture = device.createDynamicTexture(graphics::Image(side, side, page.pixels), {.filter = graphics::Texture::Filter::Linear, .announcesLoss = false});
+}
+
+void VectorAtlas::refill() {
+    for (Page& page : pages) {
+        page.changed = graphics::Device::Region{0, 0, page.width, page.height};
+    }
+
+    stage();
 }
 
 // Each page sends only the region of the rasters that it took since the last upload.

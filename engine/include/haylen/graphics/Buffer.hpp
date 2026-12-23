@@ -24,6 +24,12 @@ class Buffer final {
         Usage usage{};
         Update update = Update::Immutable;
         std::string_view label{};
+
+        // Whether the graphics device keeps a compressed copy of the data of an immutable buffer, which brings it back once another GPU device replaced a lost one.
+        bool keepContent = true;
+
+        // Whether the event `graphicsRestored` names it once it came back empty from another GPU device that replaced a lost one, so whoever made it fills it again. What the engine and its plugins fill or draw again by themselves turns it off.
+        bool announcesLoss = true;
     };
 
     Buffer() = default;

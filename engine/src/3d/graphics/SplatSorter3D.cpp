@@ -23,16 +23,16 @@ SplatSorter3D::Order SplatSorter3D::makeOrder(std::size_t splats) const {
     const std::array<std::int32_t, 4> counts{static_cast<std::int32_t>(splats)};
     Order made;
     made.counts = device.createBuffer(std::as_bytes(std::span(counts)), {.usage = {.uniform = true}, .label = "haylen-splatsort3d-counts"});
-    made.sight = device.createBuffer(sizeof(SplatKeys3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-splatsort3d-sight"});
+    made.sight = device.createBuffer(sizeof(SplatKeys3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-splatsort3d-sight", .announcesLoss = false});
     if (device.getGpu().getCapabilities().indirectBuffers) {
-        made.arguments = device.createBuffer(5 * sizeof(std::uint32_t), {.usage = {.storage = true, .indirect = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-splatsort3d-arguments"});
+        made.arguments = device.createBuffer(5 * sizeof(std::uint32_t), {.usage = {.storage = true, .indirect = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-splatsort3d-arguments", .announcesLoss = false});
     }
 
     return made;
 }
 
 graphics::Texture SplatSorter3D::makeImage(std::size_t splats) const {
-    return device.createStorageTexture({.width = Splats3D::kImageSize, .height = divide(splats, Splats3D::kImageSize), .format = gpu::Device::PixelFormat::R32Float}, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear});
+    return device.createStorageTexture({.width = Splats3D::kImageSize, .height = divide(splats, Splats3D::kImageSize), .format = gpu::Device::PixelFormat::R32Float}, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear, .announcesLoss = false});
 }
 
 // The keys go through rows of workgroups, since a device runs fewer workgroups along one axis than a large cloud takes.
@@ -86,7 +86,7 @@ void SplatSorter3D::grow(std::size_t splats) {
     }
 
     for (graphics::Buffer* buffer : {&sortedKeys, &sortedSplats}) {
-        *buffer = device.createBuffer(size, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-splatsort3d-order"});
+        *buffer = device.createBuffer(size, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-splatsort3d-order", .announcesLoss = false});
     }
 }
 

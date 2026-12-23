@@ -104,6 +104,7 @@ TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, std::unique_ptr<Fac
     atlasHeight = options.atlasSize;
     atlas.assign(static_cast<std::size_t>(atlasWidth) * static_cast<std::size_t>(atlasHeight), 0);
     texture = device.createDynamicDistanceTexture(atlasWidth, atlasHeight, atlas, {.filter = graphics::Texture::Filter::Linear});
+    device.follow({.refill = [this] { refill(); }}, lifetime.getLifetime());
 }
 
 TrueTypeFont::~TrueTypeFont() {
@@ -343,6 +344,11 @@ void TrueTypeFont::sync() {
     }
 
     changed.reset();
+}
+
+void TrueTypeFont::refill() {
+    changed = graphics::Device::Region{0, 0, atlasWidth, atlasHeight};
+    sync();
 }
 
 } // namespace haylen::text

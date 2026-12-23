@@ -71,7 +71,7 @@ FlashReduction3D::State::History& FlashReduction3D::State::prepareHistory(std::s
 }
 
 graphics::GpuObject<gpu::Device::Image> FlashReduction3D::State::makeImage(int side, gpu::Device::PixelFormat format) {
-    return device.own(device.getGpu().makeImage({.width = side, .height = side, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-flash3d"}));
+    return device.makeImage({.width = side, .height = side, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-flash3d"});
 }
 
 void FlashReduction3D::State::measure(const Frame& frame, const History& history) {

@@ -155,7 +155,7 @@ gpu::Device::Pipeline SplatDrawer3D::getPipeline(const Look& look, Part part, co
     using Compare = gpu::Device::CompareFunction;
     const Compare compare = part == Part::Seen ? Compare::Always : (reversedDepth ? Compare::Greater : Compare::Less);
     const gpu::Device::DepthStencil depthStencil{.format = target.depthFormat, .depthCompare = compare, .depthWrite = false};
-    return shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .indexType = gpu::Device::IndexType::Uint16, .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = target.samples, .compileQueue = &device.getPipelineQueue(), .label = "haylen-splat3d"})));
+    return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .indexType = gpu::Device::IndexType::Uint16, .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = target.samples, .compileQueue = &device.getPipelineQueue(), .label = "haylen-splat3d"}));
 }
 
 gpu::Device::Pipeline SplatDrawer3D::getLayPipeline(const Layer& layer) {
@@ -171,7 +171,7 @@ gpu::Device::Pipeline SplatDrawer3D::getLayPipeline(const Layer& layer) {
     const gpu::Device::ColorTarget color{.format = layer.format, .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha}};
     const std::array<gpu::Device::ColorTarget, 2> colors{color, color};
     const gpu::Device::DepthStencil depthStencil{.format = layer.depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
-    return shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(colors).first(layer.adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = layer.samples, .label = "haylen-splatlay3d"})));
+    return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors).first(layer.adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = layer.samples, .label = "haylen-splatlay3d"}));
 }
 
 } // namespace haylen::graphics3d

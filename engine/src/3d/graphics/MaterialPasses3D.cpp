@@ -117,7 +117,7 @@ MaterialPasses3D::Images& MaterialPasses3D::prepareImages(const Frame& frame, in
         const int scale = programs[index].scale;
         const int passWidth = (frame.width + scale - 1) / scale;
         const int passHeight = (frame.height + scale - 1) / scale;
-        images.images.push_back(device.own(device.getGpu().makeImage({.type = type, .width = passWidth, .height = passHeight, .layers = views, .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-material3d"})));
+        images.images.push_back(device.makeImage({.type = type, .width = passWidth, .height = passHeight, .layers = views, .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-material3d"}));
         images.sizes.push_back({passWidth, passHeight});
     }
 

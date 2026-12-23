@@ -90,6 +90,12 @@ void DecalAtlas3D::endFrame(std::uint64_t frame) {
     }
 }
 
+void DecalAtlas3D::forgetCopies() noexcept {
+    for (Layer& layer : layers) {
+        layer.waits = layer.texture.isValid();
+    }
+}
+
 // An array that grows copies the texture of every layer again, since its images hold nothing yet.
 void DecalAtlas3D::prepareImage() {
     if (layers.size() <= imageLayers) {
@@ -97,7 +103,7 @@ void DecalAtlas3D::prepareImage() {
     }
 
     imageLayers = std::min(std::bit_ceil(std::max(layers.size(), static_cast<std::size_t>(kFirstLayers))), static_cast<std::size_t>(kMaxLayers));
-    image = device.own(device.getGpu().makeImage({.type = gpu::Device::TextureType::Array, .width = side, .height = side, .layers = static_cast<int>(imageLayers), .mipLevels = levels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-decals3d"}));
+    image = device.makeImage({.type = gpu::Device::TextureType::Array, .width = side, .height = side, .layers = static_cast<int>(imageLayers), .mipLevels = levels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-decals3d"});
     for (Layer& layer : layers) {
         layer.waits = layer.texture.isValid();
     }

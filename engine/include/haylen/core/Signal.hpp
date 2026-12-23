@@ -65,6 +65,11 @@ template <typename... Args> class Signal final {
         entry->owner = std::move(options.owner);
         entry->signal = state;
 
+        // The slots whose owner ended leave whenever the list would grow, so a signal that is seldom emitted keeps few of them.
+        if (state->entries.size() == state->entries.capacity()) {
+            state->dropEnded();
+        }
+
         // Slots connected during an emit wait outside the list the emit walks.
         std::vector<std::shared_ptr<Entry>>& destination = state->emitting > 0 ? state->added : state->entries;
         insertByPriority(destination, entry);
@@ -77,11 +82,17 @@ template <typename... Args> class Signal final {
 
     // Calls every slot even when one of them throws an exception of the standard library, and rethrows the first one once the last slot ran, so a slot that fails never keeps the others from hearing a fact.
     void emitToAll(Args... args) {
-        std::exception_ptr failure;
-        deliver(&failure, args...);
-        if (failure) {
-            std::rethrow_exception(failure);
+        const std::vector<std::exception_ptr> failures = emitCollecting(args...);
+        if (!failures.empty()) {
+            std::rethrow_exception(failures.front());
         }
+    }
+
+    // Calls every slot as `emitToAll` does, and returns the failure of each one that failed, for a caller that reports them all.
+    [[nodiscard]] std::vector<std::exception_ptr> emitCollecting(Args... args) {
+        std::vector<std::exception_ptr> failures;
+        deliver(&failures, args...);
+        return failures;
     }
 
     // Blocks every slot until unblocked. A blocked signal still counts its emits.
@@ -130,8 +141,8 @@ template <typename... Args> class Signal final {
   private:
     struct State;
 
-    // Walks the slots, and keeps the first failure in `failure` instead of stopping, when it is given.
-    void deliver(std::exception_ptr* failure, Args... args) {
+    // Walks the slots, and keeps every failure in `failures` instead of stopping, when it is given.
+    void deliver(std::vector<std::exception_ptr>* failures, Args... args) {
         State& current = *state;
         ++current.emissions;
 
@@ -157,7 +168,7 @@ template <typename... Args> class Signal final {
                 entry->disconnect();
             }
 
-            if (failure == nullptr) {
+            if (failures == nullptr) {
                 entry->slot(args...);
                 continue;
             }
@@ -165,9 +176,7 @@ template <typename... Args> class Signal final {
             try {
                 entry->slot(args...);
             } catch (const std::exception&) {
-                if (!*failure) {
-                    *failure = std::current_exception();
-                }
+                failures->push_back(std::current_exception());
             }
         }
     }
@@ -209,6 +218,14 @@ template <typename... Args> class Signal final {
         std::uint64_t emissions = 0;
         int emitting = 0;
         bool blocked = false;
+
+        void dropEnded() {
+            for (const std::shared_ptr<Entry>& entry : entries) {
+                entry->connected = entry->connected && !entry->owner.isEnded();
+            }
+
+            compact();
+        }
 
         // Removes disconnected slots and merges the slots connected during emits, unless an emit is still walking the list.
         void compact() {

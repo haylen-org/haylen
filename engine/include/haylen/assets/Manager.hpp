@@ -49,7 +49,7 @@ namespace haylen::assets {
 // Loads, caches and preloads assets by their path inside the package content folder. Cached assets stay alive while anything, including a preload group, still holds them. The manager publishes `assetLoaded` when an asset enters the cache, `assetReloaded` when a changed file updates it in place, `assetChanged` when a changed file leaves a live asset of a type that cannot update in place behind, and `assetUnloaded` when its last holder lets go, queued on the event bus with the type and path of the asset.
 class Manager final {
   public:
-    // What a loader receives: the bytes of the file, or a reader of it for an asset that streams. Decoders may read companion files, such as the image of an atlas, through the package from their worker thread, and the asset loads again when one of them changes. The bytes of a request in memory come from the app instead of a file, and its path only names them.
+    // What a loader receives: the bytes of the file, or a reader of it for an asset that streams. Decoders may read companion files, such as the image of an atlas, through the package from their worker thread, and the asset loads again when one of them changes. The bytes of a request in memory come from the app instead of a file, and its path only names them, while a request that restores makes an asset again for one that lives, outside the cache.
     struct Request {
         std::string type;
         std::string path;
@@ -58,6 +58,12 @@ class Manager final {
         std::shared_ptr<io::PackageReader> reader{};
         std::shared_ptr<const io::Package> package{};
         bool inMemory = false;
+        bool restores = false;
+
+        // Whether the asset stays out of the cache and its events.
+        [[nodiscard]] bool isApart() const noexcept {
+            return inMemory || restores;
+        }
     };
 
     // An asset that another asset needs before its finalizer runs, such as the image that an effect file names.
@@ -93,6 +99,9 @@ class Manager final {
 
         // Updates a live resource in place from the fresh bytes of its file, so every value that a load handed out shows the new content. Types without it leave the cache on reload, so the next load reads the file again, and the live asset announces with `assetChanged` that it is stale.
         std::function<void(const std::shared_ptr<Resource>&, Request&)> reload{};
+
+        // Gives a live resource what the GPU held of it, from one that a load of the same file just made, once another GPU device replaced a lost one. A type names it when its files bring back content that is too large to keep a copy of, such as textures, and makes its objects without a copy. A resource of a type without it keeps copies of what it needs.
+        std::function<void(const std::shared_ptr<Resource>&, const std::shared_ptr<Resource>&)> restore{};
 
         // Names the assets a decoded asset needs, such as the textures of the files it names, which load through the cache like any other load before `finalize` runs, so assets that need the same file share one load and one object, and `finalize` takes them with `load`, which finds them cached. A decoder of a type with dependencies never decodes them itself, so loading many assets that share a large image decodes that image once.
         std::function<std::vector<Dependency>(const Decoded&, const Request&)> dependencies{};
@@ -295,6 +304,12 @@ class Manager final {
     // Lists what an asset used as it loaded, each type and path once: the assets that its load took and the files that its decoder read beside its own. Answers nothing for an asset that nothing holds loaded, and loads none.
     [[nodiscard]] std::optional<std::vector<Use>> getDependencies(std::string_view type, std::string_view path, const core::Json& options = core::Json::object()) const;
 
+    // Loads the files of the live assets whose types name `restore` again in the background, and gives each asset what the GPU held of it, once another GPU device replaced a lost one. A load that was making its asset in steps starts again. The engine draws nothing of the app while `isRestoring` answers `true`, which waits only for the assets that are on the device, and the others come back as they arrive. An asset whose file no longer loads stays empty and tells the log.
+    void restore();
+    [[nodiscard]] bool isRestoring() const noexcept {
+        return restoring > 0;
+    }
+
     // Brings the files of the content folder that are not on the device, such as the files that a model names beside it, and calls back on the frame thread with an error message, empty once every file is on the device. Files that are all on the device call back at once.
     void acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner = {});
 
@@ -333,6 +348,7 @@ class Manager final {
         std::shared_ptr<const void> view{};
         std::function<bool(const core::Json&)> streams{};
         std::function<void(const std::shared_ptr<void>&, Request&)> reload{};
+        std::function<void(const std::shared_ptr<void>&, const std::shared_ptr<void>&)> restore{};
         std::function<std::vector<Dependency>(const std::shared_ptr<void>&, const Request&)> dependencies{};
         std::function<bool(const std::shared_ptr<void>&, const Request&)> upload{};
     };
@@ -369,6 +385,11 @@ class Manager final {
         if (type.reload) {
             loader.reload = [reload = std::move(type.reload)](const std::shared_ptr<void>& resource, Request& request) {
                 reload(std::static_pointer_cast<Resource>(resource), request);
+            };
+        }
+        if (type.restore) {
+            loader.restore = [restore = std::move(type.restore)](const std::shared_ptr<void>& live, const std::shared_ptr<void>& made) {
+                restore(std::static_pointer_cast<Resource>(live), std::static_pointer_cast<Resource>(made));
             };
         }
         if (type.dependencies) {
@@ -450,6 +471,9 @@ class Manager final {
         std::optional<LoadError> error{};
         std::vector<std::shared_ptr<void>> held{};
         Uses uses{};
+
+        // Whether steps of the upload ran in earlier frames, whose GPU objects wait in the decoded data for the last one.
+        bool begun = false;
     };
 
     // An asynchronous load whose file has not answered or whose bytes have not arrived, where reads cannot wait, which goes on once the reader has the bytes at the offset, or opens the file again in a later frame while it has no reader.
@@ -500,6 +524,21 @@ class Manager final {
         std::string path;
         core::Json options;
         Uses uses{};
+
+        // How many reloads gave the asset new contents, which a restore that read the file before one of them leaves in place.
+        std::uint32_t reloads = 0;
+    };
+
+    // A live asset whose file loads again for the GPU device that replaced a lost one, with the reloads that it had before.
+    struct Restore {
+        std::string key;
+        std::string type;
+        std::string path;
+        std::shared_ptr<void> asset;
+        std::uint32_t reloads = 0;
+
+        // Whether the frames wait for it, which only an asset on the device asks for.
+        bool holds = false;
     };
 
     // Publishes the asset events from any thread for as long as the manager lives, because the last holder of an asset may let go anywhere.
@@ -528,8 +567,8 @@ class Manager final {
         bool blocked = false;
     };
 
-    // The key of the loads from memory starts with a mark that no type name holds, so they never meet a load of a file in the cache or among the pending loads.
-    static constexpr std::string_view kMemoryKey = "#memory|";
+    // The key of the loads that stay out of the cache, from memory or for an asset that restores, starts with a mark that no type name holds, so they never meet another load of a file in the cache or among the pending loads.
+    static constexpr std::string_view kApartKey = "#apart|";
 
     // How long an asynchronous load waits for bytes of its file that a reader cannot wait for, such as a file of the network on a page, before it fails.
     static constexpr std::chrono::seconds kArrivalWait{30};
@@ -651,6 +690,9 @@ class Manager final {
 
     // Whether a part still waits for the load of the key, so a load that nothing wants is given up before its asset is made.
     [[nodiscard]] bool isWanted(const std::string& key) const;
+    void bringAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source);
+    void restartUpload();
+    void finishRestore(const Restore& restore, const std::shared_ptr<void>& made, const std::optional<LoadError>& error) const;
     void readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source);
 
     // Queues a decoded asset for its finalizer once the assets it needs are loaded.
@@ -716,7 +758,8 @@ class Manager final {
     std::deque<Upload> uploads;
     std::vector<Parked> parked;
     std::vector<Parked> resuming;
-    std::uint64_t memoryLoads = 0;
+    std::uint64_t loadsApart = 0;
+    std::size_t restoring = 0;
     double uploadBudget = kDefaultUploadBudget;
     core::LifetimeSource lifetime;
     std::shared_ptr<Publisher> publisher;

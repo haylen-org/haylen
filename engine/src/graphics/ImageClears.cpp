@@ -1,5 +1,6 @@
 #include "graphics/ImageClears.hpp"
 
+#include <algorithm>
 #include <span>
 #include <utility>
 
@@ -16,6 +17,10 @@ void ImageClears::restore() {
     for (Entry& entry : entries) {
         entry.owed = entry.owner.lock();
     }
+}
+
+bool ImageClears::owes(gpu::Device::Image image) const noexcept {
+    return std::ranges::any_of(entries, [image](const Entry& entry) { return entry.owed != nullptr && entry.image.id == image.id; });
 }
 
 void ImageClears::draw(FrameComposer& composer) {

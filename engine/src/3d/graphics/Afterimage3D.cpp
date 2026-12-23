@@ -58,7 +58,7 @@ void Afterimage3D::State::makeImages(const Frame& frame, Images& images) {
     const auto views = static_cast<int>(frame.eyes.size());
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     for (graphics::GpuObject<gpu::Device::Image>& image : images) {
-        image = device.own(device.getGpu().makeImage({.type = type, .width = frame.width, .height = frame.height, .layers = views, .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-afterimage3d"}));
+        image = device.makeImage({.type = type, .width = frame.width, .height = frame.height, .layers = views, .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-afterimage3d"});
     }
 }
 

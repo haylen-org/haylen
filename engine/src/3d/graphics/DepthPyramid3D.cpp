@@ -27,7 +27,7 @@ void DepthPyramid3D::prepare(graphics::Device& device, int viewWidth, int viewHe
 
     width = viewWidth;
     height = viewHeight;
-    image = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-occluders3d"}));
+    image = device.makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-occluders3d"});
 
     std::vector<std::byte> bytes(static_cast<std::size_t>(countLevels(width, height)) * gpu::Device::kUniformBufferAlignment);
     std::array<std::int32_t, 4> source{width, height, 0, 0};
@@ -40,7 +40,7 @@ void DepthPyramid3D::prepare(graphics::Device& device, int viewWidth, int viewHe
     }
 
     params = device.createBuffer(bytes, {.usage = {.uniform = true}, .label = "haylen-pyramid3d-params"});
-    levels = device.createBuffer(static_cast<std::size_t>(numbers) * sizeof(float), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-pyramid3d"});
+    levels = device.createBuffer(static_cast<std::size_t>(numbers) * sizeof(float), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-pyramid3d", .announcesLoss = false});
 }
 
 void DepthPyramid3D::build(graphics::Device& device, graphics::FrameComposer& composer, const Pipelines& pipelines) const {

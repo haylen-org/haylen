@@ -2498,7 +2498,7 @@ strip.drawRange = {firstIndex = 1, indexCount = 3}
 
 ### graphics3d.newMesh(options)
 
-Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `keepData`, `shadowVolume`, `contour`, `layout`, `indexType`, `pool`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `keepData`, `keepContent`, `shadowVolume`, `contour`, `layout`, `indexType`, `pool`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2522,6 +2522,7 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `dynamic` | boolean | `false` | Whether the mesh takes new vertices and indices after it is made. |
 | `pickable` | boolean | `false` | Whether the mesh keeps its positions, normals, first texture coordinates, indices, skin and morph targets on the CPU with a tree of the triangles of its first level, which picking casts rays against. A dynamic mesh builds the tree again at the first pick after an update. |
 | `keepData` | boolean | `false` | Whether the mesh keeps its data on the CPU for [`mesh:data`](#meshdata) and for the export of its nodes, which costs about as much memory as the mesh takes on the GPU. The updates of a dynamic mesh change that data too. |
+| `keepContent` | boolean | `true` | Whether the engine keeps a compressed copy of the bytes of the mesh, which brings it back after the [GPU lost it](../graphics/rhi.md#the-app-goes-on). Without it, the mesh draws nothing from then on, and the app makes it again when [`graphicsRestored`](graphics.md#events) comes. A dynamic mesh always comes back. |
 | `shadowVolume` | boolean | `false` | Whether the mesh keeps the shadow volume that the lights of the shadow method `'volume'` extrude from its first level, as the [lighting guide](../3d/lighting.md#shadow-volumes) explains. A dynamic, skinned or morphed mesh raises `A dynamic, skinned or morphed mesh keeps no shadow volume, since its vertices move after it is made. Make it without the option "shadowVolume".`, and a mesh that is not closed raises a sentence that starts with `A mesh that keeps a shadow volume must`. |
 | `contour` | boolean | `true` | Whether a mesh with hard edges or without normals keeps joined normals for the [contours](../3d/materials.md#contours) of its materials, 8 bytes for each vertex. `false` spares them for a mesh that shows no contour, and an app that leaves `contours` out of its [features of 3D](../3d/rendering.md#features-of-3d) keeps them for no mesh. A dynamic mesh keeps none. A pool holds those of its meshes beside their vertices. |
 | `layout` | string | `'interleaved'` | `'interleaved'` or `'separatePositions'`, how the vertex buffers hold the attributes. |

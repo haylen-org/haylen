@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 271 of the contract.
+The engine follows version 272 of the contract.
 
 ## The context ai
 
@@ -2313,6 +2313,7 @@ What the player reports about the app that plays.
 | `startFailed` | The engine of the app could not start, so no app runs. |
 | `stopped` | The app stopped and its engine is gone. |
 | `frameFinished` | The player finished a frame of the app, which it plays whether or not the frame drew. |
+| `deviceChanged` | Another GPU device draws the app that plays, since the one before it was lost, or none does until the platform starts one, so nothing may use the device before it. |
 
 #### The enum `Embedding.Phase` of core
 

@@ -11,6 +11,10 @@
 
 namespace haylen::graphics2d {
 
+GradientRamps::GradientRamps(graphics::Device& graphicsDevice) : device(graphicsDevice) {
+    device.follow({.refill = [this] { refill(); }}, lifetime.getLifetime());
+}
+
 float GradientRamps::getRowCenter(int row) noexcept {
     return (static_cast<float>(row) + 0.5F) / static_cast<float>(kRows);
 }
@@ -47,7 +51,7 @@ int GradientRamps::find(const graphics::Gradient& gradient, std::uint64_t frame)
     if (rows.empty()) {
         rows.resize(kRows);
         pixels.assign(static_cast<std::size_t>(kWidth) * kRows * 4U, 0);
-        texture = device.createDynamicTexture(kWidth, kRows, math::Color::transparent(), {.filter = graphics::Texture::Filter::Linear});
+        texture = device.createDynamicTexture(kWidth, kRows, math::Color::transparent(), {.filter = graphics::Texture::Filter::Linear, .announcesLoss = false});
     }
 
     const std::uint64_t hash = hashOf(gradient);
@@ -103,6 +107,13 @@ void GradientRamps::paint(int row, const graphics::Gradient& gradient) {
 
     const graphics::Device::Region painted{.x = 0, .y = row, .width = kWidth, .height = 1};
     changed = changed ? changed->merged(painted) : painted;
+}
+
+void GradientRamps::refill() {
+    if (texture.isValid()) {
+        changed = graphics::Device::Region{.x = 0, .y = 0, .width = kWidth, .height = kRows};
+        stage();
+    }
 }
 
 void GradientRamps::stage() {

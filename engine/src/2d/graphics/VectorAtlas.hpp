@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -96,6 +97,9 @@ class VectorAtlas final {
     [[nodiscard]] std::size_t findRoom(int width, int height, std::uint64_t frame);
     void clearPage(std::size_t index, int side);
 
+    // Hands every page to the device again, for a GPU device that replaced a lost one.
+    void refill();
+
     graphics::Device& device;
     core::JobSystem& jobs;
     std::vector<Page> pages;
@@ -103,6 +107,7 @@ class VectorAtlas final {
     std::set<std::pair<std::uint32_t, int>> pending;
     std::shared_ptr<Link> link = std::make_shared<Link>(Link{this});
     std::uint64_t currentFrame = 0;
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::graphics2d

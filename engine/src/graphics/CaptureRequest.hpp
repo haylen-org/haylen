@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <string>
 
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -17,8 +18,11 @@ class CaptureRequest final {
     // Counts a submitted frame and ends the capture after its last one.
     void process(gpu::Device& gpu);
 
-    // Ends the capture that records and drops its callback, which never runs.
+    // Ends the capture that records and drops its callback, which never runs, as the app stops.
     void cancel(gpu::Device& gpu) noexcept;
+
+    // Ends the capture that records on a device that was lost and hands the reason to its callback.
+    void fail(gpu::Device& gpu, const std::string& reason);
 
     [[nodiscard]] bool isRecording() const noexcept {
         return pending.has_value();
@@ -29,6 +33,9 @@ class CaptureRequest final {
         int framesLeft = 0;
         Device::CaptureCallback done;
     };
+
+    // Ends the capture that records, whose file nobody takes, and returns its callback, or an empty one while none records.
+    [[nodiscard]] Device::CaptureCallback abandon(gpu::Device& gpu) noexcept;
 
     std::optional<Pending> pending;
 };

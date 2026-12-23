@@ -61,6 +61,9 @@ class StreamedResource {
     // Shows the start that a load of `makeLoad` brought, or the smallest one, which needs no load, in the place of the one that the thing holds.
     virtual void show(Device& device, std::size_t start, Load& load) = 0;
     virtual void showSmallest(Device& device) = 0;
+
+    // Shows the smallest start again on a GPU device that replaced a lost one and holds nothing of the thing. Returns false when that start has to load first, which the streaming then does as it loads any other.
+    [[nodiscard]] virtual bool restore(Device& device) = 0;
 };
 
 } // namespace haylen::graphics

@@ -5,6 +5,8 @@
 #include <cmath>
 #include <span>
 
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Sphere3D.hpp"
@@ -526,7 +528,7 @@ void ShadowPlanner3D::sortCasters(std::vector<Caster>& casters) {
     // clang-format on
 }
 
-// A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material, its level of detail, the alpha of its tint, which a masked caster reads, the color of its tint, which a transparent caster reads, the copies of its batch, which count by the revision of the batch, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
+// A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material, the pixels of the textures that it reads, its level of detail, the alpha of its tint, which a masked caster reads, the color of its tint, which a transparent caster reads, the copies of its batch, which count by the revision of the batch, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
 std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) noexcept {
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
@@ -536,6 +538,7 @@ std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& inst
     digest = mix(digest ^ (static_cast<std::uint64_t>(mesh.getVersion()) << 32U | material.getVersion()));
     digest = mix(digest ^ (static_cast<std::uint64_t>(submesh) << 32U | level));
     digest = mix(digest ^ (static_cast<std::uint64_t>(instances.batches[place].revision) << 32U | std::bit_cast<std::uint32_t>(instances.tints[place].a)));
+    digest = digestTextures(digest, material, transparent);
     if (transparent) {
         const math::Color tint = instances.tints[place];
         for (const float value : std::array{tint.r, tint.g, tint.b}) {
@@ -553,6 +556,38 @@ std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& inst
 
     for (const float value : instances.morphWeights[place]) {
         digest = mix(digest ^ std::bit_cast<std::uint32_t>(value));
+    }
+
+    return digest;
+}
+
+// A caster that cuts or lets light through reads its color and its maps, one that is displaced the maps, and a surface shader any texture of its own. A texture that a lost GPU device left empty counts apart, so the shadow draws again once it holds its pixels.
+std::uint64_t ShadowPlanner3D::digestTextures(std::uint64_t digest, const Material3D& material, bool transparent) noexcept {
+    // clang-format off
+    const auto fold = [&digest](const graphics::Texture& texture) {
+        if (texture.isValid()) {
+            const graphics::TextureResource& resource = *texture.getResource();
+            digest = mix(digest ^ (static_cast<std::uint64_t>(resource.getId()) << 32U ^ resource.getRevision() << 1U ^ (resource.isEmptied() ? 1U : 0U)));
+        }
+    };
+    // clang-format on
+
+    const Material3D::Options& options = material.getOptions();
+    if (material.hasShader()) {
+        for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
+            fold(material.getTextureAt(slot.slot));
+        }
+
+        return digest;
+    }
+
+    const bool cuts = transparent || options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed;
+    if (cuts) {
+        fold(options.baseColorTexture);
+    }
+
+    if (cuts || material.isDisplaced()) {
+        fold(options.mapTexture);
     }
 
     return digest;

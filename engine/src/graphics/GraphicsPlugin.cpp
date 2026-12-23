@@ -56,6 +56,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
     nativeInterop.start(device);
     frameSources.start(core::LifetimesClient(lifetimesObject), engine.getFrameComposer());
     outputTaps.start(engine);
+    device.follow({.refill = [this, &device] { externalTextures.refill(device); }}, getLifetime());
     addTextures(assets, device);
     addImages(assets);
     addColorLuts(assets, device);
@@ -114,7 +115,9 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
             return decodeTexture(request, capabilities);
         },
         .finalize = [&device](TextureImage image, const assets::Manager::Request& request) {
-            const Texture texture = device.createTexture(image, TextureAssetOptions::read(TextureAssetOptions::pick(request.options)));
+            Texture::Options options = TextureAssetOptions::read(TextureAssetOptions::pick(request.options));
+            options.keepContent = request.inMemory;
+            const Texture texture = device.createTexture(image, options);
             device.setTextureLabel(texture, request.path);
             return texture.getResource();
         },
@@ -123,6 +126,7 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
         .reload = [this, &device](const std::shared_ptr<TextureResource>& resource, assets::Manager::Request& request) {
             device.replaceTexture(Texture(resource), decodeTexture(request, device.getGpu().getCapabilities()));
         },
+        .restore = [&device](const std::shared_ptr<TextureResource>& resource, const std::shared_ptr<TextureResource>& made) { device.restoreTexture(Texture(resource), Texture(made)); },
     }, getLifetime());
     // clang-format on
 }
@@ -174,11 +178,15 @@ void GraphicsPlugin::addColorLuts(assets::Manager& assets, Device& device) {
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [this](assets::Manager::Request& request) { return decodeColorLut(request, imageDecoders); },
         .finalize = [&device](ColorLut lut, const assets::Manager::Request& request) {
-            const Texture texture = makeColorLutTexture(device, lut);
+            const Texture texture = makeColorLutTexture(device, lut, request.inMemory);
             device.setTextureLabel(texture, request.path);
             return texture.getResource();
         },
         .view = [](std::shared_ptr<TextureResource> resource) { return Texture(std::move(resource)); },
+        .reload = [this, &device](const std::shared_ptr<TextureResource>& resource, assets::Manager::Request& request) {
+            device.restoreTexture(Texture(resource), makeColorLutTexture(device, decodeColorLut(request, imageDecoders), resource->getOptions().keepContent));
+        },
+        .restore = [&device](const std::shared_ptr<TextureResource>& resource, const std::shared_ptr<TextureResource>& made) { device.restoreTexture(Texture(resource), Texture(made)); },
     }, getLifetime());
     // clang-format on
 }
@@ -231,12 +239,12 @@ ColorLut GraphicsPlugin::decodeColorLut(const assets::Manager::Request& request,
     return ColorLut::fromStrip(decoders.decode(request.bytes, Image::kMaxSide, request.path), request.path);
 }
 
-Texture GraphicsPlugin::makeColorLutTexture(Device& device, const ColorLut& lut) {
+Texture GraphicsPlugin::makeColorLutTexture(Device& device, const ColorLut& lut, bool keepContent) {
     const std::vector<std::byte> texels = lut.toHalfTexels();
     const std::array<std::span<const std::byte>, 1> levels{std::span<const std::byte>(texels)};
     const int side = lut.getSize();
     const Device::TextureData data{.type = gpu::Device::TextureType::Volume, .width = side, .height = side, .depth = side, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels};
-    return device.createTexture(data, {.filter = Texture::Filter::Linear, .mipmaps = false});
+    return device.createTexture(data, {.filter = Texture::Filter::Linear, .mipmaps = false, .keepContent = keepContent});
 }
 
 // A video file plays as it streams from the package, so its asset only brings the file onto the device and keeps it there while a video holds it. A change of the file keeps the asset, and the video plugin opens the videos of the file again. A video from the bytes of the app keeps the reader of its bytes, which every video of it reads.

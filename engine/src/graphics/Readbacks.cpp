@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -138,6 +139,17 @@ Device::TargetLight Readbacks::makeLight(const std::array<ColorCopy, kChannels>&
 
 void Readbacks::fail(TargetCallback& done, const std::string& error) {
     std::visit([&error](auto& callback) { callback(std::nullopt, error); }, done);
+}
+
+// A callback may ask for another read, which waits for the next device.
+void Readbacks::failAll(const std::string& reason, core::FailureList& failures) {
+    for (PendingRead& read : std::exchange(reads, {})) {
+        failures.attempt([&read, &reason] { fail(read.done, reason); });
+    }
+
+    for (PendingBufferRead& read : std::exchange(bufferReads, {})) {
+        failures.attempt([&read, &reason] { read.done(std::nullopt, reason); });
+    }
 }
 
 void Readbacks::cancel() noexcept {

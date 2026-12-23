@@ -126,7 +126,7 @@ LightShafts3D::State::Images& LightShafts3D::State::prepareImages(std::size_t vi
 
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     for (graphics::GpuObject<gpu::Device::Image>& image : images.images) {
-        image = device.own(device.getGpu().makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = kShaftFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shafts3d"}));
+        image = device.makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = kShaftFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shafts3d"});
     }
 
     images.width = halfWidth;
@@ -146,7 +146,7 @@ gpu::Device::Pipeline LightShafts3D::State::getSumPipeline(int views) {
     gpu::Device::ColorTarget color{.format = kShaftFormat};
     color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
     const graphics::Shader::Program& blur = shader->getProgram(device, ScreenPass3D::getVariant(*shader, kPrograms[1], {}, views), views);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = blur.program.get(), .colors = std::span(&color, 1), .label = "haylen-shafts3d-sum"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = blur.program.get(), .colors = std::span(&color, 1), .label = "haylen-shafts3d-sum"});
     return shader->keepPipeline(key, std::move(made));
 }
 

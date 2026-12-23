@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -21,10 +22,16 @@ class GraphicsStartup final {
     explicit GraphicsStartup(std::vector<gpu::Api> order);
 
     // Returns the device of the first graphics API that starts on the window with the options, starting from the API of the last device, or nothing while an API prepares, the window waits for its context or has no area, so the platform layer asks again in a later frame from the same API. Throws `std::runtime_error` with `kFailure` once no API is left.
-    [[nodiscard]] std::unique_ptr<gpu::Device> open(const WindowClient& window, const gpu::DeviceOptions& options);
+    [[nodiscard]] std::unique_ptr<gpu::Device> open(const WindowClient& window, const gpu::DeviceOptions& options, std::chrono::steady_clock::time_point now);
 
-    // Logs that the device of the last start stopped working, and returns the reason the app ends with when that device replaced a lost one, or nothing when the next `open` makes its replacement.
-    [[nodiscard]] std::optional<std::string> recordLoss();
+    // Logs that the device of the last start stopped working, and returns the reason the app ends with when that device replaced a lost one and presented its first frame, or opened when it presented none, within `kRepeatedLoss` before, or nothing when the next `open` makes its replacement.
+    [[nodiscard]] std::optional<std::string> recordLoss(std::chrono::steady_clock::time_point now);
+
+    // Notes a frame that the device presented, the first of which starts the time that a replacement has to prove itself.
+    void recordFrame(std::chrono::steady_clock::time_point now) noexcept;
+
+    // A GPU that what the app draws makes fail, or whose driver is broken, fails again within moments, and systems count the resets of a GPU over one minute to tell it from one that failed once. A replacement that drew for longer and is lost then met a new loss.
+    static constexpr std::chrono::seconds kRepeatedLoss{60};
 
     static constexpr const char* kFailure = "No graphics API could start on this device, so the app cannot draw.";
 
@@ -57,6 +64,10 @@ class GraphicsStartup final {
     gpu::Api started = gpu::Api::None;
     bool renewing = false;
     bool replaced = false;
+
+    // When the device opened, and when it presented its first frame, or none before it did.
+    std::chrono::steady_clock::time_point opened;
+    std::optional<std::chrono::steady_clock::time_point> presented;
     std::optional<Gathered> gathered;
 };
 

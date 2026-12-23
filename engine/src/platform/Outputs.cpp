@@ -17,7 +17,9 @@
 
 namespace haylen::platform {
 
-Outputs::Outputs(OutputsClient client, Displays& known, ProvidedDisplays& provided, graphics::Device& device, core::EventBus& bus) : service(client), displays(known), plugins(provided), graphics(device), events(bus) {}
+Outputs::Outputs(OutputsClient client, Displays& known, ProvidedDisplays& provided, graphics::Device& device, core::EventBus& bus) : service(client), displays(known), plugins(provided), graphics(device), events(bus) {
+    graphics.follow({.released = [this](gpu::Device&) { releaseSurfaces(); }, .refill = [this] { restoreSurfaces(); }}, lifetime.getLifetime());
+}
 
 // The app that stops lets go of its outputs without hearing of them.
 Outputs::~Outputs() {
@@ -150,7 +152,12 @@ void Outputs::showProvided(Output& output) {
 
 // A GPU device that draws into no surface beyond the window ends the output, since nothing can show it. The platform prepares the surface of a display that a plugin provides for the device first.
 void Outputs::show(Output& output, const gpu::Surface& surface, float scale, bool placed) {
+    // The surfaces come back with the GPU device that replaces a lost one.
     gpu::Device& gpu = graphics.getGpu();
+    if (gpu.isLost()) {
+        return;
+    }
+
     const math::Vec2 size{static_cast<float>(surface.size.width), static_cast<float>(surface.size.height)};
     if (output.surface == 0) {
         try {
@@ -189,6 +196,7 @@ void Outputs::show(Output& output, const gpu::Surface& surface, float scale, boo
 
 void Outputs::hide(Output& output) {
     releaseSurface(output);
+    output.surfaceSize = {};
 
     if (output.state != Output::State::Hidden) {
         output.state = Output::State::Hidden;
@@ -203,10 +211,32 @@ void Outputs::releaseSurface(Output& output) {
 
     graphics.getGpu().removeSurface(output.surface);
     output.surface = 0;
-    output.surfaceSize = {};
     if (output.provided) {
         service.releaseSurface(output.id);
     }
+}
+
+void Outputs::releaseSurfaces() {
+    for (const std::shared_ptr<Output>& output : outputs) {
+        releaseSurface(*output);
+    }
+}
+
+void Outputs::restoreSurfaces() {
+    snapshot.assign(outputs.begin(), outputs.end());
+    for (const std::shared_ptr<Output>& output : snapshot) {
+        if (output->state == Output::State::Closed) {
+            continue;
+        }
+
+        if (output->provided) {
+            showProvided(*output);
+        } else {
+            refresh(output->id);
+        }
+    }
+
+    snapshot.clear();
 }
 
 // The platform prepares the surface of a display that a plugin provides for the GPU device, and a platform that shows no outputs of its own hands the device that surface as it is.

@@ -65,6 +65,12 @@ void ExternalTextures::update(Device& device) {
     }
 }
 
+void ExternalTextures::refill(Device& device) {
+    for (const std::shared_ptr<Entry>& entry : entries) {
+        entry->texture->refill(device);
+    }
+}
+
 void ExternalTextures::clear() {
     for (const std::shared_ptr<Entry>& entry : std::exchange(entries, {})) {
         entry->textures = nullptr;

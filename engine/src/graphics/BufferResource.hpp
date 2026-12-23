@@ -21,6 +21,11 @@ struct BufferResource {
     Buffer::Usage usage{};
     Buffer::Update update = Buffer::Update::Immutable;
     std::string label;
+    bool keepContent = true;
+    bool announcesLoss = true;
+
+    // Whether the bytes went with a lost GPU device and nothing wrote into the buffer since.
+    bool emptied = false;
     debug::TrackedObject tracked{counter};
 
     BufferResource() = default;

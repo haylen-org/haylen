@@ -171,7 +171,7 @@ void Deformations3D::preparePositions(graphics::Device& device, std::size_t vert
     }
 
     positionsCapacity = std::min(std::max(vertices, positionsCapacity * 2), std::min(kMaxVertices, maxBytes / kVertexBytes));
-    positions = device.createBuffer(std::max<std::size_t>(positionsCapacity, 1) * kVertexBytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-preskin3d-positions"});
+    positions = device.createBuffer(std::max<std::size_t>(positionsCapacity, 1) * kVertexBytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-preskin3d-positions", .announcesLoss = false});
 }
 
 // An instance that casts shadows is bent once its palette or its weights changed since a compute pass made its bent positions, or once the layout moved them. Each bend reads its directory from a uniform block of its own, at the alignment of uniform buffers.
@@ -205,7 +205,7 @@ void Deformations3D::listBends(graphics::Device& device, const RenderWorld3D::In
 
     const std::span<const std::byte> bytes = std::as_bytes(std::span(paramWords));
     if (!params.isValid() || params.getSize() < bytes.size()) {
-        params = device.createBuffer(std::max(bytes.size(), params.isValid() ? params.getSize() * 2 : 0), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-preskin3d-params"});
+        params = device.createBuffer(std::max(bytes.size(), params.isValid() ? params.getSize() * 2 : 0), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-preskin3d-params", .announcesLoss = false});
     }
 
     device.writeBuffer(params, 0, bytes);
@@ -275,7 +275,7 @@ void Deformations3D::prepareImage(graphics::Device& device, int maxRows) {
     }
 
     imageRows = std::max(rows, std::min(imageRows * 2, maxRows));
-    image = device.own(device.getGpu().makeImage({.width = Mesh3D::kDeformationWidth, .height = imageRows, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-deformations3d"}));
+    image = device.makeImage({.width = Mesh3D::kDeformationWidth, .height = imageRows, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-deformations3d"});
     markRows(0, rows * Mesh3D::kDeformationWidth);
 }
 

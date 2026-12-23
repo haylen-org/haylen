@@ -196,4 +196,4 @@ void PreviewPlugin::start(haylen::core::Engine& engine) {
 
 ## Limits
 
-Embedded apps draw through the GPU device of the host. A lost device starts the host again on a new device, as it starts every app, so the embedded apps end with the engine of the host and the host makes them again.
+Embedded apps draw through the GPU device of the host. A lost device gives way to a new one, on which the host and its embedded apps go on with their state, as the [RHI guide](../graphics/rhi.md#lost-devices) describes. Each app hears its own `graphicsRestored` with the textures, the render targets and the buffers of that app that came back empty.

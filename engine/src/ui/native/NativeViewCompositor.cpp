@@ -31,17 +31,25 @@ NativeViewCompositor::NativeViewCompositor(core::Engine& owner, platform::Native
     if (views.isPresent()) {
         stacking = views.getStacking();
     }
+
+    engine.getGraphics().follow({.released = [this](gpu::Device&) { releaseSurfaces(); }}, lifetime.getLifetime());
 }
 
 // The GPU device lets go of the surface of an overlay before the platform removes the overlay.
 NativeViewCompositor::~NativeViewCompositor() {
+    releaseSurfaces();
+    for (Overlay& overlay : overlays) {
+        overlay.client.release();
+    }
+}
+
+void NativeViewCompositor::releaseSurfaces() {
     gpu::Device& gpu = engine.getGraphics().getGpu();
     for (Overlay& overlay : overlays) {
         if (overlay.surface != 0) {
             gpu.removeSurface(overlay.surface);
+            overlay.surface = 0;
         }
-
-        overlay.client.release();
     }
 }
 
@@ -276,7 +284,7 @@ void NativeViewCompositor::drawOverlay(std::size_t index, std::uint32_t layer, c
         const int width = static_cast<int>(area.width);
         const int height = static_cast<int>(area.height);
         if (!overlay.target.isValid() || overlay.target.getWidth() != width || overlay.target.getHeight() != height) {
-            overlay.target = engine.getGraphics().createRenderTarget(width, height);
+            overlay.target = engine.getGraphics().createRenderTarget(width, height, {}, {.announcesLoss = false});
         }
     } catch (const core::ContractError& error) {
         overlaysFailed = true;

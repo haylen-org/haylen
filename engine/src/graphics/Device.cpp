@@ -12,12 +12,15 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
+#include "core/FailureList.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "graphics/BufferResource.hpp"
 #include "graphics/DeviceState.hpp"
+#include "graphics/RenderTargetResource.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "graphics/StreamedTexture.hpp"
 #include "haylen/core/FrameThread.hpp"
@@ -118,12 +121,15 @@ Buffer Device::createBuffer(std::span<const std::byte> data, const Buffer::Optio
     checkThread();
     validateBuffer(data.size(), true, options);
     auto resource = std::make_shared<BufferResource>();
-    resource->buffer = state->own(state->gpu->makeBuffer({.data = data, .usage = options.usage, .update = options.update, .label = options.label}));
+    resource->buffer = state->makeBuffer({.data = data, .usage = options.usage, .update = options.update, .label = options.label}, options.keepContent);
     resource->size = data.size();
     resource->usage = options.usage;
     resource->update = options.update;
     resource->label = std::string(options.label);
+    resource->keepContent = options.keepContent;
+    resource->announcesLoss = options.announcesLoss;
     resource->tracked.setBytes(data.size());
+    state->buffers.add(resource);
     return Buffer(std::move(resource));
 }
 
@@ -137,6 +143,7 @@ void Device::writeBuffer(const Buffer& buffer, std::size_t offset, std::span<con
     const bool stream = buffer.isValid() && buffer.getUpdate() == Buffer::Update::Stream;
     validateRange(buffer, offset, data.size(), "write", !stream);
     state->gpu->writeBuffer(buffer.getGpuBuffer(), offset, data);
+    buffer.getResource()->emptied = false;
 }
 
 void Device::copyBuffer(const Buffer& source, std::size_t sourceOffset, const Buffer& destination, std::size_t destinationOffset, std::size_t size) {
@@ -152,6 +159,9 @@ void Device::copyBuffer(const Buffer& source, std::size_t sourceOffset, const Bu
     }
 
     state->gpu->copyBuffer(source.getGpuBuffer(), sourceOffset, destination.getGpuBuffer(), destinationOffset, size);
+    if (size == destination.getSize()) {
+        destination.getResource()->emptied = false;
+    }
 }
 
 void Device::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, BufferReadCallback done, core::Lifetime owner) {
@@ -177,8 +187,179 @@ Device::~Device() {
     state->streams.clear();
     state->textureReads.clear();
     state->imageClears.clear();
-    state->graveyard->collect(*state->gpu);
+    if (state->gpu != nullptr) {
+        state->graveyard->collect(*state->gpu, state->objects);
+    }
+
     state->graveyard.reset();
+}
+
+void Device::follow(Follower follower, const core::Lifetime& owner) {
+    if (follower.released) {
+        state->released.connect(std::move(follower.released), {.owner = owner});
+    }
+
+    if (follower.restored) {
+        state->restored.connect(std::move(follower.restored), {.owner = owner});
+    }
+
+    if (follower.refill) {
+        state->refill.connect(std::move(follower.refill), {.owner = owner});
+    }
+}
+
+// The lost device goes last, since its followers still let go of what they made on it, and the stand-in goes on from the handles that everything made until then has.
+std::vector<std::exception_ptr> Device::releaseGpu(std::unique_ptr<gpu::Device> standIn) {
+    state->lostApi = state->gpu->getApi();
+    state->lostAdapter = state->gpu->getAdapterName();
+    std::vector<std::exception_ptr> failures = releaseObjects(*standIn);
+    state->lastSlot = std::max(state->lastSlot, state->gpu->getLastSlot());
+    standIn->continueHandles(++state->losses, state->lastSlot);
+    state->samplers.leave(*standIn);
+    state->gpu = std::move(standIn);
+    return failures;
+}
+
+// The callbacks of the reads run while the lost device still answers, and what waits for it, such as a program that prepares, ends before it goes.
+std::vector<std::exception_ptr> Device::releaseObjects(gpu::Device& standIn) {
+    core::FailureList failures;
+    failures.attempt([this] { state->capture.fail(*state->gpu, std::string(kLostCapture)); });
+    for (std::exception_ptr& failure : state->released.emitCollecting(standIn)) {
+        failures.add(std::move(failure));
+    }
+
+    state->textureReads.failAll(std::string(kLostRead), failures);
+    state->readbacks.failAll(std::string(kLostRead), failures);
+    state->streams.clear();
+    state->retained.clear();
+    failures.add(state->preparations.drain());
+    failures.add(state->pipelineCompiles.drain());
+    failures.add(state->pipelineWrites.drain());
+    state->graveyard->collect(*state->gpu, state->objects);
+    return failures.take();
+}
+
+bool Device::canRestore(const gpu::Device& replacement) const {
+    return replacement.getApi() == state->lostApi && replacement.getAdapterName() == state->lostAdapter;
+}
+
+void Device::restore(std::unique_ptr<gpu::Device> replacement) {
+    state->gpu = std::move(replacement);
+    restoreObjects();
+}
+
+// Every object of the lost device comes back before the engine makes a new one, whose handle could otherwise take the place of an object that still waits.
+void Device::restoreObjects() {
+    gpu::Device& gpu = *state->gpu;
+    gpu.continueHandles(++state->losses, 0);
+    state->samplers.restore(gpu);
+    state->objects.restoreResources(gpu);
+    // A stream buffer holds nothing past the frame that wrote it, so it never counts as empty.
+    state->buffers.forEach([](BufferResource& buffer) { buffer.emptied = buffer.update == Buffer::Update::Dynamic || (buffer.update == Buffer::Update::Immutable && !buffer.keepContent); });
+    std::unordered_set<std::uint64_t> programs;
+    state->shaders.forEach([&](ShaderResource& shader) { shader.restore(gpu, state->preparations, programs); });
+    state->objects.restorePipelines(gpu, programs);
+    state->restored.emitToAll(gpu);
+    state->restoreTextures();
+    state->streaming.restore(*this);
+    state->imageClears.restore();
+    gpu.setPassTiming(state->passTiming);
+    state->spare = 0;
+    state->sinceSpareGrew.reset();
+    state->pipelinesCompiled = 0;
+    state->pipelinesWritten = 0;
+}
+
+std::vector<std::exception_ptr> Device::refill() {
+    core::FailureList failures;
+    state->contents.forEach([this, &failures](Content& content) { failures.attempt([this, &content] { content.write(*this); }); });
+    for (std::exception_ptr& failure : state->refill.emitCollecting()) {
+        failures.add(std::move(failure));
+    }
+
+    return failures.take();
+}
+
+void Device::follow(const std::shared_ptr<Content>& content) {
+    state->contents.add(content);
+}
+
+ContentCopy Device::copyContent(std::span<const std::span<const std::byte>> parts) const {
+    return ContentCopy(parts, state->jobs);
+}
+
+// The levels of a streamed texture come back through its streaming.
+void Device::restoreTexture(const Texture& live, const Texture& made) {
+    if (live.getResource()->streamed) {
+        return;
+    }
+
+    takeImage(live.getResource(), *made.getResource());
+}
+
+void Device::restoreBuffer(const Buffer& live, const Buffer& made) {
+    if (live.getSize() != made.getSize()) {
+        throw std::invalid_argument("The bytes that bring a buffer back take the size of the buffer.");
+    }
+
+    BufferResource& resource = *live.getResource();
+    resource.buffer = std::move(made.getResource()->buffer);
+    resource.emptied = false;
+}
+
+void Device::noteWritten(const gpu::Device::PassDesc& pass) {
+    if (state->unwritten.empty()) {
+        return;
+    }
+
+    for (const gpu::Device::ColorAttachment& color : pass.colors) {
+        state->noteWritten(color.image);
+        state->noteWritten(color.resolve);
+    }
+
+    if (pass.depthStencil) {
+        state->noteWritten(pass.depthStencil->image);
+        state->noteWritten(pass.depthStencil->resolve);
+    }
+}
+
+void Device::noteWritten(const Texture& texture) {
+    state->noteWritten(texture.getResource()->getViewed().getImage());
+}
+
+Device::GraphicsRestored Device::describeRestored() const {
+    GraphicsRestored described;
+    std::unordered_set<const TextureResource*> targets;
+    for (std::shared_ptr<RenderTargetResource>& target : state->renderTargets.getObjects()) {
+        bool emptied = false;
+        for (const Texture& texture : target->textures) {
+            targets.insert(texture.getResource().get());
+            emptied = emptied || texture.getResource()->emptied;
+        }
+
+        if (target->depthTexture.isValid()) {
+            targets.insert(target->depthTexture.getResource().get());
+            emptied = emptied || target->depthTexture.getResource()->emptied;
+        }
+
+        if (emptied && target->options.announcesLoss) {
+            described.renderTargets.push_back(RenderTarget(std::move(target)));
+        }
+    }
+
+    for (std::shared_ptr<TextureResource>& texture : state->textures.getObjects()) {
+        if (texture->emptied && texture->options.announcesLoss && !targets.contains(texture.get())) {
+            described.textures.push_back(Texture(std::move(texture)));
+        }
+    }
+
+    for (std::shared_ptr<BufferResource>& buffer : state->buffers.getObjects()) {
+        if (buffer->emptied && buffer->announcesLoss) {
+            described.buffers.push_back(Buffer(std::move(buffer)));
+        }
+    }
+
+    return described;
 }
 
 gpu::Device& Device::getGpu() noexcept {
@@ -245,7 +426,7 @@ Texture Device::createTexture(const Image& image, Texture::Options options) {
 
     auto resource = std::make_shared<TextureResource>();
     std::size_t bytes = 0;
-    resource->image = state->own(state->createTextureImage(image, *options.mipmaps, bytes, resource->mipLevels));
+    resource->image = state->createTextureImage(image, options, bytes, resource->mipLevels);
     resource->tracked.setBytes(bytes);
     resource->sampler = state->samplers.get(options);
     resource->width = image.getWidth();
@@ -277,7 +458,7 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
 
     auto resource = std::make_shared<TextureResource>();
     const int layers = DeviceState::getLayers(data);
-    resource->image = state->own(state->gpu->makeImage({.type = data.type, .width = data.width, .height = data.height, .layers = layers, .mipLevels = static_cast<int>(levels.size()), .format = data.format, .kind = gpu::Device::ImageKind::Texture, .levels = levels, .label = "haylen-texture"}));
+    resource->image = state->makeImage({.type = data.type, .width = data.width, .height = data.height, .layers = layers, .mipLevels = static_cast<int>(levels.size()), .format = data.format, .kind = gpu::Device::ImageKind::Texture, .levels = levels, .label = "haylen-texture"}, options.keepContent);
     resource->tracked.setBytes(bytes);
     resource->sampler = state->samplers.get(options);
     resource->width = data.width;
@@ -392,7 +573,7 @@ Texture Device::createStorageTexture(const TextureData& shape, Texture::Options 
     }
 
     auto resource = std::make_shared<TextureResource>();
-    resource->image = state->own(state->gpu->makeImage(made));
+    resource->image = state->makeImage(made);
     resource->tracked.setBytes(bytes);
     resource->sampler = state->samplers.get(options);
     resource->width = shape.width;
@@ -453,7 +634,7 @@ Texture Device::createView(const Texture& texture, const TextureView& view) {
     const std::shared_ptr<TextureResource>& viewed = texture.getResource();
     const bool volume = view.type == gpu::Device::TextureType::Volume;
     auto resource = std::make_shared<TextureResource>();
-    resource->image = state->own(state->gpu->makeView({.image = viewed->image.get(), .type = view.type, .baseMipLevel = view.mipLevel, .mipLevels = view.mipLevels, .baseLayer = view.layer, .layers = volume ? viewed->layers : view.layers, .label = "haylen-texture-view"}));
+    resource->image = state->makeView({.image = viewed->image.get(), .type = view.type, .baseMipLevel = view.mipLevel, .mipLevels = view.mipLevels, .baseLayer = view.layer, .layers = volume ? viewed->layers : view.layers, .label = "haylen-texture-view"});
     resource->sampler = viewed->sampler;
     resource->width = std::max(1, viewed->width >> view.mipLevel);
     resource->height = std::max(1, viewed->height >> view.mipLevel);
@@ -466,6 +647,8 @@ Texture Device::createView(const Texture& texture, const TextureView& view) {
     resource->label = viewed->label;
     resource->baseMipLevel = view.mipLevel;
     resource->viewed = viewed;
+    resource->baseLayer = view.layer;
+    state->views.add(resource);
     return Texture(std::move(resource));
 }
 
@@ -664,7 +847,7 @@ Texture Device::createAttachment(const gpu::Device::ImageDesc& shape, std::strin
         throw std::invalid_argument("An attachment that draws sample has one sample and one mip level, and keeps what its passes leave in it.");
     }
 
-    Texture made = state->createTargetTexture(shape, state->samplers.settle({}));
+    Texture made = state->createTargetTexture(shape, state->samplers.settle({.announcesLoss = false}));
     setTextureLabel(made, label);
     return made;
 }
@@ -804,9 +987,11 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     std::size_t bytes = DeviceState::getImageBytes(image.getWidth(), image.getHeight(), gpu::Device::PixelFormat::Rgba8);
     int mipLevels = 1;
     const TextureData shape{.width = image.getWidth(), .height = image.getHeight()};
-    const gpu::Device::Image created = resource->dynamic ? state->createStagedImage(shape, resource->generatesMipmaps, mipLevels) : state->createTextureImage(image, resource->options.hasMipmaps(), bytes, mipLevels);
+    GpuObject<gpu::Device::Image> created = resource->dynamic ? state->createStagedImage(shape, resource->generatesMipmaps, mipLevels) : state->createTextureImage(image, resource->options, bytes, mipLevels);
     StreamedTexture::end(*resource);
-    resource->image = state->own(created);
+    resource->image = std::move(created);
+    resource->content.reset();
+    resource->emptied = false;
     resource->frame = false;
     state->setFormat(*resource, gpu::Device::PixelFormat::Rgba8);
     resource->width = image.getWidth();
@@ -814,12 +999,18 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     resource->mipLevels = mipLevels;
     resource->tracked.setBytes(bytes);
     ++resource->revision;
+    renewViews(*resource);
 
     // The region that waited for an upload belongs to the old image, so the new pixels go whole.
     if (resource->dynamic) {
         TextureUploads::discard(*resource, 0);
         state->uploads.stage(resource, 0, image.getPixels(), {0, 0, image.getWidth(), image.getHeight()});
+        return;
     }
+
+    // The image of any other texture holds every level from the start.
+    resource->staged.clear();
+    resource->generatesMipmaps = false;
 }
 
 // The device imports the frame first, so a frame that it refuses leaves the texture as it was, and the image of the texture stays for the frames that follow at its size and format. The pixels that waited for an upload belong to the image that the frame replaces, so they go with it.
@@ -852,7 +1043,7 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
     GpuObject<gpu::Device::Image> imported = state->own(gpu.importFrame(std::move(frame)));
     const bool kept = resource->frame && resource->width == width && resource->height == height && resource->format == format;
     if (!kept) {
-        resource->image = state->own(gpu.makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-stream-frame"}));
+        resource->image = state->makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-stream-frame"});
         state->setFormat(*resource, format);
         resource->width = width;
         resource->height = height;
@@ -921,15 +1112,45 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
     }
 
     StreamedTexture::move(*replacement, resource);
-    resource->image = std::move(replacement->image);
-    resource->format = replacement->format;
-    resource->filterable = replacement->filterable;
-    resource->width = replacement->width;
-    resource->height = replacement->height;
-    resource->mipLevels = replacement->mipLevels;
-    resource->layers = replacement->layers;
-    resource->tracked.setBytes(replacement->tracked.getBytes());
-    ++resource->revision;
+    takeImage(resource, *replacement);
+}
+
+// A texture whose smaller levels the GPU makes holds nothing until its first level uploads, so what the new one still waits to upload moves with its image.
+void Device::takeImage(const std::shared_ptr<TextureResource>& texture, TextureResource& made) {
+    TextureResource& resource = *texture;
+    resource.image = std::move(made.image);
+    resource.content = std::move(made.content);
+    resource.format = made.format;
+    resource.filterable = made.filterable;
+    resource.width = made.width;
+    resource.height = made.height;
+    resource.mipLevels = made.mipLevels;
+    resource.layers = made.layers;
+    resource.generatesMipmaps = made.generatesMipmaps;
+    state->uploads.move(made, texture);
+    resource.tracked.setBytes(made.tracked.getBytes());
+    resource.emptied = false;
+    ++resource.revision;
+    renewViews(resource);
+}
+
+void Device::renewViews(const TextureResource& resource) {
+    // clang-format off
+    state->views.forEach([&](TextureResource& view) {
+        const bool fits = view.baseMipLevel + view.mipLevels <= resource.mipLevels && (resource.type == gpu::Device::TextureType::Volume || view.baseLayer + view.layers <= resource.layers);
+        if (view.viewed.get() != &resource || !fits) {
+            return;
+        }
+
+        const bool volume = resource.type == gpu::Device::TextureType::Volume;
+        const int layers = volume ? resource.layers : view.layers;
+        view.image = state->makeView({.image = resource.image.get(), .type = view.type, .baseMipLevel = view.baseMipLevel, .mipLevels = view.mipLevels, .baseLayer = view.baseLayer, .layers = layers, .label = "haylen-texture-view"});
+        view.width = std::max(1, resource.width >> view.baseMipLevel);
+        view.height = std::max(1, resource.height >> view.baseMipLevel);
+        view.layers = volume ? std::max(1, resource.layers >> view.baseMipLevel) : view.layers;
+        state->setFormat(view, resource.format);
+    });
+    // clang-format on
 }
 
 void Device::readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner) {
@@ -1003,10 +1224,8 @@ void Device::validateDisplay(const Texture& texture, const TextureDisplay& displ
 
 void Device::readTextures(std::vector<Texture>& textures) const {
     textures.clear();
-    for (const std::weak_ptr<TextureResource>& entry : state->textures) {
-        if (std::shared_ptr<TextureResource> resource = entry.lock()) {
-            textures.emplace_back(std::move(resource));
-        }
+    for (std::shared_ptr<TextureResource>& resource : state->textures.getObjects()) {
+        textures.emplace_back(std::move(resource));
     }
 }
 
@@ -1129,6 +1348,7 @@ void Device::updateTexture(const Texture& texture, int layer, std::span<const st
     }
 
     state->uploads.stage(resource, layer, pixels, changed);
+    resource->emptied = false;
     ++resource->revision;
 }
 
@@ -1180,6 +1400,10 @@ bool Device::isStreaming() const noexcept {
     return state->streaming.isBusy();
 }
 
+bool Device::isRestoringLevels() const noexcept {
+    return state->streaming.isRestoring();
+}
+
 void Device::streamLevels(bool drew) {
     state->streaming.update(*this, drew);
 }
@@ -1196,6 +1420,34 @@ void Device::retain(const Texture& texture) {
         resource->retainedFrame = state->frame;
         state->retained.push_back(resource);
     }
+}
+
+GpuObject<gpu::Device::Image> Device::makeImage(const gpu::Device::ImageDesc& desc, bool keepContent) {
+    return state->makeImage(desc, keepContent);
+}
+
+GpuObject<gpu::Device::Image> Device::makeView(const gpu::Device::ViewDesc& desc) {
+    return state->makeView(desc);
+}
+
+GpuObject<gpu::Device::Buffer> Device::makeBuffer(const gpu::Device::BufferDesc& desc, bool keepContent) {
+    return state->makeBuffer(desc, keepContent);
+}
+
+GpuObject<gpu::Device::Sampler> Device::makeSampler(const gpu::Device::SamplerDesc& desc) {
+    return state->keep(state->gpu->makeSampler(desc), desc);
+}
+
+GpuObject<gpu::Device::Pipeline> Device::makePipeline(const gpu::Device::PipelineDesc& desc) {
+    return state->keep(state->gpu->makePipeline(desc), desc);
+}
+
+GpuObject<gpu::Device::Pipeline> Device::makeComputePipeline(const gpu::Device::ComputePipelineDesc& desc) {
+    return state->keep(state->gpu->makeComputePipeline(desc), desc);
+}
+
+GpuObject<gpu::Device::QuerySet> Device::makeQuerySet(const gpu::Device::QuerySetDesc& desc) {
+    return state->keep(state->gpu->makeQuerySet(desc), desc);
 }
 
 template <typename Handle> GpuObject<Handle> Device::own(Handle handle) const noexcept {
@@ -1218,6 +1470,7 @@ std::optional<double> Device::getGpuFrameSeconds() const noexcept {
 }
 
 void Device::setPassTiming(bool enabled) {
+    state->passTiming = enabled;
     state->gpu->setPassTiming(enabled);
 }
 
@@ -1246,7 +1499,7 @@ void Device::readPools(std::vector<Pool>& pools) const {
 void Device::collectGarbage() {
     state->retained.clear();
     ++state->frame;
-    state->graveyard->collect(*state->gpu);
+    state->graveyard->collect(*state->gpu, state->objects);
 }
 
 void Device::followSpareMemory(double seconds) {
@@ -1327,7 +1580,7 @@ void Device::finishPipelines() {
 
 // A trim may come in the middle of a frame, so the textures that the frame keeps stay.
 void Device::trim() {
-    state->graveyard->collect(*state->gpu);
+    state->graveyard->collect(*state->gpu, state->objects);
     state->gpu->trim();
     state->spare = state->gpu->getSpareBytes();
     state->sinceSpareGrew.reset();

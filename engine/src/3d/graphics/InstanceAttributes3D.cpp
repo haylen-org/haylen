@@ -80,7 +80,7 @@ void InstanceAttributes3D::prepareImage(graphics::Device& device, int rows, int 
     }
 
     imageRows = std::max(rows, std::min(imageRows * 2, maxRows));
-    image = device.own(device.getGpu().makeImage({.width = Mesh3D::kDeformationWidth, .height = imageRows, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-attributes3d"}));
+    image = device.makeImage({.width = Mesh3D::kDeformationWidth, .height = imageRows, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-attributes3d"});
 }
 
 } // namespace haylen::graphics3d

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace haylen::core {
@@ -36,6 +37,18 @@ template <typename T> class LiveObjects final {
                 visit(*object);
             }
         }
+    }
+
+    // The objects that still live, for a caller that hands them on.
+    [[nodiscard]] std::vector<std::shared_ptr<T>> getObjects() const {
+        std::vector<std::shared_ptr<T>> living;
+        for (const std::weak_ptr<T>& known : objects) {
+            if (std::shared_ptr<T> object = known.lock()) {
+                living.push_back(std::move(object));
+            }
+        }
+
+        return living;
     }
 
     void clear() noexcept {

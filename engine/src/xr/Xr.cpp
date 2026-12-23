@@ -195,6 +195,17 @@ void Xr::collect() {
     std::erase_if(sessions, [](const std::shared_ptr<Session>& session) { return session->getState() == Session::State::Ended; });
 }
 
+void Xr::loseDevice() {
+    const std::vector<std::shared_ptr<Session>> open = sessions;
+    for (const std::shared_ptr<Session>& session : open) {
+        if (session->getMode() != Session::Mode::Inline) {
+            session->apply({.kind = SessionClient::EventKind::StateChanged, .state = Session::State::Ended});
+        }
+    }
+
+    collect();
+}
+
 void Xr::inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<HaylenHandle> runtime)> done) {
     if (!alive) {
         throw std::logic_error("The XR plugin has not started.");

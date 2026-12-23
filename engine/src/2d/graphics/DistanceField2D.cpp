@@ -28,7 +28,7 @@ DistanceField2D::DistanceField2D(const Options& options) : area(options.area), c
     squared.assign(cells, std::numeric_limits<float>::infinity());
     inside.resize(cells);
     values.assign(cells, kFar);
-    halves.resize(cells);
+    image->halves.resize(cells);
 }
 
 void DistanceField2D::build(const Shapes& shapes) {
@@ -75,14 +75,19 @@ void DistanceField2D::build(const Shapes& shapes) {
 
 void DistanceField2D::upload(graphics::Device& device) {
     for (std::size_t cell = 0; cell < values.size(); ++cell) {
-        halves[cell] = math::HalfFloat::fromFloat(std::clamp(values[cell], -math::HalfFloat::kLargest, math::HalfFloat::kLargest));
+        image->halves[cell] = math::HalfFloat::fromFloat(std::clamp(values[cell], -math::HalfFloat::kLargest, math::HalfFloat::kLargest));
     }
 
-    if (!texture.isValid()) {
-        texture = device.createDynamicDistanceTexture(columns, rows, halves, {.filter = graphics::Texture::Filter::Linear});
+    if (!image->texture.isValid()) {
+        image->texture = device.createDynamicDistanceTexture(columns, rows, image->halves, {.filter = graphics::Texture::Filter::Linear});
+        device.follow(image);
         return;
     }
 
+    image->write(device);
+}
+
+void DistanceField2D::Image::write(graphics::Device& device) {
     device.updateTexture(texture, std::span(reinterpret_cast<const std::uint8_t*>(halves.data()), halves.size() * sizeof(std::uint16_t)));
 }
 

@@ -92,7 +92,7 @@ graphics::ComputeProgram::Resource GpuSimulation2D::writeUniforms(std::span<cons
     const std::size_t slot = (block.size() + gpu::Device::kUniformBufferAlignment - 1) / gpu::Device::kUniformBufferAlignment * gpu::Device::kUniformBufferAlignment;
     if (!uniforms.isValid() || uniformOffset + slot > uniforms.getSize()) {
         const std::size_t size = std::max({uniforms.isValid() ? uniforms.getSize() * 2 : 0, kUniformSlots * gpu::Device::kUniformBufferAlignment, uniformOffset + slot});
-        uniforms = device.createBuffer(size, {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-uniforms"});
+        uniforms = device.createBuffer(size, {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-particles2d-uniforms", .announcesLoss = false});
         uniformOffset = 0;
     }
 

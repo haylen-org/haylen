@@ -16,6 +16,7 @@
 
 namespace haylen::graphics {
 
+class ContentCopy;
 class Device;
 class StreamedTexture;
 class TextureSimulation;
@@ -125,6 +126,11 @@ class TextureResource final {
         return simulated;
     }
 
+    // Whether its pixels went with a lost GPU device and nothing brought them back since.
+    [[nodiscard]] bool isEmptied() const noexcept {
+        return viewed != nullptr ? viewed->emptied : emptied;
+    }
+
     // Whether the colors of the texture are multiplied by their alpha, as canvases leave them in the image of a render target, while any other texture holds its colors as they are.
     [[nodiscard]] bool isPremultiplied() const noexcept {
         return isTarget() && !isStorage() && !isSimulated();
@@ -166,6 +172,7 @@ class TextureResource final {
     bool storage = false;
     bool simulated = false;
     int baseMipLevel = 0;
+    int baseLayer = 0;
     std::uint64_t revision = 0;
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     int layers = 1;
@@ -189,6 +196,11 @@ class TextureResource final {
     bool pending = false;
     std::uint64_t uploadedAt = 0;
     std::vector<StagedLayer> staged;
+
+    // The pixels of the first level of a texture that keeps them while the GPU generates its smaller levels, whose image starts without pixels.
+    std::shared_ptr<const ContentCopy> content;
+
+    bool emptied = false;
     debug::TrackedObject tracked;
 };
 

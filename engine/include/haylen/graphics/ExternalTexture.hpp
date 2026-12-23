@@ -82,6 +82,9 @@ class ExternalTexture final {
         return shown.timestamp;
     }
 
+    // Uploads the pixels that the texture shows again, for a GPU device that replaced a lost one. A frame of a buffer of the platform lived on the lost device alone, so the texture stays empty until the next frame of its producer.
+    void refill(Device& device);
+
     // Lets go of the texture and the listeners when the engine that draws it stops. The newest frame stays for the next engine.
     void detach();
 

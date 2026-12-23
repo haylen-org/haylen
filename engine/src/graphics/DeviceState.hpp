@@ -5,9 +5,13 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "graphics/CaptureRequest.hpp"
+#include "graphics/DeviceObjects.hpp"
 #include "graphics/ImageClears.hpp"
 #include "graphics/Readbacks.hpp"
 #include "graphics/ResourceGraveyard.hpp"
@@ -17,7 +21,9 @@
 #include "graphics/TextureReads.hpp"
 #include "graphics/TextureUploads.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/SerialQueue.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -29,13 +35,23 @@ namespace haylen::graphics {
 
 class ShaderPackage;
 class TextureResource;
+struct BufferResource;
+struct RenderTargetResource;
 struct ShaderResource;
 
 // The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the levels of streamed ones, the conversions of the frames of streams, the reads with the textures they draw first, the images that start at zero, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
-    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), pipelineCompiles(jobs, core::JobSystem::Pool::Task), pipelineWrites(jobs, core::JobSystem::Pool::Io), samplers(*gpu), streaming(jobs) {}
+    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& workers) : jobs(workers), gpu(std::move(device)), preparations(workers, core::JobSystem::Pool::Task), pipelineCompiles(workers, core::JobSystem::Pool::Task), pipelineWrites(workers, core::JobSystem::Pool::Io), samplers(*gpu), objects(workers), streaming(workers) {}
 
+    core::JobSystem& jobs;
     std::unique_ptr<gpu::Device> gpu;
+
+    // How many GPU devices took the place of another one, counting those that stood in for a lost one, the largest slot that a handle of any of them named, the graphics API and the name of the last one, and whether the passes are measured, which the next device takes over.
+    std::uint32_t losses = 0;
+    std::size_t lastSlot = 0;
+    gpu::Api lostApi = gpu::Api::None;
+    std::string lostAdapter;
+    bool passTiming = false;
 
     // The drivers of some GPU devices keep memory for every thread that calls them, which the end of the thread never gives back, so programs prepare one at a time on the workers of the task pool, which live as long as the engine, and never on the I/O pool, whose idle workers end and whose bursts start a worker for each waiting job.
     core::SerialQueue preparations;
@@ -61,6 +77,21 @@ struct DeviceState {
     double sinceLastDecode = 0.0;
     std::shared_ptr<ResourceGraveyard> graveyard = std::make_shared<ResourceGraveyard>();
     SamplerCache samplers;
+
+    // What brings the objects back on the device that replaces a lost one: their descriptions, the shaders that made programs, the textures, views, render targets and buffers that live, the content that its owners write again, and who follows the device.
+    DeviceObjects objects;
+    core::LiveObjects<ShaderResource> shaders;
+    core::LiveObjects<TextureResource> textures;
+    core::LiveObjects<RenderTargetResource> renderTargets;
+    core::LiveObjects<BufferResource> buffers;
+    core::LiveObjects<TextureResource> views;
+    core::LiveObjects<Device::Content> contents;
+
+    // The textures that came back empty and that the GPU writes, by their images, until a pass or a dispatch writes them.
+    std::unordered_map<std::uint64_t, std::weak_ptr<TextureResource>> unwritten;
+    core::Signal<gpu::Device&> released;
+    core::Signal<gpu::Device&> restored;
+    core::Signal<> refill;
     TextureUploads uploads;
     StreamFrames streams;
     Streaming streaming;
@@ -73,11 +104,6 @@ struct DeviceState {
     // The white textures of the other kinds, by `gpu::Device::TextureType`, made when a material first samples one.
     std::array<Texture, core::EnumNames<gpu::Device::TextureType>::kNames.size()> whites;
     std::uint32_t nextTextureId = 1;
-
-    // Every texture of the device that lives, and how many of them the list holds before it lets go of the ones that went.
-    std::vector<std::weak_ptr<TextureResource>> textures;
-    std::size_t textureRoom = kTextureRoom;
-    static constexpr std::size_t kTextureRoom = 256;
 
     // Gives a new texture its id and lists it with the others.
     void addTexture(const std::shared_ptr<TextureResource>& resource);
@@ -101,7 +127,7 @@ struct DeviceState {
     double sinceUnwrittenPipeline = 0.0;
 
     // Creates the image of a texture, with its mipmaps when asked for, and counts the bytes and the mip levels they hold.
-    [[nodiscard]] gpu::Device::Image createTextureImage(const Image& image, bool mipmaps, std::size_t& bytes, int& mipLevels);
+    [[nodiscard]] GpuObject<gpu::Device::Image> createTextureImage(const Image& image, const Texture::Options& options, std::size_t& bytes, int& mipLevels);
 
     // The layers of the image of texture data as the GPU device counts them: the slices of a volume, and the layers or faces of the other types.
     [[nodiscard]] static int getLayers(const Device::TextureData& data) noexcept;
@@ -123,7 +149,23 @@ struct DeviceState {
     [[nodiscard]] Texture createStagedTexture(const Device::TextureData& data, Texture::Options options, bool dynamic);
 
     // Makes the image of a staged texture of the shape, with every mip level when the GPU generates them.
-    [[nodiscard]] gpu::Device::Image createStagedImage(const Device::TextureData& data, bool mipmaps, int& mipLevels);
+    [[nodiscard]] GpuObject<gpu::Device::Image> createStagedImage(const Device::TextureData& data, bool mipmaps, int& mipLevels);
+
+    // Make an object on the GPU device with what brings it back once another device replaced a lost one, a copy of its content too when `keepContent` asks for it.
+    [[nodiscard]] GpuObject<gpu::Device::Image> makeImage(const gpu::Device::ImageDesc& desc, bool keepContent = true);
+    [[nodiscard]] GpuObject<gpu::Device::Image> makeView(const gpu::Device::ViewDesc& desc);
+    [[nodiscard]] GpuObject<gpu::Device::Buffer> makeBuffer(const gpu::Device::BufferDesc& desc, bool keepContent = true);
+    template <typename Handle, typename Desc> [[nodiscard]] GpuObject<Handle> keep(Handle handle, const Desc& desc) {
+        GpuObject<Handle> made = own(handle);
+        objects.keep(handle, desc);
+        return made;
+    }
+
+    // Sends the pixels of the textures that bring theirs through an upload again, zeros for a dynamic one, whose pixels nobody keeps, and notes the textures that came back empty.
+    void restoreTextures();
+
+    // Takes the mark of an empty texture off once a pass or a dispatch writes its image.
+    void noteWritten(gpu::Device::Image image);
 
     // Wraps an object of the GPU device in its owner, which hands it to the graveyard when it goes.
     template <typename Handle> [[nodiscard]] GpuObject<Handle> own(Handle handle) const noexcept {

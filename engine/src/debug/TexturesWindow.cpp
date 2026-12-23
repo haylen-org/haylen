@@ -275,7 +275,7 @@ void TexturesWindow::draw(ui::Gui& gui, const graphics::Texture& texture) {
     const int width = std::max(1, static_cast<int>(size.x * scale));
     const int height = std::max(1, static_cast<int>(size.y * scale));
     if (!picture.isValid() || picture.getWidth() != width || picture.getHeight() != height) {
-        picture = engine.getGraphics().createRenderTarget(width, height);
+        picture = engine.getGraphics().createRenderTarget(width, height, {}, {.announcesLoss = false});
         engine.getService<ui::Ui>().getImages().setTexture(kPicture, picture.getTexture());
     }
 

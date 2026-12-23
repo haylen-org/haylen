@@ -9,6 +9,7 @@
 #include <variant>
 
 #include "core/EmbeddedFiles.hpp"
+#include "core/FailureList.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -38,6 +39,12 @@ void TextureReads::draw(Device& device, Readbacks& readbacks) {
         } catch (const std::exception& error) {
             Readbacks::fail(entry.done, error.what());
         }
+    }
+}
+
+void TextureReads::failAll(const std::string& reason, core::FailureList& failures) {
+    for (Waiting& entry : std::exchange(waiting, {})) {
+        failures.attempt([&entry, &reason] { Readbacks::fail(entry.done, reason); });
     }
 }
 
@@ -105,7 +112,7 @@ RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Dev
     const int width = std::max(1, texture.getWidth() >> place.mipLevel);
     const int height = std::max(1, texture.getHeight() >> place.mipLevel);
     const std::size_t count = floats ? kChannels : 1;
-    RenderTarget target = device.createRenderTarget(width, height, {}, {.colors = std::vector(count, gpu::Device::PixelFormat::Rgba8)});
+    RenderTarget target = device.createRenderTarget(width, height, {}, {.colors = std::vector(count, gpu::Device::PixelFormat::Rgba8), .announcesLoss = false});
     const gpu::Device::Pipeline pipeline = getPipeline(device, texture.getType(), floats ? Output::Floats : Output::Bytes);
 
     std::array<gpu::Device::ColorAttachment, kChannels> colors{};
@@ -197,7 +204,7 @@ gpu::Device::Pipeline TextureReads::getPipeline(Device& device, std::uint64_t ke
     std::array<gpu::Device::ColorTarget, kChannels> targets{};
     targets.fill({.format = format});
     const Shader::Program& made = shader->getProgram(device, program);
-    GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = std::span(targets).first(colors), .label = "haylen-texture-read"}));
+    GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(targets).first(colors), .label = "haylen-texture-read"});
     return shader->keepPipeline(key, std::move(pipeline));
 }
 

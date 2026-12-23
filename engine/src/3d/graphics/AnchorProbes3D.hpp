@@ -66,6 +66,9 @@ class AnchorProbes3D final {
     // Lets go of the anchors that nothing else owns and of what the probes keep for cameras that no anchor names, once the frame ended.
     void prune() noexcept;
 
+    // Measures every anchor again, without the reads that wait on a GPU device that was lost.
+    void forgetMeasures();
+
   private:
     // An anchor and where it stood when its camera last measured it.
     struct Entry {

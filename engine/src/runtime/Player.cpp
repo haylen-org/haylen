@@ -27,6 +27,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -142,7 +143,8 @@ bool Player::isLaunchForwarded() noexcept {
 }
 
 const core::AppConfig& Player::getOpeningConfig() noexcept {
-    return getCurrent().pending.config;
+    const Player& runtime = getCurrent();
+    return runtime.recovering ? runtime.engine->getConfig() : runtime.pending.config;
 }
 
 math::Vec2 Player::getOpeningSize() noexcept {
@@ -227,26 +229,58 @@ bool Player::openGpuDevice() {
     const std::vector<std::string>& removed = getOpeningConfig().engine.remove;
     const bool xr = std::ranges::find(removed, std::string_view("haylen.xr")) == removed.end();
     const gpu::DeviceOptions options{.validation = validation, .adapter = opening.adapter, .extendedRange = opening.dynamicRange == Window::DynamicRange::Extended, .displayP3 = opening.colorSpace == Window::ColorSpace::DisplayP3, .xrCompatible = xr, .pipelineCache = findPipelineCache(getOpeningConfig())};
-    runtime.openedDevice = runtime.graphics->open(runtime.window, options);
+    runtime.openedDevice = runtime.graphics->open(runtime.window, options, std::chrono::steady_clock::now());
     return runtime.openedDevice != nullptr;
 }
 
-// A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, on which the app starts again once the window prepared it.
+// A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, on which the app goes on with its whole state once the window prepared it. The lost device goes first, since a window takes one device at a time.
 void Player::replaceLostDevice() {
-    if (engine == nullptr || !engine->getGraphics().getGpu().isLost()) {
+    if (engine == nullptr || (!recovering && !engine->getGraphics().getGpu().isLost())) {
         return;
     }
 
-    if (const std::optional<std::string> failure = graphics->recordLoss()) {
-        fail(*failure);
+    try {
+        if (!recovering) {
+            if (const std::optional<std::string> failure = graphics->recordLoss(std::chrono::steady_clock::now())) {
+                fail(*failure);
+                return;
+            }
+
+            if (window.isContextLost()) {
+                core::Log::info("The window lost the context of its graphics API, such as a canvas whose WebGL2 context the browser took, so the app goes on once the context comes back.");
+            }
+
+            engine->loseGraphics(gpu::Devices::createLost(engine->getGraphics().getGpu()));
+            recovering = true;
+            Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::DeviceChanged);
+        }
+
+        if (openGpuDevice()) {
+            restoreGraphics();
+        }
+    } catch (const std::exception& error) {
+        fail(error.what());
+    }
+}
+
+// The objects of an app belong to the features and the formats of the GPU that they were made for, so an app whose graphics API starts no more, or whose adapter is gone, starts again on the device that took its place.
+// The app hears what it missed before anything newer, so an event that arrives while it hears the others waits behind them.
+void Player::restoreGraphics() {
+    if (!engine->getGraphics().canRestore(*openedDevice)) {
+        core::Log::warning("The app starts again, since another GPU or graphics API took the place of the lost one.");
+        restart();
         return;
     }
 
-    if (window.isContextLost()) {
-        core::Log::info("The window lost the context of its graphics API, such as a canvas whose WebGL2 context the browser took, so the app starts again once the context comes back.");
+    engine->restoreGraphics(std::move(openedDevice));
+    for (std::size_t index = 0; index < missed.size(); ++index) {
+        const Event event = missed[index];
+        hand(event);
     }
 
-    restart();
+    missed.clear();
+    recovering = false;
+    Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::DeviceChanged);
 }
 
 void Player::followSurface() {
@@ -292,8 +326,11 @@ void Player::setPaused(bool value) {
         return;
     }
 
-    if (const std::optional<Event> event = runtime.reported.setPaused(value)) {
+    const std::optional<Event> event = runtime.reported.setPaused(value);
+    if (event && !runtime.recovering) {
         runtime.engine->handleEvent(*event);
+    } else if (event) {
+        runtime.missed.push_back(*event);
     }
 }
 
@@ -511,11 +548,11 @@ void Player::initialize() {
     runtime.launchWhenReady();
 }
 
-// A lost device gives way at every frame, before the device answers whether it takes the frame, since the frames in flight on a context that the platform lost and restored never end.
+// A lost device gives way at every frame, before the device answers whether it takes the frame, since the frames in flight on a context that the platform lost and restored never end. An app that waits for the next device plays no frame.
 void Player::frame(double seconds) {
     Player& runtime = getCurrent();
     runtime.replaceLostDevice();
-    if (runtime.reported.isPaused()) {
+    if (runtime.reported.isPaused() || runtime.recovering) {
         return;
     }
 
@@ -582,6 +619,9 @@ void Player::play(double seconds) {
     endSplashScreenWhenDue();
     engine->frame(seconds);
     played = true;
+    if (engine->isDrawing()) {
+        graphics->recordFrame(std::chrono::steady_clock::now());
+    }
 }
 
 // The session scans the package folder it is given or connects to the development server whose address the launch gave, and the reporter of the platform, such as the page, hears what every batch of changes did, as the web editor shows it.
@@ -779,6 +819,8 @@ void Player::close() noexcept {
 
     Process::getCurrent().setExitStatus(engine->getExitStatus());
     engine.reset();
+    recovering = false;
+    missed.clear();
 
     if (playing) {
         Process::getCurrent().getEmbedding().report(core::EmbeddingClient::ReportKind::Stopped);
@@ -792,6 +834,20 @@ void Player::deliver(const Event& event) {
         return;
     }
 
+    // An app that waits for a GPU device hears what it missed once the next one took its place, besides a quit, which it could not answer.
+    if (recovering) {
+        if (event.type == Event::Type::QuitRequested) {
+            appWindow.closeWindow();
+        }
+
+        missed.push_back(event);
+        return;
+    }
+
+    hand(event);
+}
+
+void Player::hand(const Event& event) {
     // The swapchain follows the drawable of the window before the app hears that it changed.
     if (event.type == Event::Type::Resized && event.output == 0) {
         followSurface();

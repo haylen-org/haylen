@@ -19,6 +19,9 @@ class ImageClears final {
     // Owes every image whose owner is still there its clear again, once a device that replaces a lost one made the images again under the handles that they had.
     void restore();
 
+    // Whether the image still waits for its clear.
+    [[nodiscard]] bool owes(gpu::Device::Image image) const noexcept;
+
     // Draws the clears that are owed in passes of the composer, before the other passes of its frame.
     void draw(FrameComposer& composer);
 

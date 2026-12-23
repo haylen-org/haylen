@@ -313,7 +313,7 @@ void ModelView3D::draw(ui::Context& context, const math::Rect2D& bounds, const C
     const int width = std::clamp(static_cast<int>(std::lround(bounds.width * std::fabs(scale.x) * density.x)), 1, kMaxSide);
     const int height = std::clamp(static_cast<int>(std::lround(bounds.height * std::fabs(scale.y) * density.y)), 1, kMaxSide);
     if (!target.isValid() || target.getTexture().getSize() != math::Vec2{static_cast<float>(width), static_cast<float>(height)}) {
-        target = engine.getGraphics().createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
+        target = engine.getGraphics().createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear}, {.announcesLoss = false});
         invalidatePaint();
     }
 

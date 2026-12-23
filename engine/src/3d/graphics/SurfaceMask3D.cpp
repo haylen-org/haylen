@@ -10,20 +10,19 @@ void SurfaceMask3D::prepare(graphics::Device& device, int viewWidth, int viewHei
         return;
     }
 
-    gpu::Device& gpu = device.getGpu();
     width = viewWidth;
     height = viewHeight;
     samples = viewSamples;
     layers = viewLayers;
     constexpr auto kTarget = gpu::Device::ImageKind::RenderTarget;
     const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    mask = device.own(gpu.makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = kFormat, .kind = kTarget, .label = "haylen-mask3d"}));
+    mask = device.makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = kFormat, .kind = kTarget, .label = "haylen-mask3d"});
 
     // A transient image is flat, so the depth of the two views of an array keeps memory of its own.
-    depth = device.own(gpu.makeImage({.type = type, .width = width, .height = height, .layers = layers, .sampleCount = samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = layers == 1, .label = "haylen-mask3d-depth"}));
+    depth = device.makeImage({.type = type, .width = width, .height = height, .layers = layers, .sampleCount = samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = layers == 1, .label = "haylen-mask3d-depth"});
     maskSamples = {};
     if (samples > 1) {
-        maskSamples = device.own(gpu.makeImage({.width = width, .height = height, .sampleCount = samples, .format = kFormat, .kind = kTarget, .transient = true, .label = "haylen-mask3d-samples"}));
+        maskSamples = device.makeImage({.width = width, .height = height, .sampleCount = samples, .format = kFormat, .kind = kTarget, .transient = true, .label = "haylen-mask3d-samples"});
     }
 }
 

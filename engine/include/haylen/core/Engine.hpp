@@ -536,6 +536,16 @@ class Engine final {
     void completeFrame();
     void handleEvent(const platform::Event& event);
 
+    // Lets go of the GPU device that was lost and keeps another lost one in its place, such as the one of `gpu::Devices::createLost`, until `restoreGraphics` brings the device that replaces it. The player runs no frame in between, and the app keeps its whole state.
+    void loseGraphics(std::unique_ptr<gpu::Device> standIn);
+
+    // Takes the GPU device that replaces the lost one, as `graphics::Device::restore` does, and brings back what the engine draws with. The app stands still and draws nothing until its files loaded again, and then hears `graphics::Device::GraphicsRestored`. Throws what the new device refuses, which leaves nothing for the app to go on with.
+    void restoreGraphics(std::unique_ptr<gpu::Device> device);
+
+    // The two steps for the engine of an embedded app, whose GPU device forwards to the one of the app around it: the first as that app lets go of its device, and the second once every object of both apps came back.
+    void loseGraphicsObjects(gpu::Device& standIn);
+    void refillGraphics();
+
     // Queues input of the player that the engine handles at the start of its next frame as the input of the platform, so the filters, the UI, the gestures, the listeners and the action map read it, such as the input of a test, of a tutorial that plays by itself or of a remote control over the network. Throws `std::invalid_argument` for an event that is no input of the player.
     void postInput(const platform::Event& event);
     void stop();
@@ -792,6 +802,8 @@ class Engine final {
   private:
     // Registers the events that the engine and the services it owns publish.
     static void registerEvents(TypeRegistry& types);
+    void finishRestoring();
+    void reportFailures(const std::vector<std::exception_ptr>& failures);
 
     // Tells the observer of the calls of the host that one runs, for as long as the scope lives.
     class EntryScope final {

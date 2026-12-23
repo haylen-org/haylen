@@ -59,13 +59,14 @@ Every renderer, the built-in ones and the renderers of plugins, reaches the GPU 
 - `getOffscreenFormat()` names the format of the offscreen images that renderers draw into before the screen.
 - `createRenderTarget(width, height, options, attachments)` makes a render target with its colors, its depth, its samples and its resolves, and `RenderTarget::getColorAttachment`, `getDepthAttachment` and `losesSamples` name the images that a pass draws into.
 - `retain(texture)` keeps a texture alive until the frame ends with `collectGarbage`, once however many draws use it, so a draw recorded in the frame never loses its texture before the frame is submitted.
-- `own(handle)` wraps an image, a buffer, a program, a pipeline, a sampler or a set of occlusion queries that the renderer made, such as a sampler that compares depths, in a `graphics::GpuObject`, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
+- `makeImage(desc)`, `makeView(desc)`, `makeBuffer(desc)`, `makeSampler(desc)`, `makePipeline(desc)`, `makeComputePipeline(desc)` and `makeQuerySet(desc)` make an object on the device in a `graphics::GpuObject`, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it. The graphics device also keeps the description, so the object [comes back](#objects-that-come-back) after a lost device.
+- `own(handle)` wraps an object that the renderer made or imported on the `gpu::Device` by itself in such a `graphics::GpuObject`. It does not come back after a lost device.
 
 The handle of a texture holds a `graphics::TextureResource`, whose accessors give the image, the sampler, the format, the type, the mip levels, which renderers bind. A `graphics::Shader` makes its programs on the device with `getProgram(device, name)`, finds the vertex inputs of a program with `findAttribute`, compiles ahead with `prepare` and keeps the pipelines that renderers make from its programs under their own keys with `findPipeline` and `keepPipeline`, which go with the programs once the shader changes.
 
 ```cpp
 const haylen::graphics::Shader::Program& made = shader.getProgram(device, "mesh3d");
-haylen::graphics::GpuObject<haylen::gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = colors}));
+haylen::graphics::GpuObject<haylen::gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = colors});
 haylen::gpu::Device::Bindings bindings;
 bindings.textures[0] = texture.getResource()->getImage();
 bindings.samplers[0] = device.getSampler(texture.getOptions());
@@ -99,9 +100,9 @@ A pipeline whose description names a `compileQueue` compiles in the background, 
 The function `isPipelineCompiling` answers `true` while a pipeline still compiles, and a pass that applies it then breaks the rule `PipelineCompile`. So the renderer skips the draws of that pipeline and shows nothing of what it drew, as the [3D renderer](../3d/performance.md#pipelines-that-compile-in-the-background) does with the pipelines of its surfaces. The device takes the pipelines that compiled at the start of each pass. A compilation that fails logs the reason that the graphics API gives, and applying its pipeline breaks the same rule. A pipeline of the swapchain never names a queue.
 
 ```cpp
-const gpu::Device::Pipeline pipeline = device.getGpu().makePipeline({.program = program, .colors = targets, .compileQueue = &device.getPipelineQueue(), .label = "surface"});
-if (!device.getGpu().isPipelineCompiling(pipeline)) {
-    device.getGpu().applyPipeline(pipeline);
+const graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = program, .colors = targets, .compileQueue = &device.getPipelineQueue(), .label = "surface"});
+if (!device.getGpu().isPipelineCompiling(pipeline.get())) {
+    device.getGpu().applyPipeline(pipeline.get());
 }
 ```
 
@@ -203,6 +204,24 @@ constexpr std::array attributes{
     Device::VertexAttribute{.location = 2, .offset = 16, .format = Device::VertexFormat::UShort2Normalized},
     Device::VertexAttribute{.location = 3, .buffer = 1, .format = Device::VertexFormat::Float4},
 };
+```
+
+### Objects that come back
+
+The `graphics::Device` keeps a record of every object that its `make` calls made: the description, with its own copy of the labels and the lists it names, and the content where the engine can bring it back. Once another GPU device replaced a lost one, `restore` makes every object again under the handle it had, first the samplers, the images, the views and the buffers, then the programs from their shader packages and the pipelines from those programs.
+
+| Object | What comes back in it |
+| --- | --- |
+| An image with pixels in its description, a texture made from pixels | Its pixels, from a copy that a worker compresses. |
+| An immutable buffer | Its bytes, from a copy that a worker compresses. |
+| A dynamic texture, a render target, a depth stencil image, a storage image | Nothing. A dynamic texture holds zeros until it is written again. |
+| A buffer that changes | Zeros, until its owner writes it again. |
+
+The option `keepContent` of `Texture::Options` and `Buffer::Options`, and the second argument of `makeImage` and `makeBuffer`, turn the copy off for content that its owner brings again by itself, such as the texture of a file. The field `memory.copies` of [`debug.stats()`](../lua-api/debug.md#debugstats) counts the bytes of the copies.
+
+```cpp
+haylen::graphics::GpuObject<haylen::gpu::Device::Buffer> quad = device.makeBuffer({.data = std::as_bytes(std::span(vertices)), .usage = {.vertex = true}, .label = "quad"});
+haylen::graphics::GpuObject<haylen::gpu::Device::Buffer> baked = device.makeBuffer({.data = bytes, .usage = {.vertex = true}, .label = "baked"}, false);
 ```
 
 ## Buffers
@@ -688,9 +707,59 @@ A device made with `displayP3` in its `gpu::DeviceOptions` shows the window in t
 
 ## Lost devices
 
-A device is lost when the GPU resets or is removed, when its driver fails or updates, when the system revokes the GPU, or when an OpenGL or WebGL context is lost. `isLost` then answers `true`, and the device stops waiting for the GPU and recording work. Every device acts the same way from then on, wherever the loss found it: each `make` returns a handle of its own that names nothing on the lost device, under which the device that replaces it can make the object, each import returns such a handle too, `destroy` ignores them, the writes, copies, passes, draws and debug groups do nothing, `commit` ends the frame wherever it stood, inside a pass or a debug group as well, and a read returns a `Readback` whose `poll` fails with the sentence of a copy that the GPU never finished, so the frame thread meets no exception until the player replaces the device. `gpu::NullDevice::lose` loses the null device the same way for the engine tests. The player checks it at the start of every frame on every platform, logs which API stopped and makes a new device through the same API, on a new context for OpenGL and OpenGL ES and on the restored context of the canvas for WebGL2, and starts the app again on it. An EGL context of Android that reports itself lost counts that loss through `getLossCount` of `gpu::GlContext`, so the OpenGL ES device that draws through it reports itself lost. A lost device gets one replacement, and a replacement that cannot start gives way to the next API of the order, so a Vulkan device that cannot start again gives way to OpenGL ES. A replacement that is lost too shows a GPU that keeps no device for the app, so the player ends the app through `Player::fail`, whose reason reaches the log and the web page, and a window of the desktop closes with the exit status 1. No API that starts for the next app ends the app the same way. The class `platform::GraphicsStartup` holds these rules for every platform layer, and its tests drive it with a window and devices of the graphics APIs that record what it asks for. A lost surface is not a lost device: the platform calls `detachSurface` and `attachSurface` and the app goes on.
+A device is lost when the GPU resets or is removed, when its driver fails or updates, when the system revokes the GPU, or when an OpenGL or WebGL context is lost. `isLost` then answers `true`, and the device stops waiting for the GPU and recording work. Every device acts the same way from then on, wherever the loss found it: each `make` returns a handle of its own that names nothing on the lost device, under which the device that replaces it makes the object, each import returns such a handle too, `destroy` ignores them, the writes, copies, passes, draws and debug groups do nothing, `commit` ends the frame wherever it stood, inside a pass or a debug group as well, and a read returns a `Readback` whose `poll` fails with the sentence of a copy that the GPU never finished, so the frame thread meets no exception until the player replaces the device. `gpu::NullDevice::lose` loses the null device the same way for the engine tests. The player checks it at the start of every frame on every platform, logs which API stopped and makes a new device through the same API, on a new context for OpenGL and OpenGL ES and on the restored context of the canvas for WebGL2, and the app [goes on with it](#the-app-goes-on). An EGL context of Android that reports itself lost counts that loss through `getLossCount` of `gpu::GlContext`, so the OpenGL ES device that draws through it reports itself lost. A replacement that cannot start gives way to the next API of the order, so a Vulkan device that cannot start again gives way to OpenGL ES. A replacement that is lost within `GraphicsStartup::kRepeatedLoss`, one minute from its first frame, or from its start while it showed none, shows a GPU that keeps no device for the app, so the player ends the app through `Player::fail`, whose reason reaches the log and the web page, and a window of the desktop closes with the exit status 1. One that is lost later met a new loss, and another device replaces it. No API that starts for the next app ends the app the same way. The class `platform::GraphicsStartup` holds these rules for every platform layer, and its tests drive it with a window and devices of the graphics APIs that record what it asks for. A lost surface is not a lost device: the platform calls `detachSurface` and `attachSurface` and the app goes on.
 
 A page gets its WebGL2 context back from the browser instead of making another one, since a browser keeps one context for each canvas and answers that context, still lost, to every later request. The engine side of the web runtime, `HaylenContextLoss` in `haylen-runtime.js`, calls `preventDefault` on the event `webglcontextlost` of the canvas, on the page and on the `OffscreenCanvas` of the Worker mode alike, which lets the browser restore the context, and the browser then fires `webglcontextrestored`. The platform layer of SDL and the worker layer log that the app waits for the browser, and the device that replaces the lost one waits frame after frame while the `isContextLost` of `haylen.platform.Window` answers `true`, as a WebGPU device waits for its adapter. Once the browser restored the context, the class `platform::web::GlContextLoss` enables the extensions of the context again, which a restored context forgets, and the new device starts on it. The runtime also counts the losses that reach each canvas, which `gpu::GlContext::getLossCount` hands the OpenGL device. A device whose context counted a loss since it made its objects is lost, so a loss that the browser restored before a frame of the app ran, as in a page whose frames stopped in the background, gives the app a new device too, and the layers look for a loss at every refresh before the device answers whether it takes a frame, since the frames that the old device left in flight on that context never end. The restored context keeps none of the objects of the old device, and it refuses a delete of one of them with an error that the new device would read as its own, so a lost OpenGL device leaves its objects to the context and calls no function of OpenGL to delete them, as it ends or as the renderer destroys them. A browser that never restores the context leaves the app waiting, since only the browser decides when a context comes back. A lost WebGPU device gives way to a new device of the adapter, which needs no event of the page.
+
+### The app goes on
+
+The app keeps running on the device that replaces the lost one, with its scripts, its scenes and everything it computed on the CPU, and the apps that it [embeds](../platform/embedded-apps.md) go on the same way. It plays no frame until the new device starts, and hears the events that arrived meanwhile before its next frame. The engine brings back what the GPU held:
+
+| What | How it comes back |
+| --- | --- |
+| Textures, models and other assets of files | From their files before the next frame. An asset whose file has to download comes back once it arrived, and the event names its textures. |
+| Textures and immutable buffers that the app made from its own data | From a copy of the data, which a worker compressed when they were made. |
+| Meshes | From a copy of their bytes, and a dynamic mesh with its last update. |
+| Fonts, the shapes and the gradients of the UI, the frame of a video, the terrain and its weights | From what the CPU keeps of them. |
+| Programs and pipelines | From the shader packages. |
+| Dynamic textures, storage textures, render targets and dynamic buffers | Empty, with the same size and the same handle. |
+| The states of a [simulation](../lua-api/graphics.md#texturesimulation) | At zero, as a new simulation starts. |
+| Particles that the GPU simulates | Their emitters go on and start without particles. |
+| Views of 3D | They draw again what the GPU held, such as shadows, reflections of the sky and the records of the instances. Effects that gather frames start over, and the automatic exposure measures the light anew. |
+| Captures and picks of 3D that wait | They draw again and answer later. |
+
+Then `graphics::Device::GraphicsRestored`, the event `graphicsRestored` in Lua, names the textures, the render targets and the buffers that are empty, so the app writes or draws its own again. The lists leave out what the engine draws again by itself, and a plugin leaves out its own objects with the option `announcesLoss = false` that they are made with. An app that draws them in every frame has nothing to do. The faces of a sky that `captureSky` drew are such textures too, so the app captures that sky again. A transition between scenes that shows an image of the scene before shows it empty until the next scene shows alone. The picture of a paused embedded app is empty until that app goes on.
+
+```lua
+local events = require('haylen.events')
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+
+local Badge = {target = graphics.newRenderTarget(256, 256)}
+
+function Badge.draw()
+    graphics2d.beginTarget(Badge.target)
+    graphics2d.drawCircle(128, 128, 96, '#FF2E7D32')
+end
+
+events.on('graphicsRestored', function(restored)
+    for _, target in ipairs(restored.renderTargets) do
+        if target == Badge.target then
+            Badge.draw()
+        end
+    end
+end)
+```
+
+The copies cost memory, which `memory.copies` of [`debug.stats()`](../lua-api/debug.md#debugstats) shows. The option `keepContent = false` of [`graphics.newTexture`](../lua-api/graphics.md#graphicsnewtexturewidth-height-options), [`graphics.newBuffer`](../lua-api/graphics.md#graphicsnewbuffersize-options) and [`graphics3d.newMesh`](../lua-api/graphics3d.md#graphics3dnewmeshoptions) keeps none, and the event then names the texture or the buffer too.
+
+An object belongs to the features and the formats of the GPU that it was made for. So an app starts again when another GPU or another graphics API takes the place of the lost one, such as OpenGL ES after a Vulkan device that cannot start again.
+
+A renderer of a plugin that makes its objects through the `make` calls of `graphics::Device` gets them back under [the handles they had](#objects-that-come-back). One that writes into them only once, such as a table that it computed, follows the device with `graphics::Device::follow` and writes them again in `refill`, and one that made objects on the `gpu::Device` by itself lets go of them in `released` and makes them again in `restored`:
+
+```cpp
+device.follow({.refill = [this] { writeNoise(); }}, getLifetime());
+```
 
 ## Storage buffers
 

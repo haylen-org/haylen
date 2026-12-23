@@ -46,6 +46,7 @@ class StreamedTexture final : public StreamedResource {
     [[nodiscard]] std::unique_ptr<Load> makeLoad(std::size_t start) const override;
     void show(Device& device, std::size_t start, Load& load) override;
     void showSmallest(Device& device) override;
+    [[nodiscard]] bool restore(Device& device) override;
 
   private:
     // The mip levels of a start.

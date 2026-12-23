@@ -29,6 +29,9 @@ class Streaming final {
     // Drops the levels of the resources that the last frame did not draw to the smallest start at once, or those of every resource, and keeps them to half of the memory they held for a while.
     void release(Device& device, bool every);
 
+    // Brings every resource back to its smallest start once a GPU device replaced a lost one, and lets go of the loads that were on their way.
+    void restore(Device& device);
+
     void setBudget(std::size_t bytes) noexcept;
     [[nodiscard]] Device::StreamingStats getStats() const noexcept;
 
@@ -36,6 +39,9 @@ class Streaming final {
     [[nodiscard]] bool isBusy() const noexcept {
         return busy;
     }
+
+    // Whether a resource waits for the smallest start that its file brings back after the GPU device was lost.
+    [[nodiscard]] bool isRestoring() const noexcept;
 
   private:
     // A streamed resource, whose places count its starts from the whole one down to the smallest.
@@ -77,6 +83,11 @@ class Streaming final {
 
     [[nodiscard]] static std::size_t getBytes(const Entry& entry, std::size_t place) noexcept;
     [[nodiscard]] static std::size_t getSmallest(const Entry& entry) noexcept;
+
+    // Whether the start that the entry holds loads again, since the GPU device that held it was lost.
+    [[nodiscard]] static bool isRestoring(const Entry& entry) noexcept {
+        return entry.coming == entry.held;
+    }
 
     // The room that an entry needs besides its target while its next smaller start gives way to it, since both live then.
     [[nodiscard]] static std::size_t getRoom(const Entry& entry) noexcept;

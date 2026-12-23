@@ -157,7 +157,7 @@ async.spawn(function()
 end)
 ```
 
-A capture costs six views in one frame, so an app captures again only when the scene around the probe changes, such as when a door opens. The C++ function is `Renderer3D::captureSky` of `haylen/3d/graphics/Renderer3D.hpp`, which takes the same world, camera, environment and options and calls its callback with an empty sentence once the environment holds the faces.
+A capture costs six views in one frame, so an app captures again only when the scene around the probe changes, such as when a door opens, or when the event [`graphicsRestored`](../lua-api/graphics.md#events) tells that the GPU lost the images. The C++ function is `Renderer3D::captureSky` of `haylen/3d/graphics/Renderer3D.hpp`, which takes the same world, camera, environment and options and calls its callback with an empty sentence once the environment holds the faces.
 
 ## How the renderer bakes an environment
 

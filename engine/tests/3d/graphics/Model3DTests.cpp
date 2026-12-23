@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "gpu/NullDevice.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
@@ -37,10 +38,12 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -471,6 +474,23 @@ TEST_F(Model3DTest, SpreadsTheUploadsOfAModelOverFrames) {
     EXPECT_EQ(loading.get().getTextures().size(), 3U);
     ASSERT_EQ(loading.get().getMeshes().size(), 1U);
     EXPECT_TRUE(loading.get().getMeshMaterials(0)[0] == loading.get().getMaterials()[0]);
+}
+
+// The first textures of a model that is still uploading go with a lost GPU device and only its file brings them back, so the upload starts again.
+TEST_F(Model3DTest, UploadsAHalfMadeModelAgainAfterTheGpuIsLost) {
+    assets::Manager& assets = app.engine().getAssets();
+    assets.setUploadBudget(0.0);
+    const assets::Handle<Model3D> loading = assets.loadAsync<Model3D>("model3d", "textured-materials.glb");
+    ASSERT_TRUE(app.frameUntil([&assets] { return assets.getUploadCount() == 1; }));
+    app.frames(1);
+    ASSERT_EQ(loading.getState(), assets::LoadState::Loading);
+
+    dynamic_cast<gpu::NullDevice&>(app.engine().getGraphics().getGpu()).lose();
+    ASSERT_TRUE(app.frameUntil([&loading] { return loading.getState() != assets::LoadState::Loading; }));
+    ASSERT_EQ(loading.getState(), assets::LoadState::Ready);
+    for (const graphics::Texture& texture : loading.get().getTextures()) {
+        EXPECT_FALSE(texture.getResource()->isEmptied());
+    }
 }
 
 // A file that hot reload reads again changes the model in place, so every handle of it and the meshes of every copy of it take the new file, while a material that the app gave a mesh stays.

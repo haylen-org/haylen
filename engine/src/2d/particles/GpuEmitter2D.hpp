@@ -190,6 +190,7 @@ class GpuEmitter2D final {
     [[nodiscard]] static std::size_t cellOf(float value, float start, float size, std::size_t cells) noexcept;
 
     void build(const Layout& planned);
+    void refill();
     void prepareModules(const EmitterConfig& config);
     void writeCollision();
     void runClear();
@@ -229,6 +230,7 @@ class GpuEmitter2D final {
     std::uint32_t trailRegion = 0;
     std::uint32_t trailSlot = 0;
     std::optional<bool> pendingClear;
+    std::vector<std::uint32_t> inputWords;
     bool simulated = false;
     std::optional<std::uint64_t> drawnFrame;
     std::size_t count = 0;

@@ -80,7 +80,7 @@ MaterialPasses3D::Target EffectMaterial3D::State::prepareMeasured(const Surfaces
     const int views = static_cast<int>(surfaces.eyes.size());
     if (!slot.measured.isValid() || slot.width != width || slot.height != height || slot.views != views) {
         const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-        slot.measured = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kLightFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-effect-material3d"}));
+        slot.measured = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kLightFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-effect-material3d"});
         slot.width = width;
         slot.height = height;
         slot.views = views;

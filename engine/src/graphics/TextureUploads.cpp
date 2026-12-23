@@ -16,10 +16,7 @@ void TextureUploads::stage(const std::shared_ptr<TextureResource>& resource, int
     }
 
     staged.pending = true;
-    if (!resource->pending) {
-        resource->pending = true;
-        changed.push_back(resource);
-    }
+    add(resource);
 
     const std::size_t pixelBytes = gpu::ImageInfo::getRowBytes(resource->format, 1);
     const std::size_t imageRow = gpu::ImageInfo::getRowBytes(resource->format, resource->width);
@@ -29,6 +26,42 @@ void TextureUploads::stage(const std::shared_ptr<TextureResource>& resource, int
     for (int row = 0; row < region.height; ++row) {
         const std::size_t from = static_cast<std::size_t>(region.y + row) * imageRow + static_cast<std::size_t>(region.x) * pixelBytes;
         std::copy_n(pixels.begin() + static_cast<std::ptrdiff_t>(from), regionRow, staged.pixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(row) * regionRow));
+    }
+}
+
+void TextureUploads::add(const std::shared_ptr<TextureResource>& resource) {
+    if (!resource->pending) {
+        resource->pending = true;
+        changed.push_back(resource);
+    }
+}
+
+void TextureUploads::restage(const std::shared_ptr<TextureResource>& resource, std::span<std::uint8_t> pixels) {
+    const std::size_t layerBytes = pixels.size() / resource->staged.size();
+    const std::size_t pixelBytes = gpu::ImageInfo::getRowBytes(resource->format, 1);
+    const std::size_t imageRow = gpu::ImageInfo::getRowBytes(resource->format, resource->width);
+    for (std::size_t layer = 0; layer < resource->staged.size(); ++layer) {
+        const std::span<std::uint8_t> whole = pixels.subspan(layer * layerBytes, layerBytes);
+        const TextureResource::StagedLayer& staged = resource->staged[layer];
+        const std::size_t regionRow = gpu::ImageInfo::getRowBytes(resource->format, staged.region.width);
+        for (int row = 0; staged.pending && row < staged.region.height; ++row) {
+            const std::size_t to = static_cast<std::size_t>(staged.region.y + row) * imageRow + static_cast<std::size_t>(staged.region.x) * pixelBytes;
+            std::ranges::copy(std::span(staged.pixels).subspan(static_cast<std::size_t>(row) * regionRow, regionRow), whole.begin() + static_cast<std::ptrdiff_t>(to));
+        }
+
+        stage(resource, static_cast<int>(layer), whole, {0, 0, resource->width, resource->height});
+    }
+}
+
+bool TextureUploads::isWaitingWhole(const TextureResource& resource) noexcept {
+    const gpu::Device::Region whole{0, 0, resource.width, resource.height};
+    return !resource.staged.empty() && std::ranges::all_of(resource.staged, [whole](const TextureResource::StagedLayer& staged) { return staged.pending && staged.region == whole; });
+}
+
+void TextureUploads::move(TextureResource& from, const std::shared_ptr<TextureResource>& to) {
+    to->staged = std::exchange(from.staged, {});
+    if (std::ranges::any_of(to->staged, &TextureResource::StagedLayer::pending)) {
+        add(to);
     }
 }
 

@@ -79,7 +79,7 @@ void Outline3D::prepare(graphics::Device& device, int viewWidth, int viewHeight,
     height = viewHeight;
     layers = viewLayers;
     const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    found = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = SurfaceMask3D::kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-outline3d-search"}));
+    found = device.makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = SurfaceMask3D::kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-outline3d-search"});
 }
 
 void Outline3D::release() noexcept {
@@ -205,7 +205,7 @@ gpu::Device::Pipeline Outline3D::getEdgePipeline(graphics::Device& device, graph
     }
 
     const graphics::Shader::Program& program = shader.getProgram(device, *variant);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-outline3d-edge"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-outline3d-edge"});
     return shader.keepPipeline(key, std::move(made));
 }
 

@@ -15,6 +15,7 @@
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -277,6 +278,9 @@ struct ShaderResource {
 
     // Hands a program whose code decoded for the language of the device to the device to prepare, so making it later waits less.
     void prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) const;
+
+    // Makes every GPU program again on the device that replaces a lost one, under the handle it had, from code that decodes again, and adds the ids of their handles to the restored ones.
+    void restore(gpu::Device& device, core::SerialQueue& preparations, std::unordered_set<std::uint64_t>& restored);
 
     // Hands the GPU programs and pipelines to the graveyard, so the next draws create them again from code that decodes again.
     void release() noexcept;

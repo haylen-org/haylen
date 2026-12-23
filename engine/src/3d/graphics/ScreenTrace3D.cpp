@@ -35,7 +35,7 @@ const ScreenTrace3D::Half& ScreenTrace3D::prepareHalf(std::size_t view, int widt
     }
 
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    half.image = device.own(device.getGpu().makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = ViewEffect3D::kLightFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-reflection3d-half"}));
+    half.image = device.makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = ViewEffect3D::kLightFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-reflection3d-half"});
     half.width = halfWidth;
     half.height = halfHeight;
     half.views = views;

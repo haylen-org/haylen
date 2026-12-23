@@ -168,6 +168,9 @@ class Xr final : public RuntimesProvider {
     void endFrames();
     void collect();
 
+    // Ends every immersive session, whose runtime draws through the GPU device that was lost, as its runtime ends one, so the app hears it and may open another.
+    void loseDevice();
+
   private:
     // One question for a mode, which asks the runtimes one after another from a snapshot of their order.
     struct Inquiry {

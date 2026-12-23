@@ -105,7 +105,7 @@ class Player final {
     // Starts the app once the window of the platform layer is open.
     static void initialize();
 
-    // Plays one frame of the app, the seconds since the last one. A GPU device that stopped working gives way to a new one first, on which the app starts again. A frame that the GPU cannot take yet, because it still runs as many frames as the device keeps in flight, which only a device whose frame thread may never wait for them reports, such as the one of a web page, plays nothing and hands its seconds to the next frame that plays.
+    // Plays one frame of the app, the seconds since the last one. A GPU device that stopped working gives way to a new one first, on which the app goes on. A frame that the GPU cannot take yet, because it still runs as many frames as the device keeps in flight, which only a device whose frame thread may never wait for them reports, such as the one of a web page, plays nothing and hands its seconds to the next frame that plays.
     static void frame(double seconds);
 
     // Ends the app as the window closes.
@@ -209,6 +209,7 @@ class Player final {
     [[nodiscard]] std::shared_ptr<io::Package> withOverlay(std::shared_ptr<io::Package> source) const;
     void play(double seconds);
     void replaceLostDevice();
+    void restoreGraphics();
     void endSplashScreenWhenDue();
     void waitBeforeInput();
     void launch();
@@ -220,6 +221,7 @@ class Player final {
     void launchPackage(const core::Engine::Launch& request);
     void returnToLauncher();
     void deliver(const Event& event);
+    void hand(const Event& event);
 
     Options allowed;
     DesktopClient desktop;
@@ -247,6 +249,12 @@ class Player final {
 
     // Whether the pending app waits for the platform to prepare its GPU device.
     bool waiting = false;
+
+    // Whether the app that plays lost its GPU device and waits for the platform to prepare the next one, while it runs no frame and hears nothing.
+    bool recovering = false;
+
+    // The events that the platform reported while the app waited for a GPU device.
+    std::vector<Event> missed;
 
     // Whether the app took the last press of the back button, so its release goes to the same place.
     bool backTaken = false;

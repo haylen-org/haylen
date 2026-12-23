@@ -440,7 +440,7 @@ std::size_t RendererState::acquireGroupTarget(math::Vec2 size, gpu::Device::Pixe
     }
 
     targets = {};
-    targets.image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear}, {.colors = {format}});
+    targets.image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear}, {.colors = {format}, .announcesLoss = false});
     return index;
 }
 
@@ -1308,7 +1308,7 @@ RendererState::Targets RendererState::describeTargets(std::uint8_t blend, PassTa
 }
 
 // Every input of the layout reads the vertex attribute of the program that has its name, wherever the compiler placed it.
-gpu::Device::Pipeline RendererState::makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& passLayout, std::string_view label, std::uint8_t features) {
+graphics::GpuObject<gpu::Device::Pipeline> RendererState::makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& passLayout, std::string_view label, std::uint8_t features) {
     const Layout layout = describeLayout(program, features);
     const Targets targets = describeTargets(blend, target, passLayout);
     std::array<gpu::Device::VertexAttribute, gpu::Device::kMaxAttributes> attributes{};
@@ -1325,7 +1325,7 @@ gpu::Device::Pipeline RendererState::makePipeline(const graphics::Shader& packag
     }
 
     const bool swapchain = target == PassTarget2D::Swapchain || target == PassTarget2D::TransparentSwapchain;
-    return getGpu().makePipeline({
+    return device.makePipeline({
         .program = made,
         .buffers = std::span(layout.buffers.data(), layout.bufferCount),
         .attributes = std::span(attributes.data(), count),
@@ -1392,9 +1392,8 @@ gpu::Device::Pipeline RendererState::getPipeline(Program program, std::uint8_t b
     const bool lit = target == PassTarget2D::LitScene;
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
     const graphics::Shader::Program& made = getProgram(program, lit, features);
-    const gpu::Device::Pipeline created = makePipeline(packages[source.package], getProgramName(program, lit, features), made.program.get(), program, blend, target, layout, "haylen-pipeline", features);
-    pipelines.emplace(key, device.own(created));
-    return created;
+    graphics::GpuObject<gpu::Device::Pipeline> created = makePipeline(packages[source.package], getProgramName(program, lit, features), made.program.get(), program, blend, target, layout, "haylen-pipeline", features);
+    return pipelines.emplace(key, std::move(created)).first->second.get();
 }
 
 // The variants of a material follow `Material::kVariants`: a kind of draw, each also lit.
@@ -1463,7 +1462,7 @@ gpu::Device::Pipeline RendererState::getMaterialPipeline(MaterialResource& mater
     const std::string& programName = material.getProgram(materialVariant(program, target));
     const graphics::Shader::Program& made = getMaterialProgram(material, program, target);
     const std::string label = std::format("{}/{}", shader.getName(), programName);
-    return shader.keepPipeline(key, device.own(makePipeline(shader, programName, made.program.get(), program, blend, target, layout, label)));
+    return shader.keepPipeline(key, makePipeline(shader, programName, made.program.get(), program, blend, target, layout, label));
 }
 
 // The buffer it grows from goes to the graveyard of the device, since the frames in flight may still read it.
@@ -1476,7 +1475,7 @@ void RendererState::ensureBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffe
     bufferBytes += (grown - capacity) * elementSize;
     buffersTracked.setBytes(bufferBytes);
     capacity = grown;
-    buffer = device.own(getGpu().makeBuffer({.size = capacity * elementSize, .usage = {.vertex = !isIndexBuffer, .index = isIndexBuffer}, .update = gpu::Device::BufferUpdate::Stream, .label = isIndexBuffer ? "haylen-index-buffer" : "haylen-vertex-buffer"}));
+    buffer = device.makeBuffer({.size = capacity * elementSize, .usage = {.vertex = !isIndexBuffer, .index = isIndexBuffer}, .update = gpu::Device::BufferUpdate::Stream, .label = isIndexBuffer ? "haylen-index-buffer" : "haylen-vertex-buffer"});
 }
 
 } // namespace haylen::graphics2d

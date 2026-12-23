@@ -56,7 +56,9 @@ void StreamFrames::clear() noexcept {
 void StreamFrames::draw(Device& device, const TextureResource& texture, gpu::Device::Image frame) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment attachment{.image = texture.getImage(), .load = gpu::Device::Load::DontCare};
-    gpu.beginPass({.colors = std::span(&attachment, 1), .label = "haylen-stream-frame"});
+    const gpu::Device::PassDesc pass{.colors = std::span(&attachment, 1), .label = "haylen-stream-frame"};
+    gpu.beginPass(pass);
+    device.noteWritten(pass);
 
     const math::Rect2D area{0.0F, 0.0F, static_cast<float>(texture.getWidth()), static_cast<float>(texture.getHeight())};
     gpu.applyViewport(area);
@@ -85,7 +87,7 @@ gpu::Device::Pipeline StreamFrames::getPipeline(Device& device, gpu::Device::Pix
 
     const gpu::Device::ColorTarget color{.format = format};
     const Shader::Program& program = shader->getProgram(device, "stream");
-    GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-stream-frame"}));
+    GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-stream-frame"});
     return shader->keepPipeline(key, std::move(made));
 }
 

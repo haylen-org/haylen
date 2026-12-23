@@ -41,9 +41,9 @@ std::size_t InstanceCulling3D::write(graphics::Device& device, const Sight& sigh
     }
 
     const std::span<const std::byte> argumentBytes = std::as_bytes(std::span(words));
-    grow(device, params, blocks.size(), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-culling3d-params"});
-    grow(device, kept, static_cast<std::size_t>(reserved) * sizeof(std::uint32_t), {.usage = {.vertex = true, .storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-culling3d-kept"});
-    grow(device, arguments, argumentBytes.size(), {.usage = {.storage = true, .indirect = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-culling3d-arguments"});
+    grow(device, params, blocks.size(), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-culling3d-params", .announcesLoss = false});
+    grow(device, kept, static_cast<std::size_t>(reserved) * sizeof(std::uint32_t), {.usage = {.vertex = true, .storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-culling3d-kept", .announcesLoss = false});
+    grow(device, arguments, argumentBytes.size(), {.usage = {.storage = true, .indirect = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-culling3d-arguments", .announcesLoss = false});
     device.writeBuffer(params, 0, blocks);
     device.writeBuffer(arguments, 0, argumentBytes);
     return blocks.size() + argumentBytes.size();

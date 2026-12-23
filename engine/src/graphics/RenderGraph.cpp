@@ -512,8 +512,8 @@ void RenderGraph::placeImage(GraphImage& image) {
     image.deviceImage = static_cast<std::uint32_t>(spare - deviceImages.begin());
     if (spare == deviceImages.end()) {
         const gpu::Device::ImageKind kind = gpu::ImageInfo::isDepth(image.desc.format) ? gpu::Device::ImageKind::DepthStencil : gpu::Device::ImageKind::RenderTarget;
-        const gpu::Device::Image made = device.getGpu().makeImage({.width = image.desc.width, .height = image.desc.height, .format = image.desc.format, .kind = kind, .transient = memoryless, .label = image.name});
-        deviceImages.push_back({.desc = image.desc, .memoryless = memoryless, .image = device.own(made)});
+        GpuObject<gpu::Device::Image> made = device.makeImage({.width = image.desc.width, .height = image.desc.height, .format = image.desc.format, .kind = kind, .transient = memoryless, .label = image.name});
+        deviceImages.push_back({.desc = image.desc, .memoryless = memoryless, .image = std::move(made)});
     }
 
     DeviceImage& taken = deviceImages[image.deviceImage];

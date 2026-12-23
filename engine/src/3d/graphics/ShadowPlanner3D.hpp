@@ -240,6 +240,7 @@ class ShadowPlanner3D final {
     [[nodiscard]] static std::uint64_t makeKey(std::uint32_t bits, const Mesh3D& mesh, const Material3D& material) noexcept;
     [[nodiscard]] static std::uint64_t mix(std::uint64_t value) noexcept;
     [[nodiscard]] static std::uint64_t digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) noexcept;
+    [[nodiscard]] static std::uint64_t digestTextures(std::uint64_t digest, const Material3D& material, bool transparent) noexcept;
     static void sortCasters(std::vector<Caster>& casters);
     static void markTransmittance(const Tile& tile, Slot& slot) noexcept;
 

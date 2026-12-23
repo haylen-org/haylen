@@ -46,7 +46,7 @@ void DebugLines3D::upload(graphics::Device& device) {
 
     if (!buffer.isValid() || capacity < records.size()) {
         capacity = std::max({kInitialCapacity, records.size(), capacity * 2});
-        buffer = device.createBuffer(capacity * sizeof(Record), {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-debug3d-lines"});
+        buffer = device.createBuffer(capacity * sizeof(Record), {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-debug3d-lines", .announcesLoss = false});
     }
 
     device.writeBuffer(buffer, 0, std::as_bytes(std::span(records)));
@@ -141,7 +141,7 @@ gpu::Device::Pipeline DebugLines3D::getPipeline(graphics::Device& device, graphi
     add("line_style", static_cast<int>(offsetof(Record, style)), gpu::Device::VertexFormat::Float2);
 
     const graphics::Shader::Program& program = shader.getProgram(device, name);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({
         .program = program.program.get(),
         .buffers = std::span(&layout, 1),
         .attributes = std::span(attributes.data(), attributeCount),
@@ -149,7 +149,7 @@ gpu::Device::Pipeline DebugLines3D::getPipeline(graphics::Device& device, graphi
         .sampleCount = pass.samples,
         .swapchain = swapchain,
         .label = "haylen-debug3d-lines",
-    }));
+    });
     return shader.keepPipeline(key, std::move(made));
 }
 

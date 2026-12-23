@@ -55,6 +55,13 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         ++entry.revision;
     }
 
+    if (entry.awaitsTextures && !isEmptied(entry)) {
+        entry.awaitsTextures = false;
+        entry.bakesSky = true;
+        entry.bakesHarmonics = takesSkyLight(entry.baked);
+        ++entry.revision;
+    }
+
     Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .reflectionIntensity = options.reflectionIntensity, .ambient = entry.harmonicsKnown, .revision = entry.revision};
     for (std::size_t index = 0; index < bake.irradiance.size(); ++index) {
         const std::array<float, 4>& value = entry.irradiance[index];
@@ -84,6 +91,19 @@ void EnvironmentBaker3D::endFrame(std::uint64_t frame) {
     std::erase_if(entries, [frame](const Entry& entry) { return entry.usedFrame + kKeptFrames < frame; });
 }
 
+void EnvironmentBaker3D::forgetReads() {
+    lifetime.restart();
+}
+
+void EnvironmentBaker3D::refill() {
+    for (Entry& entry : entries) {
+        entry.awaitsTextures = isEmptied(entry);
+        entry.bakesSky = true;
+        entry.bakesHarmonics = takesSkyLight(entry.baked) && (!entry.awaitsTextures || !entry.harmonicsKnown);
+        ++entry.revision;
+    }
+}
+
 EnvironmentBaker3D::Entry& EnvironmentBaker3D::find(const lighting3d::Environment3D& environment) {
     const auto found = std::ranges::find(entries, environment.getId(), [](const Entry& entry) { return entry.environment.getId(); });
     if (found != entries.end()) {
@@ -103,25 +123,30 @@ void EnvironmentBaker3D::prepareImages(Entry& entry, int resolution) {
     entry.resolution = resolution;
     entry.sourceLevels = steps + 1;
     entry.levels = std::max(steps - 2, 2);
-    gpu::Device& gpu = device.getGpu();
-    entry.source = device.own(gpu.makeImage({.type = gpu::Device::TextureType::Cube, .width = resolution, .height = resolution, .layers = 6, .mipLevels = entry.sourceLevels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-environment3d-sky"}));
-    entry.cube = device.own(gpu.makeImage({.type = gpu::Device::TextureType::Cube, .width = resolution, .height = resolution, .layers = 6, .mipLevels = entry.levels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-environment3d-reflection"}));
+    entry.source = device.makeImage({.type = gpu::Device::TextureType::Cube, .width = resolution, .height = resolution, .layers = 6, .mipLevels = entry.sourceLevels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-environment3d-sky"});
+    entry.cube = device.makeImage({.type = gpu::Device::TextureType::Cube, .width = resolution, .height = resolution, .layers = 6, .mipLevels = entry.levels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-environment3d-reflection"});
+}
+
+std::span<const graphics::Texture> EnvironmentBaker3D::getTextures(const Entry& entry) noexcept {
+    using Sky = lighting3d::Environment3D::Sky;
+    const lighting3d::Environment3D::Options& options = entry.baked;
+    if (options.sky == Sky::Faces) {
+        return options.faces;
+    }
+
+    return options.sky == Sky::Panorama || options.sky == Sky::Cube ? std::span<const graphics::Texture>(&options.texture, 1) : std::span<const graphics::Texture>{};
+}
+
+bool EnvironmentBaker3D::isEmptied(const Entry& entry) noexcept {
+    return std::ranges::any_of(getTextures(entry), [](const graphics::Texture& texture) { return texture.getResource()->isEmptied(); });
 }
 
 // Four faces of the cube lie around the width of a panorama, and one shows each face of a cube.
 int EnvironmentBaker3D::askLevels(const Entry& entry) const {
     using Sky = lighting3d::Environment3D::Sky;
-    const lighting3d::Environment3D::Options& options = entry.baked;
-    std::span<const graphics::Texture> textures;
-    if (options.sky == Sky::Faces) {
-        textures = options.faces;
-    } else if (options.sky == Sky::Panorama || options.sky == Sky::Cube) {
-        textures = std::span(&options.texture, 1);
-    }
-
-    const auto pixels = static_cast<float>(options.sky == Sky::Panorama ? entry.resolution * 4 : entry.resolution);
+    const auto pixels = static_cast<float>(entry.baked.sky == Sky::Panorama ? entry.resolution * 4 : entry.resolution);
     int missing = 0;
-    for (const graphics::Texture& texture : textures) {
+    for (const graphics::Texture& texture : getTextures(entry)) {
         if (!texture.isStreamed()) {
             continue;
         }
@@ -231,7 +256,7 @@ void EnvironmentBaker3D::filterLevel(const Entry& entry, int level, int face) {
 // The nine harmonics of the radiance of the sky land in a row of nine pixels, each the integral over the faces of a small mip level of the sky.
 void EnvironmentBaker3D::drawHarmonics(Entry& entry) {
     if (!entry.harmonics.isValid()) {
-        entry.harmonics = device.createRenderTarget(9, 1, {}, {.colors = {kFormat}});
+        entry.harmonics = device.createRenderTarget(9, 1, {}, {.colors = {kFormat}, .announcesLoss = false});
     }
 
     gpu::Device& gpu = device.getGpu();
@@ -288,7 +313,7 @@ gpu::Device::Pipeline EnvironmentBaker3D::getPipeline(std::string_view program, 
 
     const gpu::Device::ColorTarget color{.format = kFormat};
     const graphics::Shader::Program& made = shader->getProgram(device, program);
-    return shader->keepPipeline(key, device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-environment3d"})));
+    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-environment3d"}));
 }
 
 // The program that resamples the texture of a sky of a panorama, of a cube or of faces.
@@ -347,12 +372,15 @@ std::array<std::array<float, 4>, 9> EnvironmentBaker3D::turnIrradiance(const std
     return turned;
 }
 
+bool EnvironmentBaker3D::takesSkyLight(const lighting3d::Environment3D::Options& options) noexcept {
+    return options.ambient == lighting3d::Environment3D::Ambient::Sky && options.sky != lighting3d::Environment3D::Sky::Color;
+}
+
 // Ambient harmonics give their illuminance at once, a sky of one color gives every surface the illuminance of pi times its radiance, as an ambient light of one color does, and a sky of two halves gives a surface that faces up by the cosine c of its angle the illuminance pi (1 + c) / 2 of the half above and pi (1 - c) / 2 of the half below, which the constant harmonic and the harmonic along the up axis hold exactly.
 bool EnvironmentBaker3D::workOutIrradiance(Entry& entry) {
     using Ambient = lighting3d::Environment3D::Ambient;
     const lighting3d::Environment3D::Options& options = entry.baked;
-    const bool skyColor = options.ambient == Ambient::Sky && options.sky == lighting3d::Environment3D::Sky::Color;
-    if (options.ambient == Ambient::Sky && !skyColor) {
+    if (takesSkyLight(options)) {
         return false;
     }
 
@@ -367,6 +395,7 @@ bool EnvironmentBaker3D::workOutIrradiance(Entry& entry) {
         return true;
     }
 
+    const bool skyColor = options.ambient == Ambient::Sky;
     const std::array<float, 4> above = skyColor ? toLinear(options.color, options.intensity) : toLinear(options.ambientColor, 1.0F);
     const std::array<float, 4> below = options.ambient == Ambient::Hemisphere ? toLinear(options.groundColor, 1.0F) : above;
     const float half = 3.14159265F * 0.5F;

@@ -292,11 +292,11 @@ class WebChecks:
     MEMORY_WASM_LIMIT = MEMORY_FILE_SIZE // 2
     MEMORY_BUFFER_LIMIT = 64 * 1024**2
     MEMORY_SECONDS = 600
-    # The context loss check: the browser loses the WebGL2 context of the canvas of the app and restores it, with the module on the page, in the Worker mode and on a page that hides meanwhile, and the app waits for the restore, starts again on the restored context and draws.
+    # The context loss check: the browser loses the WebGL2 context of the canvas of the app and restores it, with the module on the page, in the Worker mode and on a page that hides meanwhile, and the app waits for the restore, goes on with its state on the restored context and draws.
     CONTEXT_LOSS_STEPS: ClassVar[dict[str, list[str]]] = {
-        "page": ["ready", "lost the context", "waited for the browser", "restored", "drew again"],
-        "worker": ["ready", "lost the context", "waited for the browser", "restored", "drew again"],
-        "background": ["ready", "hidden", "lost and restored in the background", "drew again"],
+        "page": ["ready", "lost the context", "waited for the browser", "restored", "went on", "drew again"],
+        "worker": ["ready", "lost the context", "waited for the browser", "restored", "went on", "drew again"],
+        "background": ["ready", "hidden", "lost and restored in the background", "went on", "drew again"],
     }
     CONTEXT_LOSS_BROWSERS: ClassVar[dict[str, str]] = {
         "page": "runs the app on the page",
@@ -532,7 +532,7 @@ class WebChecks:
                 report = self.drive("context-loss-check.mjs", HeadlessBrowser.software_gpu(), "the context loss check of the web", served.page(query), mode)
                 WebChecks.check_steps(report, steps, f"The page of the context loss check in a browser that {browser}")
         self.context.terminal.success(
-            "The app waited while the browser held the WebGL2 context of its canvas lost and started again on the context that the browser restored, which drew its render target, on the page, in the Worker mode and after a loss and a restore while the page was hidden."
+            "The app waited while the browser held the WebGL2 context of its canvas lost and went on with its state on the context that the browser restored, which drew its texture and its render target, on the page, in the Worker mode and after a loss and a restore while the page was hidden."
         )
 
     def screens(self, api: str | None) -> None:

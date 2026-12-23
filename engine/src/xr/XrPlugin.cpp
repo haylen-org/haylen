@@ -8,6 +8,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -46,6 +47,8 @@ void XrPlugin::start(core::Engine& engine) {
     if (system.isPresent()) {
         systemHandle = xr.add(system.getRuntime(), 0);
     }
+
+    engine.getGraphics().follow({.released = [this](gpu::Device&) { xr.loseDevice(); }}, getLifetime());
 
     // The button that enters XR joins the UI of an app that keeps the UI.
     if (ui::Ui* ui = engine.findService<ui::Ui>()) {

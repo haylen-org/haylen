@@ -101,7 +101,7 @@ DepthOfField3D::State::Images& DepthOfField3D::State::prepareImages(std::size_t 
     kept.views = views;
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     for (graphics::GpuObject<gpu::Device::Image>& image : kept.images) {
-        image = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-dof3d"}));
+        image = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-dof3d"});
     }
 
     return kept;

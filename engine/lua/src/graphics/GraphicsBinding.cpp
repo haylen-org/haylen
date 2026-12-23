@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/EventsBinding.hpp"
 #include "graphics/ComputeProgramBinding.hpp"
 #include "graphics/GpuAlgorithmsBinding.hpp"
 #include "graphics/ImageBinding.hpp"
@@ -55,6 +56,8 @@ int GraphicsBinding::newBuffer(lua_State* L) {
     std::string label;
     fields.read("label", label);
     options.label = label;
+    fields.read("keepContent", options.keepContent);
+    fields.read("announcesLoss", options.announcesLoss);
 
     haylen::graphics::Device& device = lua::Runtime::getEngine(L).getGraphics();
     if (lua_type(L, 1) == LUA_TNUMBER) {
@@ -210,7 +213,19 @@ haylen::graphics::RenderTarget::Options GraphicsBinding::readTargetOptions(lua_S
     fields.read("depthTexture", attachments.depthTexture);
     fields.read("depthResolve", attachments.depthResolve);
     fields.read("memoryless", attachments.memoryless);
+    fields.read("announcesLoss", attachments.announcesLoss);
     return attachments;
+}
+
+haylen::graphics::Texture::Options GraphicsBinding::readMadeOptions(lua_State* L, int index, std::span<const std::string_view> accepted) {
+    haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, index, {accepted});
+    if (!lua_isnoneornil(L, index)) {
+        const lua::Options fields(L, index, {lua::TypeConverter::kTextureOptionFields, accepted});
+        fields.read("keepContent", options.keepContent);
+        fields.read("announcesLoss", options.announcesLoss);
+    }
+
+    return options;
 }
 
 // Creates a texture from raw RGBA bytes or a fill color with `newTexture(width, height, {pixels = bytes or fill = color, dynamic, filter, wrap})`, where a dynamic texture changes its pixels with `update`, or from the bytes of an image file with `newTexture(bytes, {dynamic, filter, wrap})`, where bytes are a string or a data view.
@@ -221,7 +236,7 @@ int GraphicsBinding::newTexture(lua_State* L) {
     }
 
     if (const haylen::graphics::Image* image = lua::Userdata::test<haylen::graphics::Image>(L, 1)) {
-        const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 2);
+        const haylen::graphics::Texture::Options options = readMadeOptions(L, 2, kKeptTextureFields);
         lua::Stack::push(L, lua::Runtime::getEngine(L).getGraphics().createTexture(*image, options));
         return 1;
     }
@@ -254,7 +269,7 @@ int GraphicsBinding::newTexture(lua_State* L) {
     }
 
     haylen::graphics::Device& device = lua::Runtime::getEngine(L).getGraphics();
-    const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 3, {kTextureContentFields});
+    const haylen::graphics::Texture::Options options = readMadeOptions(L, 3, kTextureContentFields);
     if (!pixels) {
         lua::Stack::push(L, dynamic ? device.createDynamicTexture(width, height, fill, options) : device.createTexture(width, height, fill, options));
         return 1;
@@ -274,7 +289,7 @@ int GraphicsBinding::newStorageTexture(lua_State* L) {
         lua::Options::unchecked(L, 3).read("format", shape.format);
     }
 
-    const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 3, {kStorageTextureFields});
+    const haylen::graphics::Texture::Options options = readMadeOptions(L, 3, kStorageTextureFields);
     lua::Stack::push(L, lua::Runtime::getEngine(L).getGraphics().createStorageTexture(shape, options));
     return 1;
 }
@@ -298,7 +313,7 @@ haylen::graphics::Device::TextureData GraphicsBinding::readShape(lua_State* L, s
 // The pixels hold every layer of the first level one after another, four bytes a pixel, and a texture that changes in place takes new pixels for each layer with `update`.
 void GraphicsBinding::pushLayeredTexture(lua_State* L, const haylen::graphics::Device::TextureData& shape, std::optional<std::string_view> pixels, haylen::math::Color fill, bool dynamic) {
     haylen::graphics::Device& device = lua::Runtime::getEngine(L).getGraphics();
-    haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 3, {kTextureContentFields});
+    haylen::graphics::Texture::Options options = readMadeOptions(L, 3, kTextureContentFields);
     if (!pixels) {
         lua::Stack::push(L, dynamic ? device.createDynamicTexture(shape, fill, options) : device.createTexture(shape, fill, options));
         return;
@@ -369,7 +384,7 @@ void GraphicsBinding::pushDataTexture(lua_State* L, int width, int height) {
     }
 
     lua_pop(L, 1);
-    const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 3, {kTextureDataFields});
+    const haylen::graphics::Texture::Options options = readMadeOptions(L, 3, kTextureDataFields);
     haylen::graphics::Device::TextureData data = readShape(L, kTextureDataFields, width, height);
     data.format = format;
     data.levels = levels;
@@ -385,7 +400,7 @@ void GraphicsBinding::pushImageTexture(lua_State* L) {
         fields.read("dynamic", dynamic);
     }
 
-    const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 2, {kImageTextureFields});
+    const haylen::graphics::Texture::Options options = readMadeOptions(L, 2, kImageTextureFields);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::graphics::Device& device = engine.getGraphics();
     const auto& decoders = engine.getService<haylen::graphics::ImageDecoders>();
@@ -1106,7 +1121,25 @@ int GraphicsBinding::open(lua_State* L) {
     return 1;
 }
 
+template <typename T> void GraphicsBinding::pushList(lua_State* L, const char* name, const std::vector<T>& objects) {
+    lua_createtable(L, static_cast<int>(objects.size()), 0);
+    for (std::size_t index = 0; index < objects.size(); ++index) {
+        lua::Stack::push(L, objects[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, name);
+}
+
+void GraphicsBinding::pushRestored(lua_State* L, const haylen::graphics::Device::GraphicsRestored& event) {
+    lua_createtable(L, 0, 3);
+    pushList(L, "textures", event.textures);
+    pushList(L, "renderTargets", event.renderTargets);
+    pushList(L, "buffers", event.buffers);
+}
+
 void GraphicsBinding::install(lua_State* L) {
+    lua::core::EventsBinding::addPayload<haylen::graphics::Device::GraphicsRestored>(&pushRestored);
     ImageBinding::install(L);
     // clang-format off
     lua::ClassBuilder<haylen::graphics::Buffer>(L)

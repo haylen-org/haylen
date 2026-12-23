@@ -135,11 +135,10 @@ Denoiser3D::State::Slot& Denoiser3D::State::prepareSlot(std::size_t view, int wi
         return slot;
     }
 
-    gpu::Device& gpu = device.getGpu();
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     for (std::size_t index = 0; index < 2; ++index) {
-        slot.history[index] = device.own(gpu.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-denoise3d-history"}));
-        slot.passes[index] = device.own(gpu.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-denoise3d-pass"}));
+        slot.history[index] = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-denoise3d-history"});
+        slot.passes[index] = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-denoise3d-pass"});
     }
 
     slot.width = width;

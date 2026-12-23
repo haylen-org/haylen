@@ -106,7 +106,7 @@ TextureSimulation::TextureSimulation(FrameComposer& composer, Options options) :
     for (const State& state : data->options.states) {
         Slot& slot = data->slots.emplace_back();
         slot.texture = device.state->createTargetTexture({.width = width, .height = height, .format = state.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-render-target"}, device.state->samplers.settle(state.sampling));
-        slot.next = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = state.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-simulation"}));
+        slot.next = device.makeImage({.width = width, .height = height, .format = state.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-simulation"});
 
         TextureResource& shown = *slot.texture.getResource();
         shown.simulated = true;
@@ -240,7 +240,7 @@ gpu::Device::Pipeline TextureSimulation::getPipeline(Device& device, const Progr
 
     const gpu::Device::ColorTarget color{.format = format};
     const Shader::Program& made = shader.getProgram(device, program.name);
-    GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = program.name}));
+    GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = program.name});
     return shader.keepPipeline(key, std::move(pipeline));
 }
 
@@ -335,6 +335,7 @@ void TextureSimulation::draw(FrameComposer& composer, const Slot& slot, gpu::Dev
 void TextureSimulation::show(Slot& slot) {
     TextureResource& shown = *slot.texture.getResource();
     std::swap(shown.image, slot.next);
+    shown.emptied = false;
     ++shown.revision;
 }
 

@@ -15,8 +15,9 @@
 #include "haylen/graphics/RenderTarget.hpp"
 
 namespace haylen::core {
+class FailureList;
 class JobSystem;
-}
+} // namespace haylen::core
 
 namespace haylen::graphics {
 
@@ -41,6 +42,9 @@ class Readbacks final {
 
     // Hands the reason of a failure to the callback of a read.
     static void fail(TargetCallback& done, const std::string& error);
+
+    // Hands the reason to the callback of every read that has not finished, whose copies went with the device, and adds what the callbacks fail with.
+    void failAll(const std::string& reason, core::FailureList& failures);
 
     // Drops every read that has not reached its callback, which never runs.
     void cancel() noexcept;

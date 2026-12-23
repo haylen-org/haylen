@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fe4e32286b1e8cb90ea2122c70db6959bc37923eb8a0c716cc1f54a213fa5017`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d619108cc4dc8e67a2e93a96ca11bea406b860c733407b704354c9f60f2b753b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -371,7 +371,7 @@ typedef struct HaylenCoreSnapshotsPartHash {
 static const uint64_t HAYLEN_CORE_SNAPSHOTS_PART_HASH_TYPE = 0x1C00A8322CF88879ULL;
 
 // What the player reports about the app that plays.
-enum HaylenCoreEmbeddingReportKind { HAYLEN_CORE_EMBEDDING_REPORT_KIND_STARTED = 0, HAYLEN_CORE_EMBEDDING_REPORT_KIND_START_FAILED = 1, HAYLEN_CORE_EMBEDDING_REPORT_KIND_STOPPED = 2, HAYLEN_CORE_EMBEDDING_REPORT_KIND_FRAME_FINISHED = 3 };
+enum HaylenCoreEmbeddingReportKind { HAYLEN_CORE_EMBEDDING_REPORT_KIND_STARTED = 0, HAYLEN_CORE_EMBEDDING_REPORT_KIND_START_FAILED = 1, HAYLEN_CORE_EMBEDDING_REPORT_KIND_STOPPED = 2, HAYLEN_CORE_EMBEDDING_REPORT_KIND_FRAME_FINISHED = 3, HAYLEN_CORE_EMBEDDING_REPORT_KIND_DEVICE_CHANGED = 4 };
 
 // A launch phase of the process.
 enum HaylenCoreEmbeddingPhase { HAYLEN_CORE_EMBEDDING_PHASE_EARLY = 0, HAYLEN_CORE_EMBEDDING_PHASE_PLATFORM = 1, HAYLEN_CORE_EMBEDDING_PHASE_READY = 2 };

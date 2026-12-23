@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <limits>
@@ -14,8 +15,11 @@
 #include <vector>
 
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
+#include "haylen/graphics/ContentCopy.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -129,7 +133,7 @@ class Device final {
     // Creates a render target of the size with the attachments that the render target options name, whose textures sample as the texture options say. With `mipmaps` set to `true` a target of one color keeps the smaller levels that the GPU generates after each canvas or capture that draws into it, so a picture that shrinks or tilts, such as a screen on a wall of a 3D world, stays smooth. Throws `std::invalid_argument` for a size the device lacks, no color or more than four, mipmaps of more than one color or of a format whose mipmaps the device does not generate, a color format that the device does not draw into or filter, a format that is no depth format for the depth, a sample count that a format does not take, or a kept depth that the device does not sample or resolve, with a sentence that names what is wrong and the graphics API.
     [[nodiscard]] RenderTarget createRenderTarget(int width, int height, Texture::Options options = {}, const RenderTarget::Options& attachments = {});
 
-    // Creates an image of any type that passes of a renderer draw their colors or their depth into and that draws sample, such as the shadow maps of 3D, as a texture with the name that the debug tools show it by. Throws `std::invalid_argument` for a shape of several samples or mip levels, one that keeps nothing, or a kind that no pass draws into.
+    // Creates an image of any type that passes of a renderer draw their colors or their depth into and that draws sample, such as the shadow maps of 3D, as a texture with the name that the debug tools show it by. Throws `std::invalid_argument` for a shape of several samples or mip levels, one that keeps nothing, or a kind that no pass draws into. It comes back empty after the GPU device was lost, so its renderer draws it again once `follow` tells it.
     [[nodiscard]] Texture createAttachment(const gpu::Device::ImageDesc& shape, std::string_view label);
 
     // Fills the smaller levels of a render target that keeps mipmaps from what its first color holds, outside a pass, which a renderer calls once a pass of its own into the target ended, as the canvases of 2D and the captures of the frame do by themselves. A target without mipmaps takes nothing.
@@ -181,6 +185,9 @@ class Device final {
 
     // Whether levels are on their way or arrived since the last frame, which a frame then shows.
     [[nodiscard]] bool isStreaming() const noexcept;
+
+    // Whether a streamed resource waits for its smallest levels, which its file brings back after the GPU device was lost, so it cannot draw yet.
+    [[nodiscard]] bool isRestoringLevels() const noexcept;
 
     // Shows the levels that arrived and, after a frame that drew, starts to load what it asked for. The engine calls it once per frame, after the frame was submitted.
     void streamLevels(bool drew);
@@ -360,7 +367,74 @@ class Device final {
     // Keeps the texture alive until the frame ends with `collectGarbage`, once however many draws ask, so a renderer that records a draw of it in a frame keeps it until it submitted the frame, even after its last handle goes.
     void retain(const Texture& texture);
 
-    // Wraps an object that a renderer made on the GPU device in its owner, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
+    // Make an object on the GPU device in its owner, with a copy of its description, so the object comes back under the same handle once another GPU device replaced a lost one, as `restore` does. An image or an immutable buffer comes back with its content too, from a compressed copy, unless `keepContent` is `false`, for content that its owner brings again by itself, and every other object comes back empty.
+    [[nodiscard]] GpuObject<gpu::Device::Image> makeImage(const gpu::Device::ImageDesc& desc, bool keepContent = true);
+    [[nodiscard]] GpuObject<gpu::Device::Image> makeView(const gpu::Device::ViewDesc& desc);
+    [[nodiscard]] GpuObject<gpu::Device::Buffer> makeBuffer(const gpu::Device::BufferDesc& desc, bool keepContent = true);
+    [[nodiscard]] GpuObject<gpu::Device::Sampler> makeSampler(const gpu::Device::SamplerDesc& desc);
+    [[nodiscard]] GpuObject<gpu::Device::Pipeline> makePipeline(const gpu::Device::PipelineDesc& desc);
+    [[nodiscard]] GpuObject<gpu::Device::Pipeline> makeComputePipeline(const gpu::Device::ComputePipelineDesc& desc);
+    [[nodiscard]] GpuObject<gpu::Device::QuerySet> makeQuerySet(const gpu::Device::QuerySetDesc& desc);
+
+    // Hears the moments of a GPU device that was lost, such as a renderer that draws again what only the GPU held or the device of an app that runs inside this one. `released` runs before the lost device goes and before the reads that wait on it fail, with the device that stands in for it, so an owner that asks for its reads again drops those. `restored` runs once the new device has every object of this one again, and makes only objects that take the handles they had. `refill` runs once every follower restored, brings the content of its owner back and makes new objects as at any other time.
+    struct Follower {
+        std::function<void(gpu::Device&)> released{};
+        std::function<void(gpu::Device&)> restored{};
+        std::function<void()> refill{};
+    };
+    void follow(Follower follower, const core::Lifetime& owner);
+
+    // Content of the GPU that an object outside the graphics context keeps a copy of, such as the vertices of a mesh that changes, which writes it again through the textures and buffers of the device once another GPU device replaced a lost one.
+    class Content {
+      public:
+        Content() = default;
+        virtual ~Content() = default;
+        Content(const Content&) = delete;
+        Content& operator=(const Content&) = delete;
+        virtual void write(Device& device) = 0;
+    };
+
+    // Follows the content for as long as something else holds it, and keeps a copy of bytes for one, which a job of the task pool compresses.
+    void follow(const std::shared_ptr<Content>& content);
+    [[nodiscard]] ContentCopy copyContent(std::span<const std::span<const std::byte>> parts) const;
+
+    // Destroys a GPU device that was lost, after the reads that waited for it failed with the reason and the work of its queues ended, and keeps a lost device in its place, such as `gpu::NullDevice` that was lost. The engine plays no frame until `restore` brings the next device, and it may stop. Everything is let go of whatever a callback does, and the caller reports the failures of the callbacks and of the queues, which it returns.
+    [[nodiscard]] std::vector<std::exception_ptr> releaseGpu(std::unique_ptr<gpu::Device> standIn);
+
+    // Whether a GPU device can take the place of the lost one with every object as it was, which the same graphics API on the same GPU does.
+    [[nodiscard]] bool canRestore(const gpu::Device& replacement) const;
+
+    // Takes the GPU device that replaces the lost one and makes every object of the engine again on it under the handle it had, so nothing that holds a texture, a buffer, a shader or a pipeline changes. What the GPU alone held comes back empty: the pixels of render targets, storage textures and dynamic textures and the bytes of buffers that change.
+    void restore(std::unique_ptr<gpu::Device> replacement);
+
+    // The two halves of the steps above for a device whose GPU device forwards to that of another app, which that app replaces.
+    [[nodiscard]] std::vector<std::exception_ptr> releaseObjects(gpu::Device& standIn);
+    void restoreObjects();
+
+    // Writes every content that the device follows and runs the `refill` of every follower once everything restored, and returns their failures, which the caller reports.
+    [[nodiscard]] std::vector<std::exception_ptr> refill();
+
+    // Give a live texture or buffer the image or the bytes of one that was made again from the same file, which every handle of the live one then holds.
+    void restoreTexture(const Texture& live, const Texture& made);
+    static void restoreBuffer(const Buffer& live, const Buffer& made);
+
+    // Notes that a pass writes its attachments or that a dispatch writes the texture, so a texture that came back empty from another GPU device counts as filled. The passes of the composer and the dispatches note theirs, and whoever draws on the GPU device by itself notes its own.
+    void noteWritten(const gpu::Device::PassDesc& pass);
+    void noteWritten(const Texture& texture);
+
+    // The app hears it once a GPU device replaced a lost one and everything that the engine brings back is there: its shaders, its files and the textures and buffers that keep a copy of their content. The lists name what came back empty since only the GPU held it, which the app fills or draws again: the dynamic and storage textures and those without a copy, the render targets, and the dynamic buffers and those without a copy, each unless something wrote into it since or its option `announcesLoss` is off. A texture of a render target that lives is named by its target alone.
+    struct GraphicsRestored {
+        std::vector<Texture> textures;
+        std::vector<RenderTarget> renderTargets;
+        std::vector<Buffer> buffers;
+
+        static void describe(core::TypeBuilder<GraphicsRestored>& type) {
+            type.name("GraphicsRestored").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    [[nodiscard]] GraphicsRestored describeRestored() const;
+
+    // Wraps an object that a renderer made or imported on the GPU device by itself in its owner, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
     template <typename Handle> [[nodiscard]] GpuObject<Handle> own(Handle handle) const noexcept;
 
   private:
@@ -401,6 +475,18 @@ class Device final {
     void validateTargetMipmaps(const RenderTarget::Options& attachments) const;
     void validateSamples(gpu::Device::PixelFormat format, int samples) const;
     [[nodiscard]] static std::string_view getDepthResolveName(gpu::Device::DepthResolve mode) noexcept;
+
+    // What the callbacks of the reads hear once the GPU device was lost before they finished.
+    static constexpr std::string_view kLostRead = "The graphics device was lost before the read finished. Read again once the app drew on the new one.";
+
+    // What the callback of a capture hears once the GPU device that it recorded was lost.
+    static constexpr std::string_view kLostCapture = "The graphics device was lost while the capture recorded its frames. Capture again once the app drew on the new one.";
+
+    // Moves the image of a texture that was just made into one that lives, with its shape, its copy and what it still waits to upload.
+    void takeImage(const std::shared_ptr<TextureResource>& texture, TextureResource& made);
+
+    // Makes the views of a texture again over the image that took the place of its own. A view of levels or layers that the new image lacks keeps showing nothing.
+    void renewViews(const TextureResource& resource);
 
     // Runs the release of a frame that the device refuses, which the frame then no longer holds, and throws `std::invalid_argument` with the message.
     [[noreturn]] static void refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& message);

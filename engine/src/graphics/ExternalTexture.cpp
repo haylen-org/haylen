@@ -189,6 +189,12 @@ void ExternalTexture::createTexture(Device& device) {
     texture = device.createDynamicTexture(Image(shown.width, shown.height, shown.pixels), kTextureOptions);
 }
 
+void ExternalTexture::refill(Device& device) {
+    if (texture.isValid() && !texture.getResource()->isFrame() && !shown.pixels.empty()) {
+        device.updateTexture(texture, shown.pixels);
+    }
+}
+
 void ExternalTexture::detach() {
     imports.store(0);
     texture = {};

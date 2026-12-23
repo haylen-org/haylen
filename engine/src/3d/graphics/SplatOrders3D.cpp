@@ -68,7 +68,7 @@ SplatOrders3D::Entry& SplatOrders3D::take(const Sorts& sorts, std::uint64_t inst
     const int rows = static_cast<int>((cloud.size() + Splats3D::kImageSize - 1) / Splats3D::kImageSize);
     entry.places.assign(static_cast<std::size_t>(rows) * Splats3D::kImageSize, -1.0F);
     const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(entry.places))};
-    entry.image = sorts.device.createDynamicTexture({.width = Splats3D::kImageSize, .height = rows, .format = gpu::Device::PixelFormat::R32Float, .levels = levels}, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear});
+    entry.image = sorts.device.createDynamicTexture({.width = Splats3D::kImageSize, .height = rows, .format = gpu::Device::PixelFormat::R32Float, .levels = levels}, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear, .announcesLoss = false});
     return entry;
 }
 

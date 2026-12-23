@@ -148,7 +148,7 @@ Bloom3D::State::Chain& Bloom3D::State::prepareChain(std::size_t view, int width,
         const auto index = static_cast<std::size_t>(level);
         chain.widths[index] = side;
         chain.heights[index] = other;
-        chain.images[index] = device.own(device.getGpu().makeImage({.type = type, .width = side, .height = other, .layers = views, .format = kGlowFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-bloom3d"}));
+        chain.images[index] = device.makeImage({.type = type, .width = side, .height = other, .layers = views, .format = kGlowFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-bloom3d"});
         ++chain.count;
     }
 
@@ -177,7 +177,7 @@ gpu::Device::Pipeline Bloom3D::State::getSpreadPipeline(int views) {
     gpu::Device::ColorTarget color{.format = kGlowFormat};
     color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
     const graphics::Shader::Program& program = shader->getProgram(device, getProgram(2, views), views);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-bloom3d-up"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-bloom3d-up"});
     return shader->keepPipeline(key, std::move(made));
 }
 

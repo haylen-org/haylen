@@ -26,7 +26,7 @@ void PixelReads::render(graphics2d::Renderer2D& renderer, graphics::Device& devi
             continue;
         }
 
-        const graphics::RenderTarget target = device.createRenderTarget(1, 1);
+        const graphics::RenderTarget target = device.createRenderTarget(1, 1, {}, {.announcesLoss = false});
         renderer.beginTarget(target, camera, {.clear = math::Color::transparent(), .debugDrawings = false});
         renderer.draw({.texture = read.texture, .source = read.source, .size = {1.0F, 1.0F}, .pivot = {0.0F, 0.0F}});
 

@@ -75,6 +75,7 @@ Mesh3D::Options Mesh3DBinding::readSettings(const lua::Options& fields, std::str
     fields.read("dynamic", settings.dynamic);
     fields.read("pickable", settings.pickable);
     fields.read("keepData", settings.keepData);
+    fields.read("keepContent", settings.keepContent);
     fields.read("shadowVolume", settings.shadowVolume);
     fields.read("contour", settings.contour);
     fields.read("layout", settings.layout);

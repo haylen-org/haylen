@@ -10,23 +10,31 @@ namespace haylen::graphics {
 
 SamplerCache::~SamplerCache() {
     for (const auto& [options, sampler] : samplers) {
-        gpu.destroy(sampler);
+        gpu->destroy(sampler);
     }
 }
 
-// A sampler asked for without mipmaps, such as the one of a render target, reads only the image itself, since the textures that keep mipmaps settle them when they are made. The options reach here checked against the device, with their anisotropy settled. The color space tells what the values mean, not how they are read, so textures of every color space share their samplers.
+// A sampler asked for without mipmaps, such as the one of a render target, reads only the image itself, since the textures that keep mipmaps settle them when they are made. The options reach here checked against the device, with their anisotropy settled. The color space tells what the values mean and the copy of the content and the notice what a lost device leaves behind, not how the values are read, so textures that differ in them alone share their samplers.
 gpu::Device::Sampler SamplerCache::get(Texture::Options options) {
     options.mipmaps = options.mipmaps.value_or(false);
     options.minFilter = options.getMinFilter();
     options.mipFilter = *options.mipmaps ? options.getMipFilter() : Texture::Filter::Nearest;
     options.anisotropy = options.anisotropy.value_or(1);
     options.colorSpace.reset();
+    options.keepContent = true;
+    options.announcesLoss = true;
     const auto found = std::ranges::find(samplers, options, &std::pair<Texture::Options, gpu::Device::Sampler>::first);
     if (found != samplers.end()) {
         return found->second;
     }
 
-    const gpu::Device::Sampler sampler = gpu.makeSampler({
+    const gpu::Device::Sampler sampler = gpu->makeSampler(describe(options));
+    samplers.emplace_back(options, sampler);
+    return sampler;
+}
+
+gpu::Device::SamplerDesc SamplerCache::describe(const Texture::Options& options) noexcept {
+    return {
         .minification = toFilter(*options.minFilter),
         .magnification = toFilter(options.filter),
         .mipmap = toFilter(*options.mipFilter),
@@ -38,14 +46,21 @@ gpu::Device::Sampler SamplerCache::get(Texture::Options options) {
         .lodBias = options.lodBias,
         .maxAnisotropy = options.anisotropy.value_or(1),
         .borderColor = toBorderColor(options.borderColor),
-    });
-    samplers.emplace_back(options, sampler);
-    return sampler;
+    };
+}
+
+void SamplerCache::restore(gpu::Device& replacement) {
+    gpu = &replacement;
+    for (const auto& [options, sampler] : samplers) {
+        gpu::Device::SamplerDesc desc = describe(options);
+        desc.kept = sampler;
+        static_cast<void>(gpu->makeSampler(desc));
+    }
 }
 
 Texture::Options SamplerCache::settle(Texture::Options options) const {
-    const gpu::Device::Capabilities& capabilities = gpu.getCapabilities();
-    const std::string_view api = core::EnumNames<gpu::Api>::name(gpu.getApi());
+    const gpu::Device::Capabilities& capabilities = gpu->getCapabilities();
+    const std::string_view api = core::EnumNames<gpu::Api>::name(gpu->getApi());
     const bool mipmaps = options.mipmaps.value_or(false);
     const bool linear = options.filter == Texture::Filter::Linear && options.getMinFilter() == Texture::Filter::Linear && options.getMipFilter() == Texture::Filter::Linear;
     options.anisotropy = options.anisotropy.value_or(linear && mipmaps ? capabilities.maxAnisotropy : 1);

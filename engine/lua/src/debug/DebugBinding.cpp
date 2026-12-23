@@ -213,6 +213,8 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "buffers");
     lua::Stack::push(L, snapshot.memory.sounds);
     lua_setfield(L, -2, "sounds");
+    lua::Stack::push(L, snapshot.memory.copies);
+    lua_setfield(L, -2, "copies");
     lua::Stack::push(L, snapshot.memory.gpuSpare);
     lua_setfield(L, -2, "gpuSpare");
     lua_createtable(L, 0, static_cast<int>(snapshot.memory.tracked.size()));

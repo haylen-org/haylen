@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -155,6 +156,9 @@ class NativeViewCompositor final {
     // Draws the content of the GUIs over the view of a layer into an overlay, the overlays of the frame taken in order and opened by the platform the first time, and hides the overlays that no view used in the frame.
     void drawOverlay(std::size_t index, std::uint32_t layer, const math::Rect2D& pixels, const Backend::Cut& cut, graphics2d::Renderer2D& renderer, Backend& backend);
     void hideOverlays(std::size_t used);
+
+    // Lets go of the surfaces of the overlays with a GPU device that was lost, which the next frame opens again on the one that replaced it.
+    void releaseSurfaces();
     [[nodiscard]] static bool isInside(const DisplayList& list, std::size_t entry, std::size_t outer) noexcept;
     void logCover(const Placed& entry, const Noted& noted, std::size_t index);
 
@@ -175,6 +179,7 @@ class NativeViewCompositor final {
     std::vector<Placed> placed;
     std::vector<HaylenRect> touchRegions;
     std::vector<std::uint64_t> loggedCovers;
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::ui

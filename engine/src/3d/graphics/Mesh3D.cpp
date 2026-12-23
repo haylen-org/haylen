@@ -33,8 +33,11 @@
 
 namespace haylen::graphics3d {
 
-// The buffers and the description of a mesh, which every handle shares, with the version of its last change of the vertices, the indices or the draw range. A dynamic mesh of indices of 16 bits keeps their bytes, since its updates write whole words of four bytes, which may hold an index the update does not change. The buffers of a mesh of a pool are those of the pool, whose block tells where its vertices and indices start, and a dynamic one keeps room for the indices that an update moves to its first vertex.
-struct Mesh3D::State {
+// The buffers and the description of a mesh, which every handle shares, with the version of its last change of the vertices, the indices or the draw range. A dynamic mesh of indices of 16 bits keeps their bytes, since its updates write whole words of four bytes, which may hold an index the update does not change. The buffers of a mesh of a pool are those of the pool, whose block tells where its vertices and indices start, and a dynamic one keeps room for the indices that an update moves to its first vertex. A mesh whose buffers change writes its bytes again once a GPU device replaced a lost one.
+struct Mesh3D::State final : graphics::Device::Content {
+    void write(graphics::Device& device) override;
+    void writeBarycentrics(graphics::Device& device, std::uint32_t firstVertex, std::uint32_t count) const;
+
     std::uint32_t id = 0;
     std::uint32_t version = 1;
     bool dynamic = false;
@@ -46,8 +49,6 @@ struct Mesh3D::State {
     std::shared_ptr<const MeshPool3D::Block> block;
     std::vector<graphics::Buffer> buffers;
     graphics::Buffer indexBuffer;
-    std::vector<std::byte> indexBytes;
-    std::vector<std::uint32_t> placedIndices;
     std::vector<MeshData3D::Submesh> submeshes;
     std::vector<MeshData3D::Lod> lods;
     math::Box3D box;
@@ -65,7 +66,7 @@ struct Mesh3D::State {
     // Whether the pool of the mesh holds the normals of its contours.
     bool pooledContour = false;
 
-    // The barycentric coordinates of the mesh, or whether its pool holds them, and their bytes for each update of a dynamic mesh.
+    // The barycentric coordinates of the mesh, or whether its pool holds them, and the bytes of every vertex of a dynamic mesh, which its updates change in place.
     graphics::Buffer barycentrics;
     bool pooledBarycentrics = false;
     std::vector<std::array<std::uint8_t, kBarycentricStride>> stagedBarycentrics;
@@ -80,8 +81,14 @@ struct Mesh3D::State {
     std::uint32_t loadedLevel = 0;
     std::atomic<std::uint32_t> askedLevel{kNoLevel};
 
-    // The bytes of the vertices of a dynamic mesh, which hold every vertex from its creation, so its updates pack into them without allocating.
+    // The bytes of every vertex and index of a dynamic mesh as the GPU holds them, which its updates change in place without allocating, and which hold the indices that a write of whole words takes along.
     std::vector<std::vector<std::byte>> staged;
+    std::vector<std::byte> indexBytes;
+
+    // The bytes of a mesh of a pool that never changes, the vertices of each buffer and then the indices, and those of the normals of its contours and of its barycentric coordinates.
+    std::optional<graphics::ContentCopy> content;
+    std::optional<graphics::ContentCopy> contourContent;
+    std::optional<graphics::ContentCopy> barycentricContent;
 
     static constexpr std::uint32_t kNoLevel = std::numeric_limits<std::uint32_t>::max();
 
@@ -151,19 +158,11 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         state->block = options.pool->allocate(device, state->vertexCount, state->indexCount);
     }
 
-    mesh.packVertices(data, vertices);
+    mesh.packVertices(data, vertices, 0);
     std::vector<std::byte> indexBytes = mesh.packIndices(corners);
     mesh.makeBuffers(device, vertices, indexBytes, options);
 
-    // A dynamic mesh keeps the bytes of its whole vertices to pack its updates into, so no update allocates.
-    if (options.dynamic) {
-        state->staged = std::move(vertices);
-        if (state->indexType == gpu::Device::IndexType::Uint16) {
-            state->indexBytes = std::move(indexBytes);
-        } else if (state->block) {
-            state->placedIndices.reserve(state->indexCount);
-        }
-    }
+    mesh.holdContent(device, std::move(vertices), std::move(indexBytes), options);
 
     if (options.pickable) {
         state->picking = std::make_unique<MeshPicking3D>(data, std::move(corners), mesh.getSubmeshes());
@@ -182,6 +181,92 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
 
     state->tracked.setBytes(mesh.countBytes());
     return mesh;
+}
+
+void Mesh3D::holdContent(graphics::Device& device, std::vector<std::vector<std::byte>> vertices, std::vector<std::byte> indices, const Options& options) const {
+    if (options.dynamic) {
+        state->staged = std::move(vertices);
+        state->indexBytes = std::move(indices);
+        device.follow(state);
+        return;
+    }
+
+    if (state->block && options.keepContent) {
+        std::vector<std::span<const std::byte>> parts(vertices.begin(), vertices.end());
+        parts.emplace_back(indices);
+        state->content = device.copyContent(parts);
+        device.follow(state);
+    }
+}
+
+// The buffers of a pool hold the bytes at the place of the mesh, and any other mesh fills its own.
+void Mesh3D::State::write(graphics::Device& device) {
+    const std::span<const graphics::Buffer> written = block ? block->getVertexBuffers() : std::span<const graphics::Buffer>(buffers);
+    const graphics::Buffer& writtenIndices = block ? block->getIndexBuffer() : indexBuffer;
+    const std::size_t firstVertex = block ? block->getFirstVertex() : 0U;
+    const std::size_t firstIndex = block ? block->getFirstIndex() : 0U;
+    const std::vector<std::byte> copied = content ? content->read() : std::vector<std::byte>{};
+    std::span<const std::byte> rest(copied);
+    for (std::size_t buffer = 0; buffer < written.size(); ++buffer) {
+        const std::size_t stride = static_cast<std::size_t>(vertices.strides[buffer]);
+        const std::span<const std::byte> bytes = dynamic ? std::span<const std::byte>(staged[buffer]) : rest.first(stride * vertexCount);
+        device.writeBuffer(written[buffer], stride * firstVertex, bytes);
+        rest = dynamic ? rest : rest.subspan(bytes.size());
+    }
+
+    device.writeBuffer(writtenIndices, firstIndex * sizeof(std::uint32_t), dynamic ? std::span<const std::byte>(indexBytes) : rest);
+    if (contourContent) {
+        block->writeContourNormals(device, contourContent->read());
+    }
+
+    if (barycentricContent) {
+        block->writeBarycentrics(device, 0, barycentricContent->read());
+    } else if (!stagedBarycentrics.empty()) {
+        writeBarycentrics(device, 0, vertexCount);
+    }
+}
+
+// Writes the bytes that a dynamic mesh keeps of the barycentric coordinates of a range of its vertices.
+void Mesh3D::State::writeBarycentrics(graphics::Device& device, std::uint32_t firstVertex, std::uint32_t count) const {
+    const std::span<const std::byte> bytes = std::as_bytes(std::span(stagedBarycentrics).subspan(firstVertex, count));
+    if (block) {
+        block->writeBarycentrics(device, firstVertex, bytes);
+    } else {
+        device.writeBuffer(barycentrics, static_cast<std::size_t>(firstVertex) * kBarycentricStride, bytes);
+    }
+}
+
+// The levels of a streamed mesh come back through its streaming. The views and the shadows that drew the mesh while it was empty draw it again, since its version changes.
+void Mesh3D::takeContent(const Mesh3D& made) const {
+    if (state->streamed) {
+        return;
+    }
+
+    State& fresh = *made.state;
+    if (state->block || fresh.block || state->buffers.size() != fresh.buffers.size() || state->contourNormals.isValid() != fresh.contourNormals.isValid() || state->barycentrics.isValid() != fresh.barycentrics.isValid() || state->shadowVolume.has_value() != fresh.shadowVolume.has_value() || state->deformationImage.isValid() != fresh.deformationImage.isValid()) {
+        throw std::invalid_argument("A mesh takes the content of one that was made from the same data with the same options.");
+    }
+
+    for (std::size_t buffer = 0; buffer < state->buffers.size(); ++buffer) {
+        graphics::Device::restoreBuffer(state->buffers[buffer], fresh.buffers[buffer]);
+    }
+
+    graphics::Device::restoreBuffer(state->indexBuffer, fresh.indexBuffer);
+    if (state->contourNormals.isValid()) {
+        graphics::Device::restoreBuffer(state->contourNormals, fresh.contourNormals);
+    }
+
+    if (state->barycentrics.isValid()) {
+        graphics::Device::restoreBuffer(state->barycentrics, fresh.barycentrics);
+    }
+
+    if (state->shadowVolume) {
+        graphics::Device::restoreBuffer(state->shadowVolume->vertices, fresh.shadowVolume->vertices);
+        graphics::Device::restoreBuffer(state->shadowVolume->indices, fresh.shadowVolume->indices);
+    }
+
+    state->deformationImage = std::move(fresh.deformationImage);
+    ++state->version;
 }
 
 // The morph targets of the options hold only the vertices they move, which the data spreads over every vertex as its own targets do.
@@ -264,10 +349,10 @@ void Mesh3D::makeBuffers(graphics::Device& device, std::span<const std::vector<s
 
     const graphics::Buffer::Update update = options.dynamic ? graphics::Buffer::Update::Dynamic : graphics::Buffer::Update::Immutable;
     for (const std::vector<std::byte>& bytes : vertices) {
-        state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label}));
+        state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label, .keepContent = options.keepContent}));
     }
 
-    state->indexBuffer = device.createBuffer(indices, {.usage = {.index = true}, .update = update, .label = options.label});
+    state->indexBuffer = device.createBuffer(indices, {.usage = {.index = true}, .update = update, .label = options.label, .keepContent = options.keepContent});
 }
 
 Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data) {
@@ -314,12 +399,17 @@ void Mesh3D::buildContourNormals(graphics::Device& device, const MeshData3D& dat
     }
 
     if (state->block) {
-        state->block->writeContourNormals(device, std::as_bytes(std::span(packed)));
+        const std::array<std::span<const std::byte>, 1> normalBytes{std::as_bytes(std::span(packed))};
+        state->block->writeContourNormals(device, normalBytes.front());
         state->pooledContour = true;
+        if (options.keepContent) {
+            state->contourContent = device.copyContent(normalBytes);
+        }
+
         return;
     }
 
-    state->contourNormals = device.createBuffer(std::as_bytes(std::span(packed)), {.usage = {.vertex = true}, .label = options.label});
+    state->contourNormals = device.createBuffer(std::as_bytes(std::span(packed)), {.usage = {.vertex = true}, .label = options.label, .keepContent = options.keepContent});
 }
 
 const graphics::Buffer& Mesh3D::getBarycentrics() const noexcept {
@@ -331,14 +421,18 @@ void Mesh3D::buildBarycentrics(graphics::Device& device, const MeshData3D& data,
         return;
     }
 
-    packBarycentrics(data);
+    state->stagedBarycentrics.resize(state->vertexCount);
+    packBarycentrics(data, 0);
     const std::span<const std::byte> bytes = std::as_bytes(std::span(state->stagedBarycentrics));
     if (state->block) {
         state->block->writeBarycentrics(device, 0, bytes);
         state->pooledBarycentrics = true;
+        if (options.keepContent && !options.dynamic) {
+            state->barycentricContent = device.copyContent(std::span(&bytes, 1));
+        }
     } else {
         const graphics::Buffer::Update update = options.dynamic ? graphics::Buffer::Update::Dynamic : graphics::Buffer::Update::Immutable;
-        state->barycentrics = device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label});
+        state->barycentrics = device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label, .keepContent = options.keepContent});
     }
 
     if (!options.dynamic) {
@@ -346,13 +440,12 @@ void Mesh3D::buildBarycentrics(graphics::Device& device, const MeshData3D& data,
     }
 }
 
-void Mesh3D::packBarycentrics(const MeshData3D& data) const {
+void Mesh3D::packBarycentrics(const MeshData3D& data, std::uint32_t firstVertex) const {
     constexpr float kLargest = std::numeric_limits<std::uint8_t>::max();
-    state->stagedBarycentrics.resize(data.barycentrics.size());
     for (std::size_t vertex = 0; vertex < data.barycentrics.size(); ++vertex) {
         const math::Vec3 value = data.barycentrics[vertex];
         const std::array<float, 3> shares{std::clamp(value.x, 0.0F, 1.0F), std::clamp(value.y, 0.0F, 1.0F), std::clamp(value.z, 0.0F, 1.0F)};
-        state->stagedBarycentrics[vertex] = {static_cast<std::uint8_t>(std::lround(shares[0] * kLargest)), static_cast<std::uint8_t>(std::lround(shares[1] * kLargest)), static_cast<std::uint8_t>(std::lround(shares[2] * kLargest)), 0};
+        state->stagedBarycentrics[firstVertex + vertex] = {static_cast<std::uint8_t>(std::lround(shares[0] * kLargest)), static_cast<std::uint8_t>(std::lround(shares[1] * kLargest)), static_cast<std::uint8_t>(std::lround(shares[2] * kLargest)), 0};
     }
 }
 
@@ -364,8 +457,8 @@ void Mesh3D::buildShadowVolume(graphics::Device& device, const MeshData3D& data,
 
     const ShadowVolume3D::Geometry geometry = ShadowVolume3D::build(data);
     state->shadowVolume = ShadowVolume{
-        .vertices = device.createBuffer(std::as_bytes(std::span(geometry.vertices)), {.usage = {.vertex = true}, .label = options.label}),
-        .indices = device.createBuffer(std::as_bytes(std::span(geometry.indices)), {.usage = {.index = true}, .label = options.label}),
+        .vertices = device.createBuffer(std::as_bytes(std::span(geometry.vertices)), {.usage = {.vertex = true}, .label = options.label, .keepContent = options.keepContent}),
+        .indices = device.createBuffer(std::as_bytes(std::span(geometry.indices)), {.usage = {.index = true}, .label = options.label, .keepContent = options.keepContent}),
         .indexCount = static_cast<std::uint32_t>(geometry.indices.size()),
     };
 }
@@ -431,7 +524,7 @@ void Mesh3D::buildDeformation(graphics::Device& device, const MeshData3D& data, 
 
     const std::span<const std::byte> bytes = std::as_bytes(std::span(packed.texels));
     const std::array<std::span<const std::byte>, 1> levels{bytes};
-    state->deformationImage = device.own(device.getGpu().makeImage({.width = kDeformationWidth, .height = packed.rows, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Texture, .levels = levels, .label = "haylen-mesh3d-deformation"}));
+    state->deformationImage = device.makeImage({.width = kDeformationWidth, .height = packed.rows, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Texture, .levels = levels, .label = "haylen-mesh3d-deformation"}, options.keepContent);
     state->deformationBytes = bytes.size();
     state->deformation = packed.deformation;
     state->jointBounds = std::move(packed.jointBounds);
@@ -730,12 +823,6 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
         throw std::invalid_argument(std::format("An update of {} vertices from the vertex {} reaches past the {} vertices of the mesh.", count, firstVertex, state->vertexCount));
     }
 
-    const std::vector<int>& strides = state->vertices.strides;
-    state->staged.resize(strides.size());
-    for (std::size_t buffer = 0; buffer < state->staged.size(); ++buffer) {
-        state->staged[buffer].resize(static_cast<std::size_t>(strides[buffer]) * count);
-    }
-
     if (state->picking) {
         state->picking->updateVertices(data, firstVertex);
     }
@@ -752,27 +839,23 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
         std::ranges::copy(data.barycentrics, kept.barycentrics.begin() + first);
     }
 
-    packVertices(data, state->staged);
+    packVertices(data, state->staged, firstVertex);
     const std::span<const graphics::Buffer> written = getVertexBuffers();
-    const std::size_t first = static_cast<std::size_t>(state->block ? state->block->getFirstVertex() : 0U) + firstVertex;
+    const std::size_t base = state->block ? state->block->getFirstVertex() : 0U;
     for (std::size_t buffer = 0; buffer < state->staged.size(); ++buffer) {
-        device.writeBuffer(written[buffer], static_cast<std::size_t>(strides[buffer]) * first, state->staged[buffer]);
+        const auto stride = static_cast<std::size_t>(state->vertices.strides[buffer]);
+        device.writeBuffer(written[buffer], stride * (base + firstVertex), std::span(state->staged[buffer]).subspan(stride * firstVertex, stride * count));
     }
 
     if (barycentrics) {
-        packBarycentrics(data);
-        const std::span<const std::byte> bytes = std::as_bytes(std::span(state->stagedBarycentrics));
-        if (state->block) {
-            state->block->writeBarycentrics(device, firstVertex, bytes);
-        } else {
-            device.writeBuffer(state->barycentrics, static_cast<std::size_t>(firstVertex) * kBarycentricStride, bytes);
-        }
+        packBarycentrics(data, firstVertex);
+        state->writeBarycentrics(device, firstVertex, static_cast<std::uint32_t>(count));
     }
 
     ++state->version;
 }
 
-// Indices of 32 bits are whole words, and indices of 16 bits write the words that hold them, from the bytes the mesh keeps.
+// Indices of 16 bits write the whole words that hold them, from the bytes the mesh keeps.
 void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32_t> values, std::uint32_t firstIndex) {
     checkUpdate("indices");
     if (static_cast<std::size_t>(firstIndex) + values.size() > state->indexCount) {
@@ -801,59 +884,51 @@ void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32
     }
 
     ++state->version;
-    if (state->block) {
-        state->placedIndices.resize(values.size());
-        std::ranges::transform(values, state->placedIndices.begin(), [base = state->block->getFirstVertex()](std::uint32_t value) { return value + base; });
-        const std::size_t first = static_cast<std::size_t>(state->block->getFirstIndex()) + firstIndex;
-        device.writeBuffer(state->block->getIndexBuffer(), first * sizeof(std::uint32_t), std::as_bytes(std::span(state->placedIndices)));
-        return;
-    }
-
-    if (state->indexType == gpu::Device::IndexType::Uint32) {
-        device.writeBuffer(state->indexBuffer, static_cast<std::size_t>(firstIndex) * sizeof(std::uint32_t), std::as_bytes(values));
-        return;
-    }
-
-    for (std::size_t place = 0; place < values.size(); ++place) {
-        const auto value = static_cast<std::uint16_t>(values[place]);
-        std::memcpy(state->indexBytes.data() + (firstIndex + place) * sizeof(std::uint16_t), &value, sizeof(value));
-    }
-
-    const std::size_t begin = static_cast<std::size_t>(firstIndex) * sizeof(std::uint16_t) / 4 * 4;
-    const std::size_t end = ((firstIndex + values.size()) * sizeof(std::uint16_t) + 3) / 4 * 4;
-    device.writeBuffer(state->indexBuffer, begin, std::span(state->indexBytes).subspan(begin, end - begin));
+    const std::size_t size = getIndexSize();
+    writeIndices(values, state->indexBytes.data() + firstIndex * size);
+    const std::size_t begin = firstIndex * size / 4 * 4;
+    const std::size_t end = ((firstIndex + values.size()) * size + 3) / 4 * 4;
+    const std::size_t first = state->block ? state->block->getFirstIndex() * sizeof(std::uint32_t) : 0U;
+    device.writeBuffer(getIndexBuffer(), first + begin, std::span(state->indexBytes).subspan(begin, end - begin));
 }
 
-void Mesh3D::packVertices(const MeshData3D& data, std::span<std::vector<std::byte>> buffers) const {
+std::size_t Mesh3D::getIndexSize() const noexcept {
+    return state->indexType == gpu::Device::IndexType::Uint16 ? sizeof(std::uint16_t) : sizeof(std::uint32_t);
+}
+
+void Mesh3D::packVertices(const MeshData3D& data, std::span<std::vector<std::byte>> buffers, std::uint32_t firstVertex) const {
     for (std::size_t vertex = 0; vertex < data.getVertexCount(); ++vertex) {
         for (const Attribute& attribute : state->vertices.attributes) {
             const auto buffer = static_cast<std::size_t>(attribute.buffer);
-            std::byte* target = buffers[buffer].data() + vertex * static_cast<std::size_t>(state->vertices.strides[buffer]) + static_cast<std::size_t>(attribute.offset);
+            std::byte* target = buffers[buffer].data() + (firstVertex + vertex) * static_cast<std::size_t>(state->vertices.strides[buffer]) + static_cast<std::size_t>(attribute.offset);
             writeValue(data, attribute.semantic, vertex, target);
         }
     }
 }
 
-// The indices of a mesh of a pool count from the first vertex of the pool. The bytes of indices of 16 bits round up to whole words of four bytes, which the updates of a dynamic mesh write.
+// The bytes of indices of 16 bits round up to whole words of four bytes, which the updates of a dynamic mesh write.
 std::vector<std::byte> Mesh3D::packIndices(std::span<const std::uint32_t> values) const {
-    if (state->indexType == gpu::Device::IndexType::Uint32) {
-        std::vector<std::byte> bytes(values.size_bytes());
-        const std::uint32_t base = state->block ? state->block->getFirstVertex() : 0U;
+    std::vector<std::byte> bytes((values.size() * getIndexSize() + 3) / 4 * 4);
+    writeIndices(values, bytes.data());
+    return bytes;
+}
+
+// The indices of a mesh of a pool count from the first vertex of the pool, and take 32 bits.
+void Mesh3D::writeIndices(std::span<const std::uint32_t> values, std::byte* target) const {
+    if (state->indexType == gpu::Device::IndexType::Uint16) {
         for (std::size_t place = 0; place < values.size(); ++place) {
-            const std::uint32_t value = values[place] + base;
-            std::memcpy(bytes.data() + place * sizeof(value), &value, sizeof(value));
+            const auto value = static_cast<std::uint16_t>(values[place]);
+            std::memcpy(target + place * sizeof(value), &value, sizeof(value));
         }
 
-        return bytes;
+        return;
     }
 
-    std::vector<std::byte> bytes((values.size() * sizeof(std::uint16_t) + 3) / 4 * 4);
+    const std::uint32_t base = state->block ? state->block->getFirstVertex() : 0U;
     for (std::size_t place = 0; place < values.size(); ++place) {
-        const auto value = static_cast<std::uint16_t>(values[place]);
-        std::memcpy(bytes.data() + place * sizeof(std::uint16_t), &value, sizeof(value));
+        const std::uint32_t value = values[place] + base;
+        std::memcpy(target + place * sizeof(value), &value, sizeof(value));
     }
-
-    return bytes;
 }
 
 // The engine keeps vectors as their floats one after another, the layout of the vertex formats.

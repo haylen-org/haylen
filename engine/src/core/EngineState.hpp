@@ -138,6 +138,9 @@ struct EngineState {
 
     bool started = false;
 
+    // Whether the files of the app load again after another GPU device replaced a lost one, while the app stands still.
+    bool restoringGraphics = false;
+
     // The seconds of the frame of an embedded app that drew and waits for the frame of the app around it, or none.
     std::optional<double> waitingFrame;
 

@@ -24,7 +24,7 @@ gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphi
 
     const gpu::Device::ColorTarget color{.format = format, .writeMask = channels};
     const graphics::Shader::Program& made = shader.getProgram(device, program, views);
-    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = program}));
+    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = program});
     return shader.keepPipeline(key, std::move(pipeline));
 }
 

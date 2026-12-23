@@ -33,7 +33,7 @@ class GraphicsPlugin final : public core::Plugin {
   private:
     // The table of a color table asset by the extension of its file: a `.cube` file, a `.3dl` file, or an image that holds a strip of tiles.
     [[nodiscard]] static ColorLut decodeColorLut(const assets::Manager::Request& request, const ImageDecoders& decoders);
-    [[nodiscard]] static Texture makeColorLutTexture(Device& device, const ColorLut& lut);
+    [[nodiscard]] static Texture makeColorLutTexture(Device& device, const ColorLut& lut, bool keepContent);
 
     // The options of a texture asset are those of `TextureAssetOptions` and `stream`, which makes the texture load its levels as draws ask for them.
     [[nodiscard]] static std::vector<std::string> listTextureOptions();

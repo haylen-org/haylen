@@ -70,6 +70,12 @@ class Texture final {
         // The color space of the pixels the texture is made from. Unset, a texture in the format `Rgba8` or `Bgra8`, such as one made from an image, holds `Srgb` values, a format of sRGB, such as `Rgba8Srgb` or `Bc7Srgb`, also holds them and decodes them as it samples, and every other format holds `Linear` values. Only a texture made from an image takes `DisplayP3`, and a format of sRGB takes only `Srgb`.
         std::optional<ColorSpace> colorSpace{};
 
+        // Whether the graphics device keeps a compressed copy of the pixels that the texture was made from, which bring it back once another GPU device replaced a lost one. An app that prefers the memory turns it off and fills the texture again by itself. A dynamic texture and a render target keep no copy.
+        bool keepContent = true;
+
+        // Whether the event `graphicsRestored` names it once it came back empty from another GPU device that replaced a lost one, so whoever made it fills it again. What the engine and its plugins fill or draw again by themselves turns it off.
+        bool announcesLoss = true;
+
         [[nodiscard]] constexpr Filter getMinFilter() const noexcept {
             return minFilter.value_or(filter);
         }

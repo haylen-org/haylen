@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -129,6 +130,10 @@ class Outputs final {
     void releaseSurface(Output& output);
     [[nodiscard]] gpu::Surface prepare(const Output& output, const gpu::Surface& surface) const;
 
+    // Let go of every surface with a GPU device that was lost, and open them again on the one that replaced it.
+    void releaseSurfaces();
+    void restoreSurfaces();
+
     OutputsClient service;
     Displays& displays;
     ProvidedDisplays& plugins;
@@ -139,6 +144,7 @@ class Outputs final {
     std::vector<Refusal> refusals;
     std::vector<Refusal> refused;
     std::uint32_t nextId = 1;
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::platform

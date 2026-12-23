@@ -123,7 +123,7 @@ const ContactShadows3D::State::Shares& ContactShadows3D::State::prepareShares(st
 
     const gpu::Device::PixelFormat format = gathers() ? kLightFormat : kOcclusionFormat;
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    slot.image = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-contact3d"}));
+    slot.image = device.makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-contact3d"});
     slot.width = width;
     slot.height = height;
     slot.views = views;

@@ -119,7 +119,7 @@ TemporalAntialiasing3D::State::History& TemporalAntialiasing3D::State::prepareHi
 // An image of the history of the size and format of the view, with a layer for each eye of a view of two eyes.
 graphics::GpuObject<gpu::Device::Image> TemporalAntialiasing3D::State::makeImage(const Frame& frame, std::string_view label) {
     const gpu::Device::TextureType type = frame.getViews() > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
-    return device.own(device.getGpu().makeImage({.type = type, .width = frame.width, .height = frame.height, .layers = frame.getViews(), .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label}));
+    return device.makeImage({.type = type, .width = frame.width, .height = frame.height, .layers = frame.getViews(), .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label});
 }
 
 // A history that keeps the share of the feedback in every frame weighs as much as the feedback over 1 minus the feedback frames, 9 for 0.9, which a view that starts holding still gathers on from.
