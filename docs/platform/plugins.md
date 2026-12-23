@@ -14,7 +14,7 @@ A plugin is a folder with four kinds of content:
 - A native part for each platform that it supports. Apple platforms take Swift or Objective-C sources with Swift packages, and Android takes a Gradle library module in Kotlin or Java. The web takes ES modules, and the desktops take the [engine part](#engine-parts), a CMake project of a plugin of the engine contract.
 
 ```text
-<id>/                 The id in dash-case, such as ads or cloud-analytics.
+<id>/                 The id in dash-case, such as network-rollback or cloud-analytics.
   plugin.json         The manifest.
   README.md           What the plugin does, its setup on each platform, its parameters and its complete Lua API with examples.
   source/             The Lua API: init.lua is require('<id>') and <name>.lua is require('<id>.<name>').
@@ -25,6 +25,8 @@ A plugin is a folder with four kinds of content:
   engine/             CMake project of the engine part, which every app links in and which answers the plugin on the desktops.
   native/             CMake projects of plain native libraries that Lua calls through ffi.
 ```
+
+Choose an id that names the area of the plugin and what it does. The id is also the name of the Lua module, of the folder and the start of the names of its events and types. So a vague id, such as `camera`, clashes with a file `source/camera.lua` of a game, while `device-camera` does not. A plugin of a product or a service takes its full name, and an id that has one meaning alone, such as `bluetooth`, stays simple.
 
 A plugin needs only the folders of the platforms it supports. The paths in `plugin.json` are relative to the plugin folder and stay inside it, and the tooling checks that each one exists.
 
