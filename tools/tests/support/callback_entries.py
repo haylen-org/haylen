@@ -29,8 +29,10 @@ class CallbackEntries:
         self.definitions: dict[str, list[tuple[str, int]]] = {}
         for name, text in self.code.items():
             self.index_classes(name, text)
+        self.functions = frozenset().union(*self.statics.values())
         for name, text in self.code.items():
             self.index_definitions(name, text)
+        self.callbacks = self.read_callbacks()
 
     @staticmethod
     def namespaces(text: str) -> list[tuple[int, int, str]]:
@@ -82,15 +84,18 @@ class CallbackEntries:
             owner = self.resolve(definition.group(1), self.namespace_at(name, definition.start()))
             self.definitions.setdefault(f"{owner}::{definition.group(2)}", []).append((name, definition.end() - 1))
 
-    def callbacks(self) -> dict[str, list[str]]:
+    def read_callbacks(self) -> dict[str, list[str]]:
         """Every static member function whose address the sources take, as its class with its namespace and its name, with the sources that take it. An unqualified name that a source also gives a variable of its own is that variable."""
         found: dict[str, list[str]] = {}
         for name, text in self.code.items():
+            stem = Path(name).stem
             for reference in CallbackEntries.REFERENCE.finditer(text):
-                qualifier = reference.group(2).rstrip(":")
                 function = reference.group(3)
+                if function not in self.functions:
+                    continue
+                qualifier = reference.group(2).rstrip(":")
                 namespace = self.namespace_at(name, reference.start())
-                owners = [self.resolve(qualifier, namespace)] if qualifier else [self.resolve(Path(name).stem, namespace), *self.owners[name]]
+                owners = [self.resolve(qualifier, namespace)] if qualifier else [self.resolve(stem, namespace), *self.owners[name]]
                 owner = next((candidate for candidate in owners if function in self.statics.get(candidate, set())), None)
                 if owner is None or (not qualifier and re.search(rf"[\w>&*]\s+{function}\s*[={{]", text)):
                     continue
@@ -99,7 +104,7 @@ class CallbackEntries:
 
     def c_callbacks(self) -> dict[str, list[str]]:
         """The callbacks whose signature only a C interface hands over."""
-        return {callback: places for callback, places in self.callbacks().items() if any(CallbackEntries.is_c_signature(head) for head in self.heads(callback))}
+        return {callback: places for callback, places in self.callbacks.items() if any(CallbackEntries.is_c_signature(head) for head in self.heads(callback))}
 
     @staticmethod
     def is_c_signature(head: str) -> bool:

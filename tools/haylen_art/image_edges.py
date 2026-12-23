@@ -26,10 +26,11 @@ class ImageEdges:
     @staticmethod
     def leftovers(image: Image) -> list[int]:
         """Returns the pixels that are partly transparent and still close to the magenta of the background."""
-        pixels = numpy.frombuffer(bytes(image.pixels), numpy.uint8).reshape(-1, 4).astype(numpy.int32)
+        pixels = numpy.frombuffer(image.pixels, numpy.uint8).reshape(-1, 4)
         alphas = pixels[:, 3]
-        distances = ((pixels[:, :3] - ImageEdges.KEY) ** 2).sum(axis=1)
-        return numpy.flatnonzero((alphas > 0) & (alphas < 200) & (distances < ImageEdges.KEY_DISTANCE**2)).tolist()
+        partial = numpy.flatnonzero((alphas > 0) & (alphas < 200))
+        distances = ((pixels[partial, :3].astype(numpy.int32) - ImageEdges.KEY) ** 2).sum(axis=1)
+        return partial[distances < ImageEdges.KEY_DISTANCE**2].tolist()
 
     @staticmethod
     def jagged(image: Image) -> float:
