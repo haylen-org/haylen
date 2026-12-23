@@ -51,8 +51,8 @@ class ShadowCache3D final {
 
     explicit ShadowCache3D(const ShadowPlanner3D& planner);
 
-    // Starts a frame, in which no view asked for a tile yet, with what the quality gives the lights that leave their values to it.
-    void begin(const Quality3D::Shadows& value) noexcept;
+    // Starts a frame, in which no view asked for a tile yet, with what the quality gives the lights that leave their values to it. Once the planner gave the atlas another size, every tile leaves it and takes a place in the new one.
+    void begin(const Quality3D::Shadows& value);
 
     // Asks for the tile of a face of a light that wants the texels on its side, and returns its entry, which holds the most that any view of the frame wants and which `getPlaced` finds once `place` moved the entries, or nothing once the frame asked for as many tiles as the region holds at the smallest side.
     [[nodiscard]] std::optional<std::size_t> request(const Key& key, const lighting3d::Light3D& light, std::size_t buffer, float texels);
@@ -87,6 +87,7 @@ class ShadowCache3D final {
     // The share by which the texels a view wants may pass the side of a tile, or fall below half of it, before the side changes, so a light that the view nears or leaves keeps its tile across small changes.
     static constexpr float kHysteresis = 0.15F;
 
+    [[nodiscard]] static ShadowAtlas3D makeAtlas(const ShadowPlanner3D& shadows);
     [[nodiscard]] int chooseSize(const Entry& entry) const noexcept;
     [[nodiscard]] std::size_t getCapacity() const noexcept;
     void fitRegion();

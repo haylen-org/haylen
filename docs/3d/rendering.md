@@ -103,16 +103,17 @@ The quality says how much the renderer spends on light and shadow, and what new 
 
 | Value | `low` | `medium` | `high` | What it does |
 | --- | --- | --- | --- | --- |
+| `shadows.mapSize` | `512` | `1024` | `1024` | The texels on a side of a [shadow map](lighting.md#how-a-view-draws-shadows), 256, 512, 1024 or 2048: each cascade of a directional light, and the most that a spot light takes. A face of a point light takes at most half of them. |
 | `shadows.cascades` | `2` | `3` | `4` | The cascades of the shadows of a directional light, from 1 to 4. |
 | `shadows.distance` | `50` | `50` | `50` | The distance from the camera in meters where the shadows of a directional light end. |
 | `shadows.filter` | `'pcf'` | `'pcf'` | `'pcf'` | The [filter](lighting.md#shadow-filters) of the edges of the shadows, `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`. |
-| `lights` | the light budget | the light budget | the light budget | The most lights that one view takes, from 1 to the key `lights` of the section, which makes room for them once and never grows while the app runs. |
+| `lights` | the light budget | the light budget | the light budget | The most [lights that one view takes](lighting.md#the-lights-that-a-view-takes), those without a position first and then those that shine strongest at the camera, from 1 to the key `lights` of the section, which makes room for them once and never grows while the app runs. |
 | `reflectionProbes.facesPerFrame` | `1` | `1` | `1` | The faces of the capture of a [reflection probe](reflection-probes.md) that one frame draws, from 1 to 6. |
 | `antialiasing` | none | `'fxaa'` | `'temporal'` | The [antialiasing](#antialiasing) of a new camera, where an empty name, or `null` in `haylen.json`, means none. |
 | `samples` | `1` | `1` | `0` | The samples of each pixel of a new camera, 1, 2, 4 or 8, or 0 for the count that suits the device. |
 | `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |
 
-An app without the key `quality` starts with the values of `high` without its antialiasing. A light or a reflection probe that sets a value itself, such as `shadowCascades`, `shadowDistance` or `shadowFilter` of a [light](lighting.md#lights-that-cast-shadows) or `facesPerFrame` of a probe, always keeps it, so the quality decides only what the scene leaves open.
+An app without the key `quality` starts with the values of `high` without its antialiasing. A light or a reflection probe that sets a value itself, such as `shadowMapSize`, `shadowCascades`, `shadowDistance` or `shadowFilter` of a [light](lighting.md#lights-that-cast-shadows) or `facesPerFrame` of a probe, always keeps it, so the quality decides only what the scene leaves open.
 
 The key `quality` of the `graphics3d` section of `haylen.json` gives the quality that the app starts with. A text names a preset, and an object names the `preset` that it starts from and the values that it changes:
 
@@ -136,6 +137,7 @@ end
 ```
 
 - A change takes effect in the next frame. A change of `shadows.filter` needs other programs, so the views draw on with the old quality while they compile in the background, and no surface leaves the screen.
+- A change of `shadows.mapSize` makes another shadow atlas, and the frame that takes it draws every shadow map again, so no shadow is missing in between. That one frame holds the memory of both atlases and takes longer than the others, so change the size from a menu or between levels rather than in the middle of the action.
 - A call before the last one took effect takes its place, and the promise of the last one rejects with the code `cancelled`. The end of the owner of a change that waits leaves the quality as it is.
 - The antialiasing, the samples and the resolution scale reach only the cameras that the app makes later. A camera that exists keeps its values, which the app sets on the camera itself.
 - A filter that needs the feature `softShadows` fails with the feature to add when `graphics3d.features` leaves it out, at the start for `haylen.json` and at the call for `graphics3d.setQualityAsync`.

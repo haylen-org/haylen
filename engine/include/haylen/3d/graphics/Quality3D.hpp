@@ -17,17 +17,18 @@ namespace haylen::graphics3d {
 
 // How much the 3D renderer spends on light and shadow and what the cameras of the app start from, as plain values that an app takes from a preset, sets one by one or both. The key `quality` of the `graphics3d` section of `haylen.json` gives the quality that the app starts with, and `Renderer3D::setQuality` changes it while the app runs. A value that a light or a reflection probe sets itself always wins over the one of the quality.
 struct Quality3D {
-    // The presets: `low` for modest devices draws fewer pixels without antialiasing and shadows of two cascades, `medium` smooths the edges that one frame shows and draws three cascades, and `high` gathers samples over the frames and draws four.
+    // The presets: `low` for modest devices draws fewer pixels without antialiasing and shadows of two cascades at half the texels on a side, `medium` smooths the edges that one frame shows and draws three cascades, and `high` gathers samples over the frames and draws four.
     enum class Preset : std::uint8_t {
         Low,
         Medium,
         High,
     };
 
-    // The shadow maps of the lights that leave these values to the quality: the cascades and the reach in meters of a directional light, and the filter of the edges.
+    // The shadow maps of the lights that leave these values to the quality: the texels on a side of a map, a power of 2 from `Light3D::kMinShadowMapSize` to `Light3D::kMaxShadowMapSize`, the cascades and the reach in meters of a directional light, and the filter of the edges.
     struct Shadows {
-        static constexpr std::array<std::string_view, 3> kKeys{"cascades", "distance", "filter"};
+        static constexpr std::array<std::string_view, 4> kKeys{"mapSize", "cascades", "distance", "filter"};
 
+        int mapSize = 1024;
         int cascades = lighting3d::Light3D::kMaxShadowCascades;
         float distance = 50.0F;
         lighting3d::Light3D::ShadowFilter filter = lighting3d::Light3D::ShadowFilter::Pcf;
@@ -51,7 +52,7 @@ struct Quality3D {
 
     Shadows shadows{};
 
-    // The most lights that one view takes, nearest first, or none for all that the key `lights` of the section makes room for, which the quality never passes.
+    // The most lights that one view takes, those without a position first and then those that shine strongest at the camera, or none for all that the key `lights` of the section makes room for, which the quality never passes.
     std::optional<std::uint32_t> lights{};
     ReflectionProbes reflectionProbes{};
 

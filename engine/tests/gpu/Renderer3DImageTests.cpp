@@ -85,6 +85,7 @@
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/Posterize3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/RadialBlur3D.hpp"
 #include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -2318,6 +2319,57 @@ TEST_P(GpuRenderer3DTest, TintsTheShadowOfColoredGlassAndKeepsItLighterThanAnOpa
         EXPECT_LT(tinted.g, std::max(passed * 4.0F, 0.1F) * lit.g) << "Light " << index;
         EXPECT_LT(tinted.g, 0.5F * tinted.r) << "Light " << index;
         world->removeLight(light);
+    }
+}
+
+// An opaque cube and a cube of red glass over a lit floor, under the sun and under a spot light, as the texels of the shadow maps change from frame to frame: the first frame of every size keeps the floor under the opaque cube dark and the floor under the glass red, with the percentage-closer filter and with the variance filter, so no frame shows the light through a shadow that waits for its map.
+TEST_P(GpuRenderer3DTest, KeepsTheShadowsWhileTheTexelsOfTheirMapsChange) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    addLit(makeCube(1.0F), math::Mat4::compose({-1.5F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    const graphics3d::Material3D glass = graphics3d::Material3D::create({.baseColor = {1.0F, 0.2F, 0.2F, 1.0F}, .roughness = 0.0F, .transmission = 1.0F});
+    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {glass}, .transform = math::Mat4::compose({1.5F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 underOpaque = camera.project({-1.5F, 0.0F, 0.0F}, destination);
+    const math::Vec3 underGlass = camera.project({1.5F, 0.0F, 0.0F}, destination);
+    const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return image.getPixel(static_cast<int>(point.x), static_cast<int>(point.y)).getLinear(); };
+
+    auto& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
+    const std::array<lighting3d::Light3D, 2> lights{{
+        {.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true},
+        {.type = lighting3d::Light3D::Type::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true},
+    }};
+    for (const lighting3d::Light3D::ShadowFilter filter : {lighting3d::Light3D::ShadowFilter::Pcf, lighting3d::Light3D::ShadowFilter::Vsm}) {
+        for (const lighting3d::Light3D& options : lights) {
+            lighting3d::Light3D filtered = options;
+            filtered.shadowFilter = filter;
+            const graphics3d::LightInstance3D light = world->addLight(filtered);
+            static_cast<void>(readScene());
+            for (const int size : {2048, 512, 256, 1024}) {
+                graphics3d::Quality3D quality = renderer.getQuality();
+                quality.shadows.mapSize = size;
+                renderer.setQuality(quality);
+                const graphics::Image image = readScene({}, 1);
+                const math::Color opaque = readAt(image, underOpaque);
+                const math::Color tinted = readAt(image, underGlass);
+                const std::string subject = std::format("Light {} with the filter {} and maps of {} texels", static_cast<int>(options.type), static_cast<int>(filter), size);
+                ASSERT_EQ(renderer.getQuality().shadows.mapSize, size) << subject;
+                EXPECT_LT(opaque.r, 0.01F) << subject;
+                EXPECT_GT(tinted.r, opaque.r + 0.04F) << subject;
+                EXPECT_LT(tinted.g, 0.5F * tinted.r) << subject;
+            }
+
+            world->removeLight(light);
+        }
     }
 }
 

@@ -1039,6 +1039,7 @@ The properties of the `light3d` component, which `node:addComponent('light3d', o
 | `size` | Vec2 | `(1, 1)` | The width and height of a rectangle or disk light in meters. |
 | `castsShadows` | boolean | `false` | Whether the light casts the shadows of the instances that cast shadows. |
 | `shadowMethod` | string | `'map'` | `'map'`, `'volume'` or `'planar'`. |
+| `shadowMapSize` | integer or `nil` | `nil` | The texels on a side of the shadow maps, 256, 512, 1024 or 2048, or `nil` for those of the [quality](#graphics3dquality). |
 | `shadowCascades` | integer or `nil` | `nil` | The cascades of the shadows of a directional light, or `nil` for those of the [quality](#graphics3dquality). |
 | `shadowDistance` | number or `nil` | `nil` | The meters of the view that the shadows of a directional light cover, or `nil` for those of the quality. |
 | `shadowCascadeSplit` | number | `0.75` | How much longer the far cascades are than the near ones, from 0 to 1. |
@@ -1555,7 +1556,7 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `shadows` | table | The shadows of the lights that name no values of their own: `cascades`, from 1 to 4, `distance` in meters and `filter`, `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`. |
+| `shadows` | table | The shadows of the lights that name no values of their own: `mapSize`, 256, 512, 1024 or 2048, the texels on a side of a shadow map, `cascades`, from 1 to 4, `distance` in meters and `filter`, `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`. |
 | `lights` | integer | The most lights that one view takes, up to [`graphics3d.maxViewLights`](#graphics3dmaxviewlights). |
 | `reflectionProbes` | table | The reflection probes that name no value of their own: `facesPerFrame`, from 1 to 6. |
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
@@ -5476,6 +5477,7 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `castsShadows` | boolean | `false` | Whether a directional, spot or point light casts the shadows of the instances that cast them, as the [lighting guide](../3d/lighting.md#lights-that-cast-shadows) explains. A rectangle or disk light casts none and raises `A rectangle light casts no shadows, so it cannot ask to cast them.` or `A disk light casts no shadows, so it cannot ask to cast them.` A spot light whose `outerConeAngle` reaches `math.pi / 2` raises `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` |
 | `shadowMethod` | string | `'map'` | How the light casts its shadows: `'map'` through the shadow atlas, `'volume'` through the stencil volumes of the meshes that keep a shadow volume, or `'planar'` flattened onto its `shadowPlane`, as the [lighting guide](../3d/lighting.md#shadow-volumes) explains. Volumes and planar shadows need the features `shadows` and `screenEffects`. |
 | `shadowPlane` | `Plane3D` | the plane `y = 0` facing up | The plane that the shadows of the method `'planar'` fall on, whose front side faces the light, as the [lighting guide](../3d/lighting.md#planar-shadows) explains. Its normal keeps a length of 1. A normal of length 0 or a value that is not finite raises `The shadow plane of a light must have a finite normal longer than 0 and a finite distance.` |
+| `shadowMapSize` | integer or `nil` | `nil` | The texels on a side of the shadow maps, 256, 512, 1024 or 2048, each cascade of a directional light, the most that a spot light takes and twice the most that a face of a point light takes, or `nil` for those of the [quality](#graphics3dquality). Another size raises `The shadow maps of a light take a power of 2 from 256 to 2048 texels on a side.` |
 | `shadowCascades` | integer or `nil` | `nil` | The cascades of the shadows of a directional light, from 1 to 4, or `nil` for those of the [quality](#graphics3dquality). Another count raises `The shadows of a light take from 1 to 4 cascades.` |
 | `shadowDistance` | number or `nil` | `nil` | The distance from the camera in meters where the shadows of a directional light end, above 0, or `nil` for the one of the quality. Another value raises `The shadow distance of a light must be a finite number of meters above 0.` |
 | `shadowCascadeSplit` | number | `0.75` | How the cascades share the shadow distance, from 0 for parts of the same length to 1 for parts that each grow by the same factor. A value outside 0 to 1 of this option, the blend or the fade raises `The cascade split, the cascade blend and the distance fade of the shadows of a light must run from 0 to 1.` |
@@ -7548,6 +7550,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A disk light casts no shadows, so it cannot ask to cast them.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `A rectangle light casts no shadows, so it cannot ask to cast them.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The shadow maps of a light take a power of 2 from 256 to 2048 texels on a side.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The shadows of a light take from 1 to 4 cascades.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The shadow distance of a light must be a finite number of meters above 0.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The shadow biases of a light must be finite numbers of texels of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |

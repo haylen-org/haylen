@@ -137,7 +137,7 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
     case Kind::Shadows:
         return capabilities.depthReadsBesideComparisons ? "This device draws into no depth image that it also samples, so the lights of 3D cast no shadows on it." : "This device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, so the lights of 3D cast no shadows on it.";
     case Kind::ShadowAtlas:
-        return "The images of this device are smaller than the whole shadow atlas, so the shadow maps of 3D take half their size on a side.";
+        return "The images of this device are smaller than the atlas of the shadow maps, so the shadow maps of 3D take fewer texels on a side than they ask for.";
     case Kind::ShadowEdges:
         return "This device blends no comparisons of the shadow maps of 3D, so the edges of the shadows show the texels of the maps.";
     case Kind::ShadowFilter:

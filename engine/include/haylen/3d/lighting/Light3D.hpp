@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -61,6 +62,10 @@ struct Light3D {
     // The most cascades of the shadows of a directional light.
     static constexpr int kMaxShadowCascades = 4;
 
+    // The texels on a side of a shadow map, a power of 2 between these.
+    static constexpr int kMinShadowMapSize = 256;
+    static constexpr int kMaxShadowMapSize = 2048;
+
     // The widest blur of the moments of the shadows of a light, in texels, and the widest angle that the source of a directional light covers, in radians.
     static constexpr float kMaxShadowBlur = 8.0F;
     static constexpr float kMaxSourceAngle = 0.5F;
@@ -91,6 +96,9 @@ struct Light3D {
     bool castsShadows = false;
     ShadowMethod shadowMethod = ShadowMethod::Map;
     math::Plane3D shadowPlane{};
+
+    // The texels on a side of the shadow maps, each cascade of a directional light, the most that the map of a spot light takes and twice the most that a face of a point light takes, or none for the value that the quality of the renderer gives.
+    std::optional<int> shadowMapSize{};
 
     // The cascades of the shadow maps of a directional light, from 1 to `kMaxShadowCascades`, and how far from the camera its shadows reach in meters, each none for the value that the quality of the renderer gives.
     std::optional<int> shadowCascades{};
@@ -126,6 +134,11 @@ struct Light3D {
 
     // A light as a world keeps it, with its direction at a length of 1, or a `std::invalid_argument` whose sentence says what no light takes.
     [[nodiscard]] static Light3D check(const Light3D& value);
+
+    // Whether a shadow map takes the count of texels on a side: a power of 2 from `kMinShadowMapSize` to `kMaxShadowMapSize`.
+    [[nodiscard]] static constexpr bool isShadowMapSize(int size) noexcept {
+        return size >= kMinShadowMapSize && size <= kMaxShadowMapSize && std::has_single_bit(static_cast<unsigned>(size));
+    }
 
     // Whether the light shines from a place of the world out to its range, as point, spot, rectangle and disk lights do.
     [[nodiscard]] bool isPositional() const noexcept;

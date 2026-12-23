@@ -166,7 +166,7 @@ TEST_F(Renderer3DViewsTest, PreparesAWorldAheadOfItsViews) {
 
 // The quality reads as a table that `setQualityAsync` takes back, a change resolves once the views draw with it, one that another takes the place of rejects, and new cameras start from its values. A light without values of its own reads nil and takes nil back.
 TEST_F(Renderer3DViewsTest, ChangesTheQualityWhileTheAppRuns) {
-    EXPECT_EQ(lua("local q = graphics3d.quality() return table.concat({q.shadows.cascades, q.shadows.distance, q.shadows.filter, tostring(q.lights == graphics3d.maxViewLights()), q.reflectionProbes.facesPerFrame, q.antialiasing, q.samples, q.resolutionScale}, ' ')"), "4 50.0 pcf true 1  0 1.0");
+    EXPECT_EQ(lua("local q = graphics3d.quality() return table.concat({q.shadows.mapSize, q.shadows.cascades, q.shadows.distance, q.shadows.filter, tostring(q.lights == graphics3d.maxViewLights()), q.reflectionProbes.facesPerFrame, q.antialiasing, q.samples, q.resolutionScale}, ' ')"), "1024 4 50.0 pcf true 1  0 1.0");
     // clang-format off
     fixture.runLua(R"(
         graphics3d.setQualityAsync('low'):catch(function(_, failure) code = failure.code end)
@@ -182,8 +182,8 @@ TEST_F(Renderer3DViewsTest, ChangesTheQualityWhileTheAppRuns) {
     EXPECT_EQ(lua("return done .. ' ' .. code"), "fxaa 1 3 30.0 cancelled");
     EXPECT_EQ(lua("return graphics3d.qualityPreset('low').resolutionScale"), "0.75");
     EXPECT_NE(lua("graphics3d.setQualityAsync({shadows = {cascade = 2}})").find("has the unknown key \"cascade\""), std::string::npos);
-    fixture.runLua("sun = world:addLight({shadowCascades = 2})");
-    EXPECT_EQ(lua("local own = sun.shadowCascades sun.shadowCascades = nil return own .. ' ' .. tostring(sun.shadowCascades) .. ' ' .. tostring(sun.shadowFilter)"), "2 nil nil");
+    fixture.runLua("sun = world:addLight({shadowCascades = 2, shadowMapSize = 2048})");
+    EXPECT_EQ(lua("local own = sun.shadowCascades sun.shadowCascades = nil return own .. ' ' .. sun.shadowMapSize .. ' ' .. tostring(sun.shadowCascades) .. ' ' .. tostring(sun.shadowFilter)"), "2 2048 nil nil");
 }
 
 // A view writes into an SVG image of the storage, names the node whose mesh has no triangles to draw and gives up with its owner or its cancellation.

@@ -232,12 +232,13 @@
                                     "description": "The shadows of the lights that name no values of their own.",
                                     "additionalProperties": false,
                                     "properties": {
+                                        "mapSize": {"enum": [256, 512, 1024, 2048], "description": "The texels on a side of a shadow map: each cascade of a directional light, and the most that a spot light takes. A face of a point light takes at most half of them."},
                                         "cascades": {"type": "integer", "minimum": 1, "maximum": 4, "description": "The cascades of the shadows of a directional light."},
                                         "distance": {"type": "number", "exclusiveMinimum": 0, "description": "The distance from the camera in meters where the shadows of a directional light end."},
                                         "filter": {"enum": ["pcf", "pcss", "vsm", "evsm"], "description": "The filter of the edges of the shadows. Every filter but \"pcf\" needs the feature \"softShadows\"."}
                                     }
                                 },
-                                "lights": {"type": "integer", "minimum": 1, "maximum": 2048, "description": "The most lights that one view takes, nearest first, up to \"graphics3d.lights\"."},
+                                "lights": {"type": "integer", "minimum": 1, "maximum": 2048, "description": "The most lights that one view takes, those without a position first and then those that shine strongest at the camera, up to \"graphics3d.lights\"."},
                                 "reflectionProbes": {
                                     "type": "object",
                                     "description": "The captures of the reflection probes that name no values of their own.",
@@ -259,7 +260,7 @@
                 "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},
                 "upscaling": {"enum": ["linear", "nearest", "sharp", "temporal"], "description": "How the views that draw fewer pixels than their areas come to the size of their areas: stretched, as squares of one color, rebuilt along their edges and sharpened, or gathered over the frames by the antialiasing \"temporal\" and sharpened."},
                 "sharpness": {"type": "number", "minimum": 0, "maximum": 1, "description": "How much contrast of fine detail the upscalings \"sharp\" and \"temporal\" bring back."},
-                "lights": {"type": "integer", "minimum": 1, "maximum": 2048, "default": 1024, "description": "The most lights that one view takes, nearest first, past which the lights of the view are cut."},
+                "lights": {"type": "integer", "minimum": 1, "maximum": 2048, "default": 1024, "description": "The most lights that one view takes, those without a position first and then those that shine strongest at the camera, past which the lights of the view are cut."},
                 "decalTextureSize": {"enum": [64, 128, 256, 512, 1024, 2048], "default": 512, "description": "The side in pixels at which the renderer keeps each texture of a decal and each cookie of a light."}
             }
         },

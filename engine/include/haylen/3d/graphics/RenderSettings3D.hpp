@@ -22,7 +22,7 @@ class RenderSettings3D final {
     static constexpr int kMaxDecalTextureSize = 2048;
 
     Features3D features{};
-    // The most lights that one view takes, nearest first, past which the lights of the view are cut.
+    // The most lights that one view takes, those without a position first and then those that shine strongest at the camera, past which the lights of the view are cut.
     std::uint32_t lights = kDefaultLights;
 
     // The side in pixels at which the renderer keeps each texture of a decal, a power of 2, whatever the size of the texture.

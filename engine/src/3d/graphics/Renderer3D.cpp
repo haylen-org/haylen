@@ -1820,6 +1820,9 @@ struct Renderer3D::State {
         std::array<float, 4> origin{};
     };
 
+    // The tiles of moments of the smallest side that fit across the layers of the light.
+    static constexpr int kMomentsAcrossLayers = 64;
+
     // The images that the moments of a tile of one side draw into before their blur reaches the atlas of the moments: the moments with the depth of their casters, and the moments blurred across.
     struct MomentsScratch {
         graphics::GpuObject<gpu::Device::Image> moments;
@@ -2297,6 +2300,7 @@ struct Renderer3D::State {
     void writeLightProfiles(View& view);
     [[nodiscard]] int writeClusterHalves(View& view, int rows);
     void cacheShadows();
+    void resizeShadows();
     void prepareShadows();
     void prepareShadowLayers();
     void noteShadows();
@@ -2541,16 +2545,17 @@ struct Renderer3D::State {
     graphics::Buffer instanceIndices;
     std::size_t indexCapacity = 0;
 
-    // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the atlas of the moments of the variance filters at half its size, with the images of each side of a tile that their blur passes through, and the transmittance map at half its size.
+    // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of depth and of the transparent casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the texels on a side that the shadow maps took last, the atlas of the moments of the variance filters, with the images of each side of a tile that their blur passes through, and the transmittance map over it.
     ShadowPlanner3D planner;
     ShadowCache3D shadowCache;
+    int shadowMapSize = 0;
     std::vector<std::vector<Draw>> localCasters;
     std::vector<std::vector<Draw>> localTransparent;
     std::vector<std::size_t> localViews;
     std::vector<std::uint8_t> localComplete;
     graphics::Texture shadowAtlas;
     graphics::GpuObject<gpu::Device::Sampler> shadowSampler;
-    std::array<MomentsScratch, 6> momentsScratch;
+    std::array<MomentsScratch, 5> momentsScratch;
     std::optional<graphics::Shader> tilesShader;
 
     // The format of the stencil images of the volumes and planar shadows, none on a device that draws no depth with stencil, and their programs.
@@ -2716,7 +2721,7 @@ struct Renderer3D::State {
     LightProbeGrids3D lightProbeGrids;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getAtlasWidth() / 2, planner.getAtlasHeight() / 2), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles) {
     device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
@@ -7523,6 +7528,32 @@ void Renderer3D::State::cacheShadows() {
     }
 }
 
+// The shadow maps take the texels of the quality, or the most that a light in the worlds of the views asks for, before the views plan. They grow with such a light at once and shrink only once the quality changes, so a light that comes and goes never makes the atlas again in every frame. An atlas of another size leaves with the frame, and the first frame that reads the new one draws every tile again.
+void Renderer3D::State::resizeShadows() {
+    int size = std::max(shadowMapSize, quality.shadows.mapSize);
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        if (views[index].leader != index) {
+            continue;
+        }
+
+        for (const lighting3d::Light3D& light : views[index].world->getLights()) {
+            const bool casts = light.visible && light.castsShadows && light.shadowMethod == lighting3d::Light3D::ShadowMethod::Map;
+            size = std::max(size, casts ? light.shadowMapSize.value_or(0) : 0);
+        }
+    }
+
+    if (size == shadowMapSize) {
+        return;
+    }
+
+    shadowMapSize = size;
+    const int before = planner.getAtlasWidth();
+    planner.resize(size);
+    if (planner.getAtlasWidth() != before) {
+        shadowAtlas = {};
+    }
+}
+
 // The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows. A device that samples no depth format draws its views without shadows, one without the moments filters the shadows of their lights by the percentage-closer filter, and one without the transmittance map casts the shadows of transmissive surfaces into the atlas and none of blended ones.
 void Renderer3D::State::prepareShadows() {
     const bool planned = std::ranges::any_of(std::span(views).first(viewCount), [](const View& view) { return view.shadows.hasTiles(); });
@@ -7571,7 +7602,7 @@ void Renderer3D::State::noteShadows() {
 
     const bool blends = device.getGpu().getCapabilities().getFormat(*deviceSupport.getShadowFormat()).compareFilter;
     degradations.add(Degradation3D::Kind::ShadowsCut, cut, "The shadow atlas holds the shadow maps of one directional light and of a bounded number of spot and point lights in a 3D view, so the lights past them light without shadows. Turn \"castsShadows\" off on the lights whose shadows matter least.");
-    degradations.add(Degradation3D::Kind::ShadowAtlas, planner.isHalved() ? lights : 0, deviceSupport.getReason(Degradation3D::Kind::ShadowAtlas), core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::ShadowAtlas, planner.isReduced() ? lights : 0, deviceSupport.getReason(Degradation3D::Kind::ShadowAtlas), core::Log::Level::Info);
     degradations.add(Degradation3D::Kind::ShadowTiles, shadowCache.getReducedCount(), "The spot and point lights in sight ask for more texels than the shadow atlas holds, so the largest of their shadow maps draw at a smaller size.", core::Log::Level::Info);
     degradations.add(Degradation3D::Kind::ShadowEdges, blends ? 0 : lights, deviceSupport.getReason(Degradation3D::Kind::ShadowEdges), core::Log::Level::Info);
     degradations.add(Degradation3D::Kind::ShadowFilter, refused, deviceSupport.getReason(Degradation3D::Kind::ShadowFilter));
@@ -7593,7 +7624,7 @@ std::size_t Renderer3D::State::countCaustics(const ShadowPlanner3D::Tile& tile, 
     // clang-format on
 }
 
-// The transmittance map and the moments lie over the shadow atlas at half its size, so a tile reads them at the texture coordinates of its depths, as the first two layers of the light, which stay from the first frame on in which a light takes a variance filter or a tile has transparent casters. The lit surfaces read the transmittance map only in the tiles whose transparent casters drew their part of it. The records of the reflection probes name the layers after them, so the frame asks for them before it writes any.
+// The transmittance map and the moments lie over the shadow atlas at a size of their own, so a tile reads them at the texture coordinates of its depths, as the first two layers of the light, which stay from the first frame on in which a light takes a variance filter or a tile has transparent casters. The lit surfaces read the transmittance map only in the tiles whose transparent casters drew their part of it. The records of the reflection probes name the layers after them, so the frame asks for them before it writes any.
 void Renderer3D::State::prepareShadowLayers() {
     static_assert(kTransmittanceFormat == LightLayers3D::kFormat && kMomentsFormat == LightLayers3D::kFormat);
     bool moments = false;
@@ -8445,7 +8476,7 @@ void Renderer3D::State::clearTile(const math::Rect2D& pixels) {
 // Draws the casters of a tile with the projection of its light, into its tile of the atlas, or into the image of the moments of its side, where the casters write the moments of their depths.
 void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments) {
     gpu::Device& gpu = device.getGpu();
-    const float side = tile.pixels.width * 0.5F;
+    const float side = planner.getLayerPixels(tile.pixels).width;
     const math::Rect2D pixels = moments ? math::Rect2D{0.0F, 0.0F, side, side} : tile.pixels;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
@@ -8462,10 +8493,10 @@ void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span
     }
 }
 
-// The transparent casters of a tile draw into its part of the transmittance map, at half its pixels, which clears to white and the farthest depth first: each multiplies the colors there by the light it lets through and keeps the depth of the nearest one.
+// The transparent casters of a tile draw into its part of the transmittance map, at its pixels there, which clears to white and the farthest depth first: each multiplies the colors there by the light it lets through and keeps the depth of the nearest one.
 void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream) {
     gpu::Device& gpu = device.getGpu();
-    const math::Rect2D pixels{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, tile.pixels.width * 0.5F, tile.pixels.height * 0.5F};
+    const math::Rect2D pixels = planner.getLayerPixels(tile.pixels);
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     gpu.applyPipeline(getWhitePipeline());
@@ -8481,7 +8512,7 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
     // The caustics of the modern tier read the depths of the tile, or the first moment of a tile of a variance filter, which its moments still hold unblurred in the images of its side.
     if (deviceSupport.getTier() == Tier3D::Modern) {
         pass.caustics = makeCausticsBlock(tile);
-        pass.causticsMoments = isMoments(tile.filter) ? getMomentsScratch(static_cast<int>(tile.pixels.width) / 2).moments.get() : blackTexel.get();
+        pass.causticsMoments = isMoments(tile.filter) ? getMomentsScratch(static_cast<int>(pixels.width)).moments.get() : blackTexel.get();
     }
 
     for (const Draw& caster : casters) {
@@ -8502,12 +8533,13 @@ void Renderer3D::State::drawMomentsTransmittance(const ShadowPlanner3D::Tile& ti
     composer.endPass();
 }
 
-// The block of the caustics of a tile: its projection, the matrix that takes a place of the tile with a depth that the atlas keeps back to the world, the depths of the near and far planes of the tile in the atlas, which keeps depths from 0 to 1 whatever the range of depth of the device, the light of its moments, and where the depths behind its casters come from: 0 for the atlas, or 1 and 2 for the first moment of the variance and the exponential variance filters, with the first pixel of the tile in the transmittance map, which its moments lie at the start of their images from.
+// The block of the caustics of a tile: its projection, the matrix that takes a place of the tile with a depth that the atlas keeps back to the world, the depths of the near and far planes of the tile in the atlas, which keeps depths from 0 to 1 whatever the range of depth of the device, with the texels of the atlas along a texel of the transmittance map, the light of its moments, and where the depths behind its casters come from: 0 for the atlas, or 1 and 2 for the first moment of the variance and the exponential variance filters, with the first pixel of the tile in the transmittance map, which its moments lie at the start of their images from.
 Renderer3D::State::CausticsBlock Renderer3D::State::makeCausticsBlock(const ShadowPlanner3D::Tile& tile) const {
     const math::Mat4 world = tile.viewProjection.getInverse() * math::Mat4::depthRangeConversion(math::Mat4::DepthRange::ZeroToOne, depth.depthRange);
+    const math::Rect2D pixels = planner.getLayerPixels(tile.pixels);
     const float nearDepth = depth.reversedDepth ? 1.0F : 0.0F;
     const float source = !isMoments(tile.filter) ? 0.0F : (tile.filter == lighting3d::Light3D::ShadowFilter::Evsm ? 2.0F : 1.0F);
-    return {.clip = tile.viewProjection.values, .world = world.values, .depths = {nearDepth, 1.0F - nearDepth, 0.0F, 0.0F}, .light = tile.momentsLight, .source = {source, 0.0F, tile.pixels.x * 0.5F, tile.pixels.y * 0.5F}};
+    return {.clip = tile.viewProjection.values, .world = world.values, .depths = {nearDepth, 1.0F - nearDepth, planner.getLayerRatio(), 0.0F}, .light = tile.momentsLight, .source = {source, 0.0F, pixels.x, pixels.y}};
 }
 
 // A transparent caster focuses caustics where its material asks for them and its volume bends the light, which a thin wall or a thickness of 0 does not.
@@ -8708,9 +8740,10 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     stats.shadowCasters += pass.shadows ? instances : 0U;
 }
 
-// The moments of a tile draw at half its side into the images of that side, which clear to the moments of the farthest depth, blur across into the second image and blur down into the tile of the atlas of the moments, whose pass keeps the other tiles. The blur down reads its pixels from the first pixel of the tile in the rows of the device, which count from the top of the image or from its bottom.
+// The moments of a tile draw at its side in the layers of the light into the images of that side, which clear to the moments of the farthest depth, blur across into the second image and blur down into the tile of the atlas of the moments, whose pass keeps the other tiles. The blur down reads its pixels from the first pixel of the tile in the rows of the device, which count from the top of the image or from its bottom.
 void Renderer3D::State::drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream) {
-    const int side = static_cast<int>(tile.pixels.width) / 2;
+    const math::Rect2D placed = planner.getLayerPixels(tile.pixels);
+    const int side = static_cast<int>(placed.width);
     const MomentsScratch& scratch = getMomentsScratch(side);
     const bool exponential = tile.filter == lighting3d::Light3D::ShadowFilter::Evsm;
     const float positive = std::exp(kEvsmExponent);
@@ -8724,7 +8757,6 @@ void Renderer3D::State::drawMoments(const ShadowPlanner3D::Tile& tile, std::span
     composer.endPass();
 
     const auto size = static_cast<float>(side);
-    const math::Rect2D placed{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, size, size};
     blurMoments(scratch.moments.get(), scratch.blurred.get(), 0, {0.0F, 0.0F, size, size}, {1.0F, 0.0F, tile.blur, exponential ? 0.0F : 1.0F}, {0.0F, 0.0F});
     blurMoments(scratch.blurred.get(), lightLayers.getImage(), LightLayers3D::kMomentsLayer, placed, {0.0F, 1.0F, tile.blur, exponential ? 0.0F : 1.0F}, {placed.x, placed.y});
 }
@@ -8754,9 +8786,9 @@ void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Imag
     composer.endPass();
 }
 
-// Each side of a tile of moments, from half the smallest tile to half a cascade, keeps its images from its first tile on.
+// Each side of a tile of moments, from the smallest one to a quarter of the layers of the light, keeps its images from its first tile on.
 Renderer3D::State::MomentsScratch& Renderer3D::State::getMomentsScratch(int size) {
-    const int smallest = planner.getMinTileSize() / 2;
+    const int smallest = planner.getLayerWidth() / kMomentsAcrossLayers;
     const auto place = static_cast<std::size_t>(std::countr_zero(static_cast<unsigned>(size)) - std::countr_zero(static_cast<unsigned>(smallest)));
     MomentsScratch& scratch = momentsScratch.at(place);
     if (scratch.moments.isValid()) {
@@ -12834,6 +12866,7 @@ void Renderer3D::State::finishQualityChange() {
     }
 
     quality = change.value;
+    shadowMapSize = 0;
     ++qualityVersion;
     if (change.done) {
         change.done(true);
@@ -14172,6 +14205,8 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.claimBuffer(view);
         current.prepareLightCulling(view);
     }
+
+    current.resizeShadows();
 
     // The air dims the sun and the moon before the views take their lights.
     for (std::size_t index = 0; index < current.viewCount; ++index) {

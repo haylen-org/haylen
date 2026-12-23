@@ -704,9 +704,11 @@ TEST_F(RenderWorld3DTest, KeepsTheProfilesThatItsPointLightsShineBy) {
     EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Point, .widthAxis = {0.0F, -2.0F, 0.0F}, .profile = profiles[1]})), std::invalid_argument);
 }
 
-// The shadows of a light take from 1 to 4 cascades, a distance and biases that can serve, a source and a blur within their ranges, and a spot light that casts shadows stays below a right angle, which one shadow map covers.
+// The shadows of a light take maps of a power of 2 of texels on a side, from 1 to 4 cascades, a distance and biases that can serve, a source and a blur within their ranges, and a spot light that casts shadows stays below a right angle, which one shadow map covers.
 TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
     using Type = lighting3d::Light3D::Type;
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMapSize = 1000})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMapSize = 4096})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowCascades = 0})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowCascades = 5})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowDistance = 0.0F})), std::invalid_argument);

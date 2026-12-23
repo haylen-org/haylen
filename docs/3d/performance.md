@@ -117,7 +117,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `autoExposure` | The automatic exposure, which keeps the exposure of the camera. | Views |
 | `shadows` | The shadow maps, which the device cannot draw. | Lights |
 | `shadowsCut` | The lights past those that the shadow atlas holds, which light without shadows. | Lights |
-| `shadowAtlas` | The shadow maps, which take half their size on a side. | Lights |
+| `shadowAtlas` | The shadow maps, which take fewer texels on a side than they ask for. | Lights |
 | `shadowTiles` | The shadow maps of spot and point lights that shrink because many lights share the atlas. | Shadow maps |
 | `shadowEdges` | The edges of shadows, which show the texels of their maps. | Lights |
 | `shadowFilter` | The filters `'vsm'` and `'evsm'`, which draw as `'pcf'`. | Lights |
@@ -148,7 +148,7 @@ The lights, decals, reflection probes and grids of light probes past their limit
 | Triangles far from the camera | [Levels of detail and draw distances](#draw-distances-and-levels-of-detail), [groups](#groups-of-levels) for the many parts of one place, and baked [impostors](surfaces.md#impostors) for whole trees and buildings. |
 | Surfaces that others hide, such as the rooms of a building | [Occluders](#occluders), and the [culling on the GPU](#culling-on-the-gpu) for large batches. |
 | Moving instances | [Bulk moves](#moving-many-instances) from a float buffer, or the [crowds](surfaces.md#crowds) whose clips play in the vertex stage. |
-| Lights that cast shadows | A shorter `shadowDistance`, fewer `shadowCascades`, casters that hold still, whose tiles the [atlas](lighting.md#how-a-view-draws-shadows) keeps, `castsShadows = false` on small things and `receivesShadows = false` on what no shadow reaches. |
+| Lights that cast shadows | A smaller `shadows.mapSize` of the [quality](rendering.md#quality), a shorter `shadowDistance`, fewer `shadowCascades`, casters that hold still, whose tiles the [atlas](lighting.md#how-a-view-draws-shadows) keeps, `castsShadows = false` on small things and `receivesShadows = false` on what no shadow reaches. |
 | Pixels | A lower [resolution scale](rendering.md#resolution-scale), which the [dynamic resolution](rendering.md#dynamic-resolution) picks by the time of the GPU, the [variable rate shading](rendering.md#variable-rate-shading) for costly surfaces, a lighter [antialiasing](rendering.md#antialiasing), fewer [effects of the screen](post-processing.md#effects-of-the-screen) and the cheap [models](materials.md#models-of-a-material) `lambert` and `blinnPhong`. |
 | Blended surfaces over each other | The alpha mode `mask` or `hashed`, which hide what lies behind them. |
 | The time of the first draws | The [features](rendering.md#features-of-3d) that the app lists, which leave out the variants that it never draws, the [pipelines that compile in the background](#pipelines-that-compile-in-the-background), and a [world that is ready before it shows](#a-world-that-is-ready-before-it-shows). |

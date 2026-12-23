@@ -6,9 +6,23 @@
 
 namespace haylen::graphics3d {
 
-ShadowCache3D::ShadowCache3D(const ShadowPlanner3D& shadows) : planner(shadows), atlas(static_cast<int>(shadows.getLocalRegion().x), static_cast<int>(shadows.getLocalRegion().y), static_cast<int>(shadows.getLocalRegion().width), shadows.getMinTileSize()) {}
+ShadowCache3D::ShadowCache3D(const ShadowPlanner3D& shadows) : planner(shadows), atlas(makeAtlas(shadows)) {}
 
-void ShadowCache3D::begin(const Quality3D::Shadows& value) noexcept {
+ShadowAtlas3D ShadowCache3D::makeAtlas(const ShadowPlanner3D& shadows) {
+    const math::Rect2D region = shadows.getLocalRegion();
+    return {static_cast<int>(region.x), static_cast<int>(region.y), static_cast<int>(region.width), shadows.getMinTileSize()};
+}
+
+void ShadowCache3D::begin(const Quality3D::Shadows& value) {
+    if (atlas.getSide() != static_cast<int>(planner.getLocalRegion().width)) {
+        atlas = makeAtlas(planner);
+        for (Entry& entry : entries) {
+            entry.pixels.reset();
+            entry.size = 0;
+            entry.drawn = false;
+        }
+    }
+
     quality = value;
     asked = 0;
     for (Entry& entry : entries) {
@@ -110,7 +124,7 @@ std::size_t ShadowCache3D::getCapacity() const noexcept {
 
 // The side holds the texels a view wants, as a power of 2 between the smallest side and the largest of a spot light or a face of a point light, and a tile keeps its side while what the views want stays near it.
 int ShadowCache3D::chooseSize(const Entry& entry) const noexcept {
-    const int largest = entry.light.type == lighting3d::Light3D::Type::Spot ? planner.getMaxSpotSize() : planner.getMaxFaceSize();
+    const int largest = planner.getMaxTileSize(entry.light, quality);
     const float wanted = std::clamp(entry.texels, static_cast<float>(planner.getMinTileSize()), static_cast<float>(largest));
     const auto current = static_cast<float>(entry.size);
     if (entry.size != 0 && wanted <= current * (1.0F + kHysteresis) && wanted >= current * 0.5F * (1.0F - kHysteresis)) {

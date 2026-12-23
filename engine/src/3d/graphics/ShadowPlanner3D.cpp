@@ -17,21 +17,36 @@
 
 namespace haylen::graphics3d {
 
-ShadowPlanner3D::ShadowPlanner3D(const graphics::Device& graphics, const DepthConvention3D& convention, int maxImageSize, bool moments, bool transmittance) noexcept : device(graphics), depth(convention), momentsDrawn(moments), transmittanceDrawn(transmittance) {
-    // A device whose images stay below the full atlas takes an atlas of half the size, with tiles of half the size.
-    halved = maxImageSize < atlasWidth;
-    if (halved) {
-        atlasWidth /= 2;
-        atlasHeight /= 2;
-        cascadeSize /= 2;
-        minTileSize /= 2;
-        maxSpotSize /= 2;
+ShadowPlanner3D::ShadowPlanner3D(const graphics::Device& graphics, const DepthConvention3D& convention, int maxImage, bool moments, bool transmittance) noexcept : device(graphics), depth(convention), momentsDrawn(moments), transmittanceDrawn(transmittance), maxImageSize(maxImage) {
+    resize(kAtlasWidth / 4);
+    layerWidth = getAtlasWidth() / 2;
+}
+
+void ShadowPlanner3D::resize(int size) noexcept {
+    askedSize = size;
+    mapSize = size;
+    while (getAtlasWidth() > maxImageSize && mapSize > lighting3d::Light3D::kMinShadowMapSize) {
+        mapSize /= 2;
     }
 }
 
+math::Rect2D ShadowPlanner3D::getLayerPixels(const math::Rect2D& pixels) const noexcept {
+    const float share = 1.0F / getLayerRatio();
+    return {pixels.x * share, pixels.y * share, pixels.width * share, pixels.height * share};
+}
+
+int ShadowPlanner3D::getMinTileSize() const noexcept {
+    return std::max(mapSize / kTilesAcrossMap, kLeastTileSize);
+}
+
+int ShadowPlanner3D::getMaxTileSize(const lighting3d::Light3D& light, const Quality3D::Shadows& quality) const noexcept {
+    const int size = std::min(quality.resolve(light).mapSize, mapSize);
+    return light.type == lighting3d::Light3D::Type::Spot ? size : size / 2;
+}
+
 math::Rect2D ShadowPlanner3D::getLocalRegion() const noexcept {
-    const auto half = static_cast<float>(atlasWidth / 2);
-    return {half, 0.0F, half, static_cast<float>(atlasHeight)};
+    const auto side = static_cast<float>(getAtlasHeight());
+    return {side, 0.0F, side, side};
 }
 
 std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3D& material, bool shadows, bool transmittance) noexcept {
@@ -134,7 +149,7 @@ void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera, const Quality3D:
     plan.moments = false;
     plan.momentsRefused = 0;
     plan.block.forward = {forward.x, forward.y, forward.z, 0.0F};
-    plan.block.atlasTexel = {1.0F / static_cast<float>(atlasWidth), 1.0F / static_cast<float>(atlasHeight), depth.reversedDepth ? 1.0F : 0.0F, 0.0F};
+    plan.block.atlasTexel = {1.0F / static_cast<float>(getAtlasWidth()), 1.0F / static_cast<float>(getAtlasHeight()), depth.reversedDepth ? 1.0F : 0.0F, getLayerRatio()};
 }
 
 // The cascades split the view from its near plane to the shadow distance, or to its far plane when that comes first, and a view whose near plane lies past the shadow distance takes no cascade. Each cascade covers its part of the view where what the view holds lies, inside the square of the sphere around that part, whose size stays the same as the camera turns: each side shrinks by whole steps to the rectangle where the part of the view and the footprints of what lies in it meet, and the rectangle moves by whole texels, so the edges of the shadows hold still. Its depth reaches back to the nearest caster in front of it, so what lies between the light and the view still casts, wherever it stands, while a caster without bounds casts from the depth that the others give the cascade.
@@ -148,6 +163,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     }
 
     const auto cascades = static_cast<std::size_t>(shadows.cascades);
+    const int texels = std::min(shadows.mapSize, mapSize);
     const math::Mat4 lightView = lookFrom({}, light.direction);
     measureFootprints(plan, world, camera, projection * viewMatrix, lightView);
 
@@ -211,7 +227,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         }
 
         // Each side takes a step of the square of the sphere and two texels to spare, and its first texel lies on the grid of its texels, which stands in the world, so the edges of the shadows hold still as the origin moves.
-        const auto size = static_cast<float>(cascadeSize);
+        const auto size = static_cast<float>(texels);
         const float width = fitSide((fit.right - fit.left) * (1.0F + 2.0F / size), radius * 2.0F);
         const float height = fitSide((fit.top - fit.bottom) * (1.0F + 2.0F / size), radius * 2.0F);
         const float texelWidth = width / size;
@@ -241,7 +257,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         const math::Mat4 lens = math::Mat4::orthographic({.left = left, .right = left + width, .bottom = bottom, .top = bottom + height, .nearPlane = -nearest, .farPlane = radius - placed.z, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
         Tile& tile = plan.cascades[cascade];
         Slot slot;
-        fillTile(tile, slot, light, filter, lens, lightView, getCascadePixels(cascade), {texel, 0.0F, light.shadowBias, light.shadowNormalBias}, false);
+        fillTile(tile, slot, light, filter, lens, lightView, getCascadePixels(cascade, texels), {texel, 0.0F, light.shadowBias, light.shadowNormalBias}, false);
         static_cast<void>(collectCasters(tile, world, math::Frustum3D::fromMatrix(tile.viewProjection, depth.depthRange)));
         markTransmittance(tile, slot);
         setSlot(plan.block, cascade, slot);
@@ -450,15 +466,17 @@ std::uint64_t ShadowPlanner3D::makeKey(std::uint32_t bits, const Mesh3D& mesh, c
     return (static_cast<std::uint64_t>(bits & 0x1FFFU) << 51U) | (static_cast<std::uint64_t>(material.getId() & 0x7FFFFU) << 32U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFFU) << 16U);
 }
 
-math::Rect2D ShadowPlanner3D::getCascadePixels(std::size_t cascade) const noexcept {
-    const auto size = static_cast<float>(cascadeSize);
-    return {static_cast<float>(cascade % 2) * size, static_cast<float>(cascade / 2) * size, size, size};
+// Each cascade has room for a whole shadow map in the left half of the atlas, whose first texels a light of smaller maps takes.
+math::Rect2D ShadowPlanner3D::getCascadePixels(std::size_t cascade, int size) const noexcept {
+    const auto step = static_cast<float>(mapSize);
+    const auto side = static_cast<float>(size);
+    return {static_cast<float>(cascade % 2) * step, static_cast<float>(cascade / 2) * step, side, side};
 }
 
 // Takes clip space to the texture coordinates of the pixels of the tile, whose rows run from the top of the atlas, and to a depth from 0 to 1.
 math::Mat4 ShadowPlanner3D::makeLookup(const math::Mat4& viewProjection, const math::Rect2D& pixels) const noexcept {
-    const auto width = static_cast<float>(atlasWidth);
-    const auto height = static_cast<float>(atlasHeight);
+    const auto width = static_cast<float>(getAtlasWidth());
+    const auto height = static_cast<float>(getAtlasHeight());
     const float scaleX = pixels.width * 0.5F / width;
     const float offsetX = (pixels.x + pixels.width * 0.5F) / width;
     const float scaleY = -pixels.height * 0.5F / height;
@@ -471,8 +489,8 @@ math::Mat4 ShadowPlanner3D::makeLookup(const math::Mat4& viewProjection, const m
 }
 
 std::array<float, 4> ShadowPlanner3D::makeRect(const math::Rect2D& pixels) const noexcept {
-    const auto width = static_cast<float>(atlasWidth);
-    const auto height = static_cast<float>(atlasHeight);
+    const auto width = static_cast<float>(getAtlasWidth());
+    const auto height = static_cast<float>(getAtlasHeight());
     const float left = (pixels.x + kRectMargin) / width;
     const float right = (pixels.x + pixels.width - kRectMargin) / width;
     const float top = (pixels.y + kRectMargin) / height;

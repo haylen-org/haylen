@@ -11,7 +11,7 @@
 
 namespace haylen::graphics3d {
 
-// The layers of half floats that the lit surfaces read through one texture unit, all of one size: the transmittance map and the moments of the shadows, which lie over the shadow atlas at half its size and come first once a frame needs them, and the pages of the reflection probes after them. An image that takes more layers keeps what the layers held, which a pass copies into it before the views draw.
+// The layers of half floats that the lit surfaces read through one texture unit, all of one size: the transmittance map and the moments of the shadows, which lie over the shadow atlas at a size that stays the same whatever its shadow maps take, and come first once a frame needs them, and the pages of the reflection probes after them. An image that takes more layers keeps what the layers held, which a pass copies into it before the views draw.
 class LightLayers3D final {
   public:
     // The layer of the transmittance map of transparent casters and that of the moments of the variance filters.

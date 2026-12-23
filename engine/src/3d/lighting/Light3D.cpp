@@ -59,6 +59,10 @@ Light3D Light3D::check(const Light3D& value) {
         throw std::invalid_argument("The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.");
     }
 
+    if (value.shadowMapSize && !isShadowMapSize(*value.shadowMapSize)) {
+        throw std::invalid_argument(std::format("The shadow maps of a light take a power of 2 from {} to {} texels on a side.", kMinShadowMapSize, kMaxShadowMapSize));
+    }
+
     if (value.shadowCascades && (*value.shadowCascades < 1 || *value.shadowCascades > kMaxShadowCascades)) {
         throw std::invalid_argument(std::format("The shadows of a light take from 1 to {} cascades.", kMaxShadowCascades));
     }

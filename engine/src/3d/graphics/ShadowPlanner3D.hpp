@@ -24,14 +24,14 @@
 
 namespace haylen::graphics3d {
 
-// Plans the shadows of a view of the 3D renderer in one depth image, the shadow atlas: up to four cascades of one directional light in the left half of the atlas, and in its right half the tiles of spot lights and of the six faces of the cube around each point light, which `ShadowCache3D` places by how much of the screen each light covers and keeps while nothing they show changes, with the casters of each tile and the block that the lit surfaces of the view read. Opaque, masked and hashed surfaces cast into the atlas, and transparent ones, transmissive or blended, into the transmittance map over it, which keeps the share of each color of the light that they let through and the depth of the nearest of them, on a device that draws it. The atlas is 4096 by 2048 texels, or half of that on a device whose images take fewer, and every method reads only the view it plans, so the views plan on the job system side by side.
+// Plans the shadows of a view of the 3D renderer in one depth image, the shadow atlas: up to four cascades of one directional light in the left half of the atlas, and in its right half the tiles of spot lights and of the six faces of the cube around each point light, which `ShadowCache3D` places by how much of the screen each light covers and keeps while nothing they show changes, with the casters of each tile and the block that the lit surfaces of the view read. Opaque, masked and hashed surfaces cast into the atlas, and transparent ones, transmissive or blended, into the transmittance map over it, which keeps the share of each color of the light that they let through and the depth of the nearest of them, on a device that draws it. The atlas is four shadow maps wide and two high at the size that `resize` gives it, 4096 by 2048 texels at first, and every method but `resize` reads only the view it plans, so the views plan on the job system side by side.
 class ShadowPlanner3D final {
   public:
     static constexpr std::size_t kCascades = static_cast<std::size_t>(lighting3d::Light3D::kMaxShadowCascades);
     static constexpr std::size_t kMaxLocalTiles = 128;
     static constexpr std::size_t kMaxTiles = kCascades + kMaxLocalTiles;
 
-    // The texels along the whole atlas, which takes half of them on a device whose images are smaller.
+    // The texels along the atlas of the shadow maps that the engine starts with, which takes fewer on a device whose images are smaller.
     static constexpr int kAtlasWidth = 4096;
 
     // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, back faces that cast too, back faces that cast alone, a skin that bends its mesh, morph targets that move it, the moments of the variance filters, which it writes as a color, the transmittance map, which a transparent caster writes the light it lets through into, the normals and tangents of a mesh that the hooks of a surface shader read, which a caster variant without them leaves out, the extensions of a masked standard surface whose alpha comes through them, and the projection of such a surface on a mesh without texture coordinates, which reads its base color texture along the projection, the stencil of a view, which a caster flattened onto the plane of a planar shadow marks, the caustics of a transparent caster, which read the depths of its tile, the two eyes of a pass of two views, whose planar shadows mark the stencil of both eyes at once, and the positions of a skinned or morphed caster that a compute program bent, which it reads in the place of its skin and its morph targets.
@@ -79,7 +79,7 @@ class ShadowPlanner3D final {
         Transmittance,
     };
 
-    // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/3d/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile its lookup, the size of its texels with 1 over the range of a spot or point light and the biases of the light, the rectangle that its lookups stay inside and its filter.
+    // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/3d/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed and the texels of the atlas along a texel of the layers of the light over it, and for each tile its lookup, the size of its texels with 1 over the range of a spot or point light and the biases of the light, the rectangle that its lookups stay inside and its filter.
     struct Block {
         std::array<float, 4> forward{};
         std::array<float, 4> splits{};
@@ -166,29 +166,39 @@ class ShadowPlanner3D final {
     // The planner of the atlas of a device whose images reach `maxImageSize` texels on a side, which draws the moments of the variance filters only when `moments` says that it draws into images of half floats and filters them, and the transmittance map only when `transmittance` says that it draws into images of half floats and blends them.
     ShadowPlanner3D(const graphics::Device& device, const DepthConvention3D& depth, int maxImageSize, bool moments, bool transmittance) noexcept;
 
+    // Gives the shadow maps their texels on a side, or the most that fit the images of the device, before the views of a frame plan. The tiles planned before it lie in the atlas of the size before.
+    void resize(int size) noexcept;
+
     [[nodiscard]] int getAtlasWidth() const noexcept {
-        return atlasWidth;
+        return mapSize * 4;
     }
     [[nodiscard]] int getAtlasHeight() const noexcept {
-        return atlasHeight;
+        return mapSize * 2;
     }
 
-    // Whether the atlas takes half its size on a device whose images are smaller than the whole one.
-    [[nodiscard]] bool isHalved() const noexcept {
-        return halved;
+    // Whether the shadow maps take fewer texels than `resize` asked for, since the images of the device are smaller than their atlas.
+    [[nodiscard]] bool isReduced() const noexcept {
+        return mapSize < askedSize;
     }
 
-    // The square of the atlas that holds the tiles of spot and point lights, at its place in the atlas, and the sides that those tiles take: the smallest, the largest for a spot light and the largest for a face of a point light.
+    // The size of the layers of the light over the atlas, the transmittance map and the moments, which stays the same at every size of the shadow maps, and the texels of the atlas along one of their texels, the one number that the renderer and the programs of the surfaces and of the casters go from one to the other by.
+    [[nodiscard]] int getLayerWidth() const noexcept {
+        return layerWidth;
+    }
+    [[nodiscard]] int getLayerHeight() const noexcept {
+        return layerWidth / 2;
+    }
+    [[nodiscard]] float getLayerRatio() const noexcept {
+        return static_cast<float>(getAtlasWidth()) / static_cast<float>(layerWidth);
+    }
+
+    // The pixels of a tile of the atlas in the layers of the light.
+    [[nodiscard]] math::Rect2D getLayerPixels(const math::Rect2D& pixels) const noexcept;
+
+    // The square of the atlas that holds the tiles of spot and point lights, at its place in the atlas, and the sides that those tiles take: the smallest, and the largest for a light, the texels of its shadow maps for a spot light and half of them for a face of a point light.
     [[nodiscard]] math::Rect2D getLocalRegion() const noexcept;
-    [[nodiscard]] int getMinTileSize() const noexcept {
-        return minTileSize;
-    }
-    [[nodiscard]] int getMaxSpotSize() const noexcept {
-        return maxSpotSize;
-    }
-    [[nodiscard]] int getMaxFaceSize() const noexcept {
-        return maxSpotSize / 2;
-    }
+    [[nodiscard]] int getMinTileSize() const noexcept;
+    [[nodiscard]] int getMaxTileSize(const lighting3d::Light3D& light, const Quality3D::Shadows& quality) const noexcept;
 
     // The bits of the pipeline that a submesh casts its shadow with, or draws the depth of a target with, which takes the faces that its material draws in place of those that cast shadows, and where it casts it: a surface of the overlay queue nowhere, a transmissive or blended one into the transmittance map, or on a device without the map into the atlas when it transmits and nowhere when it blends, and every other one into the atlas.
     [[nodiscard]] static std::uint32_t getCasterBits(const Mesh3D& mesh, const Material3D& material, bool shadows, bool transmittance) noexcept;
@@ -241,6 +251,10 @@ class ShadowPlanner3D final {
     // The start of a rectangle that grows to hold points, farther than any point.
     static constexpr float kFar = std::numeric_limits<float>::max();
 
+    // The share of a shadow map that the side of the smallest tile of a spot or point light takes, and the fewest texels of that side, which leave room inside the margin of its lookups.
+    static constexpr int kTilesAcrossMap = 16;
+    static constexpr int kLeastTileSize = 32;
+
     // The near plane of a spot or point light, as a share of its range.
     static constexpr float kSpotNear = 0.001F;
 
@@ -263,7 +277,7 @@ class ShadowPlanner3D final {
     static void sortCasters(std::vector<Caster>& casters);
     static void markTransmittance(const Tile& tile, Slot& slot) noexcept;
 
-    [[nodiscard]] math::Rect2D getCascadePixels(std::size_t cascade) const noexcept;
+    [[nodiscard]] math::Rect2D getCascadePixels(std::size_t cascade, int size) const noexcept;
     [[nodiscard]] math::Mat4 makeLookup(const math::Mat4& viewProjection, const math::Rect2D& pixels) const noexcept;
     [[nodiscard]] std::array<float, 4> makeRect(const math::Rect2D& pixels) const noexcept;
     [[nodiscard]] std::array<float, 4> makeFilter(const lighting3d::Light3D& light, lighting3d::Light3D::ShadowFilter filter, const math::Mat4& projection, bool perspective) const noexcept;
@@ -276,12 +290,10 @@ class ShadowPlanner3D final {
     DepthConvention3D depth;
     bool momentsDrawn = false;
     bool transmittanceDrawn = false;
-    int atlasWidth = kAtlasWidth;
-    int atlasHeight = 2048;
-    int cascadeSize = 1024;
-    int minTileSize = 64;
-    bool halved = false;
-    int maxSpotSize = 1024;
+    int maxImageSize = 0;
+    int askedSize = kAtlasWidth / 4;
+    int mapSize = kAtlasWidth / 4;
+    int layerWidth = kAtlasWidth / 2;
 };
 
 } // namespace haylen::graphics3d

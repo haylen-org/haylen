@@ -54,8 +54,8 @@ TEST_F(ShadowCache3DTest, GivesEachTileThePowerOf2ThatHoldsWhatTheViewsWant) {
     EXPECT_EQ(placed(small).size, planner.getMinTileSize());
     EXPECT_EQ(placed(middle).size, 512);
     EXPECT_EQ(placed(shared).size, 256);
-    EXPECT_EQ(placed(huge).size, planner.getMaxSpotSize());
-    EXPECT_EQ(placed(face).size, planner.getMaxFaceSize());
+    EXPECT_EQ(placed(huge).size, 1024);
+    EXPECT_EQ(placed(face).size, 512);
     for (const ShadowCache3D::Entry& entry : cache.getEntries()) {
         ASSERT_TRUE(entry.pixels.has_value());
         EXPECT_EQ(entry.pixels->width, static_cast<float>(entry.size));
@@ -99,6 +99,28 @@ TEST_F(ShadowCache3DTest, LetsGoOfTheTilesThatNoViewAsksFor) {
     ASSERT_EQ(cache.getEntries().size(), 1U);
     EXPECT_EQ(placed(kept).key.light, 2U);
     EXPECT_EQ(*placed(kept).pixels, third);
+}
+
+// An atlas of another size starts empty, so every tile takes a place in it and draws again, and a light that names the texels of its shadow maps keeps them whatever the atlas takes.
+TEST_F(ShadowCache3DTest, PlacesEveryTileAgainInAnAtlasOfAnotherSize) {
+    const lighting3d::Light3D small{.type = lighting3d::Light3D::Type::Spot, .castsShadows = true, .shadowMapSize = 256};
+    for (const int size : {1024, 2048, 512}) {
+        planner.resize(size);
+        cache.begin(Quality3D::Shadows{.mapSize = size});
+        const std::size_t huge = ask(0, 5000.0F);
+        const std::optional<std::size_t> own = cache.request({.world = &world, .light = 1}, small, 0, 5000.0F);
+        ASSERT_TRUE(own.has_value());
+        cache.place();
+        EXPECT_EQ(placed(huge).size, size);
+        EXPECT_EQ(placed(*own).size, 256) << "in an atlas of maps of " << size;
+        for (const std::size_t entry : {huge, *own}) {
+            ASSERT_TRUE(placed(entry).pixels.has_value());
+            EXPECT_GE(placed(entry).pixels->x, planner.getLocalRegion().x);
+            EXPECT_LE(placed(entry).pixels->x + placed(entry).pixels->width, static_cast<float>(planner.getAtlasWidth()));
+            EXPECT_TRUE(placed(entry).isDirty()) << "in an atlas of maps of " << size;
+            cache.markDrawn(cache.getPlaced(entry));
+        }
+    }
 }
 
 // While the tiles cover more than the region, the largest halve, and a frame asks for no more tiles than the region holds at the smallest side.

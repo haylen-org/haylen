@@ -37,6 +37,7 @@ void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::light, &Light::size>("size", {.flags = saved, .unit = "meters"});
     type.nested<&Settings::light, &Light::castsShadows>("castsShadows", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowMethod>("shadowMethod", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowMapSize>("shadowMapSize", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowCascades>("shadowCascades", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowDistance>("shadowDistance", {.flags = saved, .unit = "meters"});
     type.nested<&Settings::light, &Light::shadowCascadeSplit>("shadowCascadeSplit", {.flags = saved});

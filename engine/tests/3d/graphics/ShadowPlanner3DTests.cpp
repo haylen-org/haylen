@@ -8,6 +8,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "3d/graphics/ShadowPlanner3D.hpp"
@@ -67,6 +68,24 @@ class ShadowPlanner3DTest : public ::testing::Test {
     Material3D blended = Material3D::create({.baseColor = {1.0F, 1.0F, 1.0F, 0.5F}, .alphaMode = Material3D::AlphaMode::Blend});
     Material3D overlay = Material3D::create({.overlay = true});
 };
+
+// The shadow maps take the texels asked for, or the most whose atlas fits the images of the device, while the layers of the light over the atlas keep one size, so a tile covers the same part of them at every size.
+TEST_F(ShadowPlanner3DTest, FitsTheAtlasToTheDeviceAndKeepsTheLayersOverIt) {
+    ShadowPlanner3D modest{device, {}, 4096, true, true};
+    for (const auto& [asked, given, ratio] : {std::tuple{1024, 1024, 2.0F}, {2048, 1024, 2.0F}, {512, 512, 1.0F}, {256, 256, 0.5F}}) {
+        modest.resize(asked);
+        EXPECT_EQ(modest.getAtlasWidth(), given * 4) << asked;
+        EXPECT_EQ(modest.isReduced(), given < asked) << asked;
+        EXPECT_EQ(modest.getLayerWidth(), 2048) << asked;
+        EXPECT_FLOAT_EQ(modest.getLayerRatio(), ratio) << asked;
+        const auto side = static_cast<float>(given);
+        EXPECT_EQ(modest.getLayerPixels({side * 2.0F, 0.0F, side, side}), (math::Rect2D{1024.0F, 0.0F, 512.0F, 512.0F})) << asked;
+    }
+
+    planner.resize(2048);
+    EXPECT_EQ(planner.getAtlasWidth(), 8192);
+    EXPECT_FALSE(planner.isReduced());
+}
 
 // Opaque surfaces cast into the depth of the atlas and transmissive and blended ones into the transmittance map, whose part of the tile the mode of its filter tells the lit surfaces to read, while a surface of the overlay queue casts nothing.
 TEST_F(ShadowPlanner3DTest, CastsTransparentSurfacesIntoTheTransmittanceMap) {

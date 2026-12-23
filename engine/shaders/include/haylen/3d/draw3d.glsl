@@ -241,7 +241,7 @@ vec4 haylen_caster_moments(vec3 world_position, float depth_written) {
 }
 #endif
 #if defined(HAYLEN_CASTER) && defined(HAYLEN_CAUSTICS)
-// The tile of a caster that focuses the light it lets through into caustics: the projection of the tile, the matrix that takes a place of the tile with a depth of the shadow atlas back to the world, the depths of the near and far planes of the tile in the atlas, the light of the moments of a tile of a variance filter, its position with 1 over its range or 0 in its fourth number for a cascade, and where the depth behind a caster comes from, 0 in the first number for the atlas, 1 for the first moment of the variance filter and 2 for that of the exponential variance filter, with the first pixel of the tile in the transmittance map in its last two numbers.
+// The tile of a caster that focuses the light it lets through into caustics: the projection of the tile, the matrix that takes a place of the tile with a depth of the shadow atlas back to the world, the depths of the near and far planes of the tile in the atlas with the number of the texels of the atlas along a texel of the transmittance map, the light of the moments of a tile of a variance filter, its position with 1 over its range or 0 in its fourth number for a cascade, and where the depth behind a caster comes from, 0 in the first number for the atlas, 1 for the first moment of the variance filter and 2 for that of the exponential variance filter, with the first pixel of the tile in the transmittance map in its last two numbers.
 layout(binding=3) uniform haylen_surface_caustics {
     mat4 haylen_caustics_clip;
     mat4 haylen_caustics_world;
@@ -250,7 +250,7 @@ layout(binding=3) uniform haylen_surface_caustics {
     vec4 haylen_caustics_source;
 };
 
-// The depths of the shadow atlas, which the transmittance map lies over at half its size, read texel by texel.
+// The depths of the shadow atlas, which the transmittance map lies over, read texel by texel.
 @sample_type haylen_caustics_atlas depth
 layout(binding=15) uniform texture2D haylen_caustics_atlas;
 @sampler_type haylen_caustics_sampler nonfiltering
@@ -270,7 +270,7 @@ float haylen_caustics_focus(vec3 world_position, vec3 normal, float ior) {
     vec4 near = haylen_caustics_world * vec4(place, haylen_caustics_depths.x, 1.0);
     vec4 far = haylen_caustics_world * vec4(place, haylen_caustics_depths.y, 1.0);
     vec3 l = normalize(far.xyz / far.w - near.xyz / near.w);
-    float stored = texelFetch(sampler2D(haylen_caustics_atlas, haylen_caustics_sampler), ivec2(gl_FragCoord.xy * 2.0), 0).r;
+    float stored = texelFetch(sampler2D(haylen_caustics_atlas, haylen_caustics_sampler), ivec2(gl_FragCoord.xy * haylen_caustics_depths.z), 0).r;
     vec4 moments = texelFetch(sampler2D(haylen_caustics_moments, haylen_caustics_sampler), ivec2(gl_FragCoord.xy - haylen_caustics_source.zw), 0);
     float exponential = (log(max(moments.x, 1e-30)) / kHaylenMomentsExponent + 1.0) * 0.5;
     float mean = haylen_caustics_source.x > 1.5 ? exponential : moments.x + moments.z;

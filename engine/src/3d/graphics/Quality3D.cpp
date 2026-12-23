@@ -11,13 +11,14 @@
 namespace haylen::graphics3d {
 
 Quality3D::Shadows Quality3D::Shadows::resolve(const lighting3d::Light3D& light) const noexcept {
-    return {.cascades = light.shadowCascades.value_or(cascades), .distance = light.shadowDistance.value_or(distance), .filter = light.shadowFilter.value_or(filter)};
+    return {.mapSize = light.shadowMapSize.value_or(mapSize), .cascades = light.shadowCascades.value_or(cascades), .distance = light.shadowDistance.value_or(distance), .filter = light.shadowFilter.value_or(filter)};
 }
 
 Quality3D Quality3D::getPreset(Preset preset) {
     Quality3D quality;
     switch (preset) {
     case Preset::Low:
+        quality.shadows.mapSize = 512;
         quality.shadows.cascades = 2;
         quality.samples = 1;
         quality.resolutionScale = 0.75F;
@@ -87,6 +88,13 @@ Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start
 
 void Quality3D::readShadows(const core::JsonReader& reader) {
     reader.requireObject(Shadows::kKeys);
+    if (const std::optional<core::JsonReader> size = reader.find("mapSize")) {
+        shadows.mapSize = size->readWhole<int>();
+        if (!lighting3d::Light3D::isShadowMapSize(shadows.mapSize)) {
+            size->fail(std::format("a power of 2 from {} to {}", lighting3d::Light3D::kMinShadowMapSize, lighting3d::Light3D::kMaxShadowMapSize));
+        }
+    }
+
     if (const std::optional<core::JsonReader> count = reader.find("cascades")) {
         shadows.cascades = count->readWhole<int>();
         if (shadows.cascades < 1 || shadows.cascades > lighting3d::Light3D::kMaxShadowCascades) {
@@ -120,6 +128,10 @@ float Quality3D::readResolutionScale(const core::JsonReader& reader) {
 }
 
 void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
+    if (!lighting3d::Light3D::isShadowMapSize(shadows.mapSize)) {
+        throw std::invalid_argument(std::format("The shadow maps of a quality of 3D take a power of 2 from {} to {} texels on a side, not {}.", lighting3d::Light3D::kMinShadowMapSize, lighting3d::Light3D::kMaxShadowMapSize, shadows.mapSize));
+    }
+
     if (shadows.cascades < 1 || shadows.cascades > lighting3d::Light3D::kMaxShadowCascades) {
         throw std::invalid_argument(std::format("The shadows of a quality of 3D take from 1 to {} cascades, not {}.", lighting3d::Light3D::kMaxShadowCascades, shadows.cascades));
     }
