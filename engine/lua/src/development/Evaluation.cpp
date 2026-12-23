@@ -2,6 +2,7 @@
 
 #include <format>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/lua/Binding.hpp"
 
@@ -9,7 +10,7 @@ namespace haylen::lua::development {
 
 Evaluation::Running Evaluation::running;
 
-// The coroutine of the evaluation stands on the stack of `L` until its results moved over, and an evaluation that yields is closed, since nothing resumes it.
+// The coroutine of the evaluation stands on the stack of `L` until its results moved over, and an evaluation that fails or yields is closed, since nothing resumes it.
 Evaluation::Result Evaluation::run(lua_State* L, int environment, std::string_view source, std::chrono::milliseconds limit) {
     const int environmentIndex = lua_absindex(L, environment);
     lua_State* thread = lua_newthread(L);
@@ -42,18 +43,24 @@ Evaluation::Result Evaluation::run(lua_State* L, int environment, std::string_vi
     lua_sethook(thread, &onCount, LUA_MASKCOUNT, kCheckInstructions);
     int results = 0;
     const int status = lua_resume(thread, L, 0, &results);
-    running = outer;
 
-    if (status == LUA_YIELD) {
+    // The variables that an evaluation left open close within its time bound too.
+    std::string error;
+    if (status != LUA_OK) {
+        error = status == LUA_YIELD ? "The evaluation tried to wait, which an evaluation cannot do." : describeError(thread, -1);
         static_cast<void>(lua_closethread(thread, L));
-        lua_settop(L, threadIndex - 1);
-        return {.error = "The evaluation tried to wait, which an evaluation cannot do."};
+    }
+
+    // The hook of the app stays for the coroutines that the evaluation created.
+    if (outer.active) {
+        running = outer;
+    } else {
+        running.active = false;
     }
 
     if (status != LUA_OK) {
-        Result failed{.error = describeError(thread, -1)};
         lua_settop(L, threadIndex - 1);
-        return failed;
+        return {.error = std::move(error)};
     }
 
     if (lua_checkstack(L, results) == 0) {

@@ -30,6 +30,8 @@ class EvaluationTest : public ::testing::Test {
 
 // A task that an evaluation spawns, such as with the async library, waits and goes on long after the evaluation ended, as code of the app.
 TEST_F(EvaluationTest, LeavesTheTimeLimitToTheEvaluationAndNotToTheCoroutinesItCreated) {
+    static constexpr auto hook = [](lua_State*, lua_Debug*) {};
+    lua_sethook(state.get(), hook, LUA_MASKCOUNT, 100);
     const lua::development::Evaluation::Result started = evaluate("task = coroutine.create(function() coroutine.yield() local sum = 0 for i = 1, 100000 do sum = sum + i end return sum end) coroutine.resume(task)", std::chrono::milliseconds(1));
     ASSERT_TRUE(started.ok) << started.error;
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -42,6 +44,21 @@ TEST_F(EvaluationTest, LeavesTheTimeLimitToTheEvaluationAndNotToTheCoroutinesItC
 
     ASSERT_EQ(status, LUA_OK) << lua_tostring(task, -1);
     EXPECT_EQ(lua_tointeger(task, -1), 5000050000);
+
+    // The task takes the hook of the app, such as the one of the execution budget, so its loops still end by that budget.
+    EXPECT_EQ(lua_gethook(task), static_cast<lua_Hook>(hook));
+    EXPECT_EQ(lua_gethookmask(task), LUA_MASKCOUNT);
+    EXPECT_EQ(lua_gethookcount(task), 100);
+}
+
+// Code that a failed evaluation called may hold something in a variable that closes, such as a lock, which the app needs back.
+TEST_F(EvaluationTest, ClosesTheVariablesOfAnEvaluationThatFailed) {
+    const lua::development::Evaluation::Result result = evaluate("local held <close> = setmetatable({}, {__close = function() released = true end}) error('broken', 0)", lua::development::Evaluation::kTimeLimit);
+    EXPECT_FALSE(result.ok);
+    EXPECT_EQ(result.error, "broken");
+
+    lua_getglobal(state.get(), "released");
+    EXPECT_NE(lua_toboolean(state.get(), -1), 0);
 }
 
 // An evaluation nests in another when the code of the outer one reaches a breakpoint whose condition evaluates, and the outer one keeps its time limit once the inner one ended.
