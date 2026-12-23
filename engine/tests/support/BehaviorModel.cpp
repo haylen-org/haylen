@@ -72,7 +72,7 @@ GltfFiles::File BehaviorModel::file() {
             {"declaration": 6, "configuration": {"nodeIndex": {"value": [1]}}, "flows": {"out": {"node": 8}}},
             {"declaration": 4, "configuration": {"event": {"value": [3]}}, "values": {"over": {"type": 1, "value": [true]}}},
             {"declaration": 7, "configuration": {"nodeIndex": {"value": [1]}}, "flows": {"out": {"node": 10}}},
-            {"declaration": 4, "configuration": {"event": {"value": [3]}}, "values": {"over": {"type": 1, "value": [false]}}}
+            {"declaration": 4, "configuration": {"event": {"value": [3]}}, "values": {"over": {"type": 1}}}
         ]
     })");
     core::Json raise = core::Json::parse(R"({

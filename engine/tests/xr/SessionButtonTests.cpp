@@ -45,7 +45,7 @@ class SessionButtonTest : public ::testing::Test, public test::UiFixture {
     std::optional<HaylenHandle> added;
 };
 
-// A press asks for the session in the call that handles it, the label then says how to leave, and a press closes the session.
+// A press asks for the session in the call that handles it, the label then says how to leave, and a press asks the runtime to end the session.
 TEST_F(SessionButtonTest, EntersAndLeavesXr) {
     connect();
     runtime.grant(Session::Mode::ImmersiveVr);
@@ -64,6 +64,8 @@ TEST_F(SessionButtonTest, EntersAndLeavesXr) {
     EXPECT_EQ(getLastEvent().id, "enter");
 
     click(*gui, "enter");
+    ASSERT_TRUE(runtime.closed);
+    runtime.getSession()->report(Session::State::Ended);
     frames(2);
     EXPECT_FALSE(isOpen());
     EXPECT_TRUE(isDrawn("Enter VR"));
