@@ -8,7 +8,9 @@
 #include "3d/graphics/MeshData3DBinding.hpp"
 #include "3d/procedural/DistanceField3DBinding.hpp"
 #include "3d/procedural/Erosion3DBinding.hpp"
+#include "3d/procedural/TileGrid3DBinding.hpp"
 #include "3d/procedural/VoxelVolume3DBinding.hpp"
+#include "3d/procedural/WaveFunctionCollapse3DBinding.hpp"
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -17,6 +19,7 @@
 
 namespace haylen::lua::procedural3d {
 
+using haylen::core::FloatBuffer;
 using haylen::graphics3d::MeshData3D;
 using haylen::procedural3d::Geometry3D;
 using haylen::procedural3d::VoxelVolume3D;
@@ -66,17 +69,34 @@ void Procedural3DBinding::pushCells(lua_State* L, std::span<const Cell> cells) {
     }
 }
 
+std::shared_ptr<FloatBuffer> Procedural3DBinding::toBuffer(std::span<const haylen::math::Mat4> transforms) {
+    if (transforms.size() > FloatBuffer::kMaxSize / kMatrixFloats) {
+        throw std::invalid_argument("The generator placed more copies than a float buffer holds. Fill a smaller space.");
+    }
+
+    auto buffer = std::make_shared<FloatBuffer>(transforms.size() * kMatrixFloats);
+    for (std::size_t index = 0; index < transforms.size(); ++index) {
+        buffer->set(index * kMatrixFloats, transforms[index].values);
+    }
+
+    return buffer;
+}
+
 int Procedural3DBinding::open(lua_State* L) {
-    lua_createtable(L, 0, 9);
+    lua_createtable(L, 0, 13);
     DistanceField3DBinding::addFunctions(L);
     VoxelVolume3DBinding::addFunctions(L);
     Erosion3DBinding::addFunctions(L);
+    TileGrid3DBinding::addFunctions(L);
+    WaveFunctionCollapse3DBinding::addFunctions(L);
     return 1;
 }
 
 void Procedural3DBinding::install(lua_State* L) {
     DistanceField3DBinding::install(L);
     VoxelVolume3DBinding::install(L);
+    TileGrid3DBinding::install(L);
+    WaveFunctionCollapse3DBinding::install(L);
     lua::Binding::preload(L, "haylen.procedural3d", &lua::Binding::native<&open>);
 }
 

@@ -100,4 +100,29 @@ TEST_F(Procedural3DTest, WearsTheHeightsOfATerrain) {
     EXPECT_NE(lua("procedural3d.erode({heights = heights, width = 9, depth = 9})").find("The grid of the erosion has 9 by 9 heights, but the list holds 1089."), std::string::npos);
 }
 
+// A game fills a street from names on the sides of its pieces, keeps the cells it chose and draws each piece as one batch.
+TEST_F(Procedural3DTest, FitsTilesTogetherAndPlacesTheirModels) {
+    // clang-format off
+    fixture.runLua(R"(
+        fixed = procedural3d.newTileGrid({width = 5, height = 1, depth = 3})
+        fixed:setTile({2, 0, 1}, 1, 1)
+        tiles = {
+            {sides = {right = 'grass', left = 'grass', back = 'grass', forward = 'grass', up = 'sky', down = 'ground'}},
+            {turns = 2, sides = {right = 'road', left = 'road', back = 'grass', forward = 'grass', up = 'sky', down = 'ground'}},
+        }
+        street = {tiles = tiles, width = 5, height = 1, depth = 3, fixed = fixed, border = {right = 'grass', left = 'grass'}, seed = 3}
+        town = procedural3d.waveFunctionCollapse(street)
+        later = procedural3d.waveFunctionCollapseAsync(street)
+        rules = procedural3d.waveFunctionCollapseRules({tiles = tiles})
+        copies = town:matrices(1, {cellSize = {4, 1, 4}, origin = {-10, 0, 0}})
+    )");
+    // clang-format on
+    await("later");
+    EXPECT_EQ(lua("local tile, turns = town:tileAt({2, 0, 0}) local other = done[1]:tileAt({2, 0, 2}) return tile .. ' ' .. turns .. ' ' .. other .. ' ' .. tostring(rules:valid(town)) .. ' ' .. #copies % 48"), "1 1 1 true 0");
+    EXPECT_EQ(lua("return tostring(rules:allowed(0, 1, 'right')) .. ' ' .. tostring(rules:allowed(0, 1, 'right', 0, 1)) .. ' ' .. rules:turns(1) .. ' ' .. rules:weight(1) .. ' ' .. rules.tileCount"), "false true 2 1.0 2");
+    EXPECT_EQ(lua("local learned = procedural3d.waveFunctionCollapseRules({sample = town, periodicSample = {z = true}, turned = true, turns = {1, 2}}) return tostring(learned:allowed(1, 1, 'right')) .. ' ' .. tostring(learned:allowed(1, 1, 'up'))"), "true false");
+    EXPECT_EQ(lua("street.border.back = 'wall' return tostring(procedural3d.waveFunctionCollapse(street))"), "nil");
+    EXPECT_NE(lua("procedural3d.newTileGrid({}):setTile({1, 0, 0}, 0)").find("The cell (1, 0, 0) is outside the grid of tiles."), std::string::npos);
+}
+
 } // namespace haylen::lua::procedural3d

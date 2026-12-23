@@ -2,6 +2,7 @@
 
 #include <bit>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -9,10 +10,13 @@
 #include "haylen/3d/procedural/Erosion3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
 #include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
+#include "haylen/3d/procedural/TileGrid3D.hpp"
 #include "haylen/3d/procedural/VoxelMesher3D.hpp"
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
+#include "haylen/3d/procedural/WaveFunctionCollapse3D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Noise2D.hpp"
+#include "haylen/math/Random.hpp"
 
 namespace haylen::procedural3d {
 
@@ -88,6 +92,19 @@ class GeneratorHashes3DTest : public ::testing::Test {
         }
         return hash.getValue();
     }
+
+    static std::uint64_t hashTiles() {
+        const WaveFunctionCollapse3D::Rules rules = WaveFunctionCollapse3D::Rules::fromSides({
+            .tiles = {{.sides = {"grass", "air", "grass", "grass", "ground", "grass"}, .weight = 3.0F}, {.sides = {"road", "air", "grass", "road", "ground", "grass"}, .turns = 2}, {.sides = {"road", "air", "road", "grass", "ground", "grass"}, .turns = 4, .weight = 0.7F}, {.sides = {"air", "air", "air", "air", "air", "air"}}},
+        });
+        math::Random random(21);
+        const std::optional<TileGrid3D> grid = WaveFunctionCollapse3D::generate(rules, {.width = 24, .height = 2, .depth = 24, .periodic = {true, false, true}, .border = {"", "", "", "", "ground", ""}}, random);
+        core::Fnv1a<std::uint64_t> hash;
+        for (const TileGrid3D::Tile& tile : grid.value().getTiles()) {
+            hash.mix(static_cast<std::uint64_t>(tile.tile * TileGrid3D::kTurns + tile.turns));
+        }
+        return hash.getValue();
+    }
 };
 
 TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) {
@@ -97,6 +114,7 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"surfaceNets", 9496058121857484503U, [] { return hashSurface(SurfaceExtraction3D::Method::SurfaceNets); }},
         {"voxels", 13189266123697929146U, [] { return hashVoxels(); }},
         {"erosion", 11247796265540141460U, [] { return hashErosion(); }},
+        {"waveFunctionCollapse", 10648397272044988424U, [] { return hashTiles(); }},
     };
     // clang-format on
     for (const Generator& generator : generators) {

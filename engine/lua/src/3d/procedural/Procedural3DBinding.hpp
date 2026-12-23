@@ -2,14 +2,17 @@
 
 #include <lua.hpp>
 
+#include <cstddef>
 #include <memory>
 #include <span>
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
 #include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Table.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::lua::procedural3d {
@@ -31,6 +34,9 @@ class Procedural3DBinding final {
     static void pushCell(lua_State* L, const haylen::spatial3d::Cell& cell);
     static void pushCells(lua_State* L, std::span<const haylen::spatial3d::Cell> cells);
 
+    // Writes matrices as the copies of a mesh instance take them, 16 floats by columns for each. Throws `std::invalid_argument` for more than a float buffer holds.
+    [[nodiscard]] static std::shared_ptr<haylen::core::FloatBuffer> toBuffer(std::span<const haylen::math::Mat4> transforms);
+
     // Calls `read(index)` with the stack index of each table of the list that the option named `field` holds, and does nothing without the option.
     template <typename Read> static void readTables(lua_State* L, const lua::Options& options, const char* field, const Read& read) {
         if (!options.push(field)) {
@@ -49,6 +55,8 @@ class Procedural3DBinding final {
     }
 
   private:
+    static constexpr std::size_t kMatrixFloats = 16;
+
     static int open(lua_State* L);
 };
 

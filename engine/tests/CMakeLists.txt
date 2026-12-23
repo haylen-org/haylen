@@ -243,6 +243,7 @@ set(HAYLEN_TEST_SOURCES
   3d/procedural/SurfaceExtraction3DTests.cpp
   3d/procedural/TextureProgram3DTests.cpp
   3d/procedural/VoxelMesher3DTests.cpp
+  3d/procedural/WaveFunctionCollapse3DTests.cpp
   3d/spatial/GridRayTests.cpp
   3d/spatial/Indexes3DServiceTests.cpp
   3d/spatial/KdTreeTests.cpp

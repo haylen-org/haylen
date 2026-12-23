@@ -1,6 +1,6 @@
 # 📖 `haylen.procedural3d`
 
-The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
+The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, buildings of tiles that fit together, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')
@@ -16,11 +16,15 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural3d.erodeAsync(ground)`](#procedural3derodeasyncground) | A promise of the same heights | [Erosion](#erosion) |
 | [`procedural3d.newDistanceField(options)`](#procedural3dnewdistancefieldoptions) | A solid on a grid of samples | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newDistanceFieldAsync(options)`](#procedural3dnewdistancefieldasyncoptions) | A promise of the same solid | [DistanceField3D](#distancefield3d) |
+| [`procedural3d.newTileGrid(options)`](#procedural3dnewtilegridoptions) | A box of cells with tiles | [TileGrid3D](#tilegrid3d) |
 | [`procedural3d.newVoxelVolume(options)`](#procedural3dnewvoxelvolumeoptions) | A world of blocks | [VoxelVolume3D](#voxelvolume3d) |
 | [`procedural3d.surface(field, options)`](#procedural3dsurfacefield-options) | The mesh of the surface of a solid | [Surfaces](#surfaces) |
 | [`procedural3d.surfaceAsync(field, options)`](#procedural3dsurfaceasyncfield-options) | A promise of the same mesh | [Surfaces](#surfaces) |
 | [`procedural3d.voxelMesh(volume, chunk, options)`](#procedural3dvoxelmeshvolume-chunk-options) | The mesh of a chunk of blocks | [Meshes of blocks](#meshes-of-blocks) |
 | [`procedural3d.voxelMeshAsync(volume, chunk, options)`](#procedural3dvoxelmeshasyncvolume-chunk-options) | A promise of the same mesh | [Meshes of blocks](#meshes-of-blocks) |
+| [`procedural3d.waveFunctionCollapse(options)`](#procedural3dwavefunctioncollapseoptions) | A grid whose tiles fit together, or `nil` | [Wave Function Collapse](#wave-function-collapse) |
+| [`procedural3d.waveFunctionCollapseAsync(options)`](#procedural3dwavefunctioncollapseasyncoptions) | A promise of the same grid, or of `nil` | [Wave Function Collapse](#wave-function-collapse) |
+| [`procedural3d.waveFunctionCollapseRules(options)`](#procedural3dwavefunctioncollapserulesoptions) | The rules of a set of tiles | [WaveFunctionCollapseRules3D](#wavefunctioncollapserules3d) |
 
 ### Promises
 
@@ -460,6 +464,153 @@ async.spawn(function()
 end)
 ```
 
+## TileGrid3D
+
+A `TileGrid3D` is a box of cells that each hold a tile and its quarter turns around `y`, counterclockwise seen from above. Tiles are numbers from 0, and `-1` is an empty cell. Cells are vectors of whole numbers that count from `{0, 0, 0}`. The function [`procedural3d.waveFunctionCollapse`](#procedural3dwavefunctioncollapseoptions) returns one, and an app paints one as its sample or as the cells that must stay.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height`, `depth` | integer | read | The cells along `x`, `y` and `z`. |
+
+### procedural3d.newTileGrid(options)
+
+Makes an empty grid. The table `options` takes `width`, `height` and `depth`, the cells along `x`, `y` and `z`, 1 each by default and up to 4194304 together.
+
+### grid:tileAt(cell) and grid:setTile(cell, tile, turns)
+
+The first returns two integers, the tile of a cell and its quarter turns, which are `-1` and `0` for an empty cell and outside the grid. The second puts a tile into a cell, with `0` turns when `turns` is missing. Turns past a full turn wrap around.
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local room = procedural3d.newTileGrid({width = 3, height = 1, depth = 3})
+room:setTile({1, 0, 1}, 4, 3)
+print(room:tileAt({1, 0, 1})) -- 4 3
+print(room:tileAt({0, 0, 0})) -- -1 0
+```
+
+### grid:matrices(tile, options)
+
+Returns a `FloatBuffer` with the matrix of every copy of a tile, 16 floats by columns for each, which [`world:setBatch`](graphics3d.md#worldsetbatchinstance-copies-lists) of a render world takes. Each matrix puts the origin of the model on the middle of the floor of its cell and turns it as the tile is. The optional table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `cellSize` | `Vec3` | `{1, 1, 1}` | The meters of a cell along each axis. |
+| `origin` | `Vec3` | `{0, 0, 0}` | The lowest corner of the cell `{0, 0, 0}`. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local street = procedural3d.newTileGrid({width = 4, depth = 1})
+street:setTile({0, 0, 0}, 0)
+street:setTile({2, 0, 0}, 0, 1)
+print(#street:matrices(0, {cellSize = {4, 3, 4}}) / 16) -- 2.0
+```
+
+## Wave Function Collapse
+
+Wave Function Collapse fills a box with tiles so that every pair of neighbors follows adjacency rules. It is the algorithm of [`procedural2d.waveFunctionCollapse`](procedural2d.md#wave-function-collapse) with six sides and with tiles that turn.
+
+### procedural3d.waveFunctionCollapse(options)
+
+Fills a box and returns a [`TileGrid3D`](#tilegrid3d), or `nil` when every attempt ran into a contradiction, a cell with no tile left. The rules come from a list of tiles or from a sample:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `tiles` | list of tables | none | The tiles, the first one as the tile 0. |
+| `connections` | list of pairs | `{}` | Names that fit each other besides themselves, such as `{'wall', 'air'}`. |
+| `oneSided` | list of strings | `{}` | Names that never fit themselves, only the names that `connections` pairs with them, such as the upper end of a stair, which needs a wall and no other stair. |
+| `aligned` | list of strings | `{}` | Names that fit above one another only where both tiles have the same turns, such as the two halves of a spiral stair. |
+| `allow` | list | `{}` | More rules, each `{first, second, side, firstTurns, secondTurns}`. It lets the tile `second` sit on `side` of the tile `first`, each with its quarter turns, `0` when they are missing. The opposite also holds. |
+| `sample` | TileGrid3D | none | A small grid without empty cells. The rules and the weights come from its pairs of neighbors and from how often each tile appears, instead of from `tiles`. |
+| `periodicSample` | boolean or table | `false` | Also pairs the cells of the sample across its opposite edges, along every axis or along the ones that a table such as `{x = true, z = true}` names. |
+| `turned` | boolean | `false` | Every pair of the sample and of `allow` also holds in its four quarter turns. |
+| `turns` | list of integers | `4` for each tile of a sample with turns, else `1` | How many quarter turns each tile of a sample knows apart, from the tile 0 on: `1`, `2` or `4`. |
+| `weights` | list of numbers | the weights of the tiles or of the sample | The weight of each tile, from the tile 0 on. A weight of 0 keeps a tile out. |
+
+A tile of the list takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sides` | table of strings | none | The names of the sides `right`, `up`, `back`, `left`, `down` and `forward`, along `+x`, `+y`, `+z`, `-x`, `-y` and `-z`, as the tile stands without a turn. Two sides that touch need the same name or a pair of `connections`. Tiles without `sides` follow only the rules of `allow`. |
+| `turns` | integer | `1` | How many quarter turns the tile appears in: `1`, only as it stands, `2`, also a quarter turn on, such as a straight road, or `4`. |
+| `weight` | number | `1` | How often the tile appears. Its turns share the weight. |
+
+The output takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height`, `depth` | integer | `16`, `4` and `16` | The cells of the output along `x`, `y` and `z`. |
+| `periodic` | boolean or table | `false` | Also matches the tiles across opposite edges, along every axis or along the ones that a table such as `{x = true, z = true}` names, so the output repeats without a seam. |
+| `border` | table of strings | `{}` | The name that everything outside the box shows on a side of it, such as `{down = 'ground', up = 'air'}`. Only sides that fit the name touch that edge. A side without a name takes every tile. |
+| `fixed` | TileGrid3D | none | A grid of the size of the output with the tile and the turns that each cell must take. Its empty cells stay free. |
+| `attempts` | integer | `10` | How many times to start over after a contradiction, from 1 to 1000. |
+| `seed` | integer | `0` | The seed of the choices. |
+| `random` | `Random` | none | The generator of the choices, instead of a seed. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local wall = {right = 'wall', left = 'wall', back = 'wall', forward = 'wall', up = 'floor', down = 'floor'}
+local air = {right = 'air', left = 'air', back = 'air', forward = 'air', up = 'air', down = 'air'}
+local house = procedural3d.waveFunctionCollapse({
+    tiles = {{sides = air, weight = 2}, {sides = wall}},
+    connections = {{'wall', 'air'}, {'floor', 'air'}, {'floor', 'ground'}, {'air', 'ground'}},
+    border = {down = 'ground', up = 'air'},
+    width = 6, height = 3, depth = 6, seed = 4,
+})
+print(house.width, house.height, house.depth) -- 6 3 6
+```
+
+### procedural3d.waveFunctionCollapseAsync(options)
+
+Fills the box on a worker thread, as [`procedural3d.waveFunctionCollapse`](#procedural3dwavefunctioncollapseoptions) does, and resolves with the grid or with `nil`.
+
+```lua
+local async = require('async')
+local procedural3d = require('haylen.procedural3d')
+
+async.spawn(function()
+    local sample = procedural3d.newTileGrid({width = 2, depth = 2})
+    for index, cell in ipairs({{0, 0, 0}, {1, 0, 0}, {0, 0, 1}, {1, 0, 1}}) do
+        sample:setTile(cell, index % 2)
+    end
+    local grid = procedural3d.waveFunctionCollapseAsync({sample = sample, periodicSample = true, width = 32, height = 1, depth = 32}):await()
+    print(grid.width) -- 32
+end)
+```
+
+## WaveFunctionCollapseRules3D
+
+A `WaveFunctionCollapseRules3D` holds the tiles, their weights and which tile may sit beside which.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `tileCount` | integer | read | The number of tiles. |
+
+### procedural3d.waveFunctionCollapseRules(options)
+
+Reads the rule keys of [`procedural3d.waveFunctionCollapse`](#procedural3dwavefunctioncollapseoptions), those of its first table, into rules that an app looks into. Use it to see what a sample taught, or to check a grid that a level editor painted.
+
+### rules:allowed(first, second, side, firstTurns, secondTurns)
+
+Tells whether the tile `second` may sit on `side` of the tile `first`, each with its quarter turns, `0` when they are missing. An unknown tile sits nowhere.
+
+### rules:weight(tile) and rules:turns(tile)
+
+Return the weight of a tile and how many quarter turns it knows apart, both `0` for an unknown tile.
+
+### rules:valid(grid, periodic)
+
+Tells whether every pair of neighbors of a [`TileGrid3D`](#tilegrid3d) follows the rules. An empty cell breaks them. The optional `periodic` also checks the pairs across opposite edges, as the option of the same name does.
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local rules = procedural3d.waveFunctionCollapseRules({tiles = {{}, {turns = 4}}, turned = true, allow = {{0, 1, 'right'}}})
+print(rules:allowed(0, 1, 'right'), rules:allowed(0, 1, 'forward', 0, 1), rules:allowed(1, 0, 'right')) -- true true false
+```
+
 ## Errors
 
 | Message | When |
@@ -510,3 +661,19 @@ end)
 | `The drops of the rain take at least one step each and up to 4294967296 together.` | Too many `drops` times `steps`. |
 | `The passes of the slides are from 0 on and work on up to 4294967296 heights together.` | Too many `passes` for the grid. |
 | `The angle of rest of the slides runs from 0 to a quarter turn, and their rate from above 0 to 1.` | A `restAngle` or a `rate` out of its range. |
+| `The generator placed more copies than a float buffer holds. Fill a smaller space.` | A tile with too many copies for `grid:matrices`. |
+| `A grid of tiles needs at least one cell on each side and at most 4194304 cells.` | A `width`, `height` or `depth` below 1, or too many cells together. |
+| `The cell (<x>, <y>, <z>) is outside the grid of tiles.` | A cell of `grid:setTile` outside the grid. |
+| `A tile of a grid is a number from 0 on, or -1 for an empty cell.` | A tile below `-1`. |
+| `The cells of a grid of tiles need finite sides above zero and a finite origin.` | A `cellSize` that is not above 0. |
+| `Wave function collapse needs from 1 to 4096 tiles.` | No tiles, or more than 4096 with each of their turns. |
+| `A tile of a wave function collapse in 3D knows 1, 2 or 4 quarter turns.` | Another count of `turns`. |
+| `The tile <tile> of the rules has no name on its side "<side>".` | A tile that names only some of its `sides`, or none beside tiles that do. |
+| `The rules have no tile <tile>.` | A rule, a weight or a fixed cell with a tile beyond the list. |
+| `Tile weights must be finite and cannot be negative.` | A weight that is negative or not finite. |
+| `Every cell of a sample must hold a tile number from 0 to 4095.` | A sample with an empty cell. |
+| `Wave function collapse tracks at most 4194304 cells times tiles, so the output or the tile set is too large.` | An output with too many cells for its tiles, each of their turns counted. |
+| `Wave function collapse takes from 1 to 1000 attempts.` | An `attempts` out of its range. |
+| `The fixed cells must match the size of the output.` | A `fixed` grid of another size. |
+| `A border needs rules made from the names on the sides of tiles.` | A `border` with a sample or with tiles without `sides`. |
+| `The side "<side>" of the output is periodic, so it has no border.` | A `border` on a side that `periodic` repeats. |

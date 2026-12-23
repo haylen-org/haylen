@@ -1,6 +1,6 @@
 # 🎲 Procedural generation 3D
 
-This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, buildings of tiles that fit together, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
 
 ## What the generators give
 
@@ -239,6 +239,52 @@ The number of `drops` decides how old the ground looks. Between one and three dr
 
 A drop never changes the outermost heights of the grid, so two grids that share a side still meet there after both were worn.
 
+## Buildings of tiles that fit together
+
+An artist models a few pieces: a room, a stair, a straight road and a corner. Wave Function Collapse puts them together so that every piece fits its neighbors, and each seed gives another building or another town. The rules are names on the six sides of a piece. Two sides fit when they carry the same name, or when `connections` pairs their names. A name in `oneSided` fits only through such a pair, so the upper end of a stair meets a wall and never another stair.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local Town = {
+    -- Tile 0 is a meadow, tile 1 a straight road along x and tile 2 a corner from the right to the back.
+    tiles = {
+        {weight = 4, sides = {right = 'grass', back = 'grass', left = 'grass', forward = 'grass', up = 'sky', down = 'ground'}},
+        {turns = 2, sides = {right = 'road', back = 'grass', left = 'road', forward = 'grass', up = 'sky', down = 'ground'}},
+        {turns = 4, sides = {right = 'road', back = 'road', left = 'grass', forward = 'grass', up = 'sky', down = 'ground'}},
+    },
+}
+
+-- Fills a town and draws each kind of piece as one batch.
+function Town.build(renderWorld, meshes, materials, seed)
+    async.spawn(function()
+        local town = procedural3d.waveFunctionCollapseAsync({
+            tiles = Town.tiles, width = 24, height = 1, depth = 24, seed = seed,
+            border = {right = 'grass', left = 'grass', back = 'grass', forward = 'grass'},
+        }):await()
+        for tile, mesh in ipairs(town and meshes or {}) do
+            local copies = town:matrices(tile - 1, {cellSize = {4, 3, 4}})
+            if #copies > 0 then
+                renderWorld:setBatch(renderWorld:add({mesh = mesh, materials = materials}), copies)
+            end
+        end
+    end)
+end
+```
+
+Four things help to get good results:
+
+- The option `turns` says in how many quarter turns a piece appears, so one model of a corner gives all four. The method `grid:tileAt` returns the turns of a cell, and `grid:matrices` turns the models.
+- The option `border` says what lies outside the box. The town above never cuts a road at its edge, and a building sets `down = 'ground'`, so nothing hangs in the air.
+- The option `fixed` keeps the cells that the game decides, such as the gate of the town or the room of the boss, and the rest grows around them.
+- The option `weight` says how often a piece appears.
+
+A set of pieces can run into a corner where nothing fits. The generator then starts over, up to `attempts` times, and returns `nil` when none worked. A set that fails often needs one more piece for the case that is missing, such as a dead end for a road.
+
+Names suit a set that an artist makes with rules in mind. The option `sample` suits a set that already has an example: paint a small [`TileGrid3D`](../lua-api/procedural3d.md#tilegrid3d), and the generator learns which pieces touch and how often each one appears. With `turned`, it also learns the sample as it looks from the other three sides.
+
 ## Costs
 
 | Work | What it costs |
@@ -257,10 +303,11 @@ The generators have their own costs:
 | The mesh of a chunk | Its voxels, and triangles only for the outside of the world. |
 | Rain | The drops times their steps, whatever the size of the grid, in one job. |
 | Slides | The heights of the grid times the passes. |
+| Wave Function Collapse | The cells times the tiles with their turns, and again for each start over. It also needs 25 bytes for each cell and tile. |
 
 ## From C++
 
-The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
+The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `TileGrid3D`, `WaveFunctionCollapse3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
 
 ```cpp
 #include "haylen/3d/graphics/MeshData3D.hpp"
