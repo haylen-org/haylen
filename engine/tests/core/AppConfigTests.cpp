@@ -330,7 +330,7 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
     EXPECT_EQ(AppConfig::readEnginePlugins(package).remove, std::vector<std::string>{"haylen.video"});
 
     EXPECT_EQ(refusal(R"({"engine": []})"), "The key \"engine\" of \"haylen.json\" needs an object, not [].");
-    EXPECT_EQ(refusal(R"({"engine": {"keep": []}})"), "The key \"engine\" of \"haylen.json\" has the unknown key \"keep\". It takes \"remove\" or \"choose\".");
+    EXPECT_EQ(refusal(R"({"engine": {"keep": []}})"), "The key \"engine\" of \"haylen.json\" has the unknown key \"keep\". It takes \"add\", \"remove\" or \"choose\".");
     EXPECT_EQ(refusal(R"({"engine": {"remove": "haylen.video"}})"), "The key \"engine.remove\" of \"haylen.json\" needs a list, not \"haylen.video\".");
     EXPECT_EQ(refusal(R"({"engine": {"remove": [""]}})"), "The key \"engine.remove[0]\" of \"haylen.json\" needs the id of a plugin of the engine, such as \"haylen.video\", not \"\".");
     EXPECT_EQ(refusal(R"({"engine": {"remove": ["haylen.video", "haylen.video"]}})"), "The \"engine.remove\" list of \"haylen.json\" names the plugin \"haylen.video\" twice. Name it once.");

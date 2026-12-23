@@ -13,6 +13,7 @@
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -208,7 +209,7 @@ TEST_F(PrefabTest, LoadsASaveWhosePrefabLostNodes) {
     EXPECT_THROW(static_cast<void>(world->instantiate(prefab, core::Json::object())), std::invalid_argument);
 
     setFile("camp.prefab", R"({"dimension": 2, "name": "camp", "children": [{"prefab": "tank.prefab", "nodes": {"mast": {"x": 1}}}]})");
-    EXPECT_THROW(static_cast<void>(load(core::Json::parse(R"({"dimension": 2, "prefab": "camp.prefab"})"), hear)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(load(core::Json::parse(R"({"dimension": 2, "prefab": "camp.prefab"})"), hear)), assets::LoadError);
     EXPECT_EQ(missing.size(), 6U);
 }
 

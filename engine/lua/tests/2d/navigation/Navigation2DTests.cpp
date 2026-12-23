@@ -262,8 +262,8 @@ TEST_F(Navigation2DTest, BuildsMeshesWhosePathsKeepTheRadiusFromTheWalls) {
     EXPECT_EQ(lua("local moved = mesh:moveAlongSurface({185, 230}, {215, 235}) return string.format('%.1f %.1f', moved.position.x, moved.position.y) .. ' ' .. moved.area"), "190.0 235.0 ground");
     EXPECT_EQ(lua("local moved = mesh:moveAlongSurface({20, 150}, {60, 160}) return string.format('%.1f %.1f', moved.position.x, moved.position.y) .. ' ' .. tostring(mesh:moveAlongSurface({-100, 150}, {20, 150}))"), "60.0 160.0 nil");
 
-    // A filter that makes the road dear or closes it keeps the paths that would cross it on the ground.
-    EXPECT_EQ(lua("local closed = mesh:newFilter({excluded = {'road'}}) return tostring(closed:excluded('road')) .. ' ' .. mesh:findPath({50, 275}, {90, 275}, {filter = closed}).status .. ' ' .. mesh:area('road')"), "true outside 2");
+    // A filter that makes the road dear or closes it keeps the paths that would cross it on the ground, and a point of a closed road snaps to the ground beside it.
+    EXPECT_EQ(lua("local closed = mesh:newFilter({excluded = {'road'}}) local path = mesh:findPath({50, 270}, {90, 270}, {filter = closed}) return tostring(closed:excluded('road')) .. ' ' .. path.status .. string.format(' %.0f %.0f ', path.points[1].y, path.points[#path.points].y) .. mesh:area('road')"), "true complete 260 260 2");
     EXPECT_EQ(lua("local dear = mesh:newFilter({costs = {road = 4}}) return dear:cost('road') .. ' ' .. dear:cost('ground')"), "4.0 1.0");
 
     // Random points come back the same for the same seed and always lie on the mesh.
