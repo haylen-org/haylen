@@ -7830,6 +7830,53 @@ TEST_P(GpuRenderer3DTest, GathersTheLightOfASunIntoLinesUnderTheWaterAlone) {
     EXPECT_EQ(second->getSupport(graphics3d::Water3D::Feature::Caustics).state, graphics3d::ViewEffect3D::Support::State::Unsupported);
 }
 
+// The fog under the water takes the light of the sun through the caustics, so lines stand in it as shafts, while the fog as a whole keeps its light.
+TEST_P(GpuRenderer3DTest, ShinesThroughTheCausticsIntoTheFogUnderTheWater) {
+    if (!gathersFog()) {
+        GTEST_SKIP() << kNoFogGrid;
+    }
+
+    const std::shared_ptr<graphics3d::Water3D> water = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().createWater({.material = addSea(4, 40.0F), .time = 1.0, .caustics = true, .causticsArea = 2.0F, .causticsDepth = 3.0F, .underwater = false});
+    world->addPart(water);
+    if (const graphics3d::ViewEffect3D::Support support = water->getSupport(graphics3d::Water3D::Feature::Caustics); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        GTEST_SKIP() << support.reason;
+    }
+
+    haylen::graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    haylen::graphics3d::Quality3D quality = renderer.getQuality();
+    quality.fog = {.resolution = haylen::graphics3d::Quality3D::Fog::kMaxResolution, .slices = 64};
+    renderer.setQuality(quality);
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
+    const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
+    static_cast<void>(world->add({.mesh = box, .materials = {black}, .transform = math::Mat4::compose({0.0F, -4.5F, 0.0F}, math::Quat::identity(), {40.0F, 1.0F, 40.0F})}));
+    static_cast<void>(world->addLight({.intensity = 10.0F, .direction = {0.0F, -1.0F, 0.0F}}));
+    world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = 0.1F, .scattering = 1.0F, .volumetric = true, .volumetricDistance = 6.0F}));
+    camera.position = {0.0F, -2.0F, 0.01F};
+    camera.lookAt({0.0F, -4.0F, 0.0F});
+
+    // clang-format off
+    const auto measure = [&] {
+        const graphics::Image image = readScene();
+        float sum = 0.0F;
+        float most = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float light = readLight(image, x, y);
+                sum += light;
+                most = std::max(most, light);
+            }
+        }
+        return std::pair{sum / static_cast<float>(kSize * kSize), most};
+    };
+    // clang-format on
+    const auto [mean, most] = measure();
+    water->setCaustics(false);
+    const auto [plain, highest] = measure();
+    EXPECT_GT(plain, 0.05F);
+    EXPECT_NEAR(mean, plain, plain * 0.25F);
+    EXPECT_GT(most, highest * 1.1F);
+}
+
 TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollow) {
     constexpr int kCells = 20;
     constexpr float kSide = 40.0F;

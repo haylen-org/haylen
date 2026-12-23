@@ -128,7 +128,8 @@ vec3 fog_cookie(vec4 direction, vec3 p, float width) {
     float level = log2(max(width / spanned * max(size.x, size.y), 1.0));
     vec2 repeats = type == 0 ? vec2(1.0) : (type == 1 ? vec2(1.0, 0.0) : vec2(0.0));
     vec2 held = mix(clamp(place, 0.0, 1.0), fract(place), repeats);
-    return haylen_decode_srgb(textureLod(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held, layer - 1.0), level).rgb);
+    vec3 color = haylen_decode_srgb(textureLod(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held, layer - 1.0), level).rgb);
+    return haylen_cookie_caustics(color, type, row_z, p);
 }
 
 // The share of the light of a light that the fog scatters, 1 for a light without a record of details.

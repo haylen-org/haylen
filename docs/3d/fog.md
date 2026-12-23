@@ -80,7 +80,7 @@ world.fog = lighting3d.newFog({
 world:addLight({type = 'spot', position = m.vec3(0, 5, 0), direction = m.vec3(0, -1, 0), intensity = 400, castsShadows = true, fogIntensity = 2})
 ```
 
-Every directional, point, spot, rectangle and disk light of the view shines in it, with its shadow maps, its [cookie](lighting.md#light-cookies) and its [profile](lighting.md#light-profiles). An ambient or hemisphere light has no direction to come from, so the `color` and the `environment` of the fog stand for it. The `fogIntensity` of a light scales its share: `0` keeps a fill light out of the fog.
+Every directional, point, spot, rectangle and disk light of the view shines in it, with its shadow maps, its [cookie](lighting.md#light-cookies) and its [profile](lighting.md#light-profiles). An ambient or hemisphere light has no direction to come from, so the `color` and the `environment` of the fog stand for it. The `fogIntensity` of a light scales its share: `0` keeps a fill light out of the fog. Under water with [caustics](surfaces.md#caustics), the sun reaches the fog through the bright lines of the waves, so they stand in the water as shafts of light. Under a layer of [clouds](environment.md#clouds), it reaches the fog through their gaps.
 
 The fog needs a `scattering` above 0, since a fog that scatters nothing has no light to show but that of the [light probes](light-probes.md#the-light-of-a-grid-in-the-fog) around it. It needs a `density` too, so a clear night with a visible beam takes a thin fog with a black `color`.
 
