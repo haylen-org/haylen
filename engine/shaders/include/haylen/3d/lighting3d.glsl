@@ -296,6 +296,7 @@ struct HaylenLobes {
     float clearcoat_cover;
     vec3 sheen_color;
     float sheen_roughness;
+    float sheen_share;
     float sheen_cover;
     float diffuse_transmission;
     vec3 transmitted_color;
@@ -375,7 +376,7 @@ vec3 haylen_film_reflectance(float film_ior, float thickness, float cosine, vec3
     return max(result, vec3(0.0));
 }
 
-// The sheen of cloth and dust, by a distribution of fibers that stand out of the surface, and the share of the light of a sky of one radiance that it sends toward the eye, by an analytic fit across the roughness and the angle of the view.
+// The sheen of cloth and dust, by a distribution of fibers that stand out of the surface, and the share of the light of a sky of one radiance that it sends toward the eye, the integral of that reflection over the hemisphere, which the second layer of the table of the rectangle lights holds across the roughness and the angle of the view.
 float haylen_sheen_distribution(float n_dot_h, float roughness) {
     float inverse = 1.0 / max(roughness * roughness, 1e-3);
     float sine2 = max(1.0 - n_dot_h * n_dot_h, 0.0078125);
@@ -383,11 +384,8 @@ float haylen_sheen_distribution(float n_dot_h, float roughness) {
 }
 
 float haylen_sheen_albedo(float n_dot_v, float roughness) {
-    float r2 = roughness * roughness;
-    float a = roughness < 0.25 ? -339.2 * r2 + 161.4 * roughness - 25.9 : -8.48 * r2 + 14.3 * roughness - 9.95;
-    float b = roughness < 0.25 ? 44.0 * r2 - 23.7 * roughness + 3.26 : 1.97 * r2 - 3.27 * roughness + 0.72;
-    float shift = roughness < 0.25 ? 0.0 : 0.1 * (roughness - 0.25);
-    return clamp((exp(a * n_dot_v + b) + shift) / kHaylenPi, 0.0, 1.0);
+    vec2 cell = vec2(roughness, sqrt(1.0 - clamp(n_dot_v, 0.0, 1.0))) * 63.0;
+    return haylen_ltc_lookup(1, cell).w;
 }
 
 // The view that a retroreflective base reflects toward, the reflection of the view about the normal, which turns the reflection of a mirror into a reflection back toward the light at the same cosine of the view.
@@ -454,7 +452,12 @@ HaylenLobes haylen_make_lobes(vec3 n, vec3 v, vec3 base, float metallic, float r
     lobes.clearcoat_cover = 1.0 - layers.clearcoat * haylen_clearcoat_fresnel(dot(layers.clearcoat_normal, v));
     lobes.sheen_color = layers.sheen_color;
     lobes.sheen_roughness = max(layers.sheen_roughness, 0.07);
-    lobes.sheen_cover = 1.0 - max(max(layers.sheen_color.r, layers.sheen_color.g), layers.sheen_color.b) * haylen_sheen_albedo(n_dot_v, lobes.sheen_roughness);
+
+    // The light that the sheen takes leaves the layers under it the rest, and a surface without a sheen reads no share.
+    float sheen_strength = max(max(layers.sheen_color.r, layers.sheen_color.g), layers.sheen_color.b);
+    lobes.sheen_share = sheen_strength > 0.0 ? haylen_sheen_albedo(n_dot_v, lobes.sheen_roughness) : 0.0;
+    lobes.sheen_cover = 1.0 - sheen_strength * lobes.sheen_share;
+
     lobes.diffuse_transmission = layers.diffuse_transmission;
     lobes.transmitted_color = layers.diffuse_transmission_color * ((1.0 - metallic) * (1.0 - transmission));
 
@@ -1373,7 +1376,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     vec3 scattered = (lobes.diffuse_color * (1.0 - lobes.diffuse_transmission) + lobes.scatter_color) / kHaylenPi * diffuse_light * (1.0 - reflected_share);
     vec3 sky_through = lobes.scatter_color * exp(-lobes.scatter_thickness / lobes.scatter_radius) / kHaylenPi * behind * occlusion;
     vec3 under = scattered + sky_through + lobes.transmitted_color * lobes.diffuse_transmission / kHaylenPi * behind * occlusion + mirrored * reflected_share * lobes.energy;
-    under = under * lobes.sheen_cover + lobes.sheen_color * haylen_sheen_albedo(n_dot_v, lobes.sheen_roughness) / kHaylenPi * diffuse_light;
+    under = under * lobes.sheen_cover + lobes.sheen_color * lobes.sheen_share / kHaylenPi * diffuse_light;
     float coat_n_dot_v = max(dot(lobes.clearcoat_normal, v), 0.0001);
     vec2 coat_share = haylen_reflect_sky(coat_n_dot_v, layers.clearcoat_roughness);
     float coat_horizon = clamp(1.0 + dot(coat_reflected, surface_normal), 0.0, 1.0);
