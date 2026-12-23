@@ -215,11 +215,16 @@ TEST_F(Navigation3DTest, WalksAndCarvesTheMeshOfAWorldWithComponentsOfNodes) {
         nodes3d = require('haylen.nodes3d')
         world = require('haylen.nodes').newWorld()
         settings.obstacles = true
+        room:addVolume({m.vec3(-14, 0, 10), m.vec3(-14, 0, 14), m.vec3(-10, 0, 14), m.vec3(-10, 0, 10)}, -1, 1, {area = 'lava'})
         mesh = navigation3d.buildNavMesh(room, settings)
         crowd = navigation3d.setMesh(world, mesh, {maxAgents = 8})
         tree = nodes3d.tree(world)
         crate = tree:add({position = m.vec3(-5, 0.5, 0)})
         crate:addComponent('obstacle3d', {shape = 'box', halfExtents = m.vec3(1, 0.5, 2)})
+    )");
+    fixture.frames(1);
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return mesh.upToDate") == "true"; }, std::chrono::seconds(20)));
+    fixture.runLua(R"(
         guard = tree:add({name = 'guard', position = m.vec3(-10, 0, 0)})
         component = guard:addComponent('agent3d', {radius = 0.4, maxSpeed = 5})
         agent = navigation3d.agent(component)
