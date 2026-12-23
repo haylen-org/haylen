@@ -18,7 +18,7 @@
 namespace haylen::graphics {
 
 const TextureCompressor::Encoder* TextureCompressor::findEncoder(gpu::Device::PixelFormat format) noexcept {
-    const auto* found = std::ranges::find(kEncoders, gpu::ImageInfo::getEncoded(format), &Encoder::format);
+    const auto found = std::ranges::find(kEncoders, gpu::ImageInfo::getEncoded(format), &Encoder::format);
     return found == kEncoders.end() ? nullptr : &*found;
 }
 
