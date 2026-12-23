@@ -2884,13 +2884,15 @@ void Device::endComputePass() {
     }
 }
 
-void Device::pushDebugGroup(std::string_view name) {
+void Device::pushDebugGroup(std::string_view name) try {
     if (isLost()) {
         return;
     }
 
     rules.pushDebugGroup(name);
     beginMarker(name);
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
 }
 
 void Device::popDebugGroup() {
