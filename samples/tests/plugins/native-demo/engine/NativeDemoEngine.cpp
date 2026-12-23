@@ -1,8 +1,10 @@
 #include "NativeDemoEngine.hpp"
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <haylen/contract/c/HaylenNet.h>
@@ -146,12 +148,37 @@ HaylenResult NativeDemoEngine::handleCall(void* self, const HaylenPlatformNative
         plugin->addArRuntime(call->id);
     } else if (method == "native-demo.removeArRuntime") {
         plugin->removeArRuntime(call->id);
+    } else if (method == "native-demo.windowHandles") {
+        plugin->services.resolve(call->id, true, plugin->describeWindow());
     } else {
         const nlohmann::json info{{"part", "engine"}, {"language", "C++"}, {"engine", plugin->engine}};
         plugin->services.resolve(call->id, true, info.dump());
     }
 
     return HAYLEN_RESULT_OK;
+}
+
+std::string NativeDemoEngine::describeWindow() const {
+    const HaylenPlatformNativeHandlesHandles native = services.getWindow();
+    const std::array<std::pair<std::string_view, bool>, 8> held{{
+        {"window", native.window != 0},
+        {"view", native.view != 0},
+        {"viewController", native.viewController != 0},
+        {"scene", native.scene != 0},
+        {"activity", native.activity != 0},
+        {"javaVm", native.javaVm != 0},
+        {"display", native.display != 0},
+        {"canvas", native.canvas.size != 0},
+    }};
+    nlohmann::json handles = nlohmann::json::array();
+    for (const auto& [name, present] : held) {
+        if (present) {
+            handles.push_back(name);
+        }
+    }
+
+    const nlohmann::json described{{"system", kWindowSystems[native.system]}, {"handles", handles}, {"frameOnMain", native.frameOnMain}};
+    return described.dump();
 }
 
 // The call answers as it arrives, so no cancel reaches it in time to matter.

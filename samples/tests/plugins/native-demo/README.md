@@ -140,6 +140,30 @@ async.spawn(function()
 end)
 ```
 
+### demo.windowHandlesAsync()
+
+Asks the engine part which native window the engine hands it through the service `haylen.platform.NativeHandles` of the contract, and answers `{system, handles, frameOnMain}`: the window system, the names of the handles that the part received and whether the frames of the engine run on the main thread of the system. The addresses themselves stay in the native code, which alone can use them, such as to open a dialog over the window of the app.
+
+| Platform | `system` | `handles` |
+| --- | --- | --- |
+| Android | `'android'` | `window`, `activity`, `javaVm` |
+| iOS, iPadOS, Mac Catalyst, tvOS, visionOS | `'uiKit'` | `window`, `view`, `viewController`, `scene` |
+| Linux | `'x11'` or `'wayland'` | `window`, `display` |
+| macOS | `'appKit'` | `window`, `view` |
+| Web | `'web'` | `canvas` |
+| Windows | `'win32'` | `window` |
+| The headless player | `'none'` | None |
+
+```lua
+local async = require('async')
+local demo = require('native-demo')
+
+async.spawn(function()
+    local answer = demo.windowHandlesAsync():await()
+    print(answer.system, table.concat(answer.handles, ', '))
+end)
+```
+
 ### demo.addArRuntimeAsync(), demo.removeArRuntimeAsync()
 
 Asks the engine part to add its runtime of XR `nativeDemo`, and to remove it again. The runtime runs sessions of augmented reality on every platform without a camera, so the test project shows how a plugin brings the augmented reality of a phone to the engine. It is a runtime of the plugin contract in C++ over the tables of `haylen/contract/c/HaylenXr.h`, which comes before every other runtime while the app holds it and answers `unsupported` for every mode but `immersiveAr`, so the runtimes of the engine and of the platform keep the other modes. The first call answers `{runtime, language}` with `'nativeDemo'` and `'C++'`, and the runtime stays until the second call or until the app stops.

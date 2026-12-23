@@ -2205,7 +2205,7 @@ A [secret parameter](../reference/plugin-json.md#parameters) whose `engine` is `
 
 ### Native handles and the main thread
 
-The engine part reaches the window of the app as its system knows it through `haylen.platform.NativeHandles`, such as to open a child dialog, a tray icon or a menu of the Dock. Its `get` answers on any thread with the system of the window and the handles that the system has, and with `none` while the app has no window:
+The engine part reaches the window of the app as its system knows it through `haylen.platform.NativeHandles`, such as to open a child dialog, a tray icon or a menu of the Dock. Its `get` answers on the frame thread with the system of the window and the handles that the system has, and with `none` while the app has no window:
 
 | System | Handles |
 | --- | --- |

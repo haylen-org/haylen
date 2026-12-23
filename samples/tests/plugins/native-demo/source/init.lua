@@ -44,6 +44,11 @@ function demo.engineInfoAsync()
     return handle:callAsync('engineInfo')
 end
 
+-- Asks the engine part for the window of the app as the engine hands it to native code, and answers `{system, handles, frameOnMain}`: the window system, the names of the native handles that the part received and whether the frames run on the main thread of the system.
+function demo.windowHandlesAsync()
+    return handle:callAsync('windowHandles')
+end
+
 -- Asks the engine part to add its runtime of XR "nativeDemo", which runs sessions of augmented reality in a room that it makes up, before every other runtime, and answers `{runtime, language}`. The runtime stays until `removeArRuntimeAsync` or until the app stops.
 function demo.addArRuntimeAsync()
     return handle:callAsync('addArRuntime')
