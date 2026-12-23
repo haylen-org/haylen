@@ -169,7 +169,7 @@ layout(binding=8) uniform sampler haylen_nearest_sampler;
 @sample_type haylen_shadow_depths depth
 layout(binding=15) uniform texture2D haylen_shadow_depths;
 
-// Two layers of half floats over the atlas at half its size with the same texture coordinates. The first is the transmittance map of the shadows, which the tiles whose casters include transparent surfaces fill: the share of each color of the light that those casters let through, the product of every one that a texel sees, and the depth of the nearest of them in its alpha. The second holds the moments of the depths of the tiles of the variance filters: the depth and its square, or the two warped depths and their squares of the exponential variance filter.
+// Two layers of half floats over the atlas at half its size with the same texture coordinates. The first is the transmittance map of the shadows, which the tiles whose casters include transparent surfaces fill: the share of each color of the light that those casters let through, the product of every one that a texel sees, and the depth of the nearest of them in its alpha. The second holds the moments of the depths of the tiles of the variance filters: the depth and its square, or the two warped depths and their squares of the exponential variance filter. Every read of them names the linear sampler, since OpenGL ES and WebGL2 count a texture once for each sampler that a stage reads it through.
 layout(binding=7) uniform texture2DArray haylen_shadow_layers;
 #endif
 #ifdef HAYLEN_OCCLUSION
@@ -687,7 +687,7 @@ vec3 haylen_shadow_tint(vec2 place, float depth, vec2 slope) {
     vec3 tint = vec3(0.0);
     for (int y = 0; y < 2; ++y) {
         for (int x = 0; x < 2; ++x) {
-            vec4 stored = texelFetch(sampler2DArray(haylen_shadow_layers, haylen_nearest_sampler), ivec3(ivec2(base) + ivec2(x, y), 0), 0);
+            vec4 stored = texelFetch(sampler2DArray(haylen_shadow_layers, haylen_linear_sampler), ivec3(ivec2(base) + ivec2(x, y), 0), 0);
             float behind = reversed ? stored.a - depth : depth - stored.a;
             float weight = (x == 0 ? 1.0 - share.x : share.x) * (y == 0 ? 1.0 - share.y : share.y);
             tint += (behind > climb ? stored.rgb : vec3(1.0)) * weight;
