@@ -10,8 +10,8 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "model/ImpostorFile.hpp"
-#include "model/ImpostorModel.hpp"
 #include "model/ImpostorRasterizer.hpp"
+#include "model/ModelSurfaces.hpp"
 
 namespace haylen::tools::model {
 
@@ -55,7 +55,7 @@ class ImpostorBaker final {
         std::span<std::uint8_t> emissions{};
     };
 
-    [[nodiscard]] static ImpostorFile::Content drawViews(const ImpostorModel& model, const Options& options);
+    [[nodiscard]] static ImpostorFile::Content drawViews(const ModelSurfaces& model, const Options& options);
 
     // Writes the pixels of a view into the images at its place in the grid.
     static void placeView(const Canvas& canvas, const Options& options, float emissionStrength, std::span<const ImpostorRasterizer::Pixel> pixels, std::size_t view);

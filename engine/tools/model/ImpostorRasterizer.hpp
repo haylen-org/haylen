@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "haylen/math/Vec3.hpp"
-#include "model/ImpostorModel.hpp"
 #include "model/ImpostorViews.hpp"
+#include "model/ModelSurfaces.hpp"
 
 namespace haylen::tools::model {
 
@@ -20,11 +20,11 @@ class ImpostorRasterizer final {
     struct Pixel {
         float coverage = 0.0F;
         float height = 0.0F;
-        ImpostorModel::Look look{};
+        ModelSurfaces::Look look{};
     };
 
     // Draws square views of `viewSize` pixels that hold the sphere of `sphereRadius` around the middle of the box of the model. The model outlives the rasterizer.
-    ImpostorRasterizer(const ImpostorModel& shown, std::size_t viewSize, float sphereRadius);
+    ImpostorRasterizer(const ModelSurfaces& shown, std::size_t viewSize, float sphereRadius);
 
     // The pixels of a view in rows from the top, which hold until the next view.
     [[nodiscard]] std::span<const Pixel> draw(const ImpostorViews::Frame& frame);
@@ -41,7 +41,7 @@ class ImpostorRasterizer final {
     // The nearest surface of a sample, whose height is `kEmpty` without one.
     struct Sample {
         float height = kEmpty;
-        ImpostorModel::Point point{};
+        ModelSurfaces::Point point{};
     };
 
     // A corner of a triangle in samples from the top left corner of the view, with its height.
@@ -62,7 +62,7 @@ class ImpostorRasterizer final {
     // The average of what `count` pixels or samples show, whose normals face the view where they cancel each other out.
     [[nodiscard]] static Pixel average(const Pixel& sum, float count, const ImpostorViews::Frame& frame) noexcept;
 
-    const ImpostorModel& model;
+    const ModelSurfaces& model;
     std::size_t size = 0;
     float radius = 1.0F;
     std::vector<Sample> samples;

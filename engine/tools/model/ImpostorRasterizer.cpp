@@ -5,7 +5,7 @@
 
 namespace haylen::tools::model {
 
-ImpostorRasterizer::ImpostorRasterizer(const ImpostorModel& shown, std::size_t viewSize, float sphereRadius) : model(shown), size(viewSize), radius(sphereRadius), samples(viewSize * viewSize * kSamples * kSamples) {
+ImpostorRasterizer::ImpostorRasterizer(const ModelSurfaces& shown, std::size_t viewSize, float sphereRadius) : model(shown), size(viewSize), radius(sphereRadius), samples(viewSize * viewSize * kSamples * kSamples) {
     for (std::size_t side = size; levels.empty() || levels.back().size() > 1; side = (side + 1) / 2) {
         levels.emplace_back(side * side);
     }
@@ -29,7 +29,7 @@ ImpostorRasterizer::Corner ImpostorRasterizer::project(const ImpostorViews::Fram
 }
 
 void ImpostorRasterizer::drawTriangle(const ImpostorViews::Frame& frame, std::size_t index) {
-    const ImpostorModel::Triangle& triangle = model.getTriangles()[index];
+    const ModelSurfaces::Triangle& triangle = model.getTriangles()[index];
     std::array<Corner, 3> corners;
     for (std::size_t corner = 0; corner < corners.size(); ++corner) {
         corners[corner] = project(frame, model.getPositions()[triangle.vertices[corner]]);
@@ -63,7 +63,7 @@ void ImpostorRasterizer::drawTriangle(const ImpostorViews::Frame& frame, std::si
             const math::Vec3 shares{static_cast<float>(firstShare), static_cast<float>(secondShare), static_cast<float>(thirdShare)};
             const float height = first.height * shares.x + second.height * shares.y + third.height * shares.z;
             Sample& sample = samples[row * side + column];
-            const ImpostorModel::Point point{.triangle = index, .shares = shares, .front = front, .samples = static_cast<float>(std::abs(area) * 0.5)};
+            const ModelSurfaces::Point point{.triangle = index, .shares = shares, .front = front, .samples = static_cast<float>(std::abs(area) * 0.5)};
             if (height > sample.height && model.covers(point, kThresholds[row % kSamples * kSamples + column % kSamples])) {
                 sample = {.height = height, .point = point};
             }

@@ -64,13 +64,13 @@ add_library(haylen-model-tool STATIC
   ImagePreparer.cpp
   ImpostorBaker.cpp
   ImpostorFile.cpp
-  ImpostorModel.cpp
   ImpostorRasterizer.cpp
   ImpostorViews.cpp
   MaterialShaderWriter.cpp
   MeshRepacker.cpp
   ModelMetadata.cpp
   ModelPreparer.cpp
+  ModelSurfaces.cpp
   ModelTool.cpp
   OutputFile.cpp
   ProceduralFunctions.cpp

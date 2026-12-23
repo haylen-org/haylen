@@ -39,7 +39,7 @@ ImpostorBaker::Result ImpostorBaker::bake(const Request& request) {
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
     const gltf::Document document = gltf::Reader::read(*package, request.model);
     const graphics3d::ModelData3D data = graphics3d::ModelData3D::fromGltfWithoutImages(document);
-    const ImpostorModel model(document, data, request.node);
+    const ModelSurfaces model(document, data, request.node);
     ImpostorFile::Content content = drawViews(model, options);
     content.name = request.node.empty() ? std::filesystem::path(request.model).stem().string() : request.node;
     const std::vector<std::uint8_t> bytes = ImpostorFile::encode(document, content);
@@ -48,7 +48,7 @@ ImpostorBaker::Result ImpostorBaker::bake(const Request& request) {
 }
 
 // The sphere of the views leaves a pixel free around the model, so no filter reads the edge of a view.
-ImpostorFile::Content ImpostorBaker::drawViews(const ImpostorModel& model, const Options& options) {
+ImpostorFile::Content ImpostorBaker::drawViews(const ModelSurfaces& model, const Options& options) {
     const auto pixels = static_cast<float>(options.viewSize);
     const int side = static_cast<int>(options.views * options.viewSize);
     ImpostorFile::Content content{.views = static_cast<std::uint32_t>(options.views), .hemisphere = options.hemisphere, .unlit = model.isUnlit(), .box = model.getBox(), .radius = model.getRadius() * pixels / (pixels - 2.0F), .emissionStrength = model.getEmissionStrength(), .colors = graphics::Image(side, side), .normals = graphics::Image(side, side)};

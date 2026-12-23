@@ -1,4 +1,4 @@
-#include "model/ImpostorModel.hpp"
+#include "model/ModelSurfaces.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 
 namespace haylen::tools::model {
 
-ImpostorModel::ImpostorModel(const gltf::Document& source, const graphics3d::ModelData3D& model, std::string_view node) : document(source) {
+ModelSurfaces::ModelSurfaces(const gltf::Document& source, const graphics3d::ModelData3D& model, std::string_view node) : document(source) {
     const graphics3d::ModelShape3D shape(model, node);
     mesh = shape.join(false);
     const std::vector<std::optional<std::size_t>> materials = shape.joinSlots(mesh);
@@ -39,7 +39,7 @@ ImpostorModel::ImpostorModel(const gltf::Document& source, const graphics3d::Mod
 }
 
 // The triangles of a part that a node hides lie in one point, so they show nothing and stretch no box.
-void ImpostorModel::collectTriangles() {
+void ModelSurfaces::collectTriangles() {
     std::optional<math::Box3D> held;
     for (const graphics3d::MeshData3D::Submesh& submesh : mesh.submeshes) {
         for (std::uint32_t index = submesh.firstIndex; index + 2 < submesh.firstIndex + submesh.indexCount; index += 3) {
@@ -77,7 +77,7 @@ void ImpostorModel::collectTriangles() {
     }
 }
 
-ImpostorModel::Slot ImpostorModel::readSlot(const graphics3d::ModelData3D& model, std::optional<std::size_t> material) {
+ModelSurfaces::Slot ModelSurfaces::readSlot(const graphics3d::ModelData3D& model, std::optional<std::size_t> material) {
     if (!material) {
         return {.options = {.metallic = 1.0F, .roughness = 1.0F}};
     }
@@ -98,7 +98,7 @@ ImpostorModel::Slot ImpostorModel::readSlot(const graphics3d::ModelData3D& model
 }
 
 // A texture without an image, such as one that a graph paints or a video plays, leaves the value of its material as it is.
-std::optional<ImpostorModel::Map> ImpostorModel::readMap(const std::optional<gltf::Material::TextureInfo>& info, const graphics3d::Material3D::TextureTransform& transform, Content content) {
+std::optional<ModelSurfaces::Map> ModelSurfaces::readMap(const std::optional<gltf::Material::TextureInfo>& info, const graphics3d::Material3D::TextureTransform& transform, Content content) {
     if (!info) {
         return std::nullopt;
     }
@@ -118,7 +118,7 @@ std::optional<ImpostorModel::Map> ImpostorModel::readMap(const std::optional<glt
     return map;
 }
 
-const TextureLevels& ImpostorModel::readImage(std::size_t image, Content content) {
+const TextureLevels& ModelSurfaces::readImage(std::size_t image, Content content) {
     const ImageKey key{image, content};
     const auto found = images.find(key);
     if (found != images.end()) {
@@ -131,7 +131,7 @@ const TextureLevels& ImpostorModel::readImage(std::size_t image, Content content
     return images.emplace(key, std::move(levels)).first->second;
 }
 
-bool ImpostorModel::covers(const Point& point, float threshold) const {
+bool ModelSurfaces::covers(const Point& point, float threshold) const {
     using AlphaMode = graphics3d::Material3D::AlphaMode;
     const Slot& slot = slots[triangles[point.triangle].slot];
     if (slot.options.alphaMode == AlphaMode::Opaque) {
@@ -142,7 +142,7 @@ bool ImpostorModel::covers(const Point& point, float threshold) const {
     return slot.options.alphaMode == AlphaMode::Mask ? alpha >= slot.options.alphaCutoff : alpha > threshold;
 }
 
-ImpostorModel::Look ImpostorModel::getLook(const Point& point) const {
+ModelSurfaces::Look ModelSurfaces::getLook(const Point& point) const {
     const Slot& slot = slots[triangles[point.triangle].slot];
     const graphics3d::Material3D::Options& options = slot.options;
     const std::array<float, 4> base = getBaseColor(slot, point);
@@ -177,7 +177,7 @@ ImpostorModel::Look ImpostorModel::getLook(const Point& point) const {
     return look;
 }
 
-std::array<float, 4> ImpostorModel::getBaseColor(const Slot& slot, const Point& point) const {
+std::array<float, 4> ModelSurfaces::getBaseColor(const Slot& slot, const Point& point) const {
     const math::Color factor = slot.options.baseColor.getLinear();
     std::array<float, 4> color{factor.r, factor.g, factor.b, factor.a};
     if (!mesh.colors.empty()) {
@@ -202,7 +202,7 @@ std::array<float, 4> ImpostorModel::getBaseColor(const Slot& slot, const Point& 
 }
 
 // The normal of the vertices turned toward the side that the view sees, tilted by the normal map in the frame that its texture coordinates give the triangle, as the surfaces of the engine tilt it.
-math::Vec3 ImpostorModel::getNormal(const Slot& slot, const Point& point) const {
+math::Vec3 ModelSurfaces::getNormal(const Slot& slot, const Point& point) const {
     const std::array<std::uint32_t, 3>& vertices = triangles[point.triangle].vertices;
     const math::Vec3 across = mesh.positions[vertices[1]] - mesh.positions[vertices[0]];
     const math::Vec3 along = mesh.positions[vertices[2]] - mesh.positions[vertices[0]];
@@ -241,13 +241,13 @@ math::Vec3 ImpostorModel::getNormal(const Slot& slot, const Point& point) const 
     return tilted.getLength() > 1.0e-6F ? tilted.getNormalized() : normal;
 }
 
-math::Vec2 ImpostorModel::getCoordinates(const Map& map, std::size_t vertex) const {
+math::Vec2 ModelSurfaces::getCoordinates(const Map& map, std::size_t vertex) const {
     const std::vector<math::Vec2>& coordinates = map.set == 0 ? mesh.uv0 : mesh.uv1;
     const math::Vec2 place = coordinates.empty() ? math::Vec2{} : coordinates[vertex];
     return {map.rows[0][0] * place.x + map.rows[0][1] * place.y + map.rows[0][2], map.rows[1][0] * place.x + map.rows[1][1] * place.y + map.rows[1][2]};
 }
 
-std::array<float, 4> ImpostorModel::read(const Map& map, const Point& point) const {
+std::array<float, 4> ModelSurfaces::read(const Map& map, const Point& point) const {
     const Triangle& triangle = triangles[point.triangle];
     const std::span<const TextureLevels::Level> levels = map.levels->getLevels();
     const float scale = std::abs(map.rows[0][0] * map.rows[1][1] - map.rows[0][1] * map.rows[1][0]);
@@ -273,13 +273,13 @@ std::array<float, 4> ImpostorModel::read(const Map& map, const Point& point) con
     return value;
 }
 
-std::array<float, 4> ImpostorModel::readTexel(const Map& map, const TextureLevels::Level& level, int column, int row) const {
+std::array<float, 4> ModelSurfaces::readTexel(const Map& map, const TextureLevels::Level& level, int column, int row) const {
     const auto place = static_cast<std::size_t>(wrap(row, level.height, map.wrapV)) * static_cast<std::size_t>(level.width) + static_cast<std::size_t>(wrap(column, level.width, map.wrapU));
     const std::span<const float> values = std::span(level.values).subspan(place * 4, 4);
     return {values[0], values[1], values[2], values[3]};
 }
 
-int ImpostorModel::wrap(int place, int size, gltf::Sampler::Wrap wrap) noexcept {
+int ModelSurfaces::wrap(int place, int size, gltf::Sampler::Wrap wrap) noexcept {
     if (wrap == gltf::Sampler::Wrap::ClampToEdge) {
         return std::clamp(place, 0, size - 1);
     }

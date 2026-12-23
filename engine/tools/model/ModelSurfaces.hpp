@@ -22,7 +22,7 @@
 namespace haylen::tools::model {
 
 // The model that an impostor shows: its meshes joined at rest into triangles, the sphere around them and what the materials of the file show at each point of them, read from their images.
-class ImpostorModel final {
+class ModelSurfaces final {
   public:
     struct Triangle {
         std::array<std::uint32_t, 3> vertices{};
@@ -49,10 +49,10 @@ class ImpostorModel final {
     };
 
     // Takes the meshes at and under the node of the name, or the scene of the file for an empty name. The document and the data of its model outlive it. Throws as `graphics3d::ModelShape3D` does, and `std::invalid_argument` for a model without a triangle.
-    ImpostorModel(const gltf::Document& source, const graphics3d::ModelData3D& model, std::string_view node);
+    ModelSurfaces(const gltf::Document& source, const graphics3d::ModelData3D& model, std::string_view node);
 
-    ImpostorModel(const ImpostorModel&) = delete;
-    ImpostorModel& operator=(const ImpostorModel&) = delete;
+    ModelSurfaces(const ModelSurfaces&) = delete;
+    ModelSurfaces& operator=(const ModelSurfaces&) = delete;
 
     [[nodiscard]] std::span<const math::Vec3> getPositions() const noexcept {
         return mesh.positions;
