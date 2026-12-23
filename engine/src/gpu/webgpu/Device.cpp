@@ -71,6 +71,10 @@ Device::~Device() {
         wgpuRenderPassEncoderRelease(pass);
     }
 
+    if (computePass != nullptr) {
+        wgpuComputePassEncoderRelease(computePass);
+    }
+
     if (encoder != nullptr) {
         wgpuCommandEncoderRelease(encoder);
     }
