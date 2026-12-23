@@ -121,6 +121,20 @@ A missing module raises `The module "scenes.missing" was not found. No module of
 
 The first time `require` loads a module, it returns a second value. For a module of the package that value is the path of its file. When `require` is the last argument of another call, wrap it in parentheses, as in `scene.push((require('scenes.level')))`. Otherwise the path becomes an extra argument of that call.
 
+Two modules may use each other, and only one of them requires the other at its top level. When each one requires the other while it loads, directly or through more modules, `require` raises `The module "player" is required again while it still loads, through "player", "weapon", "player". Move one of these calls of "require" into the function that uses the module.`. A call of `require` inside a function runs later, once both modules loaded:
+
+```lua
+-- The file `source/weapon.lua`, whose module `player` requires it at its top level.
+local Weapon = {}
+
+function Weapon.fire()
+    local player = require('player')
+    player.recoil()
+end
+
+return Weapon
+```
+
 ### Text only
 
 Modules load as Lua text. The one exception is a protected release, where the Lua modules of the app and its plugins ship as bytecode, compiled by the release build. Only the module loader of the engine loads that bytecode, as the [content guide](../content/content.md#lua-bytecode) describes. Errors name the same files and lines either way.

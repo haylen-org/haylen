@@ -1214,6 +1214,29 @@ end)
     EXPECT_EQ(shipped.lua(missing), sentence);
 }
 
+TEST_F(ModuleReloadTest, NamesTheModulesThatRequireEachOtherWhileTheyLoad) {
+    const std::map<std::string, std::string> files{
+        {"source/main.lua", ""},
+        {"source/player.lua", "local weapon = require('weapon') return {}"},
+        {"source/weapon.lua", "local world = require('world') return {}"},
+        {"source/world.lua", "local player = require('player') return {}"},
+        {"source/solo.lua", "return {name = 'solo'}"},
+    };
+    const std::string cycle = "local ok, message = pcall(require, 'player') return message";
+    const std::string sentence = "The module \"player\" is required again while it still loads, through \"player\", \"weapon\", \"world\", \"player\". Move one of these calls of \"require\" into the function that uses the module.";
+    const auto check = [&](test::LuaFixture& app) {
+        EXPECT_NE(app.lua(cycle).find(sentence), std::string::npos);
+        EXPECT_NE(app.lua(cycle).find(sentence), std::string::npos);
+        EXPECT_EQ(app.lua("return require('solo').name"), "solo");
+    };
+    start(files);
+    check(*fixture);
+
+    fixture.reset();
+    test::LuaFixture shipped(files);
+    check(shipped);
+}
+
 TEST_F(ModuleReloadTest, ReportsTheModeAndRejectsCallsOutsideAModuleLoad) {
     start({{"source/main.lua", "hotReload = require('haylen.hotReload')"}});
     EXPECT_EQ(lua("return hotReload.active()"), "true");

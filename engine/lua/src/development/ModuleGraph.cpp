@@ -262,6 +262,7 @@ int ModuleGraph::require(lua_State* L) {
         return 1;
     }
 
+    const ModuleLoader::Loading loading(L, name.c_str());
     ModuleLoader::findLoader(L, name.c_str());
     if (lua_type(L, 3) == LUA_TFUNCTION && lua_iscfunction(L, 3) == 0 && lua_type(L, 4) == LUA_TSTRING && std::string_view(lua_tostring(L, 4)).ends_with(".lua")) {
         return graph.load(L, name, lua_tostring(L, 4));

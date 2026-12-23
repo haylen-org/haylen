@@ -4,10 +4,42 @@
 
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "haylen/lua/Binding.hpp"
 
 namespace haylen::lua {
+
+ModuleLoader::Loading::Loading(lua_State* L, const char* name) : state(L), module(name) {
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &kInnermost);
+    outer = static_cast<Loading*>(lua_touserdata(L, -1));
+    lua_pop(L, 1);
+
+    for (const Loading* loading = outer; loading != nullptr; loading = loading->outer) {
+        if (std::string_view(loading->module) == name) {
+            throw std::runtime_error(describeCycle(*loading));
+        }
+    }
+
+    lua_pushlightuserdata(L, this);
+    lua_rawsetp(L, LUA_REGISTRYINDEX, &kInnermost);
+}
+
+// The entry stays in the registry, so the end of a load never allocates.
+ModuleLoader::Loading::~Loading() {
+    lua_pushlightuserdata(state, outer);
+    lua_rawsetp(state, LUA_REGISTRYINDEX, &kInnermost);
+}
+
+std::string ModuleLoader::Loading::describeCycle(const Loading& first) const {
+    std::string chain = "\"" + std::string(module) + "\"";
+    for (const Loading* loading = outer; loading != &first; loading = loading->outer) {
+        chain.insert(0, "\"" + std::string(loading->module) + "\", ");
+    }
+
+    chain.insert(0, "\"" + std::string(module) + "\", ");
+    return "The module \"" + std::string(module) + "\" is required again while it still loads, through " + chain + ". Move one of these calls of \"require\" into the function that uses the module.";
+}
 
 void ModuleLoader::install(lua_State* L, lua_CFunction packageSearcher) {
     lua_pushcfunction(L, &Binding::native<&require>);
@@ -29,6 +61,7 @@ int ModuleLoader::require(lua_State* L) {
         return 1;
     }
 
+    const Loading loading(L, name);
     findLoader(L, name);
     return run(L, name);
 }
