@@ -71,6 +71,43 @@ TEST_F(WorldTest, KeepsThePhysicsWorldsOfStackedScenesApart) {
     EXPECT_EQ(fixture.lua("return tostring(above.physics.destroyed) .. ' ' .. tostring(below.physics.destroyed) .. ' ' .. below.physics.bodyCount"), "true false 1");
 }
 
+// A scene of 3D takes its nodes with their components, its physics world, its instances and its animators along as it unloads.
+TEST_F(WorldTest, TakesEverythingOf3DAlongWithItsScene) {
+    // clang-format off
+    fixture.runLua(R"(
+        m = require('haylen.math')
+        animation3d = require('haylen.animation3d')
+        graphics3d = require('haylen.graphics3d')
+        nodes3d = require('haylen.nodes3d')
+        Stage = {}
+        function Stage.new()
+            return {load = Stage.load}
+        end
+        function Stage.load(self)
+            self.world = scene.world(self)
+            self.physics = physics3d.world(self.world)
+            self.render = graphics3d.renderWorld(self.world)
+            self.crate = nodes3d.tree(self.world):add({name = 'crate'})
+            self.body = self.crate:addComponent('body3d', {shape = 'box', size = m.vec3(1, 1, 1)})
+            self.animator = animation3d.animator(self.crate:addComponent('animator3d'))
+            self.mesh = self.crate:addComponent('mesh3d')
+            local triangle = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}})
+            graphics3d.setMesh(self.mesh, triangle, {graphics3d.newMaterial()})
+        end
+        stage = Stage.new()
+        scene.push(stage)
+    )");
+    // clang-format on
+    fixture.frames(4);
+    EXPECT_EQ(fixture.lua("return stage.render.size .. ' ' .. stage.physics.bodyCount .. ' ' .. tostring(stage.animator.valid) .. ' ' .. tostring(stage.crate.valid)"), "1 1 true true");
+
+    fixture.runLua("scene.pop()");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(stage.world.destroyed) .. ' ' .. tostring(stage.physics.destroyed) .. ' ' .. stage.render.size"), "true true 0");
+    EXPECT_EQ(fixture.lua("return tostring(stage.crate.valid) .. ' ' .. tostring(stage.body.valid) .. ' ' .. tostring(stage.mesh.valid) .. ' ' .. tostring(stage.animator.valid)"), "false false false false");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(graphics3d.renderWorld, stage.world) return message:match('The world is destroyed')"), "The world is destroyed");
+}
+
 // A world that a script makes builds prefabs in the tree of their dimension, holds a physics world of each dimension, and its owner destroys it as it ends, while a world without an owner lives as long as a script holds it.
 TEST_F(WorldTest, EndsTheWorldsThatScriptsMakeWithTheirOwner) {
     // clang-format off

@@ -317,6 +317,20 @@ TEST_F(Animator3DTest, ClonesAndRefuses) {
     EXPECT_NE(lua("return animator.time").find("holds no \"animator3d\" component."), std::string::npos);
 }
 
+// The handle of an animator ends with its node, and with the world that holds the node, and a use after that says what is gone.
+TEST_F(Animator3DTest, EndsWithItsNodeAndItsWorld) {
+    fixture.runLua("animator:addClip(walk) other = animation3d.animator(tree:add({name = 'Other'}):addComponent('animator3d')) character:destroy()");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(animator.valid) .. ' ' .. tostring(other.valid)"), "false true");
+    EXPECT_NE(lua("return animator.time").find("The node was destroyed."), std::string::npos);
+    EXPECT_NE(lua("animator.clip = 'walk'").find("The node was destroyed."), std::string::npos);
+
+    fixture.runLua("nodesWorld:destroy() tree = nil collectgarbage() collectgarbage()");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return tostring(other.valid)"), "false");
+    EXPECT_EQ(lua("return tostring(pcall(function() return other.time end))"), "false");
+}
+
 // An animator plays the tracks and the blend nodes that plugins add in C++, which a script names in the tracks of its clips and in the blend of the animator.
 class Animator3DPluginsTest : public ::testing::Test {
   protected:

@@ -181,6 +181,29 @@ TEST_F(Navigation3DTest, StepsACrowdAndReadsEveryAgentInOneCall) {
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(3))").find("The positions of 6 agents need 18 numbers, but there is room for 3."), std::string::npos);
 }
 
+// An agent that left its crowd is gone by its id, which no later agent takes, and every call that names it says so.
+TEST_F(Navigation3DTest, RefusesTheAgentsThatLeftACrowd) {
+    // clang-format off
+    fixture.runLua(R"(
+        crowd = navigation3d.newCrowd(navigation3d.buildNavMesh(room, settings), {maxAgents = 2})
+        gone = crowd:addAgent({position = {-10, 0, -8}})
+        kept = crowd:addAgent({position = {-10, 0, 8}})
+        removed = tostring(crowd:removeAgent(gone)) .. ' ' .. tostring(crowd:removeAgent(gone))
+        later = crowd:addAgent({position = {-10, 0, -8}})
+        crowd:step(0.1)
+        refused = 0
+        for _, call in ipairs({'position', 'velocity', 'state', 'partial', 'target', 'clearTarget', 'completeLink'}) do
+            local ok, message = pcall(crowd[call], crowd, gone)
+            if not ok and message:find('The crowd has no agent ' .. gone .. '.', 1, true) then refused = refused + 1 end
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("return removed .. ' ' .. tostring(crowd:hasAgent(gone)) .. ' ' .. tostring(crowd:hasAgent(kept)) .. ' ' .. tostring(later ~= gone) .. ' ' .. crowd.count"), "true false false true true 2");
+    EXPECT_EQ(lua("return refused"), "7");
+    EXPECT_NE(lua("crowd:setTarget(gone, {10, 0, 8})").find("The crowd has no agent"), std::string::npos);
+}
+
 // Agents of a crowd cross the links of their mesh by their kind, the crowd lists each entry of a step, and a manual crossing waits until the app lets it go.
 TEST_F(Navigation3DTest, CrossesLinksAndListsEachEntryOfAStep) {
     // clang-format off
