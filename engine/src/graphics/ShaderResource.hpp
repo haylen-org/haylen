@@ -140,6 +140,15 @@ struct ShaderResource {
         int outputs = 1;
         std::array<int, 3> workgroupSize{};
 
+        // Whether a stage of a render program and the compute stage read anything of the reflection, which belongs to programs of one kind alone.
+        bool render = false;
+        bool compute = false;
+
+        void addStage(gpu::Device::Stage stage) noexcept {
+            render = render || stage != gpu::Device::Stage::Compute;
+            compute = compute || stage == gpu::Device::Stage::Compute;
+        }
+
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
 
         // Whether the device binds the texture or the block itself, as the chroma or the conversion of a stream frame, so no material or renderer binds it.

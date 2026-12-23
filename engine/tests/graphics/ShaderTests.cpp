@@ -427,8 +427,8 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].size = 4294967280; }), std::nullopt);
 }
 
-// A compute program holds the code of the targets that run it with its storage images and the size of its workgroups, which the package reads and keeps, while a shader asset holds render programs alone.
-TEST_F(ShaderTest, ReadsAndKeepsComputeProgramsThatAShaderAssetRefuses) {
+// A compute program holds the code of the targets that run it with its storage images and the size of its workgroups, which the package and a shader asset read, while a compute program whose reflection names a stage of a render program is refused.
+TEST_F(ShaderTest, ReadsAndKeepsComputePrograms) {
     Contents contents = test::ShaderPackages::small();
     contents.layouts.push_back({
         .storageBuffers = {{.name = "counts", .stage = graphics::ShaderPackage::kComputeStage, .slot = 0, .size = 4, .stride = 4, .access = 2}},
@@ -459,7 +459,10 @@ TEST_F(ShaderTest, ReadsAndKeepsComputeProgramsThatAShaderAssetRefuses) {
     EXPECT_EQ(kept.sources.size(), 1U);
     EXPECT_EQ(kept.programs[0].codes[0].compute, 0U);
     EXPECT_EQ(graphics::ShaderPackage::read(graphics::ShaderPackageWriter::write(kept))->getPrograms()[0].kind, graphics::ShaderPackage::kComputeKind);
-    EXPECT_EQ(readError(bytes), Problem::Stage);
+    EXPECT_FALSE(readError(bytes).has_value());
+
+    contents.layouts[1].storageBuffers[0].stage = graphics::ShaderPackage::kVertexStage;
+    EXPECT_EQ(readError(test::ShaderPackages::write(contents)), Problem::Stage);
 }
 
 // Every program of the engine, of 2D and of 3D, fits what OpenGL ES 3.0 and WebGL2 guarantee every device in the code of the targets without storage buffers, so each links on the smallest device of those APIs. The shader language keeps every uniform in a block, so the blocks and the textures of the reflection hold what a program reads.

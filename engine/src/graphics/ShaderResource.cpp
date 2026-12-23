@@ -148,6 +148,8 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
         }
 
         blockSlots.set(static_cast<std::size_t>(read.slot));
+        info.render = info.render || read.stages.vertex || read.stages.fragment;
+        info.compute = info.compute || read.stages.compute;
         info.blocks.push_back(std::move(read));
     }
 
@@ -165,6 +167,7 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
         }
 
         storageSlots.set(static_cast<std::size_t>(read.slot));
+        info.addStage(read.stage);
         info.storageBuffers.push_back(std::move(read));
     }
 
@@ -182,6 +185,7 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
         }
 
         imageSlots.set(static_cast<std::size_t>(read.slot));
+        info.addStage(gpu::Device::Stage::Compute);
         info.images.push_back(read);
     }
 
@@ -194,6 +198,7 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
         }
 
         textureSlots.set(static_cast<std::size_t>(read.slot));
+        info.addStage(read.stage);
         info.textures.push_back(std::move(read));
     }
 
@@ -206,6 +211,7 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
         }
 
         samplerSlots.set(static_cast<std::size_t>(read.slot));
+        info.addStage(read.stage);
         info.samplers.push_back(std::move(read));
     }
 
@@ -216,6 +222,7 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
             throw ShaderPackageError(ShaderPackageError::Problem::UnknownPair);
         }
 
+        info.addStage(read.stage);
         info.pairs.push_back(std::move(read));
     }
 
@@ -229,6 +236,7 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
             info.conversionBlocks |= 1U << static_cast<unsigned>(read.planes->conversion);
         }
 
+        info.addStage(read.stage);
         info.frames.push_back(read);
     }
 
@@ -299,14 +307,19 @@ ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage:
     return read;
 }
 
-// A program takes, for each language, the shared reflection of its code and the interface that the reflection and its interface give, which the programs that share both share. Renderers draw with its render programs and dispatches run its compute programs.
+// A program takes, for each language, the shared reflection of its code and the interface that the reflection and its interface give, which the programs that share both share. Renderers draw with its render programs and dispatches run its compute programs, so the stages of a reflection are those of the kind of its programs.
 ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places) {
     ProgramInfo info{.program = program.program, .key = program.key, .requirements = program.requirements, .compute = program.kind == ShaderPackage::kComputeKind};
     for (const ShaderPackage::Code& code : program.codes) {
+        const LayoutInfo& layout = layouts[code.layout];
+        if (info.compute ? layout.render : layout.compute) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Stage);
+        }
+
         const gpu::Language language = getLanguage(code.target);
         const auto [found, added] = places.try_emplace(std::make_tuple(code.layout, code.interface, code.target), interfaces.size());
         if (added) {
-            interfaces.push_back(readInterface(read.getInterfaces()[code.interface], layouts[code.layout], language));
+            interfaces.push_back(readInterface(read.getInterfaces()[code.interface], layout, language));
         }
 
         info.targets[static_cast<std::size_t>(language)] = Target{.vertex = code.vertex, .fragment = code.fragment, .compute = code.compute, .layout = code.layout, .interface = found->second};
