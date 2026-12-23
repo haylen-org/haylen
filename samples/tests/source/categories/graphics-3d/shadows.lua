@@ -1,4 +1,4 @@
--- Shadows: balls and posts on the plinth of the stage cast the shadows of the sun through its cascades, of a spot light and of a lamp, and a glass box casts none. The person drags the sun across the sky, the spot over the floor and the lamp among the shapes, turns each light on and off, sets the cascades of the sun and how far its shadows reach, and taps the floor to put a crate there. The status shows the tiles of the shadow atlas that the frame drew.
+-- Shadows: balls and posts on the plinth of the stage cast the shadows of the sun through its cascades, of a spot light and of a lamp, and a glass box casts none. The person drags the sun across the sky, the spot over the floor and the lamp among the shapes, turns each light on and off, sets the cascades of the sun, how they share its distance and how much they blend, how far its shadows reach and whether they fall on the plinth, and taps the floor to put a crate there. The status shows the tiles of the shadow atlas that the frame drew.
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -26,6 +26,8 @@ Shadows.bounds = m.box3d({-2.7, 0, -1.4}, {2.7, 3, 2.5})
 Shadows.code = [[
 sun.shadowCascades = 4
 sun.shadowDistance = 30
+sun.shadowCascadeSplit = 0.75
+sun.shadowCascadeBlend = 0.1
 spot.castsShadows = true
 lamp.castsShadows = true
 world:add({mesh = box, materials = {glass}, castsShadows = false})]]
@@ -78,6 +80,9 @@ function Shadows:enter()
         controls = {
             ui.row{gap = 12, wrap = true, children = toggles},
             ui.formField{label = 'Cascades', ui.stepper{id = 'cascades', items = Shadows.cascades, selected = '4', onChange = function(event) self.lights.sun.shadowCascades = tonumber(event.value) end}},
+            ui.formField{label = 'Cascade split', ui.slider{id = 'cascadeSplit', min = 0, max = 1, step = 0.05, value = 0.75, showValue = true, decimals = 2, onChange = function(event) self.lights.sun.shadowCascadeSplit = event.value end}},
+            ui.formField{label = 'Cascade blend', ui.slider{id = 'cascadeBlend', min = 0, max = 1, step = 0.05, value = 0.1, showValue = true, decimals = 2, onChange = function(event) self.lights.sun.shadowCascadeBlend = event.value end}},
+            ui.toggle{id = 'plinthShadows', text = 'Shadows fall on the plinth', checked = true, onChange = function(event) self.plinth.receivesShadows = event.checked end},
             ui.formField{label = 'Shadow distance', ui.slider{id = 'shadowDistance', min = 5, max = 80, step = 1, value = 30, showValue = true, decimals = 0, onChange = function(event) self.lights.sun.shadowDistance = event.value end}},
         },
     })
@@ -121,6 +126,7 @@ function Shadows:showCode()
         local sun = lights.sun.direction
         lines[#lines + 1] = string.format('sun.shadowCascades = %d', lights.sun.shadowCascades)
         lines[#lines + 1] = string.format('sun.shadowDistance = %d', math.floor(lights.sun.shadowDistance + 0.5))
+        lines[#lines + 1] = string.format('sun.shadowCascadeSplit, sun.shadowCascadeBlend = %.2f, %.2f', lights.sun.shadowCascadeSplit, lights.sun.shadowCascadeBlend)
         lines[#lines + 1] = string.format('sun.direction = m.vec3(%.2f, %.2f, %.2f)', sun.x, sun.y, sun.z)
     end
     for _, key in ipairs({'spot', 'lamp'}) do
@@ -131,6 +137,9 @@ function Shadows:showCode()
         end
     end
     lines[#lines + 1] = 'world:add({mesh = box, materials = {glass}, castsShadows = false})'
+    if not self.plinth.receivesShadows then
+        lines[#lines + 1] = 'plinth.receivesShadows = false'
+    end
     local source = table.concat(lines, '\n')
     if source ~= self.shownCode then
         self.shownCode = source
