@@ -1794,6 +1794,18 @@ if not state:hasObject(target) then
 end
 ```
 
+### state:isRelevant(object, player)
+
+Returns whether the object travels to the player as of the last step that `state:write` wrote for it. The groups, the viewpoint and the owner of that step decide it, so a message about an object goes only to the players that have the object or are about to receive it. A new object is relevant to nobody until the next step is written.
+
+```lua
+for _, player in ipairs(clients) do
+    if state:isRelevant(door, player) then
+        peer:send(player, 'reliable', opened)
+    end
+end
+```
+
 ### state:objects()
 
 Returns the list of the objects that the authority holds, or that another player shows.

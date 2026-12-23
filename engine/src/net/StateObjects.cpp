@@ -46,8 +46,13 @@ void StateObjects::bury(std::uint32_t id, std::optional<std::size_t> type, std::
 }
 
 StateObject* StateObjects::find(std::uint32_t id) const noexcept {
+    const std::optional<std::size_t> slot = findSlot(id);
+    return slot ? slots[*slot].get() : nullptr;
+}
+
+std::optional<std::size_t> StateObjects::findSlot(std::uint32_t id) const noexcept {
     const auto found = slotOf.find(id);
-    return found == slotOf.end() ? nullptr : slots[found->second].get();
+    return found == slotOf.end() ? std::nullopt : std::optional(found->second);
 }
 
 const StateObjects::Tombstone* StateObjects::findTombstone(std::uint32_t id) const noexcept {

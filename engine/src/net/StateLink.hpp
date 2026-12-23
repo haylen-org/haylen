@@ -76,6 +76,9 @@ class StateLink final {
 
     [[nodiscard]] StateReplicator::Stats getStats() const noexcept;
 
+    // Whether the object travels to the player since the step that was written last.
+    [[nodiscard]] bool isSending(std::uint32_t object) const noexcept;
+
     // The most bits of a packet besides the values of one object.
     static constexpr std::size_t kOverheadBits = 230;
 

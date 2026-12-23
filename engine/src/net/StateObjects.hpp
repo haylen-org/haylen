@@ -28,6 +28,7 @@ class StateObjects final {
     void bury(std::uint32_t id, std::optional<std::size_t> type, std::uint64_t step);
 
     [[nodiscard]] StateObject* find(std::uint32_t id) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> findSlot(std::uint32_t id) const noexcept;
     [[nodiscard]] const Tombstone* findTombstone(std::uint32_t id) const noexcept;
 
     [[nodiscard]] std::size_t size() const noexcept {

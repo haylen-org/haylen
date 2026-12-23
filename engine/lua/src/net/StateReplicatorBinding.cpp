@@ -239,6 +239,11 @@ int StateReplicatorBinding::hasObject(lua_State* L) {
     return 1;
 }
 
+int StateReplicatorBinding::isRelevant(lua_State* L) {
+    lua::Stack::push(L, check(L).isRelevant(lua::Stack::read<std::uint32_t>(L, 2), lua::Stack::read<std::uint32_t>(L, 3)));
+    return 1;
+}
+
 int StateReplicatorBinding::objects(lua_State* L) {
     lua::Stack::push(L, check(L).getObjects());
     return 1;
@@ -432,7 +437,7 @@ void StateReplicatorBinding::addFunctions(lua_State* L) {
 void StateReplicatorBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedStateReplicator> builder(L);
     builder.function("addPlayer", &lua::Binding::native<&Failures::coded<&addPlayer>>).function("removePlayer", &lua::Binding::native<&Failures::coded<&removePlayer>>).function("hasPlayer", &lua::Binding::native<&Failures::coded<&hasPlayer>>).function("setViewpoint", &lua::Binding::native<&Failures::coded<&setViewpoint>>).function("setPlayerGroups", &lua::Binding::native<&Failures::coded<&setPlayerGroups>>).function("setBytesPerStep", &lua::Binding::native<&Failures::coded<&setBytesPerStep>>).function("stats", &lua::Binding::native<&Failures::coded<&stats>>);
-    builder.function("addObject", &lua::Binding::native<&Failures::coded<&addObject>>).function("removeObject", &lua::Binding::native<&Failures::coded<&removeObject>>).function("setOwner", &lua::Binding::native<&Failures::coded<&setOwner>>).function("setGroups", &lua::Binding::native<&Failures::coded<&setGroups>>).function("hasObject", &lua::Binding::native<&Failures::coded<&hasObject>>).function("objects", &lua::Binding::native<&Failures::coded<&objects>>).function("type", &lua::Binding::native<&Failures::coded<&type>>).function("owner", &lua::Binding::native<&Failures::coded<&owner>>).function("isWritable", &lua::Binding::native<&Failures::coded<&isWritable>>);
+    builder.function("addObject", &lua::Binding::native<&Failures::coded<&addObject>>).function("removeObject", &lua::Binding::native<&Failures::coded<&removeObject>>).function("setOwner", &lua::Binding::native<&Failures::coded<&setOwner>>).function("setGroups", &lua::Binding::native<&Failures::coded<&setGroups>>).function("hasObject", &lua::Binding::native<&Failures::coded<&hasObject>>).function("isRelevant", &lua::Binding::native<&Failures::coded<&isRelevant>>).function("objects", &lua::Binding::native<&Failures::coded<&objects>>).function("type", &lua::Binding::native<&Failures::coded<&type>>).function("owner", &lua::Binding::native<&Failures::coded<&owner>>).function("isWritable", &lua::Binding::native<&Failures::coded<&isWritable>>);
     builder.function("setValue", &lua::Binding::native<&Failures::coded<&setValue>>).function("value", &lua::Binding::native<&Failures::coded<&value>>).function("newestValue", &lua::Binding::native<&Failures::coded<&newestValue>>).function("newestStep", &lua::Binding::native<&Failures::coded<&newestStep>>).function("valueAt", &lua::Binding::native<&Failures::coded<&valueAt>>).function("bind", &lua::Binding::native<&Failures::coded<&bind>>).function("unbind", &lua::Binding::native<&Failures::coded<&unbind>>);
     builder.function("capture", &lua::Binding::native<&Failures::coded<&capture>>).function("write", &lua::Binding::native<&Failures::coded<&write>>).function("read", &lua::Binding::native<&Failures::coded<&read>>).function("update", &lua::Binding::native<&Failures::coded<&update>>).property("authority", &lua::Binding::native<&Failures::coded<&getAuthority>>).property("hash", &lua::Binding::native<&Failures::coded<&getHash>>).install();
 }

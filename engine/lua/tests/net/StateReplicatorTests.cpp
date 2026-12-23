@@ -196,17 +196,18 @@ TEST_F(StateReplicatorTest, LooksBackAndMeasuresItsPackets) {
         server:setViewpoint(2, m.vec2(500, 0))
         match:run()
         leaving = client:hasObject(unit)
+        relevant = server:isRelevant(unit, 2)
         match:run()
         away = client:hasObject(unit)
         server:setViewpoint(2, nil)
         match:run()
-        back = client:hasObject(unit)
+        back = client:hasObject(unit) and server:isRelevant(unit, 2)
     )");
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %d', between, newest, newestStep)"), "2.50 5.00 5");
     EXPECT_EQ(fixture.lua("return tostring(stats.sentBytes > 0) .. ' ' .. stats.sentPackets .. ' ' .. stats.sentObjects .. ' ' .. stats.rejectedPackets .. ' ' .. stats.waitingObjects"), "true 5 5 0 0");
-    EXPECT_EQ(fixture.lua("return tostring(leaving) .. ' ' .. tostring(away) .. ' ' .. tostring(back)"), "true false true");
+    EXPECT_EQ(fixture.lua("return tostring(leaving) .. ' ' .. tostring(relevant) .. ' ' .. tostring(away) .. ' ' .. tostring(back)"), "true false false true");
 }
 
 TEST_F(StateReplicatorTest, RefusesWhatTheTypesDoNotDescribe) {

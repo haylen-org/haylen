@@ -70,6 +70,7 @@ class StateReplicatorBinding final {
     static int setOwner(lua_State* L);
     static int setGroups(lua_State* L);
     static int hasObject(lua_State* L);
+    static int isRelevant(lua_State* L);
     static int objects(lua_State* L);
     static int type(lua_State* L);
     static int owner(lua_State* L);

@@ -163,6 +163,9 @@ class StateReplicator final {
 
     [[nodiscard]] bool hasObject(std::uint32_t object) const noexcept;
 
+    // Whether the object travels to the player as of the step that was written last to it, by the groups, the viewpoint and the owner of that step, such as before a message about the object leaves. Throws `std::invalid_argument` for an object or a player that the replicator does not have.
+    [[nodiscard]] bool isRelevant(std::uint32_t object, std::uint32_t player) const;
+
     // The objects of the authority, or the ones that this player shows.
     [[nodiscard]] std::vector<std::uint32_t> getObjects() const;
     [[nodiscard]] std::size_t getType(std::uint32_t object) const;

@@ -392,6 +392,32 @@ TEST_F(StateReplicatorTest, SharesTheObjectsOfTheGroupsOfThePlayer) {
     EXPECT_TRUE(match.getClient(1).state.hasObject(secret));
 }
 
+TEST_F(StateReplicatorTest, TellsWhichPlayersReceiveAnObject) {
+    Match match({}, 2);
+    StateReplicator& server = match.getServer();
+    server.setPlayerGroups(2, 0b01);
+    const std::uint32_t object = server.addObject(0, {.groups = 0b01});
+    EXPECT_FALSE(server.isRelevant(object, 2));
+
+    match.run(1);
+    EXPECT_TRUE(server.isRelevant(object, 2));
+    EXPECT_FALSE(server.isRelevant(object, 3));
+
+    // A change counts once the next step is written, as it does for the player.
+    server.setGroups(object, 0b10);
+    server.setPlayerGroups(3, 0b10);
+    EXPECT_TRUE(server.isRelevant(object, 2));
+    match.run(1);
+    EXPECT_FALSE(server.isRelevant(object, 2));
+    EXPECT_TRUE(server.isRelevant(object, 3));
+
+    server.removeObject(object);
+    EXPECT_THROW(static_cast<void>(server.isRelevant(object, 3)), std::invalid_argument);
+    const std::uint32_t next = server.addObject(0);
+    EXPECT_FALSE(server.isRelevant(next, 3));
+    EXPECT_THROW(static_cast<void>(server.isRelevant(next, 9)), std::invalid_argument);
+}
+
 TEST_F(StateReplicatorTest, TellsOnlyTheOwnerWhatIsItsOwn) {
     Match match({}, 2);
     StateReplicator& server = match.getServer();

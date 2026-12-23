@@ -244,6 +244,10 @@ bool StateReplicator::hasObject(std::uint32_t object) const noexcept {
     return found != nullptr && (options.authority || found->shown);
 }
 
+bool StateReplicator::isRelevant(std::uint32_t object, std::uint32_t player) const {
+    return getLink(player).isSending(getObject(object).id);
+}
+
 std::vector<std::uint32_t> StateReplicator::getObjects() const {
     std::vector<std::uint32_t> result;
     result.reserve(objects->size());
