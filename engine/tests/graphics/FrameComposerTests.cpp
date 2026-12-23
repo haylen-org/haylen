@@ -270,7 +270,7 @@ TEST_F(FrameComposerTest, ReportsItsCountersAndAddsTheCountersOfEverySourceByNam
         names.push_back(counter.name);
     }
 
-    EXPECT_EQ(names, (std::vector<std::string_view>{"passes", "drawCalls", "uploadedBytes", "entries"}));
+    EXPECT_EQ(names, (std::vector<std::string_view>{"passes", "drawCalls", "uploadedBytes", "pipelinesCompiled", "pipelinesRestored", "entries"}));
     EXPECT_EQ(counters.get("passes"), composer.getStats().passes);
     EXPECT_EQ(counters.get("drawCalls"), composer.getStats().drawCalls + 2U);
     EXPECT_EQ(counters.get("entries"), 2U);

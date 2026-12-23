@@ -1,3 +1,5 @@
+#include <array>
+
 #include <gtest/gtest.h>
 
 #include "gpu/NullDevice.hpp"
@@ -28,7 +30,8 @@ class PipelineWritesTest : public ::testing::Test {
     // Makes a pipeline, which the device counts as compiled.
     void compile() {
         const gpu::Device::Program program = gpu().makeProgram({.label = "empty"});
-        static_cast<void>(gpu().makePipeline({.program = program, .swapchain = true}));
+        const std::array<gpu::Device::ColorTarget, 1> colors{};
+        static_cast<void>(gpu().makePipeline({.program = program, .colors = colors, .swapchain = true, .label = "empty"}));
     }
 
     test::EngineFixture app;
