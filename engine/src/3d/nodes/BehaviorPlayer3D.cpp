@@ -179,7 +179,7 @@ bool BehaviorPlayer3D::startAnimation(const BehaviorReference3D& animation, doub
         return false;
     }
 
-    Animation& entry = animations[animation.id];
+    Animation& entry = animations[static_cast<std::size_t>(animation.id)];
     playingCount += entry.playing ? 0 : 1;
     entry = {.playing = true, .number = nextNumber++, .created = now, .start = start, .end = end, .stop = end, .speed = speed, .endDone = done, .playhead = entry.playhead, .virtualPlayhead = entry.virtualPlayhead};
     return true;
@@ -190,7 +190,7 @@ bool BehaviorPlayer3D::stopAnimation(const BehaviorReference3D& animation) {
         return false;
     }
 
-    Animation& entry = animations[animation.id];
+    Animation& entry = animations[static_cast<std::size_t>(animation.id)];
     playingCount -= entry.playing ? 1 : 0;
     entry.playing = false;
     return true;
@@ -201,7 +201,7 @@ bool BehaviorPlayer3D::stopAnimationAt(const BehaviorReference3D& animation, dou
         return false;
     }
 
-    Animation& entry = animations[animation.id];
+    Animation& entry = animations[static_cast<std::size_t>(animation.id)];
     if (entry.playing) {
         entry.stop = time;
         entry.stopDone = done;
@@ -301,7 +301,8 @@ BehaviorValue3D BehaviorPlayer3D::getOwnProperty(const BehaviorTarget3D::Propert
     };
     // clang-format on
 
-    const std::uint64_t index = property.id & 0xFFFFFFFFFFFFULL;
+    const std::uint64_t number = property.id & 0xFFFFFFFFFFFFULL;
+    const auto index = static_cast<std::size_t>(number);
     switch (static_cast<Own>((property.id >> 48U) & 0x7FFFU)) {
     case Own::Playing:
         return BehaviorValue3D::fromBool(animations[index].playing);
@@ -314,9 +315,9 @@ BehaviorValue3D BehaviorPlayer3D::getOwnProperty(const BehaviorTarget3D::Propert
     case Own::VirtualPlayhead:
         return BehaviorValue3D::fromFloat(animations[index].virtualPlayhead);
     case Own::Delay:
-        return BehaviorValue3D::fromReference({.kind = BehaviorReference3D::Kind::Delay, .id = index});
+        return BehaviorValue3D::fromReference({.kind = BehaviorReference3D::Kind::Delay, .id = number});
     case Own::Event:
-        return BehaviorValue3D::fromReference({.kind = BehaviorReference3D::Kind::Event, .id = index});
+        return BehaviorValue3D::fromReference({.kind = BehaviorReference3D::Kind::Event, .id = number});
     case Own::MaxAnimations:
         return toInt(std::max<std::size_t>(animations.size(), 1));
     case Own::MaxDelays:
@@ -472,7 +473,7 @@ void BehaviorPlayer3D::fire(BehaviorGraph3D::Trigger::Kind kind, std::size_t ind
 
         const BehaviorGraph3D::Node& node = graph->getNodes()[trigger.node];
         if (trigger.carriesValues) {
-            std::copy_n(outputs.begin(), std::min<std::size_t>(outputs.size(), node.outputCount), values.begin() + node.firstOutput);
+            std::copy_n(outputs.begin(), std::min<std::size_t>(outputs.size(), node.outputCount), values.begin() + static_cast<std::ptrdiff_t>(node.firstOutput));
         }
 
         run({.node = trigger.node});
