@@ -6356,13 +6356,19 @@ TEST_P(GpuRenderer3DTest, HidesTheSplatsBehindSurfaces) {
     const math::Vec3 hidden{-1.2F, 0.0F, -1.0F};
     addAt(makeWall(false), 0.0F, blue);
     graphics3d::SplatData3D data;
-    addSplat(data, {0.0F, 0.0F, 1.0F}, 0.3F, {1.0F, 0.0F, 0.0F}, 1.0F);
+    constexpr float kScale = 0.2F;
+    const math::Vec3 shown{0.0F, 0.0F, 1.0F};
+    addSplat(data, shown, kScale, {1.0F, 0.0F, 0.0F}, 1.0F);
     addSplat(data, hidden, 0.1F, {0.0F, 1.0F, 0.0F}, 1.0F);
     addCloud(data);
     const graphics::Image image = readScene();
 
     const math::Vec3 pixel = camera.project(hidden, {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)});
-    expectColor(image, kSize / 2, kSize / 2, math::Color::fromHex(0xFF0000FFU));
+    // The center of the pixel lies half a pixel from the center of the splat along both axes, so the gaussian lets a little of the light of the wall through there.
+    const float pixelSize = 2.0F * (camera.position.z - shown.z) * std::tan(camera.fieldOfView * 0.5F) / static_cast<float>(kSize);
+    const float offset = 0.5F * pixelSize / kScale;
+    const float through = 1.0F - std::exp(-offset * offset);
+    expectColor(image, kSize / 2, kSize / 2, math::Color::fromLinear({.r = 1.0F - through, .g = 0.0F, .b = through, .a = 1.0F}));
     expectColor(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y), blue);
     expectColor(image, 1, 1, blue);
 }
