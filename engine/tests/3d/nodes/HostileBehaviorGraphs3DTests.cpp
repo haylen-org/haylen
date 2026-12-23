@@ -29,17 +29,18 @@ TEST_P(HostileBehaviorGraphs3DTest, PlaysEveryOperationOfTheEngine) {
 
 // A damaged graph either plays or says which rule it breaks, and never takes the app with it.
 TEST_P(HostileBehaviorGraphs3DTest, SurvivesTheDamageOfEveryValue) {
-    const core::Json graph = readGraph();
+    core::Json graph = readGraph();
     const std::array<core::Json, 6> damages{core::Json(nullptr), core::Json(-1), core::Json(1.7e308), core::Json(std::int64_t{4294967296}), core::Json("/nodes/{a}/{"), core::Json::array({1e300, "x", core::Json::object()})};
     const core::Json leaves = graph.flatten();
     std::size_t refused = 0;
     for (const auto& [pointer, value] : leaves.items()) {
-        const core::Json::json_pointer place(pointer);
+        core::Json& place = graph.at(core::Json::json_pointer(pointer));
         for (const core::Json& damage : damages) {
-            core::Json damaged = graph;
-            damaged.at(place) = damage;
-            refused += test::BehaviorGraphRun::play(damaged).empty() ? 0U : 1U;
+            place = damage;
+            refused += test::BehaviorGraphRun::play(graph).empty() ? 0U : 1U;
         }
+
+        place = value;
     }
 
     EXPECT_GT(refused, leaves.size()) << "Most of the damages break a rule.";

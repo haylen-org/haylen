@@ -429,11 +429,11 @@ TEST_F(BehaviorPlayer3DTest, ReadsAndWritesThePropertiesThatPointersName) {
     const std::size_t receiver = addReceiver("go", {{.id = "node", .value = {.value = Value::fromInt(0)}}});
     const std::size_t get = addPointer("pointer/get", "/nodes/[index]/translation", Type::Float3);
     builder.link(get, "index", receiver, "node");
+    const std::size_t valid = builder.addReport(get, "isValid", Type::Bool);
+    const std::size_t value = builder.addReport(get, "value", Type::Float3);
     const std::size_t set = addPointer("pointer/set", "/nodes/[index]/translation", Type::Float3);
     builder.link(set, "index", receiver, "node");
     builder.set(set, "value", Value::fromVec3({7.0F, 8.0F, 9.0F}));
-    const std::size_t valid = builder.addReport(get, "isValid", Type::Bool);
-    const std::size_t value = builder.addReport(get, "value", Type::Float3);
     builder.flow(receiver, "out", valid);
     builder.flow(valid, "out", value);
     builder.flow(value, "out", set);

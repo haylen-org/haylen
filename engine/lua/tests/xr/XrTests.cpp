@@ -234,8 +234,8 @@ TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
 
 // The button of the UI that enters XR tells what the device runs and hears a press as any button.
 TEST_F(XrTest, EntersThroughTheButtonOfTheUi) {
-    test::LuaFixture fixture;
     test::TestXrRuntime runtime;
+    test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
         ui, heard = require('haylen.ui'), {}
@@ -244,7 +244,7 @@ TEST_F(XrTest, EntersThroughTheButtonOfTheUi) {
     )");
     // clang-format on
     fixture.frames(3);
-    EXPECT_EQ(fixture.lua("return gui:get('enter', 'mode') .. ' ' .. gui:get('enter', 'optional')[1]"), "immersiveVr handTracking");
+    EXPECT_EQ(fixture.lua("local button = gui:get('enter') return button.mode .. ' ' .. button.optional[1]"), "immersiveVr handTracking");
     EXPECT_NE(fixture.lua("ui.mount(ui.xrButton{mode = 'inline'})").find("mode"), std::string::npos);
 
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);

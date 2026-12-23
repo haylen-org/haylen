@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,8 +21,15 @@ class SessionButtonTest : public ::testing::Test, public test::UiFixture {
   protected:
     static constexpr const char* kButton = R"({"kind": "xrButton", "id": "enter", "width": 200, "height": 48})";
 
+    // The engine asks a runtime until the runtime leaves or the engine stops, and the runtime of the test ends before the engine, so it leaves first.
+    void TearDown() override {
+        if (added) {
+            getEngine().getClient<RuntimesClient>().remove(*added);
+        }
+    }
+
     void connect() {
-        static_cast<void>(getEngine().getClient<RuntimesClient>().add(runtime.getClient(), 0));
+        added = getEngine().getClient<RuntimesClient>().add(runtime.getClient(), 0);
     }
 
     [[nodiscard]] bool isDrawn(std::string_view text) {
@@ -34,6 +42,7 @@ class SessionButtonTest : public ::testing::Test, public test::UiFixture {
     }
 
     test::TestXrRuntime runtime;
+    std::optional<HaylenHandle> added;
 };
 
 // A press asks for the session in the call that handles it, the label then says how to leave, and a press closes the session.

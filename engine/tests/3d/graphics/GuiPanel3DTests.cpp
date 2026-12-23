@@ -70,6 +70,13 @@ class GuiPanel3DTest : public ::testing::Test, public test::UiFixture {
         // clang-format on
     }
 
+    // The engine asks a runtime until the runtime leaves or the engine stops, and the runtime of the test ends before the engine, so it leaves first.
+    void TearDown() override {
+        if (added) {
+            getEngine().getClient<xr::RuntimesClient>().remove(*added);
+        }
+    }
+
     [[nodiscard]] Graphics3DPlugin& graphics() {
         return getEngine().getService<Graphics3DPlugin>();
     }
@@ -116,6 +123,8 @@ class GuiPanel3DTest : public ::testing::Test, public test::UiFixture {
 
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
     Camera3D camera;
+    test::TestXrRuntime runtime;
+    std::optional<HaylenHandle> added;
 };
 
 // The surface keeps its units and takes more pixels as the camera comes closer, stops drawing while no view shows it, and a fixed resolution stays as it is.
@@ -350,9 +359,8 @@ TEST_F(GuiPanel3DTest, FollowsItsNodeAsAComponent) {
 // A session whose runtime composes layers shows the panel as a layer, whose instance stays in the world for the rays, and the panel is back in the world without the layer, under a runtime that composes none and once the session ended.
 TEST_F(GuiPanel3DTest, ShowsAsALayerOfASessionThatComposesThem) {
     core::Engine& engine = getEngine();
-    test::TestXrRuntime runtime;
     runtime.grant(xr::Session::Mode::ImmersiveVr);
-    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    added = engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0);
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();
