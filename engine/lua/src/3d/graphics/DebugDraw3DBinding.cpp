@@ -264,12 +264,12 @@ int DebugDraw3DBinding::plane(lua_State* L) {
     return 0;
 }
 
-// Draws a label with `draw:text(position, text, color[, {size, duration}])`, centered above the point over every surface, with its size in points of the screen.
 int DebugDraw3DBinding::shiftOrigin(lua_State* L) {
     check(L).draw->shiftOrigin(lua::Stack::read<math::DVec3>(L, 2));
     return 0;
 }
 
+// Draws a label with `draw:text(position, text, color[, {size, duration}])`, centered above the point over every surface, with its size in points of the screen.
 int DebugDraw3DBinding::text(lua_State* L) {
     const Target& target = check(L);
     DebugDraw3D::LabelStyle style;
