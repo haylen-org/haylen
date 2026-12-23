@@ -25,17 +25,8 @@
 
 namespace haylen::lua::platform {
 
-// The screen that shows belongs to the process, so every test ends the one it left open.
 class ScreensTest : public ::testing::Test {
   protected:
-    void TearDown() override {
-        if (const std::optional<haylen::platform::ScreenRelay::Screen> showing = haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().getShowing()) {
-            haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().finish(showing->id, false, "null");
-        }
-
-        static_cast<void>(haylen::platform::Process::getCurrent().getNativeReplies().getScreenRelay().take());
-    }
-
     // An app with the plugin shop, whose Lua module opens its paywall and keeps what the screen answered and what the listener of screenRestored heard.
     static std::map<std::string, std::string> shopFiles() {
         // clang-format off
