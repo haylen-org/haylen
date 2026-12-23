@@ -49,6 +49,17 @@ struct Quality3D {
         friend bool operator==(const ReflectionProbes&, const ReflectionProbes&) = default;
     };
 
+    // The grids of light probes that follow their world: the rays that all of them together trace in a frame, from `kMinRays` to `kMaxRays`, which they take in the order of their priority.
+    struct LightProbes {
+        static constexpr std::array<std::string_view, 1> kKeys{"raysPerFrame"};
+        static constexpr int kMinRays = 1024;
+        static constexpr int kMaxRays = 1048576;
+
+        int raysPerFrame = 32768;
+
+        friend bool operator==(const LightProbes&, const LightProbes&) = default;
+    };
+
     // The grids that the views gather their volumetric fog in: the cells in each pixel of a view along both of its sides, so the default gives each cell 16 by 16 pixels, and the slices of the distance that the fog reaches. A finer grid shows sharper shafts of light and takes the GPU more time and memory, which grow with the square of the resolution and with the slices.
     struct Fog {
         static constexpr std::array<std::string_view, 2> kKeys{"resolution", "slices"};
@@ -85,13 +96,14 @@ struct Quality3D {
         friend bool operator==(const Adaptive&, const Adaptive&) = default;
     };
 
-    static constexpr std::array<std::string_view, 9> kKeys{"preset", "shadows", "lights", "reflectionProbes", "fog", "antialiasing", "samples", "resolutionScale", "adaptive"};
+    static constexpr std::array<std::string_view, 10> kKeys{"preset", "shadows", "lights", "reflectionProbes", "lightProbes", "fog", "antialiasing", "samples", "resolutionScale", "adaptive"};
 
     Shadows shadows{};
 
     // The most lights that one view takes, those without a position first and then those that shine strongest at the camera, or none for all that the key `lights` of the section makes room for, which the quality never passes.
     std::optional<std::uint32_t> lights{};
     ReflectionProbes reflectionProbes{};
+    LightProbes lightProbes{};
     Fog fog{};
 
     // What a new camera starts from: the name of its antialiasing, empty for none, its samples, 0 for the count that suits the device, and its resolution scale. A camera that an app made keeps its own values when the quality changes.

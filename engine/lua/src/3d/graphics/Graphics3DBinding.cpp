@@ -375,6 +375,10 @@ void Graphics3DBinding::pushQuality(lua_State* L, const haylen::graphics3d::Qual
     lua::Stack::push(L, value.reflectionProbes.facesPerFrame);
     lua_setfield(L, -2, "facesPerFrame");
     lua_setfield(L, -2, "reflectionProbes");
+    lua_createtable(L, 0, 1);
+    lua::Stack::push(L, value.lightProbes.raysPerFrame);
+    lua_setfield(L, -2, "raysPerFrame");
+    lua_setfield(L, -2, "lightProbes");
 
     lua_createtable(L, 0, 2);
     lua::Stack::push(L, value.fog.resolution);
