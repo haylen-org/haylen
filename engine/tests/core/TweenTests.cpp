@@ -897,6 +897,23 @@ TEST(TimelineTest, PlacesStepsJoinsInsertsAndLabels) {
     EXPECT_THROW(static_cast<void>(timeline->getLabelTime("missing")), std::invalid_argument);
 }
 
+// A frame that passes several items plays them by their times and not in the order the app placed them.
+TEST(TimelineTest, PlaysItemsPlacedOutOfOrderByTheirTimes) {
+    TweenRig rig;
+    TweenRig::Box box;
+    std::vector<std::string> log;
+    auto timeline = std::make_shared<Timeline>();
+    timeline->insert(1.0F, rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(20.0)), false));
+    timeline->insert(0.0F, rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
+    timeline->insertCall(1.5F, [&log] { log.emplace_back("late"); });
+    timeline->insertCall(0.5F, [&log] { log.emplace_back("early"); });
+    rig.tweens.add(timeline);
+
+    rig.step(3.0);
+    EXPECT_DOUBLE_EQ(box.x, 20.0);
+    EXPECT_EQ(log, (std::vector<std::string>{"early", "late"}));
+}
+
 TEST(TimelineTest, SeeksAndReversesEverythingInside) {
     TweenRig rig;
     TweenRig::Box box;

@@ -76,6 +76,7 @@ void Timeline::place(std::shared_ptr<Tween> tween, float at, int step) {
     children.push_back({.tween = std::move(tween), .start = std::max(at, 0.0F), .step = step});
     children.back().start += children.back().tween->getDelay();
     updateDuration();
+    compact();
 }
 
 void Timeline::placeCall(std::function<void()> call, float at, int step) {
@@ -86,6 +87,7 @@ void Timeline::placeCall(std::function<void()> call, float at, int step) {
     requireTime(at);
     children.push_back({.call = std::move(call), .start = std::max(at, 0.0F), .step = step});
     updateDuration();
+    compact();
 }
 
 Timeline& Timeline::append(std::shared_ptr<Tween> tween) {
@@ -242,9 +244,14 @@ void Timeline::remove(const Tween& child) {
     compact();
 }
 
+// Removed items leave and the others stand in the order of their starts, which a walk over them puts off until it ends.
 void Timeline::compact() {
     if (walking > 0) {
         return;
+    }
+
+    if (!std::ranges::is_sorted(children, {}, &Child::start)) {
+        std::ranges::stable_sort(children, {}, &Child::start);
     }
 
     const auto before = children.size();
