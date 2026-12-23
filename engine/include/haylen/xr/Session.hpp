@@ -98,9 +98,9 @@ class Session final {
     // The session that an app asks for: its mode, the space that the poses of its views are in, `viewer` for an inline session and `local` for an immersive one when it names none, and the features of the runtime that it needs or uses where the runtime has them.
     struct Options {
         Mode mode = Mode::Inline;
-        std::optional<Space> space;
-        std::vector<std::string> required;
-        std::vector<std::string> optional;
+        std::optional<Space> space{};
+        std::vector<std::string> required{};
+        std::vector<std::string> optional{};
     };
 
     ~Session();
