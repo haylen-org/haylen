@@ -34,7 +34,8 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
 
     class TestPlayback final : public haylen::audio::PlaybackProvider {
       public:
-        explicit TestPlayback(const haylen::audio::OutputClient::Request& request) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels, .periodFrames = 256, .periods = 2} {}
+        // A request without channels leaves them to the output, which plays two.
+        explicit TestPlayback(const haylen::audio::OutputClient::Request& request) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels == 0 ? 2U : request.channels, .periodFrames = 256, .periods = 2} {}
 
         TestPlayback(const TestPlayback&) = delete;
         TestPlayback& operator=(const TestPlayback&) = delete;

@@ -122,7 +122,7 @@ TEST_F(AudioTest, MakesSoundsFromBytes) {
     EXPECT_EQ(fixture.lua("local s = audio.newSound(string.pack('<ffff', 0.5, -0.5, 0.25, 0), {format = 'float32', sampleRate = 16000, channels = 2}) return s.frameCount .. ' ' .. s.sampleRate"), "2 16000");
     EXPECT_EQ(fixture.lua("local s = audio.newSound(string.pack('<hhh', 1, 2, 3), {format = 'int16', sampleRate = 8000, channels = 1}) return s.frameCount .. ' ' .. tostring(audio.play(s).active)"), "3 true");
 
-    EXPECT_NE(fixture.lua("audio.newSound('not audio')").find("Audio data is not a supported"), std::string::npos);
+    EXPECT_NE(fixture.lua("audio.newSound('not audio')").find("Audio data is not a file of a sound format that the engine or a plugin decodes"), std::string::npos);
     EXPECT_NE(fixture.lua("audio.newSound('abc', {format = 'int16', sampleRate = 8000, channels = 1})").find("Samples of this format take 2 bytes each, which 3 bytes do not fill."), std::string::npos);
     EXPECT_NE(fixture.lua("audio.newSound('abcd', {format = 'int8', sampleRate = 8000, channels = 1})").find("unknown value 'int8'"), std::string::npos);
     EXPECT_NE(fixture.lua("audio.newSound('abcd', {format = 'int16'})").find("Raw audio needs a sample rate and channels."), std::string::npos);
@@ -136,7 +136,7 @@ TEST_F(AudioTest, SoundsOfNodesWaitForTheEndOfAnInterruption) {
     const std::vector<std::uint8_t> tone = test::TestFiles::wav(kRate, 1, makeSignal(4800, 1, 0.5F));
     test::LuaFixture fixture({{"content/audio/tone.wav", std::string(tone.begin(), tone.end())}});
     haylen::audio::Mixer& sound = fixture.engine().getService<haylen::audio::Audio>().getMixer();
-    fixture.runLua("audio = require('haylen.audio') nodes3d = require('haylen.nodes3d') m = require('haylen.math') tree = nodes3d.newTree()");
+    fixture.runLua("audio = require('haylen.audio') nodes3d = require('haylen.nodes3d') m = require('haylen.math') world = require('haylen.nodes').newWorld() tree = nodes3d.tree(world)");
 
     sound.beginInterruption();
     fixture.runLua("radio = tree:add({position = m.vec3(2, 0, 0), components = {sound3d = {sound = 'audio/tone.wav'}}})");
