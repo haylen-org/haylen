@@ -31,7 +31,7 @@ TweenClient TweenObject::lend(std::shared_ptr<core::PropertyTween> tween) {
 }
 
 TweenObject* TweenObject::find(const TweenClient& tween) noexcept {
-    return static_cast<TweenObject*>(TweenProvider::findProvider(tween.getObject()));
+    return dynamic_cast<TweenObject*>(TweenProvider::findProvider(tween.getObject()));
 }
 
 std::string_view TweenObject::getTag() noexcept {

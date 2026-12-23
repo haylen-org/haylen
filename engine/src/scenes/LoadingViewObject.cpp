@@ -20,7 +20,7 @@ LoadingViewClient LoadingViewObject::lend(std::shared_ptr<core::LoadingView> vie
 }
 
 LoadingViewObject* LoadingViewObject::find(const LoadingViewClient& view) noexcept {
-    return static_cast<LoadingViewObject*>(LoadingViewProvider::findProvider(view.getObject()));
+    return dynamic_cast<LoadingViewObject*>(LoadingViewProvider::findProvider(view.getObject()));
 }
 
 void LoadingViewObject::release() noexcept {

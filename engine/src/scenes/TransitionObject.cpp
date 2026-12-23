@@ -20,7 +20,7 @@ TransitionClient TransitionObject::lend(std::shared_ptr<core::TransitionEffect> 
 }
 
 TransitionObject* TransitionObject::find(const TransitionClient& transition) noexcept {
-    return static_cast<TransitionObject*>(TransitionProvider::findProvider(transition.getObject()));
+    return dynamic_cast<TransitionObject*>(TransitionProvider::findProvider(transition.getObject()));
 }
 
 void TransitionObject::release() noexcept {

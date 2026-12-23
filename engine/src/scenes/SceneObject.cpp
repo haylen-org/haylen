@@ -20,7 +20,7 @@ SceneClient SceneObject::lend(std::shared_ptr<core::Scene> scene) {
 }
 
 SceneObject* SceneObject::find(const SceneClient& scene) noexcept {
-    return static_cast<SceneObject*>(SceneProvider::findProvider(scene.getObject()));
+    return dynamic_cast<SceneObject*>(SceneProvider::findProvider(scene.getObject()));
 }
 
 void SceneObject::release() noexcept {
