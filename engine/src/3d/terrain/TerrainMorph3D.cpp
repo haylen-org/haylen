@@ -34,15 +34,16 @@ float TerrainMorph3D::packNormal(math::Vec2 slope) noexcept {
 
 // The four chunks of the next level take over once the viewer comes within `lodDistance` times the side of this one, whose farthest vertex lies a diagonal further, and its parent once the viewer is as far from it as `lodDistance` times twice the side, so the travel lies between the two and a chunk always takes over in the shape of the one that it replaces.
 math::Vec4 TerrainMorph3D::getCustomData(const Terrain3D& terrain, const TerrainLod3D::Chunk& chunk, float lodDistance) noexcept {
+    const float edges = static_cast<float>(chunk.stitches + 16 * chunk.finerEdges);
+    const float side = static_cast<float>(terrain.getOptions().chunkCells << chunk.level) * terrain.getSpacing();
     if (chunk.level == terrain.getLevelCount() - 1) {
-        return {};
+        return {edges, side, kNever, 2.0F * kNever};
     }
 
-    const float side = static_cast<float>(terrain.getOptions().chunkCells << chunk.level) * terrain.getSpacing();
     const float end = lodDistance * 2.0F * side;
     const float farthest = lodDistance * side + std::numbers::sqrt2_v<float> * side;
     const float start = std::min(farthest, end * kLatestStart);
-    return {static_cast<float>(chunk.stitches + 16 * chunk.finerEdges), side, start, end};
+    return {edges, side, start, end};
 }
 
 std::array<float, TerrainMorph3D::kViewers * 4> TerrainMorph3D::packViewers(std::span<const math::Vec3> viewers) noexcept {

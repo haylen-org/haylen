@@ -7,7 +7,7 @@ layout(binding=1) uniform terrain3d_viewers {
     vec4 terrain_viewers[4];
 };
 
-// A chunk moves into the shape of the next coarser level before that level takes its place, by the distance of each vertex from the nearest viewer of the frame, so every pass of every view draws the same ground. The second texture coordinates hold the rise of the vertex to the coarser surface and the normal there as two whole numbers of 12 bits. The custom data of the instance holds its edges that meet a coarser chunk plus 16 times those that meet a finer one, its side in meters, 0 for a chunk that keeps its shape, and the distances where the travel starts and ends.
+// A chunk moves into the shape of the next coarser level before that level takes its place, by the distance of each vertex from the nearest viewer of the frame, so every pass of every view draws the same ground. The second texture coordinates hold the rise of the vertex to the coarser surface and the normal there as two whole numbers of 12 bits. The custom data of the instance holds its edges that meet a coarser chunk plus 16 times those that meet a finer one, its side in meters, 0 for a mesh that is no chunk of a terrain, and the distances where the travel starts and ends.
 void haylen_vertex(inout HaylenVertex v) {
 #ifdef HAYLEN_UV
     float side = v.custom_data.y;
@@ -35,10 +35,12 @@ void haylen_vertex(inout HaylenVertex v) {
 
     v.world_position.y += v.uv1.x * share;
 #ifdef HAYLEN_NORMAL
+    // A normal with a height of 1 holds the slopes of the ground, which blend along a triangle as they do along the parts that a finer level cuts it into, so the light stays the same too.
     float row = floor(v.uv1.y / 4096.0);
     vec2 level = vec2(row, v.uv1.y - row * 4096.0) / 4095.0 * 2.0 - 1.0;
-    vec3 coarser = vec3(level.x, sqrt(max(1.0 - dot(level, level), 0.0)), level.y);
-    v.world_normal = normalize(mix(v.world_normal, coarser, share));
+    vec2 coarser = level / sqrt(max(1.0 - dot(level, level), 1e-6));
+    vec2 slopes = mix(v.world_normal.xz / max(v.world_normal.y, 1e-3), coarser, share);
+    v.world_normal = vec3(slopes.x, 1.0, slopes.y);
 #endif
 #endif
 }

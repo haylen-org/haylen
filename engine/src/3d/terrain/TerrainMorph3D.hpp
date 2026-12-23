@@ -22,7 +22,7 @@ class TerrainMorph3D final {
     // Makes the mesh of a chunk whose vertices carry in `uv1` their rise in meters to the surface of the next coarser level and the normal there.
     [[nodiscard]] static graphics3d::MeshData3D buildMesh(const TerrainLod3D::Samples& samples);
 
-    // The custom data of the instance of a chunk: its edges that meet a coarser chunk plus 16 times those that meet a finer one, its side in meters and the distances where the travel starts and ends. A chunk of the coarsest level keeps its shape, with a side of 0.
+    // The custom data of the instance of a chunk: its edges that meet a coarser chunk plus 16 times those that meet a finer one, its side in meters and the distances where the travel starts and ends. A chunk of the coarsest level keeps its shape, since its travel starts further than any viewer stands.
     [[nodiscard]] static math::Vec4 getCustomData(const Terrain3D& terrain, const TerrainLod3D::Chunk& chunk, float lodDistance) noexcept;
 
     // The viewers as the uniform of the material holds them, each different place once with 1 in its fourth number.
@@ -36,6 +36,9 @@ class TerrainMorph3D final {
 
     // The largest share of the distance where the travel ends at which it starts, which a small `lodDistance` reaches.
     static constexpr float kLatestStart = 0.95F;
+
+    // The distance in meters where the travel of a chunk that never travels starts.
+    static constexpr float kNever = 1e12F;
 };
 
 } // namespace haylen::terrain3d
