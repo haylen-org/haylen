@@ -154,7 +154,7 @@ TEST_F(Renderer3DViewsTest, PreparesAWorldAheadOfItsViews) {
     // clang-format off
     fixture.runLua(R"(
         cancellation = haylen.newCancellation()
-        graphics3d.prepareAsync(world, camera, {cancel = cancellation}):catch(function(failure) code = failure.code end)
+        graphics3d.prepareAsync(world, camera, {cancel = cancellation}):catch(function(_, failure) code = failure.code end)
         cancellation:cancel()
     )");
     // clang-format on

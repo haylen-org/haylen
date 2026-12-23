@@ -403,6 +403,8 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     group.samples = 1;
     // clang-format off
     drawEachFrame([this, &session](core::Engine&) {
+        // The head of the test runtime walks one meter along x in each frame, so the camera walks back under it and the eyes keep the world in sight.
+        group.position.x = -static_cast<float>(runtime.begins);
         getRenderer().renderSession(world, *session, group);
     });
     // clang-format on
