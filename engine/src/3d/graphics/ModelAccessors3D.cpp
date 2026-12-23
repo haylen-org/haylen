@@ -126,7 +126,7 @@ std::size_t ModelAccessors3D::addAccessor(gltf::Accessor accessor, std::span<con
     const std::size_t stride = pads ? (size + 3) / 4 * 4 : size;
     std::vector<std::byte> padded;
     if (pads) {
-        padded.resize(accessor.count * stride);
+        padded.resize(static_cast<std::size_t>(accessor.count) * stride);
         for (std::size_t element = 0; element < accessor.count; ++element) {
             std::ranges::copy(bytes.subspan(element * size, size), padded.begin() + static_cast<std::ptrdiff_t>(element * stride));
         }

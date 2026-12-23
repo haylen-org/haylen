@@ -49,7 +49,7 @@ std::optional<nodes3d::BehaviorTarget3D::Property> ModelBehaviorTarget3D::findPr
 }
 
 nodes3d::BehaviorValue3D ModelBehaviorTarget3D::getProperty(const Property& property) {
-    const Slot& slot = slots.at(property.id);
+    const Slot& slot = slots.at(static_cast<std::size_t>(property.id));
     switch (slot.kind) {
     case Kind::Constant:
         return slot.constant;
@@ -76,7 +76,7 @@ nodes3d::BehaviorValue3D ModelBehaviorTarget3D::getProperty(const Property& prop
 
 // The numbers of a graph are doubles, so one past the range of the scene is no finite number here.
 void ModelBehaviorTarget3D::setProperty(const Property& property, const nodes3d::BehaviorValue3D& value) {
-    Slot& slot = slots.at(property.id);
+    Slot& slot = slots.at(static_cast<std::size_t>(property.id));
     Value taken = value;
     const auto numbers = std::span(taken.numbers).first(Value::getCount(value.type));
     bool valid = std::ranges::all_of(numbers, [](double number) { return std::isfinite(static_cast<float>(number)); });
