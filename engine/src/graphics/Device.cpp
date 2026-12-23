@@ -174,6 +174,10 @@ core::SerialQueue& Device::getPreparations() noexcept {
     return state->preparations;
 }
 
+core::SerialQueue& Device::getPipelineQueue() noexcept {
+    return state->pipelineCompiles;
+}
+
 void Device::prepareDecoded(const std::shared_ptr<ShaderResource>& shader, std::string program, core::TaskHandle decode) {
     const bool kept = std::ranges::any_of(state->preparing, [&](const DeviceState::Preparation& preparation) { return preparation.program == program && preparation.shader.lock() == shader; });
     if (!kept) {

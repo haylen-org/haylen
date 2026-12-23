@@ -420,6 +420,36 @@ TEST_P(GpuLifetimeTest, StopsWithoutThrowingOnceItsGpuIsTakenAway) {
     EXPECT_NO_THROW(device().destroy(buffer));
 }
 
+// A pipeline of a queue draws once the device compiled it, whichever way its graphics API compiles in the background, and one that is destroyed with its program while it compiles leaves nothing behind.
+TEST_P(GpuLifetimeTest, DrawsWithThePipelinesOfAQueueOnceTheyCompiled) {
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    core::SerialQueue queue(jobs, core::JobSystem::Pool::Task);
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline dropped = device().makePipeline({.program = program("textured"), .colors = formats, .compileQueue = &queue, .label = "haylen-test-dropped"});
+    device().destroy(dropped);
+
+    const Device::Pipeline plane = device().makePipeline({.program = program("plane"), .colors = formats, .compileQueue = &queue, .label = "haylen-test-queued"});
+    const Device::Image target = makeTarget(kSize, kSize);
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (device().isPipelineCompiling(plane) && std::chrono::steady_clock::now() < deadline) {
+        device().beginPass({.colors = colors});
+        device().endPass();
+        device().commit();
+        test::EventLoop::yield();
+    }
+
+    ASSERT_FALSE(device().isPipelineCompiling(plane));
+    const math::Color color{0.2F, 0.4F, 0.6F, 1.0F};
+    device().beginPass({.colors = colors});
+    device().applyPipeline(plane);
+    drawPlane(color);
+    device().endPass();
+    device().commit();
+    EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), color));
+    device().destroy(plane);
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuLifetimeTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuLifetimeTest);
 

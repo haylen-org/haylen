@@ -1559,8 +1559,9 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         }
     }
 
-    entry.compile = desc.asynchronous ? PipelineRules::Compile::Running : PipelineRules::Compile::Done;
-    if (!desc.asynchronous) {
+    const bool background = desc.compileQueue != nullptr;
+    entry.compile = background ? PipelineRules::Compile::Running : PipelineRules::Compile::Done;
+    if (!background) {
         entry.state = native->makePipelineState(made, desc.label);
     }
 
@@ -1568,7 +1569,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     RetireQueue<id>::Hold room = native->retired.hold();
     const Pipeline pipeline{native->pipelines.add(std::move(entry))};
     room.keep();
-    if (desc.asynchronous) {
+    if (background) {
         native->compilePipeline(made, pipeline.id, desc.label);
     }
 

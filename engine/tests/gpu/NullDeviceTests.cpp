@@ -12,6 +12,8 @@
 
 #include "gpu/Accesses.hpp"
 #include "gpu/NullDevice.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/SerialQueue.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ContractRule.hpp"
 
@@ -440,16 +442,18 @@ TEST_F(NullDeviceTest, ChecksThePassesOfTwoViewsAndThePipelinesDrawnInThem) {
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(oneView.beginPass({.colors = oneViewColor, .views = Device::kMultiviewViews})); }), gpu::ContractError::Rule::PassAttachments);
 }
 
-// An asynchronous pipeline that the device still compiles draws nothing, a pass applies it once it compiled, and the swapchain takes no asynchronous pipeline.
-TEST_F(NullDeviceTest, AppliesAnAsynchronousPipelineOnlyOnceItCompiled) {
+// A pipeline that the device still compiles in the background draws nothing, a pass applies it once it compiled, and no pipeline of the swapchain compiles in the background.
+TEST_F(NullDeviceTest, AppliesAPipelineOfAQueueOnlyOnceItCompiled) {
     NullDevice device;
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    core::SerialQueue queue(jobs, core::JobSystem::Pool::Task);
     const Device::Program program = device.makeProgram({.label = "empty"});
     const std::array<Device::ColorTarget, 1> targets{};
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = targets, .swapchain = true, .asynchronous = true, .label = "swapchain"})); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = targets, .swapchain = true, .compileQueue = &queue, .label = "swapchain"})); }), gpu::ContractError::Rule::Pipeline);
 
     device.holdPipelines(true);
     const Device::Pipeline made = device.makePipeline({.program = program, .colors = targets, .label = "made"});
-    const Device::Pipeline later = device.makePipeline({.program = program, .colors = targets, .asynchronous = true, .label = "later"});
+    const Device::Pipeline later = device.makePipeline({.program = program, .colors = targets, .compileQueue = &queue, .label = "later"});
     EXPECT_FALSE(device.isPipelineCompiling(made));
     EXPECT_TRUE(device.isPipelineCompiling(later));
 

@@ -41,7 +41,7 @@ uniform highp sampler2D sprite_texture_sprite_sampler;
 
 A texture and a sampler that a program reads together become one GLSL sampler, named by a pair of the package. Pair number `n` reads texture unit `n`. The vertex inputs take the locations of the package by their names before the program links.
 
-OpenGL can only compile and link programs in its own context, which belongs to the frame thread. So `prepareProgram` does nothing, and a program links when `makeProgram` makes it.
+OpenGL can only compile and link programs in its own context, which belongs to the frame thread. So `prepareProgram` does nothing. The function `makeProgram` hands the stages to the driver and asks for no result, since that question waits for the compiler of the driver. The first pipeline of the program asks for it and then reads the blocks and the units. A [pipeline of a queue](rhi.md#objects) asks only once the driver says that the program linked, through `GL_COMPLETION_STATUS_KHR` of `GL_KHR_parallel_shader_compile`, so the frame goes on while the driver compiles on threads of its own. A stage that did not compile fails the pipeline with the log of the driver.
 
 ## Uniform blocks
 

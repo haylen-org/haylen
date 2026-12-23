@@ -15,7 +15,7 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
     checkDepthStencil(desc);
     checkVertexLayout(desc);
     checkSamples(desc, capabilities);
-    if (desc.swapchain && desc.asynchronous) {
+    if (desc.swapchain && desc.compileQueue != nullptr) {
         throw ContractError(ContractError::Rule::Pipeline);
     }
 

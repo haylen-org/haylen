@@ -268,6 +268,7 @@ class Gl final {
     static constexpr Enum kComputeShader = 0x91B9;
     static constexpr Enum kCompileStatus = 0x8B81;
     static constexpr Enum kLinkStatus = 0x8B82;
+    static constexpr Enum kCompletionStatus = 0x91B1;
     static constexpr Enum kInfoLogLength = 0x8B84;
 
     static constexpr Enum kSyncGpuCommandsComplete = 0x9117;
@@ -311,6 +312,8 @@ class Gl final {
         bool textureFloatLinear = false;
         bool anisotropicFiltering = false;
         bool parallelShaderCompile = false;
+        // Whether the context tells without waiting whether a program still compiles, which a page does without the call that counts the threads of the compiler.
+        bool completionStatus = false;
         bool clipControl = false;
         bool s3tc = false;
         bool s3tcSrgb = false;

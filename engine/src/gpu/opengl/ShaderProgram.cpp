@@ -1,32 +1,34 @@
 #include "gpu/opengl/ShaderProgram.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstring>
+#include <exception>
 #include <format>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "gpu/opengl/Conversions.hpp"
 
 namespace haylen::gpu::opengl {
 
-ShaderProgram::ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flips) : context(owner), gl(owner.gl), state(owner.state), storageBuffers(desc.storageBuffers.begin(), desc.storageBuffers.end()), storageImages(desc.storageImages.begin(), desc.storageImages.end()), flipsRows(flips && !desc.isCompute()) {
+// The attributes take the locations of the package by their names before the program links, since GLSL ES 3.0 places only vertex inputs that name a location. Nothing asks the driver for the result here, since the question waits for its compiler.
+ShaderProgram::ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flips) : context(owner), gl(owner.gl), state(owner.state), label(desc.label), storageBuffers(desc.storageBuffers.begin(), desc.storageBuffers.end()), storageImages(desc.storageImages.begin(), desc.storageImages.end()), flipsRows(flips && !desc.isCompute()) {
+    const bool facing = flipsRows && readsFrontFacing(desc.fragment.source);
+    const std::string flipping = flipsRows ? makeFlippingVertex(desc.vertex.source, label, facing) : std::string();
+    const std::string facingFragment = facing ? makeFacingFragment(desc.fragment.source, label) : std::string();
+    describeBlocks(desc);
+    describeUnits(desc);
+    stages.reserve(2);
+
     if (desc.isCompute()) {
-        linkCompute(desc);
+        compile(Gl::kComputeShader, desc.compute.source);
     } else {
-        linkRender(desc);
+        compile(Gl::kVertexShader, flipsRows ? std::string_view(flipping) : desc.vertex.source);
+        compile(Gl::kFragmentShader, facing ? std::string_view(facingFragment) : desc.fragment.source);
     }
 
-    try {
-        readBlocks(desc);
-        readUnits(desc);
-        readFlip();
-    } catch (...) {
-        gl.deleteProgram(name);
-        state.forgetProgram(name);
-        throw;
-    }
+    link(desc);
 }
 
 ShaderProgram::~ShaderProgram() {
@@ -34,39 +36,129 @@ ShaderProgram::~ShaderProgram() {
         return;
     }
 
+    releaseStages();
     gl.deleteProgram(name);
     state.forgetProgram(name);
 }
 
-void ShaderProgram::linkRender(const Device::ProgramDesc& desc) {
-    const bool facing = flipsRows && readsFrontFacing(desc.fragment.source);
-    const std::string flipping = flipsRows ? makeFlippingVertex(desc.vertex.source, desc.label, facing) : std::string();
-    const std::string facingFragment = facing ? makeFacingFragment(desc.fragment.source, desc.label) : std::string();
-    const Gl::Uint vertex = compile(Gl::kVertexShader, flipsRows ? std::string_view(flipping) : desc.vertex.source, desc.label);
-    Gl::Uint fragment = 0;
-    try {
-        fragment = compile(Gl::kFragmentShader, facing ? std::string_view(facingFragment) : desc.fragment.source, desc.label);
-        link(desc, std::array{vertex, fragment});
-    } catch (...) {
-        gl.deleteShader(vertex);
-        gl.deleteShader(fragment);
-        throw;
+void ShaderProgram::describeBlocks(const Device::ProgramDesc& desc) {
+    namedBlocks.reserve(desc.blocks.size());
+    for (const Device::BlockBinding& binding : desc.blocks) {
+        const auto frame = std::ranges::find_if(desc.frames, [&binding](const Device::FrameBinding& read) { return read.planes && read.planes->conversion == binding.slot; });
+        const std::optional<std::size_t> frameTexture = frame != desc.frames.end() ? std::optional(static_cast<std::size_t>(frame->texture)) : std::nullopt;
+        namedBlocks.push_back({.block = {.slot = binding.slot, .size = binding.size, .active = false, .frame = frameTexture}, .glslName = std::string(binding.glslName)});
     }
-
-    gl.deleteShader(vertex);
-    gl.deleteShader(fragment);
 }
 
-void ShaderProgram::linkCompute(const Device::ProgramDesc& desc) {
-    const Gl::Uint compute = compile(Gl::kComputeShader, desc.compute.source, desc.label);
+void ShaderProgram::describeUnits(const Device::ProgramDesc& desc) {
+    namedUnits.reserve(desc.pairs.size());
+    for (const Device::TexturePair& pair : desc.pairs) {
+        const auto texture = std::ranges::find(desc.textures, pair.texture, &Device::TextureBinding::slot);
+        const auto frame = std::ranges::find_if(desc.frames, [&pair](const Device::FrameBinding& read) { return read.planes && read.planes->chroma == pair.texture; });
+        const int read = frame != desc.frames.end() ? frame->texture : pair.texture;
+        const Gl::Enum target = texture->multisampled ? Gl::kTexture2dMultisample : Conversions::toTextureTarget(texture->type);
+        namedUnits.push_back({.unit = {.texture = static_cast<std::size_t>(read), .sampler = static_cast<std::size_t>(pair.sampler), .target = target}, .glslName = std::string(pair.glslName)});
+    }
+}
+
+void ShaderProgram::compile(Gl::Enum kind, std::string_view source) {
+    const Gl::Uint shader = gl.createShader(kind);
+    stages.push_back({.shader = shader, .kind = kind});
+    const char* text = source.data();
+    const auto length = static_cast<Gl::Int>(source.size());
+    gl.shaderSource(shader, 1, &text, &length);
+    gl.compileShader(shader);
+}
+
+void ShaderProgram::link(const Device::ProgramDesc& desc) {
+    name = gl.createProgram();
+    for (const Stage& stage : stages) {
+        gl.attachShader(name, stage.shader);
+    }
+
+    for (const Device::Attribute& attribute : desc.attributes) {
+        gl.bindAttribLocation(name, static_cast<Gl::Uint>(attribute.location), std::string(attribute.name).c_str());
+    }
+
+    gl.linkProgram(name);
+}
+
+bool ShaderProgram::isCompiled() const {
+    if (progress != Progress::Compiling || !gl.getFeatures().completionStatus) {
+        return true;
+    }
+
+    Gl::Int completed = 0;
+    gl.getProgramiv(name, Gl::kCompletionStatus, &completed);
+    return completed != 0;
+}
+
+void ShaderProgram::finish() {
+    if (progress == Progress::Ready) {
+        return;
+    }
+
+    if (progress == Progress::Failed) {
+        throw std::runtime_error(failure);
+    }
+
     try {
-        link(desc, std::array{compute});
-    } catch (...) {
-        gl.deleteShader(compute);
+        checkLink();
+        readBlocks();
+        readUnits();
+        readFlip();
+    } catch (const std::exception& error) {
+        progress = Progress::Failed;
+        failure = error.what();
+        releaseStages();
         throw;
     }
 
-    gl.deleteShader(compute);
+    progress = Progress::Ready;
+    releaseStages();
+}
+
+// A stage that did not compile keeps the program from linking, and its log says why where the log of the link only says that a stage is missing.
+void ShaderProgram::checkLink() const {
+    Gl::Int linked = 0;
+    gl.getProgramiv(name, Gl::kLinkStatus, &linked);
+    if (linked != 0) {
+        return;
+    }
+
+    checkStages();
+    Gl::Int size = 0;
+    gl.getProgramiv(name, Gl::kInfoLogLength, &size);
+    std::string log(static_cast<std::size_t>(std::max(size, 1)), '\0');
+    gl.getProgramInfoLog(name, static_cast<Gl::Sizei>(log.size()), nullptr, log.data());
+    log.resize(std::strlen(log.c_str()));
+    throw std::runtime_error(std::format("The program \"{}\" did not link: {}", label, log));
+}
+
+void ShaderProgram::checkStages() const {
+    for (const Stage& stage : stages) {
+        Gl::Int compiled = 0;
+        gl.getShaderiv(stage.shader, Gl::kCompileStatus, &compiled);
+        if (compiled != 0) {
+            continue;
+        }
+
+        Gl::Int size = 0;
+        gl.getShaderiv(stage.shader, Gl::kInfoLogLength, &size);
+        std::string log(static_cast<std::size_t>(std::max(size, 1)), '\0');
+        gl.getShaderInfoLog(stage.shader, static_cast<Gl::Sizei>(log.size()), nullptr, log.data());
+        log.resize(std::strlen(log.c_str()));
+        throw std::runtime_error(std::format("The {} stage of the program \"{}\" did not compile: {}", getStageName(stage.kind), label, log));
+    }
+}
+
+void ShaderProgram::releaseStages() noexcept {
+    for (const Stage& stage : stages) {
+        gl.detachShader(name, stage.shader);
+        gl.deleteShader(stage.shader);
+    }
+
+    stages.clear();
 }
 
 // The vertex stage runs the code of the package under another name and then turns the position it wrote upside down by the sign of a uniform of its own, as the driver layers that bring the origin of other graphics APIs to OpenGL do. The name of the code is a definition of the preprocessor that follows the version line, so it reaches the entry point wherever the code declares it, and it belongs to this device alone, so it never meets a function of the shader library, such as `haylen_vertex_main` of the materials. For a fragment stage that reads which face it draws, the vertex stage also hands it the sign of the turn in a flat varying.
@@ -146,28 +238,6 @@ bool ShaderProgram::isIdentifierCharacter(std::string_view source, std::size_t i
     return character == '_' || (character >= '0' && character <= '9') || (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
 }
 
-Gl::Uint ShaderProgram::compile(Gl::Enum stage, std::string_view source, std::string_view label) {
-    const Gl::Uint shader = gl.createShader(stage);
-    const char* text = source.data();
-    const auto length = static_cast<Gl::Int>(source.size());
-    gl.shaderSource(shader, 1, &text, &length);
-    gl.compileShader(shader);
-
-    Gl::Int compiled = 0;
-    gl.getShaderiv(shader, Gl::kCompileStatus, &compiled);
-    if (compiled != 0) {
-        return shader;
-    }
-
-    Gl::Int size = 0;
-    gl.getShaderiv(shader, Gl::kInfoLogLength, &size);
-    std::string log(static_cast<std::size_t>(std::max(size, 1)), '\0');
-    gl.getShaderInfoLog(shader, static_cast<Gl::Sizei>(log.size()), nullptr, log.data());
-    gl.deleteShader(shader);
-    log.resize(std::strlen(log.c_str()));
-    throw std::runtime_error(std::format("The {} stage of the program \"{}\" did not compile: {}", getStageName(stage), label, log));
-}
-
 std::string_view ShaderProgram::getStageName(Gl::Enum stage) noexcept {
     switch (stage) {
     case Gl::kVertexShader:
@@ -179,62 +249,25 @@ std::string_view ShaderProgram::getStageName(Gl::Enum stage) noexcept {
     }
 }
 
-// The attributes take the locations of the package by their names before the program links, since GLSL ES 3.0 places only vertex inputs that name a location.
-void ShaderProgram::link(const Device::ProgramDesc& desc, std::span<const Gl::Uint> stages) {
-    name = gl.createProgram();
-    for (const Gl::Uint stage : stages) {
-        gl.attachShader(name, stage);
-    }
-
-    for (const Device::Attribute& attribute : desc.attributes) {
-        gl.bindAttribLocation(name, static_cast<Gl::Uint>(attribute.location), std::string(attribute.name).c_str());
-    }
-
-    gl.linkProgram(name);
-    for (const Gl::Uint stage : stages) {
-        gl.detachShader(name, stage);
-    }
-
-    Gl::Int linked = 0;
-    gl.getProgramiv(name, Gl::kLinkStatus, &linked);
-    if (linked != 0) {
-        return;
-    }
-
-    Gl::Int size = 0;
-    gl.getProgramiv(name, Gl::kInfoLogLength, &size);
-    std::string log(static_cast<std::size_t>(std::max(size, 1)), '\0');
-    gl.getProgramInfoLog(name, static_cast<Gl::Sizei>(log.size()), nullptr, log.data());
-    gl.deleteProgram(name);
-    log.resize(std::strlen(log.c_str()));
-    throw std::runtime_error(std::format("The program \"{}\" did not link: {}", desc.label, log));
-}
-
 // Each block takes the binding point of its slot, where the device binds the range of the buffer that holds its bytes.
-void ShaderProgram::readBlocks(const Device::ProgramDesc& desc) {
-    blocks.reserve(desc.blocks.size());
-    for (const Device::BlockBinding& binding : desc.blocks) {
-        const Gl::Uint index = gl.getUniformBlockIndex(name, std::string(binding.glslName).c_str());
-        const bool active = index != Gl::kInvalidIndex;
-        if (active) {
-            gl.uniformBlockBinding(name, index, static_cast<Gl::Uint>(binding.slot));
+void ShaderProgram::readBlocks() {
+    blocks.reserve(namedBlocks.size());
+    for (const NamedBlock& named : namedBlocks) {
+        const Gl::Uint index = gl.getUniformBlockIndex(name, named.glslName.c_str());
+        Block& block = blocks.emplace_back(named.block);
+        block.active = index != Gl::kInvalidIndex;
+        if (block.active) {
+            gl.uniformBlockBinding(name, index, static_cast<Gl::Uint>(block.slot));
         }
-
-        const auto frame = std::ranges::find_if(desc.frames, [&binding](const Device::FrameBinding& read) { return read.planes && read.planes->conversion == binding.slot; });
-        const std::optional<std::size_t> frameTexture = frame != desc.frames.end() ? std::optional(static_cast<std::size_t>(frame->texture)) : std::nullopt;
-        blocks.push_back({.slot = binding.slot, .size = binding.size, .active = active, .frame = frameTexture});
     }
 }
 
-void ShaderProgram::readUnits(const Device::ProgramDesc& desc) {
+void ShaderProgram::readUnits() {
     state.useProgram(name);
-    units.reserve(desc.pairs.size());
-    for (const Device::TexturePair& pair : desc.pairs) {
-        const auto texture = std::ranges::find(desc.textures, pair.texture, &Device::TextureBinding::slot);
-        const auto frame = std::ranges::find_if(desc.frames, [&pair](const Device::FrameBinding& read) { return read.planes && read.planes->chroma == pair.texture; });
-        const int read = frame != desc.frames.end() ? frame->texture : pair.texture;
-        gl.uniform1i(gl.getUniformLocation(name, std::string(pair.glslName).c_str()), static_cast<Gl::Int>(units.size()));
-        units.push_back({.texture = static_cast<std::size_t>(read), .sampler = static_cast<std::size_t>(pair.sampler), .target = texture->multisampled ? Gl::kTexture2dMultisample : Conversions::toTextureTarget(texture->type)});
+    units.reserve(namedUnits.size());
+    for (const NamedUnit& named : namedUnits) {
+        gl.uniform1i(gl.getUniformLocation(name, named.glslName.c_str()), static_cast<Gl::Int>(units.size()));
+        units.push_back(named.unit);
     }
 }
 

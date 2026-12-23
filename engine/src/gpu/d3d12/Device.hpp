@@ -25,6 +25,7 @@
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PipelineCompiles.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/RecordedBundles.hpp"
@@ -37,6 +38,7 @@
 #include "gpu/d3d12/ExtendedRangePass.hpp"
 #include "gpu/d3d12/GpuTimer.hpp"
 #include "gpu/d3d12/MipmapGenerator.hpp"
+#include "gpu/d3d12/PipelineSource.hpp"
 #include "gpu/d3d12/RootSignatures.hpp"
 #include "gpu/d3d12/UploadMemory.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
@@ -89,9 +91,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
-    [[nodiscard]] bool isPipelineCompiling(Pipeline) const override {
-        return false;
-    }
+    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -250,7 +250,7 @@ class Device final : public gpu::Device {
         Microsoft::WRL::ComPtr<ID3DBlob> computeCode{};
     };
 
-    // A pipeline that draws into the swapchain keeps the description of its state, so it is made again when the window takes another sample count.
+    // A pipeline that draws into the swapchain keeps what it was made from, so it is made again when the window takes another sample count.
     struct PipelineRecord {
         Microsoft::WRL::ComPtr<ID3D12PipelineState> state{};
         RootSignatures::Layout layout{};
@@ -259,12 +259,11 @@ class Device final : public gpu::Device {
         D3D12_PRIMITIVE_TOPOLOGY topology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
         std::array<UINT, kMaxVertexBuffers> strides{};
         DXGI_FORMAT indexFormat = DXGI_FORMAT_UNKNOWN;
-        bool swapchain = false;
-        Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
-        Microsoft::WRL::ComPtr<ID3DBlob> fragmentCode{};
-        std::vector<D3D12_INPUT_ELEMENT_DESC> elements{};
-        D3D12_GRAPHICS_PIPELINE_STATE_DESC stateDescription{};
+        std::shared_ptr<PipelineSource> source{};
+        PipelineRules::Compile compile = PipelineRules::Compile::Done;
     };
+
+    using Compiles = PipelineCompiles<std::uint64_t, Microsoft::WRL::ComPtr<ID3D12PipelineState>>;
 
     struct Frame {
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> commands;
@@ -413,6 +412,7 @@ class Device final : public gpu::Device {
     void promoteArguments(BufferRecord& record) noexcept;
     [[nodiscard]] ID3D12CommandSignature* getDrawSignature(bool indexed, UINT stride);
     void copyIntoBuffer(BufferRecord& record, std::size_t offset, ID3D12Resource& source, UINT64 sourceOffset, std::size_t size);
+    void landPipelines();
     void bindStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
     void bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
     void writeBlock(const PipelineRecord& pipeline, std::size_t index, std::span<const std::byte> data);
@@ -490,6 +490,9 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+
+    // The pipelines that compile on the queues of the engines, by their handles.
+    Compiles compiles;
     RetireQueue<Garbage> garbage;
 
     std::array<Frame, kFramesInFlight> frames;

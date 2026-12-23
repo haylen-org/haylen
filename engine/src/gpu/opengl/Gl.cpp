@@ -108,6 +108,7 @@ void Gl::readFeatures() {
         features.anisotropicFiltering = version >= 46 || hasExtension("GL_ARB_texture_filter_anisotropic") || hasExtension("GL_EXT_texture_filter_anisotropic");
         features.parallelShaderCompile = hasExtension("GL_KHR_parallel_shader_compile") || hasExtension("GL_ARB_parallel_shader_compile");
         suffixes.parallelShaderCompile = hasExtension("GL_KHR_parallel_shader_compile") ? "KHR" : "ARB";
+        features.completionStatus = features.parallelShaderCompile;
         features.clipControl = version >= 45 || hasExtension("GL_ARB_clip_control");
         features.s3tc = hasExtension("GL_EXT_texture_compression_s3tc");
         features.s3tcSrgb = features.s3tc && hasExtension("GL_EXT_texture_sRGB");
@@ -137,6 +138,7 @@ void Gl::readFeatures() {
     features.floatBlend = hasExtension("GL_EXT_float_blend");
     features.textureFloatLinear = hasExtension("GL_OES_texture_float_linear");
     features.anisotropicFiltering = hasExtension("GL_EXT_texture_filter_anisotropic");
+    features.completionStatus = hasExtension("GL_KHR_parallel_shader_compile");
 
     // The browser names its compressed formats with extensions of WebGL, ETC2 among them, and shows no extension for the HDR profile of ASTC.
     if (isWeb()) {
@@ -179,7 +181,7 @@ void Gl::readFeatures() {
     features.timerQuery = hasExtension("GL_EXT_disjoint_timer_query");
     features.debug = version >= 32 || hasExtension("GL_KHR_debug");
     features.robustness = version >= 32 || hasExtension("GL_KHR_robustness") || hasExtension("GL_EXT_robustness");
-    features.parallelShaderCompile = hasExtension("GL_KHR_parallel_shader_compile");
+    features.parallelShaderCompile = features.completionStatus;
     features.eglImage = hasExtension("GL_OES_EGL_image");
 
     // The loader of Android answers every name of OpenGL ES 3.2 even on older contexts, with functions that do nothing there, so an older context takes the names of the extension it has.

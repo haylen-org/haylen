@@ -887,7 +887,7 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
     return {programs.add({.shader = std::move(program), .slots = slots})};
 }
 
-// OpenGL compiles and links a program only in its context, which belongs to the frame thread, so programs link when they are made and nothing starts earlier.
+// OpenGL compiles and links a program only in its context, which belongs to the frame thread, so a program goes to the driver when it is made, and nothing starts earlier.
 void Device::prepareProgram(const ProgramDesc&, core::SerialQueue&) {}
 
 StateCache::Raster Device::toRaster(const PipelineDesc& desc) const {
@@ -935,7 +935,51 @@ Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     PipelineRecord record{.shader = program.shader, .raster = toRaster(desc), .primitive = Conversions::toPrimitive(desc.primitive), .indexed = desc.indexType != IndexType::None, .indexType = Conversions::toIndexType(desc.indexType), .indexSize = Conversions::getIndexSize(desc.indexType), .description = description};
     record.vertexArray = std::make_unique<VertexArray>(*context, desc.buffers, desc.attributes);
     debug.label(Gl::kVertexArray, record.vertexArray->getName(), desc.label);
-    return {pipelines.add(std::move(record))};
+    const bool background = desc.compileQueue != nullptr && !record.shader->isCompiled();
+    if (!background) {
+        record.shader->finish();
+        return {pipelines.add(std::move(record))};
+    }
+
+    record.compile = PipelineRules::Compile::Running;
+    const Pipeline pipeline{pipelines.add(std::move(record))};
+    compilingPipelines.push_back(pipeline.id);
+    return pipeline;
+}
+
+// OpenGL compiles a program for every pipeline that draws with it, so a pipeline is ready once the driver finished its program. The end of a program sets its units, which a pass that records never does.
+void Device::landPipelines() {
+    // clang-format off
+    std::erase_if(compilingPipelines, [this](std::uint64_t id) {
+        PipelineRecord* record = pipelines.find(id);
+        if (record == nullptr) {
+            return true;
+        }
+
+        if (!record->shader->isCompiled()) {
+            return false;
+        }
+
+        try {
+            record->shader->finish();
+            record->compile = PipelineRules::Compile::Done;
+        } catch (const std::exception& error) {
+            record->compile = PipelineRules::Compile::Failed;
+            core::Log::error("{}", error.what());
+        }
+
+        return true;
+    });
+    // clang-format on
+}
+
+// A lost device makes empty pipelines, which compile nothing.
+bool Device::isPipelineCompiling(Pipeline pipeline) const {
+    if (isLost()) {
+        return false;
+    }
+
+    return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
 }
 
 Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
@@ -947,6 +991,7 @@ Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     PipelineRecord record;
     record.shader = program.shader;
     record.description = PipelineRules::checkCompute(program.slots);
+    record.shader->finish();
     return {pipelines.add(std::move(record))};
 }
 
@@ -1280,6 +1325,7 @@ void Device::beginPass(const PassDesc& desc) {
     const std::optional<int> samples = known ? std::optional<int>(surfaceSamples) : std::nullopt;
     const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
     try {
+        landPipelines();
         recordPass(desc, extent);
     } catch (...) {
         rules.abandonPass();
@@ -1595,6 +1641,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 
     rules.requirePass();
     PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireCompiled(record.compile);
     rules.applyPipeline(pipeline, record.description);
     if (bundles.record(pipeline)) {
         return;

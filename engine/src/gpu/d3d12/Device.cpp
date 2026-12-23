@@ -119,6 +119,7 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
 }
 
 Device::~Device() {
+    compiles.close();
     if (queue != nullptr && idleFence != nullptr && fenceEvent.IsValid()) {
         waitIdle();
     }
@@ -1081,68 +1082,57 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
-    PipelineRecord record{.layout = program.layout, .frames = program.frames, .description = PipelineRules::check(desc, program.slots, capabilities), .topology = StateDescriptions::toTopology(desc.primitive), .indexFormat = Formats::getIndexFormat(desc.indexType), .swapchain = desc.swapchain, .vertexCode = program.vertexCode, .fragmentCode = program.fragmentCode};
+    PipelineRecord record{.layout = program.layout, .frames = program.frames, .description = PipelineRules::check(desc, program.slots, capabilities), .topology = StateDescriptions::toTopology(desc.primitive), .indexFormat = Formats::getIndexFormat(desc.indexType)};
     for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
         record.strides[index] = static_cast<UINT>(desc.buffers[index].stride);
     }
 
-    for (const VertexAttribute& attribute : desc.attributes) {
-        const bool instanced = desc.buffers[static_cast<std::size_t>(attribute.buffer)].perInstance;
-        record.elements.push_back({.SemanticName = "TEXCOORD", .SemanticIndex = static_cast<UINT>(attribute.location), .Format = Formats::getVertexFormat(attribute.format), .InputSlot = static_cast<UINT>(attribute.buffer), .AlignedByteOffset = static_cast<UINT>(attribute.offset), .InputSlotClass = instanced ? D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA : D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, .InstanceDataStepRate = instanced ? 1U : 0U});
-    }
-
-    D3D12_GRAPHICS_PIPELINE_STATE_DESC& state = record.stateDescription;
-    state.pRootSignature = record.layout.signature.Get();
-    state.VS = {.pShaderBytecode = record.vertexCode->GetBufferPointer(), .BytecodeLength = record.vertexCode->GetBufferSize()};
-    state.PS = {.pShaderBytecode = record.fragmentCode->GetBufferPointer(), .BytecodeLength = record.fragmentCode->GetBufferSize()};
-    state.BlendState = StateDescriptions::makeBlend(desc);
-    state.SampleMask = UINT_MAX;
-    state.RasterizerState = StateDescriptions::makeRasterizer(desc);
-    state.DepthStencilState = StateDescriptions::makeDepthStencil(desc);
-    state.InputLayout = {.pInputElementDescs = record.elements.data(), .NumElements = static_cast<UINT>(record.elements.size())};
-    state.PrimitiveTopologyType = StateDescriptions::toTopologyType(desc.primitive);
-
-    // Strips restart at the largest index, as on every other device.
-    const bool strip = desc.primitive == Primitive::TriangleStrip || desc.primitive == Primitive::LineStrip;
-    if (strip && desc.indexType != IndexType::None) {
-        state.IBStripCutValue = desc.indexType == IndexType::Uint16 ? D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFF : D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFFFFFF;
-    }
-
+    const auto source = std::make_shared<PipelineSource>(desc, PipelineSource::Program{.signature = program.layout.signature, .vertexCode = program.vertexCode, .fragmentCode = program.fragmentCode, .views = program.slots.views}, PipelineSource::Swapchain{.color = swapchainColor, .samples = pipelineSampleCount});
     if (desc.swapchain) {
-        state.NumRenderTargets = 1;
-        state.RTVFormats[0] = swapchainColor;
-        state.DSVFormat = Formats::getDepthFormat(Formats::kSwapchainDepthFormat);
-        state.SampleDesc.Count = static_cast<UINT>(pipelineSampleCount);
-    } else {
-        state.NumRenderTargets = static_cast<UINT>(desc.colors.size());
-        for (std::size_t index = 0; index < desc.colors.size(); ++index) {
-            state.RTVFormats[index] = Formats::getViewFormat(desc.colors[index].format);
-        }
-
-        state.DSVFormat = desc.depthStencil.format ? Formats::getDepthFormat(*desc.depthStencil.format) : DXGI_FORMAT_UNKNOWN;
-        state.SampleDesc.Count = static_cast<UINT>(std::max(1, desc.sampleCount));
+        record.source = source;
     }
 
     RetireQueue<Garbage>::Hold room = garbage.hold();
-    if (program.slots.views == 1) {
-        HResult::check(device->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(record.state.GetAddressOf())), std::format("create the pipeline \"{}\"", desc.label));
-    } else {
-        record.state = ViewInstancing::makePipeline(*device.Get(), state, desc.label);
+    if (desc.compileQueue != nullptr) {
+        record.compile = PipelineRules::Compile::Running;
+        const Pipeline compiling{pipelines.add(std::move(record))};
+        room.keep();
+        compiles.start(*desc.compileQueue, compiling.id, [this, source] { return source->make(*device.Get()); });
+        return compiling;
     }
 
-    setName(*record.state.Get(), desc.label);
-
-    // Only a pipeline of the swapchain is ever made again, so the others let go of what made them.
-    if (!desc.swapchain) {
-        record.vertexCode.Reset();
-        record.fragmentCode.Reset();
-        record.elements.clear();
-        record.stateDescription = {};
-    }
-
+    record.state = source->make(*device.Get());
     const Pipeline made{pipelines.add(std::move(record))};
     room.keep();
     return made;
+}
+
+// No frame drew with a pipeline that was destroyed while it compiled, so its state goes at once.
+void Device::landPipelines() {
+    // clang-format off
+    compiles.land([this](Compiles::Compiled& compiled) {
+        PipelineRecord* record = pipelines.find(compiled.subject);
+        if (record == nullptr) {
+            return;
+        }
+
+        record->compile = compiled.state ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
+        if (compiled.state) {
+            record->state = std::move(*compiled.state);
+        } else if (!compiled.error.empty()) {
+            core::Log::error("{}", compiled.error);
+        }
+    });
+    // clang-format on
+}
+
+// A lost device makes empty pipelines, which compile nothing.
+bool Device::isPipelineCompiling(Pipeline pipeline) const {
+    if (isLost()) {
+        return false;
+    }
+
+    return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
 }
 
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
@@ -1166,13 +1156,12 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
 void Device::rebuildSwapchainPipelines() {
     // clang-format off
     pipelines.forEach([this](PipelineRecord& record) {
-        if (!record.swapchain) {
+        if (!record.source) {
             return;
         }
 
-        record.stateDescription.SampleDesc.Count = static_cast<UINT>(pipelineSampleCount);
-        ComPtr<ID3D12PipelineState> made;
-        HResult::check(device->CreateGraphicsPipelineState(&record.stateDescription, IID_PPV_ARGS(made.GetAddressOf())), "make a pipeline of the swapchain again for its new sample count");
+        record.source->setSampleCount(pipelineSampleCount);
+        ComPtr<ID3D12PipelineState> made = record.source->make(*device.Get());
         retire(std::move(record.state));
         record.state = std::move(made);
     });
@@ -1590,6 +1579,7 @@ void Device::beginPass(const PassDesc& desc) {
     const std::optional<int> samples = findChain(desc.surface) != nullptr ? std::optional<int>(pipelineSampleCount) : std::nullopt;
     const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
     try {
+        landPipelines();
         recordPass(desc, extent);
     } catch (...) {
         rules.abandonPass();
@@ -1873,6 +1863,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 
     rules.requirePass();
     const PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireCompiled(record.compile);
     rules.applyPipeline(pipeline, record.description);
     if (bundles.record(pipeline)) {
         return;

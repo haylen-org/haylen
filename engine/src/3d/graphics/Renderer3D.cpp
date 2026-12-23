@@ -6193,7 +6193,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = getFrontFace(bits),
         .sampleCount = samples,
-        .asynchronous = true,
+        .compileQueue = &device.getPipelineQueue(),
         .label = "haylen-outline3d-mask",
     }));
     return keepPipeline(shader, key, program, std::move(made));
@@ -7506,7 +7506,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = getFrontFace(bits),
         .sampleCount = samples,
-        .asynchronous = true,
+        .compileQueue = &device.getPipelineQueue(),
         .label = reactive ? "haylen-reactive3d" : "haylen-reveal3d",
     }));
     return keepPipeline(shader, key, program, std::move(made));
@@ -7843,7 +7843,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         .frontFace = getFrontFace(bits),
         .sampleCount = samples,
         .alphaToCoverage = meshState.alpha == AlphaDraw::Coverage,
-        .asynchronous = true,
+        .compileQueue = &device.getPipelineQueue(),
         .label = "haylen-mesh3d",
     }));
     return keepPipeline(shader, key, program, std::move(made));
@@ -7965,7 +7965,7 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = getFrontFace(bits),
         .sampleCount = prepass != nullptr ? prepass->samples : 1,
-        .asynchronous = true,
+        .compileQueue = &device.getPipelineQueue(),
         .label = prepass != nullptr ? "haylen-prepass3d" : "haylen-gbuffer3d",
     }));
     return keepPipeline(shader, key, program, std::move(made));
@@ -8017,7 +8017,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
         .cullMode = doubleSided || planar ? gpu::Device::CullMode::None : (backFaces ? gpu::Device::CullMode::Front : gpu::Device::CullMode::Back),
         .frontFace = getFrontFace(bits),
         .sampleCount = samples,
-        .asynchronous = true,
+        .compileQueue = &device.getPipelineQueue(),
         .label = label,
     }));
     return keepPipeline(shader, key, program, std::move(made));

@@ -34,7 +34,7 @@ A page may never wait for the GPU, so the device counts the frames whose work it
 
 Shader packages carry WGSL, the `wgsl` language, with uniform blocks in bind group 0 and textures and samplers in bind group 1. Programs that run the same source share its module. The browser compiles a module in its GPU process once it is made, so `prepareProgram` makes the modules while the app loads, and the layouts of bind groups are shared by the programs whose bindings match.
 
-A pipeline that the browser makes at once compiles in its GPU process one after another, and the frame that uses it waits there for it. So the device makes an [asynchronous pipeline](rhi.md#objects) through `wgpuDeviceCreateRenderPipelineAsync`, whose browser compiles the pipelines side by side on threads of its GPU process. Each pipeline reaches its record at the next pass after the browser called back, and `isPipelineCompiling` answers `false` from then on. A compilation that fails logs the message of the browser.
+A pipeline that the browser makes at once compiles in its GPU process one after another, and the frame that uses it waits there for it. So the device makes a [pipeline of a queue](rhi.md#objects) through `wgpuDeviceCreateRenderPipelineAsync`, whose browser compiles the pipelines side by side on threads of its GPU process. Each pipeline reaches its record at the next pass after the browser called back, and `isPipelineCompiling` answers `false` from then on. A compilation that fails logs the message of the browser.
 
 ## Capabilities
 

@@ -841,7 +841,7 @@ class Device {
         float depthBiasSlope = 0.0F;
     };
 
-    // A pipeline that draws into the swapchain takes the color format, the depth format and the sample count of the swapchain, whatever its targets name, and the others draw into the attachments their formats and sample count describe. A pipeline without color targets draws depth alone, such as into a shadow map, and names the format of its depth stencil attachment. A device without `independentBlend` applies the blend and the write mask of the first color target to all of them. An asynchronous pipeline lets a device that compiles pipelines in the background start it and return at once, so the pipelines that a renderer makes together compile side by side, and it draws only once `isPipelineCompiling` answers `false`. A pipeline of the swapchain is never asynchronous.
+    // A pipeline that draws into the swapchain takes the color format, the depth format and the sample count of the swapchain, whatever its targets name, and the others draw into the attachments their formats and sample count describe. A pipeline without color targets draws depth alone, such as into a shadow map, and names the format of its depth stencil attachment. A device without `independentBlend` applies the blend and the write mask of the first color target to all of them. A pipeline that names a queue compiles in the background and the device returns at once, so it draws only once `isPipelineCompiling` answers `false`: Metal and WebGPU compile the pipelines that a renderer makes together side by side on threads of the system, Vulkan and Direct3D 12 compile them on the queue, OpenGL lets the driver finish the program where it has `KHR_parallel_shader_compile`, and a device without any of these compiles it at once. The queue must live until the pipeline compiled or the queue stopped. A pipeline without a queue compiles when it is made, and one of the swapchain never names a queue.
     struct PipelineDesc {
         Program program{};
         std::span<const VertexBufferLayout> buffers{};
@@ -855,7 +855,7 @@ class Device {
         int sampleCount = 1;
         bool alphaToCoverage = false;
         bool swapchain = false;
-        bool asynchronous = false;
+        core::SerialQueue* compileQueue = nullptr;
         std::string_view label{};
     };
 
@@ -1123,7 +1123,7 @@ class Device {
     // Starts compiling the stages of a program where the API compiles them when the program is made, so making it later waits less. A device that compiles on a worker does it on the queue of preparations, which runs one preparation at a time on the workers of the task pool, so however many programs a shader holds, a few threads that live as long as the engine call the driver to prepare them. The engine calls it on the frame thread, and it copies what it needs from the description.
     virtual void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) = 0;
 
-    // Whether the device still compiles an asynchronous pipeline, which no pass may apply until this answers `false`. A device that compiles every pipeline when it makes it always answers `false`, and so does one whose compilation of the pipeline failed, which logs why, and applying such a pipeline throws `ContractError`.
+    // Whether the device still compiles a pipeline in the background, which no pass may apply until this answers `false`. A device takes the pipelines that compiled at the start of a pass. A pipeline whose compilation failed answers `false` too, after the device logged why, and applying it throws `ContractError`.
     [[nodiscard]] virtual bool isPipelineCompiling(Pipeline pipeline) const = 0;
 
     // Destroys an object once the frames in flight that use it finished on the GPU.

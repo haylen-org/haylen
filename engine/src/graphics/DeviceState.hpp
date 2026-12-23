@@ -27,14 +27,17 @@ namespace haylen::graphics {
 class TextureResource;
 struct ShaderResource;
 
-// The private state of a graphics device: the GPU device, the queue of the preparations of its programs, the graveyard of its objects, its samplers, the uploads of dynamic textures, the conversions of the frames of streams, the reads, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
+// The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the conversions of the frames of streams, the reads, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
-    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), samplers(*gpu) {}
+    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), pipelineCompiles(jobs, core::JobSystem::Pool::Task), samplers(*gpu) {}
 
     std::unique_ptr<gpu::Device> gpu;
 
     // The drivers of some GPU devices keep memory for every thread that calls them, which the end of the thread never gives back, so programs prepare one at a time on the workers of the task pool, which live as long as the engine, and never on the I/O pool, whose idle workers end and whose bursts start a worker for each waiting job.
     core::SerialQueue preparations;
+
+    // The pipelines that compile in the background take a queue of their own, since the frame thread waits for decodes on the queue of preparations and would otherwise wait behind slow pipelines.
+    core::SerialQueue pipelineCompiles;
 
     // A program whose code decodes on the queue of preparations, for the version of the contents of its shader that asked for it, which the frame thread hands to the GPU device to prepare once it decoded.
     struct Preparation {

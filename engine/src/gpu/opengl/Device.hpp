@@ -88,9 +88,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
-    [[nodiscard]] bool isPipelineCompiling(Pipeline) const override {
-        return false;
-    }
+    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -214,6 +212,7 @@ class Device final : public gpu::Device {
         Gl::Enum indexType = Gl::kUnsignedShort;
         std::size_t indexSize = 2;
         PipelineRules::Description description{};
+        PipelineRules::Compile compile = PipelineRules::Compile::Done;
     };
 
     // The pass that is open: the size of what it draws into, whether it keeps the bottom row first, as the swapchain and the images that an owner outside the device shows do, its framebuffer and what its attachments do when it ends. A pass into the swapchain of a frame without a surface records nothing.
@@ -277,6 +276,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Gl::Uint getLayeredView(ImageRecord& record, int mipLevel, int layer);
     [[nodiscard]] Gl::Uint getSingleFramebuffer(Image image, int mipLevel, int layer, std::string_view label);
     [[nodiscard]] StateCache::Raster toRaster(const PipelineDesc& desc) const;
+    void landPipelines();
 
     void beginFrame();
     void applySizes();
@@ -386,6 +386,9 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+
+    // The pipelines whose programs the driver still compiles, which the start of a pass asks after.
+    std::vector<std::uint64_t> compilingPipelines;
 
     std::array<Gl::Sync, kFramesInFlight> frameFences{};
     std::size_t frameIndex = 0;

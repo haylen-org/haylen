@@ -58,6 +58,8 @@ The swapchain takes eight bits a channel without the conversion of sRGB formats,
 
 Shader packages carry SPIR-V modules, the `spirv` language, with the descriptor set and the binding of each slot. Uniform blocks take dynamic uniform buffers, and textures and samplers take separate descriptors. Making a shader module takes time on some drivers, so `prepareProgram` makes the modules on the queue of preparations, one program at a time on the task pool, as soon as the engine knows a program, and `makeProgram` takes them. Programs that bind the same things share their descriptor set layouts and pipeline layout.
 
+A pipeline compiles in the call that makes it, so the device makes a [pipeline of a queue](rhi.md#objects) on that queue. The frame thread first finds everything that belongs to it, the formats, the layout and the render pass, and the queue then calls `vkCreateGraphicsPipelines` with a copy of the description. The pipeline cache of the device takes the calls of every thread. The twin of a pipeline for passes that a map of density shades, and its pipelines for the frames of video, are made when a pass first needs them.
+
 ## Capabilities
 
 | Capability | Vulkan |

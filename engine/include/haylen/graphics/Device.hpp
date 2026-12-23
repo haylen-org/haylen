@@ -243,6 +243,9 @@ class Device final {
     // The queue on which the GPU device prepares programs ahead, one at a time on the workers of the task pool, which live as long as the engine, so the threads that call the driver to prepare stay as few as those workers however many programs the shaders hold.
     [[nodiscard]] core::SerialQueue& getPreparations() noexcept;
 
+    // The queue that `gpu::Device::PipelineDesc::compileQueue` names for the pipelines of a renderer that draws without them until they compiled, which runs one compilation at a time on the workers of the task pool.
+    [[nodiscard]] core::SerialQueue& getPipelineQueue() noexcept;
+
     // Hands every program whose code decoded since the last call to the GPU device to prepare, on the frame thread once a frame.
     void processPreparations();
 

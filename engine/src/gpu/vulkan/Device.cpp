@@ -297,6 +297,8 @@ void Device::shutdown() noexcept {
 
     vk.vkDeviceWaitIdle(context->getDevice());
     prepared->close();
+    compiles.close();
+    landPipelines();
 
     const VkDevice device = context->getDevice();
     const VmaAllocator allocator = context->getAllocator();
@@ -1776,14 +1778,26 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     // A program that its destroy keeps for the pipelines made from it takes no new pipeline.
     ProgramRecord* found = programs.find(desc.program.id);
     ProgramRecord& program = ObjectRules::require(found != nullptr && !found->destroyed ? found : nullptr);
-    // A pipeline keeps its description to make itself again for a swapchain of other formats, to make its twin for passes that a map of density shades, or to make the pipelines of the conversions of the frames its program samples.
     PipelineRecord record{.program = desc.program.id, .layout = program.layout, .description = PipelineRules::check(desc, program.slots, capabilities), .generation = swapchainTarget.generation};
+    const auto stored = std::make_shared<const StoredPipeline>(desc);
+
+    // A pipeline keeps its description to make itself again for a swapchain of other formats, to make its twin for passes that a map of density shades, or to make the pipelines of the conversions of the frames its program samples.
     if (desc.swapchain || capabilities.foveatedImages || program.slots.frameTextures != 0) {
-        record.stored = storePipeline(desc);
+        record.stored = stored;
     }
 
     Retired::Queue::Hold room = releases.hold();
-    record.pipeline = buildPipeline(desc, program, program.layout);
+    if (desc.compileQueue != nullptr) {
+        PipelineBuild build = prepareBuild(stored, program, program.layout);
+        record.compile = PipelineRules::Compile::Running;
+        const std::uint64_t id = pipelines.add(std::move(record));
+        ++program.pipelines;
+        room.keep();
+        compiles.start(*desc.compileQueue, {.pipeline = id, .program = desc.program.id, .label = std::string(desc.label)}, [this, build = std::move(build)] { return build.create(*context, pipelineCache); });
+        return {id};
+    }
+
+    record.pipeline = buildPipeline(stored, program, program.layout);
     try {
         const std::uint64_t id = pipelines.add(std::move(record));
         ++program.pipelines;
@@ -1829,119 +1843,77 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     }
 }
 
-std::unique_ptr<Device::StoredPipeline> Device::storePipeline(const PipelineDesc& desc) {
-    auto stored = std::make_unique<StoredPipeline>();
-    stored->buffers.assign(desc.buffers.begin(), desc.buffers.end());
-    stored->attributes.assign(desc.attributes.begin(), desc.attributes.end());
-    stored->colors.assign(desc.colors.begin(), desc.colors.end());
-    stored->label = desc.label;
-    stored->desc = desc;
-    stored->desc.buffers = stored->buffers;
-    stored->desc.attributes = stored->attributes;
-    stored->desc.colors = stored->colors;
-    stored->desc.label = stored->label;
-    return stored;
+// A pipeline that draws into the swapchain takes its formats and sample count, and the others the formats and sample count that they name.
+PipelineBuild Device::prepareBuild(std::shared_ptr<const StoredPipeline> stored, const ProgramRecord& program, VkPipelineLayout layout, bool foveated) {
+    const PipelineDesc& desc = stored->getDescription();
+    PipelineBuild::Targets targets{.colorCount = desc.swapchain ? 1U : static_cast<std::uint32_t>(desc.colors.size()), .viewMask = getViewMask(program.slots.views), .foveated = foveated};
+    targets.samples = desc.swapchain ? swapchainTarget.samples : Conversions::toSampleCount(desc.sampleCount);
+    if (desc.swapchain) {
+        targets.colors.front() = swapchainTarget.color;
+        targets.depth = swapchainTarget.depth;
+    } else {
+        for (std::size_t index = 0; index < desc.colors.size(); ++index) {
+            targets.colors[index] = resolveFormat(desc.colors[index].format);
+        }
+
+        targets.depth = desc.depthStencil.format ? resolveFormat(*desc.depthStencil.format) : VK_FORMAT_UNDEFINED;
+    }
+
+    if (!dynamicRendering) {
+        RenderPassCache::PassKey key{.colorCount = targets.colorCount, .viewMask = targets.viewMask, .densityMap = foveated};
+        for (std::uint32_t index = 0; index < targets.colorCount; ++index) {
+            key.colors[index] = {.format = targets.colors[index], .samples = targets.samples};
+        }
+
+        if (targets.depth != VK_FORMAT_UNDEFINED) {
+            key.depth = {.format = targets.depth, .samples = targets.samples};
+        }
+
+        targets.renderPass = renderPasses.getRenderPass(key);
+    }
+
+    PipelineBuild::Stages stages{.vertex = program.vertex, .fragment = program.fragment, .vertexEntry = program.vertexEntry, .fragmentEntry = program.fragmentEntry, .constants = program.constants, .constantValues = program.constantValues};
+    return {std::move(stored), std::move(stages), targets, layout, capabilities.independentBlend};
 }
 
-// A pipeline that draws into the swapchain takes its formats and sample count, and the others the formats and sample count that they name. The twin of a pipeline for passes that a map of density shades says so to dynamic rendering, and takes a render pass with a map of density otherwise, which Vulkan counts as incompatible with one without it.
-VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& program, VkPipelineLayout layout, bool foveated) {
-    const VkSpecializationInfo specialization = getSpecialization(program);
-    const VkSpecializationInfo* specialized = program.constants.empty() ? nullptr : &specialization;
-    const std::array<VkPipelineShaderStageCreateInfo, 2> stages{{
-        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = program.vertex, .pName = program.vertexEntry.c_str(), .pSpecializationInfo = specialized},
-        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = program.fragment, .pName = program.fragmentEntry.c_str(), .pSpecializationInfo = specialized},
-    }};
-
-    std::array<VkVertexInputBindingDescription, kMaxVertexBuffers> bindings{};
-    for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
-        bindings[index] = {.binding = static_cast<std::uint32_t>(index), .stride = static_cast<std::uint32_t>(desc.buffers[index].stride), .inputRate = desc.buffers[index].perInstance ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX};
-    }
-
-    std::array<VkVertexInputAttributeDescription, kMaxAttributes> attributes{};
-    for (std::size_t index = 0; index < desc.attributes.size(); ++index) {
-        const VertexAttribute& attribute = desc.attributes[index];
-        attributes[index] = {.location = static_cast<std::uint32_t>(attribute.location), .binding = static_cast<std::uint32_t>(attribute.buffer), .format = Conversions::toFormat(attribute.format), .offset = static_cast<std::uint32_t>(attribute.offset)};
-    }
-
-    const VkPipelineVertexInputStateCreateInfo vertexInput{.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .vertexBindingDescriptionCount = static_cast<std::uint32_t>(desc.buffers.size()), .pVertexBindingDescriptions = bindings.data(), .vertexAttributeDescriptionCount = static_cast<std::uint32_t>(desc.attributes.size()), .pVertexAttributeDescriptions = attributes.data()};
-
-    // Strips restart at the largest index, as on Metal and Direct3D.
-    const bool strip = desc.primitive == Primitive::TriangleStrip || desc.primitive == Primitive::LineStrip;
-    const VkPipelineInputAssemblyStateCreateInfo inputAssembly{.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .topology = Conversions::toTopology(desc.primitive), .primitiveRestartEnable = strip && desc.indexType != IndexType::None ? VK_TRUE : VK_FALSE};
-    const VkPipelineViewportStateCreateInfo viewport{.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .viewportCount = 1, .pViewports = nullptr, .scissorCount = 1, .pScissors = nullptr};
-    const bool biased = desc.depthStencil.depthBias != 0.0F || desc.depthStencil.depthBiasSlope != 0.0F;
-    const VkPipelineRasterizationStateCreateInfo rasterization{.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .depthClampEnable = VK_FALSE, .rasterizerDiscardEnable = VK_FALSE, .polygonMode = VK_POLYGON_MODE_FILL, .cullMode = Conversions::toCullMode(desc.cullMode), .frontFace = Conversions::toFrontFace(desc.frontFace), .depthBiasEnable = biased ? VK_TRUE : VK_FALSE, .depthBiasConstantFactor = desc.depthStencil.depthBias, .depthBiasClamp = 0.0F, .depthBiasSlopeFactor = desc.depthStencil.depthBiasSlope, .lineWidth = 1.0F};
-
-    const VkSampleCountFlagBits samples = desc.swapchain ? swapchainTarget.samples : Conversions::toSampleCount(desc.sampleCount);
-    const VkPipelineMultisampleStateCreateInfo multisample{.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .rasterizationSamples = samples, .sampleShadingEnable = VK_FALSE, .minSampleShading = 0.0F, .pSampleMask = nullptr, .alphaToCoverageEnable = desc.alphaToCoverage ? VK_TRUE : VK_FALSE, .alphaToOneEnable = VK_FALSE};
-
-    const DepthStencil& depth = desc.depthStencil;
-    const VkFormat depthFormat = desc.swapchain ? swapchainTarget.depth : (depth.format ? resolveFormat(*depth.format) : VK_FORMAT_UNDEFINED);
-    // clang-format off
-    const auto toStencilFace = [&depth](const StencilFace& face) {
-        return VkStencilOpState{.failOp = Conversions::toStencilOperation(face.fail), .passOp = Conversions::toStencilOperation(face.pass), .depthFailOp = Conversions::toStencilOperation(face.depthFail), .compareOp = Conversions::toCompare(face.compare), .compareMask = depth.stencilReadMask, .writeMask = depth.stencilWriteMask, .reference = 0};
-    };
-    // clang-format on
-    const bool depthTested = depthFormat != VK_FORMAT_UNDEFINED && (depth.depthCompare != CompareFunction::Always || depth.depthWrite);
-    const VkPipelineDepthStencilStateCreateInfo depthStencil{.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .depthTestEnable = depthTested ? VK_TRUE : VK_FALSE, .depthWriteEnable = depthTested && depth.depthWrite ? VK_TRUE : VK_FALSE, .depthCompareOp = Conversions::toCompare(depth.depthCompare), .depthBoundsTestEnable = VK_FALSE, .stencilTestEnable = depthFormat != VK_FORMAT_UNDEFINED && depth.stencilEnabled ? VK_TRUE : VK_FALSE, .front = toStencilFace(depth.stencilFront), .back = toStencilFace(depth.stencilBack), .minDepthBounds = 0.0F, .maxDepthBounds = 1.0F};
-
-    const std::uint32_t colorCount = desc.swapchain ? 1U : static_cast<std::uint32_t>(desc.colors.size());
-    std::array<VkPipelineColorBlendAttachmentState, kMaxColorTargets> blends{};
-    std::array<VkFormat, kMaxColorTargets> colorFormats{};
-    for (std::uint32_t index = 0; index < colorCount; ++index) {
-        const std::size_t source = capabilities.independentBlend ? index : 0;
-        const ColorTarget target = source < desc.colors.size() ? desc.colors[source] : ColorTarget{};
-        const Blend& blend = target.blend;
-        blends[index] = {.blendEnable = blend.enabled ? VK_TRUE : VK_FALSE, .srcColorBlendFactor = Conversions::toBlendFactor(blend.sourceColor), .dstColorBlendFactor = Conversions::toBlendFactor(blend.destinationColor), .colorBlendOp = Conversions::toBlendOperation(blend.colorOperation), .srcAlphaBlendFactor = Conversions::toBlendFactor(blend.sourceAlpha), .dstAlphaBlendFactor = Conversions::toBlendFactor(blend.destinationAlpha), .alphaBlendOp = Conversions::toBlendOperation(blend.alphaOperation), .colorWriteMask = Conversions::toColorMask(target.writeMask)};
-        colorFormats[index] = desc.swapchain ? swapchainTarget.color : resolveFormat(desc.colors[index].format);
-    }
-
-    const VkPipelineColorBlendStateCreateInfo colorBlend{.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .logicOpEnable = VK_FALSE, .logicOp = VK_LOGIC_OP_CLEAR, .attachmentCount = colorCount, .pAttachments = blends.data(), .blendConstants = {}};
-
-    const std::array<VkDynamicState, 4> dynamicStates{VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_BLEND_CONSTANTS, VK_DYNAMIC_STATE_STENCIL_REFERENCE};
-    const VkPipelineDynamicStateCreateInfo dynamic{.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .dynamicStateCount = static_cast<std::uint32_t>(dynamicStates.size()), .pDynamicStates = dynamicStates.data()};
-
-    const std::uint32_t viewMask = getViewMask(program.slots.views);
-    const VkPipelineRenderingCreateInfo rendering{.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .pNext = nullptr, .viewMask = viewMask, .colorAttachmentCount = colorCount, .pColorAttachmentFormats = colorFormats.data(), .depthAttachmentFormat = depthFormat, .stencilAttachmentFormat = Conversions::hasStencil(depthFormat) ? depthFormat : VK_FORMAT_UNDEFINED};
-    VkRenderPass compatible = VK_NULL_HANDLE;
-    if (!dynamicRendering) {
-        RenderPassCache::PassKey key{.colorCount = colorCount, .viewMask = viewMask, .densityMap = foveated};
-        for (std::uint32_t index = 0; index < colorCount; ++index) {
-            key.colors[index] = {.format = colorFormats[index], .samples = samples};
-        }
-
-        if (depthFormat != VK_FORMAT_UNDEFINED) {
-            key.depth = {.format = depthFormat, .samples = samples};
-        }
-
-        compatible = renderPasses.getRenderPass(key);
-    }
-
-    const VkGraphicsPipelineCreateInfo info{
-        .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-        .pNext = dynamicRendering ? &rendering : nullptr,
-        .flags = dynamicRendering && foveated ? VkPipelineCreateFlags{VK_PIPELINE_CREATE_RENDERING_FRAGMENT_DENSITY_MAP_ATTACHMENT_BIT_EXT} : VkPipelineCreateFlags{0},
-        .stageCount = static_cast<std::uint32_t>(stages.size()),
-        .pStages = stages.data(),
-        .pVertexInputState = &vertexInput,
-        .pInputAssemblyState = &inputAssembly,
-        .pTessellationState = nullptr,
-        .pViewportState = &viewport,
-        .pRasterizationState = &rasterization,
-        .pMultisampleState = &multisample,
-        .pDepthStencilState = &depthStencil,
-        .pColorBlendState = &colorBlend,
-        .pDynamicState = &dynamic,
-        .layout = layout,
-        .renderPass = compatible,
-        .subpass = 0,
-        .basePipelineHandle = VK_NULL_HANDLE,
-        .basePipelineIndex = 0,
-    };
-    VkPipeline pipeline = VK_NULL_HANDLE;
-    Context::check(vk.vkCreateGraphicsPipelines(context->getDevice(), pipelineCache, 1, &info, nullptr, &pipeline), std::format("make the pipeline \"{}\"", desc.label));
-    context->setName(VK_OBJECT_TYPE_PIPELINE, pipeline, desc.label);
+VkPipeline Device::buildPipeline(const std::shared_ptr<const StoredPipeline>& stored, const ProgramRecord& program, VkPipelineLayout layout, bool foveated) {
+    const VkPipeline pipeline = prepareBuild(stored, program, layout, foveated).create(*context, pipelineCache);
+    context->setName(VK_OBJECT_TYPE_PIPELINE, pipeline, stored->getDescription().label);
     return pipeline;
+}
+
+// A pipeline that was destroyed while it compiled waits for the frames in flight as the others do, and only then lets go of the modules of its program, which its compilation read.
+void Device::landPipelines() {
+    // clang-format off
+    compiles.land([this](Compiles::Compiled& compiled) {
+        const VkPipeline pipeline = compiled.state.value_or(VK_NULL_HANDLE);
+        PipelineRecord* record = pipelines.find(compiled.subject.pipeline);
+        if (record == nullptr) {
+            releases.retire(Retired::Pipeline{.pipeline = pipeline}, nextSerial);
+            forgetProgramUse(compiled.subject.program, nextSerial);
+            return;
+        }
+
+        record->pipeline = pipeline;
+        record->compile = pipeline != VK_NULL_HANDLE ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
+        if (!compiled.error.empty()) {
+            core::Log::error("{}", compiled.error);
+        }
+
+        if (pipeline != VK_NULL_HANDLE) {
+            context->setName(VK_OBJECT_TYPE_PIPELINE, pipeline, compiled.subject.label);
+        }
+    });
+    // clang-format on
+}
+
+// A lost device makes empty pipelines, which compile nothing.
+bool Device::isPipelineCompiling(Pipeline pipeline) const {
+    if (isLost()) {
+        return false;
+    }
+
+    return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
 }
 
 // The twin is made from the description that the pipeline keeps, the first time a pass that a map of density shades applies the pipeline.
@@ -1949,7 +1921,7 @@ VkPipeline Device::getFoveatedPipeline(PipelineRecord& record) {
     if (record.foveated == VK_NULL_HANDLE) {
         Retired::Queue::Hold room = releases.hold();
         const ProgramRecord& program = *programs.find(record.program);
-        record.foveated = buildPipeline(record.stored->desc, program, program.layout, true);
+        record.foveated = buildPipeline(record.stored, program, program.layout, true);
         room.keep();
     }
 
@@ -1960,7 +1932,7 @@ VkPipeline Device::getFoveatedPipeline(PipelineRecord& record) {
 void Device::rebuildPipeline(PipelineRecord& record) {
     const ProgramRecord& program = *programs.find(record.program);
     Retired::Queue::Hold room = releases.hold();
-    const VkPipeline rebuilt = buildPipeline(record.stored->desc, program, program.layout);
+    const VkPipeline rebuilt = buildPipeline(record.stored, program, program.layout);
     room.keep();
     releases.retire(Retired::Pipeline{.pipeline = record.pipeline}, nextSerial);
     record.pipeline = rebuilt;
@@ -1991,7 +1963,7 @@ const Device::ConvertedPipeline& Device::getConvertedPipeline(PipelineRecord& re
 
     record.converted.reserve(record.converted.size() + 1);
     Retired::Queue::Hold room = releases.hold();
-    made.pipeline = buildPipeline(record.stored->desc, program, made.layout, foveated);
+    made.pipeline = buildPipeline(record.stored, program, made.layout, foveated);
     room.keep();
     record.converted.push_back(made);
     return record.converted.back();
@@ -2139,6 +2111,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
     }
 
     const std::optional<PipelineRecord> record = pipelines.remove(pipeline.id);
+    if (record->compile == PipelineRules::Compile::Running) {
+        return;
+    }
+
     releases.retire(Retired::Pipeline{.pipeline = record->pipeline}, nextSerial);
     if (record->foveated != VK_NULL_HANDLE) {
         releases.retire(Retired::Pipeline{.pipeline = record->foveated}, nextSerial);
@@ -2334,6 +2310,7 @@ void Device::beginPass(const PassDesc& desc) {
     const std::optional<int> samples = chain != nullptr ? std::optional<int>(chain->settings.sampleCount) : std::nullopt;
     const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
     try {
+        landPipelines();
         recordPass(desc, extent);
     } catch (...) {
         rules.abandonPass();
@@ -2786,6 +2763,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 
     rules.requirePass();
     PipelineRecord* record = &pipelines.get(pipeline.id);
+    PipelineRules::requireCompiled(record->compile);
     rules.applyPipeline(pipeline, record->description);
     if (bundles.record(pipeline)) {
         return;
@@ -2795,7 +2773,7 @@ void Device::applyPipeline(Pipeline pipeline) {
         return;
     }
 
-    if (record->stored && record->stored->desc.swapchain && record->generation != swapchainTarget.generation) {
+    if (record->stored && record->stored->getDescription().swapchain && record->generation != swapchainTarget.generation) {
         rebuildPipeline(*record);
     }
 

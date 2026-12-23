@@ -33,7 +33,7 @@
 
 namespace haylen::gpu {
 
-// The device of the headless platform, which draws nothing and checks every call against the contract of `Device` through the rules that every device follows, `FrameRules` among them, and against the rules that only it checks: programs come in the language it runs, a frame writes each part of a stream buffer once before a pass binds the buffer, and the surface comes and goes in turn. It keeps the state of each buffer and each mip level of a storage image the way Vulkan and Direct3D 12 keep it, and records the barriers that the state asks for: a dispatch waits for what it reads or writes after a write, a compute pass makes its writes visible to every read that the usages of what it wrote allow as it ends, so the draws after it need no barrier inside their passes, and a copy waits for the commands before it and makes its write visible to the ones after it. A broken call throws `std::logic_error`, so the tests of the engine fail on it. Its asynchronous pipelines compile at once unless a test holds them. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
+// The device of the headless platform, which draws nothing and checks every call against the contract of `Device` through the rules that every device follows, `FrameRules` among them, and against the rules that only it checks: programs come in the language it runs, a frame writes each part of a stream buffer once before a pass binds the buffer, and the surface comes and goes in turn. It keeps the state of each buffer and each mip level of a storage image the way Vulkan and Direct3D 12 keep it, and records the barriers that the state asks for: a dispatch waits for what it reads or writes after a write, a compute pass makes its writes visible to every read that the usages of what it wrote allow as it ends, so the draws after it need no barrier inside their passes, and a copy waits for the commands before it and makes its write visible to the ones after it. A broken call throws `std::logic_error`, so the tests of the engine fail on it. The pipelines that compile in the background compile at once unless a test holds them. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
 class NullDevice final : public Device {
   public:
     static constexpr int kMaxImageSize = 16 * 1024;
@@ -369,7 +369,7 @@ class NullDevice final : public Device {
         framesHeld = value;
     }
 
-    // Holds the asynchronous pipelines in their compilation or lets them finish, as a device of a page compiles them in the background, so `isPipelineCompiling` answers `true` for them while they are held.
+    // Holds the pipelines that compile in the background in their compilation or lets them finish, as every other device does, so `isPipelineCompiling` answers `true` for them while they are held.
     void holdPipelines(bool value) noexcept {
         pipelinesHeld = value;
     }
@@ -405,7 +405,7 @@ class NullDevice final : public Device {
     struct PipelineState {
         PipelineRules::Description description{};
         ColorMask firstMask = ColorMask::All;
-        bool asynchronous = false;
+        bool background = false;
     };
 
     struct SamplerState {

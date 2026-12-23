@@ -452,7 +452,7 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
-    // The asynchronous pipelines that the browser compiled since the last pass, which their callbacks reach only while the device lives.
+    // The pipelines that the browser compiled in the background since the last pass, which their callbacks reach only while the device lives.
     std::shared_ptr<std::vector<CompiledPipeline>> compiledPipelines = std::make_shared<std::vector<CompiledPipeline>>();
     std::unordered_map<std::string, ShaderModule> modules;
     std::map<std::vector<std::uint64_t>, std::unique_ptr<BlockLayout>> blockLayouts;

@@ -26,6 +26,7 @@
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PipelineCompiles.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/RecordedBundles.hpp"
@@ -34,9 +35,11 @@
 #include "gpu/vulkan/DescriptorCache.hpp"
 #include "gpu/vulkan/HardwareBuffers.hpp"
 #include "gpu/vulkan/LayoutCache.hpp"
+#include "gpu/vulkan/PipelineBuild.hpp"
 #include "gpu/vulkan/ReadbackQueue.hpp"
 #include "gpu/vulkan/RenderPassCache.hpp"
 #include "gpu/vulkan/Retired.hpp"
+#include "gpu/vulkan/StoredPipeline.hpp"
 #include "gpu/vulkan/Swapchain.hpp"
 #include "gpu/vulkan/UploadMemory.hpp"
 #include "gpu/vulkan/WindowFrames.hpp"
@@ -108,9 +111,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
-    [[nodiscard]] bool isPipelineCompiling(Pipeline) const override {
-        return false;
-    }
+    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -325,15 +326,6 @@ class Device final : public gpu::Device {
         std::vector<VkDescriptorSetLayout> setLayouts;
     };
 
-    // The description of a pipeline that draws into the swapchain, kept so the pipeline makes itself again when the swapchain changes its format or sample count.
-    struct StoredPipeline {
-        std::vector<VertexBufferLayout> buffers;
-        std::vector<VertexAttribute> attributes;
-        std::vector<ColorTarget> colors;
-        std::string label;
-        PipelineDesc desc;
-    };
-
     // A pipeline whose layout names the immutable samplers of the conversions of the frames of video at the frame slots of its program, for passes that a map of density shades or not, made the first time a draw binds such frames.
     struct ConvertedPipeline {
         std::array<VkSampler, kMaxTextures> samplers{};
@@ -351,9 +343,19 @@ class Device final : public gpu::Device {
         VkPipelineLayout layout = VK_NULL_HANDLE;
         PipelineRules::Description description{};
         std::uint32_t generation = 0;
-        std::unique_ptr<StoredPipeline> stored{};
+        PipelineRules::Compile compile = PipelineRules::Compile::Done;
+        std::shared_ptr<const StoredPipeline> stored{};
         std::vector<ConvertedPipeline> converted{};
     };
+
+    // A pipeline that compiles on the queue of its description, with the program whose modules the compilation reads, which stay while it runs even when both handles were destroyed.
+    struct CompiledPipeline {
+        std::uint64_t pipeline = 0;
+        std::uint64_t program = 0;
+        std::string label;
+    };
+
+    using Compiles = PipelineCompiles<CompiledPipeline, VkPipeline>;
 
     // The swapchain of a surface, the window or one that `addSurface` made, with its settings and what the frame that records holds of it: the image it acquired and whether a pass drew into that image. The window keeps its place while it has no swapchain.
     struct SurfaceChain {
@@ -517,12 +519,13 @@ class Device final : public gpu::Device {
     void releaseProgram(ProgramRecord& record, std::uint64_t serial);
     void forgetProgramUse(std::uint64_t program, std::uint64_t serial) noexcept;
 
-    [[nodiscard]] VkPipeline buildPipeline(const PipelineDesc& desc, const ProgramRecord& program, VkPipelineLayout layout, bool foveated = false);
+    [[nodiscard]] PipelineBuild prepareBuild(std::shared_ptr<const StoredPipeline> stored, const ProgramRecord& program, VkPipelineLayout layout, bool foveated = false);
+    [[nodiscard]] VkPipeline buildPipeline(const std::shared_ptr<const StoredPipeline>& stored, const ProgramRecord& program, VkPipelineLayout layout, bool foveated = false);
+    void landPipelines();
     [[nodiscard]] VkPipeline getFoveatedPipeline(PipelineRecord& record);
     [[nodiscard]] const ConvertedPipeline& getConvertedPipeline(PipelineRecord& record, const ProgramRecord& program, const std::array<VkSampler, kMaxTextures>& immutables, bool foveated);
     void retireConvertedPipelines(PipelineRecord& record) noexcept;
     void applyConversions();
-    [[nodiscard]] static std::unique_ptr<StoredPipeline> storePipeline(const PipelineDesc& desc);
     void rebuildPipeline(PipelineRecord& record);
 
     void recordPass(const PassDesc& desc, const PassRules::Extent& extent);
@@ -606,6 +609,7 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+    Compiles compiles;
 
     std::array<Frame, kFramesInFlight> frames{};
     std::size_t frameIndex = 0;

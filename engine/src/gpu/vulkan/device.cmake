@@ -8,6 +8,7 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/ImageLayouts.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Instance.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/LayoutCache.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/PipelineBuild.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/PreparedModules.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ReadbackQueue.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Retired.cpp"

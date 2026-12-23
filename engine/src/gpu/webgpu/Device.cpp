@@ -804,7 +804,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 
     const PipelineRules::Description description = PipelineRules::check(desc, programs.get(desc.program.id).slots, capabilities);
     PipelineRecord record{.program = desc.program.id, .indexFormat = Conversions::toIndexFormat(desc.indexType), .description = description};
-    if (desc.asynchronous) {
+    if (desc.compileQueue != nullptr) {
         record.compile = PipelineRules::Compile::Running;
         const std::uint64_t id = pipelines.add(std::move(record));
         compilePipeline(desc, id);
