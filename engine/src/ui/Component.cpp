@@ -1668,10 +1668,20 @@ void Component::endMount(Context& context) {
     }
 }
 
-// A node that stops drawing lets go of the pointer, so a hover or a press never stays on while it is hidden, and puts back what the focus carries from it, so nothing drops a payload whose source is gone.
+void Component::releasePictures() noexcept {
+    bool released = paintStore->content.getDraws().releaseTextures();
+    for (DrawList& layer : paintStore->layers) {
+        released = layer.getDraws().releaseTextures() || released;
+    }
+
+    paintDirty = paintDirty || released;
+}
+
+// A node that stops drawing lets go of the pictures it painted and of the pointer, so a hover or a press never stays on while it is hidden, and puts back what the focus carries from it, so nothing drops a payload whose source is gone.
 void Component::stopDrawing(Context& context) {
     drawsNow = false;
     drawingStopped(context);
+    releasePictures();
 
     DragSession& drag = context.getDrag();
     if (!id.empty() && drag.isCarried() && drag.isFrom(id)) {

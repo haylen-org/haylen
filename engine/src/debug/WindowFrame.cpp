@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -18,7 +19,7 @@ namespace haylen::debug {
 
 void WindowFrame::show(ui::Ui& ui, double seconds) {
     if (!window->isShown()) {
-        open = false;
+        hide();
         return;
     }
 
@@ -29,13 +30,21 @@ void WindowFrame::show(ui::Ui& ui, double seconds) {
         gui->replaceChildren(Window::kBodyId, window->buildBody());
     }
 
-    open = deliver();
-    if (!open) {
+    open = true;
+    if (!deliver()) {
+        hide();
         return;
     }
 
     window->update(*gui, seconds);
     ui.getDebugLayer().add(gui);
+}
+
+// A hidden window keeps its place and lets go of its body, which it builds again once it shows, so its pictures leave the GPU with it.
+void WindowFrame::hide() {
+    if (std::exchange(open, false)) {
+        gui->replaceChildren(Window::kBodyId, core::Json::array());
+    }
 }
 
 // The window first shows along its edge of the safe area at the size it asks for, which the safe area bounds, and the place of the window node is in design units.

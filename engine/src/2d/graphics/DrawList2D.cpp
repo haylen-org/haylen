@@ -20,6 +20,45 @@ math::Rect2D DrawList2D::getBounds() const {
     return bounds;
 }
 
+bool DrawList2D::releaseTextures() noexcept {
+    bool drawn = false;
+    for (std::size_t index = 0; index < commands.size(); ++index) {
+        graphics::Texture* texture = findTexture(commands[index]);
+        if (texture == nullptr || !texture->isValid()) {
+            continue;
+        }
+
+        *texture = {};
+        drawn = drawn || index < used;
+    }
+
+    if (drawn) {
+        clear();
+    }
+
+    return drawn;
+}
+
+graphics::Texture* DrawList2D::findTexture(Command& command) noexcept {
+    if (auto* shape = std::get_if<Shape>(&command)) {
+        return &shape->shape.texture;
+    }
+
+    if (auto* glass = std::get_if<Glass>(&command)) {
+        return &glass->shape.texture;
+    }
+
+    if (auto* slice = std::get_if<NineSlice>(&command)) {
+        return &slice->slice.texture;
+    }
+
+    if (auto* image = std::get_if<Image>(&command)) {
+        return &image->texture;
+    }
+
+    return nullptr;
+}
+
 std::optional<math::Rect2D> DrawList2D::getPainted(const Command& command) {
     if (const auto* shape = std::get_if<Shape>(&command)) {
         return shape->shape.bounds;

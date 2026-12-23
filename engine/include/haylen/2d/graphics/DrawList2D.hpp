@@ -138,6 +138,9 @@ class DrawList2D final {
     void clear() noexcept {
         used = 0;
     }
+
+    // Lets go of the textures of every command, those that the list keeps as storage among them, such as once what recorded the list no longer draws. A list whose commands held one forgets them all and keeps their storage. Returns whether it forgot them, so its owner records it again before it draws.
+    bool releaseTextures() noexcept;
     [[nodiscard]] bool empty() const noexcept {
         return used == 0;
     }
@@ -173,6 +176,9 @@ class DrawList2D final {
     }
 
   private:
+    // The texture that a command draws, or null for a command of a kind without one.
+    [[nodiscard]] static graphics::Texture* findTexture(Command& command) noexcept;
+
     // Turns a command into one of another kind. A box that leaves its place waits in the list for the next box, so a list whose frames record boxes in turns with other commands, such as the one of a menu and then of a tooltip, keeps the storage of their shadows.
     template <typename Kind> void replace(Command& command) {
         if (Box* box = std::get_if<Box>(&command)) {

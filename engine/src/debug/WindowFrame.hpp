@@ -44,6 +44,7 @@ class WindowFrame final {
 
     // Hands the window the events of its nodes, and returns `false` once the person closed it.
     bool deliver();
+    void hide();
 
     std::shared_ptr<Window> window;
     std::shared_ptr<ui::Gui> gui;

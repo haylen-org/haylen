@@ -1094,6 +1094,9 @@ class Component {
 
     std::shared_ptr<PaintStore> paintStore = std::make_shared<PaintStore>();
 
+    // Lets go of the pictures of the paint, which a node that no longer draws would keep on the GPU, and records the paint again once the node draws.
+    void releasePictures() noexcept;
+
     // The rectangle in the coordinates of the layout that the paint of the node records in, which starts at the place of its layout and takes the size the node drew in, and the paint revision of the context it recorded at.
     math::Rect2D paintBounds;
     std::uint64_t paintRevision = 0;
