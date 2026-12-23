@@ -39,6 +39,8 @@ class AccessibilityTree final {
     void enter(Context& context, const Component& component, ItemStack::Id node, const math::Rect2D& bounds);
     void leave(const FocusNavigator& focus);
 
+    // Returns the element of the component being drawn, for what the component knows only once it drew, or nothing while the tree is not enabled or leaves the component out. The element stays valid until the next one joins the tree.
+    [[nodiscard]] platform::AccessibilityElement* findDrawnElement() noexcept;
     // Names the first element that describes itself from here on with the label of a field around it, such as the control inside a form field, until `endFieldLabel` brings back the label that named elements before. Returns that label.
     [[nodiscard]] std::string_view beginFieldLabel(std::string_view label) noexcept;
     void endFieldLabel(std::string_view previous) noexcept {

@@ -126,6 +126,10 @@ void AccessibilityTree::leave(const FocusNavigator& focus) {
     element.actions |= Element::Focus;
 }
 
+platform::AccessibilityElement* AccessibilityTree::findDrawnElement() noexcept {
+    return enabled && !levels.empty() && levels.back().element ? &elements[*levels.back().element] : nullptr;
+}
+
 void AccessibilityTree::addElement(const Context& context, std::uint64_t id, const math::Rect2D& bounds, Element::Role role, std::string_view label) {
     if (!enabled || (!levels.empty() && levels.back().hidden)) {
         return;

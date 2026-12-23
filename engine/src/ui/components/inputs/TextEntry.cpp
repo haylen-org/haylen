@@ -3,8 +3,9 @@
 #include <algorithm>
 #include <string>
 
-#include "haylen/core/Utf8.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
@@ -45,6 +46,11 @@ void TextEntry::drawEntry(Context& context, float reserveStart, float reserveEnd
 
     if (result.caretChanged) {
         recordCaret(context);
+    }
+
+    // The element of the field takes the text once the field took the value of this frame, so its runs always cover the value that a screen reader reads.
+    if (platform::AccessibilityElement* element = context.getAccessibility().findDrawnElement()) {
+        field.describeText(*element);
     }
 
     if (result.changed) {
@@ -93,20 +99,11 @@ GestureInterest TextEntry::getGestureInterest(const PointerEvent& down) const {
     return {.tap = true, .longPress = down.isOnScreen()};
 }
 
-// A secret field reads one bullet for every character it holds, never the characters, and a reader moves through the text, selects in it and replaces it as the person would.
+// A reader moves through the text, selects in it and replaces it as the person would.
 bool TextEntry::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::TextField;
     element.label.assign(context.getText(placeholder));
 
-    if (getKind() == "secretField") {
-        for (std::size_t count = core::Utf8::countCodePoints(value); count > 0; --count) {
-            element.value.append("\u2022");
-        }
-    } else {
-        element.value.assign(value);
-    }
-
-    field.describeRuns(element.text);
     element.actions = platform::AccessibilityElement::Activate | platform::AccessibilityElement::SetSelection | platform::AccessibilityElement::ReplaceText;
     return true;
 }

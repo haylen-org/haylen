@@ -141,8 +141,8 @@ class EditableText final : public LoupeSource {
         return look;
     }
 
-    // Writes the text of the field as screen readers move through it, with its selection, into runs whose storage the caller reuses.
-    void describeRuns(platform::AccessibilityElement::TextRuns& runs) const;
+    // Writes the text that the field shows, which is one bullet for every character of a secret, and how screen readers move through it with its selection, into the value and the runs of an element.
+    void describeText(platform::AccessibilityElement& element) const;
 
     // Paints the field with its text inside the clip and the fade of its area, with the selection layer of its node under the text and the caret layer over it.
     void paint(Painter& painter, Context& context) const;

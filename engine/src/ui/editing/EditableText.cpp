@@ -193,9 +193,10 @@ std::size_t EditableText::hitTest(math::Vec2 point) const {
     return toDocument(view.hitTest(point - origin));
 }
 
-void EditableText::describeRuns(platform::AccessibilityElement::TextRuns& runs) const {
+void EditableText::describeText(platform::AccessibilityElement& element) const {
     const text::Selection::Range& range = editing.getSelection().getMain();
-    view.describeRuns(toView(range.getFrom()), toView(range.getTo()), runs);
+    element.value.assign(view.getShown());
+    view.describeRuns(toView(range.getFrom()), toView(range.getTo()), element.text);
 }
 
 // The characters count as the runs of the text that the reader saw in the last frame, which the view still lays out, and the caret stands after the new text.

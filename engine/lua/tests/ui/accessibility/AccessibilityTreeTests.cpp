@@ -623,6 +623,22 @@ TEST_F(AccessibilityTreeTest, SelectsAndReplacesTheTextOfAFieldAndTellsLiveChang
     EXPECT_EQ(fixture.lua("return heard[#heard]"), "Bia \xC3\xA9");
 }
 
+// A reader never reads the text of the last frame with the value that the app just set, and a value with bytes that are no text reads as the field shows it.
+TEST_F(AccessibilityTreeTest, ReadsTheValueThatTheAppSetsInTheSameFrame) {
+    fixture.runLua("gui = ui.mount(ui.textField{id = 'name', value = 'Ana', placeholder = 'Name'}, {placement = 'screen'})");
+    fixture.frames(3);
+
+    fixture.runLua("gui:get('name').value = 'Beatriz'");
+    fixture.frames(1);
+    EXPECT_EQ(get("Name").value, "Beatriz");
+    EXPECT_EQ(get("Name").text.graphemes.size(), 7U);
+
+    fixture.runLua("gui:get('name').value = 'A\\xFF'");
+    fixture.frames(1);
+    EXPECT_EQ(get("Name").value, "A\uFFFD");
+    EXPECT_EQ(get("Name").text.graphemes, (std::vector<std::uint32_t>{1, 3}));
+}
+
 TEST_F(AccessibilityTreeTest, ReadsElementsAndAnnouncesFromLua) {
     fixture.runLua("gui = ui.mount(ui.column{ui.toggle{id = 'music', text = 'Music', checked = true}}, {placement = 'screen'})");
     fixture.frames(3);
