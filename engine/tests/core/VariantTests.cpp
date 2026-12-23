@@ -133,7 +133,7 @@ TEST(VariantTest, CrossesTheContractWithListsAndMaps) {
     ASSERT_EQ(converted.value.map.count, 2U);
     EXPECT_EQ(ContractValues::fromC(converted.value.map.keys[0]), "level");
     EXPECT_EQ(converted.value.map.values[1].kind, static_cast<std::uint32_t>(HAYLEN_VARIANT_LIST));
-    EXPECT_EQ(converted.value.map.values[1].value.list.items, map.getValues()[1].getContractList().items);
+    EXPECT_EQ(converted.value.map.values[1].value.list.items, map.getValues()[1].getContractValue().value.list.items);
     EXPECT_EQ(ContractValues::fromC(converted), map);
 
     math::Vec3 target;

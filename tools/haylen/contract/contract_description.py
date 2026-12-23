@@ -16,7 +16,7 @@ class ContractDescription:
 
     VERSION_FILE = "contract.json"
 
-    def __init__(self, folder: Path, boundary: Path, contexts: list[tuple[str, dict[str, Any]]], tooling: ToolProtocol | None, version: int, recorded: str) -> None:
+    def __init__(self, folder: Path, boundary: list[Path], contexts: list[tuple[str, dict[str, Any]]], tooling: ToolProtocol | None, version: int, recorded: str) -> None:
         self.folder = folder
         self.boundary = boundary
         self.contexts = contexts
@@ -28,8 +28,8 @@ class ContractDescription:
             self.index(file, document)
 
     @staticmethod
-    def load(folder: Path, boundary: Path, shown: str) -> ContractDescription:
-        """Reads and checks the description in `folder`, which `shown` names in messages, and the hand-written boundary header that its digest covers."""
+    def load(folder: Path, boundary: list[Path], shown: str) -> ContractDescription:
+        """Reads and checks the description in `folder`, which `shown` names in messages, and the hand-written headers of the boundary that its digest covers."""
         contexts: list[tuple[str, dict[str, Any]]] = []
         for path in sorted(folder.glob("*.json")):
             if path.name in (ContractDescription.VERSION_FILE, ToolProtocol.FILE):
@@ -63,11 +63,11 @@ class ContractDescription:
             raise InvalidManifestError(f"The file `{shown}` is not valid JSON at line {error.lineno}, column {error.colno}: {error.msg}.", origin=shown) from error
 
     @staticmethod
-    def digest_of(folder: Path, boundary: Path) -> str:
-        """The digest of every file of the description and of the boundary header, which grows the version when it changes."""
+    def digest_of(folder: Path, boundary: list[Path]) -> str:
+        """The digest of every file of the description and of every header of the boundary, which grows the version when it changes."""
         digest = hashlib.sha256()
         files = [path for path in sorted(folder.glob("*.json")) if path.name != ContractDescription.VERSION_FILE]
-        for path in [*files, boundary]:
+        for path in [*files, *boundary]:
             digest.update(path.name.encode("utf-8"))
             digest.update(b"\0")
             digest.update(path.read_bytes().replace(b"\r\n", b"\n"))

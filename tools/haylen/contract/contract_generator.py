@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.contract.c_header_writer import CHeaderWriter
+from haylen.contract.contract_boundary import ContractBoundary
 from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_names import ContractNames
 from haylen.contract.contract_rules import ContractRules
@@ -35,11 +36,11 @@ class ContractGenerator:
 
     @dataclass(frozen=True)
     class Paths:
-        """Where the description, the boundary header, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. The headers of each context go to the public headers of its library, the core in `engine/include` or the Lua layer in `engine/lua/include`, since the core never names Lua, the providers that Lua plugins give go to the public headers of the Lua layer in `scripted`, and the fakes of every service and interface go to the public headers of the test kit in `fakes`. A description of the tests writes every context into one folder and has no Lua providers, no fakes, no version header and no reference page of its own."""
+        """Where the description, the hand-written headers of the boundary, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. The headers of each context go to the public headers of its library, the core in `engine/include` or the Lua layer in `engine/lua/include`, since the core never names Lua, the providers that Lua plugins give go to the public headers of the Lua layer in `scripted`, and the fakes of every service and interface go to the public headers of the test kit in `fakes`. A description of the tests writes every context into one folder and has no Lua providers, no fakes, no version header and no reference page of its own."""
 
         root: Path
         description: Path
-        boundary: Path
+        boundary: list[Path]
         include: Path
         layers: dict[str, Path]
         scripted: Path | None
@@ -57,7 +58,7 @@ class ContractGenerator:
         paths = ContractGenerator.Paths(
             root=root,
             description=root / "engine" / "contract",
-            boundary=include / "haylen" / "contract" / "HaylenContract.h",
+            boundary=ContractBoundary.headers(include),
             include=include,
             layers={ContractGenerator.CORE: include, "lua": root / "engine" / "lua" / "include"},
             scripted=root / "engine" / "lua" / "include",
@@ -74,7 +75,7 @@ class ContractGenerator:
         paths = ContractGenerator.Paths(
             root=root,
             description=folder / "description",
-            boundary=root / "engine" / "include" / "haylen" / "contract" / "HaylenContract.h",
+            boundary=ContractBoundary.headers(root / "engine" / "include"),
             include=folder / "include",
             layers={ContractGenerator.CORE: folder / "include", "lua": folder / "include"},
             scripted=None,
@@ -96,7 +97,7 @@ class ContractGenerator:
         return description
 
     def generate(self, process: Process) -> dict[str, object]:
-        """Grows the version when the description changed, writes every generated file and removes the generated files that the description no longer names."""
+        """Grows the version when the description or a header of the boundary changed, writes every generated file and removes the generated files that the description no longer names."""
         description = self.load()
         digest = description.digest()
         if digest != description.recorded:
@@ -121,7 +122,7 @@ class ContractGenerator:
         problems = []
         if description.digest() != description.recorded:
             problems.append(
-                f'The description in `{self.shown(self.paths.description)}` changed since version {description.version} of the contract. Run "haylen engine contract", which grows the version and generates the layers again.'
+                f'The description in `{self.shown(self.paths.description)}` or a hand-written header that engine parts compile in changed since version {description.version} of the contract. Run "haylen engine contract", which grows the version and generates the layers again.'
             )
         outputs = self.outputs(process, description)
         for path, text in outputs.items():

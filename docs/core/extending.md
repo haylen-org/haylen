@@ -193,7 +193,7 @@ wind/
 
 ### The engine part
 
-The engine part fills a definition with the services it needs and the stages it hooks. It compiles against the headers of the engine alone and links no engine, since the desktop player loads it as a library. The clients of the C++ layer, such as `graphics3d::Parameters3DClient`, are complete in their headers, so an engine part calls every service that takes no `core::Variant` through them. It implements an interface the same way, with a class that derives the provider of the interface, such as `text::FontFormatProvider`. A client or a provider that takes or gives a `core::Variant` needs the engine at the link, so an engine part reads and writes those values through the C structs of the [contract](../tools/contract.md), as `readStrength` does below.
+The engine part fills a definition with the services it needs and the stages it hooks. It compiles against the headers of the engine alone and links no engine, since the desktop player loads it as a library. The clients of the C++ layer, such as `graphics3d::Parameters3DClient`, are complete in their headers, so an engine part calls every service through them. It implements an interface the same way, with a class that derives the provider of the interface, such as `text::FontFormatProvider`. A value of any kind, such as the parameters of the plugin, is a `core::Variant`, which is complete in its header too, as `begin` reads one below.
 
 ```cpp
 // plugins/wind/engine/WindEngine.hpp
@@ -213,7 +213,6 @@ class WindEngine final {
     static HaylenResult define(HaylenPluginDefinition* definition);
 
   private:
-    static HaylenResult readStrength(const HaylenObject& parameters, float& strength, HaylenError* error);
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
     static HaylenResult update(void* self, const HaylenStageContext* context, HaylenError* error);
@@ -254,9 +253,10 @@ class WindEngine final {
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
 #include "haylen/2d/graphics/DrawLists2DClient.hpp"
 #include "haylen/3d/graphics/Parameters3DClient.hpp"
-#include "haylen/contract/c/HaylenCore.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/PluginParametersClient.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/platform/NativeRepliesClient.hpp"
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_wind(const HaylenKernel*, HaylenPluginDefinition* definition) {
@@ -277,7 +277,7 @@ WindEngine WindEngine::instance;
 HaylenResult WindEngine::define(HaylenPluginDefinition* definition) {
     instance.requirements = {{
         {.service = ContractValues::toC(haylen::core::LifetimesClient::kName), .flags = 0, .resolved = &instance.lifetimes},
-        {.service = ContractValues::toC(HAYLEN_CORE_PLUGIN_PARAMETERS_SERVICE), .flags = 0, .resolved = &instance.parameters},
+        {.service = ContractValues::toC(haylen::core::PluginParametersClient::kName), .flags = 0, .resolved = &instance.parameters},
         {.service = ContractValues::toC(haylen::platform::NativeRepliesClient::kName), .flags = 0, .resolved = &instance.replies},
         {.service = ContractValues::toC(DrawLists2DClient::kName), .flags = HAYLEN_REQUIREMENT_OPTIONAL, .resolved = &instance.lists},
         {.service = ContractValues::toC(Canvases2DClient::kName), .flags = HAYLEN_REQUIREMENT_OPTIONAL, .resolved = &instance.canvases},
@@ -306,21 +306,7 @@ HaylenResult WindEngine::define(HaylenPluginDefinition* definition) {
 }
 
 HaylenResult WindEngine::start(void* self, const HaylenKernel*, HaylenError* error) {
-    auto* plugin = static_cast<WindEngine*>(self);
-    const HaylenResult read = readStrength(plugin->parameters, plugin->strength, error);
-    return read != HAYLEN_RESULT_OK ? read : ContractGuard::run(error, [plugin] { plugin->begin(); });
-}
-
-// Reads the only parameter of the plugin, which has a default, so the map always holds it.
-HaylenResult WindEngine::readStrength(const HaylenObject& parameters, float& strength, HaylenError* error) {
-    const auto* table = static_cast<const HaylenCorePluginParametersTable*>(parameters.table);
-    HaylenVariant values{};
-    const HaylenResult found = table->get(parameters.self, ContractValues::toC("wind"), &values, error);
-    if (found == HAYLEN_RESULT_OK) {
-        const HaylenVariant& value = values.value.map.values[0];
-        strength = value.kind == HAYLEN_VARIANT_INTEGER ? static_cast<float>(value.value.integer) : static_cast<float>(value.value.number);
-    }
-    return found;
+    return ContractGuard::run(error, [self] { static_cast<WindEngine*>(self)->begin(); });
 }
 
 // Everything the plugin made belongs to its owner, so its end leaves nothing behind.
@@ -337,8 +323,10 @@ HaylenResult WindEngine::render(void* self, const HaylenStageContext*, HaylenErr
     return ContractGuard::run(error, [self] { static_cast<WindEngine*>(self)->drawGauge(); });
 }
 
-// Every engine starts its own wind, since an app that restarts starts a new engine.
+// Every engine starts its own wind, since an app that restarts starts a new engine. The parameter has a default, so the map always holds it.
 void WindEngine::begin() {
+    const haylen::core::Variant values = haylen::core::PluginParametersClient(parameters).get("wind");
+    strength = static_cast<float>(values.find("strength")->getNumber());
     owner = haylen::core::LifetimesClient(lifetimes).create({});
     time = 0.0F;
     level = 0.0F;
@@ -647,7 +635,7 @@ A plugin also extends the tooling with [tool extensions](../tools/extensions.md)
 The examples below add an entry to each registry that no other guide shows.
 
 - An example of Lua is the file `source/plugin.lua` of a plugin whose `parts.lua.contributes` names the registry.
-- An example of C++ derives a provider class of the C++ layer. An engine part and a plugin of a C++ app hold it alike, besides the two examples that say that they need a C++ app. The plugin keeps the object while the entry lives and adds it in its `start`, as the lines after each class show. There `owner` is the owner of the plugin, and the client of the registry comes from `engine.getClient<Client>()` in a C++ app and from the resolved object of a requirement in an engine part.
+- An example of C++ derives a provider class of the C++ layer. An engine part and a plugin of a C++ app hold it alike, besides the store of downloaded content, which says that it needs a C++ app. The plugin keeps the object while the entry lives and adds it in its `start`, as the lines after each class show. There `owner` is the owner of the plugin, and the client of the registry comes from `engine.getClient<Client>()` in a C++ app and from the resolved object of a requirement in an engine part.
 
 ### A shape of response curves
 
@@ -678,7 +666,7 @@ curves.add("tactics.stairs", stairs.getClient(), owner);
 
 ### A backend of save slots
 
-The app pushes its slots to the backend and pulls them from it by the name of the backend, as [`storage.pushSlotAsync`](../lua-api/storage.md#save-backends) shows. Each call answers its callback once, at any later time on the frame thread. The class `CloudAccount` stands for the client of the service. The list of the slots is a `core::Variant`, so this class belongs to a C++ app.
+The app pushes its slots to the backend and pulls them from it by the name of the backend, as [`storage.pushSlotAsync`](../lua-api/storage.md#save-backends) shows. Each call answers its callback once, at any later time on the frame thread. The class `CloudAccount` stands for the client of the service.
 
 ```cpp
 #include <cstddef>

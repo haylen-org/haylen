@@ -146,63 +146,7 @@ class ContractValues final {
             throw ContractError(HAYLEN_RESULT_INVALID, "An object crosses the plugin contract only as the handle of its registered type, which the service \"haylen.core.Types\" gives, also inside a list or a map.");
         }
 
-        HaylenVariant result{};
-        switch (value.getKind()) {
-        case Variant::Kind::Null:
-            result.kind = HAYLEN_VARIANT_NULL;
-            break;
-        case Variant::Kind::Bool:
-            result.kind = HAYLEN_VARIANT_BOOL;
-            result.value.boolean = value.getBool();
-            break;
-        case Variant::Kind::Integer:
-            result.kind = HAYLEN_VARIANT_INTEGER;
-            result.value.integer = value.getInteger();
-            break;
-        case Variant::Kind::Number:
-            result.kind = HAYLEN_VARIANT_NUMBER;
-            result.value.number = value.getNumber();
-            break;
-        case Variant::Kind::String:
-            result.kind = HAYLEN_VARIANT_STRING;
-            result.value.string = toC(std::string_view(value.getString()));
-            break;
-        case Variant::Kind::Vec2:
-            result.kind = HAYLEN_VARIANT_VEC2;
-            result.value.vec2 = toC(value.getVec2());
-            break;
-        case Variant::Kind::Vec3:
-            result.kind = HAYLEN_VARIANT_VEC3;
-            result.value.vec3 = toC(value.getVec3());
-            break;
-        case Variant::Kind::Vec4:
-            result.kind = HAYLEN_VARIANT_VEC4;
-            result.value.vec4 = toC(value.getVec4());
-            break;
-        case Variant::Kind::Quat:
-            result.kind = HAYLEN_VARIANT_QUAT;
-            result.value.quat = toC(value.getQuat());
-            break;
-        case Variant::Kind::Color:
-            result.kind = HAYLEN_VARIANT_COLOR;
-            result.value.color = toC(value.getColor());
-            break;
-        case Variant::Kind::List:
-            result.kind = HAYLEN_VARIANT_LIST;
-            result.value.list = value.getContractList();
-            break;
-        case Variant::Kind::Map:
-            result.kind = HAYLEN_VARIANT_MAP;
-            result.value.map = value.getContractMap();
-            break;
-        case Variant::Kind::Dvec3:
-            result.kind = HAYLEN_VARIANT_DVEC3;
-            result.value.dvec3 = toC(value.getDVec3());
-            break;
-        case Variant::Kind::Object:
-            break;
-        }
-        return result;
+        return value.getContractValue();
     }
 
     [[nodiscard]] static Variant fromC(const HaylenVariant& value) {

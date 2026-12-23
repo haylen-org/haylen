@@ -2183,21 +2183,18 @@ The engine part that `plugin new` writes is the class `<Name>Engine` in the C++ 
 
 An engine part reads the values of the parameters of its plugin through `get` of `haylen.core.PluginParameters`, which the kernel provides from the start of the process, so a part of the process scope reads them in its start before any package opens, as a part of the engine scope does. The answer is a map of each name to its value, the value of `haylen.json` or the `default` of `plugin.json`, with the parameters that apply to the platform of the build, and an empty map for a plugin without parameters. A plugin that the app does not list fails with `notFound`. The values travel with the entry of the part, in the `HaylenAppPlugins.cpp` of the generated project of every backend and in the list of `--plugins` of the desktop player and `haylen-headless`, so they never come from the package, which a protected release keeps encrypted.
 
+The example reads the parameter `speed`, which has a default, so the map always holds it.
+
 ```cpp
 // plugins/my-plugin/engine/MyPluginEngine.cpp
 HaylenResult MyPluginEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    auto* engine = static_cast<MyPluginEngine*>(self);
-    const auto* table = static_cast<const HaylenCorePluginParametersTable*>(engine->parameters.table);
-    HaylenVariant values{};
-    const HaylenResult found = table->get(engine->parameters.self, MyPluginEngine::text("my-plugin"), &values, error);
-    if (found != HAYLEN_RESULT_OK) {
-        return found;
-    }
-
-    for (size_t index = 0; index < values.value.map.count; ++index) {
-        engine->read(values.value.map.keys[index], values.value.map.values[index]);
-    }
-    return HAYLEN_RESULT_OK;
+    // clang-format off
+    return haylen::core::ContractGuard::run(error, [self] {
+        auto* engine = static_cast<MyPluginEngine*>(self);
+        const haylen::core::Variant values = haylen::core::PluginParametersClient(engine->parameters).get("my-plugin");
+        engine->speed = values.find("speed")->getNumber();
+    });
+    // clang-format on
 }
 ```
 

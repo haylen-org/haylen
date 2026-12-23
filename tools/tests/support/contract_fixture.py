@@ -3,6 +3,7 @@ import shutil
 from pathlib import Path
 from typing import Any, ClassVar
 
+from haylen.contract.contract_boundary import ContractBoundary
 from haylen.contract.contract_description import ContractDescription
 from haylen.core.repository import Repository
 
@@ -134,7 +135,7 @@ class ContractFixture:
         shutil.copy(Repository.ENGINE / "include" / "haylen" / "contract" / "HaylenContract.h", boundary)
         for document in documents:
             (folder / f"{document['context']}.json").write_text(json.dumps(document), encoding="utf-8")
-        digest = ContractDescription.digest_of(folder, boundary)
+        digest = ContractDescription.digest_of(folder, ContractBoundary.headers(tmp_path / "engine" / "include"))
         (folder / "contract.json").write_text(json.dumps({"version": version, "digest": digest}), encoding="utf-8")
         (tmp_path / ".clang-format").write_text((Repository.ROOT / ".clang-format").read_text(encoding="utf-8"), encoding="utf-8")
         return folder
@@ -142,4 +143,4 @@ class ContractFixture:
     @staticmethod
     def description(tmp_path: Path, documents: list[dict[str, Any]]) -> ContractDescription:
         folder = ContractFixture.folder(tmp_path, documents)
-        return ContractDescription.load(folder, folder.parent / "include" / "haylen" / "contract" / "HaylenContract.h", "engine/contract")
+        return ContractDescription.load(folder, ContractBoundary.headers(folder.parent / "include"), "engine/contract")

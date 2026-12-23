@@ -389,7 +389,7 @@ HaylenResult ArSession::getInputProfile(void*, std::uint32_t, HaylenString*, Hay
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" has no sources of input.");
 }
 
-HaylenResult ArSession::pulse(void*, std::uint64_t input, float, float, HaylenError* error) noexcept {
+HaylenResult ArSession::pulse(void*, std::uint64_t, float, float, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" has no sources of input.");
 }
 
@@ -516,7 +516,7 @@ float ArSession::getFrameRate(void*) noexcept {
     return 0.0F;
 }
 
-HaylenResult ArSession::requestFrameRate(void*, float rate, HaylenError* error) noexcept {
+HaylenResult ArSession::requestFrameRate(void*, float, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The runtime \"nativeDemo\" takes no frame rate, since the window paces its sessions. Set the frame rate of the window instead.");
 }
 

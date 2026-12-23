@@ -47,7 +47,7 @@ class LoopbackPeer final {
         std::uint32_t kind = HAYLEN_NET_PEER_EVENT_KIND_JOINED;
         std::uint32_t player = 0;
         std::uint32_t channel = HAYLEN_NET_PEER_CHANNEL_RELIABLE_ORDERED;
-        std::vector<std::byte> data;
+        std::vector<std::byte> data{};
     };
 
     struct Traffic {

@@ -1,28 +1,21 @@
 #pragma once
 
-#include <cstdint>
 #include <string>
 #include <utility>
 
-#include <haylen/contract/HaylenContract.h>
-#include <haylen/contract/c/HaylenNet.h>
-
-#include "HeldCallback.hpp"
+#include <haylen/core/ContractCallback.hpp>
+#include <haylen/core/Variant.hpp>
+#include <haylen/net/LobbyClient.hpp>
+#include <haylen/net/LobbyProvider.hpp>
 
 namespace native_demo {
 
 class MemoryMatchmaker;
 
 // The place of one member in a lobby of the demo matchmaker, which reports what happens to the lobby to the callback of whoever opened it.
-class MemoryLobby final {
+class MemoryLobby final : public haylen::net::LobbyProvider {
   public:
-    MemoryLobby(MemoryMatchmaker& owner, std::string room, std::string member, HeldCallback events) noexcept : matchmaker(owner), roomId(std::move(room)), memberId(std::move(member)), callback(std::move(events)) {}
-    MemoryLobby(const MemoryLobby&) = delete;
-    MemoryLobby& operator=(const MemoryLobby&) = delete;
-
-    [[nodiscard]] HaylenObject getObject() noexcept {
-        return {&kTable, this};
-    }
+    MemoryLobby(MemoryMatchmaker& owner, std::string room, std::string member, haylen::core::ContractCallback events) noexcept : matchmaker(owner), roomId(std::move(room)), memberId(std::move(member)), callback(std::move(events)) {}
 
     [[nodiscard]] const std::string& getRoom() const noexcept {
         return roomId;
@@ -32,21 +25,18 @@ class MemoryLobby final {
         return memberId;
     }
 
-    // Answers an event of a kind with every other field empty.
-    [[nodiscard]] static HaylenNetLobbyEvent makeEvent(std::uint32_t kind) noexcept;
+    void report(const haylen::net::LobbyClient::Event& event) const;
 
-    void report(const HaylenNetLobbyEvent& event) const;
+    void setData(const haylen::core::Variant& data) override;
+
+    // Leaving destroys the place, so nothing runs after it.
+    void release() noexcept override;
 
   private:
-    static HaylenResult setData(void* self, HaylenVariant data, HaylenError* error) noexcept;
-    static void release(void* self) noexcept;
-
-    static const HaylenNetLobbyTable kTable;
-
     MemoryMatchmaker& matchmaker;
     std::string roomId;
     std::string memberId;
-    HeldCallback callback;
+    haylen::core::ContractCallback callback;
 };
 
 } // namespace native_demo

@@ -1,9 +1,12 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -104,9 +107,8 @@ class Variant final {
     // Whether the value crosses the plugin contract as it is: every value but an object, which crosses only as the handle of its registered type, and a list or a map that holds one.
     [[nodiscard]] bool canCross() const noexcept;
 
-    // The C form of the items of a list or of the keys and values of a map, which the value made once and keeps, so a list or a map crosses the plugin contract without a copy. A value that cannot cross holds null in it.
-    [[nodiscard]] HaylenVariantList getContractList() const;
-    [[nodiscard]] HaylenVariantMap getContractMap() const;
+    // The C form of the value, whose text, items, keys and values stay in this value, so it lives as long as this value. A list and a map made their C form once and keep it, so they cross the plugin contract without a copy. A value that cannot cross is null in it.
+    [[nodiscard]] HaylenVariant getContractValue() const noexcept;
 
     // Returns the kind that holds values of the C++ type, or nothing for a type that no kind holds. Every arithmetic type is a number or an integer, an enum with names is an integer, a pointer to a class is an object, an optional value is the kind of its value, which an empty optional reads as null, and a `std::vector` of a type that a kind holds is a list, such as the points of a curve in a `std::vector<math::Vec2>`.
     template <typename Value> [[nodiscard]] static constexpr std::optional<Kind> kindOf() noexcept {
@@ -334,5 +336,343 @@ template <> struct EnumNames<haylen::core::Variant::Kind> : EnumTable<haylen::co
         {"dvec3", Value::Dvec3},
     }};
 };
+
+// The keys stay empty for a list. The C form borrows the texts and the collections of the values, which the collection keeps unchanged for as long as it lives, and it holds a null in the place of an object, which never crosses.
+struct Variant::Collection {
+    std::vector<std::string> keys;
+    std::vector<Variant> values;
+    std::vector<HaylenString> contractKeys;
+    std::vector<HaylenVariant> contractValues;
+    bool crossing = true;
+};
+
+inline Variant Variant::fromBool(bool value) noexcept {
+    return Variant(Data(std::in_place_type<bool>, value));
+}
+
+inline Variant Variant::fromInteger(std::int64_t value) noexcept {
+    return Variant(Data(std::in_place_type<std::int64_t>, value));
+}
+
+inline Variant Variant::fromNumber(double value) noexcept {
+    return Variant(Data(std::in_place_type<double>, value));
+}
+
+inline Variant Variant::fromString(std::string value) noexcept {
+    return Variant(Data(std::in_place_type<std::string>, std::move(value)));
+}
+
+inline Variant Variant::fromVec2(math::Vec2 value) noexcept {
+    return Variant(Data(std::in_place_type<math::Vec2>, value));
+}
+
+inline Variant Variant::fromVec3(math::Vec3 value) noexcept {
+    return Variant(Data(std::in_place_type<math::Vec3>, value));
+}
+
+inline Variant Variant::fromVec4(math::Vec4 value) noexcept {
+    return Variant(Data(std::in_place_type<math::Vec4>, value));
+}
+
+inline Variant Variant::fromDVec3(math::DVec3 value) noexcept {
+    return Variant(Data(std::in_place_type<math::DVec3>, value));
+}
+
+inline Variant Variant::fromQuat(math::Quat value) noexcept {
+    return Variant(Data(std::in_place_type<math::Quat>, value));
+}
+
+inline Variant Variant::fromColor(math::Color value) noexcept {
+    return Variant(Data(std::in_place_type<math::Color>, value));
+}
+
+inline Variant Variant::fromObject(Object value) noexcept {
+    return Variant(Data(std::in_place_type<Object>, value));
+}
+
+inline Variant Variant::fromList(std::vector<Variant> items) {
+    return Variant(Data(std::in_place_type<List>, List{.collection = makeCollection({}, std::move(items))}));
+}
+
+inline Variant Variant::fromMap(std::vector<std::pair<std::string, Variant>> entries) {
+    std::ranges::sort(entries, {}, &std::pair<std::string, Variant>::first);
+    const auto twice = std::ranges::adjacent_find(entries, {}, &std::pair<std::string, Variant>::first);
+    if (twice != entries.end()) {
+        throw std::invalid_argument(std::format("A map holds the key \"{}\" twice.", twice->first));
+    }
+
+    std::vector<std::string> keys;
+    std::vector<Variant> values;
+    keys.reserve(entries.size());
+    values.reserve(entries.size());
+    for (auto& [key, value] : entries) {
+        keys.push_back(std::move(key));
+        values.push_back(std::move(value));
+    }
+
+    return Variant(Data(std::in_place_type<Map>, Map{.collection = makeCollection(std::move(keys), std::move(values))}));
+}
+
+inline bool Variant::getBool() const {
+    if (const bool* value = std::get_if<bool>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::Bool);
+}
+
+// A number without a fraction reads as an integer, since scripts and files do not always tell the two apart.
+inline std::int64_t Variant::getInteger() const {
+    if (const std::int64_t* value = std::get_if<std::int64_t>(&data)) {
+        return *value;
+    }
+
+    const double* number = std::get_if<double>(&data);
+    if (number == nullptr || !std::isfinite(*number) || std::trunc(*number) != *number) {
+        throwWrongKind(Kind::Integer);
+    }
+
+    // The bounds are the powers of two that a double holds exactly, so the comparison itself never rounds.
+    constexpr double kLowest = -9223372036854775808.0;
+    if (*number < kLowest || *number >= -kLowest) {
+        throwWrongKind(Kind::Integer);
+    }
+
+    return static_cast<std::int64_t>(*number);
+}
+
+inline double Variant::getNumber() const {
+    if (const double* value = std::get_if<double>(&data)) {
+        return *value;
+    }
+
+    if (const std::int64_t* value = std::get_if<std::int64_t>(&data)) {
+        return static_cast<double>(*value);
+    }
+
+    throwWrongKind(Kind::Number);
+}
+
+inline const std::string& Variant::getString() const {
+    if (const std::string* value = std::get_if<std::string>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::String);
+}
+
+inline math::Vec2 Variant::getVec2() const {
+    if (const math::Vec2* value = std::get_if<math::Vec2>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::Vec2);
+}
+
+inline math::Vec3 Variant::getVec3() const {
+    if (const math::Vec3* value = std::get_if<math::Vec3>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::Vec3);
+}
+
+inline math::Vec4 Variant::getVec4() const {
+    if (const math::Vec4* value = std::get_if<math::Vec4>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::Vec4);
+}
+
+inline math::DVec3 Variant::getDVec3() const {
+    if (const math::DVec3* value = std::get_if<math::DVec3>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::Dvec3);
+}
+
+inline math::Quat Variant::getQuat() const {
+    if (const math::Quat* value = std::get_if<math::Quat>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::Quat);
+}
+
+inline math::Color Variant::getColor() const {
+    if (const math::Color* value = std::get_if<math::Color>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::Color);
+}
+
+inline Variant::Object Variant::getObject() const {
+    if (const Object* value = std::get_if<Object>(&data)) {
+        return *value;
+    }
+
+    throwWrongKind(Kind::Object);
+}
+
+inline std::span<const Variant> Variant::getList() const {
+    return getCollection(Kind::List).values;
+}
+
+inline std::span<const std::string> Variant::getKeys() const {
+    return getCollection(Kind::Map).keys;
+}
+
+inline std::span<const Variant> Variant::getValues() const {
+    return getCollection(Kind::Map).values;
+}
+
+inline const Variant* Variant::find(std::string_view key) const {
+    const Collection& map = getCollection(Kind::Map);
+    const auto found = std::ranges::lower_bound(map.keys, key, {}, [](const std::string& known) { return std::string_view(known); });
+    if (found == map.keys.end() || *found != key) {
+        return nullptr;
+    }
+
+    return &map.values[static_cast<std::size_t>(found - map.keys.begin())];
+}
+
+inline bool Variant::canCross() const noexcept {
+    if (const List* list = std::get_if<List>(&data)) {
+        return list->collection->crossing;
+    }
+
+    if (const Map* map = std::get_if<Map>(&data)) {
+        return map->collection->crossing;
+    }
+
+    return getKind() != Kind::Object;
+}
+
+inline HaylenVariant Variant::getContractValue() const noexcept {
+    HaylenVariant result{};
+    if (!canCross()) {
+        return result;
+    }
+
+    switch (getKind()) {
+    case Kind::Bool:
+        result.kind = HAYLEN_VARIANT_BOOL;
+        result.value.boolean = getBool();
+        break;
+    case Kind::Integer:
+        result.kind = HAYLEN_VARIANT_INTEGER;
+        result.value.integer = getInteger();
+        break;
+    case Kind::Number:
+        result.kind = HAYLEN_VARIANT_NUMBER;
+        result.value.number = getNumber();
+        break;
+    case Kind::String:
+        result.kind = HAYLEN_VARIANT_STRING;
+        result.value.string = {getString().data(), getString().size()};
+        break;
+    case Kind::Vec2:
+        result.kind = HAYLEN_VARIANT_VEC2;
+        result.value.vec2 = {getVec2().x, getVec2().y};
+        break;
+    case Kind::Vec3:
+        result.kind = HAYLEN_VARIANT_VEC3;
+        result.value.vec3 = {getVec3().x, getVec3().y, getVec3().z};
+        break;
+    case Kind::Vec4:
+        result.kind = HAYLEN_VARIANT_VEC4;
+        result.value.vec4 = {getVec4().x, getVec4().y, getVec4().z, getVec4().w};
+        break;
+    case Kind::Quat:
+        result.kind = HAYLEN_VARIANT_QUAT;
+        result.value.quat = {getQuat().x, getQuat().y, getQuat().z, getQuat().w};
+        break;
+    case Kind::Color:
+        result.kind = HAYLEN_VARIANT_COLOR;
+        result.value.color = {getColor().r, getColor().g, getColor().b, getColor().a};
+        break;
+    case Kind::Dvec3:
+        result.kind = HAYLEN_VARIANT_DVEC3;
+        result.value.dvec3 = {getDVec3().x, getDVec3().y, getDVec3().z};
+        break;
+    case Kind::List: {
+        const Collection& items = getCollection(Kind::List);
+        result.kind = HAYLEN_VARIANT_LIST;
+        result.value.list = {items.contractValues.data(), items.contractValues.size()};
+        break;
+    }
+    case Kind::Map: {
+        const Collection& entries = getCollection(Kind::Map);
+        result.kind = HAYLEN_VARIANT_MAP;
+        result.value.map = {entries.contractKeys.data(), entries.contractValues.data(), entries.contractValues.size()};
+        break;
+    }
+    case Kind::Null:
+    case Kind::Object:
+        break;
+    }
+
+    return result;
+}
+
+inline void Variant::throwWrongKind(Kind expected) const {
+    throw std::invalid_argument(std::format("Expected a value of the kind \"{}\", but got one of the kind \"{}\".", core::EnumNames<Kind>::name(expected), core::EnumNames<Kind>::name(getKind())));
+}
+
+inline void Variant::throwWrongItem(std::size_t index, Kind expected, std::string_view reason) {
+    throw std::invalid_argument(std::format("Every item of the list must be a value of the kind \"{}\", and item {} is not. {}", core::EnumNames<Kind>::name(expected), index + 1, reason));
+}
+
+inline void Variant::throwOutOfRange(std::int64_t value) {
+    throw std::invalid_argument(std::format("The integer {} is out of the range that this value takes.", value));
+}
+
+inline void Variant::throwOutOfRange(std::uint64_t value) {
+    throw std::invalid_argument(std::format("The integer {} is larger than the largest integer that a value holds.", value));
+}
+
+inline bool Variant::isEqual(const Collection& first, const Collection& second) {
+    return first.keys == second.keys && first.values == second.values;
+}
+
+// The C form is made once here, so handing a list or a map to the plugin contract copies nothing. A value that holds an object, itself or inside a list or a map, leaves the collection unable to cross.
+inline std::shared_ptr<const Variant::Collection> Variant::makeCollection(std::vector<std::string> keys, std::vector<Variant> values) {
+    auto collection = std::make_shared<Collection>();
+    collection->keys = std::move(keys);
+    collection->values = std::move(values);
+    collection->contractKeys.reserve(collection->keys.size());
+    for (const std::string& key : collection->keys) {
+        collection->contractKeys.push_back({key.data(), key.size()});
+    }
+
+    collection->contractValues.reserve(collection->values.size());
+    for (const Variant& value : collection->values) {
+        collection->crossing = collection->crossing && value.canCross();
+        collection->contractValues.push_back(value.getContractValue());
+    }
+
+    return collection;
+}
+
+inline const Variant::Collection& Variant::getCollection(Kind expected) const {
+    if (const List* list = std::get_if<List>(&data); list != nullptr && expected == Kind::List) {
+        return *list->collection;
+    }
+
+    if (const Map* map = std::get_if<Map>(&data); map != nullptr && expected == Kind::Map) {
+        return *map->collection;
+    }
+
+    throwWrongKind(expected);
+}
+
+inline void Variant::requireObjectType(const Object& object, const std::type_info& expected) {
+    if (object.type == nullptr || *object.type != expected) {
+        throw std::invalid_argument("The object is not of the type that this value takes.");
+    }
+}
 
 } // namespace haylen::core

@@ -284,11 +284,11 @@ The folder `engine/tests/data/contract/description` holds a description of the t
 
 ## The version and the checks
 
-The file `engine/contract/contract.json` holds the version of the contract and the digest of the description, the SHA-256 of every file of the description and of `HaylenContract.h`. The command `haylen engine contract` grows the version when the digest changed, writes the generated files, formats them with `clang-format` and removes the generated files that no entry names anymore.
+The file `engine/contract/contract.json` holds the version of the contract and the digest of the description, the SHA-256 of every file of the description and of the hand-written headers that every engine part compiles in: `HaylenContract.h`, the headers `haylen/core/Contract*.hpp` and what they include, such as `Variant.hpp` and the vectors of `haylen/math/`. A prebuilt part carries their inline code and their layouts, so it runs only on an engine that holds the same ones. The command `haylen engine contract` grows the version when the digest changed, writes the generated files, formats them with `clang-format` and removes the generated files that no entry names anymore.
 
 ```sh
 haylen engine contract
 haylen engine contract --check
 ```
 
-With `--check` it writes nothing and fails on a broken rule, on a description that changed without a new version and on a generated file that differs from what the description generates or that no entry names, and the `checks` job of the code checks of continuous integration runs it. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so a file edited by hand shows.
+With `--check` it writes nothing and fails on a broken rule, on a description or a header that changed without a new version and on a generated file that differs from what the description generates or that no entry names, and the `checks` job of the code checks of continuous integration runs it. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so a file edited by hand shows.
