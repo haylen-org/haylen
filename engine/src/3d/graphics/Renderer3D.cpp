@@ -593,6 +593,7 @@ struct Renderer3D::State {
         std::array<float, 4> fogLimits{};
         std::array<float, 4> fogSun{};
         std::array<float, 4> fogSunLight{};
+        std::array<float, 4> start{};
         std::array<float, 4> fogGrid{};
         std::array<float, 4> fogGridSize{};
         std::array<float, 4> airGas{};
@@ -7699,6 +7700,10 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
     block.fogSunLight = {};
     block.fogGrid = {};
     block.fogGridSize = {};
+    block.start = {};
+    if (const std::optional<math::Plane3D>& plane = view.camera.obliquePlane) {
+        block.start = {plane->normal.x, plane->normal.y, plane->normal.z, plane->distance};
+    }
 
     if (!view.fog) {
         return;

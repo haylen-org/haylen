@@ -104,13 +104,20 @@ float haylen_fog_passes(float crossed) {
     return exp(-(falloff > 2.5 ? fade * fade : fade));
 }
 
+// The meters along a ray from the eye to where the view starts, 0 for a view without an oblique plane. The view of a mirror or a portal starts at its surface, which lays what lies in front of it over the image itself.
+float haylen_view_reach(vec3 from, vec3 direction) {
+    float toward = dot(haylen_view_start.xyz, direction);
+    return toward > 0.0 ? max((haylen_view_start.w - dot(haylen_view_start.xyz, from)) / toward, 0.0) : 0.0;
+}
+
 // The share of the light that the fog lets through along a ray that the view sees in a direction and that ends at a point of the world after some meters, all of it in a view without fog.
 float haylen_fog_through(vec3 point, vec3 direction, float meters) {
     if (haylen_fog_light.a < 0.5) {
         return 1.0;
     }
 
-    float inside = max(meters - haylen_fog_numbers.w, 0.0);
+    float start = max(haylen_fog_numbers.w, haylen_view_reach(point - direction * meters, direction));
+    float inside = max(meters - start, 0.0);
     float crossed = haylen_media_height(point.y - direction.y * inside, direction.y, inside, haylen_fog_numbers.yz);
     return 1.0 - (1.0 - haylen_fog_passes(crossed)) * haylen_fog_limits.x;
 }
@@ -121,7 +128,8 @@ float haylen_fog_endless(vec3 direction) {
         return 1.0;
     }
 
-    float height = haylen_lights_eye().y + direction.y * haylen_fog_numbers.w;
+    vec3 eye = haylen_lights_eye();
+    float height = eye.y + direction.y * max(haylen_fog_numbers.w, haylen_view_reach(eye, direction));
     float crossed = haylen_media_endless(height, direction.y, haylen_fog_numbers.yz);
     return 1.0 - (1.0 - haylen_fog_passes(crossed)) * haylen_fog_limits.x;
 }
@@ -235,7 +243,10 @@ vec4 haylen_fog_ray(vec3 point, vec3 direction, float meters, vec2 pixel, int ey
     air.toward[1] = haylen_air_toward[1].xyz;
     air.light[0] = haylen_air_light[0].rgb;
     air.light[1] = haylen_air_light[1].rgb;
-    return haylen_media_join(fog, haylen_air_ray(air, point - direction * meters, direction, meters));
+
+    vec3 from = point - direction * meters;
+    float start = min(haylen_view_reach(from, direction), max(meters, 0.0));
+    return haylen_media_join(fog, haylen_air_ray(air, from + direction * start, direction, meters - start));
 }
 
 // The fog between the eye and the background of the view, as much of it as the fog lays over the background. The sky already holds its air.

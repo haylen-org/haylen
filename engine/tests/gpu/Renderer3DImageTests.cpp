@@ -8292,6 +8292,15 @@ TEST_P(GpuRenderer3DTest, ReflectsWhatStandsInFrontOfAMirrorUpright) {
     expectColor(image, kSize / 2 - 6, kSize / 2 - 4, sky);
     expectColor(image, kSize / 2, kSize / 2 - 10, sky);
     expectColor(image, 2, 2, math::Color::black());
+
+    // The fog of the 6 meters from the square over the mirror to the eye counts once, in part in the view of the mirror, which starts at its plane, and in part in front of the mirror.
+    constexpr float kDensity = 0.1F;
+    world->setFog(lighting3d::Fog3D::create({.color = math::Color::fromHex(0x0000FFFFU), .density = kDensity}));
+    playScene(draw, 3);
+    const math::Color seen = readTarget(target).getPixel(kSize / 2 + 5, kSize / 2 - 4).getLinear();
+    const float passes = std::exp(-kDensity * 6.0F);
+    EXPECT_NEAR(seen.r, passes, 0.02F);
+    EXPECT_NEAR(seen.b, 1.0F - passes, 0.02F);
 }
 
 // A panorama from inside a box whose six walls each have a color of their own shows each wall where its layout looks: the equirectangular image looks ahead at its middle column, to the right at three quarters, to the left at a quarter, behind at its edges, up at its top row and down at its bottom row, the faces of a cube show the walls of positive x, negative x, positive y, negative y, positive z and negative z in that order, and each eye of a stereo panorama shows the walls in its half of the image.

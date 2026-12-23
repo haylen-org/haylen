@@ -116,6 +116,8 @@ A surface whose `toneMapped` is `false` shows its color as it is written, so it 
 
 Transparent surfaces lie in front of an image that already holds its own fog. So a window covers what lies behind it with the fog up to the window alone, a spark that adds light only adds less of it, and a surface that multiplies what lies behind it fades to one that changes nothing. A [transmissive surface](materials.md) takes away the fog in front of it from the light that it lets through and lays it over itself once.
 
+The view of a [mirror or a portal](cameras.md#mirrors-refractors-and-portals) starts at the oblique plane of its camera, the surface that shows its image, and its fog starts there too. The mesh of the mirror then takes the fog in front of it like any other surface, so the fog of the whole way counts once. The [water](surfaces.md#reflections) of a world does the same with what it mirrors and lets through.
+
 The [reflection probes](reflection-probes.md) and the [skies captured from the scene](environment.md#skies-captured-from-the-scene) see the fog of their world. The debug views and the picks see none. A view with [path tracing](path-tracing.md) follows its paths through the clear world and lays the fog over the finished image.
 
 ## A fog of one camera

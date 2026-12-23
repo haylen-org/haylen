@@ -332,6 +332,8 @@ A flat surface that shows another view, a mirror, the face of water or glass tha
 - A refractor looks into what lies behind its surface with an index of refraction, such as 1.33 from air into water. Each point behind the surface shows at the depth that refraction gives it for a view straight onto the surface, such as the floor of a pool that looks closer than it is.
 - A portal looks out of its exit as the camera looks into its entrance, scaled by the width of the exit over the width of the entrance, so the exit takes the proportions of the entrance.
 
+The view of a mirror, a refractor or a portal starts at its surface, and so does its [fog](fog.md). The material of the surface adds the fog between the eye and the surface, as every material does, so the fog of the whole way counts once.
+
 ```lua
 local m = require('haylen.math')
 local graphics = require('haylen.graphics')

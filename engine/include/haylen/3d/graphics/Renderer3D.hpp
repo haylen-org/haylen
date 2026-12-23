@@ -141,7 +141,7 @@ class Renderer3D final : public graphics::FrameSource {
     static constexpr std::size_t kInstanceRecordSize = 144;
 
     // The header of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters, the shares of the light of the screen, the settings and the turn of the environment and the nine spherical harmonics of its ambient light in twenty rows of four numbers, and then the light, the numbers, the limits, the sun and the light of the sun of its fog.
-    static constexpr std::size_t kLightsBlockSize = 35 * 16;
+    static constexpr std::size_t kLightsBlockSize = 36 * 16;
 
     // The record of each light that the view takes, four rows of four numbers, which the GPU takes again with the header.
     static constexpr std::size_t kLightRecordSize = 4 * 16;
