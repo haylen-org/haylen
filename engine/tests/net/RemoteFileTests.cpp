@@ -260,6 +260,13 @@ TEST_F(RemoteFileTest, OpensOnceTheServerAnsweredWhereThePlatformCannotWait) {
     EXPECT_LE(server.getExchanges().size(), 1U);
 }
 
+// Many servers mark the validator of a file that they compress as weak, and answer the whole file to a range that names it.
+TEST_F(RemoteFileTest, ReadsTheRangesOfAServerWithWeakValidators) {
+    server.setWeakValidators(true);
+    const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
+    EXPECT_EQ(readAt(remote, 700000, 5000), file.substr(700000, 5000));
+}
+
 TEST_F(RemoteFileTest, AsksAgainForARangeThatEndedEarly) {
     const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
     server.dropAfter(1000, 1);

@@ -192,7 +192,7 @@ bool ContentServer::respond(LoopbackPeer& peer, const std::string& head) {
     Answer answer{.status = partial ? 206 : 200};
     answer.offset = shiftsRanges && partial ? first + 1 : first;
     answer.length = size == 0 ? 0 : last - answer.offset + 1;
-    answer.fields = std::format("ETag: {}\r\nAccept-Ranges: bytes\r\n", validator);
+    answer.fields = std::format("ETag: {}{}\r\nAccept-Ranges: bytes\r\n", weak ? "W/" : "", validator);
     if (partial) {
         answer.fields += std::format("Content-Range: bytes {}-{}/{}\r\n", answer.offset, last, size);
     }

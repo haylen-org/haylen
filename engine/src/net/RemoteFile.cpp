@@ -39,6 +39,12 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         bool stalled = false;
     };
 
+    // The first byte of an answer and the size of its whole file.
+    struct Range {
+        std::uint64_t first = 0;
+        std::uint64_t size = 0;
+    };
+
     // A callback of `whenReady` and the bytes it waits for.
     struct Waiter {
         std::uint64_t offset = 0;
@@ -154,19 +160,21 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             return;
         }
 
-        // A later range that comes whole belongs to another version of the file, and an error status is a failure that the next read tries again.
-        if (head.status == 206) {
+        // A later range that comes whole or names another size belongs to another version of the file, while an error status and a range that nobody asked for are failures that the next read tries again.
+        const std::optional<Range> range = head.status == 206 ? readRange(head.findHeader("Content-Range").value_or("")) : std::nullopt;
+        if (range && range->size == size && range->first == fetch.nextBlock * kBlockBytes) {
             return;
         }
 
         fetch.rejected = true;
         fetch.transfer.cancel();
-        if (head.status < 400) {
+        if (head.status >= 400) {
+            lastFailure = std::format("The server answered a range of \"{}\" with the status {}.", address, head.status);
+        } else if (range && range->size == size) {
+            lastFailure = std::format("The server of \"{}\" answered another range than the one it was asked for.", address);
+        } else {
             fail(std::format("The file \"{}\" changed on its server while it was read.", address));
-            return;
         }
-
-        lastFailure = std::format("The server answered a range of \"{}\" with the status {}.", address, head.status);
     }
 
     // A ranged answer serves every offset of a file of a known size, a whole answer with a size sends the file from its start, which must fit the cache, and a whole answer without a size is a live source.
@@ -179,17 +187,20 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
 
         if (head.status == 206) {
-            const std::optional<std::uint64_t> total = readTotal(head.findHeader("Content-Range").value_or(""));
-            if (!total) {
+            const std::optional<Range> range = readRange(head.findHeader("Content-Range").value_or(""));
+            if (!range || range->first != 0) {
                 fetch.rejected = true;
                 fetch.transfer.cancel();
-                fail(std::format("The server of \"{}\" answered a range without the size of the file.", address));
+                fail(std::format("The server of \"{}\" answered the first range of the file without its size or with other bytes.", address));
                 return;
             }
 
             kind = Kind::Ranges;
-            size = *total;
-            validator = std::string(head.findHeader("ETag").value_or(""));
+            size = range->size;
+
+            // HTTP lets `If-Range` name only a strong validator, so a server that marks its own as weak tells a changed file by its size alone.
+            const std::string_view tag = head.findHeader("ETag").value_or("");
+            validator = tag.starts_with("W/") ? std::string() : std::string(tag);
             for (std::uint64_t block = getBlockCount(); block < fetch.endBlock; ++block) {
                 requested.erase(block);
             }
@@ -209,21 +220,31 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
     }
 
-    // Reads the size of the file from a `Content-Range` such as `bytes 0-1023/52000`, which a server that does not know it writes as `*`.
-    [[nodiscard]] static std::optional<std::uint64_t> readTotal(std::string_view range) {
-        const std::size_t slash = range.rfind('/');
-        if (!range.starts_with("bytes ") || slash == std::string_view::npos) {
+    // Reads a `Content-Range` such as `bytes 0-1023/52000`, or nothing where a server that does not know the size of the file writes it as `*`.
+    [[nodiscard]] static std::optional<Range> readRange(std::string_view text) {
+        const std::size_t dash = text.find('-');
+        const std::size_t slash = text.rfind('/');
+        if (!text.starts_with("bytes ") || dash == std::string_view::npos || slash == std::string_view::npos || slash < dash) {
             return std::nullopt;
         }
 
-        const std::string_view text = range.substr(slash + 1);
-        std::uint64_t total = 0;
-        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), total);
+        const std::optional<std::uint64_t> first = readNumber(text.substr(6, dash - 6));
+        const std::optional<std::uint64_t> size = readNumber(text.substr(slash + 1));
+        if (!first || !size) {
+            return std::nullopt;
+        }
+
+        return Range{.first = *first, .size = *size};
+    }
+
+    [[nodiscard]] static std::optional<std::uint64_t> readNumber(std::string_view text) {
+        std::uint64_t number = 0;
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
         if (error != std::errc{} || end != text.data() + text.size()) {
             return std::nullopt;
         }
 
-        return total;
+        return number;
     }
 
     void receiveBytes(Fetch& fetch, std::string_view chunk) {
@@ -299,7 +320,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
         if (fetch->stalled) {
             lastFailure = std::format("The server of \"{}\" sent no bytes of a range for {} seconds.", address, getTimeoutSeconds());
-        } else if (lastFailure.empty() || ended) {
+        } else if (!fetch->rejected && (lastFailure.empty() || ended)) {
             lastFailure = ended ? ended->message : std::format("The server of \"{}\" ended a range before its last byte.", address);
         }
 

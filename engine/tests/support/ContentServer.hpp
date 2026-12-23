@@ -18,7 +18,7 @@
 
 namespace haylen::test {
 
-// A local HTTP server that serves the files of a folder the way a content delivery network serves protected content: whole or by a single byte range, with a strong validator per file and `If-Range`. It can also misbehave on purpose, ignoring ranges, sending files without their sizes, answering with another status, dropping the connection part way, stalling or answering another range, and it records every request so tests see what a client asked for.
+// A local HTTP server that serves the files of a folder the way a content delivery network serves protected content: whole or by a single byte range, with a strong validator per file and `If-Range`. It can also misbehave on purpose, ignoring ranges, sending files without their sizes, answering with another status, marking its validators as weak, dropping the connection part way, stalling or answering another range, and it records every request so tests see what a client asked for.
 class ContentServer final {
   public:
     struct Exchange {
@@ -80,6 +80,11 @@ class ContentServer final {
         return mostConcurrent;
     }
 
+    // Marks the validators as weak, which `If-Range` never matches.
+    void setWeakValidators(bool value) noexcept {
+        weak = value;
+    }
+
     // Answers ranges one byte later than asked.
     void setShiftsRanges(bool value) noexcept {
         shiftsRanges = value;
@@ -126,6 +131,7 @@ class ContentServer final {
     std::atomic<int> concurrent = 0;
     std::atomic<int> mostConcurrent = 0;
     std::atomic<bool> shiftsRanges = false;
+    std::atomic<bool> weak = false;
     std::atomic<std::uint64_t> dropBytes = 0;
     std::atomic<int> drops = 0;
     std::atomic<bool> stopping = false;
