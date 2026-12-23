@@ -171,6 +171,32 @@ TEST_F(EmbeddedRuntimeTest, ShowsTheReasonWhenItsManifestIsInvalid) {
     EXPECT_EQ(updates, 0);
 }
 
+// The application of the program plays an app whose options name none, and a program without one says what the app needs.
+TEST_F(EmbeddedRuntimeTest, PlaysWithTheApplicationOfTheProgram) {
+    std::function<std::unique_ptr<core::Application>()>& program = app.engine().getKernel().getProgram().createApplication;
+    // clang-format off
+    program = [this] {
+        return std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) { set.add(std::make_unique<Child>(*this)); });
+    };
+    // clang-format on
+    const std::string manifest = R"({"name": "Test Child", "identifier": "com.haylen.app.child"})";
+    auto package = std::make_shared<io::MemoryPackage>("child");
+    package->setFile("haylen.json", std::vector<std::uint8_t>(manifest.begin(), manifest.end()));
+    const std::shared_ptr<EmbeddedRuntime> runtime = app.engine().getService<EmbeddedRuntimesPlugin>().create({.package = std::move(package)});
+    std::string message;
+    runtime->failed.connect([&message](const core::AppError& error, std::string_view) { message = error.getMessage(); });
+    runtime->start();
+    app.frames(3);
+    EXPECT_GE(updates, 1);
+    EXPECT_EQ(message, "");
+
+    runtime->stop();
+    program = {};
+    runtime->start();
+    ASSERT_TRUE(app.frameUntil([&message] { return !message.empty(); }));
+    EXPECT_NE(message.find("This program has no application that plays an embedded app."), std::string::npos) << message;
+}
+
 TEST_F(EmbeddedRuntimeTest, QuitsAloneWithItsStatus) {
     std::optional<std::uint8_t> status;
     onUpdate = [](core::Engine& engine) { engine.quit(3); };

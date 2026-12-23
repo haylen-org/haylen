@@ -132,6 +132,20 @@ struct EmbeddedRuntime::State {
         return std::make_shared<io::OverlayPackage>(std::move(source));
     }
 
+    // The application that the options name plays the app, or the one of the program without it.
+    [[nodiscard]] std::unique_ptr<core::Application> makeApplication() const {
+        if (options.createApplication) {
+            return options.createApplication();
+        }
+
+        const core::Kernel::Program& program = host.getKernel().getProgram();
+        if (!program.createApplication) {
+            throw std::logic_error("This program has no application that plays an embedded app. Name one in the option \"createApplication\" of the embedded app.");
+        }
+
+        return program.createApplication();
+    }
+
     // The plugins of the contract that the program has for its apps and that the embedded app lists in `haylen.json` join its engine as they join every engine of the program, while a plugin whose engine part the program lacks runs its Lua API alone.
     [[nodiscard]] std::vector<core::AppPlugins::Entry> findAppPlugins(const io::Package& source) const {
         const std::map<std::string, core::AppConfig::Plugin> listed = core::AppConfig::readPlugins(source);
@@ -526,7 +540,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     std::optional<core::PluginSet> plugins;
     core::AppConfig config;
     try {
-        application = current.options.createApplication ? current.options.createApplication() : program.createApplication();
+        application = current.makeApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*current.package);
         const std::vector<core::AppPlugins::Entry> appPlugins = current.findAppPlugins(*current.package);
         plugins.emplace(core::Engine::createPlugins(setup, *application, program.builtIns, enginePlugins, appPlugins, current.package));
