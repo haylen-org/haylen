@@ -43,6 +43,15 @@ class ProcessTest:
         assert output.getvalue() == ""
         assert (tmp_path / "command.log").read_text(encoding="utf-8") == f"$ {Terminal.command_line(command)}\nThe tool writes this line.\n"
 
+    def test_a_tool_that_ends_before_it_reads_its_input_answers_with_its_exit_status(self, tmp_path):
+        output = io.StringIO()
+        process = Process(Terminal(output, output, {}, tmp_path / "command.log"), Clock())
+        command = [sys.executable, "-c", "import sys; sys.exit('The tool cannot start.')"]
+        # The text is larger than the pipe between the two, so its write waits for a tool that never reads it.
+        code = process.exchange(command, "x" * 1_000_000, lambda line: False, cwd=tmp_path, env=None, seconds=60, last="cancel", scrub=str)
+        assert code == 1
+        assert "The tool cannot start." in (tmp_path / "command.log").read_text(encoding="utf-8")
+
     def test_a_tool_that_passes_the_bound_of_a_check_is_stopped_and_fails_with_its_output(self, tmp_path):
         # A driver of the web checks once waited six hours for a browser, so a tool that a check bounds ends with its bound in every way it runs.
         command = [sys.executable, "-c", "import time; print('The tool starts.', flush=True); time.sleep(60)"]

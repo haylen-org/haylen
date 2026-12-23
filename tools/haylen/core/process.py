@@ -197,14 +197,17 @@ class Process:
             ended = False
             with process:
                 try:
-                    process.stdin.write(first + "\n")
-                    process.stdin.flush()
+                    # A tool that ends before it reads its input, such as one whose own start fails, tells why by its exit status and its error output.
+                    with contextlib.suppress(BrokenPipeError):
+                        process.stdin.write(first + "\n")
+                        process.stdin.flush()
                     bound.start()
                     for line in process.stdout:
                         if answer(line):
                             ended = True
                             break
-                    process.stdin.close()
+                    with contextlib.suppress(BrokenPipeError):
+                        process.stdin.close()
                     code = Process.settled(process, parts[0]) if ended else process.wait()
                 except BaseException:
                     Process.break_off(process, last)
