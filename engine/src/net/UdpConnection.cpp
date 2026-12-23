@@ -77,8 +77,15 @@ void UdpConnection::send(Peer::Channel channel, std::span<const std::byte> data)
 
 // Unreliable messages go first, since they carry the latest state, and a message whose pieces the congestion window has no room for is dropped whole, while the pieces of the reliable channels wait for the next write.
 void UdpConnection::write(double now, Output output) {
+    for (const Acknowledgement& passed : owed) {
+        beginPacket(passed);
+        finishPacket(now, output);
+    }
+
+    owed.clear();
     const std::uint16_t firstSequence = sequence;
-    beginPacket();
+    const Acknowledgement latest = getAcknowledgement();
+    beginPacket(latest);
 
     bool dropping = false;
     for (std::size_t index = 0; index < datagramCount; ++index) {
@@ -93,7 +100,7 @@ void UdpConnection::write(double now, Output output) {
 
         if (!hasRoom(datagram.data.size())) {
             finishPacket(now, output);
-            beginPacket();
+            beginPacket(latest);
         }
 
         writePiece(2, datagram.group, datagram.index, datagram.count, datagram.data);
@@ -111,7 +118,7 @@ void UdpConnection::write(double now, Output output) {
 
             if (!hasRoom(piece.size)) {
                 finishPacket(now, output);
-                beginPacket();
+                beginPacket(latest);
             }
 
             writePiece(channel, piece.id, piece.index, piece.count, getBytes(outbox, piece));
@@ -127,10 +134,12 @@ void UdpConnection::write(double now, Output output) {
     if (current->refCount > 0 || packet.size() > UdpProtocol::kDataHeaderSize || (!wrote && (acknowledgementDue || now - lastSent >= kKeepAlive))) {
         finishPacket(now, output);
     }
+
+    acknowledgementDue = false;
 }
 
 // The slot of the packet in the ring of sent packets keeps where the IDs of its pieces start in the ring of piece references, so the acknowledgement of the packet acknowledges them.
-void UdpConnection::beginPacket() {
+void UdpConnection::beginPacket(const Acknowledgement& carried) {
     current = &sentPackets[sequence % kSentPackets];
     if (current->used && current->inFlight) {
         --inFlight;
@@ -143,8 +152,9 @@ void UdpConnection::beginPacket() {
     packet.writeInteger(static_cast<std::uint8_t>(UdpProtocol::Kind::Data));
     packet.writeInteger(id);
     packet.writeInteger(sequence);
-    packet.writeInteger(latestReceived);
-    packet.writeInteger(getAcknowledgedBits());
+    packet.writeInteger(carried.latest);
+    packet.writeInteger(carried.bits);
+    carriedLatest = carried.latest;
 }
 
 bool UdpConnection::hasRoom(std::size_t size) const noexcept {
@@ -181,7 +191,7 @@ void UdpConnection::finishPacket(double now, Output output) {
     output(packet.getBytes());
     ++sequence;
     lastSent = now;
-    acknowledgementDue = false;
+    answered = carriedLatest;
 }
 
 void UdpConnection::read(std::span<const std::byte> data, double now, Deliver deliver) {
@@ -190,6 +200,7 @@ void UdpConnection::read(std::span<const std::byte> data, double now, Deliver de
     const auto packetSequence = reader.readInteger<std::uint16_t>();
     const auto acknowledged = reader.readInteger<std::uint16_t>();
     const auto bits = reader.readInteger<std::uint32_t>();
+    keepAcknowledgement(packetSequence);
     if (!markSeen(packetSequence)) {
         return;
     }
@@ -272,6 +283,21 @@ bool UdpConnection::markSeen(std::uint16_t packetSequence) {
     seen[slot] = true;
     seenSequences[slot] = packetSequence;
     return true;
+}
+
+// One packet acknowledges the newest packet and the few before it, so when more arrive before the next write, such as a large message in one frame, the ones that the bits would leave out are kept for a packet of their own, and none of them counts as lost.
+void UdpConnection::keepAcknowledgement(std::uint16_t packetSequence) {
+    const bool leavesOut = isNewer(packetSequence, static_cast<std::uint16_t>(answered + kAcknowledgedBits + 1));
+    if (!receivedAny || !leavesOut || answered == latestReceived || !isNewer(packetSequence, latestReceived)) {
+        return;
+    }
+
+    owed.push_back(getAcknowledgement());
+    answered = latestReceived;
+}
+
+UdpConnection::Acknowledgement UdpConnection::getAcknowledgement() const noexcept {
+    return Acknowledgement{.latest = latestReceived, .bits = getAcknowledgedBits()};
 }
 
 std::uint32_t UdpConnection::getAcknowledgedBits() const noexcept {

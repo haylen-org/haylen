@@ -230,6 +230,19 @@ TEST_F(UdpConnectionTest, ShrinksItsCongestionWindowWhenTheNetworkLosesPackets) 
     EXPECT_LT(first.getCongestionWindow(), grown / 2.0);
 }
 
+// Many packets that arrive in one frame are all acknowledged, so a network that loses nothing shows no loss and a large message sends no piece twice.
+TEST_F(UdpConnectionTest, AcknowledgesEveryPacketOfALargeMessage) {
+    const std::string payload = makeMessage('o', 0, kMaxMessageSize);
+    for (int message = 0; message < 40; ++message) {
+        first.send(Peer::Channel::ReliableOrdered, bytesOf(payload));
+        runFor(0.1);
+    }
+
+    ASSERT_TRUE(stepUntil([&] { return secondReceived.size() == 40; }, 10.0));
+    EXPECT_EQ(first.getStats().loss, 0.0F);
+    EXPECT_GT(first.getCongestionWindow(), 64.0);
+}
+
 // Two idle sides keep each other from timing out with their acknowledgements, and a side whose packets stop arriving falls silent.
 TEST_F(UdpConnectionTest, KeepsAnIdleConnectionAliveAndFallsSilentWhenTheNetworkDrops) {
     ASSERT_FALSE(stepUntil([&] { return first.getSilence(now) > 2.0 * UdpConnection::kKeepAlive; }, 10.0));

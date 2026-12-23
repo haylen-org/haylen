@@ -140,6 +140,12 @@ class UdpConnection final {
         bool inFlight = false;
     };
 
+    // The newest packet that arrived and those before it, one bit each, as a packet tells them to the other side.
+    struct Acknowledgement {
+        std::uint16_t latest = 0;
+        std::uint32_t bits = 0;
+    };
+
     // The piece that `read` takes from a packet.
     struct Incoming {
         Peer::Channel channel = Peer::Channel::ReliableOrdered;
@@ -181,6 +187,8 @@ class UdpConnection final {
     [[nodiscard]] static std::span<const std::byte> getBytes(const Outbox& outbox, const Piece& piece) noexcept;
 
     [[nodiscard]] bool markSeen(std::uint16_t sequence);
+    void keepAcknowledgement(std::uint16_t sequence);
+    [[nodiscard]] Acknowledgement getAcknowledgement() const noexcept;
     [[nodiscard]] std::uint32_t getAcknowledgedBits() const noexcept;
     void readAcknowledgements(std::uint16_t acknowledged, std::uint32_t bits, double now);
     void acknowledge(std::uint16_t sequence, double now, bool sample);
@@ -198,7 +206,7 @@ class UdpConnection final {
     [[nodiscard]] bool joinPieces(Inbox& inbox, std::uint16_t first, std::uint32_t count);
     [[nodiscard]] Assembly& findAssembly(const Incoming& piece, double now);
 
-    void beginPacket();
+    void beginPacket(const Acknowledgement& carried);
     void writePiece(std::uint8_t channel, std::uint16_t id, std::uint32_t index, std::uint32_t count, std::span<const std::byte> data);
     void finishPacket(double now, Output output);
     [[nodiscard]] bool hasRoom(std::size_t size) const noexcept;
@@ -231,6 +239,11 @@ class UdpConnection final {
     // The newest sequence that arrived, which starts as the one before the first, so the acknowledgements of a side that received nothing yet acknowledge nothing.
     std::uint16_t latestReceived = 0xFFFF;
     bool receivedAny = false;
+
+    // The newest sequence that the last acknowledgement named, the one that the open packet names, and the acknowledgements that wait for the next write.
+    std::uint16_t answered = 0xFFFF;
+    std::uint16_t carriedLatest = 0xFFFF;
+    std::vector<Acknowledgement> owed;
     double lastReceived = 0.0;
 
     double roundTrip = 0.0;
