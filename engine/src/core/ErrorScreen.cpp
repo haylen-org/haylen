@@ -571,6 +571,7 @@ void ErrorScreen::describe(std::size_t index, std::uint64_t id, const math::Rect
     element.id = id;
     element.parent = id == kDialogElement ? 0 : kDialogElement;
     element.bounds = bounds;
+    element.box = bounds;
     element.role = role;
     element.label = label;
     element.value = value;
