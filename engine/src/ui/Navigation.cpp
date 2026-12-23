@@ -244,7 +244,11 @@ void Navigation::beginAppear(Screen& screen) {
     mountScreen(screen);
     screen.state = Screen::State::Appearing;
     notify(screen, [&](Screen& target) { target.appear(engine); });
-    showHosted(screen, true);
+
+    // The hook may have hidden the screen again, such as one that selects another tab.
+    if (screen.state == Screen::State::Appearing) {
+        showHosted(screen, true);
+    }
 }
 
 void Navigation::endAppear(Screen& screen) {

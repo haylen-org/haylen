@@ -136,7 +136,10 @@ void NavigationStack::setShown(bool value) {
 void NavigationStack::apply(std::vector<std::shared_ptr<Screen>> next, const NavigationTransition& transition) {
     checkJoining(next);
     NavigationEffects::Played effect = navigation.getEffects().get(transition.effect);
+
+    // The hooks of the change that ends here may close the stack, which then takes no screens.
     finish();
+    checkOpen();
 
     const std::shared_ptr<Screen> outgoing = getTop();
     const std::shared_ptr<Screen> incoming = next.empty() ? nullptr : next.back();

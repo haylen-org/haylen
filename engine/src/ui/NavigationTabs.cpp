@@ -85,10 +85,19 @@ void NavigationTabs::select(std::string_view id) {
         return;
     }
 
+    // A hook of a screen may select another tab, such as one that needs a login first, and then that selection stands and told its handlers already.
     const std::shared_ptr<NavigationStack>& next = open(entry);
     const std::string previous = std::exchange(selected, entry.tab.id);
     find(previous).stack->setShown(false);
+    if (closed || selected != entry.tab.id) {
+        return;
+    }
+
     next->setShown(true);
+    if (closed || selected != entry.tab.id) {
+        return;
+    }
+
     selectionChanged.emit(selected, previous);
 }
 
