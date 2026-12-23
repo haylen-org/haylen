@@ -20,6 +20,7 @@
 #include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/Degradation3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
+#include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/3d/graphics/PathTracing3D.hpp"
@@ -251,6 +252,11 @@ class Renderer3D final : public graphics::FrameSource {
     // Draws the world in the six directions of its axes around the position of the camera into six images of linear light in the next frame, which become the faces of the sky of the environment, and calls `done` on the frame thread with an empty sentence once the environment holds them, or with the sentence that says why it could not. Each face is a view of a right angle with the settings of the camera, without its turn, its exposure, its automatic exposure, its post chain with the tone mapping, its effects of the screen, its antialiasing, its stereo, its viewport and its scissor, so the faces hold the light of the world as the views that read the environment take it, such as the surroundings that a shiny object reflects where it stands. The environment becomes a sky of faces with its other options as they were and bakes the faces as it bakes every sky. Throws `std::invalid_argument` without a world, for a resolution outside 1 to `lighting3d::Environment3D::kMaxResolution`, a camera with an oblique plane or a background image, on a device that draws no 3D views into images of half floats, and for every camera that `render` refuses.
     void captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, lighting3d::Environment3D environment, const SkyOptions& options, SkyCallback done, core::Lifetime owner = {});
 
+    using ImpostorCallback = std::function<void(const std::optional<Impostor3D::Baked>& baked, const std::string& error)>;
+
+    // Bakes the impostor of a model, a mesh with its materials such as a tree that the app grew, from the views of its finest level of detail at rest, and calls `done` on the frame thread with the impostor, or with nothing and the sentence that says why it could not. The views draw over the next frames, a few in each, without light and without the wind of the scene, one bake after another, and the images take the base color, the normal, the depth, the occlusion, the roughness and the metallic share of the surfaces, while the light that a material gives off stays out of them. A surface shader of the app gives its base color, its normal and its roughness. The renderer keeps the mesh and the materials while anything holds one of the images, and draws the images again over the frames after another GPU device replaced a lost one. Throws `std::invalid_argument` for a mesh that is no mesh or covers a single point, no materials, a material that blends, options out of range, images larger than the device holds, a device that samples no depth or draws into no half floats, and a feature of the app or a variant of a surface shader that the views need and miss.
+    void bakeImpostor(const Mesh3D& mesh, std::vector<Material3D> materials, const Impostor3D::Options& options, ImpostorCallback done, core::Lifetime owner = {});
+
     using PrepareCallback = std::function<void(const std::string& error)>;
 
     // Compiles the pipelines that the views of the world through a camera with these settings need before the first of them shows, such as behind a loading screen, and calls `done` on the frame thread with an empty sentence once they are ready, or with the sentence that says why they could not. Over the next frames the renderer draws the world as it is in each of them into a small image that nobody sees: one instance for all those that share a mesh, materials, layers and shadows, at every level of detail, whether it is hidden, far away or out of the sight of the camera, besides an instance that shows none of its copies, with its casters for the shadow maps of the lights that the camera sees and with the effects, the antialiasing and the tone mapping of the camera. The views of the app draw on meanwhile, and one preparation runs after another. A world that gains a mesh or a material of another kind later compiles what that kind needs once it draws. Throws `std::invalid_argument` without a world, for a stereo camera and for every camera that `render` refuses.
@@ -297,6 +303,9 @@ class Renderer3D final : public graphics::FrameSource {
 
     // Whether a reflection probe or a grid of light probes that the last frame saw has a capture to draw, which asks for the next frame.
     [[nodiscard]] bool isCapturingProbes() const noexcept;
+
+    // Whether a bake of an impostor has views to draw or hands its impostor out in the next frame, which asks for that frame.
+    [[nodiscard]] bool isBakingImpostors() const noexcept;
 
     // Whether a view of the frame sees a reflection probe that has no light yet, or a grid of light probes small enough to wait for. The 3D plugin marks such a frame incomplete, so the splash screen stays until the first captures show.
     [[nodiscard]] bool isAwaitingProbes() const noexcept;

@@ -444,6 +444,34 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         return math::Vec3{std::copysign(1.0F - std::abs(down), across), height, std::copysign(1.0F - std::abs(across), down)}.getNormalized();
     }
 
+    // Expects that an impostor of the ball looks like the ball from three sides, lit by a sun and cut by a wall.
+    void expectSameLook(const graphics3d::RenderWorld3D::InstanceOptions& model, const graphics3d::RenderWorld3D::InstanceOptions& impostor) {
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, 0.3F, -1.0F}.getNormalized()}));
+        addAt(makeTriangle(), 0.5F, {1.0F, 0.0F, 0.0F, 1.0F});
+        for (const math::Vec3 side : {math::Vec3{0.0F, 0.0F, 1.0F}, math::Vec3{1.0F, 0.6F, 0.8F}, math::Vec3{-0.3F, -1.0F, 0.2F}}) {
+            camera.position = side.getNormalized() * 4.0F;
+            camera.lookAt({});
+            const graphics3d::MeshInstance3D shown = world->add(model);
+            const graphics::Image expected = readScene();
+            world->remove(shown);
+            const graphics3d::MeshInstance3D copy = world->add(impostor);
+            const graphics::Image actual = readScene();
+            world->remove(copy);
+
+            int different = 0;
+            for (int y = 0; y < kSize; ++y) {
+                for (int x = 0; x < kSize; ++x) {
+                    const math::Color first = expected.getPixel(x, y).getLinear();
+                    const math::Color second = actual.getPixel(x, y).getLinear();
+                    different += std::max({std::abs(first.r - second.r), std::abs(first.g - second.g), std::abs(first.b - second.b)}) > 0.1F ? 1 : 0;
+                }
+            }
+
+            // The ball covers about 650 pixels, whose edge alone may differ.
+            EXPECT_LT(different, 130) << "from " << side.x << ", " << side.y << ", " << side.z;
+        }
+    }
+
     // The model of a file that holds the impostor of the ball, with the colors, the normals and the depths of every view.
     [[nodiscard]] static graphics3d::ModelData3D getBallImpostor() {
         constexpr int kViews = 12;
@@ -7134,31 +7162,37 @@ TEST_P(GpuRenderer3DTest, DrawsTheImpostorOfAModelFileLikeTheModel) {
     const graphics3d::Mesh3D mesh = graphics3d::Mesh3D::create(graphics, ball);
     const graphics3d::Material3D paint = graphics3d::Material3D::create({.metallic = 0.0F, .roughness = 1.0F});
     const graphics3d::Model3D impostor = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().createModel(graphics, getBallImpostor());
-    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, 0.3F, -1.0F}.getNormalized()}));
-    addAt(makeTriangle(), 0.5F, {1.0F, 0.0F, 0.0F, 1.0F});
+    expectSameLook({.mesh = mesh, .materials = {paint}}, {.mesh = impostor.getMeshes()[0], .materials = {impostor.getMeshMaterials(0)[0]}});
+}
 
-    for (const math::Vec3 side : {math::Vec3{0.0F, 0.0F, 1.0F}, math::Vec3{1.0F, 0.6F, 0.8F}, math::Vec3{-0.3F, -1.0F, 0.2F}}) {
-        camera.position = side.getNormalized() * 4.0F;
-        camera.lookAt({});
-        const graphics3d::MeshInstance3D model = world->add({.mesh = mesh, .materials = {paint}});
-        const graphics::Image expected = readScene();
-        world->remove(model);
-        const graphics3d::MeshInstance3D copy = world->add({.mesh = impostor.getMeshes()[0], .materials = {impostor.getMeshMaterials(0)[0]}});
-        const graphics::Image actual = readScene();
-        world->remove(copy);
-
-        int different = 0;
-        for (int y = 0; y < kSize; ++y) {
-            for (int x = 0; x < kSize; ++x) {
-                const math::Color first = expected.getPixel(x, y).getLinear();
-                const math::Color second = actual.getPixel(x, y).getLinear();
-                different += std::max({std::abs(first.r - second.r), std::abs(first.g - second.g), std::abs(first.b - second.b)}) > 0.1F ? 1 : 0;
-            }
-        }
-
-        // The ball covers about 650 pixels, whose edge alone may differ.
-        EXPECT_LT(different, 130) << "from " << side.x << ", " << side.y << ", " << side.z;
+// A model that the app made while it runs, such as a tree that it grew, bakes its impostor on the GPU, which shows as the last level of detail of the model itself and looks like the model from every side.
+TEST_P(GpuRenderer3DTest, BakesTheImpostorOfAMeshThatLooksLikeTheMesh) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    graphics3d::MeshData3D ball = getSphereData(1.0F, true);
+    for (const math::Vec3 position : ball.positions) {
+        ball.colors.push_back(getBallColor(position));
     }
+
+    const graphics3d::Material3D paint = graphics3d::Material3D::create({.metallic = 0.0F, .roughness = 1.0F});
+    const graphics3d::Mesh3D plain = graphics3d::Mesh3D::create(graphics, ball);
+    const std::uint32_t slot = graphics3d::Impostor3D::addLevel(ball, 0.95F);
+    ASSERT_EQ(slot, 1U);
+
+    const graphics3d::Mesh3D mesh = graphics3d::Mesh3D::create(graphics, ball);
+    std::optional<graphics3d::Impostor3D::Baked> baked;
+    std::string failure;
+    const core::LifetimeSource baking;
+    auto& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    // clang-format off
+    renderer.bakeImpostor(mesh, {paint}, {.viewSize = 64}, [&baked, &failure](const std::optional<graphics3d::Impostor3D::Baked>& made, const std::string& error) {
+        baked = made;
+        failure = error;
+    }, baking.getLifetime());
+    // clang-format on
+    ASSERT_TRUE(fixture->frameUntil([&baked, &failure] { return baked.has_value() || !failure.empty(); })) << "The bake never finished.";
+    ASSERT_TRUE(baked.has_value()) << failure;
+
+    expectSameLook({.mesh = plain, .materials = {paint}}, {.mesh = mesh, .materials = {paint, baked->material}});
 }
 
 // A trail of the trail surface of the engine draws a strip of its width through the points its head dropped, turned toward the camera.

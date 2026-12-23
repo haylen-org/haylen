@@ -21,7 +21,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their wind with `setSceneWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, compiles their pipelines ahead with `prepare`, captures them into images with `capture`, into panoramas with `capturePanorama` and into the skies of environments with `captureSky`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their wind with `setSceneWind` the quad of impostors with `newImpostorMesh` and the impostor of a model with `bakeImpostorAsync`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, compiles their pipelines ahead with `prepare`, captures them into images with `capture`, into panoramas with `capturePanorama` and into the skies of environments with `captureSky`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -36,6 +36,7 @@ class Graphics3DBinding final {
     static constexpr std::array<std::string_view, 2> kBenderFields{"center", "radius"};
     static constexpr std::array<std::string_view, 2> kPanoramaFields{"layout", "size"};
     static constexpr std::array<std::string_view, 1> kSkyFields{"resolution"};
+    static constexpr std::array<std::string_view, 3> kImpostorFields{"views", "viewSize", "hemisphere"};
 
     using Stats = haylen::graphics3d::Renderer3D::Stats;
 
@@ -66,6 +67,9 @@ class Graphics3DBinding final {
 
     // Draws the world in the six directions of its axes around a camera into the faces of the sky of an environment in the next frame with `captureSkyAsync(world, camera, environment, {resolution, owner, cancel})`, which returns a promise of the environment once it holds them. The owner and the cancellation stop it as they stop a capture.
     static int captureSky(lua_State* L);
+
+    // Bakes the impostor of a model over the next frames with `bakeImpostorAsync(mesh, materials, {views, viewSize, hemisphere, owner, cancel})`, which returns a promise of a table with the `mesh` and the `material` of the impostor. The owner and the cancellation stop it as they stop a capture.
+    static int bakeImpostor(lua_State* L);
 
     // Finds the surface that a camera shows at a point of the screen through the GPU with `pickAsync(world, camera, x, y, {destination, layers, minAlpha, throughUi, owner, cancel})`, which returns a promise of the table `{instance, copy, submesh, point, distance, part}`, or of nil where no surface shows and where the interface covers the point, unless `throughUi` looks through it. The owner and the cancellation stop it as they stop a capture.
     static int pick(lua_State* L);

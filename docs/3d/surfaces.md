@@ -1235,13 +1235,42 @@ world:setBatch(forest, copies) -- The matrix of each tree places, turns and scal
 
 An impostor shows the model at rest, so a character that moves takes a [vertex animation](#crowds) instead. A part that lets light through, such as glass, covers the share of the pixels that its alpha gives. The profiles of `models` and `textures` of `haylen.json` encode the images of an impostor as they do those of any model, and an app that lists its [features of 3D](rendering.md#features-of-3d) keeps `alphaMask` for its outline.
 
+#### Impostors baked while the app runs
+
+A model that no file holds, such as a tree that the app [grew](procedural.md#trees-that-grow), bakes its impostor while the app runs. The function `graphics3d.bakeImpostorAsync` draws the views of the model on the GPU, a few in each frame, so the app plays on. The tool `meshTools.addImpostorLevel` makes the impostor the last level of detail of the mesh, so one batch draws a whole forest: every tree picks its own level, the near ones show their leaves and the far ones cost two triangles each.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+
+local Forest = {}
+
+-- Draws the data of a grown tree at the places of a forest, as an impostor once a tree covers less than 12 percent of the view.
+function Forest.plant(world, data, materials, copies)
+    async.spawn(function()
+        local levels, slot = graphics3d.meshTools.addImpostorLevel(data, {screenSize = 0.12})
+        local mesh = graphics3d.newMesh(levels)
+        local impostor = graphics3d.bakeImpostorAsync(mesh, materials, {viewSize = 128, hemisphere = true}):await()
+        materials[slot] = impostor.material
+        world:setBatch(world:add({mesh = mesh, materials = materials}), copies)
+    end)
+end
+```
+
+- The bake takes the finest level of the mesh at rest, in still air. The far trees therefore do not sway, which no eye sees at their size.
+- Every material must be opaque or have the alpha mode `'mask'`, as leaves on cards do. A material that blends or lets light through stops the call with an error, since an impostor holds one surface at each of its points.
+- The images hold the base color, the normal, the depth, the occlusion, the roughness and the metallic share of the model, and not the light that a material gives off. A material with a surface shader of its own, such as the foliage surface, gives its color, its normal and its roughness.
+- The views draw with the shaders of `screenEffects` and `alphaMask`, so an app that lists its [features of 3D](rendering.md#features-of-3d) keeps both.
+- The images live on the GPU alone. The renderer keeps the mesh and the materials of the model for as long as something uses the impostor, and draws the images again after the system replaced a lost GPU device.
+- The bake ends with its owner, and its promise then rejects with the code `cancelled`.
+
 #### An atlas of your own
 
 The surface `'impostor'` draws an atlas of views that the app makes itself, taken in a circle around a model that stands upright. The function `graphics3d.newImpostorMesh()` makes its quad, from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, and the matrix of each copy gives its width with its `x` axis and its height with its `y` axis. The app renders the views of the atlas, such as through `graphics3d.captureAsync` with a camera that turns around the model, and draws the near models and the far impostors as two batches that a distance splits.
 
 ## From C++
 
-A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::Wind3D::writeTo` writes the wind of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors, `graphics3d::VertexAnimationBaker3D::bake` bakes the clips of a `graphics3d::ModelData3D` into the `graphics3d::VertexAnimationData3D` of a crowd, `graphics3d::VertexAnimation3D::create` takes it to the GPU, with its `makeMaterials` and `getCustomData`, and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
+A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::Wind3D::writeTo` writes the wind of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors, `graphics3d::Impostor3D::addLevel` adds an impostor to a mesh as its last level, `graphics3d::Renderer3D::bakeImpostor` bakes it, `graphics3d::VertexAnimationBaker3D::bake` bakes the clips of a `graphics3d::ModelData3D` into the `graphics3d::VertexAnimationData3D` of a crowd, `graphics3d::VertexAnimation3D::create` takes it to the GPU, with its `makeMaterials` and `getCustomData`, and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
 
 ```cpp
 #include <array>

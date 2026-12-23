@@ -15,6 +15,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "graphics/ImageBinding.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/lua/AsyncJob.hpp"
@@ -320,6 +321,20 @@ int MeshTools3DBinding::addBarycentrics(lua_State* L) {
 }
 
 // Returns a list of `{position, normal, uv, triangle}`, whose triangles count from 1.
+// Lua counts the slots of the materials from 1.
+int MeshTools3DBinding::addImpostorLevel(lua_State* L) {
+    MeshData3D data = lua::Userdata::check<MeshData3D>(L, 1);
+    float screenSize = 0.05F;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kImpostorFields})) {
+        fields->read("screenSize", screenSize);
+    }
+
+    const std::uint32_t slot = haylen::graphics3d::Impostor3D::addLevel(data, screenSize);
+    pushData(L, std::move(data));
+    lua_pushinteger(L, static_cast<lua_Integer>(slot) + 1);
+    return 2;
+}
+
 int MeshTools3DBinding::samplePoints(lua_State* L) {
     const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
     MeshTools3D::SampleOptions options;
@@ -511,7 +526,7 @@ void MeshTools3DBinding::install(lua_State* L) {
 
 void MeshTools3DBinding::push(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"merge", &lua::Binding::native<&merge>}, {"weld", &lua::Binding::native<&weld>}, {"deindex", &lua::Binding::native<&deindex>}, {"reindex", &lua::Binding::native<&reindex>}, {"splitSubmeshes", &lua::Binding::native<&splitSubmeshes>}, {"separate", &lua::Binding::native<&separate>}, {"stripToList", &lua::Binding::native<&stripToList>}, {"interleave", &lua::Binding::native<&interleave>}, {"simplify", &lua::Binding::native<&simplify>}, {"generateLods", &lua::Binding::native<&generateLods>}, {"optimize", &lua::Binding::native<&optimize>}, {"buildMeshlets", &lua::Binding::native<&buildMeshlets>}, {"subdivide", &lua::Binding::native<&subdivide>}, {"tessellate", &lua::Binding::native<&tessellate>}, {"addBarycentrics", &lua::Binding::native<&addBarycentrics>}, {"samplePoints", &lua::Binding::native<&samplePoints>}, {"convexHull", &lua::Binding::native<&convexHull>}, {"bend", &lua::Binding::native<&bend>}, {"sculpt", &lua::Binding::native<&sculpt>}, {"undo", &lua::Binding::native<&undo>}, {"pose", &lua::Binding::native<&pose>}, {"unwrap", &lua::Binding::native<&unwrap>}, {"byteSize", &lua::Binding::native<&byteSize>}, {"dilateLightmap", &lua::Binding::native<&dilateLightmap>}, {"stitchLightmap", &lua::Binding::native<&stitchLightmap>}, {"encodeLightmap", &lua::Binding::native<&encodeLightmap>}, {"mergeAsync", &lua::Binding::native<&mergeAsync>}, {"weldAsync", &lua::Binding::native<&weldAsync>}, {"separateAsync", &lua::Binding::native<&separateAsync>}, {"simplifyAsync", &lua::Binding::native<&simplifyAsync>}, {"generateLodsAsync", &lua::Binding::native<&generateLodsAsync>}, {"optimizeAsync", &lua::Binding::native<&optimizeAsync>}, {"subdivideAsync", &lua::Binding::native<&subdivideAsync>}, {"tessellateAsync", &lua::Binding::native<&tessellateAsync>}, {"addBarycentricsAsync", &lua::Binding::native<&addBarycentricsAsync>}, {"convexHullAsync", &lua::Binding::native<&convexHullAsync>}, {"bendAsync", &lua::Binding::native<&bendAsync>}, {"unwrapAsync", &lua::Binding::native<&unwrapAsync>}, {nullptr, nullptr},
+        {"merge", &lua::Binding::native<&merge>}, {"weld", &lua::Binding::native<&weld>}, {"deindex", &lua::Binding::native<&deindex>}, {"reindex", &lua::Binding::native<&reindex>}, {"splitSubmeshes", &lua::Binding::native<&splitSubmeshes>}, {"separate", &lua::Binding::native<&separate>}, {"stripToList", &lua::Binding::native<&stripToList>}, {"interleave", &lua::Binding::native<&interleave>}, {"simplify", &lua::Binding::native<&simplify>}, {"generateLods", &lua::Binding::native<&generateLods>}, {"optimize", &lua::Binding::native<&optimize>}, {"buildMeshlets", &lua::Binding::native<&buildMeshlets>}, {"subdivide", &lua::Binding::native<&subdivide>}, {"tessellate", &lua::Binding::native<&tessellate>}, {"addBarycentrics", &lua::Binding::native<&addBarycentrics>}, {"addImpostorLevel", &lua::Binding::native<&addImpostorLevel>}, {"samplePoints", &lua::Binding::native<&samplePoints>}, {"convexHull", &lua::Binding::native<&convexHull>}, {"bend", &lua::Binding::native<&bend>}, {"sculpt", &lua::Binding::native<&sculpt>}, {"undo", &lua::Binding::native<&undo>}, {"pose", &lua::Binding::native<&pose>}, {"unwrap", &lua::Binding::native<&unwrap>}, {"byteSize", &lua::Binding::native<&byteSize>}, {"dilateLightmap", &lua::Binding::native<&dilateLightmap>}, {"stitchLightmap", &lua::Binding::native<&stitchLightmap>}, {"encodeLightmap", &lua::Binding::native<&encodeLightmap>}, {"mergeAsync", &lua::Binding::native<&mergeAsync>}, {"weldAsync", &lua::Binding::native<&weldAsync>}, {"separateAsync", &lua::Binding::native<&separateAsync>}, {"simplifyAsync", &lua::Binding::native<&simplifyAsync>}, {"generateLodsAsync", &lua::Binding::native<&generateLodsAsync>}, {"optimizeAsync", &lua::Binding::native<&optimizeAsync>}, {"subdivideAsync", &lua::Binding::native<&subdivideAsync>}, {"tessellateAsync", &lua::Binding::native<&tessellateAsync>}, {"addBarycentricsAsync", &lua::Binding::native<&addBarycentricsAsync>}, {"convexHullAsync", &lua::Binding::native<&convexHullAsync>}, {"bendAsync", &lua::Binding::native<&bendAsync>}, {"unwrapAsync", &lua::Binding::native<&unwrapAsync>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
 }

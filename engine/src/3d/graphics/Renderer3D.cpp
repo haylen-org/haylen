@@ -37,6 +37,7 @@
 #include "3d/graphics/DepthPyramid3D.hpp"
 #include "3d/graphics/DeviceSupport3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
+#include "3d/graphics/ImpostorBakes3D.hpp"
 #include "3d/graphics/InstanceAssembly3D.hpp"
 #include "3d/graphics/InstanceAttributes3D.hpp"
 #include "3d/graphics/InstanceCulling3D.hpp"
@@ -108,6 +109,7 @@
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
 #include "haylen/3d/graphics/ViewCells3D.hpp"
+#include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
@@ -401,12 +403,13 @@ struct Renderer3D::State {
 
     struct View;
 
-    // A block of a surface shader that reads parameters, packed once in a frame: the shader with its version, the place of the block in it, the view whose camera gives the parameters, or none for those of the scene, and where its bytes start.
+    // A block of a surface shader that reads parameters, packed once in a frame: the shader with its version, the place of the block in it, the view whose camera gives the parameters, or none for those of the scene, whether those of the scene leave out its wind, and where its bytes start.
     struct PackedParameters {
         graphics::Shader shader;
         std::uint32_t version = 0;
         std::size_t block = 0;
         const View* view = nullptr;
+        bool still = false;
         std::size_t offset = 0;
     };
 
@@ -648,6 +651,9 @@ struct Renderer3D::State {
 
         // The face of the capture of a reflection probe or of a grid of light probes that the view draws.
         std::optional<ProbeFace3D::Slot> probeFace{};
+
+        // The view of a baked impostor that the view draws.
+        std::optional<ImpostorBakes3D::Slot> impostor{};
 
         // For a view of a group camera: the camera of the group, whose sight culls, chooses the lights and plans the shadows for every view of the group, its projection, and the index of the view that leads the group, which the view that leads it leaves empty.
         const Camera3D* group = nullptr;
@@ -1117,6 +1123,9 @@ struct Renderer3D::State {
         std::vector<BoxCandidate> lightProbeGrids;
         std::size_t lightProbeGridsCut = 0;
         std::optional<ProbeFace3D::Slot> probeFace;
+
+        // The view of a baked impostor that the view draws, whose surfaces give their values in place of their light.
+        std::optional<ImpostorBakes3D::Slot> impostor;
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
         math::Quat environmentRotation = math::Quat::identity();
@@ -2079,7 +2088,7 @@ struct Renderer3D::State {
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds. A pass whose matrix has no inverse names its eye in `ray`.
     void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const ClipPlanes3D& clip, const std::array<float, 4>& outline = {}, const Receiver& receiver = {kEveryLayer, true}, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
-    [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const View* view);
+    [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const View* view, bool still);
     void forgetParameters() noexcept;
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
     [[nodiscard]] static bool readsTime(const Material3D& material);
@@ -2356,6 +2365,11 @@ struct Renderer3D::State {
     void drawProbes(graphics::FrameSource& source, bool whole);
     void drawProbeFace(const ProbeFace3D& face, graphics::FrameSource& source);
     void renderProbeFace(View& view);
+
+    // Throws the sentence that says why the views of an impostor cannot draw the model: a material that blends, or a feature or a variant of a shader that the app leaves out.
+    void checkImpostor(const Mesh3D& mesh, const std::vector<Material3D>& materials) const;
+    void drawImpostors(graphics::FrameSource& source);
+    void renderImpostor(View& view);
     void requestCookieLayers(View& view);
 
     // The details of a light, or nothing for a light whose highlights and layers are those of any light and that has no cookie.
@@ -2443,11 +2457,11 @@ struct Renderer3D::State {
     void prepareDebugView(View& view);
     void drawDebugView(View& view);
     void drawEyeLight(View& view);
-    void drawDebugValues(View& view);
+    void drawDebugValues(const View& view, gpu::Device::Image values);
     void drawDebugMask(View& view);
     [[nodiscard]] const Material3D* findSubstitute(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material);
     [[nodiscard]] bool drawsDebugShader(const graphics::Shader& shader, std::uint64_t bits, Pass pass);
-    void noteDebugShader(DebugView3D view, const graphics::Shader& shader, std::string_view feature);
+    void noteDebugShader(const View& view, const graphics::Shader& shader, std::string_view feature);
     void drawOutlines(View& view);
     [[nodiscard]] MaskView makeMaskView(const View& view, bool jittered) const;
     [[nodiscard]] static Draw takeCopy(const Draw& draw, const RenderWorld3D::Instances& instances, std::uint32_t member, std::uint32_t place);
@@ -2686,6 +2700,9 @@ struct Renderer3D::State {
     Parameters3D parameters;
     std::vector<PackedParameters> packedParameters;
     std::vector<std::byte> parameterBytes;
+
+    // The parameters of the scene without its wind, which the views of impostors draw with, so a tree bakes as it stands in still air.
+    Parameters3D stillParameters;
     float pixelsPerPoint = 1.0F;
     float screenHeadroom = 1.0F;
     graphics::Texture::ColorSpace screenColorSpace = graphics::Texture::ColorSpace::Srgb;
@@ -2804,9 +2821,11 @@ struct Renderer3D::State {
     ProbeTiles3D probeTiles;
     ReflectionProbes3D reflectionProbes;
     LightProbeGrids3D lightProbeGrids;
+    ImpostorBakes3D impostors;
+    graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages) {
     device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
@@ -2832,6 +2851,7 @@ void Renderer3D::State::forgetImages() {
     lightLayers.forget();
     reflectionProbes.forget();
     lightProbeGrids.forget();
+    impostors.forget();
     sessions.forget();
     if (!captures.empty()) {
         CaptureJob& job = captures.front();
@@ -3677,7 +3697,7 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         const graphics::Shader::Block& block = shared[index];
         if (declares(block.slot)) {
             const std::optional<Parameters3D::Place> place = Parameters3D::findPlace(block);
-            gpu.applyUniforms(block.slot, place ? packParameters(options.shader, index, place->ofView ? &view : nullptr) : bytes.subspan(offset, block.size));
+            gpu.applyUniforms(block.slot, place ? packParameters(options.shader, index, place->ofView ? &view : nullptr, view.impostor.has_value()) : bytes.subspan(offset, block.size));
         }
 
         offset += block.size;
@@ -3696,12 +3716,12 @@ std::array<float, 4> Renderer3D::State::getRay(const std::array<float, 16>& view
     return {eye.x / eye.w, eye.y / eye.w, eye.z / eye.w, 1.0F};
 }
 
-// A block of parameters packs once in a frame for the scene or for a view, whatever the draws that read it.
-std::span<const std::byte> Renderer3D::State::packParameters(const graphics::Shader& shader, std::size_t block, const View* view) {
+// A block of parameters packs once in a frame for the scene, for the scene without its wind or for a view, whatever the draws that read it.
+std::span<const std::byte> Renderer3D::State::packParameters(const graphics::Shader& shader, std::size_t block, const View* view, bool still) {
     const std::size_t size = shader.getBlocks()[block].size;
     // clang-format off
     const auto found = std::ranges::find_if(packedParameters, [&](const PackedParameters& packed) {
-        return packed.shader == shader && packed.version == shader.getVersion() && packed.block == block && packed.view == view;
+        return packed.shader == shader && packed.version == shader.getVersion() && packed.block == block && packed.view == view && packed.still == still;
     });
     // clang-format on
     if (found != packedParameters.end()) {
@@ -3711,8 +3731,8 @@ std::span<const std::byte> Renderer3D::State::packParameters(const graphics::Sha
     const std::size_t offset = parameterBytes.size();
     parameterBytes.resize(offset + size);
     const std::span<std::byte> bytes = std::span<std::byte>(parameterBytes).subspan(offset, size);
-    (view != nullptr ? view->camera.parameters : parameters).pack(shader, block, bytes);
-    packedParameters.push_back({.shader = shader, .version = shader.getVersion(), .block = block, .view = view, .offset = offset});
+    (view != nullptr ? view->camera.parameters : still ? stillParameters : parameters).pack(shader, block, bytes);
+    packedParameters.push_back({.shader = shader, .version = shader.getVersion(), .block = block, .view = view, .still = still, .offset = offset});
     return bytes;
 }
 
@@ -9219,7 +9239,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
 
     const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getDrawBits(draw, mesh) | getCutBits(draw) | passBits;
     if (view.debugView != DebugView3D::None && !drawsDebugShader(getSurfaceShader(material), bits & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces)) {
-        noteDebugShader(view.debugView, getSurfaceShader(material), "gbuffer");
+        noteDebugShader(view, getSurfaceShader(material), "gbuffer");
         return;
     }
 
@@ -9453,7 +9473,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
 
     const std::uint64_t bits = getMaskBits(view, draw, mesh, material, ink);
     if (view.debugView != DebugView3D::None && !drawsDebugShader(getSurfaceShader(material), bits & ~kLayoutBits, Pass::Outline)) {
-        noteDebugShader(view.debugView, getSurfaceShader(material), "outline");
+        noteDebugShader(view, getSurfaceShader(material), "outline");
         return;
     }
 
@@ -9638,6 +9658,11 @@ void Renderer3D::State::preparePostMasks(View& view) {
 
 // The debug view that a view shows: the one of its camera, or else the one of every camera, in the views that people see, never in captures, picks and what the world reads.
 DebugView3D Renderer3D::State::findDebugView(const Sight& sight) const noexcept {
+    // A view of an impostor draws the values of its surfaces as the debug views do, the base color first.
+    if (sight.impostor) {
+        return DebugView3D::BaseColor;
+    }
+
     if (sight.capture != 0 || sight.prepares || sight.picks || sight.feedsWorld) {
         return DebugView3D::None;
     }
@@ -9695,7 +9720,7 @@ void Renderer3D::State::prepareDebugView(View& view) {
         view.debugMask.release();
     }
 
-    if (!Substitutes3D::draws(view.debugView)) {
+    if (!Substitutes3D::draws(view.debugView) || view.impostor) {
         view.debugValues = {};
         return;
     }
@@ -9715,7 +9740,7 @@ void Renderer3D::State::drawDebugView(View& view) {
     if (view.debugMask.getImage().isValid()) {
         drawDebugMask(view);
     } else if (view.debugValues.isValid()) {
-        drawDebugValues(view);
+        drawDebugValues(view, view.debugValues.get());
     }
 
     const Camera3D& camera = view.camera;
@@ -9763,9 +9788,9 @@ void Renderer3D::State::drawDebugView(View& view) {
 }
 
 // The surfaces of the G-buffer draw their values only where the depth that they wrote is the one that stayed, so what their alpha cuts away and what other surfaces hide keeps the value of the surface in sight. The base color shows the blended surfaces and the overlays over them too, as the view does.
-void Renderer3D::State::drawDebugValues(View& view) {
+void Renderer3D::State::drawDebugValues(const View& view, gpu::Device::Image values) {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::ColorAttachment color{.image = view.debugValues.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
+    const gpu::Device::ColorAttachment color{.image = values, .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
     const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.surfaceDepths[view.depthIndex].get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-debug3d-values-pass"});
     ++stats.passes;
@@ -9785,7 +9810,7 @@ void Renderer3D::State::drawDebugValues(View& view) {
 
     for (const Draw& draw : view.draws) {
         const bool covers = getDrawQueue(draw) <= Queue::Mask;
-        if (!covers && !colors) {
+        if (!covers && (!colors || view.impostor)) {
             break;
         }
 
@@ -9857,7 +9882,7 @@ const Material3D* Renderer3D::State::findSubstitute(const View& view, const Draw
         return substitute;
     }
 
-    noteDebugShader(view.debugView, shader, {});
+    noteDebugShader(view, shader, {});
     return nullptr;
 }
 
@@ -9884,18 +9909,23 @@ bool Renderer3D::State::drawsDebugShader(const graphics::Shader& shader, std::ui
     return draws;
 }
 
-// The surfaces of a shader of the app reach a debug view through a variant of the feature, and through one without light for the base color, while the other values come from the standard material alone.
-void Renderer3D::State::noteDebugShader(DebugView3D view, const graphics::Shader& shader, std::string_view feature) {
-    const std::string& name = shader.getName();
-    if (std::ranges::any_of(notedShaders, [&](const auto& noted) { return noted.first == view && noted.second == name; })) {
+// The surfaces of a shader of the app reach a debug view through a variant of the feature, and through one without light for the base color, while the other values come from the standard material alone. The bake of an impostor asked for the variants that it needs before it started.
+void Renderer3D::State::noteDebugShader(const View& view, const graphics::Shader& shader, std::string_view feature) {
+    if (view.impostor) {
         return;
     }
 
-    notedShaders.emplace_back(view, name);
-    const std::string_view shown = core::EnumNames<DebugView3D>::name(view);
+    const DebugView3D debug = view.debugView;
+    const std::string& name = shader.getName();
+    if (std::ranges::any_of(notedShaders, [&](const auto& noted) { return noted.first == debug && noted.second == name; })) {
+        return;
+    }
+
+    notedShaders.emplace_back(debug, name);
+    const std::string_view shown = core::EnumNames<DebugView3D>::name(debug);
     if (!feature.empty()) {
         core::Log::info("The debug view \"{}\" leaves out the surfaces of the shader \"{}\", which declares no variant with the feature \"{}\". Add one to its \"@variants\" lines to see them there.", shown, name, feature);
-    } else if (view == DebugView3D::BaseColor) {
+    } else if (debug == DebugView3D::BaseColor) {
         core::Log::info("The debug view \"{}\" shows stripes on the surfaces of the shader \"{}\", which declares no variant without the feature \"lit\". Add one to its \"@variants\" lines to see their color there.", shown, name);
     } else {
         core::Log::info("The debug view \"{}\" shows stripes on the surfaces of the shader \"{}\", since only the standard material gives it that value. Write the value to the base color of the shader and pick the debug view \"baseColor\" to see it.", shown, name);
@@ -12447,6 +12477,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.feedsWorld = sight.feedsWorld;
     view.without = sight.without;
     view.probeFace = sight.probeFace;
+    view.impostor = sight.impostor;
     view.grouped = sight.group != nullptr;
     view.leader = sight.leader.value_or(viewCount);
     view.partner.reset();
@@ -12546,7 +12577,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     findEffects(view);
     const RenderWorld3D::View shownView{.world = world, .camera = view.camera, .destination = view.onScreen ? composer.getViewport().getVisibleRect() : destination, .pixels = {static_cast<float>(width), static_cast<float>(height)}, .viewer = sight.viewer.value_or(camera.position), .screenOrder = view.onScreen ? sight.order : std::nullopt, .hidden = sight.feedsWorld || sight.prepares};
     findPostEffects(view, shownView);
-    const bool measures = sight.capture == 0 && !sight.probeFace && anchors.plan({.camera = given, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = world->hasChanged(), .frame = frame});
+    const bool measures = sight.capture == 0 && !sight.probeFace && !sight.impostor && anchors.plan({.camera = given, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = world->hasChanged(), .frame = frame});
     view.anchorCamera = measures ? &given : nullptr;
     view.sceneDepth.reset();
     view.weighs = camera.transparency == Camera3D::Transparency::Weighted && deviceSupport.weighsTransparency(samples);
@@ -13217,7 +13248,7 @@ void Renderer3D::State::prepareQuality() {
     for (std::size_t index = 0; index < viewCount; ++index) {
         const View& view = views[index];
         const bool second = view.partner && view.leader == *view.partner;
-        if (view.capture != 0 || view.probeFace || view.cells || second || !views[view.leader].shadows.hasTiles()) {
+        if (view.capture != 0 || view.probeFace || view.impostor || view.cells || second || !views[view.leader].shadows.hasTiles()) {
             continue;
         }
 
@@ -13392,6 +13423,73 @@ void Renderer3D::State::drawProbeFace(const ProbeFace3D& face, graphics::FrameSo
     ++(face.slot.owner == ProbeFace3D::Slot::Owner::ReflectionProbe ? stats.reflectionProbeFaces : stats.lightProbeFaces);
 }
 
+void Renderer3D::State::checkImpostor(const Mesh3D& mesh, const std::vector<Material3D>& materials) const {
+    if (!mesh.isValid() || materials.empty() || !std::ranges::all_of(materials, &Material3D::isValid)) {
+        throw std::invalid_argument("An impostor needs the mesh of a model and its materials.");
+    }
+
+    constexpr std::array<std::string_view, 1> kMask{"mask"};
+    const Features3D& features = shaders.getFeatures();
+    std::optional<std::string_view> missing = features.findMissingPackage("impostorbake3d");
+    if (!missing) {
+        missing = features.findMissing(kMask);
+    }
+
+    if (missing) {
+        throw std::invalid_argument(Features3D::describeMissing(*missing));
+    }
+
+    if (!deviceSupport.samplesDepth() || !device.getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::Rgba16Float).render) {
+        throw std::invalid_argument("This device samples no depth image of 3D views or draws into no images of half floats, which the bake of an impostor needs. Bake the impostor with \"haylen app bake impostors\" instead.");
+    }
+
+    for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes(0)) {
+        const Material3D& material = getMaterial(materials, submesh.material);
+        if (getQueue(material) > Queue::Mask) {
+            throw std::invalid_argument("An impostor holds one surface at each of its points, so it takes no material that shows what lies behind it. Give the material the alpha mode \"mask\" or \"opaque\".");
+        }
+
+        if (!material.hasShader()) {
+            continue;
+        }
+
+        Material3D::Options look = material.getOptions();
+        const std::uint64_t surface = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false));
+        static_cast<void>(getVariant(look.shader, surface & ~(kLayoutBits | kContourNormalsBit), Pass::Surfaces));
+        look.model = Material3D::Model::Unlit;
+        static_cast<void>(getVariant(look.shader, getPipelineBits(mesh, Material3D::create(look), false, false) & kMeshVariantBits, Pass::View));
+    }
+}
+
+// The views of impostors land in no image of the app, so the entries of all of them go into one small target that nobody reads.
+void Renderer3D::State::drawImpostors(graphics::FrameSource& source) {
+    impostors.deliver();
+    try {
+        const std::vector<ImpostorBakes3D::Cell> cells = impostors.takeCells();
+        if (cells.empty()) {
+            return;
+        }
+
+        if (!impostorTarget.isValid()) {
+            impostorTarget = device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
+        }
+
+        stillParameters = parameters;
+        stillParameters.remove(Wind3D::kCollection);
+        const auto [format, samples] = checkCamera(cells.front().camera);
+        composer.beginCapture(impostorTarget, math::Color::transparent());
+        for (const ImpostorBakes3D::Cell& cell : cells) {
+            const auto side = static_cast<float>(cell.side);
+            const Sight sight{.camera = &cell.camera, .position = cell.camera.position, .width = cell.side, .height = cell.side, .viewMatrix = cell.camera.getViewMatrix(), .projection = cell.camera.getProjectionMatrix({side, side}, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, side, side}, .feedsWorld = true, .impostor = cell.slot};
+            composer.addEntry(source, addView(cell.world, sight, sight.area, samples, format), 0);
+        }
+
+        composer.endCapture();
+    } catch (const std::invalid_argument& error) {
+        impostors.fail(error.what());
+    }
+}
+
 // A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads, and the two eyes of a pair both draw there, since only what they compile counts.
 void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSource& source) {
     if (!job.target.isValid()) {
@@ -13539,6 +13637,20 @@ void Renderer3D::captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D
     static_cast<void>(current.checkCamera(State::makeSkyCamera(camera, 0)));
     const math::DVec3 origin = world->getOrigin();
     current.skies.push_back({.world = std::move(world), .camera = camera, .origin = origin, .environment = std::move(environment), .resolution = options.resolution, .done = owner.guard(std::move(done)), .owner = owner});
+    current.shaders.preload();
+}
+
+void Renderer3D::bakeImpostor(const Mesh3D& mesh, std::vector<Material3D> materials, const Impostor3D::Options& options, ImpostorCallback done, core::Lifetime owner) {
+    requireRunning();
+    State& current = *state;
+    current.checkImpostor(mesh, materials);
+    bool streams = mesh.isStreamed();
+    std::uint64_t digest = 0;
+    for (const Material3D& material : materials) {
+        streams = current.foldSurface(digest, mesh, material) || streams;
+    }
+
+    current.impostors.add({.mesh = mesh, .materials = std::move(materials), .options = options, .streams = streams}, std::move(done), std::move(owner));
     current.shaders.preload();
 }
 
@@ -13941,7 +14053,7 @@ void Renderer3D::drawCaptures(bool appShown) {
     std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.picks, [](const State::PickJob& job) { return job.owner.isEnded(); });
     current.finishQualityChange();
-    const bool captures = isCapturing() || isCapturingProbes();
+    const bool captures = isCapturing() || isCapturingProbes() || isBakingImpostors();
     if (!captures || current.waitsForShaders()) {
         return;
     }
@@ -13951,8 +14063,9 @@ void Renderer3D::drawCaptures(bool appShown) {
     current.drawPreparations(*this);
     current.drawPicks(*this);
 
-    // The faces of probes keep nothing between frames, so they take the slots after every other view and move none of them.
+    // The faces of probes and the views of impostors keep nothing between frames, so they take the slots after every other view and move none of them.
     current.drawProbes(*this, !appShown);
+    current.drawImpostors(*this);
 }
 
 void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {
@@ -14009,6 +14122,10 @@ void Renderer3D::advanceProbes(double seconds) noexcept {
 
 bool Renderer3D::isCapturingProbes() const noexcept {
     return state->reflectionProbes.isCapturing() || state->lightProbeGrids.isCapturing();
+}
+
+bool Renderer3D::isBakingImpostors() const noexcept {
+    return state->impostors.isBaking();
 }
 
 bool Renderer3D::isAwaitingProbes() const noexcept {
@@ -14663,6 +14780,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->probeTiles.beginFrame(state->frame);
     state->reflectionProbes.beginFrame(state->frame);
     state->lightProbeGrids.beginFrame(state->frame);
+    state->impostors.collect();
     state->substitutes.collect(state->frame);
     state->meshEdges.collect(state->frame);
 }
@@ -15001,6 +15119,8 @@ void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry
         state->renderPreparation(view);
     } else if (view.probeFace) {
         state->renderProbeFace(view);
+    } else if (view.impostor) {
+        state->renderImpostor(view);
     } else {
         state->renderView(view);
     }
@@ -15026,6 +15146,28 @@ void Renderer3D::State::renderProbeFace(View& view) {
     const std::size_t waited = std::exchange(stats.waitingDraws, 0);
     renderView(view);
     view.waiting = view.waiting || waited > 0;
+    stats.waitingDraws = waited;
+    composer.popDebugGroup();
+}
+
+// The view draws its G-buffer and then each value of its surfaces over it, which the bake writes into its images. A cell whose pipelines still compile draws again in the next frame, and the draws it waits for blank no view of the app, so their count leaves the frame with it. The cells share the slots of the views, so none leaves a history to the next.
+void Renderer3D::State::renderImpostor(View& view) {
+    static constexpr std::array<DebugView3D, ImpostorBakes3D::kValues> kValues{DebugView3D::BaseColor, DebugView3D::Metallic, DebugView3D::Occlusion};
+    composer.pushDebugGroup("haylen-impostor3d");
+    const std::size_t waited = std::exchange(stats.waitingDraws, 0);
+    cullCopies(view);
+    drawSurfaces(view);
+    for (std::size_t value = 0; value < kValues.size(); ++value) {
+        view.debugView = kValues[value];
+        drawDebugValues(view, impostors.getValues(value));
+    }
+
+    view.debugView = kValues.front();
+    if (stats.waitingDraws == 0) {
+        impostors.write(*view.impostor, {.depth = view.surfaceDepths[view.depthIndex].get(), .normals = view.surfaceNormals.get(), .reconstruction = makeReconstruction(view), .emptyDepth = depth.reversedDepth ? 0.0F : 1.0F});
+    }
+
+    view.drawnFrame = 0;
     stats.waitingDraws = waited;
     composer.popDebugGroup();
 }
@@ -15386,7 +15528,7 @@ void Renderer3D::composite(std::size_t entry, const graphics::FramePass& pass) {
 
     const State::View& view = current.views[entry];
     const math::Rect2D clip = view.scissor.intersection(pass.bounds);
-    if (view.waiting || view.picks || clip.isEmpty()) {
+    if (view.waiting || view.picks || view.impostor || clip.isEmpty()) {
         return;
     }
 

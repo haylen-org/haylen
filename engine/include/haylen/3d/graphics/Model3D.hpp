@@ -55,7 +55,6 @@ class Model3D final {
         [[nodiscard]] Material3D makeSurface(graphics::Device& device, const Material3D::Options& look, const ModelData3D::Surface& surface) const;
 
         // The material that draws the views of an impostor with the surface shader `octahedral3d`, from the material that holds its images.
-        [[nodiscard]] static Material3D makeImpostor(const Shaders3D& shaders, const Material3D::Options& look, const ModelData3D::Impostor& impostor, const graphics::Texture& normalDepth);
         void addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh);
         [[nodiscard]] std::vector<Material3D> getSlots(std::span<const std::optional<std::size_t>> slotMaterials);
         [[nodiscard]] lighting3d::Environment3D makeEnvironment(const ModelData3D::Environment& environment) const;

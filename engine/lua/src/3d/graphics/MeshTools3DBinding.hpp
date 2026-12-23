@@ -46,6 +46,7 @@ class MeshTools3DBinding final {
     static constexpr std::array<std::string_view, 3> kMeshletFields{"maxVertices", "maxTriangles", "coneWeight"};
     static constexpr std::array<std::string_view, 2> kSubdivideFields{"scheme", "iterations"};
     static constexpr std::array<std::string_view, 1> kBarycentricFields{"edgeAngle"};
+    static constexpr std::array<std::string_view, 1> kImpostorFields{"screenSize"};
     static constexpr std::array<std::string_view, 3> kSampleFields{"count", "seed", "weights"};
     static constexpr std::array<std::string_view, 2> kBendFields{"offset", "stretch"};
     static constexpr std::array<std::string_view, 5> kStrokeFields{"brush", "center", "radius", "strength", "direction"};
@@ -99,6 +100,7 @@ class MeshTools3DBinding final {
     static int subdivide(lua_State* L);
     static int tessellate(lua_State* L);
     static int addBarycentrics(lua_State* L);
+    static int addImpostorLevel(lua_State* L);
     static int samplePoints(lua_State* L);
     static int convexHull(lua_State* L);
     static int bend(lua_State* L);

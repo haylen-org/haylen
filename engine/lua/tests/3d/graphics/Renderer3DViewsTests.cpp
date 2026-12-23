@@ -136,6 +136,42 @@ TEST_F(Renderer3DViewsTest, CapturesASkyIntoAnEnvironment) {
     EXPECT_NE(lua("graphics3d.captureSkyAsync(world, camera, garage, {size = 4})").find("Unknown option \"size\"."), std::string::npos);
 }
 
+// A bake resolves with the impostor of a mesh whose last level of detail it draws, rejects once it is cancelled, and says at the call what it cannot bake.
+TEST_F(Renderer3DViewsTest, BakesTheImpostorOfAMeshAsItsLastLevel) {
+    // clang-format off
+    fixture.runLua(R"(
+        haylen, async = require('haylen'), require('async')
+        data, slot = graphics3d.meshTools.addImpostorLevel(graphics3d.primitives.box({size = m.vec3(1, 1, 1)}), {screenSize = 0.1})
+        box = graphics3d.newMesh(data)
+        paint = graphics3d.newMaterial()
+        async.spawn(function()
+            local impostor = graphics3d.bakeImpostorAsync(box, {paint}, {views = 4, viewSize = 16}):await()
+            materials = {paint}
+            materials[slot] = impostor.material
+            world:add({mesh = box, materials = materials})
+            done = string.format('%d %d %s', slot, #box.lods, tostring(impostor.mesh.sphere.radius > 0))
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }, std::chrono::seconds(60)));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(lua("return done"), "2 1 true");
+
+    // clang-format off
+    fixture.runLua(R"(
+        cancellation = haylen.newCancellation()
+        graphics3d.bakeImpostorAsync(box, {paint}, {cancel = cancellation}):catch(function(_, failure) cancelled = failure.code end)
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return cancelled") != "nil"; }, std::chrono::seconds(60)));
+    EXPECT_EQ(lua("return cancelled"), "cancelled");
+
+    EXPECT_NE(lua("graphics3d.bakeImpostorAsync(box, {paint}, {viewSize = 100})").find("The size of a view of an impostor is a power of two from 16 to 512 pixels, but it is 100."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.bakeImpostorAsync(box, {graphics3d.newMaterial({alphaMode = 'blend'})})").find("so it takes no material that shows what lies behind it."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.meshTools.addImpostorLevel(data)").find("The screen size of the level of an impostor"), std::string::npos);
+}
+
 // A preparation resolves once the pipelines of the world are ready, rejects once it is cancelled, and refuses an option it does not know.
 TEST_F(Renderer3DViewsTest, PreparesAWorldAheadOfItsViews) {
     // clang-format off

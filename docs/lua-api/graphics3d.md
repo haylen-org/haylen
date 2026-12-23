@@ -58,6 +58,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.parameters(name)`](#graphics3dparametersname) | A table or `nil` | [Surface shaders](#surface-shaders) |
 | [`graphics3d.removeParameters(name)`](#graphics3dremoveparametersname) | A boolean | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
+| [`graphics3d.bakeImpostorAsync(mesh, materials, options)`](#graphics3dbakeimpostorasyncmesh-materials-options) | A promise of a table with the mesh and the material of an impostor | [Surface shaders](#surface-shaders) |
 | [`graphics3d.renderWorld(world)`](#graphics3drenderworldworld) | The render world of a world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.newTextPath(curve, options)`](#graphics3dnewtextpathcurve-options) | A curve that a text follows | [TextPath3D](#textpath3d) |
 | [`graphics3d.setClipCap(component, material)`](#graphics3dsetclipcapcomponent-material) | Nothing | [The clip group component](#the-clip-group-component) |
@@ -412,6 +413,7 @@ The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU,
 | `meshTools.subdivide(data, options)` | `MeshData3D` | Smooths the mesh `iterations` times, `1`, from 1 to 6, by the `scheme` `'loop'`, the default, which splits each triangle into four, or `'catmullClark'`, which splits each triangle into three quads of two triangles. The edges that only one triangle holds stay on their curve, a seam of vertices at one position stays closed, and the normals and tangents come again from the smooth positions. |
 | `meshTools.tessellate(data, maxEdgeLength)` | `MeshData3D` | Splits the edges longer than `maxEdgeLength` meters at their middles until none is longer, and the triangles around them with them, so no crack opens. |
 | `meshTools.addBarycentrics(data, options)` | `MeshData3D`, string | Gives the corners of each triangle the coordinates that the [wireframes](../3d/materials.md#wireframes) of materials and the shaders of apps find the edges with, splitting only the vertices whose triangles do not agree on theirs. The option `edgeAngle`, 0 by default, leaves out the edges whose two faces meet at less than that angle in radians, and an angle outside 0 to pi raises `The edge angle of the barycentric coordinates of a mesh must be an angle from 0 to pi radians.` The string holds the vertex of `data` that each new vertex copies, as 32-bit numbers that count from 0. |
+| `meshTools.addImpostorLevel(data, options)` | `MeshData3D`, integer | Adds the quad of an [impostor](#graphics3dbakeimpostorasyncmesh-materials-options) as the last level of detail, which draws below the share `screenSize`, `0.05`, of the narrower side of the view, and returns the material slot that the level draws with, counted from 1, the first one that the mesh leaves free. The data needs normals and texture coordinates, no skin, no morph targets and no last level that draws nothing, and the share must lie below the one of the level before it. |
 | `meshTools.samplePoints(data, options)` | list of tables | Places `count` points, `100`, on the surface, the same points for the same `seed`, `1`, each on a triangle by the share of its area, times the mean of the `weights` of its corners when the list of one weight for each vertex is there. Each point is a table of its `position`, `normal`, `uv` and `triangle`, counted from 1. |
 | `meshTools.convexHull(points)` | `MeshData3D` | The smallest convex solid around a list of `Vec3` points, with flat faces that face out. |
 | `meshTools.bend(data, curve, options)` | `MeshData3D` | Lays the length of the mesh along `-z` onto the [`Spline3D`](math.md#spline3d) `curve` from `offset` meters along it, `0`, with `x` along the binormal and `y` along the normal of the frames of the curve, or over the whole curve with `stretch`, `false`. |
@@ -1376,6 +1378,34 @@ local forest = world:add({mesh = graphics3d.newImpostorMesh(), materials = {grap
 forest.materials[1]:set('impostor_atlas', assets.texture('textures/tree-views.png'))
 forest.materials[1]:set('impostor_frames', {8, 0, 0, 0})
 ```
+
+#### graphics3d.bakeImpostorAsync(mesh, materials, options)
+
+Bakes the impostor of a model, the [`Mesh3D`](#mesh3d) `mesh` with the list of its [`Material3D`](#material3d) `materials`, one for each material slot, over the next frames, as the guide of [impostors](../3d/surfaces.md#impostors-baked-while-the-app-runs) explains. It returns a promise of a table with the `mesh`, two triangles that take the box of the model, and the `material`, which shows the views of the model on that mesh or on the level that [`meshTools.addImpostorLevel`](#mesh-tools) added to the model itself. Bakes run one after another.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `views` | integer | `12` | The views along each side of their square grid, from 2 to 64. More views turn the model in smaller steps. |
+| `viewSize` | integer | `128` | The pixels along each side of a view, a power of two from 16 to 512, about as many as the model spans on the screen where the impostor takes over. The images span the views times this size. |
+| `hemisphere` | boolean | `false` | Whether the views look from above the horizon alone, so the same count of views lies closer together, for a model that no camera sees from below. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local impostor = graphics3d.bakeImpostorAsync(mesh, {bark, leaf}, {hemisphere = true}):await()
+local far = world:add({mesh = impostor.mesh, materials = {impostor.material}})
+```
+
+An unknown option raises `Unknown option "<key>".`, and these raise their sentences:
+
+- `An impostor needs the mesh of a model and its materials.`
+- `An impostor holds one surface at each of its points, so it takes no material that shows what lies behind it. Give the material the alpha mode "mask" or "opaque".`
+- `An impostor takes 2 to 64 views along each side of their grid, but <count> were asked for.`
+- `The size of a view of an impostor is a power of two from 16 to 512 pixels, but it is <size>.`
+- `The <count> views of <size> pixels along each side make images of <side> pixels, longer than the <largest> pixels that an image of this device holds. Bake fewer views or smaller ones.`
+- `The mesh of an impostor covers a single point, so no view shows it.`
+- `This device samples no depth image of 3D views or draws into no images of half floats, which the bake of an impostor needs. Bake the impostor with "haylen app bake impostors" instead.`
+- The error of a [feature of 3D](../3d/rendering.md#features-of-3d) that the app leaves out and the views need, `screenEffects` or `alphaMask`, and the error of a surface shader that lacks the variant of a view.
 
 ### Views
 
@@ -7824,6 +7854,10 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `An update of the vertices of a mesh brings barycentric coordinates, which the mesh lacks. Make the mesh with them, or leave them out of the update.` | An update of a mesh made without barycentric coordinates holds some. |
 | `The attributes of a mesh pool take no "barycentric", since the pool holds the coordinates of each mesh that brings some. Leave it out.` | A pool names `barycentric` among its attributes. |
 | `The edge angle of the barycentric coordinates of a mesh must be an angle from 0 to pi radians.` | Raised by `meshTools.addBarycentrics` and by a load of a model with `barycentrics`. |
+| `An impostor shows a model at rest, so a mesh with a skin or morph targets takes none as a level of detail.` | Raised by `meshTools.addImpostorLevel`. |
+| `The level of an impostor needs a mesh with normals and texture coordinates, which its quad draws with.` | Raised by `meshTools.addImpostorLevel`. |
+| `The last level of detail of this mesh draws nothing, so an impostor after it never shows. Add the impostor before that level.` | Raised by `meshTools.addImpostorLevel`. |
+| `The screen size of the level of an impostor must lie above 0 and below the screen size of the level before it, and below 1.` | Raised by `meshTools.addImpostorLevel`. |
 | `The contour normals hold <count> vertices, while the mesh has <size>.` | The contour normals of a mesh do not match its vertices. |
 | `The attribute "<attribute>" of a mesh and its positions differ in count, <count> against <size>. Give it one value for each vertex, or none.` | An attribute of a mesh does not match its positions. |
 | `The attribute "<attribute>" of a mesh holds a number that is not finite at vertex <index>.` | A value of an attribute is not finite. |
