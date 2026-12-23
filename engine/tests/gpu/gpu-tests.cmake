@@ -42,6 +42,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/support/Environment.cpp"
   "${haylen_tests_dir}/support/EventLoop.cpp"
   "${haylen_tests_dir}/support/TemporaryDirectory.cpp"
+  "${haylen_tests_dir}/support/TestDevice.cpp"
   "${haylen_tests_dir}/support/TestFiles.cpp"
   ${HAYLEN_GPU_TEST_SOURCES}
   ${HAYLEN_GPU_OFFSCREEN_SOURCES}
