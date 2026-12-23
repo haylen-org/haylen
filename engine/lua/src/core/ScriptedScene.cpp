@@ -262,7 +262,7 @@ bool ScriptedScene::isHearingInput(lua_State* L, int owner) {
     return engine.getClock().canProcess(resolveOwnerMode(L, index));
 }
 
-// Every timer and tween of an owner shares the mode of the owner, which the owner gives once per frame however much it owns, and which each holder keeps alive while the owner is weakly kept.
+// Every timer and tween of an owner shares the mode of the owner, which the owner gives once per frame however much it owns, and which each holder keeps alive while the owner is weakly kept. Whoever follows the mode takes no failure, so an owner whose `processMode` names no mode shows the error screen and counts as `inherit`.
 std::shared_ptr<ScriptedScene::OwnerMode> ScriptedScene::findOwnerMode(lua_State* L, int owner) {
     const int key = lua_absindex(L, owner);
     Owners::pushWeakTable(L, kOwnerModes, "k");
@@ -310,16 +310,20 @@ std::function<haylen::core::ProcessMode()> ScriptedScene::followOwnerMode(lua_St
             return cached.mode;
         }
 
-        haylen::core::ProcessMode mode = haylen::core::ProcessMode::Inherit;
-        Runtime::protectedRun(main, [&](lua_State* thread) {
-            if (cached.owner.push(thread)) {
-                mode = resolveOwnerMode(thread, -1);
-                lua_pop(thread, 1);
-            }
-        });
         cached.frame = clock.getFrameIndex();
-        cached.mode = mode;
-        return mode;
+        cached.mode = haylen::core::ProcessMode::Inherit;
+        try {
+            Runtime::protectedRun(main, [&](lua_State* thread) {
+                if (cached.owner.push(thread)) {
+                    cached.mode = resolveOwnerMode(thread, -1);
+                    lua_pop(thread, 1);
+                }
+            });
+        } catch (const std::exception& failure) {
+            Runtime::reportError(main, failure);
+        }
+
+        return cached.mode;
     };
     // clang-format on
 }

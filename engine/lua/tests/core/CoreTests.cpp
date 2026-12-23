@@ -1075,6 +1075,11 @@ TEST(CoreTest, TimersAndTweensFollowTheModeOfTheirOwner) {
     fixture.runLua("level.processMode = nil moved = box.v");
     fixture.frames(5, 0.1);
     EXPECT_EQ(fixture.lua("return counts.scene .. ' ' .. tostring(box.v == moved)"), "5 true");
+
+    fixture.runLua("music.processMode = 'paused'");
+    fixture.frames(1);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("The \"processMode\" must be"), std::string_view::npos);
 }
 
 // An owner gives its mode once per frame to everything it owns, however much that is.
