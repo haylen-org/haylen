@@ -18,6 +18,11 @@ namespace haylen::graphics3d {
 
 TraceScene3D::TraceScene3D(graphics::Device& graphics, graphics::FrameComposer& frames, core::JobSystem& workers, const Shaders3D& packages, TraceMeshes3D& cache) noexcept : device(graphics), jobs(workers), meshCache(cache), textures(graphics, frames, packages) {}
 
+TraceScene3D::TraceScene3D(graphics::Device& graphics, graphics::FrameComposer& frames, core::JobSystem& workers, const Shaders3D& packages, TraceMeshes3D& cache, std::uint32_t onceLayers) noexcept : TraceScene3D(graphics, frames, workers, packages, cache) {
+    layers = onceLayers;
+    once = true;
+}
+
 bool TraceScene3D::canTrace(const gpu::Device::Capabilities& capabilities) noexcept {
     return capabilities.compute && capabilities.maxComputeStorageBuffers >= static_cast<int>(gpu::Device::kMaxStorageBuffers);
 }
@@ -39,7 +44,7 @@ void TraceScene3D::update(const RenderWorld3D& world, std::span<const std::span<
         return;
     }
 
-    bool waits = followShown(follows, frame);
+    bool waits = !(once && (standing || empty)) && followShown(follows, frame);
     const std::uint64_t shownRevision = revision;
     if (stale || draft) {
         advanceDraft(world, changed, follows, frame);
@@ -48,13 +53,13 @@ void TraceScene3D::update(const RenderWorld3D& world, std::span<const std::span<
     upload();
 
     // The meshes and the materials may have changed while the scene that took its place in this frame was made.
-    if (revision != shownRevision) {
+    if (!once && revision != shownRevision) {
         waits = followShown(follows, frame);
     }
 
     // A next scene may hold less than the one whose records found no room.
     const bool goesOn = draft.has_value();
-    if (standing && !writeRecords(seenLights, (world.getOrigin() - shown.origin).toVec3())) {
+    if (standing && !writeRecords(seenLights, once ? math::Vec3{} : (world.getOrigin() - shown.origin).toVec3())) {
         stale = goesOn;
         return;
     }
@@ -76,7 +81,7 @@ bool TraceScene3D::isTouched(const RenderWorld3D& world) const noexcept {
     }
 
     // clang-format off
-    const auto touches = [&list, &instances, &world](std::uint32_t place) {
+    const auto touches = [this, &list, &instances, &world](std::uint32_t place) {
         return place < world.size() && (list.roles[place] != Role::Drawn || isTraceable(instances, place));
     };
     // clang-format on
@@ -146,7 +151,7 @@ void TraceScene3D::advanceDraft(const RenderWorld3D& world, bool changed, bool f
         refused = false;
         draft = Draft{};
         listMeshes(world, draft->list);
-    } else if (!draft->placed && changed) {
+    } else if (!draft->placed && (changed || once)) {
         listMeshes(world, draft->list);
     }
 
@@ -194,13 +199,14 @@ void TraceScene3D::finishDraft() {
     dropDraft();
 }
 
-bool TraceScene3D::isTraceable(const RenderWorld3D::Instances& instances, std::size_t place) noexcept {
+bool TraceScene3D::isTraceable(const RenderWorld3D::Instances& instances, std::size_t place) const noexcept {
     const bool holdsShape = instances.palettes[place].empty() && instances.morphWeights[place].empty();
     const bool whole = instances.clips->countPlanes(instances.clipGroups[place], false) == 0;
-    return instances.visible[place] != 0 && holdsShape && whole && !instances.splats[place] && !instances.batches[place].written;
+    const bool seen = instances.visible[place] != 0 && (instances.layers[place] & layers) != 0;
+    return seen && holdsShape && whole && !instances.splats[place] && !instances.batches[place].written;
 }
 
-void TraceScene3D::listMeshes(const RenderWorld3D& world, Listing& list) {
+void TraceScene3D::listMeshes(const RenderWorld3D& world, Listing& list) const {
     const RenderWorld3D::Instances instances = world.getInstances();
     list.meshes.clear();
     list.meshPlaces.assign(world.size(), std::numeric_limits<std::uint32_t>::max());
@@ -221,7 +227,7 @@ void TraceScene3D::listMeshes(const RenderWorld3D& world, Listing& list) {
     }
 }
 
-void TraceScene3D::listMaterials(const RenderWorld3D& world, Listing& list) {
+void TraceScene3D::listMaterials(const RenderWorld3D& world, Listing& list) const {
     const RenderWorld3D::Instances instances = world.getInstances();
     list.materials.clear();
     list.entries.clear();
@@ -264,7 +270,7 @@ bool TraceScene3D::findMeshes(Listing& list, bool follows, std::uint64_t frame) 
 
         // The materials of the submeshes follow the mesh as it is, so the last content stands for it only while it has as many.
         const bool stands = mesh.found.mesh && mesh.found.mesh->submeshes == mesh.mesh.getSubmeshes(mesh.mesh.getLoadedLevel()).size();
-        if (!follows || !(stands || mesh.mesh.isDynamic())) {
+        if (stands ? !follows && !once : !follows || !mesh.mesh.isDynamic()) {
             found = false;
             continue;
         }
@@ -304,7 +310,7 @@ std::uint32_t TraceScene3D::findOuterGroup(const RenderWorld3D& world, std::uint
 }
 
 // The finest level of a group of levels stands in the scene, so the other levels of a group whose finest one paths meet leave the view, as does an instance that shows only from a distance on, in the place of others that stand near.
-void TraceScene3D::pickRoles(const RenderWorld3D& world, Listing& list) {
+void TraceScene3D::pickRoles(const RenderWorld3D& world, Listing& list) const {
     const RenderWorld3D::Instances instances = world.getInstances();
     const LodGroups3D& groups = world.getLodGroups();
     std::vector<std::uint8_t> tracedGroups(groups.getGroups().size(), 0);

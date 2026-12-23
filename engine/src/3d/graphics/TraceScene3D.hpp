@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -41,7 +42,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
-// A render world as the rays of `haylen/3d/trace3d.glsl` and the paths of `haylen/3d/pathmaterial3d.glsl` read it, in storage buffers that every view of the world shares: the tree over its instances, the meshes with their trees, the materials with their textures, and the lights. It reaches the GPU over several frames, so no frame waits for it. A scene that images read is made once the world held still for a frame, since every image of a world that moves starts again. A scene that follows its world is made again and again while the world moves, beside the last whole one, which rays go on to read until the next one takes its place in one frame.
+// A render world as the rays of `haylen/3d/trace3d.glsl` and the paths of `haylen/3d/pathmaterial3d.glsl` read it, in storage buffers that every view of the world shares: the tree over its instances, the meshes with their trees, the materials with their textures, and the lights. It reaches the GPU over several frames, so no frame waits for it. A scene that images read is made once the world held still for a frame, since every image of a world that moves starts again. A scene that follows its world is made again and again while the world moves, beside the last whole one, which rays go on to read until the next one takes its place in one frame. A scene that is made once keeps the world as it was then, whatever moves later.
 class TraceScene3D final {
   public:
     // `Empty` is a world without a surface that a path meets, and `Unsupported` one that the device cannot trace, for the reason that `getReason` tells.
@@ -68,6 +69,9 @@ class TraceScene3D final {
 
     TraceScene3D(graphics::Device& graphics, graphics::FrameComposer& frames, core::JobSystem& workers, const Shaders3D& packages, TraceMeshes3D& cache) noexcept;
 
+    // Makes a scene once, of the instances of the world that share a layer with those given.
+    TraceScene3D(graphics::Device& graphics, graphics::FrameComposer& frames, core::JobSystem& workers, const Shaders3D& packages, TraceMeshes3D& cache, std::uint32_t onceLayers) noexcept;
+
     // Whether the device runs the programs that read a scene.
     [[nodiscard]] static bool canTrace(const gpu::Device::Capabilities& capabilities) noexcept;
 
@@ -83,6 +87,11 @@ class TraceScene3D final {
     // Whether the buffers hold the world as it is now, or why not.
     [[nodiscard]] State getState() const noexcept {
         return state;
+    }
+
+    // Whether the places of the instances were taken from the world, for the scene that stands or the next one.
+    [[nodiscard]] bool isPlaced() const noexcept {
+        return standing || (draft && draft->placed);
     }
 
     // Whether the buffers hold a whole scene that rays may read, which is one of a moment ago while the world moves.
@@ -252,20 +261,20 @@ class TraceScene3D final {
     void finishDraft();
 
     // Lists the meshes of the instances, each once.
-    static void listMeshes(const RenderWorld3D& world, Listing& list);
+    void listMeshes(const RenderWorld3D& world, Listing& list) const;
 
     // Lists the materials of the instances, each once, and the material of each submesh, once the content of every mesh came, so the submeshes are those of the level that the content holds.
-    static void listMaterials(const RenderWorld3D& world, Listing& list);
+    void listMaterials(const RenderWorld3D& world, Listing& list) const;
 
-    // Takes the content of the meshes. Returns whether all of them came. A scene that follows its world takes the last content of a mesh whose next one is on its way, and waits for no mesh whose vertices the app writes, which it leaves out until its first content came.
+    // Takes the content of the meshes. Returns whether all of them came. A scene that follows its world takes the last content of a mesh whose next one is on its way, and waits for no mesh whose vertices the app writes, which it leaves out until its first content came. A scene that is made once takes the last content too, and waits for the first one of every mesh.
     [[nodiscard]] bool findMeshes(Listing& list, bool follows, std::uint64_t frame);
 
     // Notes the materials that changed. Returns whether paths follow the same ones as before.
     [[nodiscard]] bool followMaterials();
-    static void pickRoles(const RenderWorld3D& world, Listing& list);
+    void pickRoles(const RenderWorld3D& world, Listing& list) const;
 
-    // Whether paths could meet the instance, whatever its mesh and its materials hold: one that shows, holds its shape, draws a mesh and lies in no clip group that cuts it.
-    [[nodiscard]] static bool isTraceable(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
+    // Whether paths could meet the instance, whatever its mesh and its materials hold: one that shows in the layers of the scene, holds its shape, draws a mesh and lies in no clip group that cuts it.
+    [[nodiscard]] bool isTraceable(const RenderWorld3D::Instances& instances, std::size_t place) const noexcept;
     [[nodiscard]] static std::uint32_t findOuterGroup(const RenderWorld3D& world, std::uint32_t group) noexcept;
 
     // Finds places for the meshes in the buffers, after the regions of the trees of the world: the places that contents left which no scene names any more, and then those after the last mesh. Without room for them it lays the meshes of the list alone out again, and no scene stands until they came. A device whose buffers hold one region alone makes the next tree of a scene that follows its world over the last one, and the scene stands in between. Returns whether the buffers of the device hold the meshes.
@@ -316,6 +325,10 @@ class TraceScene3D final {
     TraceTextures3D textures;
     TraceMaterials3D materialRecords;
     std::array<graphics::Buffer, kPartCount> buffers;
+
+    // The layers of the instances that the scene takes, and whether it is made once.
+    std::uint32_t layers = std::numeric_limits<std::uint32_t>::max();
+    bool once = false;
 
     State state = State::Preparing;
     std::string reason;

@@ -172,6 +172,53 @@ TEST_F(Renderer3DViewsTest, BakesTheImpostorOfAMeshAsItsLastLevel) {
     EXPECT_NE(lua("graphics3d.meshTools.addImpostorLevel(data, {screenSize = 0.1})").find("The screen size of the level of an impostor"), std::string::npos);
 }
 
+// A bake of a lightmap resolves with the light that an image takes, for an instance as for the component of a node, tells its progress until then, rejects once it is cancelled, and takes the lights of its own world alone.
+TEST_F(Renderer3DViewsTest, BakesTheLightmapOfAnInstance) {
+    // clang-format off
+    fixture.runLua(R"(
+        haylen, async = require('haylen'), require('async')
+        floor = graphics3d.newMesh(graphics3d.meshTools.unwrap(graphics3d.primitives.plane({size = m.vec2(4, 4)}), {resolution = 64}).mesh, {dynamic = true})
+        paint = graphics3d.newMaterial()
+        instance = world:add({mesh = floor, materials = {paint}})
+        lamp = world:addLight({type = 'point', position = m.vec3(0, 1, 0)})
+        tree = require('haylen.nodes3d').tree(nodesWorld)
+        component = tree:add({name = 'Floor'}):addComponent('mesh3d')
+        light = tree:add({name = 'Lamp'}):addComponent('light3d', {type = 'point'})
+        graphics3d.setMesh(component, floor, {paint})
+        share = -1
+    )");
+    // clang-format on
+    fixture.frames(1);
+    // clang-format off
+    fixture.runLua(R"(
+        async.spawn(function()
+            local map = graphics3d.bakeLightmapAsync(instance, function(value) share = math.max(share, value) end, {width = 8, height = 4, samples = 16, baked = {lamp}, realTime = {light}}):await()
+            local image = graphics3d.meshTools.encodeLightmap(map)
+            local own = graphics3d.bakeLightmapAsync(component, nil, {width = 4, height = 4, samples = 16}):await()
+            done = string.format('%dx%d %dx%d %d', map.width, map.height, image.width, image.height, #own.light)
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }, std::chrono::seconds(60)));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(lua("return done"), "8x4 8x4 64");
+    EXPECT_EQ(lua("return tostring(share >= 0 and share <= 1)"), "true");
+
+    // clang-format off
+    fixture.runLua(R"(
+        cancellation = haylen.newCancellation()
+        graphics3d.bakeLightmapAsync(instance, nil, {width = 8, height = 8, cancel = cancellation}):catch(function(_, failure) cancelled = failure.code end)
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return cancelled") != "nil"; }, std::chrono::seconds(60)));
+    EXPECT_EQ(lua("return cancelled"), "cancelled");
+
+    EXPECT_NE(lua("local other = graphics3d.renderWorld(require('haylen.nodes').newWorld()) graphics3d.bakeLightmapAsync(instance, nil, {width = 8, height = 8, baked = {other:addLight({})}})").find("This light belongs to another render world."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.bakeLightmapAsync(instance, nil, {width = 8, height = 8, realTime = {paint}})").find("must hold lights"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.bakeLightmapAsync(tree:add({}):addComponent('mesh3d'), nil, {width = 8, height = 8})").find("wait for the next frame."), std::string::npos);
+}
+
 // A preparation resolves once the pipelines of the world are ready, rejects once it is cancelled, and refuses an option it does not know.
 TEST_F(Renderer3DViewsTest, PreparesAWorldAheadOfItsViews) {
     // clang-format off

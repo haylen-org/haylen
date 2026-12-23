@@ -59,6 +59,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.removeParameters(name)`](#graphics3dremoveparametersname) | A boolean | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
 | [`graphics3d.bakeImpostorAsync(mesh, materials, options)`](#graphics3dbakeimpostorasyncmesh-materials-options) | A promise of a table with the mesh and the material of an impostor | [Surface shaders](#surface-shaders) |
+| [`graphics3d.bakeLightmapAsync(instance, progress, options)`](#graphics3dbakelightmapasyncinstance-progress-options) | A promise of the light of a lightmap | [Lightmaps](#lightmaps) |
 | [`graphics3d.renderWorld(world)`](#graphics3drenderworldworld) | The render world of a world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.newTextPath(curve, options)`](#graphics3dnewtextpathcurve-options) | A curve that a text follows | [TextPath3D](#textpath3d) |
 | [`graphics3d.setClipCap(component, material)`](#graphics3dsetclipcapcomponent-material) | Nothing | [The clip group component](#the-clip-group-component) |
@@ -1510,6 +1511,58 @@ An unknown option raises `Unknown option "<key>".`, and these raise their senten
 - `The mesh of an impostor covers a single point, so no view shows it.`
 - `This device samples no depth image of 3D views or draws into no images of half floats, which the bake of an impostor needs. Bake the impostor with "haylen app bake impostors" instead.`
 - The error of a [feature of 3D](../3d/rendering.md#features-of-3d) that the app leaves out and the views need, `screenEffects` or `alphaMask`, and the error of a surface shader that lacks the variant of a view.
+
+### Lightmaps
+
+A lightmap holds the light that reaches a mesh that stands still, as the [lightmaps guide](../3d/lightmaps.md) explains.
+
+#### graphics3d.bakeLightmapAsync(instance, progress, options)
+
+Gathers the light that reaches a mesh into a lightmap while the app runs, through paths of light that the GPU follows over many frames, as the guide of [baking while the app runs](../3d/lightmaps.md#baking-while-the-app-runs) explains. The `instance` is a [`MeshInstance3D`](#meshinstance3d) or the `mesh3d` component of a node, and its mesh has the texture coordinates `uv1` that [`meshTools.unwrap`](#mesh-tools) makes. The function `progress`, or `nil` for none, hears the share that is done, from 0 to 1, as it grows. The call returns a promise of the table `{width, height, light}`, whose [`FloatBuffer`](collections.md#floatbuffer) holds four linear numbers for each texel, which [`meshTools.encodeLightmap`](#mesh-tools) turns into the image of a material. Bakes run one after another.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height` | integer | required | The size of the lightmap in texels, each from 1 to 4096. |
+| `samples` | integer | `256` | The paths of light that each texel follows, from 1 to 65536, rounded up to a multiple of 16. More samples leave less noise and take longer. |
+| `bounces` | integer | `8` | The most surfaces that the light of a path bounces off, from 0 to 32. |
+| `frameTime` | number | `0.033` | The seconds that a frame may take while the bake runs, above 0. The bake sends as many paths in a frame as fit. |
+| `layers` | integer | every layer | The [layers](#meshinstance3d) of the instances that throw their light and their shadows on the mesh. |
+| `copy` | integer | none | The copy of a batch that the lightmap belongs to, from 1. A batch needs it, and an instance without a batch takes none. |
+| `baked` | list | `{}` | The lights whose direct light the lightmap holds beside what bounces, each a [`LightInstance3D`](#lightinstance3d) or a `light3d` component. |
+| `realTime` | list | `{}` | The lights that the bake leaves out, in the same forms. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local lit = graphics3d.bakeLightmapAsync(floor, nil, {width = 256, height = 256, baked = {lamp}}):await()
+local stone = floor.materials[1]
+stone.mapTexture = graphics3d.newMapTexture({graphics3d.meshTools.encodeLightmap(lit, 8)})
+stone.lightMap = {layer = 1, texCoord = 1}
+```
+
+On a device that cannot bake, the promise rejects with the code `unsupported` and the sentence `This device lacks compute programs that read 8 storage buffers, so it bakes no lightmaps. Bake them ahead with "haylen app bake lightmaps".`. The field `features.pathTracing` of [`graphics3d.capabilities`](#graphics3dcapabilities) tells it ahead. The promise also rejects with a sentence when the instance leaves its world before the bake read its mesh, when no triangle covers a texel and when no still surface shares a layer with the bake.
+
+An unknown option raises `Unknown option "<key>".`, and these raise their sentences:
+
+- `The width and the height of a lightmap must be whole numbers from 1 to 4096 texels, but they are <width> and <height>.`
+- `The samples of a lightmap must be a whole number from 1 to 65536.`
+- `The bounces of a lightmap must be a whole number from 0 to 32.`
+- `The frame time of the bake of a lightmap must be a finite number of seconds above 0, such as 0.033.`
+- `A light is either baked into a lightmap or stays in real time, but one stands in both lists of the bake.`
+- `The "<field>" of the bake of a lightmap must be a list of lights.`
+- `The "<field>" of the bake of a lightmap must hold lights that a render world or a component of the type "light3d" shines.`
+- `This light belongs to another render world.`
+- `A light of the bake of a lightmap stands in no list of its world. Name only lights that the world of the mesh holds.`
+- `A lightmap belongs to an instance of a mesh that its world holds, and this one left the world.`
+- `A component of the type "mesh3d" bakes a lightmap from the first frame that shows its mesh. Give it a mesh and wait for the next frame.`
+- `A cloud of splats and the copies that a compute program writes take no lightmap.`
+- `A mesh that a skeleton or morph targets bend takes no lightmap, since its light changes with its shape. Light it with a grid of light probes.`
+- `A lightmap lies on the second texture coordinates of its mesh, which this mesh lacks. Unwrap the mesh before the world takes it.`
+- `Every copy of a batch takes light of its own, so a lightmap names one of the <count> copies of its instance.`
+- `An instance without a batch has no copies, so its lightmap names none.`
+- `The "copy" of the bake of a lightmap must be a whole number from 1.`
+- `A mesh that its scale squashes flat takes no lightmap.`
+- The error of the [feature of 3D](../3d/rendering.md#features-of-3d) `pathTracing`, when the app leaves it out.
 
 ### Views
 

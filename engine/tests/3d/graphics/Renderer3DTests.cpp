@@ -39,6 +39,7 @@
 #include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/LightProbeGridInstance3D.hpp"
+#include "haylen/3d/graphics/LightmapBake3D.hpp"
 #include "haylen/3d/graphics/LineData3D.hpp"
 #include "haylen/3d/graphics/Lines3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -2069,6 +2070,87 @@ TEST_F(Renderer3DTest, FollowsItsWorldWithTheRaysOfAGridUntilTheWorldHoldsStill)
     }));
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// Lightmaps bake one after another without a view that draws, each of its own size, tell how far they came and answer once, while one whose owner ended never answers and lets the next one go on, also when the owner ends in the frame that brings the answer.
+TEST_F(Renderer3DTest, BakesTheLightmapsOfAnInstanceOneAfterAnother) {
+    MeshData3D data = Primitives3D::plane({.size = {4.0F, 4.0F}});
+    data.uv1 = data.uv0;
+    const MeshInstance3D floor = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data, {.dynamic = true}), .materials = {Material3D::create()}});
+
+    std::vector<std::string> answers;
+    std::vector<float> shares;
+    std::optional<core::LifetimeSource> leaving{std::in_place};
+    const core::LifetimeSource staying;
+    // clang-format off
+    const auto bake = [this, floor, &answers, &shares](int side, core::Lifetime owner) {
+        getRenderer().bakeLightmap(world, floor, {.width = side, .height = side, .samples = 16}, [&answers, side](const std::optional<LightmapBake3D::Result>& result, const std::string& error) {
+            answers.push_back(result ? std::format("{} {} {}", side, result->width, result->texels.size()) : error);
+        }, [&shares](float share) { shares.push_back(share); }, std::move(owner));
+    };
+    bake(8, leaving->getLifetime());
+    bake(16, staying.getLifetime());
+    bake(64, staying.getLifetime());
+    ASSERT_TRUE(fixture.frameUntil([&shares] { return !shares.empty(); }));
+    // clang-format on
+    leaving.reset();
+    shares.clear();
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingLightmaps(); }));
+    EXPECT_EQ(answers, (std::vector<std::string>{"16 16 1024", "64 64 16384"}));
+    ASSERT_FALSE(shares.empty());
+    EXPECT_GE(*std::ranges::min_element(shares), 0.0F);
+    EXPECT_LE(*std::ranges::max_element(shares), 1.0F);
+
+    // Both bakes end without their mesh, the first one in the frame before the drawing that ends its owner.
+    bool ending = false;
+    // clang-format off
+    drawEachFrame([&leaving, &ending](core::Engine&) {
+        if (ending) {
+            leaving.reset();
+        }
+    });
+    // clang-format on
+    fixture.frames(2);
+    answers.clear();
+    leaving.emplace();
+    bake(8, leaving->getLifetime());
+    bake(16, staying.getLifetime());
+    world->remove(floor);
+    fixture.frames(1);
+    ending = true;
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingLightmaps(); }));
+    EXPECT_EQ(answers.size(), 1U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The bake of a lightmap says at the call what it cannot bake.
+TEST_F(Renderer3DTest, RefusesLightmapsThatItCannotBake) {
+    // clang-format off
+    const auto refusal = [this](MeshInstance3D instance, LightmapBake3D options) {
+        try {
+            getRenderer().bakeLightmap(world, instance, std::move(options), [](const std::optional<LightmapBake3D::Result>&, const std::string&) {});
+        } catch (const std::invalid_argument& error) {
+            return std::string(error.what());
+        }
+
+        return std::string();
+    };
+    // clang-format on
+    MeshData3D data = Primitives3D::plane({});
+    data.uv1 = data.uv0;
+    const Mesh3D unwrapped = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const MeshInstance3D floor = world->add({.mesh = unwrapped, .materials = {Material3D::create()}});
+    const LightInstance3D lamp = world->addLight({});
+    EXPECT_NE(refusal(addAt({}, Material3D::create()), {.width = 8, .height = 8}).find("Unwrap the mesh before the world takes it."), std::string::npos);
+    EXPECT_NE(refusal(floor, {.width = 8}).find("from 1 to 4096 texels, but they are 8 and 0."), std::string::npos);
+    EXPECT_NE(refusal(floor, {.width = 8, .height = 8, .baked = {lamp}, .realTime = {lamp}}).find("one stands in both lists"), std::string::npos);
+    EXPECT_NE(refusal(floor, {.width = 8, .height = 8, .copy = 0}).find("so its lightmap names none."), std::string::npos);
+
+    world->setBatch(floor, {.transforms = {placedAt({}), placedAt({2.0F, 0.0F, 0.0F})}});
+    EXPECT_NE(refusal(floor, {.width = 8, .height = 8}).find("names one of the 2 copies"), std::string::npos);
+    world->removeLight(lamp);
+    EXPECT_NE(refusal(floor, {.width = 8, .height = 8, .copy = 1, .baked = {lamp}}).find("Name only lights that the world of the mesh holds."), std::string::npos);
+    EXPECT_FALSE(getRenderer().isBakingLightmaps());
 }
 
 // A view takes at most the grids of light probes that its programs hold, and counts the ones it leaves out.

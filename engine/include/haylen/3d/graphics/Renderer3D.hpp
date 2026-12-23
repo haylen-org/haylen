@@ -21,6 +21,7 @@
 #include "haylen/3d/graphics/Degradation3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
+#include "haylen/3d/graphics/LightmapBake3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/3d/graphics/PathTracing3D.hpp"
@@ -263,6 +264,18 @@ class Renderer3D final : public graphics::FrameSource {
     // Bakes the impostor of a model, a mesh with its materials such as a tree that the app grew, from the views of its finest level of detail at rest, and calls `done` on the frame thread with the impostor, or with nothing and the sentence that says why it could not. The views draw over the next frames, a few in each, without light and without the wind of the scene, one bake after another, and the images take the base color, the normal, the depth, the occlusion, the roughness and the metallic share of the surfaces, while the light that a material gives off stays out of them. A surface shader of the app gives its base color, its normal and its roughness. The renderer keeps the mesh and the materials while anything holds one of the images, and draws the images again over the frames after another GPU device replaced a lost one. Throws `std::invalid_argument` for a mesh that is no mesh or covers a single point, no materials, a material that blends, options out of range, images larger than the device holds, a device that samples no depth or draws into no half floats, and a feature of the app or a variant of a surface shader that the views need and miss.
     void bakeImpostor(const Mesh3D& mesh, std::vector<Material3D> materials, const Impostor3D::Options& options, ImpostorCallback done, core::Lifetime owner = {});
 
+    // The sentence that says why a device bakes no lightmaps.
+    static constexpr std::string_view kUnbakedLightmaps = "This device lacks compute programs that read 8 storage buffers, so it bakes no lightmaps. Bake them ahead with \"haylen app bake lightmaps\".";
+
+    // Whether the device bakes lightmaps, which takes what the path tracing of cameras takes.
+    [[nodiscard]] bool canBakeLightmaps() const noexcept;
+
+    using LightmapCallback = std::function<void(std::optional<LightmapBake3D::Result> result, const std::string& error)>;
+    using LightmapProgress = std::function<void(float share)>;
+
+    // Gathers the light that reaches an instance of a mesh of the world into a lightmap over the next frames, through paths that the GPU follows, and calls `done` on the frame thread with the light of its texels, or with nothing and the sentence that says why it could not. It hands the share that is done, from 0 to 1, to `progress` as it grows. The light lies on the second texture coordinates of the mesh, which run from 0 to 1 without two triangles in one place. The bake keeps the places of the instances, their surfaces and the lights as they are in the frame in which it has read every mesh, whatever moves later, and takes the environment of the world as it is while it gathers. One bake runs after another, and a bake starts over after another GPU device replaced a lost one. Throws `std::invalid_argument` without a world, for a value of the options out of its range, an instance that takes no lightmap, such as one whose mesh lacks the coordinates or bends, a light of another world, on a device that bakes none, and without the feature `pathTracing` of the app.
+    void bakeLightmap(std::shared_ptr<RenderWorld3D> world, MeshInstance3D instance, LightmapBake3D options, LightmapCallback done, LightmapProgress progress = {}, core::Lifetime owner = {});
+
     using PrepareCallback = std::function<void(const std::string& error)>;
 
     // Compiles the pipelines that the views of the world through a camera with these settings need before the first of them shows, such as behind a loading screen, and calls `done` on the frame thread with an empty sentence once they are ready, or with the sentence that says why they could not. Over the next frames the renderer draws the world as it is in each of them into a small image that nobody sees: one instance for all those that share a mesh, materials, layers and shadows, at every level of detail, whether it is hidden, far away or out of the sight of the camera, besides an instance that shows none of its copies, with its casters for the shadow maps of the lights that the camera sees and with the effects, the antialiasing and the tone mapping of the camera. The views of the app draw on meanwhile, and one preparation runs after another. A world that gains a mesh or a material of another kind later compiles what that kind needs once it draws. Throws `std::invalid_argument` without a world, for a stereo camera and for every camera that `render` refuses.
@@ -312,6 +325,9 @@ class Renderer3D final : public graphics::FrameSource {
 
     // Whether a bake of an impostor has views to draw or hands its impostor out in the next frame, which asks for that frame.
     [[nodiscard]] bool isBakingImpostors() const noexcept;
+
+    // Whether a lightmap bakes or waits for its turn, which asks for the next frame.
+    [[nodiscard]] bool isBakingLightmaps() const noexcept;
 
     // Whether a view of the frame sees a reflection probe that has no light yet, or a grid of light probes small enough to wait for. The 3D plugin marks such a frame incomplete, so the splash screen stays until the first captures show.
     [[nodiscard]] bool isAwaitingProbes() const noexcept;

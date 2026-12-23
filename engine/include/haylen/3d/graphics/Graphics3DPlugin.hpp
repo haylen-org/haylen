@@ -198,6 +198,9 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getMeshType() const noexcept;
     void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials) const;
 
+    // The instance of the render world of its tree that a `mesh3d` component shows its mesh as, for what works on instances, such as the bake of a lightmap, or nothing without a mesh and before the first frame after it got one. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::optional<MeshInstance3D> getInstance(const nodes::Component& component) const;
+
     // The box in the world that holds the meshes and the clouds of splats at a node and below it, such as a model that a camera frames, or nothing without one. A skinned or morphed mesh, a cloud and a batch of copies count with the sphere around them as of the last frame. Throws `std::invalid_argument` for a node that is gone.
     [[nodiscard]] std::optional<math::Box3D> getBounds(const nodes3d::Node3D& node) const;
 
@@ -245,6 +248,9 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLightType() const noexcept;
     void setLight(const nodes::Component& component, const lighting3d::Light3D& light) const;
     [[nodiscard]] lighting3d::Light3D getLight(const nodes::Component& component) const;
+
+    // The light of the render world of its tree that a `light3d` component shines as, or nothing while no light shines, with the errors of `getLight`.
+    [[nodiscard]] std::optional<LightInstance3D> getLightInstance(const nodes::Component& component) const;
 
     // The `decal3d` component type, and the decal that a component of it lays in the render world of its tree at the world transform of its node, whose scale multiplies the size of the decal, along the negative z axis of the node. Throws `std::invalid_argument` for a component of another type and with the errors of `RenderWorld3D::addDecal`, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getDecalType() const noexcept;
