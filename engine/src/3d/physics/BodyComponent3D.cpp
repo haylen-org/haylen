@@ -19,7 +19,7 @@
 
 namespace haylen::physics3d {
 
-BodyComponent3D::BodyComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds3D> attachments) : ComponentType(types.add<Settings>()), worlds(std::move(attachments)) {}
+BodyComponent3D::BodyComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds3D> attachments, std::shared_ptr<const VehicleComponent3D> vehicles) : ComponentType(types.add<Settings>()), worlds(std::move(attachments)), vehicleType(std::move(vehicles)) {}
 
 void BodyComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -50,6 +50,18 @@ std::optional<Body> BodyComponent3D::findBody(const nodes::Component& component)
     }
 
     return entry.body;
+}
+
+nodes3d::Node3D BodyComponent3D::findNode(const nodes3d::NodeTree3D& tree, const Body& body) const noexcept {
+    const nodes::ComponentStore& components = tree.getComponents();
+    if (const auto* bodies = static_cast<const Pool*>(components.findComponents(*this))) {
+        if (const nodes3d::Node3D node = bodies->findNode(body); node.isValid()) {
+            return node;
+        }
+    }
+
+    const auto* vehicles = static_cast<const VehicleComponent3D::Pool*>(components.findComponents(*vehicleType));
+    return vehicles != nullptr ? vehicles->findNode(body) : nodes3d::Node3D();
 }
 
 BodyEvents3D::Signals& BodyComponent3D::getSignals(const nodes::Component& component) {
@@ -190,6 +202,11 @@ void BodyComponent3D::Pool::collect(BodyEvents3D::Kind kind, const ContactEvent3
     collectSide(kind, turned, notices);
 }
 
+nodes3d::Node3D BodyComponent3D::Pool::findNode(const Body& body) const noexcept {
+    const auto found = byBody.find(body.getId());
+    return found != byBody.end() && entries[found->second].body == body ? entries[found->second].node : nodes3d::Node3D();
+}
+
 void BodyComponent3D::Pool::collectSide(BodyEvents3D::Kind kind, const ContactEvent3D& contact, std::vector<Notice>& notices) const {
     const auto found = byBody.find(contact.first.getId());
     if (found == byBody.end()) {
@@ -201,8 +218,7 @@ void BodyComponent3D::Pool::collectSide(BodyEvents3D::Kind kind, const ContactEv
         return;
     }
 
-    const auto other = byBody.find(contact.second.getId());
-    notices.push_back({.signals = signals, .event = {.kind = kind, .contact = contact, .node = other != byBody.end() ? entries[other->second].node : nodes3d::Node3D()}});
+    notices.push_back({.signals = signals, .event = {.kind = kind, .contact = contact, .node = static_cast<const BodyComponent3D&>(getType()).findNode(tree, contact.second)}});
 }
 
 void BodyComponent3D::Pool::releaseAll() {

@@ -20,6 +20,9 @@ class TreeWorlds3D final {
     // The world of the tree while it lives and is not destroyed, or null.
     [[nodiscard]] std::shared_ptr<World> find(const nodes3d::NodeTree3D& tree) const;
 
+    // The tree that is attached to the world, or null.
+    [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> findTree(const World& world) const;
+
   private:
     struct Link {
         std::weak_ptr<nodes3d::NodeTree3D> tree;

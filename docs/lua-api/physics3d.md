@@ -45,6 +45,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newSoftBodyShape(options)`](#physics3dnewsoftbodyshapeoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newSoftBodyShapeAsync(options)`](#physics3dnewsoftbodyshapeasyncoptions) | A promise of a `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.body(component)`](#physics3dbodycomponent) | A [`Body3D`](#body3d) or `nil` | [The body component](#the-body-component) |
+| [`physics3d.node(body)`](#physics3dnodebody) | A [node](nodes3d.md) or `nil` | [The body component](#the-body-component) |
 | [`physics3d.bodyEvents(component)`](#physics3dbodyeventscomponent) | A [`BodyEvents3D`](#bodyevents3d) | [The body component](#the-body-component) |
 | [`physics3d.vehicle(component)`](#physics3dvehiclecomponent) | A [`Vehicle3D`](#vehicle3d) | [Vehicle3D](#vehicle3d) |
 
@@ -65,6 +66,18 @@ local ball = nodes3d.tree(world):add({position = m.vec3(0, 4, 0)}):addComponent(
 #### physics3d.body(component)
 
 Returns the [`Body3D`](#body3d) that a [`Component`](nodes.md#component) of the type `body3d` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a node needs a component of the type "body3d".`.
+
+#### physics3d.node(body)
+
+Returns the [node](nodes3d.md) whose `body3d` or `vehicle3d` component built the [`Body3D`](#body3d), such as the body that a ray hit, or `nil` for a body that the app added itself and for one that is destroyed.
+
+```lua
+local hit = world:raycast(m.ray3d({0, 1, 8}, {0, 0, -1}))
+local node = hit and physics3d.node(hit.body)
+if node then
+    print('The ray hit ' .. node.name)
+end
+```
 
 #### physics3d.bodyEvents(component)
 
@@ -765,7 +778,7 @@ Calls `listener` with one table for every event of the name `event`, and returns
 | `sensorBegin` | The body enters a sensor, or a body enters it when it is a sensor. | `sensorEvents` |
 | `sensorEnd` | The body leaves a sensor, or a body leaves it when it is a sensor. | `sensorEvents` |
 
-The table holds `body`, the [`Body3D`](#body3d) of the component, `other`, the body it met, and `node`, the node whose component built the other body, or `nil` for a body that the app added itself. The events of contacts also hold the fields of the [contact tables](#contact-tables), whose `normal` points from `body` toward `other`. A body that is gone, such as one that a listener destroyed, arrives as `nil`.
+The table holds `body`, the [`Body3D`](#body3d) of the component, `other`, the body it met, and `node`, the node whose `body3d` or `vehicle3d` component built the other body, or `nil` for a body that the app added itself. The events of contacts also hold the fields of the [contact tables](#contact-tables), whose `normal` points from `body` toward `other`. A body that is gone, such as one that a listener destroyed, arrives as `nil`.
 
 The listeners run inside `world:step()`, after the bodies moved, and may change nodes, components and bodies. The world gathers every event of a step before the first one runs, so an event of a body that a listener removed still arrives. The switches of either body raise a contact, as [contacts and events](#contacts-and-events) explains.
 

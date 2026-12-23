@@ -77,7 +77,7 @@ void Physics3DPlugin::start(core::Engine& engine) {
     vehicleWheel = std::make_shared<VehicleWheelComponent3D>(registry);
     vehicle = std::make_shared<VehicleComponent3D>(registry, treeWorlds, vehicleWheel);
     vehicle->setClock(&engine.getClock());
-    body = std::make_shared<BodyComponent3D>(registry, treeWorlds);
+    body = std::make_shared<BodyComponent3D>(registry, treeWorlds, vehicle);
     body->setClock(&engine.getClock());
     nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
     types.add(body);
@@ -192,6 +192,15 @@ std::optional<Body> Physics3DPlugin::findBody(const nodes::Component& component)
     }
 
     return BodyComponent3D::findBody(component);
+}
+
+nodes3d::Node3D Physics3DPlugin::findNode(const Body& value) const {
+    if (!value.isValid()) {
+        return {};
+    }
+
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = treeWorlds->findTree(*value.getWorld());
+    return tree != nullptr ? body->findNode(*tree, value) : nodes3d::Node3D();
 }
 
 void Physics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

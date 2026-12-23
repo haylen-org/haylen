@@ -76,6 +76,9 @@ class ComponentStore final {
     // Finds the component of the type that the node holds, so a type reaches the state of one component through its own pool, as a typed handle of the type does. Throws `std::invalid_argument` for a node without one.
     [[nodiscard]] Place locate(const Node& node, const ComponentType& type);
 
+    // The components of the type in the tree, or null for a tree that never held one, so a type answers by the state of its own pool.
+    [[nodiscard]] const ComponentPool* findComponents(const ComponentType& type) const noexcept;
+
     // Returns the types of the components of the node, in the order the tree first held each type.
     [[nodiscard]] std::vector<std::shared_ptr<const ComponentType>> getTypes(const Node& node) const;
 

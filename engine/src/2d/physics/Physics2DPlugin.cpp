@@ -139,6 +139,15 @@ std::optional<Body2D> Physics2DPlugin::findBody(const nodes::Component& componen
     return BodyComponent2D::findBody(component);
 }
 
+nodes2d::Node2D Physics2DPlugin::findNode(const Body2D& value) const {
+    if (!value.isValid()) {
+        return {};
+    }
+
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = treeWorlds->findTree(*value.getWorld());
+    return tree != nullptr ? body->findNode(*tree, value) : nodes2d::Node2D();
+}
+
 void Physics2DPlugin::pruneWorlds() {
     // clang-format off
     std::erase_if(worlds, [](const std::weak_ptr<World2D>& known) {

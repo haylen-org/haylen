@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "3d/physics/TreeWorlds3D.hpp"
+#include "3d/physics/VehicleComponent3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/BodyEvents3D.hpp"
@@ -105,6 +106,9 @@ class BodyComponent3D final : public nodes::ComponentType {
             return entries[index];
         }
 
+        // The node of the component that built the body, or no node.
+        [[nodiscard]] nodes3d::Node3D findNode(const Body& body) const noexcept;
+
         [[nodiscard]] BodyEvents3D::Signals& getSignals(std::size_t index);
 
       private:
@@ -154,11 +158,14 @@ class BodyComponent3D final : public nodes::ComponentType {
         std::uint64_t runCount = 0;
     };
 
-    // Registers the values of a body in the types of the engine.
-    BodyComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds3D> attachments);
+    // Registers the values of a body in the types of the engine. The vehicles are the type of the components whose chassis are bodies of nodes too.
+    BodyComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds3D> attachments, std::shared_ptr<const VehicleComponent3D> vehicles);
 
     // The body that the component built, or nothing before its tree has a world or while it waits to build. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static std::optional<Body> findBody(const nodes::Component& component);
+
+    // The node of the tree whose `body3d` or `vehicle3d` component built the body, or no node.
+    [[nodiscard]] nodes3d::Node3D findNode(const nodes3d::NodeTree3D& tree, const Body& body) const noexcept;
 
     // The listeners of the events of the body. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static BodyEvents3D::Signals& getSignals(const nodes::Component& component);
@@ -184,6 +191,7 @@ class BodyComponent3D final : public nodes::ComponentType {
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
     std::shared_ptr<const TreeWorlds3D> worlds;
+    std::shared_ptr<const VehicleComponent3D> vehicleType;
     const core::FrameClock* clock = nullptr;
 };
 

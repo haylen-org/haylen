@@ -308,6 +308,11 @@ const ComponentStore::Pool* ComponentStore::findPool(const ComponentType& type) 
     return nullptr;
 }
 
+const ComponentPool* ComponentStore::findComponents(const ComponentType& type) const noexcept {
+    const Pool* pool = findPool(type);
+    return pool != nullptr ? pool->components.get() : nullptr;
+}
+
 ComponentStore::Column ComponentStore::getColumn(std::size_t place) noexcept {
     Pool& pool = pools[place];
     return {.pool = *pool.components, .indices = pool.indices};

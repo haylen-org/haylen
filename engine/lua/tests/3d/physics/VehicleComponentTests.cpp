@@ -103,6 +103,7 @@ TEST_F(VehicleComponent3DTest, DropsACrateOfNodes) {
 
     drive(150);
     EXPECT_EQ(lua("local body = physics3d.body(component) return string.format('%s %.1f %.0f %s %s', before, crate.worldPosition.y, body.mass, body.type, component:get('shape'))"), "nil 0.5 20 dynamic box");
+    EXPECT_EQ(lua("local hit = world:raycast(m.ray3d({0, 10, 0}, {0, -1, 0})) return tostring(physics3d.node(hit.body) == crate) .. ' ' .. tostring(physics3d.node(world:raycast(m.ray3d({5, 10, 0}, {0, -1, 0})).body))"), "true nil");
     EXPECT_NE(lua("tree:add({}):addComponent('body3d', {shape = 'cone'})").find("shape"), std::string::npos);
     EXPECT_EQ(lua("return component:get('sync') .. ' ' .. tree:add({}):addComponent('body3d', {type = 'kinematic', sync = 'body'}):get('sync')"), "type body");
     EXPECT_NE(lua("tree:add({}):addComponent('body3d', {sync = 'both'})").find("sync"), std::string::npos);

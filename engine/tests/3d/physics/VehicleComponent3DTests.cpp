@@ -8,8 +8,12 @@
 #include <string>
 #include <vector>
 
+#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/BodyEvents3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
@@ -125,6 +129,35 @@ TEST_F(VehicleComponent3DTest, DrivesACarOfNodesAndTurnsItsWheelModels) {
     drive(90);
     EXPECT_GT(node.getWorldPosition().x, 1.0F);
     EXPECT_GT(uprightness(node), 0.95F);
+}
+
+// A ray over the car, the crate and the ground ends at the nodes of the first two, and the crate that lands on the car hears its node.
+TEST_F(VehicleComponent3DTest, LeadsFromABodyBackToItsNode) {
+    makeWorld();
+    const nodes3d::Node3D car = nodes3d::Node3D::from(addCar({0.0F, 1.0F, 0.0F}).getComponent().getNode());
+    nodes3d::Node3D crate = tree->add({.name = "crate", .position = {0.0F, 2.5F, 0.0F}});
+    const nodes::Component body = crate.addComponent(physics().getBodyType());
+    std::vector<nodes3d::Node3D> met;
+    BodyEvents3D(body).onEvent(BodyEvents3D::Kind::ContactBegin, [&met](const BodyEvents3D::Event& event) { met.push_back(event.node); });
+    drive(60);
+    ASSERT_FALSE(met.empty());
+    EXPECT_EQ(met.front(), car);
+
+    // clang-format off
+    const auto hitFrom = [this](math::Vec3 origin) {
+        const std::optional<RaycastHit3D> hit = world->raycast({.origin = origin, .direction = {0.0F, -1.0F, 0.0F}});
+        return hit ? hit->body : Body();
+    };
+    // clang-format on
+    const Body landed = hitFrom({0.0F, 10.0F, 0.0F});
+    EXPECT_EQ(physics().findNode(landed), crate);
+    EXPECT_EQ(physics().findNode(hitFrom({0.0F, 10.0F, 1.5F})), car);
+    const Body ground = hitFrom({20.0F, 10.0F, 0.0F});
+    ASSERT_TRUE(ground.isValid());
+    EXPECT_FALSE(physics().findNode(ground).isValid());
+
+    crate.destroy();
+    EXPECT_FALSE(physics().findNode(landed).isValid());
 }
 
 TEST_F(VehicleComponent3DTest, BuildsAgainWithItsSpeedAndLetsGoWithItsWorld) {

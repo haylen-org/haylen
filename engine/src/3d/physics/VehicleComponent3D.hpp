@@ -115,6 +115,9 @@ class VehicleComponent3D final : public nodes::ComponentType {
             return *vehicles[index];
         }
 
+        // The node of the vehicle whose chassis the body is, or no node.
+        [[nodiscard]] nodes3d::Node3D findNode(const Body& body) const noexcept;
+
         // Hands the input to the vehicle that the component built, with the errors of its input.
         static void applyInput(Vehicle& vehicle);
 

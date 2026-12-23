@@ -13,6 +13,8 @@
 #include "3d/nodes/ListenerComponent3D.hpp"
 #include "3d/physics/BodyComponent3D.hpp"
 #include "3d/physics/TreeWorlds3D.hpp"
+#include "3d/physics/VehicleComponent3D.hpp"
+#include "3d/physics/VehicleWheelComponent3D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -58,7 +60,9 @@ class PrefabFuzzer final {
         components.add(std::make_shared<const nodes3d::ListenerComponent3D>(values, audio::MixerClient()));
         components.add(std::make_shared<const graphics3d::CameraComponent3D>(values, graphics3d::Camera3D()));
         components.add(std::make_shared<const graphics3d::LodGroupComponent3D>(values));
-        components.add(std::make_shared<const physics3d::BodyComponent3D>(values, std::make_shared<const physics3d::TreeWorlds3D>()));
+        const auto treeWorlds = std::make_shared<const physics3d::TreeWorlds3D>();
+        const auto wheels = std::make_shared<const physics3d::VehicleWheelComponent3D>(values);
+        components.add(std::make_shared<const physics3d::BodyComponent3D>(values, treeWorlds, std::make_shared<const physics3d::VehicleComponent3D>(values, treeWorlds, wheels)));
         // clang-format off
         tank = PrefabResolver::resolve(core::Json::parse(R"({"dimension": 2, "name": "tank", "tags": ["unit"], "children": [
             {"name": "hull", "x": 4, "components": {"listener2d": {"doppler": false}}},

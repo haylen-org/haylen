@@ -12,6 +12,7 @@ class BodyComponent2DTest : public ::testing::Test {
     void SetUp() override {
         // clang-format off
         fixture.runLua(R"(
+            m = require('haylen.math')
             nodes2d = require('haylen.nodes2d')
             physics2d = require('haylen.physics2d')
             nodesWorld = require('haylen.nodes').newWorld()
@@ -48,6 +49,7 @@ TEST_F(BodyComponent2DTest, DropsACrateOfNodes) {
     run(180);
 
     EXPECT_EQ(lua("local body = physics2d.body(component) return string.format('%s %s %s %s %s', before, tostring(crate.y > 280 and crate.y < 288), body.type, component:get('shape'), tostring(body == physics2d.body(component)))"), "nil true dynamic box true");
+    EXPECT_EQ(lua("local hit = world:raycast(m.ray2d({0, 0}, {0, 1}, 1000)) return tostring(physics2d.node(hit.body) == crate) .. ' ' .. tostring(physics2d.node(world:raycast(m.ray2d({100, 0}, {0, 1}, 1000)).body))"), "true nil");
     EXPECT_EQ(lua("return component:get('sync') .. ' ' .. tree:add({}):addComponent('body2d', {type = 'kinematic', sync = 'body'}):get('sync')"), "type body");
     EXPECT_NE(lua("tree:add({}):addComponent('body2d', {sync = 'both'})").find("sync"), std::string::npos);
     EXPECT_NE(lua("tree:add({}):addComponent('body2d', {shape = 'compound'})").find("shape"), std::string::npos);

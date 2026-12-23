@@ -192,6 +192,16 @@ void VehicleComponent3D::Pool::build(Vehicle& vehicle, const std::shared_ptr<Wor
     vehicle.changed = false;
 }
 
+nodes3d::Node3D VehicleComponent3D::Pool::findNode(const Body& body) const noexcept {
+    for (const std::unique_ptr<Vehicle>& vehicle : vehicles) {
+        if ((vehicle->wheeled && vehicle->wheeled->getBody() == body) || (vehicle->tracked && vehicle->tracked->getBody() == body)) {
+            return vehicle->node;
+        }
+    }
+
+    return {};
+}
+
 // The driven wheels that share an axle split a differential, left of the middle first, and a driven wheel alone on its axle takes one of its own, as the rear wheel of a motorcycle does. The engine splits its torque evenly between them, and every axle of two wheels gets an anti-roll bar.
 WheeledVehicle3D::Options VehicleComponent3D::Pool::wheeledOptions(const Vehicle& vehicle, const World& world) const {
     const Settings& settings = vehicle.settings;

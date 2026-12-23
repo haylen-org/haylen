@@ -58,6 +58,11 @@ std::optional<Body2D> BodyComponent2D::findBody(const nodes::Component& componen
     return entry.body;
 }
 
+nodes2d::Node2D BodyComponent2D::findNode(const nodes2d::NodeTree2D& tree, const Body2D& body) const noexcept {
+    const auto* bodies = static_cast<const Pool*>(tree.getComponents().findComponents(*this));
+    return bodies != nullptr ? bodies->findNode(body) : nodes2d::Node2D();
+}
+
 BodyEvents2D::Signals& BodyComponent2D::getSignals(const nodes::Component& component) {
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
@@ -200,6 +205,11 @@ void BodyComponent2D::Pool::collect(BodyEvents2D::Kind kind, const ContactEvent2
     collectSide(kind, turned, notices);
 }
 
+nodes2d::Node2D BodyComponent2D::Pool::findNode(const Body2D& body) const noexcept {
+    const auto found = byBody.find(body.getId());
+    return found != byBody.end() && entries[found->second].body == body ? entries[found->second].node : nodes2d::Node2D();
+}
+
 void BodyComponent2D::Pool::collectSide(BodyEvents2D::Kind kind, const ContactEvent2D& contact, std::vector<Notice>& notices) const {
     const auto found = byBody.find(contact.first.getId());
     if (found == byBody.end()) {
@@ -211,8 +221,7 @@ void BodyComponent2D::Pool::collectSide(BodyEvents2D::Kind kind, const ContactEv
         return;
     }
 
-    const auto other = byBody.find(contact.second.getId());
-    notices.push_back({.signals = signals, .event = {.kind = kind, .contact = contact, .node = other != byBody.end() ? entries[other->second].node : nodes2d::Node2D()}});
+    notices.push_back({.signals = signals, .event = {.kind = kind, .contact = contact, .node = findNode(contact.second)}});
 }
 
 void BodyComponent2D::Pool::releaseAll() {

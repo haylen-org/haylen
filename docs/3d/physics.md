@@ -396,7 +396,17 @@ physics3d.bodyEvents(coin):on('sensorBegin', function(event)
 end, {owner = self})
 ```
 
-In C++, `Physics3DPlugin::getBodyType` names the component type, `Physics3DPlugin::findBody` finds the body of a component and `physics3d::BodyEvents3D` hears its events.
+The way back works the same for every query. The function [`physics3d.node(body)`](../lua-api/physics3d.md#physics3dnodebody) gives the node whose `body3d` or `vehicle3d` component built a body, so a ray ends at the node that it hit, and `nil` for a body that the app added itself:
+
+```lua
+local hit = world:raycast(m.ray3d(muzzle.worldPosition, aim))
+local target = hit and physics3d.node(hit.body)
+if target and target:hasTag('enemy') then
+    target:destroy()
+end
+```
+
+In C++, `Physics3DPlugin::getBodyType` names the component type, `Physics3DPlugin::findBody` finds the body of a component, `Physics3DPlugin::findNode` the node of a body and `physics3d::BodyEvents3D` hears its events.
 
 ## Joints
 

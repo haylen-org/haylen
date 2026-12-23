@@ -27,4 +27,14 @@ std::shared_ptr<World> TreeWorlds3D::find(const nodes3d::NodeTree3D& tree) const
     return nullptr;
 }
 
+std::shared_ptr<nodes3d::NodeTree3D> TreeWorlds3D::findTree(const World& world) const {
+    for (const Link& link : links) {
+        if (link.world.lock().get() == &world) {
+            return link.tree.lock();
+        }
+    }
+
+    return nullptr;
+}
+
 } // namespace haylen::physics3d

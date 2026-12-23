@@ -103,6 +103,9 @@ class BodyComponent2D final : public nodes::ComponentType {
             return entries[index];
         }
 
+        // The node of the component that built the body, or no node.
+        [[nodiscard]] nodes2d::Node2D findNode(const Body2D& body) const noexcept;
+
         [[nodiscard]] BodyEvents2D::Signals& getSignals(std::size_t index);
 
       private:
@@ -162,6 +165,9 @@ class BodyComponent2D final : public nodes::ComponentType {
 
     // The body that the component built, or nothing before its tree has a world or while it waits to build. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static std::optional<Body2D> findBody(const nodes::Component& component);
+
+    // The node of the tree whose `body2d` component built the body, or no node.
+    [[nodiscard]] nodes2d::Node2D findNode(const nodes2d::NodeTree2D& tree, const Body2D& body) const noexcept;
 
     // The listeners of the events of the body. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static BodyEvents2D::Signals& getSignals(const nodes::Component& component);

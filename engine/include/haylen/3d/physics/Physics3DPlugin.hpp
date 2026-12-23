@@ -5,6 +5,7 @@
 #include <optional>
 #include <string_view>
 
+#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/physics/BackendRegistry.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionCategories.hpp"
@@ -119,6 +120,9 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // The `body3d` component type, a rigid body whose dynamic body moves its node, and the body that a component of it built, or nothing while it waits for a world or for its node to turn on. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBodyType() const noexcept;
     [[nodiscard]] std::optional<Body> findBody(const nodes::Component& component) const;
+
+    // The node whose `body3d` or `vehicle3d` component built the body, such as of the body that a ray hit, or no node for a body that the app added itself and for one that is gone.
+    [[nodiscard]] nodes3d::Node3D findNode(const Body& body) const;
 
   private:
     // Whether a world has awake bodies, which move at its next step.

@@ -9,6 +9,7 @@
 
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/ScriptedBody3D.hpp"
 #include "3d/physics/VehicleParts3DBinding.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "nodes/ComponentBinding.hpp"
+#include "nodes/NodeBinding.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -45,6 +47,8 @@ void Vehicle3DBinding::addFunctions(lua_State* L) {
     lua_setfield(L, -2, "vehicle");
     lua_pushcfunction(L, &lua::Binding::native<&componentBody>);
     lua_setfield(L, -2, "body");
+    lua_pushcfunction(L, &lua::Binding::native<&bodyNode>);
+    lua_setfield(L, -2, "node");
 }
 
 void Vehicle3DBinding::addWorld(lua_State* L, int index) {
@@ -97,6 +101,13 @@ int Vehicle3DBinding::componentBody(lua_State* L) {
     }
 
     pushBody(L, *built);
+    return 1;
+}
+
+// Returns the node whose component built a body with `node(body)`, or nil for a body that the app added itself and for one that is gone.
+int Vehicle3DBinding::bodyNode(lua_State* L) {
+    const haylen::physics3d::Body& body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
+    lua::nodes::NodeBinding::pushNode(L, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().findNode(body));
     return 1;
 }
 

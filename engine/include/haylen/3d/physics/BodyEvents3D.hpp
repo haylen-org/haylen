@@ -27,7 +27,7 @@ class BodyEvents3D final {
 
     static constexpr std::size_t kKindCount = 5;
 
-    // The body of the component is the `first` of the contact and the normal points away from it. An event of a sensor holds only its two bodies. The node is the one of the component that built the other body, and no node for a body of another tree or one that no component built.
+    // The body of the component is the `first` of the contact and the normal points away from it. An event of a sensor holds only its two bodies. The node is the one whose `body3d` or `vehicle3d` component built the other body, and no node for a body of another tree or one that no component built.
     struct Event {
         Kind kind = Kind::ContactBegin;
         ContactEvent3D contact{};

@@ -30,6 +30,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.category(name)`](#physics2dcategoryname) | The bit of a collision category | [Categories](#categories) |
 | [`physics2d.categories()`](#physics2dcategories) | The names of the collision categories | [Categories](#categories) |
 | [`physics2d.body(component)`](#physics2dbodycomponent) | A [`Body2D`](#body2d) or `nil` | [The body2d component](#the-body2d-component) |
+| [`physics2d.node(body)`](#physics2dnodebody) | A [node](nodes2d.md) or `nil` | [The body2d component](#the-body2d-component) |
 | [`physics2d.bodyEvents(component)`](#physics2dbodyeventscomponent) | A [`BodyEvents2D`](#bodyevents2d) | [The body2d component](#the-body2d-component) |
 
 A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
@@ -98,6 +99,18 @@ local ball = tree:add({x = 100, y = 0}):addComponent('body2d', {shape = 'circle'
 #### physics2d.body(component)
 
 Returns the [`Body2D`](#body2d) that a [`Component`](nodes.md#component) of the type `body2d` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a 2D node needs a component of the type "body2d".`.
+
+#### physics2d.node(body)
+
+Returns the [node](nodes2d.md) whose `body2d` component built the [`Body2D`](#body2d), such as the body that a ray hit, or `nil` for a body that the app added itself and for one that is destroyed.
+
+```lua
+local hit = world:raycast(m.ray2d({0, 0}, {1, 0}, 600))
+local node = hit and physics2d.node(hit.body)
+if node then
+    print('The ray hit ' .. node.name)
+end
+```
 
 #### physics2d.bodyEvents(component)
 

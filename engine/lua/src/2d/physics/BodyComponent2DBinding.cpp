@@ -15,6 +15,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "nodes/ComponentBinding.hpp"
+#include "nodes/NodeBinding.hpp"
 
 namespace haylen::lua::physics2d {
 
@@ -30,6 +31,8 @@ void BodyComponent2DBinding::install(lua_State* L) {
 void BodyComponent2DBinding::addFunctions(lua_State* L) {
     lua_pushcfunction(L, &lua::Binding::native<&componentBody>);
     lua_setfield(L, -2, "body");
+    lua_pushcfunction(L, &lua::Binding::native<&bodyNode>);
+    lua_setfield(L, -2, "node");
 }
 
 void BodyComponent2DBinding::addWorld(lua_State* L, int index) {
@@ -51,6 +54,13 @@ int BodyComponent2DBinding::componentBody(lua_State* L) {
     }
 
     pushBody(L, *built);
+    return 1;
+}
+
+// Returns the node whose component built a body with `node(body)`, or nil for a body that the app added itself and for one that is gone.
+int BodyComponent2DBinding::bodyNode(lua_State* L) {
+    const haylen::physics2d::Body2D& body = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 1).handle;
+    lua::nodes::NodeBinding::pushNode(L, lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().findNode(body));
     return 1;
 }
 

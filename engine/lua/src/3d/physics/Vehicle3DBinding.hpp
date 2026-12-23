@@ -37,6 +37,7 @@ class Vehicle3DBinding final {
 
     static int create(lua_State* L);
     static int componentBody(lua_State* L);
+    static int bodyNode(lua_State* L);
 
     [[nodiscard]] static haylen::physics3d::Vehicle3D& check(lua_State* L);
     // Pushes the world object of the tree of the vehicle, or throws when the tree has none.
