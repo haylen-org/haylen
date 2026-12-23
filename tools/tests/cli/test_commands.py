@@ -1,6 +1,7 @@
 import functools
 import json
 import re
+import threading
 import zipfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
@@ -27,7 +28,7 @@ from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
-from haylen.development.native_watch import NativeWatch
+from haylen.development.run_builds import RunBuilds
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.extensions.contract import Contract
 from haylen.model.app_manifest import AppManifest
@@ -94,9 +95,9 @@ class CommandsTest:
             CommandsTest.RunningBackend.launched.append(product)
             CommandsTest.RunningBackend.launches.append(launch)
             # A launch stands for one whose native part changed while it played, as often as the test asks.
-            if launch.restart is not None and CommandsTest.RunningBackend.restarts > 0:
+            if launch.follow_native is not None and CommandsTest.RunningBackend.restarts > 0:
                 CommandsTest.RunningBackend.restarts -= 1
-                launch.restart.set()
+                launch.follow_native.__self__.rebuild(threading.Event())
 
     class DeviceBackend(FakeBackend):
         """The fake backend with the devices of several platforms, in the order a backend reports them, and the groups it declares for them."""
@@ -275,7 +276,7 @@ class CommandsTest:
         session.registry = fixture.registry([CommandsTest.RunningBackend])
         monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
         monkeypatch.setattr(AppPipeline, "require", lambda pipeline, resolved, operation: None)
-        monkeypatch.setattr(NativeWatch, "digest", staticmethod(lambda product: "stamp"))
+        monkeypatch.setattr(RunBuilds, "digest", staticmethod(lambda product: "stamp"))
         monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
         monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
         monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(checks=()))
@@ -292,7 +293,7 @@ class CommandsTest:
         session.registry = fixture.registry([CommandsTest.RunningBackend])
         monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
         monkeypatch.setattr(AppPipeline, "require", lambda pipeline, resolved, operation: None)
-        monkeypatch.setattr(NativeWatch, "digest", staticmethod(lambda product: "stamp"))
+        monkeypatch.setattr(RunBuilds, "digest", staticmethod(lambda product: "stamp"))
         monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
         monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
         monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(checks=()))
@@ -303,7 +304,7 @@ class CommandsTest:
         CommandsTest.run(session, ["app", "run", str(app), "--target", "fake", "--", "--test", "PLG-030", "--"])
         assert [launch.arguments for launch in CommandsTest.RunningBackend.launches] == [("--test", "PLG-030", "--")] * 2
         assert len(CommandsTest.RunningBackend.launched) == 2
-        assert "A native part of the app changed, so the app builds and starts again" in fixture.output.getvalue()
+        assert [product.request.spare for product in CommandsTest.RunningBackend.launched] == [False, True]
         with pytest.raises(SystemExit):
             CommandsTest.run(session, ["app", "build", str(app), "--", "--test"])
 

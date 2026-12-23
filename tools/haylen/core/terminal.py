@@ -94,6 +94,8 @@ class Terminal:
         # The line that the developer types in the console of a running app, which the terminal keeps at the bottom while it prints, and the lock that keeps the prints of every thread whole.
         self.prompt: Callable[[], str] | None = None
         self.lock = threading.RLock()
+        # Whether the last line of a tool stands at the bottom of the terminal without a line end, which the next print clears.
+        self.progressing = False
         # Whether the symbols of the signs show in the encoding of the output, and whether anything printed yet, after which a group starts with a blank line.
         self.symbols = Terminal.encodes(self.stdout, "".join(sign.symbol for sign in Terminal.Sign) + Terminal.EMPTY)
         self.printed = False
@@ -420,15 +422,20 @@ class Terminal:
         return f"{head}{Terminal.ELLIPSIS}{tail}"
 
     def progress(self, line: str) -> None:
-        """Shows the latest line of a quiet tool in place on a terminal with color, without the colors of the tool and shortened in its middle to the width of the terminal, and nothing elsewhere."""
-        if self.stdout_color:
+        """Shows the latest line of a quiet tool in place on a terminal with color, without the colors of the tool and shortened in its middle to the width of the terminal, and nothing elsewhere or while the developer types in a console, which keeps that place. The next line that prints, such as one of the log of an app that runs while its next build is made, takes the place of the progress."""
+        with self.lock:
+            if not self.stdout_color or self.prompt is not None:
+                return
             width = shutil.get_terminal_size().columns - 1
             text = Terminal.ESCAPE.sub("", line).expandtabs().strip()
             print(f"\r\x1b[2K{Terminal.paint(Terminal.shorten(text, width), True, Terminal.COMMAND)}", end="", file=self.stdout, flush=True)
+            self.progressing = True
 
     def end_progress(self) -> None:
-        if self.stdout_color:
-            print("\r\x1b[2K", end="", file=self.stdout, flush=True)
+        with self.lock:
+            if self.progressing:
+                print("\r\x1b[2K", end="", file=self.stdout, flush=True)
+            self.progressing = False
 
     def verbatim(self, text: str, error: bool = False) -> None:
         """Prints text that must stay as it is, such as a snippet to copy or a diff."""
@@ -437,8 +444,9 @@ class Terminal:
     def write(self, text: str, error: bool = False) -> None:
         """Prints a line from any thread. While the developer types in a console, the line goes above the line being typed, which stays at the bottom, so the two never mix."""
         with self.lock:
-            if self.prompt is not None:
+            if self.prompt is not None or self.progressing:
                 print("\r\x1b[2K", end="", file=self.stdout, flush=True)
+            self.progressing = False
             print(text, file=self.stderr if error else self.stdout, flush=True)
             self.printed = True
             self.draw_prompt()
@@ -448,6 +456,7 @@ class Terminal:
         with self.lock:
             if self.prompt is not None and prompt is None:
                 print("\r\x1b[2K", end="", file=self.stdout, flush=True)
+            self.end_progress()
             self.prompt = prompt
             self.draw_prompt()
 

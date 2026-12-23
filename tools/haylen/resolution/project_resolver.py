@@ -101,6 +101,8 @@ class ProjectResolver:
         identity = f"{description.name}{profile}-{request.configuration.value.lower()}"
         if tuple(architectures) != description.default_architectures:
             identity += "-" + "-".join(architectures)
+        if request.spare:
+            identity += "-spare"
         folders = ProductFolders.of(app.folder, identity)
         plugin_folders = {plugin.id: plugin.folder for plugin in resolved.plugins}
         kind = None if runtime is None else str(runtime.field("kind"))

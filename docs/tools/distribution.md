@@ -93,7 +93,7 @@ The plugins of a C++ app without Lua work through their native parts and the [pl
 
 ## Platform projects
 
-The project of a platform is generated, deterministic and disposable. The developer never edits it, and nothing of it lives in the app folder. Each product of an app has a folder of its own under `build/apps/<app>-<hash>/<product>/`, where `<app>` is the name of the app folder, `<hash>` the start of the SHA-256 hash of its absolute path, so apps in folders with the same name never share builds, and `<product>` the target, the [build profile](#build-profiles) and the configuration, such as `ios-simulator-debug` or `windows-steam-release`, with the architectures added when a request names others than the default ones.
+The project of a platform is generated, deterministic and disposable. The developer never edits it, and nothing of it lives in the app folder. Each product of an app has a folder of its own under `build/apps/<app>-<hash>/<product>/`, where `<app>` is the name of the app folder, `<hash>` the start of the SHA-256 hash of its absolute path, so apps in folders with the same name never share builds, and `<product>` the target, the [build profile](#build-profiles) and the configuration, such as `ios-simulator-debug` or `windows-steam-release`, with the architectures added when a request names others than the default ones. A Debug run of `haylen app run` whose native parts change builds them in a second folder, the name of the first one followed by `-spare`, while the app of the first folder runs, and takes the two folders in turn from then on.
 
 | Folder | What it holds |
 | --- | --- |

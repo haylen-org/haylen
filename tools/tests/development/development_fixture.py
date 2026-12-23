@@ -2,6 +2,7 @@ import io
 import json
 import os
 import socket
+import threading
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -81,8 +82,8 @@ class DevelopmentFixture:
         return BuildProduct(prepared=prepared, path=folders.products / "app", kind="app", components=(), auxiliary=())
 
     @staticmethod
-    def launch(development: bool, port: int = 0) -> LaunchRequest:
-        return LaunchRequest(device=None, development=development, host="127.0.0.1", port=port, debugger_port=0, options={})
+    def launch(development: bool, port: int = 0, follow_native: Callable[[Callable[[], None], threading.Event], None] | None = None) -> LaunchRequest:
+        return LaunchRequest(device=None, development=development, host="127.0.0.1", port=port, debugger_port=0, options={}, follow_native=follow_native)
 
     @staticmethod
     def free_port() -> int:

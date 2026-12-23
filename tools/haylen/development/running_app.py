@@ -13,7 +13,6 @@ from haylen.development.development_handler import DevelopmentHandler
 from haylen.development.development_reach import DevelopmentReach
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.local_server import LocalServer
-from haylen.development.native_watch import NativeWatch
 from haylen.development.run_session import RunSession
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
@@ -81,8 +80,8 @@ class RunningApp:
         self.development = development
         self.listener = listener
         self.session = RunSession(self.context, development, address.websocket(port, development.token))
-        if self.launch.restart is not None:
-            NativeWatch(resolved, self.launch.restart, self.session.quit, development.stopped).start(self.launch.native_stamp)
+        if self.launch.follow_native is not None:
+            self.launch.follow_native(self.session.quit, development.stopped)
         return self
 
     def __exit__(self, failure: type[BaseException] | None, *_: object) -> None:
