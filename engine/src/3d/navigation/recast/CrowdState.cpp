@@ -473,6 +473,11 @@ void CrowdState::enterLinks() {
     }
 }
 
+bool CrowdState::isOnLastStraight(const Agent& agent) noexcept {
+    const bool follows = agent.target != Target::None && agent.target != Target::Velocity;
+    return follows && agent.cornerCount == 1 && (agent.cornerFlags[0] & DT_STRAIGHTPATH_END) != 0;
+}
+
 std::optional<float> CrowdState::getEndDistance(const Agent& agent) noexcept {
     if (agent.cornerCount == 0 || (agent.cornerFlags[agent.cornerCount - 1] & DT_STRAIGHTPATH_END) == 0) {
         return std::nullopt;
@@ -560,7 +565,10 @@ void CrowdState::plan(Agent& agent, Workspace& workspace, float) {
     if (agent.state != Crowd3D::AgentState::Walking) {
         return;
     }
-    if (agent.options.avoidance == Crowd3D::Avoidance::None) {
+
+    // Nothing stands on the last straight of a path, while avoidance would hold the agent back from a wall that its path ends at.
+    const bool isClear = agent.neighborCount == 0 && isOnLastStraight(agent);
+    if (agent.options.avoidance == Crowd3D::Avoidance::None || isClear) {
         agent.planned = agent.desired;
         return;
     }

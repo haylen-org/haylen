@@ -151,8 +151,13 @@ struct CrowdState {
     void findNeighbors(Agent& agent, Workspace& workspace, float deltaSeconds);
     void findCorners(Agent& agent, Workspace& workspace, float deltaSeconds);
     void enterLinks();
+
+    // Whether nothing but a straight line over the mesh lies between the agent and the end of its path.
+    [[nodiscard]] static bool isOnLastStraight(const Agent& agent) noexcept;
+
     // The way that is left along the corners ahead, or nothing while they do not reach the end of the path.
     [[nodiscard]] static std::optional<float> getEndDistance(const Agent& agent) noexcept;
+
     void steer(Agent& agent, Workspace& workspace, float deltaSeconds);
     void plan(Agent& agent, Workspace& workspace, float deltaSeconds);
     void integrate(Agent& agent, Workspace& workspace, float deltaSeconds);
