@@ -3803,7 +3803,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** No `main`: a exportação pelo Blender para USDZ, FBX, OBJ, STL e PLY, e a gravação de um documento glTF como um só GLB, em C++, em Lua e na ferramenta de modelos. Falta: ler texturas de volta da GPU, exportar uma árvore de nós, a quantização e a compressão opcionais, `graphics.writeImage` e `graphics3d.writeSvg`.
+- **Progress:** No `main`: a exportação pelo Blender para USDZ, FBX, OBJ, STL e PLY, a gravação de um documento glTF como um só GLB, em C++, em Lua e na ferramenta de modelos, e a leitura de volta de qualquer camada de qualquer textura. Falta: gravar uma textura em PNG, OpenEXR e KTX2, exportar um modelo ou uma árvore de nós, a quantização e a compressão opcionais e `graphics3d.writeSvg`.
 
 #### Description
 
@@ -3823,6 +3823,8 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - [ ] **Simulador de iOS, e iPhone só para a câmera de AR:** `haylen app export --format usdz` de um GLB com textura e animação, e abrir o arquivo na prévia de AR do sistema. Esperado: O modelo aparece em pé, no tamanho em metros do GLB, com a textura, e a primeira animação toca.
 - [ ] **Qualquer desktop com um fatiador de impressão 3D:** `haylen app export --format stl --scale 1000` de um GLB de 10 centímetros, e o mesmo em PLY. Esperado: O fatiador mostra a peça com 100 milímetros, em pé e fechada.
 - [ ] **macOS, Linux e Windows, na máquina de build:** `haylen engine test` com as suítes `WriterTest`, `GltfTest`, `ModelPreparerTest`, `ClipPreparerTest`, `CollisionBakerTest` e `FractureBakerTest`. Esperado: Todas passam: cada arquivo glTF dos testes volta igual depois de escrito como GLB, em C++ e em Lua, e a ferramenta de modelos grava os mesmos arquivos.
+- [ ] **Windows, Direct3D 12, numa placa real e no WARP com `HAYLEN_TEST_GPU_SOFTWARE=1`:** `haylen engine test --gpu --graphics-api direct3D12`, teste `GpuBufferTest.ReadsASmallBufferBackWhileTheFrameUploadsIntoItsNeighbors` e o resto da suíte `GpuBufferTest`, com a camada de validação do Direct3D ligada. Esperado: Cada buffer devolve os próprios bytes e a camada de validação não reclama de nenhum estado de recurso.
+- [ ] **Linux com Vulkan, macOS com Metal e Windows com Direct3D 11:** `haylen engine test --gpu`, suíte `GpuBufferTest`. Esperado: O mesmo teste passa em todas as APIs.
 
 #### Attachments
 
@@ -8242,7 +8244,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-275 · Desfoque progressivo, polígonos com morph, layouts e rolagem aninhada](#kb-275)
-- **Progress:** No `main`: polígonos, estrelas e o morph entre formas, no desenho, nas caixas, no vidro e nos nós da UI, em C++, em Lua e no contrato de plugins, com o teste GUI-058. Em correção: um morph interrompido entre dois polígonos com reentrância trava ao seguir para uma forma só com cantos para fora.
+- **Progress:** Tudo escrito e no `main`, com o morph interrompido corrigido. Falta entrar a correção do shader do vidro com polígonos, que a engine recusa ao iniciar.
 
 #### Description
 
