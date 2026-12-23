@@ -31,8 +31,8 @@ class MaterialShaderWriter final {
 
         std::size_t material = 0;
         bool isCompiled = false;
-        std::string kept;
-        std::vector<Painted> painted;
+        std::string kept{};
+        std::vector<Painted> painted{};
     };
 
     // Writes the graphs beside the file that the preparation writes, whose JSON names their packages, such as `ship.glb.material-0.materialgraph` for the first material of `ship.glb`.
