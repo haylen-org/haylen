@@ -707,7 +707,8 @@ class Render3DBenchmark final {
 
         measureEmitters3D(engine, frames, std::min<std::size_t>(1000000, support.maxParticles));
         measureFluids3D(engine, frames);
-        measureCloth3D(engine, frames);
+        measureCloth3D(engine, frames, 30, 20);
+        measureCloth3D(engine, frames, 127, 127);
     }
 
     static void measureEmitters3D(core::Engine& engine, BenchmarkFrames& frames, std::size_t count) {
@@ -740,9 +741,9 @@ class Render3DBenchmark final {
         }
     }
 
-    static void measureCloth3D(core::Engine& engine, BenchmarkFrames& frames) {
+    static void measureCloth3D(core::Engine& engine, BenchmarkFrames& frames, int widthSegments, int depthSegments) {
         const particles3d::Cloth3D::Options options{.pinnedBox = math::Box3D{{-2.0F, -0.01F, -1.01F}, {2.0F, 0.01F, -0.99F}}, .position = {0.0F, 1.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi), .wind = {1.0F, 0.0F, -4.0F}};
-        const graphics3d::MeshData3D sheet = graphics3d::Primitives3D::plane({.size = {4.0F, 2.0F}, .widthSegments = 255, .depthSegments = 127, .tangents = false});
+        const graphics3d::MeshData3D sheet = graphics3d::Primitives3D::plane({.size = {4.0F, 2.0F}, .widthSegments = widthSegments, .depthSegments = depthSegments, .tangents = false});
         const std::shared_ptr<particles3d::Cloth3D> cloth = engine.getService<particles3d::Particles3DPlugin>().makeCloth(sheet, options);
         const std::string name = std::format("3D view, cloth of {} points on the GPU", cloth->getPointCount());
         measureMesh3D(engine, frames, name, cloth->getMesh(), [cloth] { cloth->update(static_cast<float>(BenchmarkFrames::kFrameSeconds)); });

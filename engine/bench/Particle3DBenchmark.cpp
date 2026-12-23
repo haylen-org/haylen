@@ -137,7 +137,12 @@ class Particle3DBenchmark final {
     // A curtain that hangs from its top edge in a wind.
     static void measureCloths3D(core::Engine& engine) {
         const particles3d::Cloth3D::Options options{.pinnedBox = math::Box3D{{-1.0F, -0.01F, -1.01F}, {1.0F, 0.01F, -0.99F}}, .simulation = particles3d::EmitterConfig3D::Simulation::Cpu, .wind = {1.0F, 0.0F, 4.0F}};
-        const std::shared_ptr<particles3d::Cloth3D> curtain = engine.getService<particles3d::Particles3DPlugin>().makeCloth(graphics3d::Primitives3D::plane({.size = {2.0F, 2.0F}, .widthSegments = 63, .depthSegments = 63, .tangents = false}), options);
+        measureCloth3D(engine, {.size = {2.0F, 2.0F}, .widthSegments = 30, .depthSegments = 20, .tangents = false}, options);
+        measureCloth3D(engine, {.size = {2.0F, 2.0F}, .widthSegments = 127, .depthSegments = 127, .tangents = false}, options);
+    }
+
+    static void measureCloth3D(core::Engine& engine, const graphics3d::Primitives3D::PlaneOptions& sheet, const particles3d::Cloth3D::Options& options) {
+        const std::shared_ptr<particles3d::Cloth3D> curtain = engine.getService<particles3d::Particles3DPlugin>().makeCloth(graphics3d::Primitives3D::plane(sheet), options);
         measureUpdates(engine, "3D cloth of " + std::to_string(curtain->getPointCount()) + " points, update on the workers", [&curtain] { curtain->update(kStep); });
     }
 };

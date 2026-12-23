@@ -65,12 +65,12 @@ The benchmarks of 3D are suites of their own, named after the subject with `3d` 
 
 | Suite | What it measures |
 | --- | --- |
-| `render3d` | Whole frames of 3D views: lit boxes, a million triangles, small triangles under a thousand lamps, meshes of a million triangles, a hundred thousand instances, 500 materials, glass and layers over the screen, up to a thousand lamps, shadows, water, two eyes in stereo, characters, gaussian splats, and on a GPU a million particles, liquids, a cloth and the rays of path tracing. |
+| `render3d` | Whole frames of 3D views: lit boxes, a million triangles, small triangles under a thousand lamps, meshes of a million triangles, a hundred thousand instances, 500 materials, glass and layers over the screen, up to a thousand lamps, shadows, water, two eyes in stereo, characters, gaussian splats, and on a GPU a million particles, liquids, cloths and the rays of path tracing. |
 | `nodes3d` | The update of a tree of 100 thousand nodes, and a world of 65,536 cells around a viewer at rest and one that flies. |
 | `animation3d` | Clips, poses, a crowd of 500 characters of 64 joints and skinning on the CPU. |
 | `physics3d` | Piles of up to 10 thousand boxes, a chain, 100 ragdolls, 100 cars, queries, senses, events and the hand-over of bodies to meshes from Lua. |
 | `navigation3d` | The bake of a navigation mesh and of a volume for flying agents, their paths, and the steps of a crowd of 2000 agents. |
-| `particles3d` | One emitter of about 50 thousand particles on one thread and on the job system, its sorted batch, 500 small emitters, and a liquid by each method and a cloth on the job system. |
+| `particles3d` | One emitter of about 50 thousand particles on one thread and on the job system, its sorted batch, 500 small emitters, and a liquid by each method and two cloths on the job system. |
 | `models` | The steps of reading a large glTF file, its load as an asset, cold, warm and in the background, and the mesh tools. |
 | `terrain` | The chunks, brushes, queries and scattering of a large terrain. |
 
@@ -94,7 +94,7 @@ The `render3d` benchmark also draws 500 characters of 64 joints that bend every 
 
 The `render3d` benchmark also draws a hill of 250 thousand and of a million [gaussian splats](../3d/rendering.md#gaussian-splats), each once with a camera that holds still, whose order lasts, and once with one that goes around the hill, so the splats sort again in every frame. The difference between the two rows of a hill is what the sort costs, on the GPU where the device runs compute programs and on the workers of the task pool elsewhere, and a device that samples no images of floats says that it has no such rows.
 
-On a real device whose compute programs move the [particles of 3D](../3d/particles.md#gpu-simulation), the `render3d` benchmark also draws a fountain of a million particles, once with particles that add their light and draw in any order, and once with particles that blend, so the difference between the two rows is what their sort by depth costs. It then draws a tank where a dam of liquid breaks, once with each method, and a cloth of 32 thousand points in the wind. The `particles3d` benchmark times smaller liquids and a smaller cloth on the worker threads, which is what the same objects cost on a device without compute programs, such as one of WebGL2.
+On a real device whose compute programs move the [particles of 3D](../3d/particles.md#gpu-simulation), the `render3d` benchmark also draws a fountain of a million particles, once with particles that add their light and draw in any order, and once with particles that blend, so the difference between the two rows is what their sort by depth costs. It then draws a tank where a dam of liquid breaks, once with each method, and two cloths in the wind, one of 651 points, such as a flag, and one of 16 thousand points. The `particles3d` benchmark times smaller liquids and cloths of the same points on the worker threads, which is what the same objects cost on a device without compute programs, such as one of WebGL2.
 
 The `render3d` benchmark also measures a sea of waves that covers the screen over a bank of sand, once with a hard edge where the water meets the sand, once with the soft edge of `softDistance`, which fades the water over its first meter of depth, and once with 8 boxes that keep the water out on top of that. On the Apple M5 Pro at 1920 by 1080 pixels with 4 samples, the median of five runs of the GPU time of the water was 3.2 ms, the soft edge added about 0.3 ms and one draw, the G-buffer that gives the water the depth of what lies under it, and the 8 boxes added about 0.4 ms more.
 
