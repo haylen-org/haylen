@@ -7246,7 +7246,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheSkyFromBelowTheWaterOnlyThroughItsWindow) {
 }
 
 // The water fades out each wave that its grid has too few cells along to follow, and each ripple whose phase turns by a radian or more from one pixel to the next, so they draw the flat water instead of false lines and specks, while the waves and ripples that its cells and pixels follow still shade it.
-// A lens half under water sees a white wall as it is over the line and in the color of the water under it, and a camera that looks away from the wall sees the light of the sky that the deep water gives off, fainter the deeper it dives.
+// A lens half under water sees a white wall as it is over the line and in the color of the water under it, and a camera that looks away from the wall sees the light of the sky that the deep water gives off, fainter the deeper it dives. In a cave whose light probes hold no light, neither the water around the lens nor the surface over it shines with the sky outside.
 TEST_P(GpuRenderer3DTest, SeesThroughTheWaterFromUnderItsLineAlone) {
     graphics3d::Material3D sea = addSea(4, 80.0F);
     sea.set("water_color", std::array{0.25F, 0.5F, 0.9F, 1.0F});
@@ -7280,6 +7280,23 @@ TEST_P(GpuRenderer3DTest, SeesThroughTheWaterFromUnderItsLineAlone) {
     const math::Color deep = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
     EXPECT_NEAR(deep.g, std::pow(0.5F, 2.5F), 0.04F);
     EXPECT_NEAR(deep.b, std::pow(0.9F, 2.5F), 0.06F);
+    if (!bakesEnvironments()) {
+        return;
+    }
+
+    // Seventy degrees from straight up, the surface mirrors the depths alone.
+    const math::Vec3 mirror{0.0F, 0.0F, 3.0F * std::tan(70.0F * math::Math::kPi / 180.0F)};
+    water->setUnderwater(false);
+    camera.lookAt(mirror);
+    EXPECT_GT(readScene().getPixel(kSize / 2, kSize / 2).getLinear().b, 0.5F);
+
+    lighting3d::LightProbes3D::Options dark{.counts = {2, 2, 2}};
+    dark.harmonics.resize(8);
+    static_cast<void>(world->addLightProbeGrid({.position = {0.0F, -3.0F, 0.0F}, .size = {40.0F, 20.0F, 40.0F}, .probes = lighting3d::LightProbes3D(dark)}));
+    EXPECT_LT(readScene().getPixel(kSize / 2, kSize / 2).getLinear().b, 0.02F);
+    water->setUnderwater(true);
+    camera.lookAt({0.0F, -3.0F, 1.0F});
+    EXPECT_LT(readScene().getPixel(kSize / 2, kSize / 2).getLinear().b, 0.02F);
 }
 
 // The waves gather the light of a sun into bright lines on the bed and take it from the places between them, so the bed keeps its light as a whole, while what stands over the water takes the light as it is. The world shows the caustics of one water at a time.

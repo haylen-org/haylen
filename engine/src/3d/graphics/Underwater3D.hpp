@@ -6,6 +6,7 @@
 
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ShaderEffect3D.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -30,8 +31,13 @@ class Underwater3D final : public ShaderEffect3D {
     Result render(const Frame& frame) override;
 
   private:
-    // The light that deep water of a color gives off to every side under the sky and the suns of the world, as `water3d_depths` of the water surface shader works it out.
-    [[nodiscard]] static std::array<float, 4> gatherLight(const Frame& frame, const std::array<float, 4>& color);
+    // The light of the sky and that of the suns of the world on the water, as the illuminance of a surface that faces up, which `water3d_depths` of the water surface shader adds up the same way.
+    struct Light {
+        math::Vec3 sky{};
+        math::Vec3 suns{};
+    };
+
+    [[nodiscard]] static Light gatherLight(const Frame& frame);
 
     std::optional<Material3D> water{};
     float level = 0.0F;

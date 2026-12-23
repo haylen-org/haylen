@@ -875,7 +875,7 @@ Keep these in mind:
 
 #### Under water
 
-A camera that dives sees through the water by itself. The view fades with the distance into the color that the deep water gives off, bluer or greener by `water_color`, and that color gets darker the deeper the camera goes, since the light of the sky and the suns fades on its way down. The third number of `water_transmission`, the distance at which the water keeps the share of its color, tells how clear the water is. A material that leaves it at 0 sees 10 meters that way. A camera half under water shows both sides, with the line between them where the waves cross the lens.
+A camera that dives sees through the water by itself. The view fades with the distance into the color that the deep water gives off, bluer or greener by `water_color`, and that color gets darker the deeper the camera goes, since the light of the sky and the suns fades on its way down. The third number of `water_transmission`, the distance at which the water keeps the share of its color, tells how clear the water is. A material that leaves it at 0 sees 10 meters that way. A camera half under water shows both sides, with the line between them where the waves cross the lens. In a world with [grids of light probes](light-probes.md), the light of the probes takes the place of the light of the sky, so a pool in a dark cave stays dark while the sky outside is bright. The view under water takes the light of every grid at the camera, whatever the `layers` of the grid, while the surface takes only the grids that reach its own layers.
 
 ```lua
 surface:set('water_color', {0.05, 0.45, 0.55, 1})

@@ -19,7 +19,7 @@
 
 namespace haylen::graphics3d {
 
-Underwater3D::Underwater3D(graphics::Device& device) : ShaderEffect3D(device, {.package = "underwater3d", .stage = Stage::Scene, .needs = {.depth = true}}) {}
+Underwater3D::Underwater3D(graphics::Device& device) : ShaderEffect3D(device, {.package = "underwater3d", .stage = Stage::Scene, .needs = {.depth = true, .probeLight = true}}) {}
 
 void Underwater3D::setWater(const Material3D& value, float height, float waves) {
     water = value;
@@ -75,14 +75,23 @@ Underwater3D::Result Underwater3D::render(const Frame& frame) {
 
     material.set("under_place", std::array{level, frame.camera.nearPlane, highest > level - reach - kLensReach * frame.camera.nearPlane ? 1.0F : 0.0F, 0.0F});
     material.set("under_extinction", extinction);
-    material.set("under_light", gatherLight(frame, color));
+    const bool lit = frame.probeLight.isValid();
+    if (lit) {
+        material.setTexture("under_probes", frame.probeLight);
+    }
+
+    const Light light = gatherLight(frame);
+    constexpr float kEverySide = 1.0F / math::Math::kPi;
+    material.set("under_sky", std::array{light.sky.x, light.sky.y, light.sky.z, 0.0F});
+    material.set("under_suns", std::array{light.suns.x, light.suns.y, light.suns.z, 0.0F});
+    material.set("under_color", std::array{color[0] * kEverySide, color[1] * kEverySide, color[2] * kEverySide, lit ? 1.0F : 0.0F});
     material.set("under_eyes", eyes);
     return draw(frame);
 }
 
-std::array<float, 4> Underwater3D::gatherLight(const Frame& frame, const std::array<float, 4>& color) {
+Underwater3D::Light Underwater3D::gatherLight(const Frame& frame) {
     using Type = lighting3d::Light3D::Type;
-    math::Vec3 sum = frame.skyIlluminance;
+    Light sum{.sky = frame.skyIlluminance};
     for (const lighting3d::Light3D& light : frame.lights) {
         const bool sky = light.type == Type::Ambient || light.type == Type::Hemisphere;
         if (!light.visible || (!sky && light.type != Type::Directional)) {
@@ -92,17 +101,16 @@ std::array<float, 4> Underwater3D::gatherLight(const Frame& frame, const std::ar
         // The upper half of the sky of a hemisphere light shines on what faces against its direction.
         const float share = light.type == Type::Ambient ? 1.0F : light.type == Type::Hemisphere ? 0.5F - 0.5F * light.direction.y : std::max(-light.direction.y, 0.0F);
         const math::Color shone = light.getLinearColor();
-        sum += math::Vec3{shone.r, shone.g, shone.b} * (light.getStandardIntensity() * share);
+        (sky ? sum.sky : sum.suns) += math::Vec3{shone.r, shone.g, shone.b} * (light.getStandardIntensity() * share);
         if (light.type == Type::Hemisphere) {
             lighting3d::Light3D below = light;
             below.color = light.groundColor;
             const math::Color ground = below.getLinearColor();
-            sum += math::Vec3{ground.r, ground.g, ground.b} * (light.getStandardIntensity() * (1.0F - share));
+            sum.sky += math::Vec3{ground.r, ground.g, ground.b} * (light.getStandardIntensity() * (1.0F - share));
         }
     }
 
-    sum = sum / math::Math::kPi;
-    return {sum.x * color[0], sum.y * color[1], sum.z * color[2], 0.0F};
+    return sum;
 }
 
 } // namespace haylen::graphics3d

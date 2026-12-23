@@ -1184,6 +1184,10 @@ struct Renderer3D::State {
         std::vector<const Camera3D::PostEffect*> postEntries;
         PostEffect3D::Needs postNeeds;
         bool masksLight = false;
+
+        // The pixel with the light of the grids of light probes at the lens, for a view with an effect that asks for it, and whether the frame drew it.
+        graphics::RenderTarget eyeLight;
+        bool litByProbes = false;
         StepImages post;
         StepImages lens;
 
@@ -2359,6 +2363,7 @@ struct Renderer3D::State {
     static void takeDebugCamera(Camera3D& target, const Camera3D& given);
     void prepareDebugView(View& view);
     void drawDebugView(View& view);
+    void drawEyeLight(View& view);
     void drawDebugValues(View& view);
     void drawDebugMask(View& view);
     [[nodiscard]] const Material3D* findSubstitute(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material);
@@ -2664,6 +2669,7 @@ struct Renderer3D::State {
     // The debug view of every camera that names none, the shader of the debug views, the materials and the edges that they draw surfaces with, the variants of the shaders of the app that they asked for, and the shaders whose surfaces the log told that a debug view cannot show.
     DebugView3D debugView = DebugView3D::None;
     std::optional<graphics::Shader> debugViewShader;
+    std::optional<graphics::Shader> eyeLightShader;
     Substitutes3D substitutes;
     MeshEdges3D meshEdges{device};
     std::vector<DebugShader> debugShaders;
@@ -4640,6 +4646,7 @@ void Renderer3D::State::addPostEffect(View& view, const Camera3D::PostEffect& ef
     view.postNeeds.normals = view.postNeeds.normals || needs.normals;
     view.postNeeds.motion = view.postNeeds.motion || needs.motion;
     view.postNeeds.added = view.postNeeds.added || needs.added;
+    view.postNeeds.probeLight = view.postNeeds.probeLight || needs.probeLight;
     const PostEffect3D::Stage stage = value->getStage();
     const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
     view.displays = view.displays || shown;
@@ -4812,6 +4819,46 @@ math::Vec3 Renderer3D::State::getSkyIlluminance(const View& view) noexcept {
     return {std::max(light.x, 0.0F), std::max(light.y, 0.0F), std::max(light.z, 0.0F)};
 }
 
+// The grids of light probes light the surfaces on the GPU alone, so an effect that needs their light at the camera reads it from a pixel. The point lies on the near plane, in the clusters of the lights as the surfaces do.
+void Renderer3D::State::drawEyeLight(View& view) {
+    view.litByProbes = view.postNeeds.probeLight && !view.lightProbeGrids.empty() && EnvironmentBaker3D::canBake(device.getGpu().getCapabilities());
+    if (!view.litByProbes) {
+        return;
+    }
+
+    constexpr gpu::Device::PixelFormat kFormat = gpu::Device::PixelFormat::Rgba16Float;
+    if (!view.eyeLight.isValid()) {
+        view.eyeLight = device.createRenderTarget(1, 1, {.filter = graphics::Texture::Filter::Nearest, .colorSpace = graphics::Texture::ColorSpace::Linear}, {.colors = {kFormat}, .announcesLoss = false});
+    }
+
+    if (!eyeLightShader) {
+        eyeLightShader = shaders.get("eyelight3d");
+    }
+
+    const float nearDepth = math::Mat4::getDepthEnds(depth.depthRange, depth.reversedDepth).first;
+    const math::Mat4 toWorld = view.grouped ? view.planningViewProjection.getInverse() : view.inverseViewProjection;
+    const math::Vec4 middle = toWorld * math::Vec4{0.0F, 0.0F, nearDepth, 1.0F};
+    const std::array<float, 4> lens{middle.x / middle.w, middle.y / middle.w, middle.z / middle.w, 0.0F};
+
+    gpu::Device::Bindings bindings;
+    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    if (deviceSupport.getTier() == Tier3D::Modern) {
+        bindings.storageBuffers[kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
+        bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
+    } else {
+        bindings.textures[kLightDataSlot] = view.lightImage.get();
+        bindings.samplers[kLightSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    }
+
+    bindings.textures[kLightLayersSlot] = lightLayers.getImage();
+    bindings.samplers[kLinearSamplerSlot] = linearSampler;
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *eyeLightShader, 0, "eyelight3d", kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::ColorAttachment color{.image = view.eyeLight.getColorAttachment(0), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, composer, color, 1, 1, pipeline, bindings, std::as_bytes(std::span(lens)), "haylen-eyelight3d-pass");
+    ++stats.passes;
+    ++stats.drawCalls;
+}
+
 // Each effect of the stage runs on the light that the one before returned and writes into the image of the two that does not hold it, and the next step of the view reads the light of the last. The effects of the scene place points through the projection with the jitter of the frame, which their light holds, and those of the lens through the projection without it.
 void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
     const bool scene = stage == PostEffect3D::Stage::Scene;
@@ -4851,6 +4898,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .eyes = eyes,
             .lights = getLights(view),
             .skyIlluminance = getSkyIlluminance(view),
+            .probeLight = view.litByProbes ? view.eyeLight.getTexture() : graphics::Texture{},
             .depth = drawsGBuffer(view) ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
             .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
             .normals = view.surfaceNormals.get(),
@@ -14524,6 +14572,7 @@ void Renderer3D::State::renderView(View& view) {
     composer.pushDebugGroup("haylen-post3d");
     view.light = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getTexture().getResource()->getImage();
     view.additive = getAdded(view);
+    drawEyeLight(view);
     runPostEffects(view, PostEffect3D::Stage::Scene);
     antialias(view);
     keepLight(view);

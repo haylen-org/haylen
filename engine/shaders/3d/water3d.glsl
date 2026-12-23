@@ -105,16 +105,25 @@ vec4 water3d_mirrored(vec3 point, vec3 direction, float roughness) {
     return vec4(0.0);
 }
 
-// The light that deep water gives off to every side, its color under the light of the sky above and of the suns, the same that fills a view under water.
-vec3 water3d_depths() {
+// The light that deep water gives off to every side around a point, its color under the light of the sky above, whose place the light of the grids of light probes takes by its share, and of the suns, the same that fills a view under water.
+vec3 water3d_depths(vec3 point) {
     vec3 up = vec3(0.0, 1.0, 0.0);
-    vec3 light = haylen_environment_irradiance(up);
+    vec3 sky = haylen_environment_irradiance(up);
+    vec3 suns = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
     for (int index = 0; index < count; ++index) {
         vec4 direction = haylen_light_direction(index);
-        light += haylen_light_type(direction) == 0 ? haylen_light_color(index).rgb * max(-direction.y, 0.0) : haylen_sky_color(index, up);
+        if (haylen_light_type(direction) == 0) {
+            suns += haylen_light_color(index).rgb * max(-direction.y, 0.0);
+        } else {
+            sky += haylen_sky_color(index, up);
+        }
     }
-    return water_color.rgb * light / kHaylenPi;
+
+    vec3 probes;
+    vec3 below;
+    float left = haylen_grid_light(haylen_find_cluster(dot(haylen_depth_row, vec4(point, 1.0))), point, vec3(0.0), up, probes, below);
+    return water_color.rgb * (sky * left + probes + suns) / kHaylenPi;
 }
 
 // The surface from under the water: a window onto the sky that the water bends together overhead, and around it the mirror of the depths, since past that angle no light leaves the water. A surface that blends covers only what it mirrors, so the window shows what lies behind it.
@@ -143,7 +152,7 @@ void water3d_from_below(HaylenFragment f, float foam, inout HaylenSurface s) {
 #else
     bool covers = haylen_draw_settings.z < 0.5;
 #endif
-    vec3 depths = water3d_depths();
+    vec3 depths = water3d_depths(f.world_position);
     s.base_color = water_foam.rgb * foam;
     s.emission = (covers ? mix(above, depths, mirrored) : depths) * (1.0 - foam);
     s.alpha = covers ? 1.0 : mix(mirrored, 1.0, foam);

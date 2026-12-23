@@ -117,7 +117,7 @@ The function `graphics3d.setLightProbeGrid` gives a component a whole grid at on
 
 ## Which surfaces take the light
 
-Every lit surface takes the light of the grids, also batches, skinned characters, terrains and [surface shaders](surfaces.md). A person who walks through a grid takes the light of each place, pixel by pixel. The occlusion texture of a material and the [ambient occlusion](post-processing.md) of the screen darken it in creases, as they darken the light of the sky. A light map of a material takes its place by the share of the map.
+Every lit surface takes the light of the grids, also batches, skinned characters, terrains and [surface shaders](surfaces.md). A person who walks through a grid takes the light of each place, pixel by pixel. The occlusion texture of a material and the [ambient occlusion](post-processing.md) of the screen darken it in creases, as they darken the light of the sky. [Water](surfaces.md#under-water) takes the color of its depths from the grids too, on its surface and for a camera under it. A light map of a material takes its place by the share of the map.
 
 ## What a grid costs
 

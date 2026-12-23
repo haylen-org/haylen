@@ -20,11 +20,13 @@ layout(binding=2) uniform underwater3d_waves {
     vec4 water_wake[2];
 };
 
-// The height of the still water, the near distance of the camera, 1 where the waves may cross the lens and 0 where all of it lies under them. The share of each color that a meter of the water takes away. The light that deep water gives off to every side, without the exposure of the view. The three rows for each eye that take a point of its camera into the world.
+// The height of the still water, the near distance of the camera, 1 where the waves may cross the lens and 0 where all of it lies under them. The share of each color that a meter of the water takes away. The light of the sky and that of the suns on the water, as the illuminance of a surface that faces up without the exposure of the view. The color of the water over pi, with 1 where the light probes at the lens give their light. The three rows for each eye that take a point of its camera into the world.
 layout(binding=3) uniform underwater3d_params {
     vec4 under_place;
     vec4 under_extinction;
-    vec4 under_light;
+    vec4 under_sky;
+    vec4 under_suns;
+    vec4 under_color;
     vec4 under_eyes[6];
 };
 
@@ -32,6 +34,10 @@ layout(binding=5) uniform texture2DArray water_displacement;
 layout(binding=5) uniform sampler water_displacement_sampler;
 layout(binding=6) uniform texture2D water_wake_heights;
 layout(binding=6) uniform sampler water_wake_heights_sampler;
+
+// The light of the grids of light probes at the lens for a surface that faces up, with the share that it leaves to the light of the sky, which `eyelight3d` draws.
+layout(binding=7) uniform texture2D under_probes;
+layout(binding=7) uniform sampler under_probes_sampler;
 
 @include_block haylen_waves3d
 
@@ -50,6 +56,16 @@ float underwater3d_height(vec2 place) {
         rest = place - moved.xz;
     }
     return moved.y;
+}
+
+// The light that deep water gives off to every side.
+vec3 underwater3d_depths() {
+    vec3 sky = under_sky.rgb;
+    if (under_color.w > 0.5) {
+        vec4 probes = texelFetch(sampler2D(under_probes, under_probes_sampler), ivec2(0), 0);
+        sky = sky * probes.a + probes.rgb;
+    }
+    return under_color.rgb * (sky + under_suns.rgb);
 }
 
 vec4 haylen_post(HaylenPost p) {
@@ -78,7 +94,7 @@ vec4 haylen_post(HaylenPost p) {
     vec3 extinction = under_extinction.rgb;
     vec3 scattered = vec3(0.0);
     vec3 lost = vec3(1.0);
-    haylen_media_step(scattered, lost, under_light.rgb * extinction * exp(-extinction * depth), extinction * (1.0 - ray.y), crossed);
+    haylen_media_step(scattered, lost, underwater3d_depths() * extinction * exp(-extinction * depth), extinction * (1.0 - ray.y), crossed);
     vec3 through = exp(-extinction * crossed);
 
     bool compressed = haylen_post_view_info.w > 0.5;
