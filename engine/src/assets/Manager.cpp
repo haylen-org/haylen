@@ -954,7 +954,7 @@ void Manager::readFile(Request& request, bool streamed) const {
     }
 }
 
-// The bytes that a read wrote before it stopped at bytes that had not arrived stay, so the next read starts where it stopped. Its span names the path of the file in the package, as the span of every whole read of the package does, while the spans of the later steps name the asset.
+// The span names the path of the file in the package, as the span of every whole read of the package does, while the spans of the later steps name the asset.
 void Manager::readArrived(Request& request, bool streamed) const {
     try {
         if (!request.reader) {
@@ -971,24 +971,7 @@ void Manager::readArrived(Request& request, bool streamed) const {
             throw std::runtime_error("The asset \"" + request.path + "\" holds " + std::to_string(size) + " bytes, more than a whole read allows. Load it as a stream or read it in ranges instead.");
         }
 
-        request.bytes.reserve(static_cast<std::size_t>(size));
-        while (request.bytes.size() < size) {
-            const std::size_t start = request.bytes.size();
-            request.bytes.resize(static_cast<std::size_t>(size));
-            std::size_t count = 0;
-            try {
-                count = request.reader->read(start, std::span(request.bytes).subspan(start));
-            } catch (const io::PackageReader::Waiting& waiting) {
-                request.bytes.resize(static_cast<std::size_t>(std::clamp<std::uint64_t>(waiting.getOffset(), start, size)));
-                throw;
-            }
-
-            request.bytes.resize(start + count);
-            if (count == 0) {
-                throw std::runtime_error("The file of the asset \"" + request.path + "\" ended before its size, so it changed while the app read it.");
-            }
-        }
-
+        readMissing(*request.reader, request.path, 0, static_cast<std::size_t>(size), request.bytes);
         request.reader.reset();
     } catch (const io::PackageReader::Waiting&) {
         throw;
@@ -1037,8 +1020,7 @@ void Manager::resumeParked() {
         }
 
         if (now >= load.deadline) {
-            const std::string message = "The bytes of the asset \"" + load.request->path + "\" did not arrive in " + std::to_string(kArrivalWait.count()) + " seconds.";
-            queueUpload({.key = load.key, .request = load.request, .source = load.source, .error = LoadError(LoadError::Problem::Unreadable, message)});
+            queueUpload({.key = load.key, .request = load.request, .source = load.source, .error = LoadError(LoadError::Problem::Unreadable, describeLate(load.request->path))});
             continue;
         }
 
@@ -1150,34 +1132,120 @@ void Manager::bytesAsync(std::string_view path, std::uint64_t offset, std::size_
 }
 
 void Manager::readBytes(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback) {
-    auto done = std::make_shared<BytesCallback>(std::move(callback));
-    // clang-format off
-    auto read = [this, owner = lifetime.getLifetime(), path, range, done] {
-        jobs.run([&files = package, path, range] { return range ? files.readAssetRange(path, range->first, range->second) : files.readAsset(path); }, [owner, done](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
-            if (!owner.isEnded()) {
-                (*done)(result.isOk() ? std::move(*result.value) : std::vector<std::uint8_t>{}, std::move(result.error));
-            }
-        }, {.pool = core::JobSystem::Pool::Io});
-    };
-    if (isLocal(path)) {
-        read();
+    const auto reading = std::make_shared<Reading>(Reading{.path = std::move(path), .range = range, .done = std::move(callback)});
+    if (isLocal(reading->path)) {
+        startReading(reading);
         return;
     }
 
     // Bytes that are not on the device come down first, as for any asynchronous load.
-    acquire({path}, {}, [owner = lifetime.getLifetime(), read, done](const std::string& error) {
+    // clang-format off
+    acquire({reading->path}, {}, [this, owner = lifetime.getLifetime(), reading](const std::string& error) {
         if (owner.isEnded()) {
             return;
         }
 
         if (error.empty()) {
-            read();
+            startReading(reading);
             return;
         }
 
-        (*done)({}, error);
+        reading->done({}, error);
     });
     // clang-format on
+}
+
+// The job hands its reading back to the frame thread, so the callback, which may hold values of scripts, never goes on a worker.
+void Manager::startReading(std::shared_ptr<Reading> reading) {
+    // clang-format off
+    jobs.schedule([this, owner = lifetime.getLifetime(), reading = std::move(reading)]() mutable {
+        std::string error;
+        bool waiting = false;
+        try {
+            readRange(*reading);
+        } catch (const io::PackageReader::Waiting& stopped) {
+            reading->offset = stopped.getOffset();
+            waiting = true;
+        } catch (const std::exception& failure) {
+            error = failure.what();
+        }
+
+        jobs.postToFrame([this, owner, reading = std::move(reading), error = std::move(error), waiting] {
+            if (owner.isEnded()) {
+                return;
+            }
+
+            if (waiting) {
+                reading->deadline = std::chrono::steady_clock::now() + kArrivalWait;
+                parkedReadings.push_back(reading);
+                return;
+            }
+
+            reading->done(error.empty() ? std::move(reading->bytes) : std::vector<std::uint8_t>{}, error);
+        });
+    }, {.pool = core::JobSystem::Pool::Io});
+    // clang-format on
+}
+
+void Manager::readRange(Reading& reading) const {
+    const debug::TraceSpan span("read", io::Path::asset(reading.path));
+    if (!reading.reader) {
+        reading.reader = package.openAssetReader(reading.path);
+    }
+
+    const std::uint64_t size = reading.reader->getSize();
+    const std::uint64_t offset = reading.range ? std::min(reading.range->first, size) : 0;
+    const std::uint64_t count = reading.range ? std::min<std::uint64_t>(reading.range->second, size - offset) : size;
+    if (count > io::Package::kMaxReadSize) {
+        const std::string bytes = std::to_string(count) + " bytes";
+        throw std::runtime_error(reading.range ? "The range of " + bytes + " of the asset \"" + reading.path + "\" is more than one read allows. Read it in smaller ranges instead." : "The asset \"" + reading.path + "\" holds " + bytes + ", more than a whole read allows. Read it in ranges instead.");
+    }
+
+    readMissing(*reading.reader, reading.path, offset, static_cast<std::size_t>(count), reading.bytes);
+}
+
+// The bytes that a read wrote before it stopped at bytes that had not arrived stay, so the next read starts where it stopped.
+void Manager::readMissing(io::PackageReader& reader, std::string_view path, std::uint64_t offset, std::size_t size, std::vector<std::uint8_t>& bytes) {
+    bytes.reserve(size);
+    while (bytes.size() < size) {
+        const std::size_t start = bytes.size();
+        bytes.resize(size);
+        std::size_t count = 0;
+        try {
+            count = reader.read(offset + start, std::span(bytes).subspan(start));
+        } catch (const io::PackageReader::Waiting& waiting) {
+            const std::uint64_t arrived = std::clamp<std::uint64_t>(waiting.getOffset(), offset + start, offset + size);
+            bytes.resize(static_cast<std::size_t>(arrived - offset));
+            throw;
+        }
+
+        bytes.resize(start + count);
+        if (count == 0) {
+            throw std::runtime_error("The file of the asset \"" + std::string(path) + "\" ended before its size, so it changed while the app read it.");
+        }
+    }
+}
+
+// A reading whose bytes arrived goes on, and one whose bytes did not arrive in time fails.
+void Manager::resumeReadings() {
+    const std::vector<std::shared_ptr<Reading>> waiting = std::exchange(parkedReadings, {});
+    const auto now = std::chrono::steady_clock::now();
+    core::FailureList failures;
+    for (const std::shared_ptr<Reading>& reading : waiting) {
+        if (!reading->reader || !reading->reader->isWaiting(reading->offset)) {
+            startReading(reading);
+        } else if (now >= reading->deadline) {
+            failures.attempt([&] { reading->done({}, describeLate(reading->path)); });
+        } else {
+            parkedReadings.push_back(reading);
+        }
+    }
+
+    failures.raise();
+}
+
+std::string Manager::describeLate(std::string_view path) {
+    return "The bytes of the asset \"" + std::string(path) + "\" did not arrive in " + std::to_string(kArrivalWait.count()) + " seconds.";
 }
 
 std::uint64_t Manager::getFileSize(std::string_view path) const {
@@ -1508,6 +1576,7 @@ std::size_t Manager::releaseUnused() {
 
 bool Manager::finalizePending() {
     resumeParked();
+    resumeReadings();
     const Deadline deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(uploadBudget);
     bool finished = false;
     do {
@@ -1571,6 +1640,8 @@ void Manager::setUploadBudget(double seconds) {
 void Manager::cancelAll() noexcept {
     uploads.clear();
     pending.clear();
+    parked.clear();
+    parkedReadings.clear();
     restoring = 0;
 
     for (auto& [name, group] : groups) {

@@ -250,7 +250,7 @@ class Manager final {
     // Reads at most `size` bytes of a file at an offset, fewer when the file ends first, so files of any size are read in parts.
     [[nodiscard]] std::vector<std::uint8_t> bytes(std::string_view path, std::uint64_t offset, std::size_t size) const;
 
-    // Read a whole file or a range of it on the I/O pool, after the bytes that are not on the device came down, and call back on the frame thread with the bytes or the error message.
+    // Read a whole file or a range of it on the I/O pool, after the bytes that are not on the device came down, and call back on the frame thread with the bytes or the error message. A file whose source sends its bytes later, such as one of the network on a page, is read on as they arrive.
     using BytesCallback = std::function<void(std::vector<std::uint8_t>, std::string)>;
     void bytesAsync(std::string_view path, BytesCallback callback, core::Lifetime owner = {});
     void bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback, core::Lifetime owner = {});
@@ -513,6 +513,17 @@ class Manager final {
         std::chrono::steady_clock::time_point deadline;
     };
 
+    // A read of bytes in the background, which keeps its reader and the bytes that arrived where reads cannot wait, so it goes on from the offset that it stopped at.
+    struct Reading {
+        std::string path;
+        std::optional<std::pair<std::uint64_t, std::size_t>> range{};
+        BytesCallback done;
+        std::shared_ptr<io::PackageReader> reader{};
+        std::vector<std::uint8_t> bytes{};
+        std::uint64_t offset = 0;
+        std::chrono::steady_clock::time_point deadline{};
+    };
+
     struct Group {
         std::vector<GroupManifest::Entry> entries;
         std::vector<std::shared_ptr<void>> held;
@@ -724,6 +735,13 @@ class Manager final {
     [[nodiscard]] std::shared_ptr<void> findResource(std::string_view type, std::string_view path) const;
     [[nodiscard]] std::vector<GroupManifest::Entry> expand(const std::vector<GroupManifest::Entry>& entries) const;
     void readBytes(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback);
+    void startReading(std::shared_ptr<Reading> reading);
+    void readRange(Reading& reading) const;
+    void resumeReadings();
+
+    // Adds the bytes that a range of a file still lacks, and throws `io::PackageReader::Waiting` where a reader that cannot wait stops.
+    static void readMissing(io::PackageReader& reader, std::string_view path, std::uint64_t offset, std::size_t size, std::vector<std::uint8_t>& bytes);
+    [[nodiscard]] static std::string describeLate(std::string_view path);
     void startLoad(Request request, Waiter waiter);
 
     // Starts a load that stays out of the cache, so no other load ever waits for it.
@@ -812,6 +830,7 @@ class Manager final {
     std::deque<Upload> uploads;
     std::vector<Parked> parked;
     std::vector<Parked> resuming;
+    std::vector<std::shared_ptr<Reading>> parkedReadings;
     std::uint64_t typesAdded = 0;
     std::uint64_t loadsApart = 0;
     std::size_t restoring = 0;

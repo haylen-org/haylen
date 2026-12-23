@@ -6,10 +6,12 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/assets/Handle.hpp"
@@ -160,7 +162,7 @@ TEST_F(FileSystemsServiceTest, AFileOfAFileSystemLoadsAsATextureByItsAddress) {
     EXPECT_THROW(static_cast<void>(engine.getPackage().readAsset(PickedFiles::kPhoto)), std::runtime_error);
 }
 
-// A load that returns the asset at once never waits, while an asynchronous load opens the file again until its source answered and goes on from the bytes it read once more of them arrived.
+// A load that returns the asset at once never waits, while an asynchronous load or read of bytes opens the file again until its source answered and goes on from the bytes it read once more of them arrived.
 TEST_F(FileSystemsServiceTest, AnAsynchronousLoadGoesOnOnceTheBytesOfItsFileArrived) {
     fixture.frames(1);
     core::Engine& engine = fixture.engine();
@@ -175,6 +177,13 @@ TEST_F(FileSystemsServiceTest, AnAsynchronousLoadGoesOnOnceTheBytesOfItsFileArri
     }
 
     const assets::Handle<graphics::Texture> photo = engine.getAssets().loadAsync<graphics::Texture>("texture", ArrivingFiles::kPhoto);
+    std::optional<std::vector<std::uint8_t>> tail;
+    // clang-format off
+    engine.getAssets().bytesAsync(ArrivingFiles::kPhoto, 8, arriving.photo.size(), [&tail](std::vector<std::uint8_t> bytes, const std::string& error) {
+        EXPECT_EQ(error, "");
+        tail = std::move(bytes);
+    });
+    // clang-format on
     fixture.frames(5);
     EXPECT_EQ(photo.getState(), assets::LoadState::Loading);
 
@@ -191,8 +200,11 @@ TEST_F(FileSystemsServiceTest, AnAsynchronousLoadGoesOnOnceTheBytesOfItsFileArri
     fixture.frames(5);
     EXPECT_EQ(photo.getState(), assets::LoadState::Loading);
 
+    EXPECT_FALSE(tail.has_value());
+
     arriving.arrived = arriving.photo.size();
-    ASSERT_TRUE(fixture.frameUntil([&photo] { return photo.getState() != assets::LoadState::Loading; }));
+    ASSERT_TRUE(fixture.frameUntil([&photo, &tail] { return photo.getState() != assets::LoadState::Loading && tail.has_value(); }));
+    EXPECT_EQ(*tail, std::vector<std::uint8_t>(arriving.photo.begin() + 8, arriving.photo.end()));
     ASSERT_EQ(photo.getError(), nullptr) << photo.getError()->what();
     EXPECT_EQ(photo.get().getWidth(), 64);
     fileSystems.remove(mounted);

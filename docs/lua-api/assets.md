@@ -357,7 +357,7 @@ end
 
 #### assets.bytesAsync(path, offset, count, options)
 
-Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it. The promise rejects with the messages of `assets.bytes` and of `content.prefetchAsync`: for a file that does not exist, for a range that is too large and for a download that fails.
+Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it, and a file whose source sends its bytes later, such as an `http` or `https` address on a page, is read on in later frames as they arrive. The promise rejects with the message of `assets.bytes` for a file that does not exist, with that of `content.prefetchAsync` for a download that fails, with `The bytes of the asset "<path>" did not arrive in 30 seconds.` for bytes that stop arriving, and for more than one gibibyte with `The asset "<path>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` or `The range of <count> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.`.
 
 The table `options` is optional, and it takes the place of `offset` for a read of the whole file, as in `assets.bytesAsync(path, {owner = self})`. A read that the call gave up still runs to its end on the I/O pool, its bytes never reach the app, and the promise rejects with the message `The call "assets.bytesAsync" was cancelled.`. An unknown option raises `Unknown option "<key>".`.
 
@@ -1079,9 +1079,11 @@ end)
 | `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.` | A synchronous load names an asset that downloads later and has not arrived. |
 | `The asset "<path>" needs the file "<file>", which is not on the device yet, since it downloads when the app asks for it. Load the asset with "loadAsync" or a preload group, which bring its files first.` | A synchronous load names an asset whose own file is on the device and that names a file which is not. |
 | `The asset "<path>" comes from a source whose bytes this platform cannot wait for. Load it with "loadAsync" or a preload group, which go on once its bytes arrived.` | A synchronous load names a file whose source cannot be waited for, such as an `http` or `https` address on a page. |
-| `The bytes of the asset "<path>" did not arrive in 30 seconds.` | The promise of `assets.loadAsync` or a preload group rejects with it when the bytes of such a file stop arriving. |
+| `The bytes of the asset "<path>" did not arrive in 30 seconds.` | The promise of `assets.loadAsync`, `assets.bytesAsync` or a preload group rejects with it when the bytes of such a file stop arriving. |
 | `The asset "<path>" holds <size> bytes, more than a whole read allows. Load it as a stream or read it in ranges instead.` | An asynchronous load reads a file larger than one gibibyte whole. |
-| `The file of the asset "<path>" ended before its size, so it changed while the app read it.` | An asynchronous load reads fewer bytes than the size of its file. |
+| `The asset "<path>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` | The function `assets.bytesAsync` reads a file larger than one gibibyte whole. |
+| `The range of <count> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.` | The function `assets.bytesAsync` reads a range of more than one gibibyte of a file. |
+| `The file of the asset "<path>" ended before its size, so it changed while the app read it.` | An asynchronous load or read finds fewer bytes than the size of its file. |
 | `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.` | The extension belongs to no asset type, and no type was given. |
 | `The asset type "<type>" does not exist.` | The type argument names no asset type. |
 | `No asset type is named "<type>", so no extension can load as it.` | The function `assets.addExtensions` names no asset type. |
