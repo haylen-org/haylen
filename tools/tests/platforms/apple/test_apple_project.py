@@ -237,6 +237,14 @@ class AppleProjectTest:
             with pytest.raises(InvalidManifestError, match=re.escape(f'Signing an app for a device of "{target}" needs an identifier that Apple registers for your team, and')):
                 apple.prepare(app, target)
 
+    def test_a_logo_that_xcode_leaves_out_of_the_launch_screen_stops_the_preparation(self, apple):
+        app = apple.app({})
+        (app / "content").mkdir(exist_ok=True)
+        (app / "content" / "logo.webp").write_bytes(b"logo")
+        app = apple.app({"splash": {"logo": "logo.webp"}})
+        with pytest.raises(InvalidManifestError, match=r"PNG, JPEG, SVG or PDF images, so `.*logo\.webp` does not fit"):
+            apple.prepare(app)
+
     def test_a_name_with_slashes_names_one_bundle_and_shows_as_it_is(self, apple):
         # Two slashes start a comment in an xcconfig file and one separates folders, so Xcode would cut the name or build the app into a folder of its own.
         config = (apple.prepare(apple.app({"name": "Day/Night //1"})).folders.project / AppleProject.CONFIG).read_text(encoding="utf-8")

@@ -1085,7 +1085,7 @@ The object `splash` of `haylen.json` sets the launch screen of every platform:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `logo` | the Haylen symbol | An image relative to `content/`. |
+| `logo` | the Haylen symbol | An image relative to `content/`, in a format of each platform of the app: PNG, JPEG, SVG or PDF on Apple platforms, PNG, WebP or JPEG on Android and any format of the browser on the web. PNG works on every platform. |
 | `background` | `clearColor` | A color as `#RRGGBB` or `#AARRGGBB`. By default the launch screen blends into the first frame of the app. |
 | `darkBackground` | `background` | The background while the system uses dark colors, which the asset catalog of Apple platforms, the night resources of Android and the media query `prefers-color-scheme` of the web page pick. |
 | `duration` | `0` | The least time in seconds that the launch screen stays from the launch of the app. It always stays until the app drew its first frame. |

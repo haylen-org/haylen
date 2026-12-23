@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from typing import ClassVar
 
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.repository import Repository
 from haylen.model.app_colors import AppColors
 from haylen.model.app_manifest import AppManifest
 from haylen.pipeline.generated_tree import GeneratedTree
@@ -11,6 +13,8 @@ class SplashCatalog:
     """Writes `Splash.xcassets`, whose `splash-logo` image and `splash-background` color the launch screens of iOS, iPadOS, Mac Catalyst and tvOS show: the logo of `splash.logo` in `haylen.json` or the logo of the engine, and the background of the splash, or the clear color of the app, with the dark variant of `splash.darkBackground` when the app gives one."""
 
     FOLDER = "Splash.xcassets"
+    # The formats that an asset catalog of Xcode compiles, which leaves out every other image without a warning.
+    LOGO_SUFFIXES = (".png", ".jpg", ".jpeg", ".svg", ".pdf")
     INFO: ClassVar[dict[str, object]] = {"info": {"author": "xcode", "version": 1}}
 
     @staticmethod
@@ -38,7 +42,12 @@ class SplashCatalog:
     @staticmethod
     def write(tree: GeneratedTree, app: AppManifest, engine_logo: Path) -> None:
         splash = app.section("splash")
-        logo = app.folder / "content" / str(splash["logo"]) if "logo" in splash else engine_logo
+        logo = app.folder / "content" / str(splash["logo"]) if splash.get("logo") else engine_logo
+        if logo.suffix.lower() not in SplashCatalog.LOGO_SUFFIXES:
+            raise InvalidManifestError(
+                f'The splash logos of Apple platforms are PNG, JPEG, SVG or PDF images, so `{Repository.shown(logo)}` does not fit. Give "splash.logo" of `{app.origin}` an image in one of those formats.',
+                origin=app.origin,
+            )
         name = f"splash-logo{logo.suffix.lower()}"
         image: dict = {"images": [{"filename": name, "idiom": "universal"}], **SplashCatalog.INFO}
         if logo.suffix.lower() == ".svg":
