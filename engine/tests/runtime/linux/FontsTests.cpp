@@ -21,9 +21,10 @@ TEST(LinuxFontsTest, FindsTheFilesOfTheFacesOfCharacters) {
     dlclose(fontconfig);
 
     test::EngineFixture fixture;
+    Fonts fonts;
     int found = 0;
     for (const char32_t character : {U'A', U'\u4E2D'}) {
-        const std::optional<SystemFont> face = Fonts::find(character);
+        const std::optional<SystemFont> face = fonts.find(character);
         if (!face) {
             continue;
         }
@@ -32,10 +33,10 @@ TEST(LinuxFontsTest, FindsTheFilesOfTheFacesOfCharacters) {
         EXPECT_TRUE(font.hasGlyph(character)) << face->name;
     }
 
-    const std::optional<SystemFont> before = Fonts::find(U'A');
-    Fonts::release();
-    const std::optional<SystemFont> after = Fonts::find(U'A');
-    Fonts::release();
+    const std::optional<SystemFont> before = fonts.find(U'A');
+    fonts.release();
+    const std::optional<SystemFont> after = fonts.find(U'A');
+    fonts.release();
     EXPECT_EQ(before.has_value(), after.has_value());
 
     if (found == 0) {
