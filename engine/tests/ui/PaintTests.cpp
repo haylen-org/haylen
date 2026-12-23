@@ -139,6 +139,27 @@ TEST_F(PaintTest, RecordsAndAllocatesNothingInARepeatedFrame) {
 }
 
 // The pointer over a default button records its highlight alone, so the label of the button never records its text again.
+// A GUI that arranges, records or moves more than plain controls allocates nothing more than a frame without it once it rests.
+TEST_F(PaintTest, AllocatesNothingForAnyKindOfGuiAtRest) {
+    // clang-format off
+    static constexpr std::array<std::string_view, 5> kGuis{
+        R"({"kind": "chart", "width": 400, "height": 200, "axes": true, "legend": true, "series": [{"id": "visits", "values": [0, 5, 10, 3, 8]}, {"id": "sales", "type": "bar", "values": [4, 2, 6, 1, 7]}]})",
+        R"({"kind": "splitter", "width": 420, "height": 100, "handle": "grip", "children": [{"kind": "spacer", "id": "a"}, {"kind": "spacer", "id": "b"}, {"kind": "spacer", "id": "c"}]})",
+        R"({"kind": "timeline", "width": 520, "duration": 10, "labelWidth": 120, "tracks": [{"id": "music", "text": "Music", "clips": [{"id": "intro", "start": 2, "length": 3, "text": "Intro"}]}, {"id": "lights", "text": "Lights", "keys": [{"id": "flash", "time": 6, "text": "Flash"}]}]})",
+        R"({"kind": "treeTable", "width": 400, "height": 300, "columns": [{"key": "name", "text": "Name"}, {"key": "size", "text": "Size", "width": 100}], "expanded": ["docs"], "items": [{"id": "docs", "name": "Docs", "size": 3, "children": [{"id": "a", "name": "Alpha", "size": 1}, {"id": "b", "name": "Beta", "size": 2}]}]})",
+        R"({"kind": "button", "text": "Play", "style": {"transition": {"duration": 0.2}, "hovered": {"background": "#2E7D32"}}})",
+    };
+    // clang-format on
+    frames(10);
+    const std::size_t empty = trackFrames(30);
+    for (const std::string_view source : kGuis) {
+        auto gui = mount(R"({"kind": "column", "padding": 200, "children": [)" + std::string(source) + "]}");
+        frames(10);
+        EXPECT_EQ(trackFrames(30), empty) << source;
+        getUi().unmount(*gui);
+    }
+}
+
 TEST_F(PaintTest, RecordsOnlyTheHighlightOfAHoveredButton) {
     auto gui = mountControls();
     frames(2);

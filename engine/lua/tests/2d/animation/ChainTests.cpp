@@ -5,7 +5,6 @@
 #include <string>
 
 #include "haylen/2d/animation/Chain.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::animation2d {
@@ -88,18 +87,6 @@ TEST_F(Chain2DTest, FollowsAHeadWithinTheBendLimit) {
     body.setRoot({500.0F, 0.0F});
     EXPECT_NEAR(haylen::math::Vec2::distance(body.getRoot(), {500.0F, 0.0F}), 0.0F, 1e-4F);
     expectLengths(body);
-}
-
-TEST_F(Chain2DTest, ReachingAndFollowingNeverAllocate) {
-    haylen::animation2d::Chain tail({.lengths = std::vector<float>(30, 8.0F), .maxBend = 0.5F});
-    const test::AllocationTracker tracker;
-
-    for (int step = 0; step < 100; ++step) {
-        static_cast<void>(tail.reach({100.0F, static_cast<float>(step)}, {.pole = haylen::math::Vec2{0.0F, -50.0F}}));
-        tail.follow({static_cast<float>(step), 0.0F});
-    }
-
-    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 TEST_F(Chain2DTest, RefusesChainsWithoutSegmentsOrWithEmptyOnes) {

@@ -1,10 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <cstddef>
 #include <string>
 
 #include "haylen/core/Engine.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::graphics2d {
@@ -29,15 +27,6 @@ class Box2DTest : public ::testing::Test {
     // Draws a box of the options on the screen for one frame and reports the first error.
     std::string draw(const std::string& options) {
         return render("graphics2d.beginScreen() graphics2d.drawBox({0, 0, 40, 40}, " + options + ")");
-    }
-
-    // Draws the body in every frame and returns what the frames after the first ones allocate.
-    std::size_t measure(const std::string& body) {
-        lua("require('haylen.scene').clear() require('haylen.scene').push({render = function() " + body + " end})");
-        fixture.frames(5);
-        const test::AllocationTracker tracker;
-        fixture.frames(10);
-        return tracker.getTotal();
     }
 
     test::LuaFixture fixture;
@@ -82,25 +71,6 @@ TEST_F(Box2DTest, NamesWhatABoxCannotTake) {
     EXPECT_NE(draw("{radius = -1}").find("A box needs corner radii of zero or more."), std::string::npos);
     EXPECT_NE(draw("{shadows = {{blur = -1}}}").find("A shadow of a box needs a blur of zero or more and a finite offset and spread."), std::string::npos);
     EXPECT_EQ(draw("{background = '#FFFFFFFF', layer = 2, sortOffset = 4}"), "nil");
-}
-
-// Boxes whose options a script keeps draw every frame without allocating, shadows included, once the storage of the renderer has grown.
-TEST_F(Box2DTest, DrawsBoxesEveryFrameWithoutAllocating) {
-    // clang-format off
-    lua(R"(
-        rects = {}
-        for index = 1, 100 do
-            rects[index] = {(index % 10) * 40, (index // 10) * 30, 36, 26}
-        end
-        card = {background = '#FFFFFFFF', radius = 10, shadows = {{y = 4, blur = 12, color = '#40000000'}}}
-        tab = {background = '#FF4FA3E0', radius = {{16, 8}, {16, 8}, 0, 0}, border = {width = 2, color = '#FFFFFFFF', bottom = 0}}
-        chip = {background = '#FF203040', radius = 12, cornerShape = 'continuous', outline = {width = 2, color = '#FF3080FF', offset = 2, style = 'dashed'}}
-        styles = {card, tab, chip}
-    )");
-    // clang-format on
-    const std::size_t empty = measure("");
-    EXPECT_EQ(measure("graphics2d.beginScreen() for index = 1, 100 do graphics2d.drawBox(rects[index], styles[index % 3 + 1]) end"), empty);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 } // namespace haylen::lua::graphics2d

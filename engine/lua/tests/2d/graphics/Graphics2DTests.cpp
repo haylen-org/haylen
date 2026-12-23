@@ -841,6 +841,9 @@ TEST_F(Graphics2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         target = graphics.newRenderTarget(16, 16)
         maskShape = function() graphics2d.drawCircle(8, 8, 8, '#FFFFFFFF') end
         laid = require('haylen.text').layout(nil, 'Laid out', {size = 16}) placement = m.transform2d({4, 4}, 0.3, {2, 2})
+        card = {background = '#FFFFFFFF', radius = 10, shadows = {{y = 4, blur = 12, color = '#40000000'}}}
+        tab = {background = '#FF4FA3E0', radius = {{16, 8}, {16, 8}, 0, 0}, border = {width = 2, color = '#FFFFFFFF', bottom = 0}}
+        chip = {background = '#FF203040', radius = 12, cornerShape = 'continuous', outline = {width = 2, color = '#FF3080FF', offset = 2, style = 'dashed'}}
     )");
     const std::string frame = R"(
         rig:frame({{0, 0}, {10, 10}}, 4, 0.016)
@@ -876,6 +879,9 @@ TEST_F(Graphics2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         graphics2d.drawPoints(buffer, {radius = 2, color = '#FF0000FF'})
         graphics2d.drawShape({0, 0, 20, 20}, {radius = {1, 2, 3, 4}, borderWidth = 1})
         graphics2d.drawShape({0, 0, 20, 20}, {kind = 'ellipse', texture = hero, startAngle = 1, sweep = 2, softness = 4})
+        graphics2d.drawBox({0, 0, 36, 26}, card)
+        graphics2d.drawBox({40, 0, 36, 26}, tab)
+        graphics2d.drawBox({80, 0, 36, 26}, chip)
         graphics2d.drawPolygon({{0, 0}, {10, 0}, {10, 10}}, '#FFFFFFFF')
         graphics2d.drawPolygon({{{0, 0}, {10, 0}, {10, 10}}, {{20, 0}, {30, 0}, {30, 10}}}, '#FFFFFFFF')
         graphics2d.drawPolyline({{0, 0}, {10, 10}, {20, 0}}, 2, '#FFFFFFFF')

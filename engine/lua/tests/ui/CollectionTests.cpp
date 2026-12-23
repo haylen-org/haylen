@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <string>
 #include <string_view>
 
@@ -521,12 +522,6 @@ TEST_F(CollectionTest, ReportsSelectionsWithTheItem) {
     EXPECT_EQ(fixture.lua("return picked .. ' ' .. table.concat(list.selected, ',')"), "i3 3 true i3");
 }
 
-TEST_F(CollectionTest, RefusesToChangeItsItemsWhileItBindsCells) {
-    mountRows(100);
-    fixture.runLua("list:setBinder('row', function() list:insert(1, {{id = 'x'}}) end) list.scrollOffset = 3000");
-    EXPECT_NE(waitForError().find("The collection \"list\" cannot change its items while it binds cells or loads them."), std::string::npos);
-}
-
 // A page that arrives keeps every page the view needs, even when the view needs more pages than the collection keeps, so no page loads again while nothing scrolls.
 TEST_F(CollectionTest, KeepsThePagesInViewWhenMoreShowThanItKeeps) {
     mountRows(10);
@@ -537,23 +532,28 @@ TEST_F(CollectionTest, KeepsThePagesInViewWhenMoreShowThanItKeeps) {
     EXPECT_EQ(fixture.lua("return loads"), settled);
 }
 
-// A page loader runs while the collection asks its source for items, so replacing the source from the loader is refused instead of freeing the source that runs it.
-TEST_F(CollectionTest, RefusesToReplaceItsItemsFromAPageLoader) {
-    mountRows(10);
-    fixture.runLua("list:setPages({count = 50, load = function(first, count) list:setItems({}) return {} end})");
-    EXPECT_NE(waitForError().find("The collection \"list\" cannot change its items while it binds cells or loads them."), std::string::npos);
-}
+// Code that runs while the collection binds cells or loads a page never replaces the items, the nodes or the source that it runs inside.
+TEST_F(CollectionTest, RefusesChangesWhileItBindsCellsOrLoadsAPage) {
+    struct Refusal {
+        std::string_view change;
+        std::string_view message;
+    };
+    static constexpr std::string_view kItems = "The collection \"list\" cannot change its items while it binds cells or loads them.";
+    static constexpr std::string_view kNodes = "The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children.";
+    static constexpr std::array<Refusal, 3> kRefusals{{{"list:insert(1, {{id = 'x'}})", kItems}, {"gui:replaceChildren('list', {})", kNodes}, {"gui:close()", kNodes}}};
 
-TEST_F(CollectionTest, RefusesToReplaceNodesWhileItBindsCells) {
     mountRows(100);
-    fixture.runLua("list:setBinder('row', function() gui:replaceChildren('list', {}) end) list.scrollOffset = 3000");
-    EXPECT_NE(waitForError().find("The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children."), std::string::npos);
-}
+    fixture.runLua("try = function(change) message = select(2, pcall(change)) end");
+    for (const Refusal& refusal : kRefusals) {
+        fixture.runLua("message = nil list:setBinder('row', function() try(function() " + std::string(refusal.change) + " end) end) list.scrollOffset = list.scrollOffset > 0 and 0 or 3000");
+        fixture.frames(3);
+        EXPECT_NE(fixture.lua("return tostring(message)").find(refusal.message), std::string::npos) << refusal.change;
+    }
 
-TEST_F(CollectionTest, RefusesToUnmountWhileItBindsCells) {
-    mountRows(100);
-    fixture.runLua("list:setBinder('row', function() gui:close() end) list.scrollOffset = 3000");
-    EXPECT_NE(waitForError().find("The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children."), std::string::npos);
+    fixture.runLua("message = nil list:setBinder('row', nil) list:setPages({count = 50, load = function(first, count) try(function() list:setItems({}) end) local page = {} for i = 1, count do page[i] = {id = 'p' .. (first + i - 1), title = 'Page'} end return page end})");
+    fixture.frames(3);
+    EXPECT_NE(fixture.lua("return tostring(message)").find(kItems), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
 TEST_F(CollectionTest, StopsTheAppOnABinderError) {

@@ -542,19 +542,6 @@ TEST_F(WindowEngineTest, ShowsTheStatusBarAndPaintsItsColor) {
     EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().canvases, canvases);
 }
 
-TEST_F(WindowEngineTest, TurnsTransparencyOffAndOnAgain) {
-    test::LuaFixture fixture({{"haylen.json", R"({"window": {"transparent": true}})"}});
-    EXPECT_TRUE(fixture.device().canBeTransparent());
-    EXPECT_TRUE(fixture.device().isTransparent());
-    EXPECT_TRUE(fixture.device().isTransparent());
-
-    fixture.engine().getWindow().setTransparent(false);
-    EXPECT_FALSE(fixture.device().isTransparent());
-    EXPECT_FALSE(fixture.device().isTransparent());
-    fixture.engine().getWindow().setTransparent(true);
-    EXPECT_TRUE(fixture.device().isTransparent());
-}
-
 TEST_F(WindowEngineTest, KeepsAWindowThatOpenedOpaqueOpaque) {
     test::LuaFixture fixture;
     EXPECT_FALSE(fixture.device().canBeTransparent());

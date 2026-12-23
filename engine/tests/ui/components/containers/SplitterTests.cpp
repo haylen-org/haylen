@@ -13,7 +13,6 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -210,24 +209,6 @@ TEST_F(SplitterTest, RefusesSharesThatAreNotPositive) {
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The property \"sizes\" of a \"splitter\" must be a list of positive numbers, the share of each pane.");
     }
-}
-
-// The engine allocates a little every frame on its own, so the frames of a splitter must allocate exactly what the frames of a GUI of one node allocate.
-TEST_F(SplitterTest, RepeatsItsFramesWithoutAllocating) {
-    // clang-format off
-    const auto measure = [this]() {
-        frames(10);
-        const test::AllocationTracker tracker;
-        frames(30);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    auto plain = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 100}]})");
-    const std::size_t without = measure();
-    getUi().unmount(*plain);
-
-    auto gui = mountPanes(R"("handle": "grip", )");
-    EXPECT_EQ(measure(), without);
 }
 
 } // namespace haylen::ui

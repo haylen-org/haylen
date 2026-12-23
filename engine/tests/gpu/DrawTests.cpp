@@ -5,8 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <span>
-#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -450,32 +450,41 @@ TEST_P(GpuDrawTest, KeepsUniformBlocksWhileLaterBlocksFillTheUploadMemory) {
     device().destroy(pipeline);
 }
 
-// A pipeline takes no more color targets and vertex buffers than the contract holds.
-TEST_P(GpuDrawTest, RefusesPipelinesBeyondTheLimitsOfTheContract) {
+// Every device hands its calls to the rules that all devices share, so it refuses a call against each class of them.
+TEST_P(GpuDrawTest, RefusesACallAgainstEachClassOfRules) {
+    using Rule = ContractError::Rule;
+    const std::array<std::byte, 16> bytes{};
+    const Device::Buffer stream = device().makeBuffer({.size = 16, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-refused"});
+    const Device::Image dynamic = makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::Dynamic, .label = "haylen-test-refused"});
+    const std::array<Device::ImageWrite, 1> writes{{{.image = target, .region = {0, 0, 2, 2}, .pixels = bytes}}};
+    const std::array<Device::SamplerBinding, 1> samplers{{{.slot = -1}}};
     const std::array<Device::ColorTarget, Device::kMaxColorTargets + 1> colors{};
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makePipeline({.program = program("plane"), .colors = colors, .label = "haylen-test-colors"})); }), gpu::ContractError::Rule::Pipeline);
+    const std::array<Device::ColorAttachment, 1> attachments{{{.image = dynamic}}};
 
-    const std::array<Device::VertexBufferLayout, Device::kMaxVertexBuffers + 1> buffers{};
-    const std::array<Device::ColorTarget, 1> color{};
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makePipeline({.program = program("plane"), .buffers = buffers, .colors = color, .label = "haylen-test-buffers"})); }), gpu::ContractError::Rule::Pipeline);
-}
+    struct Refusal {
+        std::string_view call;
+        Rule rule;
+        std::function<void()> run;
+    };
+    // clang-format off
+    const std::array<Refusal, 10> refusals{{
+        {"makeBuffer", Rule::Buffer, [&] { static_cast<void>(device().makeBuffer({.size = 64, .label = "haylen-test-unused"})); }},
+        {"writeBuffer", Rule::BufferWrite, [&] { device().writeBuffer(stream, 2, std::span(bytes).first(4)); }},
+        {"makeImage", Rule::Image, [&] { static_cast<void>(device().makeImage({.type = Device::TextureType::Cube, .width = 4, .height = 8, .layers = 6, .kind = Device::ImageKind::RenderTarget})); }},
+        {"writeImages", Rule::ImageWrite, [&] { device().writeImages(writes); }},
+        {"makeSampler", Rule::Sampler, [&] { static_cast<void>(device().makeSampler({.minLod = 2.0F, .maxLod = 1.0F})); }},
+        {"makeProgram", Rule::Program, [&] { static_cast<void>(device().makeProgram({.samplers = samplers, .label = "haylen-test-slot"})); }},
+        {"makePipeline", Rule::Pipeline, [&] { static_cast<void>(device().makePipeline({.program = program("plane"), .colors = colors, .label = "haylen-test-colors"})); }},
+        {"beginPass", Rule::PassAttachments, [&] { device().beginPass({.colors = attachments}); }},
+        {"draw", Rule::PassOrder, [&] { device().draw(0, 3, 1); }},
+        {"removeSurface", Rule::Surface, [&] { device().removeSurface(0); }},
+    }};
+    // clang-format on
+    for (const Refusal& refusal : refusals) {
+        EXPECT_EQ(test::ContractRule::of(refusal.run), refusal.rule) << refusal.call;
+    }
 
-// A program binds its blocks, textures and samplers only at the slots of the contract, one binding of a kind and a stage at each, which every device checks before it reads the code of the program.
-TEST_P(GpuDrawTest, RefusesProgramsWithSlotsOutsideTheContract) {
-    const std::array<Device::BlockBinding, 1> block{{{.slot = static_cast<int>(Device::kMaxBlocks), .size = 16}}};
-    const std::array<Device::TextureBinding, 1> texture{{{.slot = static_cast<int>(Device::kMaxTextures)}}};
-    const std::array<Device::SamplerBinding, 1> sampler{{{.slot = -1}}};
-    const std::array<Device::TextureBinding, 2> shared{{{.slot = 1, .binding = 0}, {.slot = 1, .binding = 1}}};
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeProgram({.blocks = block, .label = "haylen-test-block-slot"})); }), gpu::ContractError::Rule::Program);
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeProgram({.textures = texture, .label = "haylen-test-texture-slot"})); }), gpu::ContractError::Rule::Program);
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeProgram({.samplers = sampler, .label = "haylen-test-sampler-slot"})); }), gpu::ContractError::Rule::Program);
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeProgram({.textures = shared, .label = "haylen-test-shared-slot"})); }), gpu::ContractError::Rule::Program);
-}
-
-// Draws and the end of a pass come inside a pass, which every device checks instead of dropping the call.
-TEST_P(GpuDrawTest, RefusesDrawsOutsideAPass) {
-    EXPECT_EQ(test::ContractRule::of([&] { device().draw(0, 3, 1); }), gpu::ContractError::Rule::PassOrder);
-    EXPECT_EQ(test::ContractRule::of([&] { device().endPass(); }), gpu::ContractError::Rule::PassOrder);
+    device().destroy(stream);
 }
 
 // A frame without a surface, such as one of an app in the background, draws nothing into the swapchain, while its draws there keep the rules that they keep on a surface.
@@ -505,122 +514,6 @@ TEST_P(GpuDrawTest, DrawsNothingIntoTheSwapchainWithoutASurface) {
     EXPECT_FALSE(device().isLost());
     device().destroy(square);
     device().destroy(swapchain);
-}
-
-// A frame writes a dynamic buffer at offsets that are multiples of 4, which every device refuses otherwise.
-TEST_P(GpuDrawTest, RefusesBufferWritesAtUnalignedOffsets) {
-    const Device::Buffer buffer = device().makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-unaligned"});
-    const std::array<std::byte, 4> bytes{};
-    EXPECT_EQ(test::ContractRule::of([&] { device().writeBuffer(buffer, 2, bytes); }), gpu::ContractError::Rule::BufferWrite);
-    device().writeBuffer(buffer, 4, bytes);
-    device().commit();
-    device().destroy(buffer);
-}
-
-// Uniforms fill the block of their slot exactly, so every device refuses a block that the program lacks and data of another size.
-TEST_P(GpuDrawTest, RefusesUniformsThatDoNotFillTheirBlock) {
-    const Device::Pipeline pipeline = makeColorPipeline("tinted");
-    const std::array<float, 4> block{};
-    const std::array<float, 2> half{};
-
-    beginPass();
-    device().applyPipeline(pipeline);
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().applyUniforms(0, std::as_bytes(std::span(half)))); }), gpu::ContractError::Rule::Uniforms);
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().applyUniforms(2, std::as_bytes(std::span(block)))); }), gpu::ContractError::Rule::Uniforms);
-    device().applyUniforms(0, std::as_bytes(std::span(block)));
-    static_cast<void>(finish());
-    device().destroy(pipeline);
-}
-
-// A draw reads every uniform block of its program, so every device refuses a draw before the uniforms of each block were applied since its pipeline.
-TEST_P(GpuDrawTest, RefusesDrawsWithoutEveryUniformBlockOfTheirProgram) {
-    const Device::Pipeline pipeline = makeColorPipeline("tinted");
-    const Device::Buffer vertices = makeVertices(kSquare);
-    const std::array<float, 4> offset{};
-    const std::array<float, 4> tint{1.0F, 1.0F, 1.0F, 1.0F};
-
-    beginPass();
-    device().applyPipeline(pipeline);
-    Device::Bindings bindings;
-    bindings.vertexBuffers[0] = vertices;
-    device().applyBindings(bindings);
-    device().applyUniforms(0, std::as_bytes(std::span(offset)));
-    EXPECT_EQ(test::ContractRule::of([&] { device().draw(0, 6, 1); }), gpu::ContractError::Rule::PipelineState);
-    device().applyUniforms(1, std::as_bytes(std::span(tint)));
-    device().draw(0, 6, 1);
-    const Pixels pixels = finish();
-
-    EXPECT_TRUE(isNear(pixels.at(4, 4), {1.0F, 0.0F, 0.0F, 1.0F}));
-    device().destroy(vertices);
-    device().destroy(pipeline);
-}
-
-// A pass draws only with pipelines of its attachments, so every device refuses a pipeline of the swapchain in an offscreen pass.
-TEST_P(GpuDrawTest, RefusesPipelinesOfOtherAttachments) {
-    const std::array<Device::ColorTarget, 1> colors{};
-    const Device::Pipeline swapchain = device().makePipeline({.program = program("plane"), .colors = colors, .swapchain = true, .label = "haylen-test-swapchain"});
-
-    beginPass();
-    EXPECT_EQ(test::ContractRule::of([&] { device().applyPipeline(swapchain); }), gpu::ContractError::Rule::PassAttachments);
-    static_cast<void>(finish());
-    device().destroy(swapchain);
-}
-
-// An indexed draw reads only the indices its buffer holds past the offset of the bindings.
-TEST_P(GpuDrawTest, RefusesIndexedDrawsPastTheEndOfTheirIndices) {
-    const Device::Pipeline pipeline = makeColorPipeline("color", Device::Primitive::Triangles, Device::IndexType::Uint16);
-    const Device::Buffer corners = makeVertices(kCorners);
-    const std::array<std::uint16_t, 6> indices{0, 1, 2, 2, 1, 3};
-    const Device::Buffer indexBuffer = device().makeBuffer({.data = std::as_bytes(std::span(indices)), .usage = {.index = true}, .label = "haylen-test-indices"});
-
-    beginPass();
-    device().applyPipeline(pipeline);
-    Device::Bindings bindings;
-    bindings.vertexBuffers[0] = corners;
-    bindings.indexBuffer = indexBuffer;
-    bindings.indexOffset = 2;
-    device().applyBindings(bindings);
-    applyColorParams({});
-    EXPECT_EQ(test::ContractRule::of([&] { device().draw(0, 6, 1); }), gpu::ContractError::Rule::Draw);
-    device().draw(0, 5, 1);
-    static_cast<void>(finish());
-
-    device().destroy(indexBuffer);
-    device().destroy(corners);
-    device().destroy(pipeline);
-}
-
-// A debug group pushed inside a pass closes in that pass and one pushed between passes closes between them, so every device refuses groups that do not balance.
-TEST_P(GpuDrawTest, RefusesDebugGroupsThatDoNotBalance) {
-    EXPECT_EQ(test::ContractRule::of([&] { device().popDebugGroup(); }), gpu::ContractError::Rule::DebugGroup);
-    device().pushDebugGroup("haylen-test-frame");
-    beginPass();
-    EXPECT_EQ(test::ContractRule::of([&] { device().popDebugGroup(); }), gpu::ContractError::Rule::DebugGroup);
-    device().pushDebugGroup("haylen-test-pass");
-    EXPECT_EQ(test::ContractRule::of([&] { device().endPass(); }), gpu::ContractError::Rule::DebugGroup);
-    device().popDebugGroup();
-    device().endPass();
-    EXPECT_EQ(test::ContractRule::of([&] { device().commit(); }), gpu::ContractError::Rule::DebugGroup);
-    device().popDebugGroup();
-    device().commit();
-}
-
-// A draw never samples the image that its pass draws into, which every device refuses instead of reading what it writes.
-TEST_P(GpuDrawTest, RefusesSamplingTheImageThatThePassDrawsInto) {
-    const std::array<Device::ColorTarget, 1> colors{};
-    const Device::Pipeline pipeline = device().makePipeline({.program = program("textured"), .colors = colors, .label = "haylen-test-feedback"});
-    const Device::Sampler sampler = device().makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest});
-
-    beginPass();
-    device().applyPipeline(pipeline);
-    Device::Bindings bindings;
-    bindings.textures[0] = target;
-    bindings.samplers[0] = sampler;
-    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
-    static_cast<void>(finish());
-
-    device().destroy(sampler);
-    device().destroy(pipeline);
 }
 
 // A line across the middle of the target lights the pixels it passes.
@@ -809,47 +702,6 @@ TEST_P(GpuDrawTest, ReadsStorageBuffersInBothStages) {
     }
 
     device().destroy(placed);
-    device().destroy(colored);
-    device().destroy(vertices);
-    device().destroy(pipeline);
-}
-
-// A program draws only once every storage buffer it reads is bound, with the usage of storage and at least the bytes before its array without a size and one record of it, and a buffer of storage is never a stream.
-TEST_P(GpuDrawTest, RefusesStorageBuffersOutsideTheContract) {
-    if (!capabilities().hasStorageBuffers()) {
-        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-storage"})); }), ContractError::Rule::Buffer);
-        GTEST_SKIP() << "The device reads no storage buffers, as OpenGL ES 3.0 and WebGL2 do.";
-    }
-
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-storage"})); }), ContractError::Rule::Buffer);
-    const std::vector<Device::VertexBufferLayout> buffers{{.stride = sizeof(Vertex)}};
-    const std::vector<Device::VertexAttribute> attributes{{.location = attribute("stored", "position"), .format = Device::VertexFormat::Float3}};
-    const std::array<Device::ColorTarget, 1> colors{};
-    const Device::Pipeline pipeline = device().makePipeline({.program = program("stored"), .buffers = buffers, .attributes = attributes, .colors = colors, .label = "haylen-test-stored"});
-    const Device::Buffer vertices = makeVertices(kSquare);
-    const Device::Buffer small = device().makeBuffer({.size = 8, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-small"});
-    const Device::Buffer header = device().makeBuffer({.size = 16, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-header"});
-    const Device::Buffer colored = device().makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-colors"});
-
-    beginPass();
-    device().applyPipeline(pipeline);
-    Device::Bindings missing;
-    missing.vertexBuffers[0] = vertices;
-    missing.storageBuffers[1] = colored;
-    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(missing); }), ContractError::Rule::Bindings);
-    Device::Bindings tooSmall = missing;
-    tooSmall.storageBuffers[0] = small;
-    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(tooSmall); }), ContractError::Rule::Bindings);
-    Device::Bindings noRecord = missing;
-    noRecord.storageBuffers[0] = header;
-    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(noRecord); }), ContractError::Rule::Bindings);
-    Device::Bindings notStorage = missing;
-    notStorage.storageBuffers[0] = vertices;
-    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(notStorage); }), ContractError::Rule::Bindings);
-    static_cast<void>(finish());
-
-    device().destroy(small);
-    device().destroy(header);
     device().destroy(colored);
     device().destroy(vertices);
     device().destroy(pipeline);

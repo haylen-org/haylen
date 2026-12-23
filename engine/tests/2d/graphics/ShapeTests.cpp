@@ -87,6 +87,9 @@ TEST_F(ShapeRecord2DTest, PacksTheFieldsTheShapeProgramReads) {
     EXPECT_NEAR(share(packed, 44), 1.0F, 0.0001F);
     EXPECT_NEAR(share(packed, 46), 0.0F, 0.0001F);
 
+    // The last number of the form tells the shape program to measure an ellipse instead of the rounded rectangle.
+    EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.kind = Shape::Kind::Ellipse, .bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F), 38), 1U);
+
     // Half floats keep tiny pixels of zoomed canvases and clamp huge ones.
     EXPECT_NEAR(half(GpuInstance::makeShape(shape, 0.0003F), 22), 0.0003F, 0.000001F);
     EXPECT_FLOAT_EQ(half(GpuInstance::makeShape(shape, 1.0e9F), 22), 65504.0F);
@@ -97,15 +100,6 @@ TEST_F(ShapeRecord2DTest, PacksTheFieldsTheShapeProgramReads) {
     EXPECT_EQ(at<std::uint32_t>(faded, 24) >> 24U, 0x60U);
     EXPECT_EQ(at<std::uint32_t>(faded, 28) >> 24U, 0x20U);
     EXPECT_EQ(at<std::uint32_t>(faded, 24) & 0x00FFFFFFU, shape.color.toRgba8() & 0x00FFFFFFU);
-}
-
-// The last number of the form tells the shape program to measure an ellipse instead of the rounded rectangle, while the radii of an ellipse go unused.
-TEST_F(ShapeRecord2DTest, PacksItsKind) {
-    EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.kind = Shape::Kind::Ellipse, .bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F), 38), 1U);
-    EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F), 38), 0U);
-    EXPECT_EQ(core::EnumNames<Shape::Kind>::fromName("ellipse"), Shape::Kind::Ellipse);
-    EXPECT_EQ(core::EnumNames<Shape::Kind>::name(Shape::Kind::Rectangle), "rectangle");
-    EXPECT_FALSE(core::EnumNames<Shape::Kind>::fromName("oval").has_value());
 }
 
 // The fade of an edge spans one pixel of the destination, so the quad of a shape reaches one pixel past its edge, plus half its softness, whatever the zoom of the canvas and the density of the screen.

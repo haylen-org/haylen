@@ -358,15 +358,6 @@ TEST_F(MotionTest, FliesASharedElementFromItsSource) {
     EXPECT_EQ(gui->getMotionCount(), 0U);
 }
 
-// A settled GUI with transitions allocates nothing more than a frame without it.
-TEST_F(MotionTest, DrawsASettledGuiWithoutAllocating) {
-    frames(5);
-    const std::size_t empty = trackFrames(10);
-    auto gui = mountButton(std::string(kLinear) + R"(, "hovered": {"background": "#2E7D32"})");
-    frames(5);
-    EXPECT_EQ(trackFrames(10), empty);
-}
-
 // A hover moves its transition without allocating after its first frames, once the slots of the GUI warmed up: the first frame starts the motion, and the second draws the node faded as a group, whose image the renderer makes then.
 TEST_F(MotionTest, HoversWithATransitionWithoutAllocatingAfterItsFirstFrames) {
     auto gui = mountButton(std::string(kLinear) + R"(, "hovered": {"background": "#2E7D32", "opacity": 0.5})");

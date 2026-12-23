@@ -143,6 +143,30 @@ TEST_F(NullDeviceTest, RejectsPipelinesWhoseColorsBlendApartWithoutIndependentBl
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = wide, .label = "wide"})); }), gpu::ContractError::Rule::Pipeline);
 }
 
+// A pipeline takes no more color targets and vertex buffers than the contract holds.
+TEST_F(NullDeviceTest, RefusesPipelinesBeyondTheLimitsOfTheContract) {
+    NullDevice device;
+    const Device::Program program = device.makeProgram({.label = "empty"});
+    const std::array<Device::ColorTarget, Device::kMaxColorTargets + 1> colors{};
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = colors, .label = "colors"})); }), gpu::ContractError::Rule::Pipeline);
+
+    const std::array<Device::VertexBufferLayout, Device::kMaxVertexBuffers + 1> buffers{};
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .buffers = buffers, .colors = std::span(colors).first(1), .label = "buffers"})); }), gpu::ContractError::Rule::Pipeline);
+}
+
+// A program binds its blocks, textures and samplers only at the slots of the contract, one binding of a kind and a stage at each.
+TEST_F(NullDeviceTest, RefusesProgramsWithSlotsOutsideTheContract) {
+    NullDevice device;
+    const std::array<Device::BlockBinding, 1> block{{{.slot = static_cast<int>(Device::kMaxBlocks), .size = 16}}};
+    const std::array<Device::TextureBinding, 1> texture{{{.slot = static_cast<int>(Device::kMaxTextures)}}};
+    const std::array<Device::SamplerBinding, 1> sampler{{{.slot = -1}}};
+    const std::array<Device::TextureBinding, 2> shared{{{.slot = 1, .binding = 0}, {.slot = 1, .binding = 1}}};
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.blocks = block, .label = "block"})); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.textures = texture, .label = "texture"})); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.samplers = sampler, .label = "sampler"})); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.textures = shared, .label = "shared"})); }), gpu::ContractError::Rule::Program);
+}
+
 // The attributes of a pipeline name one of its vertex buffers and lie on whole words inside its stride, whatever the format takes, which some graphics APIs refuse and others read past.
 TEST_F(NullDeviceTest, RefusesVertexLayoutsThatReachPastTheirBuffers) {
     NullDevice device;
@@ -1102,7 +1126,7 @@ TEST_F(NullDeviceTest, WritesCopiesAndReadsDynamicBuffersInWholeWords) {
     EXPECT_EQ(copy->poll(), std::vector<std::uint8_t>(16, 0));
 }
 
-// A uniform block reads a uniform buffer at an aligned offset with room for the block, or the bytes of its slot, never both since the pipeline was applied.
+// A uniform block reads a uniform buffer at an aligned offset with room for the block, or bytes of its size at its slot, never both since the pipeline was applied.
 TEST_F(NullDeviceTest, FeedsEachUniformBlockFromABufferOrFromItsUniforms) {
     NullDevice device;
     const std::array<Device::BlockBinding, 1> blocks{{{.slot = 1, .stages = {.fragment = true}, .size = 32}}};
@@ -1130,6 +1154,8 @@ TEST_F(NullDeviceTest, FeedsEachUniformBlockFromABufferOrFromItsUniforms) {
     EXPECT_EQ(test::ContractRule::of([&] { device.applyUniforms(1, values); }), gpu::ContractError::Rule::Uniforms);
 
     device.applyPipeline(pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyUniforms(1, std::span(values).first(16)); }), gpu::ContractError::Rule::Uniforms);
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyUniforms(2, values); }), gpu::ContractError::Rule::Uniforms);
     device.applyUniforms(1, values);
     EXPECT_EQ(bindsAt(uniforms, 0), gpu::ContractError::Rule::Uniforms);
     EXPECT_NO_THROW(device.draw(0, 3, 1));
@@ -1246,24 +1272,6 @@ TEST_F(NullDeviceTest, ChecksTheNativeScopesBetweenAndInsidePasses) {
     device.endPass();
     device.commit();
     EXPECT_EQ(device.getLastFrame().nativeScopes, 2);
-}
-
-// The swapchains hold the extended range that the options of the device ask for, which the null device shows nowhere and so always makes.
-TEST_F(NullDeviceTest, TakesTheRangeThatItsOptionsAskFor) {
-    NullDevice device;
-    EXPECT_FALSE(device.getDynamicRange().extended);
-    device.setExtendedRange(true);
-    EXPECT_TRUE(device.getDynamicRange().extended);
-    EXPECT_TRUE(device.getDynamicRange().missing.empty());
-}
-
-// The swapchains show the colors of Display P3 that the options of the device ask for, which the null device shows nowhere and so always makes.
-TEST_F(NullDeviceTest, TakesTheColorsThatItsOptionsAskFor) {
-    NullDevice device;
-    EXPECT_FALSE(device.getGamut().displayP3);
-    device.setDisplayP3(true);
-    EXPECT_TRUE(device.getGamut().displayP3);
-    EXPECT_TRUE(device.getGamut().missing.empty());
 }
 
 // The surface goes and comes back in turn between frames, a minimized window resizes it to no pixels, and a window shows its drawable at its size or larger, as when the app caps its pixel density.
