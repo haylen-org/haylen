@@ -531,6 +531,7 @@ class NullDevice final : public Device {
     void useBuffer(Buffer buffer, Accesses access);
     void useImage(Image image, int mipLevel, Accesses access);
     void recordBarrier(const AccessState::Barrier& barrier, const std::string& resource);
+    template <typename Record> static void keepRecords(std::span<const Record> recorded, std::vector<Record>& kept, std::vector<Record>& spare);
 
     HandleTable<BufferState> buffers{"buffer"};
     HandleTable<ImageState> images{"image"};
@@ -599,6 +600,8 @@ class NullDevice final : public Device {
     std::size_t recordedPasses = 0;
     std::size_t recordedBarriers = 0;
     FrameRecord lastFrame;
+    std::vector<PassRecord> sparePasses;
+    std::vector<BarrierRecord> spareBarriers;
 
     // The pipelines that the pass and the compute pass applied last, the bindings of the last dispatch, and the buffers and the mip levels of storage images that the dispatches of the compute pass that is open wrote.
     std::uint64_t appliedPipeline = 0;

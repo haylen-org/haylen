@@ -954,6 +954,22 @@ void NullDevice::popDebugGroup() {
     groupStarts.pop_back();
 }
 
+// A copy into a record that exists keeps its storage, and the records that a shorter frame leaves wait for the next longer one, so frames that repeat allocate nothing, even when their lengths alternate.
+template <typename Record> void NullDevice::keepRecords(std::span<const Record> recorded, std::vector<Record>& kept, std::vector<Record>& spare) {
+    while (kept.size() > recorded.size()) {
+        spare.push_back(std::move(kept.back()));
+        kept.pop_back();
+    }
+
+    while (kept.size() < recorded.size() && !spare.empty()) {
+        kept.push_back(std::move(spare.back()));
+        spare.pop_back();
+    }
+
+    kept.resize(recorded.size());
+    std::ranges::copy(recorded, kept.begin());
+}
+
 void NullDevice::commit() {
     if (isLost()) {
         rules.abandonFrame();
@@ -964,12 +980,9 @@ void NullDevice::commit() {
 
     rules.commit();
 
-    // A copy into a record that exists keeps its storage, so a frame that repeats the one before it allocates nothing.
     const std::span<const PassRecord> passes(currentFrame.passes.data(), recordedPasses);
-    lastFrame.passes.resize(recordedPasses);
-    std::ranges::copy(passes, lastFrame.passes.begin());
-    lastFrame.barriers.resize(recordedBarriers);
-    std::ranges::copy(std::span<const BarrierRecord>(currentFrame.barriers.data(), recordedBarriers), lastFrame.barriers.begin());
+    keepRecords(passes, lastFrame.passes, sparePasses);
+    keepRecords(std::span<const BarrierRecord>(currentFrame.barriers.data(), recordedBarriers), lastFrame.barriers, spareBarriers);
     static_cast<FrameCounts&>(lastFrame) = std::exchange(static_cast<FrameCounts&>(currentFrame), {});
 
     const bool presented = std::ranges::any_of(passes, &PassRecord::swapchain);
