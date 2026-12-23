@@ -21,9 +21,9 @@ runs:
         gradle: ${{ inputs.platform == 'android' && 'android-sdk' || '' }}
         save-tools: ${{ inputs.platform == 'web' && 'emscripten' || inputs.platform == 'android' && 'gradle' || '' }}
 
-    # The desktops build the target "player", and the web and Android build the target of their name, each into the release folder of its engine port.
+    # The desktops build the target "player", and the web and Android build the target of their name, each into the release folder of its engine port. Windows runs the step in PowerShell, since its Bash puts the Perl of Git, which lacks modules that the configure of OpenSSL loads, before the Perl of the image.
     - name: Build the SDK
-      shell: bash
+      shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
       run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target ${{ (inputs.platform == 'web' || inputs.platform == 'android') && inputs.platform || 'player' }}
 
     - name: Hand over the SDK
