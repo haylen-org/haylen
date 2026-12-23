@@ -25,6 +25,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -115,7 +116,7 @@ class VertexAnimation3DTest : public ::testing::Test {
         pose.computeModelMatrices();
         std::vector<math::Mat4> palette(model.skins.front()->getJointCount());
         model.skins.front()->computePalette(pose, palette);
-        return MeshTools3D::pose(model.meshes.front().data, weights, palette);
+        return MeshTools3D::pose(model.meshes.front().data, weights, model.meshes.front().skinWeights.value(), palette);
     }
 
     static void expectNear(math::Vec3 value, math::Vec3 expected, float tolerance) {
@@ -167,24 +168,25 @@ TEST_F(VertexAnimation3DTest, BakesTheSkinAndTheMorphTargetsOfACharacter) {
     }
 }
 
-// A mesh of 8 influences for each vertex, which keeps its weights beside its data, bakes the same frames as the mesh of 4 that it equals.
+// A mesh of 8 influences for each vertex, which keeps its weights beside its data, bakes the same frames as the mesh of 4 that it equals, since the file gives each vertex three of them, two in its first set and one in its second.
 TEST_F(VertexAnimation3DTest, BakesAMeshOfEightInfluences) {
     ModelData3D model = read("character.glb");
-    const VertexAnimationData3D four = VertexAnimationBaker3D::bake(model, {.framesPerSecond = 10.0F});
+    const VertexAnimationData3D eight = VertexAnimationBaker3D::bake(model, {.framesPerSecond = 10.0F});
 
-    MeshData3D& mesh = model.meshes[0].data;
-    std::vector<std::uint16_t> joints;
-    std::vector<float> weights;
-    for (std::size_t vertex = 0; vertex < mesh.getVertexCount(); ++vertex) {
-        joints.insert(joints.end(), {mesh.joints[vertex][0], mesh.joints[vertex][1], mesh.joints[vertex][2], mesh.joints[vertex][3], 0, 0, 0, 0});
-        weights.insert(weights.end(), {mesh.weights[vertex].x, mesh.weights[vertex].y, mesh.weights[vertex].z, mesh.weights[vertex].w, 0.0F, 0.0F, 0.0F, 0.0F});
+    ModelData3D::Mesh& mesh = model.meshes[0];
+    ASSERT_TRUE(mesh.skinWeights.has_value());
+    ASSERT_EQ(mesh.skinWeights->getJoints().size(), mesh.data.getVertexCount() * 8);
+    for (std::size_t first = 0; first < mesh.skinWeights->getJoints().size(); first += 8) {
+        const std::span<const std::uint16_t> joints = mesh.skinWeights->getJoints().subspan(first, 8);
+        const std::span<const float> weights = mesh.skinWeights->getWeights().subspan(first, 8);
+        ASSERT_NEAR(weights[0] + weights[1] + weights[4], 1.0F, 1e-5F);
+        mesh.data.joints.push_back({joints[0], joints[1], joints[4], 0});
+        mesh.data.weights.push_back({weights[0], weights[1], weights[4], 0.0F});
     }
 
-    model.meshes[0].skinWeights.emplace(8, std::move(joints), std::move(weights), model.skins[0]->getJointCount());
-    mesh.joints.clear();
-    mesh.weights.clear();
-    const VertexAnimationData3D eight = VertexAnimationBaker3D::bake(model, {.framesPerSecond = 10.0F});
-    for (std::size_t vertex = 0; vertex < mesh.getVertexCount(); ++vertex) {
+    mesh.skinWeights.reset();
+    const VertexAnimationData3D four = VertexAnimationBaker3D::bake(model, {.framesPerSecond = 10.0F});
+    for (std::size_t vertex = 0; vertex < mesh.data.getVertexCount(); ++vertex) {
         expectNear(eight.sample(0, 0.5F, vertex).position, four.sample(0, 0.5F, vertex).position, kPlace);
     }
 }
@@ -233,7 +235,8 @@ TEST_F(VertexAnimation3DTest, BakesOneNodeWithTheClipsThatItIsAskedFor) {
 
 // The levels of detail of the mesh keep its vertices, so they move with every frame.
 TEST_F(VertexAnimation3DTest, AddsLevelsOfDetailThatMoveWithTheFrames) {
-    const ModelData3D model = read("character.glb");
+    ModelData3D model = person();
+    model.meshes[0].data = Primitives3D::sphere({});
     const VertexAnimationData3D plain = VertexAnimationBaker3D::bake(model, {});
     const VertexAnimationData3D levels = VertexAnimationBaker3D::bake(model, {.lods = MeshTools3D::LodOptions{.levels = 1, .maxError = 1.0F}});
     ASSERT_EQ(levels.getMesh().lods.size(), 1U);

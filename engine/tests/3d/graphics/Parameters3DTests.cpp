@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <map>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -93,14 +94,13 @@ class Parameters3DTest : public ::testing::Test {
         // clang-format on
     }
 
-    // The bytes that the last draw of the last frame that fills the slot gave it.
+    // The bytes that the last draw of the surface in the last frame gave the slot. Only its draws fill the slot of its color, while the passes over the whole view after it fill the first slots with blocks of their own.
     [[nodiscard]] std::vector<std::byte> getLastBlock(int slot) {
         std::vector<std::byte> last;
         for (const gpu::NullDevice::DrawRecord& draw : fixture.device().getGpu().getLastDraws()) {
-            for (const auto& [filled, bytes] : draw.uniforms) {
-                if (filled == slot) {
-                    last = bytes;
-                }
+            const std::map<int, std::vector<std::byte>> blocks(draw.uniforms.begin(), draw.uniforms.end());
+            if (blocks.contains(kLookSlot)) {
+                last = blocks.at(slot);
             }
         }
 

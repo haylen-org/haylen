@@ -29,6 +29,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
@@ -400,7 +401,7 @@ TEST_F(SurfaceShaders3DTest, TheRendererKeepsTheWindOfTheScene) {
 }
 
 // A draw of fur holds the shells of every copy it draws, in the view and in the shadow map of the sun, on both tiers of the renderer: two instances in one draw, a batch of three copies in another.
-TEST_F(SurfaceShaders3DTest, DrawsTheShellsOfFurInOneDrawForEveryCopyOfItsMesh) {
+TEST(SurfaceShaders3DTierTest, DrawsTheShellsOfFurInOneDrawForEveryCopyOfItsMesh) {
     // clang-format off
     const auto makePortable = [] {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
@@ -409,11 +410,18 @@ TEST_F(SurfaceShaders3DTest, DrawsTheShellsOfFurInOneDrawForEveryCopyOfItsMesh) 
         return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
     };
     // clang-format on
-    test::EngineFixture portable({}, nullptr, test::EngineFixture::Options{.gpuDevice = makePortable});
-    ASSERT_TRUE(portable.readShaders3D());
-    ASSERT_EQ(portable.engine().getService<graphics3d::Renderer3D>().getTier(), Tier3D::Portable);
-    for (test::EngineFixture* tier : {&fixture, &portable}) {
-        core::Engine& engine = tier->engine();
+    Camera3D camera;
+    camera.position = {0.0F, 2.0F, 10.0F};
+    for (const Tier3D tier : {Tier3D::Modern, Tier3D::Portable}) {
+        test::EngineFixture::Options options;
+        if (tier == Tier3D::Portable) {
+            options.gpuDevice = makePortable;
+        }
+
+        test::EngineFixture fixture({}, nullptr, options);
+        ASSERT_TRUE(fixture.readShaders3D());
+        core::Engine& engine = fixture.engine();
+        ASSERT_EQ(engine.getService<graphics3d::Renderer3D>().getTier(), tier);
         MeshData3D data;
         data.positions = {{-0.5F, 0.0F, 0.0F}, {0.5F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
         data.normals.assign(3, {0.0F, 0.0F, 1.0F});
@@ -430,16 +438,16 @@ TEST_F(SurfaceShaders3DTest, DrawsTheShellsOfFurInOneDrawForEveryCopyOfItsMesh) 
         static_cast<void>(fluffy->addLight({.direction = math::Vec3{0.0F, -1.0F, -1.0F}.getNormalized(), .castsShadows = true}));
 
         // clang-format off
-        engine.getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&fluffy, this](core::Engine& drawn) {
+        engine.getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&fluffy, &camera](core::Engine& drawn) {
             drawn.getService<graphics3d::Renderer3D>().render(fluffy, camera);
         }));
         // clang-format on
-        tier->device().getGpu().setRecordingDraws(true);
-        ASSERT_NO_THROW(tier->frames(2));
+        fixture.device().getGpu().setRecordingDraws(true);
+        ASSERT_NO_THROW(fixture.frames(2));
 
         int pairs = 0;
         int batches = 0;
-        for (const gpu::NullDevice::DrawRecord& draw : tier->device().getGpu().getLastDraws()) {
+        for (const gpu::NullDevice::DrawRecord& draw : fixture.device().getGpu().getLastDraws()) {
             pairs += draw.vertices == 3 && draw.instances == 2 * 12 ? 1 : 0;
             batches += draw.vertices == 3 && draw.instances == 3 * 12 ? 1 : 0;
         }

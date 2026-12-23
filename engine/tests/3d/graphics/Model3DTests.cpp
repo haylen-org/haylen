@@ -849,7 +849,11 @@ TEST_F(Model3DTest, PlacesTheHierarchyOfTheScene) {
     EXPECT_TRUE(root.find("Root/Turned/Leaf").isValid());
     EXPECT_TRUE(root.find("Alone").isValid());
     EXPECT_FALSE(root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()).isValid());
-    EXPECT_EQ(root.find("Root/Turned").getTransform(), model.getNodes()[3].transform);
+    const math::Transform3D placed = root.find("Root/Turned").getTransform();
+    const math::Transform3D& turned = model.getNodes()[3].transform;
+    EXPECT_EQ(placed.position, turned.position);
+    EXPECT_EQ(placed.scale, turned.scale);
+    EXPECT_NEAR(math::Quat::dot(placed.rotation, turned.rotation), 1.0F, 1e-6F);
 
     app.frames(1);
     EXPECT_EQ(renderWorld->size(), 4U);

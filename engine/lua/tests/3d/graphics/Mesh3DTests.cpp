@@ -155,7 +155,7 @@ TEST_F(Mesh3DTest, MakesAMeshOnTheWorkers) {
 
     ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") == "true"; }));
     EXPECT_EQ(lua("return result"), "4 position normal uv0 true The index at place 3 of a mesh names a vertex past the last of its 4 vertices.");
-    EXPECT_NE(lua("graphics3d.newMeshAsync(square, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMeshAsync(graphics3d.primitives.box(), {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 TEST_F(Mesh3DTest, GivesUpAMeshWhenTheOwnerOrTheCancellationEndsFirst) {
@@ -182,7 +182,7 @@ TEST_F(Mesh3DTest, KeepsMeshesInAPool) {
     EXPECT_EQ(lua("return pool.meshCount .. ' ' .. pool.vertexCount .. ' ' .. pool.indexCount"), "1 4 6");
     EXPECT_EQ(lua("mesh = nil collectgarbage() collectgarbage() return pool.meshCount .. ' ' .. pool.vertexCount"), "0 0");
 
-    EXPECT_NE(lua("graphics3d.newMesh({positions = square.positions, pool = pool})").find("A mesh of a pool holds the attributes of the pool and no other, so \"uv0\" must be there."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMesh({positions = square.positions, indices = square.indices, pool = pool})").find("A mesh of a pool holds the attributes of the pool and no other, so \"uv0\" must be there."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMeshPool({attributes = {'normal'}})").find("The attributes of a mesh pool must hold \"position\", which every mesh has."), std::string::npos);
     EXPECT_EQ(lua("square.pool = nil return tostring(graphics3d.newMesh(square).pool)"), "nil");
 }

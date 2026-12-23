@@ -177,10 +177,10 @@ TEST_F(Contour3DTest, DrawsTheContoursOfARunOfCopiesInOneMoreDrawAndCastsNoShado
 
 // Every kind of surface that takes a contour draws it, in views with and without a G-buffer, also mirrored and on both tiers of the renderer.
 TEST_F(Contour3DTest, DrawsTheContourOfEverySurfaceThatTakesOne) {
-    Options masked{.baseColorTexture = colors, .alphaMode = AlphaMode::Mask, .contourWidth = 0.02F};
-    masked.fadeStart = 10.0F;
-    masked.fadeEnd = 20.0F;
+    const Options masked{.baseColorTexture = colors, .alphaMode = AlphaMode::Mask, .contourWidth = 0.02F};
     Options hashed{.alphaMode = AlphaMode::Hashed, .contourWidth = 3.0F, .contourUnit = Material3D::ContourUnit::Points};
+    hashed.fadeStart = 10.0F;
+    hashed.fadeEnd = 20.0F;
     Options toon{.model = Material3D::Model::Toon, .contourWidth = 0.02F, .contourColor = {.r = 0.2F, .g = 0.0F, .b = 0.1F, .a = 1.0F}};
     MeshData3D painted = Primitives3D::sphere({});
     painted.colors.assign(painted.positions.size(), {1.0F, 1.0F, 1.0F, 0.5F});

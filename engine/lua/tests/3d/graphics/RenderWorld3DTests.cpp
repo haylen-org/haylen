@@ -174,7 +174,7 @@ TEST_F(RenderWorld3DTest, PointLightsShineByTheProfilesOfIesFiles) {
     // clang-format off
     fixture.runLua(R"(
         assets = require('haylen.assets')
-        desk = assets.load('lightProfile3d', 'desk-lamp.ies')
+        desk = assets.load('desk-lamp.ies')
         lamp = world:addLight({type = 'point', intensity = desk.peakIntensity, position = m.vec3(0, 2, 0), direction = m.vec3(0, -1, 0), widthAxis = m.vec3(2, 0, 0), profile = desk})
     )");
     // clang-format on
@@ -292,7 +292,7 @@ TEST_F(RenderWorld3DTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("material.roughness = 2").find("The roughness of a material must lie from 0 to 1."), std::string::npos);
     EXPECT_NE(lua("material.emissiveStrength = -1").find("The emissive strength of a material must be a finite number of 0 or more."), std::string::npos);
     EXPECT_NE(lua("material.occlusionStrength = 2").find("The occlusion strength of a material must lie from 0 to 1."), std::string::npos);
-    EXPECT_NE(lua("graphics3d.newMaterial({model = 'toon'})").find("unknown value 'toon'"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMaterial({model = 'glitter'})").find("unknown value 'glitter'"), std::string::npos);
     EXPECT_NE(lua("world:addLight({kind = 'point'})").find("Unknown option \"kind\"."), std::string::npos);
     EXPECT_NE(lua("world:addLight({intensity = -1})").find("The intensity of a light must be a finite number of 0 or more."), std::string::npos);
     EXPECT_NE(lua("other:removeLight(world:addLight())").find("This light belongs to another render world."), std::string::npos);

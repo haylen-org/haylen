@@ -81,6 +81,7 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfAFile) {
     // clang-format off
     fixture.runLua(R"(
         lit = require('haylen.nodes').newWorld()
+        shown = graphics3d.renderWorld(lit)
         root = assets.load('camera-light.gltf'):instantiate(nodes3d.tree(lit), {position = m.vec3(1, 0, 0)})
         lens = root:children()[1]:component('camera3d')
         lamp = root:find('Lamp'):component('light3d')
@@ -92,7 +93,7 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfAFile) {
     EXPECT_EQ(lua("return tostring(graphics3d.camera(lens, reused) == reused) .. ' ' .. lamp:get('type') .. ' ' .. lamp:get('range')"), "true point 12.0");
     EXPECT_EQ(lua("local camera = graphics3d.camera(lens) camera.fieldOfView = 1 graphics3d.setCamera(lens, camera) return graphics3d.camera(lens).fieldOfView"), "1.0");
     fixture.frames(1);
-    EXPECT_EQ(lua("return graphics3d.renderWorld(lit).lightCount"), "3");
+    EXPECT_EQ(lua("return shown.lightCount"), "3");
     EXPECT_NE(lua("graphics3d.camera(lamp)").find("A camera of a node needs a component of the type \"camera3d\"."), std::string::npos);
 }
 

@@ -62,8 +62,8 @@ TEST_F(MeshTools3DTest, FinishesALightmapForAMaterial) {
     // clang-format off
     fixture.runLua(R"(
         local collections = require('haylen.collections')
-        plane = tools.unwrap(graphics3d.primitives.plane({tangents = false}), {resolution = 32})
-        light = {width = 32, height = 32, light = collections.newFloatBuffer(32 * 32 * 4, 1)}
+        plane = tools.unwrap(graphics3d.primitives.plane({tangents = false}), {resolution = 64})
+        light = {width = 64, height = 64, light = collections.newFloatBuffer(64 * 64 * 4, 1)}
         tools.dilateLightmap(plane, light, 2)
         tools.stitchLightmap(plane, light, {iterations = 4})
         material = graphics3d.newMaterial({mapTexture = graphics3d.newMapTexture({tools.encodeLightmap(light)}), lightMap = {layer = 1, texCoord = 1}, lightMapRange = 8})
@@ -72,7 +72,7 @@ TEST_F(MeshTools3DTest, FinishesALightmapForAMaterial) {
 
     EXPECT_EQ(lua("return light.light[1]"), "1.0");
     EXPECT_NE(lua("tools.stitchLightmap(plane, light, {passes = 4})").find("Unknown option \"passes\"."), std::string::npos);
-    EXPECT_NE(lua("light.width = 16 tools.dilateLightmap(plane, light)").find("A lightmap of 16 by 32 texels holds 2048 numbers, four for each texel, not 4096."), std::string::npos);
+    EXPECT_NE(lua("light.width = 16 tools.dilateLightmap(plane, light)").find("A lightmap of 16 by 64 texels holds 4096 numbers, four for each texel, not 16384."), std::string::npos);
 }
 
 TEST_F(MeshTools3DTest, RunsTheSlowToolsOnTheWorkers) {

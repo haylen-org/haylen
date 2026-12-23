@@ -54,7 +54,7 @@ TEST_F(VertexAnimation3DTest, NamesTheMistakesOfAnAnimation) {
     EXPECT_NE(lua("graphics3d.decodeVertexAnimation('HVA', 'crowd/fan.vertexanimation')").find("crowd/fan.vertexanimation"), std::string::npos);
 }
 
-// The clips of a model bake on a worker from the bytes of its file, with the options of the bake.
+// The clips of a model bake on a worker from the bytes of its file, with the options of the bake. The file has no normals, so its flat shaded triangles keep corners of their own, which no level of detail joins.
 TEST_F(VertexAnimation3DTest, BakesTheClipsOfAModel) {
     // clang-format off
     fixture.runLua(R"(
@@ -62,12 +62,15 @@ TEST_F(VertexAnimation3DTest, BakesTheClipsOfAModel) {
             local bytes = assets.bytes('character.glb')
             baked = graphics3d.bakeVertexAnimationAsync(bytes, {name = 'character.glb', heldClips = {'Wave'}, framesPerSecond = 10, lods = {levels = 1, maxError = 1}}):await()
             local ok, failure = pcall(function() graphics3d.bakeVertexAnimationAsync(bytes, {name = 'character.glb', clips = {'Run'}}):await() end)
+            local many, count = pcall(function() graphics3d.bakeVertexAnimationAsync(bytes, {name = 'character.glb', lods = {levels = 9}}):await() end)
+            levels = tostring(count)
             refusal = tostring(failure)
         end)
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([this] { return lua("return refusal ~= nil") == "true"; }));
-    EXPECT_EQ(lua("return baked.clips[1].name .. ' ' .. tostring(baked.clips[1].loop) .. ' ' .. #baked.mesh.lods .. ' ' .. tostring(baked.materials[1])"), "Wave false 1 false");
+    EXPECT_EQ(lua("return baked.clips[1].name .. ' ' .. tostring(baked.clips[1].loop) .. ' ' .. #baked.mesh.lods .. ' ' .. tostring(baked.materials[1])"), "Wave false 0 false");
+    EXPECT_NE(lua("return levels").find("A mesh takes 1 to 8 levels of detail, but 9 were asked for."), std::string::npos);
     EXPECT_NE(lua("return refusal").find("The model \"character.glb\" has no clip named \"Run\"."), std::string::npos);
     EXPECT_NE(lua("graphics3d.bakeVertexAnimationAsync('', {rate = 2})").find("Unknown option \"rate\"."), std::string::npos);
 }

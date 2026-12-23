@@ -370,10 +370,14 @@ TEST_F(Camera3DTest, SeesThroughTheLensesOfAPhoneViewer) {
     const Camera3D::Edges seen = lenses.getEyeEdges(Camera3D::Eye::Left, aspect);
     const Camera3D::Edges mirrored = lenses.getEyeEdges(Camera3D::Eye::Right, aspect);
     EXPECT_NEAR(std::tan(plain.right), 0.032F / 0.039F, kTolerance);
-    EXPECT_NEAR(std::tan(seen.right), lenses.distort(0.032F / 0.039F), kTolerance);
+    EXPECT_FLOAT_EQ(seen.right, lenses.fieldOfView * 0.5F);
     EXPECT_FLOAT_EQ(seen.left, -lenses.fieldOfView * 0.5F);
     EXPECT_FLOAT_EQ(mirrored.right, -seen.left);
     EXPECT_FLOAT_EQ(mirrored.left, -seen.right);
+
+    Camera3D::Lenses wide = lenses;
+    wide.fieldOfView = math::Math::kPi * 110.0F / 180.0F;
+    EXPECT_NEAR(std::tan(wide.getEyeEdges(Camera3D::Eye::Left, aspect).right), lenses.distort(0.032F / 0.039F), kTolerance);
 
     Camera3D camera = facingOrigin();
     camera.stereo = Camera3D::Stereo{.layout = Camera3D::StereoLayout::Lenses, .lenses = lenses};

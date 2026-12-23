@@ -72,7 +72,7 @@ TEST_F(Primitives3DTest, SphereApproachesTheVolumeOfItsRadiusAndFacesOut) {
 // A sphere whose faces look in encloses its volume the other way around and keeps the middle of its texture along negative z, with positive x three quarters across it, as an equirectangular panorama lies around a camera at its middle, and an arc keeps the part of the turn around that middle.
 TEST_F(Primitives3DTest, SphereTurnsInwardAroundThePanoramaOfItsTextureAndKeepsItsArc) {
     const MeshData3D room = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 4, .heightSegments = 2, .inward = true});
-    const MeshData3D half = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 2, .heightSegments = 2, .arc = math::Math::kPi, .inward = true});
+    const MeshData3D half = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 4, .heightSegments = 2, .arc = math::Math::kPi, .inward = true});
 
     EXPECT_LT(test::MeshChecks3D::getVolume(room), 0.0F);
     EXPECT_FALSE(facesOut(room, false));
