@@ -291,6 +291,8 @@ A level is made of things that repeat. So a node of a description may name anoth
 
 A change of `prefabs/tank.prefab` reaches every tank of every level, besides what a level changed. An instance keeps this link while the app runs: the property `node.prefab` tells its file, and `node:save()` writes the instance back as its prefab with what changed since. So an editor, or a game that lets the player build, saves a level that still follows its prefabs.
 
+A player may load a save from before an update of your app, and the update may have renamed a node of a prefab or taken it away. The option `onMissing` of `tree:load` and `tree:instantiate` lets such a save load without those changes, and your function hears of each one, so you can move the change to another node or tell the player. Without the option the load fails with an error that names the node, which is what you want for the files of your app. The reference shows [an example](../lua-api/nodes.md#nodes-that-a-prefab-lost).
+
 In development, a `.prefab` file that you save reaches the next instances of it and of every prefab that names it. The instances that stand keep their nodes, so a level shows the change once it builds again.
 
 The reference lists [every key and rule](../lua-api/nodes.md#prefabs-inside-a-description).

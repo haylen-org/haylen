@@ -15,6 +15,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/NodeSerializer.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -56,8 +57,8 @@ class PrefabTest : public ::testing::Test {
         return nodes2d::Node2D::from(world->instantiate(*prefab, core::Json::parse(overrides)));
     }
 
-    nodes2d::Node2D load(const core::Json& description) {
-        return nodes2d::Node2D::from(NodeSerializer::load(*tree, {}, description, getNodes().getComponentTypes(), getNodes().getPrefabKinds()));
+    nodes2d::Node2D load(const core::Json& description, const MissingNode::Listener& onMissing = {}) {
+        return nodes2d::Node2D::from(NodeSerializer::load(*tree, {}, description, getNodes().getComponentTypes(), getNodes().getPrefabKinds(), onMissing));
     }
 
     void setFile(std::string_view path, std::string_view text) {
@@ -159,6 +160,37 @@ TEST_F(PrefabTest, GivesTheNextInstancesTheChangeOfAFileThatAnotherOneNames) {
     // An instance that stands keeps the nodes that it was built with and knows what it changed since.
     EXPECT_EQ(nodes2d::Node2D::from(before.find("second/turret/gun")).getPosition().x, 4.0F);
     EXPECT_EQ(NodeSerializer::save(before), core::Json::parse(R"({"dimension": 2, "prefab": "squad.prefab"})"));
+}
+
+// An update of the app may take away nodes that the save of a player changes, so the save loads without them and tells of each one, while the files of the app keep the error.
+TEST_F(PrefabTest, LoadsASaveWhosePrefabLostNodes) {
+    // clang-format off
+    const core::Json saved = core::Json::parse(R"({"dimension": 2, "name": "level", "children": [
+        {"prefab": "tank.prefab", "name": "leader", "nodes": {"hull": {"x": 3}, "mast": false, "turret/gun/scope": {"x": 1}}}
+    ]})");
+    // clang-format on
+    std::vector<MissingNode> missing;
+    const auto hear = [&missing](const MissingNode& node) { missing.push_back(node); };
+    const nodes2d::Node2D level = load(saved, hear);
+    EXPECT_EQ(nodes2d::Node2D::from(level.find("leader/hull")).getPosition().x, 3.0F);
+    ASSERT_EQ(missing.size(), 2U);
+    EXPECT_EQ(missing[0].prefab, "tank.prefab");
+    EXPECT_EQ(missing[0].instance, "level/leader");
+    EXPECT_EQ(missing[0].path, "mast");
+    EXPECT_EQ(missing[0].changes, false);
+    EXPECT_EQ(missing[1].path, "turret/gun/scope");
+    EXPECT_EQ(missing[1].changes, core::Json::parse(R"({"x": 1})"));
+
+    // Every instance of the save tells of them again, and one without a listener fails.
+    const Prefab prefab = Prefab::parse(saved);
+    static_cast<void>(world->instantiate(prefab, core::Json::object(), hear));
+    static_cast<void>(world->instantiate(prefab, core::Json::object(), hear));
+    EXPECT_EQ(missing.size(), 6U);
+    EXPECT_THROW(static_cast<void>(world->instantiate(prefab, core::Json::object())), std::invalid_argument);
+
+    setFile("camp.prefab", R"({"dimension": 2, "name": "camp", "children": [{"prefab": "tank.prefab", "nodes": {"mast": {"x": 1}}}]})");
+    EXPECT_THROW(static_cast<void>(load(core::Json::parse(R"({"dimension": 2, "prefab": "camp.prefab"})"), hear)), std::invalid_argument);
+    EXPECT_EQ(missing.size(), 6U);
 }
 
 TEST_F(PrefabTest, SaysWhatIsWrongWithTheUseOfAPrefab) {

@@ -10,6 +10,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/PrefabContent.hpp"
 #include "haylen/nodes/PrefabKinds.hpp"
 #include "haylen/nodes/PrefabNode.hpp"
@@ -22,11 +23,11 @@ class PrefabResolver final {
     // A description builds at most this many nodes with those of the prefabs that it names, so a small file whose prefabs hold each other many times never fills the memory.
     static constexpr std::size_t kMaxNodes = std::size_t{1} << 18U;
 
-    // Returns the content of a description that `NodeSerializer::validate` accepted, for the asset at the path, or for no asset with an empty one. Throws `std::invalid_argument` naming the node for a prefab of another dimension, a change of a node that its prefab lacks and nodes past the bounds, and as `PrefabKinds::open` does.
-    [[nodiscard]] static std::shared_ptr<const PrefabContent> resolve(const core::Json& description, std::string path, const PrefabKinds& kinds);
+    // Returns the content of a description that `NodeSerializer::validate` accepted, for the asset at the path, or for no asset with an empty one. Throws `std::invalid_argument` naming the node for a prefab of another dimension, a change of a node that its prefab lacks and nodes past the bounds, and as `PrefabKinds::open` does. With a list, the changes of a node that its prefab lacks join it instead.
+    [[nodiscard]] static std::shared_ptr<const PrefabContent> resolve(const core::Json& description, std::string path, const PrefabKinds& kinds, std::vector<MissingNode>* lost);
 
     // Returns the root of an instance of the content with the changes of its overrides, the keys of a description that names a prefab without the prefab, or the root of the content itself when nothing changes. Throws as `resolve` does.
-    [[nodiscard]] static std::shared_ptr<const PrefabNode> instantiate(const std::shared_ptr<const PrefabContent>& content, const core::Json& overrides, const PrefabKinds& kinds);
+    [[nodiscard]] static std::shared_ptr<const PrefabNode> instantiate(const std::shared_ptr<const PrefabContent>& content, const core::Json& overrides, const PrefabKinds& kinds, std::vector<MissingNode>* lost);
 
     // Returns the nodes of a description that `NodeSerializer::save` wrote and that names no prefab.
     [[nodiscard]] static PrefabNode read(const core::Json& description);
@@ -41,7 +42,7 @@ class PrefabResolver final {
         std::unordered_set<const PrefabNode*> removed{};
     };
 
-    PrefabResolver(Dimension nodesDimension, const PrefabKinds& registry) noexcept : dimension(nodesDimension), kinds(registry) {}
+    PrefabResolver(Dimension nodesDimension, const PrefabKinds& registry, std::vector<MissingNode>* list) noexcept : dimension(nodesDimension), kinds(registry), missing(list) {}
 
     [[nodiscard]] PrefabNode makeNode(const core::Json& description, const std::string& path, int level);
     [[nodiscard]] PrefabNode makeInstance(const std::shared_ptr<const PrefabContent>& content, const core::Json& changes, const std::string& path, int level);
@@ -71,6 +72,9 @@ class PrefabResolver final {
 
     Dimension dimension;
     const PrefabKinds& kinds;
+
+    // Takes the changes of nodes that their prefabs lack, or null where each one is an error.
+    std::vector<MissingNode>* missing;
     std::vector<PrefabContent::Use> uses;
     std::size_t nodeCount = 0;
 };

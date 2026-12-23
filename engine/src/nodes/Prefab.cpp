@@ -1,6 +1,7 @@
 #include "haylen/nodes/Prefab.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <stdexcept>
 #include <utility>
 
@@ -53,7 +54,7 @@ void Prefab::collectPrefabs(const core::Json& description, std::vector<std::stri
     }
 }
 
-std::shared_ptr<const PrefabContent> Prefab::getContent(const PrefabKinds& kinds) const {
+std::shared_ptr<const PrefabContent> Prefab::getContent(const PrefabKinds& kinds, std::vector<MissingNode>* missing) const {
     if (content && content->isCurrent()) {
         return content;
     }
@@ -62,9 +63,13 @@ std::shared_ptr<const PrefabContent> Prefab::getContent(const PrefabKinds& kinds
         throw std::invalid_argument("The prefab \"" + file + "\" holds itself through the prefabs that it names. Take one of them out.");
     }
 
+    // A content without a part of its description serves this build alone, so the next one hears of the same changes.
+    std::vector<MissingNode>* const lost = file.empty() ? missing : nullptr;
+    const std::size_t known = lost != nullptr ? lost->size() : 0;
+    std::shared_ptr<const PrefabContent> made;
     resolving = true;
     try {
-        content = PrefabResolver::resolve(description, file, kinds);
+        made = PrefabResolver::resolve(description, file, kinds, lost);
     } catch (const std::invalid_argument& failure) {
         resolving = false;
         throw std::invalid_argument(describe(file, failure.what()));
@@ -74,16 +79,21 @@ std::shared_ptr<const PrefabContent> Prefab::getContent(const PrefabKinds& kinds
     }
 
     resolving = false;
-    return content;
+    content = lost == nullptr || lost->size() == known ? made : nullptr;
+    return made;
 }
 
 std::string Prefab::describe(const std::string& path, const std::string& reason) {
     return path.empty() ? reason : "The prefab \"" + path + "\" cannot be used. " + reason;
 }
 
-Node Prefab::instantiate(NodeTree& tree, const Node& parent, const core::Json& overrides, const ComponentTypes& types, const PrefabKinds& kinds) const {
+Node Prefab::instantiate(NodeTree& tree, const Node& parent, const core::Json& overrides, const ComponentTypes& types, const PrefabKinds& kinds, const MissingNode::Listener& onMissing) const {
     NodeSerializer::validateOverrides(overrides);
-    return PrefabLoader::load(tree, parent, PrefabResolver::instantiate(getContent(kinds), overrides, kinds), dimension, types);
+    std::vector<MissingNode> missing;
+    std::vector<MissingNode>* const lost = onMissing ? &missing : nullptr;
+    std::shared_ptr<const PrefabNode> plan = PrefabResolver::instantiate(getContent(kinds, lost), overrides, kinds, lost);
+    std::ranges::for_each(missing, onMissing);
+    return PrefabLoader::load(tree, parent, std::move(plan), dimension, types);
 }
 
 void Prefab::reload(Prefab changed) {

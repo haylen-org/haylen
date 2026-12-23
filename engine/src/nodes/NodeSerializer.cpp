@@ -145,9 +145,11 @@ void NodeSerializer::validateChanges(const core::Json& nodes, const std::string&
     }
 }
 
-Node NodeSerializer::load(NodeTree& tree, const Node& parent, const core::Json& description, const ComponentTypes& types, const PrefabKinds& kinds) {
+Node NodeSerializer::load(NodeTree& tree, const Node& parent, const core::Json& description, const ComponentTypes& types, const PrefabKinds& kinds, const MissingNode::Listener& onMissing) {
     validate(description);
-    const std::shared_ptr<const PrefabContent> content = PrefabResolver::resolve(description, {}, kinds);
+    std::vector<MissingNode> missing;
+    const std::shared_ptr<const PrefabContent> content = PrefabResolver::resolve(description, {}, kinds, onMissing ? &missing : nullptr);
+    std::ranges::for_each(missing, onMissing);
     return PrefabLoader::load(tree, parent, {content, &content->getRoot()}, content->getDimension(), types);
 }
 

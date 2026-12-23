@@ -7,6 +7,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/PrefabContent.hpp"
 #include "haylen/nodes/PrefabKinds.hpp"
@@ -31,11 +32,11 @@ class Prefab final {
     // The assets that the description names in `prefab`, as it names them, each once.
     [[nodiscard]] std::vector<std::string> getPrefabs() const;
 
-    // Returns the nodes of the description with those of its prefabs in their places. Throws as `NodeSerializer::load` does for a prefab that does not load or fit, and `std::invalid_argument` for a prefab that holds itself.
-    [[nodiscard]] std::shared_ptr<const PrefabContent> getContent(const PrefabKinds& kinds) const;
+    // Returns the nodes of the description with those of its prefabs in their places. Throws as `NodeSerializer::load` does for a prefab that does not load or fit, and `std::invalid_argument` for a prefab that holds itself. With a list, a prefab made in code, such as a save, adds each change whose node a prefab lacks to it and goes on without the change, while a prefab of a file throws.
+    [[nodiscard]] std::shared_ptr<const PrefabContent> getContent(const PrefabKinds& kinds, std::vector<MissingNode>* missing = nullptr) const;
 
-    // Builds the subtree under the parent, or at the root for an invalid parent, as a node that names this prefab with the keys of the overrides builds it, with the errors of `NodeSerializer::load`.
-    Node instantiate(NodeTree& tree, const Node& parent, const core::Json& overrides, const ComponentTypes& types, const PrefabKinds& kinds) const;
+    // Builds the subtree under the parent, or at the root for an invalid parent, as a node that names this prefab with the keys of the overrides builds it, with the errors of `NodeSerializer::load`. A listener hears each change of the overrides, and of a prefab made in code, whose node a prefab lacks, and the build goes on without the change.
+    Node instantiate(NodeTree& tree, const Node& parent, const core::Json& overrides, const ComponentTypes& types, const PrefabKinds& kinds, const MissingNode::Listener& onMissing = {}) const;
 
     // Takes the description of a file that changed, which the next instances build, while the nodes that stand stay as they are.
     void reload(Prefab changed);

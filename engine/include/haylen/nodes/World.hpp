@@ -12,6 +12,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
@@ -60,8 +61,8 @@ class World final {
         return trees[indexOf(dimension)];
     }
 
-    // Builds a prefab, such as the `.prefab` file of a scene, at the root of the tree of its dimension, where the keys of the overrides change its nodes as those of a node that names the prefab. Throws as `Prefab::instantiate` does.
-    Node instantiate(const Prefab& prefab, const core::Json& overrides);
+    // Builds a prefab, such as the `.prefab` file of a scene, at the root of the tree of its dimension, where the keys of the overrides change its nodes as those of a node that names the prefab. Throws and calls the listener as `Prefab::instantiate` does.
+    Node instantiate(const Prefab& prefab, const core::Json& overrides, const MissingNode::Listener& onMissing = {});
 
     // The part under the key, or null.
     [[nodiscard]] Part* findPart(std::string_view key) const noexcept;

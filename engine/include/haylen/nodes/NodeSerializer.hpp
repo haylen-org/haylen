@@ -7,6 +7,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/PrefabKinds.hpp"
 #include "haylen/nodes/PrefabNode.hpp"
@@ -33,8 +34,8 @@ class NodeSerializer final {
     // Returns the dimension that the root of a description names, which `validate` accepted.
     [[nodiscard]] static Dimension getDimension(const core::Json& description);
 
-    // Builds the nodes of a description and their components under the parent, or at the root for an invalid parent, and returns its root. Throws `std::invalid_argument` for a description of another dimension than the tree, a prefab that does not fit, a key that the dimension does not have, a value of another shape, a component type that the registry lacks and an option that a component refuses, and `assets::LoadError` for a prefab that does not load, and leaves the tree as it was then.
-    static Node load(NodeTree& tree, const Node& parent, const core::Json& description, const ComponentTypes& types, const PrefabKinds& kinds);
+    // Builds the nodes of a description and their components under the parent, or at the root for an invalid parent, and returns its root. Throws `std::invalid_argument` for a description of another dimension than the tree, a prefab that does not fit, a key that the dimension does not have, a value of another shape, a component type that the registry lacks and an option that a component refuses, and `assets::LoadError` for a prefab that does not load, and leaves the tree as it was then. With a listener, a change of the description whose node a prefab lacks is no mistake: the listener hears of it and the build goes on without it, so a save from before an update of the app still loads, while the files of the prefabs keep the error.
+    static Node load(NodeTree& tree, const Node& parent, const core::Json& description, const ComponentTypes& types, const PrefabKinds& kinds, const MissingNode::Listener& onMissing = {});
 
     // Describes a node and its descendants with their components, leaving out the values that equal their defaults. A node that is the root of an instance of a prefab names the prefab, with what the nodes of the instance changed since the prefab built them: the changed keys of each node, the nodes that went as `false` and the nodes that joined as `children`, which come after those of the prefab. Throws `std::invalid_argument` for descendants deeper than `kMaxDepth` levels, naming the node.
     [[nodiscard]] static core::Json save(const Node& node);

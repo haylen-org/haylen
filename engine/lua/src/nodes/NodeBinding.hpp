@@ -13,6 +13,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/World.hpp"
@@ -77,8 +78,9 @@ class NodeBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kParentFields{"parent"};
-    static constexpr std::array<std::string_view, 2> kInstanceFields{"parent", "overrides"};
-    static constexpr std::array<std::string_view, 1> kWorldInstanceFields{"overrides"};
+    static constexpr std::array<std::string_view, 2> kLoadFields{"parent", "onMissing"};
+    static constexpr std::array<std::string_view, 3> kInstanceFields{"parent", "overrides", "onMissing"};
+    static constexpr std::array<std::string_view, 2> kWorldInstanceFields{"overrides", "onMissing"};
 
     // The keys of the trees among the parts of a world, in the order of `nodes::World::kDimensions`.
     static constexpr std::array<std::string_view, 2> kTreeParts{"tree2d", "tree3d"};
@@ -119,6 +121,10 @@ class NodeBinding final {
 
     // Reads the optional parent of the options at the index, a node of the tree or `nil` for the root.
     [[nodiscard]] static haylen::nodes::Node readParent(lua_State* L, int options);
+
+    // Reads the optional function `onMissing` of the options at the index, which the owner at its index keeps, or an owner index of 0 for none. It hears each change of a node that a prefab lacks as a table with `prefab`, `instance`, `path` and `changes`.
+    [[nodiscard]] static haylen::nodes::MissingNode::Listener readMissing(lua_State* L, int options, int owner);
+    static void pushMissing(lua_State* L, const haylen::nodes::MissingNode& missing);
 
     // Reads the optional overrides of the options at the index, an object of the keys of a description.
     [[nodiscard]] static haylen::core::Json readOverrides(lua_State* L, int options);

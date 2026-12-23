@@ -34,6 +34,9 @@ TEST(Nodes2DTest, BuildsSavesAndDestroysTreesFromLua) {
 
     // An instance saves as its prefab with what changed, and what went stays away once a script loads the save.
     EXPECT_EQ(fixture.lua("local tank = tree:find('tank') tank:find('turret'):destroy() tank:removeComponent('sprite2d') local saved = tank:save() tank:destroy() local copy = tree:load(saved) local result = saved.prefab .. ' ' .. copy.prefab .. ' ' .. copy.x .. ' ' .. copy.childCount .. ' ' .. #copy:components() .. ' ' .. tostring(hull.prefab) copy:destroy() return result"), "units/tank.prefab units/tank.prefab 40.0 0 0 nil");
+
+    // A save whose prefab lost a node loads without that change when the script asks to hear of it, and fails otherwise.
+    EXPECT_EQ(fixture.lua("local lost local save = {dimension = 2, prefab = 'units/tank.prefab', name = 'old', nodes = {turret = {x = 6}, mast = {x = 1}}} local old = tree:load(save, {onMissing = function(missing) lost = missing end}) local result = old:find('turret').x .. ' ' .. lost.prefab .. ' ' .. lost.instance .. ' ' .. lost.path .. ' ' .. lost.changes.x .. ' ' .. tostring((pcall(tree.load, tree, save))) old:destroy() return result"), "6.0 units/tank.prefab old mast 1 false");
     EXPECT_EQ(fixture.lua("local copy = tree:load({dimension = 2, name = 'copy', children = {{name = 'part'}}}) return copy:find('part').path"), "copy/part");
     EXPECT_EQ(fixture.lua("local size = tree.size local ok = pcall(tree.load, tree, {dimension = 2, name = 'broken', children = {{name = 'part'}, {name = 'bad', components = {sprite2d = {texture = 'units/missing.png'}}}}}) return tostring(ok) .. ' ' .. tostring(tree.size == size)"), "false true");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.load, tree, {dimension = 3, name = 'deep'}) return message:match('The description.*')"), "The description holds 3D nodes, and the tree holds 2D nodes.");

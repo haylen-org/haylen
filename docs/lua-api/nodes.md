@@ -95,7 +95,7 @@ print(squad.prefab, squad:find('leader').prefab, squad:find('leader/turret').pre
 
 #### tree:load(description, options)
 
-Builds the node of a description table and its descendants and returns it, on a tree of either dimension. The optional table `options` takes `parent`, a node of the tree, and the node goes at the root without one. The assets of the components load through `haylen.assets` and its cache. A build that fails, such as on an asset that does not load, raises its error and leaves none of the subtree in the tree.
+Builds the node of a description table and its descendants and returns it, on a tree of either dimension. The optional table `options` takes `parent`, a node of the tree, and the node goes at the root without one, and `onMissing`, a function that hears of the [nodes that a prefab lost](#nodes-that-a-prefab-lost). The assets of the components load through `haylen.assets` and its cache. A build that fails, such as on an asset that does not load, raises its error and leaves none of the subtree in the tree.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -109,7 +109,7 @@ print(board:find('title').path)
 
 #### tree:instantiate(prefab, options)
 
-Builds the subtree of a [`Prefab`](#prefab) and returns its root, as `tree:load` does. The optional table `options` takes `parent` and `overrides`, a table with the keys of an [instance](#prefabs-inside-a-description), which change the root of the prefab, such as its place and its name, and the nodes under it through `nodes`. Overrides that are not a table of keys raise `The overrides of a prefab must be an object of the keys of a description.`.
+Builds the subtree of a [`Prefab`](#prefab) and returns its root, as `tree:load` does. The optional table `options` takes `parent`, `onMissing` and `overrides`, a table with the keys of an [instance](#prefabs-inside-a-description), which change the root of the prefab, such as its place and its name, and the nodes under it through `nodes`. Overrides that are not a table of keys raise `The overrides of a prefab must be an object of the keys of a description.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -121,6 +121,35 @@ local tree = nodes2d.tree(nodesWorld)
 local tank = assets.load('prefabs/tank.prefab')
 for index = 1, 5 do
     tree:instantiate(tank, {overrides = {name = 'tank' .. index, x = index * 160, y = 300, nodes = {turret = {rotation = index * 0.2}}}})
+end
+```
+
+#### Nodes that a prefab lost
+
+A saved instance names the nodes that it changes by their paths. An update of the app may rename a node of the prefab or take it away, and a save that a player made before then changes a node that is not there. Without `onMissing` such a description raises its error. With it, the build goes on without the change, and the function hears of each one once, so nothing gets lost in silence. It receives a table:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `prefab` | string | The file of the prefab, or an empty string for a prefab that code made. |
+| `instance` | string | The path of the names of the instance in its description. |
+| `path` | string | The path of the node from the root of the prefab, as the key `nodes` names it. |
+| `changes` | table or `false` | The changes of the node, or `false` for a node that the instance takes away. |
+
+The function covers the description that the app loads, the prefab that `nodes.newPrefab` made and the overrides of the call. A `.prefab` file that names a missing node keeps the error, since the app ships the file and its mistake. An error of the function shows on the error screen, and the build goes on.
+
+```lua
+local nodes = require('haylen.nodes')
+local nodes2d = require('haylen.nodes2d')
+local storage = require('haylen.storage')
+
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
+if storage.exists('saves/base.json') then
+    tree:load(storage.readJson('saves/base.json'), {
+        onMissing = function(missing)
+            print('The save changes "' .. missing.path .. '" of "' .. missing.prefab .. '", which this version does not have.')
+        end,
+    })
 end
 ```
 
@@ -207,7 +236,7 @@ Destroys the world with its trees, their nodes and its parts, such as its physic
 
 ### world:instantiate(prefab, options)
 
-Builds the subtree of a [`Prefab`](#prefab) at the root of the tree of its dimension and returns its root node. The optional table `options` takes `overrides`, as [`tree:instantiate`](#treeinstantiateprefab-options) does.
+Builds the subtree of a [`Prefab`](#prefab) at the root of the tree of its dimension and returns its root node. The optional table `options` takes `overrides` and `onMissing`, as [`tree:instantiate`](#treeinstantiateprefab-options) does.
 
 ```lua
 local assets = require('haylen.assets')

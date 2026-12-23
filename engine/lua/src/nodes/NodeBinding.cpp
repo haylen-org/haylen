@@ -4,6 +4,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
@@ -352,19 +353,20 @@ int NodeBinding::treeFindTagged(lua_State* L) {
     return 1;
 }
 
-// Builds a saved description with `load(description, {parent = node})`, under the parent or at the root.
+// Builds a saved description with `load(description, {parent = node, onMissing = report})`, under the parent or at the root.
 int NodeBinding::treeLoad(lua_State* L) {
     NodeTree& tree = checkTree(L, 1);
     const haylen::core::Json description = lua::JsonConverter::read(L, 2);
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kParentFields});
+        lua::Table::checkFields(L, 3, {kLoadFields});
     }
 
     const Node parent = readParent(L, 3);
+    const haylen::nodes::MissingNode::Listener onMissing = readMissing(L, 3, 0);
     auto& nodes = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>();
     const CallScope scope(L);
-    pushNode(L, haylen::nodes::NodeSerializer::load(tree, parent, description, nodes.getComponentTypes(), nodes.getPrefabKinds()));
+    pushNode(L, haylen::nodes::NodeSerializer::load(tree, parent, description, nodes.getComponentTypes(), nodes.getPrefabKinds(), onMissing));
     return 1;
 }
 
@@ -379,9 +381,10 @@ int NodeBinding::treeInstantiate(lua_State* L) {
 
     const haylen::core::Json overrides = readOverrides(L, 3);
     const Node parent = readParent(L, 3);
+    const haylen::nodes::MissingNode::Listener onMissing = readMissing(L, 3, 0);
     auto& nodes = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>();
     const CallScope scope(L);
-    pushNode(L, prefab.instantiate(tree, parent, overrides, nodes.getComponentTypes(), nodes.getPrefabKinds()));
+    pushNode(L, prefab.instantiate(tree, parent, overrides, nodes.getComponentTypes(), nodes.getPrefabKinds(), onMissing));
     return 1;
 }
 
@@ -395,11 +398,49 @@ int NodeBinding::worldInstantiate(lua_State* L) {
     }
 
     const haylen::core::Json overrides = readOverrides(L, 3);
+    const haylen::nodes::MissingNode::Listener onMissing = readMissing(L, 3, 0);
     pushWorldTree(L, 1, prefab.getDimension());
     lua_pop(L, 1);
     const CallScope scope(L);
-    pushNode(L, world.instantiate(prefab, overrides));
+    pushNode(L, world.instantiate(prefab, overrides, onMissing));
     return 1;
+}
+
+haylen::nodes::MissingNode::Listener NodeBinding::readMissing(lua_State* L, int options, int owner) {
+    if (lua_isnoneornil(L, options)) {
+        return {};
+    }
+
+    std::shared_ptr<lua::Owners::Function> function = lua::Owners::readFunction(L, options, "onMissing", owner);
+    if (!function) {
+        return {};
+    }
+
+    lua_State* main = lua::Runtime::getMainThread(L);
+    // clang-format off
+    return [main, function = std::move(function)](const haylen::nodes::MissingNode& missing) {
+        lua::Runtime::runReporting(main, [main, &function, &missing] {
+            lua::Runtime::protectedRun(main, [&function, &missing](lua_State* state) {
+                if (function->push(state)) {
+                    pushMissing(state, missing);
+                    lua_call(state, 1, 0);
+                }
+            });
+        });
+    };
+    // clang-format on
+}
+
+void NodeBinding::pushMissing(lua_State* L, const haylen::nodes::MissingNode& missing) {
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, missing.prefab);
+    lua_setfield(L, -2, "prefab");
+    lua::Stack::push(L, missing.instance);
+    lua_setfield(L, -2, "instance");
+    lua::Stack::push(L, missing.path);
+    lua_setfield(L, -2, "path");
+    lua::JsonConverter::push(L, missing.changes);
+    lua_setfield(L, -2, "changes");
 }
 
 haylen::core::Json NodeBinding::readOverrides(lua_State* L, int options) {

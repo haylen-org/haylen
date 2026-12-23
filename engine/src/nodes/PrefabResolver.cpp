@@ -12,25 +12,25 @@
 
 namespace haylen::nodes {
 
-std::shared_ptr<const PrefabContent> PrefabResolver::resolve(const core::Json& description, std::string path, const PrefabKinds& kinds) {
-    PrefabResolver resolver(NodeSerializer::getDimension(description), kinds);
+std::shared_ptr<const PrefabContent> PrefabResolver::resolve(const core::Json& description, std::string path, const PrefabKinds& kinds, std::vector<MissingNode>* lost) {
+    PrefabResolver resolver(NodeSerializer::getDimension(description), kinds, lost);
     PrefabNode root = resolver.makeNode(description, DescriptionReader::pathOf(description, {}), 1);
     return PrefabContent::create({.path = std::move(path), .dimension = resolver.dimension, .root = std::move(root), .uses = std::move(resolver.uses)});
 }
 
-std::shared_ptr<const PrefabNode> PrefabResolver::instantiate(const std::shared_ptr<const PrefabContent>& content, const core::Json& overrides, const PrefabKinds& kinds) {
+std::shared_ptr<const PrefabNode> PrefabResolver::instantiate(const std::shared_ptr<const PrefabContent>& content, const core::Json& overrides, const PrefabKinds& kinds, std::vector<MissingNode>* lost) {
     if (overrides.empty()) {
         return {content, &content->getRoot()};
     }
 
-    PrefabResolver resolver(content->getDimension(), kinds);
+    PrefabResolver resolver(content->getDimension(), kinds, lost);
     const std::string name = overrides.value("name", content->getRoot().keys.value("name", std::string()));
     return std::make_shared<const PrefabNode>(resolver.makeInstance(content, overrides, name, 1));
 }
 
 PrefabNode PrefabResolver::read(const core::Json& description) {
     const PrefabKinds none;
-    PrefabResolver resolver(NodeSerializer::getDimension(description), none);
+    PrefabResolver resolver(NodeSerializer::getDimension(description), none, nullptr);
     return resolver.makeNode(description, DescriptionReader::pathOf(description, {}), 1);
 }
 
@@ -73,6 +73,11 @@ PrefabNode PrefabResolver::makeInstance(const std::shared_ptr<const PrefabConten
     if (const auto nodes = changes.find("nodes"); nodes != changes.end()) {
         for (const auto& [name, keys] : nodes->items()) {
             const Found found = find(root, name);
+            if (found.node == nullptr && missing != nullptr) {
+                missing->push_back({.prefab = content->getPath(), .instance = path, .path = name, .changes = keys});
+                continue;
+            }
+
             if (found.node == nullptr) {
                 throw std::invalid_argument("The node \"" + path + "\" changes the node \"" + name + "\" of its prefab, and the prefab has no node there. Write the path of names from the root of the prefab, without the name of the root.");
             }
