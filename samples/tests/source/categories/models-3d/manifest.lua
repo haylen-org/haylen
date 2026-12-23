@@ -12,5 +12,6 @@ return {
         {code = 'MDL-006', dimension = '3d', title = 'Animations', description = 'The animations of a file played on its nodes with linear, cubic spline and step keys, at any speed and loop.', module = 'animations'},
         {code = 'MDL-007', dimension = '3d', title = 'Broken files', description = 'Files that the reader refuses, each with the sentence that names the file and what is wrong.', module = 'broken-files'},
         {code = 'MDL-008', dimension = '3d', title = 'Model assets', description = 'Models loaded as assets in the background and placed in trees of nodes: a cottage compressed with Draco, a face moved through its morph targets and a campsite that brings its lights.', module = 'model-assets'},
+        {code = 'MDL-009', dimension = '3d', title = 'Gaussian splats', description = 'The cottage as triangles and as a cloud of twenty thousand gaussian splats of a compressed file, which a ball moves through.', module = 'gaussian-splats'},
     },
 }

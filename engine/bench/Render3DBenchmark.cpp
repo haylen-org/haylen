@@ -27,11 +27,14 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/SplatData3D.hpp"
+#include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -52,7 +55,7 @@
 
 namespace haylen::bench {
 
-// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, batches, skinned characters and the bodies of a physics world.
+// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, batches, skinned characters, the bodies of a physics world and gaussian splats.
 class Render3DBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
@@ -85,6 +88,7 @@ class Render3DBenchmark final {
         measureBatches3D(engine, frames);
         measureSkinning3D(engine, frames);
         measureBodies3D(engine, frames);
+        measureSplats3D(engine, frames);
         const bool failed = engine.getError() != nullptr;
         engine.stop();
         return failed ? 1 : 0;
@@ -395,6 +399,61 @@ class Render3DBenchmark final {
 
         graphics3d::WaterExclusions3D::write(sea, boxes);
         frames.measure("3D water over a bank, soft edge, 8 dry boxes", draw);
+    }
+
+    // A 3D view of a hill of a quarter of a million gaussian splats of degree 1 and then of a million, each once with a camera that stays, whose order lasts, and once with one that goes around the hill, whose splats sort again in every frame, so the difference is what the sort costs, on the GPU where compute programs run and on the task pool elsewhere.
+    static void measureSplats3D(core::Engine& engine, BenchmarkFrames& frames) {
+        const gpu::Device::Capabilities& capabilities = engine.getGraphics().getGpu().getCapabilities();
+        const bool holds = capabilities.getFormat(gpu::Device::PixelFormat::Rgba32Float).sample && capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).sample && capabilities.getFormat(gpu::Device::PixelFormat::R32Float).sample;
+        if (!holds) {
+            std::puts("The device samples no images of floats, which hold the splats of a cloud, so the views of gaussian splats have no rows.");
+            return;
+        }
+
+        for (const std::size_t count : {std::size_t{250000}, std::size_t{1000000}}) {
+            const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+            const graphics3d::Splats3D cloud = graphics3d::Splats3D::create(engine.getGraphics(), makeSplatHill(count));
+            world->setSplats(world->add({.mesh = cloud.getMesh(), .materials = {cloud.getMaterial()}}), cloud);
+            for (const bool moves : {false, true}) {
+                graphics3d::Camera3D camera;
+                camera.position = {0.0F, 6.0F, 14.0F};
+                camera.lookAt({0.0F, 1.0F, 0.0F});
+                // clang-format off
+                const auto draw = [world, camera, moves, turn = 0.0F](core::Engine& current) mutable {
+                    if (moves) {
+                        turn += 0.02F;
+                        camera.position = {std::sin(turn) * 14.0F, 6.0F, std::cos(turn) * 14.0F};
+                        camera.lookAt({0.0F, 1.0F, 0.0F});
+                    }
+
+                    current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+                };
+                // clang-format on
+                frames.measure(std::format("3D view, {} splats, {}", count, moves ? "camera that moves" : "still camera"), draw);
+            }
+        }
+    }
+
+    // A hill of splats that lie flat on its slope, spread evenly by the golden angle, whose grass turns brighter toward its top.
+    [[nodiscard]] static graphics3d::SplatData3D makeSplatHill(std::size_t count) {
+        constexpr float kRadius = 8.0F;
+        constexpr float kGoldenAngle = 2.3999632F;
+        graphics3d::SplatData3D data;
+        data.degree = 1;
+        const float spacing = kRadius * std::sqrt(math::Math::kPi / static_cast<float>(count));
+        for (std::size_t index = 0; index < count; ++index) {
+            const float distance = kRadius * std::sqrt((static_cast<float>(index) + 0.5F) / static_cast<float>(count));
+            const float angle = std::fmod(static_cast<float>(index) * kGoldenAngle, math::Math::kTau);
+            const float height = 2.0F * (1.0F + std::cos(distance / kRadius * math::Math::kPi));
+            data.positions.push_back({std::cos(angle) * distance, height * 0.5F, std::sin(angle) * distance});
+            data.rotations.push_back(math::Quat::fromAxisAngle(math::Vec3::up(), angle));
+            data.scales.push_back({spacing, spacing * 0.2F, spacing});
+            data.opacities.push_back(index % 4 == 0 ? 0.5F : 0.95F);
+            data.harmonics.push_back({-0.9F, 0.2F + 0.4F * height / 4.0F, -1.2F});
+            data.harmonics.insert(data.harmonics.end(), {{0.05F, 0.1F, 0.0F}, {0.0F, 0.05F, 0.0F}, {0.1F, 0.1F, 0.05F}});
+        }
+
+        return data;
     }
 
     // A 3D view of 100 thousand lit boxes on a grid of 200 by 500 meters as the copies of two batches of 50 thousand, which draw in one call each in every pass, once with copies that stay and once with copies that all move each frame, so the difference is what writing and uploading the matrices of every copy costs.

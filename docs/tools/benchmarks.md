@@ -65,7 +65,7 @@ The benchmarks of 3D are suites of their own, named after the subject with `3d` 
 
 | Suite | What it measures |
 | --- | --- |
-| `render3d` | Whole frames of 3D views: lit boxes, a million triangles, a hundred thousand instances, 500 materials, up to a thousand lamps, shadows, water, two eyes in stereo and characters. |
+| `render3d` | Whole frames of 3D views: lit boxes, a million triangles, a hundred thousand instances, 500 materials, up to a thousand lamps, shadows, water, two eyes in stereo, characters and gaussian splats. |
 | `nodes3d` | The update of a tree of 100 thousand nodes. |
 | `animation3d` | Clips, poses, a crowd of 500 characters of 64 joints and skinning on the CPU. |
 | `physics3d` | Piles of up to 10 thousand boxes, a chain, 100 ragdolls, 100 cars, queries, senses, events and the hand-over of bodies to meshes from Lua. |
@@ -83,6 +83,8 @@ The rows of large scenes of the `render3d` benchmark each push one part of the r
 The `algorithms` benchmark lists the lights of the clusters of a 3D view of 1920 by 1080 pixels under 1000 lamps that move in every frame, once on the CPU, as a device without compute lists them, and once only planned, the boxes of clusters that each lamp reaches, as a device with compute plans them before its dispatches list them, so the difference between the two rows is the work that compute takes off the frame.
 
 The `render3d` benchmark also draws 500 characters of 64 joints that bend every frame, twice. The CPU row bends the vertices of each character on the frame thread and uploads them into a dynamic mesh of its own, while the GPU row draws 500 instances of one skinned mesh and hands each its palette, which the vertex stage bends it by, so the difference between the two rows is what skinning on the GPU saves the frame thread.
+
+The `render3d` benchmark also draws a hill of 250 thousand and of a million [gaussian splats](../3d/rendering.md#gaussian-splats), each once with a camera that holds still, whose order lasts, and once with one that goes around the hill, so the splats sort again in every frame. The difference between the two rows of a hill is what the sort costs, on the GPU where the device runs compute programs and on the workers of the task pool elsewhere, and a device that samples no images of floats says that it has no such rows.
 
 The `render3d` benchmark also measures a sea of waves that covers the screen over a bank of sand, once with a hard edge where the water meets the sand, once with the soft edge of `softDistance`, which fades the water over its first meter of depth, and once with 8 boxes that keep the water out on top of that. On the Apple M5 Pro at 1920 by 1080 pixels with 4 samples, the median of five runs of the GPU time of the water was 3.2 ms, the soft edge added about 0.3 ms and one draw, the G-buffer that gives the water the depth of what lies under it, and the 8 boxes added about 0.4 ms more.
 

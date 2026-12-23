@@ -59,6 +59,8 @@
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Smaa3D.hpp"
+#include "haylen/3d/graphics/SplatData3D.hpp"
+#include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
@@ -335,6 +337,30 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = color, .alphaMode = mode});
         static_cast<void>(world->add({.mesh = mesh, .materials = {material}, .transform = math::Mat4::compose({0.0F, 0.0F, z}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     }
+
+    // Adds a splat of one color from every side to the data, a ball of a gaussian whose standard deviation is `scale`.
+    static void addSplat(graphics3d::SplatData3D& data, math::Vec3 position, float scale, math::Vec3 color, float opacity) {
+        // The value of the spherical harmonic of degree 0, which is the same in every direction.
+        constexpr float kFirstHarmonic = 0.2820948F;
+        data.positions.push_back(position);
+        data.rotations.push_back(math::Quat::identity());
+        data.scales.push_back({scale, scale, scale});
+        data.opacities.push_back(opacity);
+        data.harmonics.push_back((color - math::Vec3{0.5F, 0.5F, 0.5F}) / kFirstHarmonic);
+    }
+
+    void addCloud(const graphics3d::SplatData3D& data) {
+        const graphics3d::Splats3D cloud = graphics3d::Splats3D::create(fixture->engine().getGraphics(), data);
+        world->setSplats(world->add({.mesh = cloud.getMesh(), .materials = {cloud.getMaterial()}}), cloud);
+    }
+
+    // Whether the device samples the images of floats and of half floats that hold the splats of a cloud.
+    [[nodiscard]] bool holdsSplats() const {
+        const Device::Capabilities& capabilities = fixture->engine().getGraphics().getGpu().getCapabilities();
+        return capabilities.getFormat(Device::PixelFormat::Rgba32Float).sample && capabilities.getFormat(Device::PixelFormat::Rgba16Float).sample && capabilities.getFormat(Device::PixelFormat::R32Float).sample;
+    }
+
+    static constexpr std::string_view kNoSplats = "The device samples no images of floats or of half floats, which hold the splats of a cloud.";
 
     // Replaces the scene with one that draws the world through the camera into the target, with the 2D of `overlay` after it, in every frame, or in the frames of a count and in none after them, so the frames that wait for a read add no work to the GPU.
     std::shared_ptr<test::DrawingScene> drawScene(std::function<void(graphics2d::Renderer2D&)> overlay, std::optional<int> frames) {
@@ -5548,6 +5574,98 @@ TEST_P(GpuRenderer3DTest, LaysTheSkyOverAnUnlitSurfaceByItsEnvironmentMapping) {
             EXPECT_NEAR(seen.r, red, kLightTolerance) << core::EnumNames<Blend>::name(blend);
             EXPECT_NEAR(seen.b, blueShare, kLightTolerance) << core::EnumNames<Blend>::name(blend);
         }
+    }
+}
+
+// Two splats of half opacity blend from the farthest to the nearest whichever comes first in the data and from both sides, in the color space of their cloud, before the cloud covers what lies behind it in linear light.
+TEST_P(GpuRenderer3DTest, BlendsTheSplatsOfACloudInItsColorSpaceFromTheFarthestToTheNearest) {
+    if (!holdsSplats()) {
+        GTEST_SKIP() << kNoSplats;
+    }
+
+    for (const graphics3d::SplatData3D::ColorSpace colorSpace : {graphics3d::SplatData3D::ColorSpace::Srgb, graphics3d::SplatData3D::ColorSpace::Linear}) {
+        SCOPED_TRACE(core::EnumNames<graphics3d::SplatData3D::ColorSpace>::name(colorSpace));
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        graphics3d::SplatData3D data;
+        data.colorSpace = colorSpace;
+        addSplat(data, {0.0F, 0.0F, 0.5F}, 1.0F, {0.0F, 1.0F, 0.0F}, 0.5F);
+        addSplat(data, {0.0F, 0.0F, -0.5F}, 1.0F, {1.0F, 0.0F, 0.0F}, 0.5F);
+        addCloud(data);
+
+        // The nearest splat gives half of the color and the farthest a quarter, so the cloud covers three quarters of the black behind it.
+        const bool display = colorSpace == graphics3d::SplatData3D::ColorSpace::Srgb;
+        const float nearest = (display ? math::Color{.r = 2.0F / 3.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}.getLinear().r : 2.0F / 3.0F) * 0.75F;
+        const float farthest = (display ? math::Color{.r = 1.0F / 3.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}.getLinear().r : 1.0F / 3.0F) * 0.75F;
+        for (const float side : {1.0F, -1.0F}) {
+            camera.position = {0.0F, 0.0F, 4.0F * side};
+            camera.lookAt({0.0F, 0.0F, 0.0F});
+            const math::Color expected = math::Color::fromLinear({.r = side > 0.0F ? farthest : nearest, .g = side > 0.0F ? nearest : farthest, .b = 0.0F, .a = 1.0F});
+            expectColor(readScene(), kSize / 2, kSize / 2, expected);
+        }
+    }
+}
+
+// An opaque surface hides the splats behind it and shows behind those in front of it.
+TEST_P(GpuRenderer3DTest, HidesTheSplatsBehindSurfaces) {
+    if (!holdsSplats()) {
+        GTEST_SKIP() << kNoSplats;
+    }
+
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+    const math::Vec3 hidden{-1.2F, 0.0F, -1.0F};
+    addAt(makeWall(false), 0.0F, blue);
+    graphics3d::SplatData3D data;
+    addSplat(data, {0.0F, 0.0F, 1.0F}, 0.3F, {1.0F, 0.0F, 0.0F}, 1.0F);
+    addSplat(data, hidden, 0.1F, {0.0F, 1.0F, 0.0F}, 1.0F);
+    addCloud(data);
+    const graphics::Image image = readScene();
+
+    const math::Vec3 pixel = camera.project(hidden, {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)});
+    expectColor(image, kSize / 2, kSize / 2, math::Color::fromHex(0xFF0000FFU));
+    expectColor(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y), blue);
+    expectColor(image, 1, 1, blue);
+}
+
+// A cloud of thousands of splats out of order, several blocks of the sort of the GPU, draws the colors that blending them by their distance on the CPU gives, from the front and from behind.
+TEST_P(GpuRenderer3DTest, SortsThousandsOfSplatsByTheirDistance) {
+    if (!holdsSplats()) {
+        GTEST_SKIP() << kNoSplats;
+    }
+
+    // One splat in ten lies on the axis of the camera, each thin enough that hundreds of them reach the pixel in its middle, and the others lie beside it and outside the view, where the sort leaves them out.
+    static constexpr std::size_t kCount = 6000;
+    static constexpr std::size_t kStep = 1789;
+    static constexpr std::size_t kOnAxis = 10;
+    static constexpr float kOpacity = 0.02F;
+    // clang-format off
+    const auto getColor = [](std::size_t place) {
+        const float share = static_cast<float>(place) / static_cast<float>(kCount);
+        return math::Vec3{share, 1.0F - share, share < 0.5F ? 1.0F : 0.0F};
+    };
+    // clang-format on
+    graphics3d::SplatData3D data;
+    for (std::size_t index = 0; index < kCount; ++index) {
+        const std::size_t place = index * kStep % kCount;
+        const float z = 4.0F * static_cast<float>(place) / static_cast<float>(kCount) - 2.0F;
+        const bool onAxis = place % kOnAxis == 0;
+        const float beside = place % 3 == 0 ? 1.2F : 60.0F;
+        addSplat(data, {onAxis ? 0.0F : beside, 0.0F, z}, onAxis ? 1.0F : 0.01F, getColor(place), kOpacity);
+    }
+
+    addCloud(data);
+    for (const bool front : {true, false}) {
+        SCOPED_TRACE(front ? "From the front" : "From behind");
+        math::Vec3 blended;
+        float alpha = 0.0F;
+        for (std::size_t step = 0; step < kCount; step += kOnAxis) {
+            const std::size_t place = front ? step : kCount - kOnAxis - step;
+            blended = blended * (1.0F - kOpacity) + getColor(place) * kOpacity;
+            alpha = alpha * (1.0F - kOpacity) + kOpacity;
+        }
+
+        camera.position = {0.0F, 0.0F, front ? 4.0F : -4.0F};
+        camera.lookAt({0.0F, 0.0F, 0.0F});
+        expectColor(readScene(), kSize / 2, kSize / 2, {.r = blended.x / alpha, .g = blended.y / alpha, .b = blended.z / alpha, .a = 1.0F});
     }
 }
 
