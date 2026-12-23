@@ -2795,7 +2795,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os planos de corte de câmeras e materiais, com as sombras e as imagens vetoriais, estão escritos e lidos em um ramo local, à espera da entrada conjunta das mudanças do shader das malhas. Em escrita: os grupos de recorte. Depois vêm as tampas e a página `G3D-069`.
+- **Progress:** Os planos de corte de câmeras e materiais, com as sombras e as imagens vetoriais, estão na `main`, lidos linha a linha e sem teste rodado. Os grupos de recorte, com o componente `clipGroup3d` e os raios que passam pelo que foi cortado, estão escritos e lidos em um ramo local. Em escrita: as tampas da seção. Depois vem a página `G3D-069`.
 
 #### Description
 
@@ -4880,7 +4880,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O céu com atmosfera, o disco do sol e da lua e a luz deles pelo ar estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: a luz do ambiente distribuída por vários quadros. Depois vêm a hora do dia com lua e estrelas, o panorama no chão, as nuvens e a página `G3D-070`.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua, a luz deles pelo ar e a luz do ambiente que acompanha o sol ao longo de vários quadros estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: o salto do sol, que atualiza a luz de uma vez, e a página `G3D-070`. Depois vêm a hora do dia com lua e estrelas, o panorama no chão e as nuvens.
 
 #### Description
 
@@ -6738,7 +6738,7 @@ Este cartão traz também o componente de nós 3D de terreno, registrado pela AP
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Desenho aprovado: o nível de detalhe é escolhido por bloco de 16 cópias vizinhas em todos os aparelhos, e a visão, as sombras e os toques leem a mesma escolha. Em escrita, nesta ordem: níveis e blocos, o vento da cena com rajadas e o que dobra a grama, os impostores feitos no app, a troca gradual entre níveis e a página `G3D-028`.
+- **Progress:** Os níveis de detalhe por bloco de cópias vizinhas, com a troca gradual entre eles, estão na `main`, lidos linha a linha e sem teste rodado. As sombras, os toques e os dois olhos do XR leem a mesma escolha. Em escrita: o vento da cena com rajadas e o que dobra a grama. Depois vêm os impostores feitos no app e a página `G3D-028`.
 
 #### Description
 
