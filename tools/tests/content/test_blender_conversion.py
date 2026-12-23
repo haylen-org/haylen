@@ -42,6 +42,21 @@ Frame Time: 0.5
 100 90 0 0 0 0 45 0 0
 """
 
+    SCAN = """ply
+format ascii 1.0
+element vertex 3
+property float x
+property float y
+property float z
+property uchar red
+property uchar green
+property uchar blue
+end_header
+0 0 0 255 0 0
+200 0 0 0 255 0
+0 100 300 0 0 255
+"""
+
     @pytest.fixture(scope="class")
     @classmethod
     def tooling(cls, tmp_path_factory: pytest.TempPathFactory) -> ToolingFixture:
@@ -53,6 +68,7 @@ Frame Time: 0.5
         answer = fixture.context.process.attempt(command, env=environment, seconds=ModelConversion.CONVERSION_SECONDS)
         assert answer.code == 0, answer.text
         (fixture.folder / "walk.bvh").write_text(BlenderConversionTest.MOTION, encoding="utf-8")
+        (fixture.folder / "scan.ply").write_text(BlenderConversionTest.SCAN, encoding="utf-8")
         return fixture
 
     @staticmethod
@@ -99,6 +115,14 @@ Frame Time: 0.5
             assert reads == ["crate box.mtl", "paint.png"]
             assert document["materials"][0]["pbrMetallicRoughness"]["roughnessFactor"] == pytest.approx(0.25, abs=0.01)
             assert "baseColorTexture" in document["materials"][0]["pbrMetallicRoughness"]
+
+    def test_a_cloud_of_points_keeps_its_points_and_their_colors(self, tooling: ToolingFixture):
+        document, _ = BlenderConversionTest.convert(tooling, "scan.ply", 0.01)
+        primitive = document["meshes"][0]["primitives"][0]
+        assert primitive["mode"] == 0
+        assert document["accessors"][primitive["attributes"]["POSITION"]]["count"] == 3
+        assert "COLOR_0" in primitive["attributes"]
+        assert BlenderConversionTest.corners(document) == [(0.0, 0.0, -1.0), (2.0, 3.0, 0.0)]
 
     @pytest.mark.parametrize(("name", "reads"), [("crate.fbx", ["paint.png"]), ("crate.usda", ["textures/paint.png"]), ("crate.usdz", []), ("crate.abc", [])])
     def test_a_model_of_a_scene_keeps_its_place_its_material_and_its_motion(self, tooling: ToolingFixture, name: str, reads: list[str]):
