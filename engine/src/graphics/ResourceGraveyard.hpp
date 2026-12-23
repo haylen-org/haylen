@@ -18,12 +18,21 @@ class ResourceGraveyard final {
     void collect(gpu::Device& device);
 
   private:
+    struct Dead {
+        void clear() noexcept;
+
+        std::vector<gpu::Device::Image> images;
+        std::vector<gpu::Device::Buffer> buffers;
+        std::vector<gpu::Device::Program> programs;
+        std::vector<gpu::Device::Pipeline> pipelines;
+        std::vector<gpu::Device::Sampler> samplers;
+    };
+
     std::mutex mutex;
-    std::vector<gpu::Device::Image> images;
-    std::vector<gpu::Device::Buffer> buffers;
-    std::vector<gpu::Device::Program> programs;
-    std::vector<gpu::Device::Pipeline> pipelines;
-    std::vector<gpu::Device::Sampler> samplers;
+    Dead buried;
+
+    // The objects that a collection destroys, which trade places with the buried ones, so both lists keep their room and a frame that replaces an object allocates nothing.
+    Dead collected;
 };
 
 } // namespace haylen::graphics
