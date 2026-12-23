@@ -792,7 +792,7 @@ void RenderWorld3D::queryFrustum(const math::Frustum3D& frustum, std::vector<Rea
         }
 
         const Batch& batch = batches[place];
-        if (!options.reach.hidden && frustum.classify(bounds[place]) == Containment::Outside) {
+        if (!options.reach.hidden && !options.inverted && frustum.classify(bounds[place]) == Containment::Outside) {
             continue;
         }
 
@@ -807,7 +807,8 @@ void RenderWorld3D::queryFrustum(const math::Frustum3D& frustum, std::vector<Rea
 
             const math::Mat4 transform = batch.batched ? transforms[place] * batch.copies.transforms[copy] : transforms[place];
             const Containment sphere = frustum.classify(batch.batched ? placeBounds(posed, transform) : bounds[place]);
-            if (sphere == Containment::Outside || (sphere == Containment::Intersecting && !meshes[place].isReached(frustum, transform, pose, options.whole))) {
+            const bool reached = sphere == Containment::Inside || (sphere == Containment::Intersecting && meshes[place].isReached(frustum, transform, pose, options.whole));
+            if (reached == options.inverted) {
                 continue;
             }
 

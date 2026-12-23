@@ -90,6 +90,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
     // The plugins of the engine of the app, in the order of the plugin set.
     [[nodiscard]] haylen::core::PluginsClient getPlugins() const noexcept;
 
+    // Whether the plugin set of the app holds the plugin, which decides whether the Lua modules of that plugin install.
+    [[nodiscard]] bool holdsPlugin(std::string_view id) const;
+
     // The owners of the kernel, which the Lua clients of the contract make for the owners of scripts.
     [[nodiscard]] haylen::core::LifetimesClient getLifetimes() const noexcept;
 
@@ -105,7 +108,6 @@ class ScriptPlugin final : public haylen::core::Plugin {
 
     // Installs a module whose plugin the plugin set holds, and otherwise leaves a loader that raises an error naming the plugin, or the module of the engine that a replacement would replace.
     void install(Module& module);
-    [[nodiscard]] bool holdsPlugin(std::string_view id) const;
     void refuseUnlinked(lua_State* L);
     [[nodiscard]] bool hasModule(std::string_view name) const;
     static int refuseModule(lua_State* L);

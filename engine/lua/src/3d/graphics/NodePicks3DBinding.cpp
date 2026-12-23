@@ -16,6 +16,7 @@
 #include "haylen/lua/ClassExtension.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -111,7 +112,12 @@ int NodePicks3DBinding::pickRect(lua_State* L) {
     return 1;
 }
 
+// The 3D graphics also run in an app that leaves out the nodes, whose scripts hold no tree.
 void NodePicks3DBinding::install(lua_State* L) {
+    if (!lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().holdsPlugin("haylen.nodes")) {
+        return;
+    }
+
     lua::ClassExtension<haylen::nodes3d::NodeTree3D>(L).function("raycast", &lua::Binding::native<&raycast>).function("pick", &lua::Binding::native<&pick>).function("pickRect", &lua::Binding::native<&pickRect>);
 }
 

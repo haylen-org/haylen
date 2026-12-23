@@ -117,11 +117,11 @@ std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3
         {{area.getRight(), area.getBottom(), 0.0F}, {area.x, area.getBottom(), 0.0F}, {area.getRight(), area.y, 0.0F}},
     }};
     const bool reached = FrustumCut3D(frustum, *placed).reaches(halves.size(), [&halves](std::size_t half) { return halves[half]; }, options.whole);
-    return reached ? instance : std::nullopt;
+    return reached != options.inverted ? instance : std::nullopt;
 }
 
 std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3D& world, const Billboard3D& billboard, const MeshData3D& data, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const {
-    if (!isReached(billboard, options.reach)) {
+    if (!isReached(billboard, options.reach) || data.indices.empty()) {
         return std::nullopt;
     }
 
@@ -132,7 +132,7 @@ std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3
     };
     // clang-format on
     const bool reached = FrustumCut3D(frustum, world.getTransform(*instance)).reaches(data.indices.size() / 3, getTriangle, options.whole);
-    return reached ? instance : std::nullopt;
+    return reached != options.inverted ? instance : std::nullopt;
 }
 
 // Without a camera, the viewer stands at the origin of the ray and holds the head level.

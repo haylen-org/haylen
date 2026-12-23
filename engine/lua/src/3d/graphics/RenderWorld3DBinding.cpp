@@ -205,13 +205,14 @@ int RenderWorld3DBinding::raycastAll(lua_State* L) {
     return 1;
 }
 
-// Returns what a frustum reaches with `world:queryFrustum(frustum[, {layers, hidden, camera, viewSize, whole}])`, a list of tables `{instance, copy, part}`.
+// Returns what a frustum reaches with `world:queryFrustum(frustum[, {layers, hidden, camera, viewSize, whole, inverted}])`, a list of tables `{instance, copy, part}`.
 int RenderWorld3DBinding::queryFrustum(lua_State* L) {
     const RenderWorld3D& world = checkWorld(L, 1);
     const auto frustum = lua::Stack::read<haylen::math::Frustum3D>(L, 2);
     RenderWorld3D::FrustumOptions options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kFrustumFields, kRaycastFields})) {
         fields->read("whole", options.whole);
+        fields->read("inverted", options.inverted);
         readRaycastFields(L, *fields, options.reach);
     }
 

@@ -253,10 +253,11 @@ class RenderWorld3D final {
         math::Vec2 viewSize{};
     };
 
-    // Which instances a frustum reaches, in the terms of a ray, where a sprite or a text that turns toward a camera or keeps its size on the screen needs the camera, and whether it takes only what lies inside it as a whole.
+    // Which instances a frustum reaches, in the terms of a ray, where a sprite or a text that turns toward a camera or keeps its size on the screen needs the camera, whether it takes only what lies inside it as a whole, and whether it takes what a ray could meet and the frustum leaves out instead.
     struct FrustumOptions {
         RaycastOptions reach{};
         bool whole = false;
+        bool inverted = false;
     };
 
     // An instance that a frustum reaches and the copy of its batch, 0 for an instance without a batch.
@@ -391,7 +392,7 @@ class RenderWorld3D final {
         // The nearest place where the ray meets the part in the world that holds it, for what it draws without a pickable mesh, such as the quad of a sprite that turns toward the camera, or nothing. The hit names one of its instances, and a part leaves out what the options do not reach.
         [[nodiscard]] virtual std::optional<Hit> raycast(const RenderWorld3D& world, const math::Ray3D& ray, const RaycastOptions& options) const;
 
-        // The instance of the part that a frustum reaches in the world that holds it, for what it draws without a pickable mesh, as `raycast` answers for a ray, or nothing.
+        // The instance of the part that a frustum takes by the options in the world that holds it, for what it draws without a pickable mesh, as `raycast` answers for a ray, or nothing, also with inverted options for what no ray could meet.
         [[nodiscard]] virtual std::optional<MeshInstance3D> findInside(const RenderWorld3D& world, const math::Frustum3D& frustum, const FrustumOptions& options) const;
 
         // Whether the instance is one of its own that hears pointers, which `RenderWorld3D::point` then hands it.

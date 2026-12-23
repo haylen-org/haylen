@@ -248,7 +248,7 @@ end
 
 ### tree:pickRect(camera, rect, options)
 
-Returns the list of the nodes that the `Rect2D` `rect` of the screen reaches through the camera, each node once, such as those that a person drags a rectangle around. The rectangle may have a width or a height below `0`, as one that is dragged to the left or up has, and a rectangle without area selects nothing. The options are `layers`, `hidden` and `destination` of [`tree:pick`](#treepickcamera-x-y-options), and `whole`, a boolean that is `false` by default and with which only the nodes that lie inside the rectangle as a whole are selected. The test is that of [`world:queryFrustum`](graphics3d.md#worldqueryfrustumfrustum-options), by the triangles that a node shows and not by its bounds.
+Returns the list of the nodes that the `Rect2D` `rect` of the screen reaches through the camera, each node once, such as those that a person drags a rectangle around. The rectangle may have a width or a height below `0`, as one that is dragged to the left or up has, and a rectangle without area selects nothing. The options are `layers`, `hidden` and `destination` of [`tree:pick`](#treepickcamera-x-y-options), and `whole`, a boolean that is `false` by default and with which only the nodes that lie inside the rectangle as a whole are selected, with everything that they show and a ray could meet, so a ship with a label is selected once the rectangle holds both. The test is that of [`world:queryFrustum`](graphics3d.md#worldqueryfrustumfrustum-options), by the triangles that a node shows and not by its bounds.
 
 ```lua
 local m = require('haylen.math')

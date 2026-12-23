@@ -913,17 +913,28 @@ std::vector<nodes3d::Node3D> Graphics3DPlugin::pickRect(core::Engine& engine, co
     checkRunning();
     const std::shared_ptr<RenderWorld3D> world = mesh->find(tree);
     const math::Rect2D part = viewer.getViewArea(destination).intersection(rect);
-    std::vector<nodes3d::Node3D> nodes;
     if (!world || part.isEmpty()) {
-        return nodes;
+        return {};
     }
 
     const RenderWorld3D::RaycastOptions reach{.layers = options.layers.value_or(viewer.layers), .hidden = options.hidden, .camera = &viewer, .viewSize = getViewSize(engine, viewer, destination)};
-    world->queryFrustum(viewer.getFrustum(part, destination), reachedInstances, {.reach = reach, .whole = whole});
-    std::unordered_set<std::uint64_t> taken;
+    const math::Frustum3D frustum = viewer.getFrustum(part, destination);
+    std::unordered_set<std::uint64_t> passed;
+    if (whole) {
+        // A node that shows several things, such as a mesh and its label, lies inside only when the rectangle leaves none of them out.
+        world->queryFrustum(frustum, reachedInstances, {.reach = reach, .whole = true, .inverted = true});
+        takeReached(*world, tree, passed);
+    }
+
+    world->queryFrustum(frustum, reachedInstances, {.reach = reach, .whole = whole});
+    return takeReached(*world, tree, passed);
+}
+
+std::vector<nodes3d::Node3D> Graphics3DPlugin::takeReached(const RenderWorld3D& world, const nodes3d::NodeTree3D& tree, std::unordered_set<std::uint64_t>& passed) const {
+    std::vector<nodes3d::Node3D> nodes;
     for (const RenderWorld3D::Reached& reached : reachedInstances) {
-        const std::optional<nodes3d::Node3D> node = findNode(*world, reached.instance);
-        if (node && &node->getTree() == &tree && taken.insert(node->getKey()).second) {
+        const std::optional<nodes3d::Node3D> node = findNode(world, reached.instance);
+        if (node && &node->getTree() == &tree && passed.insert(node->getKey()).second) {
             nodes.push_back(*node);
         }
     }

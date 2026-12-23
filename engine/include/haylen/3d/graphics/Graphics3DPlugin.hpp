@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 #include "haylen/3d/graphics/Behavior3D.hpp"
@@ -299,7 +300,7 @@ class Graphics3DPlugin final : public core::Plugin {
     // The node of the tree that the person sees at a point of a destination through a camera, or nothing outside the part of the destination that the camera draws and where the interface of the app covers the point.
     [[nodiscard]] std::optional<NodeHit> pick(core::Engine& engine, const nodes3d::NodeTree3D& tree, const Camera3D& viewer, math::Vec2 point, const math::Rect2D& destination, const PickOptions& options);
 
-    // The nodes of the tree that a rectangle of a destination reaches through a camera, each once, such as those that a person drags a rectangle around, or only those that lie in it as a whole. A rectangle without area reaches none.
+    // The nodes of the tree that a rectangle of a destination reaches through a camera, each once, such as those that a person drags a rectangle around, or only those that lie in it with everything that they show and a ray could meet. A rectangle without area reaches none.
     [[nodiscard]] std::vector<nodes3d::Node3D> pickRect(core::Engine& engine, const nodes3d::NodeTree3D& tree, const Camera3D& viewer, const math::Rect2D& rect, const math::Rect2D& destination, const PickOptions& options, bool whole);
 
     // The size in points of the screen of the view that a camera draws into a destination in design units, such as the visible part of the screen, which the `viewSize` of `RenderWorld3D::RaycastOptions` takes.
@@ -336,6 +337,8 @@ class Graphics3DPlugin final : public core::Plugin {
     static void warnOfSkippedParts(const ModelData3D& data);
     void checkCopy(const nodes3d::Node3D& root) const;
     void checkMeshComponent(const nodes::Component& component) const;
+    // Returns the nodes of the tree that show what the last query of a frustum found, without the ones whose keys passed before, and adds their keys to those.
+    std::vector<nodes3d::Node3D> takeReached(const RenderWorld3D& world, const nodes3d::NodeTree3D& tree, std::unordered_set<std::uint64_t>& passed) const;
     void addModelType(core::Engine& engine);
     void addLightProfileType(core::Engine& engine);
     void addVertexAnimationType(core::Engine& engine);

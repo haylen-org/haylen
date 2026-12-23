@@ -144,7 +144,7 @@ print(tree:find('door').worldPosition)
 
 ## Finding nodes by what they show
 
-The 3D graphics find a node by the mesh, the sprite, the text or the panel that its components show, without physics. The function `tree:raycast(ray)` returns the first node along a ray, with the point, the normal and the texture coordinate where the ray met it. The function `tree:pick(camera, x, y)` casts the ray that the camera sees through a point of the screen, and answers `nil` where the interface of the app covers that point. The function `tree:pickRect(camera, rect)` returns every node that a rectangle of the screen reaches, or with `whole = true` only those that lie inside it completely.
+The 3D graphics find a node by the mesh, the sprite, the text or the panel that its components show, without physics. The function `tree:raycast(ray)` returns the first node along a ray, with the point, the normal and the texture coordinate where the ray met it. The function `tree:pick(camera, x, y)` casts the ray that the camera sees through a point of the screen, and answers `nil` where the interface of the app covers that point. The function `tree:pickRect(camera, rect)` returns every node that a rectangle of the screen reaches, or with `whole = true` only those that lie inside it completely, with everything that they show.
 
 They test the triangles that the last frame drew, in the pose of a skinned mesh, so a rectangle over the empty corner beside a round tree does not select the tree. Only meshes made with `pickable = true` and sprites and texts whose `pickable` is `true` take part, as [picking](render-worlds.md#picking) explains. Every pick takes the `layers` it reaches, so one click selects a unit and never the ground below it.
 

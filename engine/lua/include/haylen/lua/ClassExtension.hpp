@@ -10,15 +10,19 @@
 
 namespace haylen::lua {
 
-// Adds methods to a type that another module bound with `ClassBuilder`, for a module that builds on it, such as the 3D graphics, which cast rays at the nodes of a 3D tree. The module that bound the type installs first, and nothing happens in an app that leaves that module out, whose scripts hold no object of the type.
+// Adds methods to a type that another module bound with `ClassBuilder`, for a module that builds on it, such as the 3D graphics, which cast rays at the nodes of a 3D tree. The module that binds the type installs first, and a module that also runs in an app without the plugin of that type asks `ScriptPlugin::holdsPlugin` before it extends it.
 template <Bound T> class ClassExtension final {
   public:
+    // Throws `std::logic_error` while no module bound the type.
     explicit ClassExtension(lua_State* L) : state(L), top(lua_gettop(L)) {
-        if (luaL_getmetatable(L, Type<T>::kName) != LUA_TNIL) {
-            lua_getfield(L, -1, "__index");
-            lua_getupvalue(L, -1, 1);
-            methods = lua_gettop(L);
+        if (luaL_getmetatable(L, Type<T>::kName) == LUA_TNIL) {
+            lua_settop(L, top);
+            throw std::logic_error(std::format("The type \"{}\" is not bound yet. Add the module that binds it before the module that adds methods to it.", Type<T>::kName));
         }
+
+        lua_getfield(L, -1, "__index");
+        lua_getupvalue(L, -1, 1);
+        methods = lua_gettop(L);
     }
 
     ~ClassExtension() {
@@ -30,10 +34,6 @@ template <Bound T> class ClassExtension final {
 
     // Throws `std::logic_error` for a name that a method of the type already has, which two modules would otherwise take from each other.
     ClassExtension& function(const char* name, lua_CFunction callable) {
-        if (methods == 0) {
-            return *this;
-        }
-
         if (lua_getfield(state, methods, name) != LUA_TNIL) {
             throw std::logic_error(std::format("The type \"{}\" already has a method \"{}\". Give the method that you add another name.", Type<T>::kName, name));
         }

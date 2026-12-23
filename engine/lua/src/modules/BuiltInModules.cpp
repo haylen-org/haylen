@@ -94,6 +94,11 @@ void BuiltInModules::registerAll(Modules& modules, std::span<const AppModules::E
     modules.add(std::make_unique<TextModule>());
     modules.add(std::make_unique<AssetsModule>());
     modules.add(std::make_unique<ContentModule>());
+
+    // The modules that add methods to the types of the nodes, such as `haylen.graphics3d`, install after them.
+    modules.add(std::make_unique<NodesModule>());
+    modules.add(std::make_unique<Nodes2DModule>());
+    modules.add(std::make_unique<Nodes3DModule>());
     modules.add(std::make_unique<AnimationModule>());
     modules.add(std::make_unique<Animation2DModule>());
     addLinked(modules, linked, "haylen.particles2d");
@@ -104,9 +109,6 @@ void BuiltInModules::registerAll(Modules& modules, std::span<const AppModules::E
     modules.add(std::make_unique<Lighting3DModule>());
     addLinked(modules, linked, "haylen.graphics3d");
     addLinked(modules, linked, "haylen.animation3d");
-    modules.add(std::make_unique<NodesModule>());
-    modules.add(std::make_unique<Nodes2DModule>());
-    modules.add(std::make_unique<Nodes3DModule>());
     modules.add(std::make_unique<Spatial2DModule>());
     modules.add(std::make_unique<Spatial3DModule>());
     modules.add(std::make_unique<Procedural2DModule>());

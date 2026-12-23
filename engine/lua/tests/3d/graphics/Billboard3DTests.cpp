@@ -176,6 +176,11 @@ TEST_F(Billboard3DTest, FindsNodesByWhatTheyShow) {
     EXPECT_EQ(lua("return names(tree:pickRect(camera, m.rect2d(100, 100, -100, -100), {destination = view}))"), "marker ship");
     EXPECT_EQ(lua("local rect = m.rect2d(30, 45, 65, 15) return names(tree:pickRect(camera, rect, {destination = view})) .. ', ' .. names(tree:pickRect(camera, rect, {destination = view, whole = true}))"), "marker ship, marker");
 
+    // A label that lies inside the rectangle does not select the ship as a whole, whose mesh the rectangle cuts.
+    fixture.runLua("graphics3d.setTexture(ship:addComponent('sprite3d', {pixelsPerMeter = 512, pickable = true}), sheet)");
+    fixture.frames(1);
+    EXPECT_EQ(lua("local rect = m.rect2d(30, 45, 65, 15) return names(tree:pickRect(camera, rect, {destination = view, whole = true})) .. ', ' .. #world:queryFrustum(camera:frustum(rect, view), {camera = camera, whole = true})"), "marker, 2");
+
     fixture.runLua("ui = require('haylen.ui') ui.mount(ui.column{ui.panel{width = 600, height = 600}}, {placement = 'screen'})");
     fixture.frames(2);
     EXPECT_EQ(lua("return tostring(tree:pick(camera, 76, 50, {destination = view})) .. ' ' .. tree:pick(camera, 76, 50, {destination = view, throughUi = true}).node.name"), "nil marker");
