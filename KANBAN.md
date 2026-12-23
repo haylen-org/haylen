@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (81 tasks) | DOING (28 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (36 tasks) | DONE (593 tasks, 30 days) |
+| TODO (82 tasks) | DOING (28 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (36 tasks) | DONE (593 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-773 · Só ficam os testes que acham um defeito que uma pessoa notaria, em todas as suítes](#kb-773)**<br>🟠 high · `refactor` · 5/10 |
 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-772 · Relógio e carro como tipos de aparelho, e o app de templates fora do lançador do carro](#kb-772)**<br>🟡 medium · `fix` · 3/10 |
@@ -31,7 +31,7 @@
 | **[KB-122 · Segurança de todos os parsers 3D](#kb-122)**<br>🟡 medium · `feature` · 5/10 | **[KB-243 · Um jogo 3D de mundo aberto numa cidade em samples/games/, com nome e arte próprios no estilo da família da…](#kb-243)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 | **[KB-544 · Sample Music Streaming no CarPlay, no Android Auto e no Android Automotive OS](#kb-544)**<br>🟡 medium · `feature` · 6/10 |
 | **[KB-134 · Luzes em haylen::lighting3d (engine/src/3d/lighting/, Lua haylen.lighting3d, componente de nó)](#kb-134)**<br>🟡 medium · `feature` · 7/10 | **[KB-580 · Jogo de exemplo multijogador que mostra os três modelos de rede](#kb-580)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 | **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 |
 | **[KB-136 · Sombras](#kb-136)**<br>🟡 medium · `feature` · 7/10 | **[KB-590 · Desenhar na GPU cada arquivo de teste do núcleo do glTF em todas as APIs](#kb-590)**<br>🟡 medium · `test` · 5/10 | — | — | **[KB-667 · Uma vista 3D que limpa só a profundidade soma a luz aditiva e o brilho sobre o que está embaixo dela](#kb-667)**<br>🟠 high · `bug` · 6/10 | **[KB-410 · O CI guarda as fontes de cada dependência pelo seu próprio pin, e uma falha de download do GitHub não derruba um job](#kb-410)**<br>🟠 high · `improvement` · 4/10 |
-| **[KB-138 · Sondas de reflexo](#kb-138)**<br>🟡 medium · `feature` · 5/10 | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | — | — | **[KB-672 · Nomes curtos e identificadores com.haylen.app.<produto> em todos os apps do repositório](#kb-672)**<br>🟠 high · `refactor` · 5/10 | **[KB-353 · Plugin de webview, que mostra páginas web e roda JavaScript dentro da app](#kb-353)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-138 · Sondas de reflexo](#kb-138)**<br>🟡 medium · `feature` · 5/10 | **[KB-776 · O playground do site usa o contrato do editor da versão atual, com a aba de depuração](#kb-776)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-672 · Nomes curtos e identificadores com.haylen.app.<produto> em todos os apps do repositório](#kb-672)**<br>🟠 high · `refactor` · 5/10 | **[KB-353 · Plugin de webview, que mostra páginas web e roda JavaScript dentro da app](#kb-353)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-139 · Iluminação global difusa](#kb-139)**<br>🟡 medium · `feature` · 7/10 | — | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-351 · As suites de testes de tipos têm nomes legíveis no CTest](#kb-351)**<br>🟢 low · `improvement` · 2/10 |
 | **[KB-140 · Neblina](#kb-140)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-292 · Montar os dados de instância do renderizador 3D em lote](#kb-292)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-141 · Céu e atmosfera](#kb-141)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-242 · Um jogo 3D completo em samples/games/ com nome e arte próprios no estilo da família da Tiny Island levado ao…](#kb-242)**<br>🟡 medium · `feature` · 5/10 | **[KB-277 · Polígonos arredondados e morph entre formas](#kb-277)**<br>🟡 medium · `feature` · 8/10 |
@@ -85,7 +85,7 @@
 | **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-037 · Handles e threads de todo objeto 3D](#kb-037)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | **[KB-762 · `plugin list` e `plugin add` tratam parâmetros secretos como os outros](#kb-762)**<br>🟠 high · `bug` · 2/10 |
-| — | — | — | — | — | **[KB-761 · O MessagePack da engine lê e escreve o tempo padrão, e as extensões valem por codificador](#kb-761)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-761 · O MessagePack da engine lê e escreve o tempo padrão, e as extensões valem por codificador](#kb-761)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-760 · Sessões cruas de WebTransport no `haylen.net` para clientes de servidores de terceiros](#kb-760)**<br>🟠 high · `feature` · 4/10 |
 | — | — | — | — | — | **[KB-759 · O `Process.run_quietly` das ferramentas espera pelo relógio do contexto](#kb-759)**<br>🟡 medium · `bug` · 1/10 |
 | — | — | — | — | — | **[KB-756 · Plugins do Android ligam o desugaring da biblioteca do Java no módulo do app](#kb-756)**<br>🟡 medium · `feature` · 2/10 |
@@ -23563,7 +23563,7 @@ O streaming de mips do [KB-119](#kb-119) carrega cada nível de uma textura inte
 ### KB-775
 
 - **Title:** Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos
-- **Status:** doing
+- **Status:** todo
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
@@ -23582,6 +23582,36 @@ Os grafos de `KHR_texture_procedurals` e `EXT_texture_procedurals_mx_1_39` são 
 
 - [ ] Um modelo com um grafo procedural e a chave do perfil mostra o padrão nítido de perto, com a mesma cor da textura pintada, provado por um teste de GPU que compara os dois.
 - [ ] A chave, o custo em variantes de shader e os nós sem tradução estão na documentação e no esquema de `haylen.json`.
+
+#### Attachments
+
+- None
+
+### KB-776
+
+- **Title:** O playground do site usa o contrato do editor da versão atual, com a aba de depuração
+- **Status:** doing
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Dependencies:** [KB-745](#kb-745), [KB-747](#kb-747)
+
+#### Description
+
+O site (`workspaces/node/haylen-site`) fala a versão 2 do contrato do editor (`Module.haylen.editor`), e o runtime da web fala a versão 6. O playground recusa um runtime de outra versão, então o site e o runtime novo saem juntos.
+
+- O playground e a conferência do runtime no build do site falam a versão atual do contrato.
+- Um erro no início do projeto chega só na resposta de `run`, e o playground mostra esse erro uma vez, com o arquivo e a linha.
+- A aba de depuração usa os pedidos do contrato: pontos de log com condição e contagem, a pilha do último erro, os escopos, os valores e a avaliação de expressões. Onde o runtime responde que não há depuração, a aba mostra o motivo.
+- Os plugins de um projeto carregam pelo pedido do contrato, também os que trazem código nativo compilado para a web, onde o runtime permite.
+
+O trabalho fica num branch local do site até existir o runtime da web da mesma versão, porque cada push no `main` do site publica o site.
+
+#### Acceptance criteria
+
+- [ ] O playground abre, roda, recarrega e depura um projeto com o runtime da versão atual, na página e no modo Worker.
+- [ ] Um projeto com erro no início mostra o erro uma vez.
+- [ ] A documentação do site descreve a depuração e a versão do contrato.
 
 #### Attachments
 
@@ -23611,7 +23641,7 @@ Os grafos de `KHR_texture_procedurals` e `EXT_texture_procedurals_mx_1_39` são 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-776. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-777. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
