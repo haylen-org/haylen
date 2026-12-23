@@ -21,6 +21,7 @@ TileLayer::TileLayer(std::vector<graphics::Texture> images, Options value) : tex
     }
 
     pending.resize(textures.size());
+    reach = {0.0F, 0.0F, options.cellSize.x, options.cellSize.y};
 }
 
 std::uint64_t TileLayer::keyOf(int column, int row) noexcept {
@@ -52,6 +53,10 @@ TileLayer::Place TileLayer::locate(int column, int row) const noexcept {
     return {.chunk = keyOf(static_cast<int>(chunkColumn), static_cast<int>(chunkRow)), .cell = static_cast<std::size_t>(cell)};
 }
 
+math::Vec2 TileLayer::sizeOf(const Frame& frame) noexcept {
+    return frame.size.isZero() ? frame.source.getSize() : frame.size;
+}
+
 math::Rect2D TileLayer::boundsOf(std::uint64_t key) const noexcept {
     const math::Vec2 size = options.cellSize * static_cast<float>(options.chunkSize);
     return {static_cast<float>(columnOf(key)) * size.x, static_cast<float>(rowOf(key)) * size.y, size.x, size.y};
@@ -73,6 +78,8 @@ void TileLayer::defineFrame(int id, const Frame& frame) {
     }
 
     const bool redefined = defined[slot];
+    const math::Vec2 size = sizeOf(frame);
+    reach = reach.merged({frame.offset.x, frame.offset.y, size.x, size.y});
     frames[slot] = frame;
     defined[slot] = true;
 
@@ -183,7 +190,7 @@ void TileLayer::bake(Renderer2D& renderer, std::uint64_t key, Chunk& chunk) {
 
         const Frame& frame = frames[static_cast<std::size_t>(id)];
         const math::Vec2 place = origin + math::Vec2{static_cast<float>(index % size), static_cast<float>(index / size)} * options.cellSize + frame.offset;
-        pending[frame.texture].push_back({.position = place, .size = frame.size.isZero() ? frame.source.getSize() : frame.size, .source = frame.source, .pivot = {}});
+        pending[frame.texture].push_back({.position = place, .size = sizeOf(frame), .source = frame.source, .pivot = {}});
     }
 
     chunk.batches.clear();
@@ -208,9 +215,11 @@ void TileLayer::draw(Renderer2D& renderer, const DrawOrder& order, math::Vec2 of
         orderChanged = false;
     }
 
+    // A frame may reach past its cell, such as a tall tree that stands on it, so the area of the cells to draw grows from the view by that reach.
     const math::Rect2D view = renderer.getCanvasBounds().translated(-offset);
+    const math::Rect2D area = math::Rect2D::fromMinMax(view.getMin() - (reach.getMax() - options.cellSize), view.getMax() - reach.getMin());
     for (const std::uint64_t key : drawOrder) {
-        if (!boundsOf(key).intersects(view)) {
+        if (!boundsOf(key).intersects(area)) {
             continue;
         }
 

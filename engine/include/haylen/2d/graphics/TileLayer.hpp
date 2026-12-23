@@ -79,6 +79,7 @@ class TileLayer final {
     [[nodiscard]] static std::int32_t rowOf(std::uint64_t key) noexcept;
     [[nodiscard]] static std::int64_t floorDivide(std::int64_t value, std::int64_t divisor) noexcept;
     [[nodiscard]] static bool drawsBefore(std::uint64_t lhs, std::uint64_t rhs) noexcept;
+    [[nodiscard]] static math::Vec2 sizeOf(const Frame& frame) noexcept;
     [[nodiscard]] Place locate(int column, int row) const noexcept;
     [[nodiscard]] math::Rect2D boundsOf(std::uint64_t key) const noexcept;
     void write(int column, int row, int frame);
@@ -88,6 +89,9 @@ class TileLayer final {
     Options options;
     std::vector<Frame> frames;
     std::vector<bool> defined;
+
+    // The area around the corner of a cell that the cell and every frame defined so far cover.
+    math::Rect2D reach{};
     std::unordered_map<std::uint64_t, Chunk> chunks;
 
     // The chunks row by row from the top, the order they draw in, sorted again after chunks come or go.

@@ -125,6 +125,25 @@ TEST_F(TileLayer2DTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+// The frame 3 stands 32 units tall on its cell of 16, so its top shows while its chunk still lies below the view.
+TEST_F(TileLayer2DTest, DrawsTheFramesThatReachIntoTheViewFromTheirChunk) {
+    haylen::graphics2d::TileLayer layer = makeLayer(4);
+    layer.setCell(0, 0, 3);
+    haylen::graphics2d::Camera camera;
+    camera.anchor = haylen::graphics2d::Camera::Anchor::TopLeft;
+    // clang-format off
+    const auto drawBelow = [&](float distance) {
+        return test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginWorld(camera);
+            layer.draw(renderer, {}, {0.0F, renderer.getCanvasBounds().getBottom() + distance});
+        }).sprites;
+    };
+    // clang-format on
+    EXPECT_EQ(drawBelow(8.0F), 1U);
+    EXPECT_EQ(drawBelow(24.0F), 0U);
+}
+
 TEST_F(TileLayer2DTest, DrawsFramesAtTheirSizeOrTheSizeOfTheirSource) {
     haylen::graphics2d::TileLayer layer = makeLayer(4);
     layer.defineFrame(4, {.source = {0.0F, 0.0F, 16.0F, 16.0F}, .size = {40.0F, 24.0F}});
