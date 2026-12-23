@@ -1,0 +1,231 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <vector>
+
+#include "3d/graphics/LightLayers3D.hpp"
+#include "3d/graphics/ProbeFace3D.hpp"
+#include "3d/graphics/ProbeTiles3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
+#include "haylen/3d/lighting/LightProbes3D.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::graphics3d {
+
+// The light of the grids of light probes that the views of the renderer see. One grid captures at a time: the faces of a batch of its probes draw as views of the world, and the frame after them turns their light into spherical harmonics in a block of the pages of the light. Each pass over the grid fills a block beside the one that the views read, which takes its place once it holds every probe, so no surface shows a grid half done. Baked probes fill their block at once.
+class LightProbeGrids3D final {
+  public:
+    // Where a view reads the light of a grid: the layer, the corner of its block, how many heights of probes stand over each other there and the counts of its probes, with a revision that grows with everything that lands there. A grid that captures its first light is dark for its own captures, since the light that its probes would add has not come yet.
+    struct Light {
+        int layer = 0;
+        int x = 0;
+        int y = 0;
+        int rows = 0;
+        std::array<int, 3> counts{};
+        bool dark = false;
+        std::uint32_t revision = 0;
+    };
+
+    // The largest grid whose first light the first complete frame of the app waits for, in probes.
+    static constexpr int kMaxAwaitedProbes = 512;
+
+    LightProbeGrids3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, LightLayers3D& lightLayers, ProbeTiles3D& places) noexcept;
+
+    // Starts a frame, which lets go of the grids that left their worlds and of the images of captures that none used for a while.
+    void beginFrame(std::uint64_t value);
+
+    // The faces that the frame draws of the capture that runs, or of the next one of the grids that the frame before saw: those without light first, and then the one whose last capture is the oldest. A whole capture draws as many probes as a frame may, whatever its grid asks for.
+    [[nodiscard]] std::vector<ProbeFace3D> takeFaces(bool whole);
+
+    // Hears how a face that the frame drew ended, which draws again when it waited for a pipeline.
+    void finishFace(std::size_t index, bool waited) noexcept;
+
+    // Ends the capture that runs with the sentence that says why its grid cannot draw, which the log keeps, and leaves the grid without light until its options change.
+    void fail(std::string_view reason);
+
+    // The light of a grid for a view of the frame, or nothing while it has none. The view of a face of a capture reads the grids too, but keeps none of them in sight.
+    [[nodiscard]] std::optional<Light> request(const std::shared_ptr<RenderWorld3D>& world, const RenderWorld3D::LightProbeGrid& held, bool captures);
+
+    // Draws the light of the faces that drew in the frame before, and the light of baked probes, into the blocks of their grids.
+    void render();
+
+    // Whether a grid that a view of the frame sees, of at most `kMaxAwaitedProbes`, has no light yet.
+    [[nodiscard]] bool isWaiting() const noexcept;
+
+    // The grids that views of the frame see without light, since the pages have no room for them.
+    [[nodiscard]] std::size_t countRefused() const noexcept;
+
+    // Moves the clock of the intervals, in the frames that draw nothing too.
+    void advance(double seconds) noexcept {
+        clock += seconds;
+    }
+
+    // Whether a capture runs or a grid that the last drawn frame saw has one to draw.
+    [[nodiscard]] bool isCapturing() const noexcept;
+
+    // Captures every grid again, since its light went with its GPU device.
+    void forget() noexcept;
+
+  private:
+    static constexpr std::size_t kFaces = ProbeFace3D::kFaces;
+    static constexpr std::size_t kMaxBatch = lighting3d::LightProbeGrid3D::kMaxProbesPerFrame;
+
+    // The texels that hold the light of a probe: seven of the harmonics fill the colors of one each, and the other two and the weight of the probe their alphas.
+    static constexpr int kTexels = 7;
+
+    // The height in texels that the heights of a grid fill before the next ones go into a column beside them.
+    static constexpr int kColumnHeight = 256;
+
+    static constexpr std::string_view kGatherProgram = "probe3d_gather";
+    static constexpr std::string_view kCopyProgram = "probe3d_copy";
+    static constexpr std::uint64_t kKeptFrames = 120;
+
+    // What a capture shows: the box of its grid, the options that change it and the refreshes that the app asked for so far.
+    struct Subject {
+        math::DVec3 place{};
+        math::Quat rotation = math::Quat::identity();
+        math::Vec3 size{};
+        std::array<int, 3> counts{};
+        int resolution = 0;
+        int bounces = 0;
+        std::uint32_t layers = 0;
+        float nearPlane = 0.0F;
+        float farPlane = 0.0F;
+        math::Color clearColor{};
+        std::uint64_t refreshes = 0;
+
+        // Whether another subject differs in anything but its place and its rotation.
+        [[nodiscard]] bool isSameBut(const Subject& other) const noexcept {
+            return size == other.size && counts == other.counts && resolution == other.resolution && bounces == other.bounces && layers == other.layers && nearPlane == other.nearPlane && farPlane == other.farPlane && clearColor == other.clearColor && refreshes == other.refreshes;
+        }
+    };
+
+    // A block of the light of a grid and the counts of the probes that it holds.
+    struct Block {
+        ProbeTiles3D::Tile tile{};
+        std::array<int, 3> counts{};
+        int rows = 0;
+    };
+
+    // A grid that a view saw: its world, its turn there and its options as the last view saw them, the frame of that view, what it shows now and what its light holds, the time its last capture started, and its block, which holds light once a pass over the grid or its baked probes filled it. A grid that failed waits for other options.
+    struct Entry {
+        std::weak_ptr<RenderWorld3D> world{};
+        const RenderWorld3D* address = nullptr;
+        std::uint64_t turn = 0;
+        lighting3d::LightProbeGrid3D grid{};
+        std::uint64_t seenFrame = 0;
+        Subject subject{};
+        std::optional<Subject> captured{};
+        std::optional<lighting3d::LightProbes3D> baked{};
+        double startedAt = 0.0;
+        std::optional<Block> block{};
+        bool failed = false;
+        bool refused = false;
+        std::uint32_t revision = 0;
+    };
+
+    // The images of the faces of the captures of one resolution, six for each probe of a batch.
+    struct Studio {
+        int resolution = 0;
+        std::vector<graphics::RenderTarget> faces{};
+        std::uint64_t usedFrame = 0;
+    };
+
+    // The capture that runs: the grid by its world and its turn, what it captures, when it started, the passes that are left, the block that the pass fills, the first probe of the batch with the count of its probes, and the faces of the batch that drew.
+    struct Job {
+        const RenderWorld3D* address = nullptr;
+        std::uint64_t turn = 0;
+        Subject subject{};
+        double startedAt = 0.0;
+        int passes = 1;
+        std::optional<Block> block{};
+        std::size_t next = 0;
+        std::size_t batch = 0;
+        std::array<bool, kMaxBatch * kFaces> drawn{};
+    };
+
+    // The light of a probe that the frame gathers from its faces into its texels.
+    struct Gather {
+        Block block{};
+        std::size_t probe = 0;
+        std::array<gpu::Device::Image, kFaces> faces{};
+        int resolution = 0;
+        math::Quat rotation = math::Quat::identity();
+    };
+
+    // The light of baked probes that the frame copies into their block.
+    struct Copy {
+        ProbeTiles3D::Tile tile{};
+        graphics::Texture texels{};
+    };
+
+    struct GatherBlock {
+        std::array<float, 4> turn{};
+        std::array<float, 4> settings{};
+    };
+
+    [[nodiscard]] Entry* find(const RenderWorld3D* world, std::uint64_t turn) noexcept;
+    [[nodiscard]] static Subject getSubject(const RenderWorld3D& world, const RenderWorld3D::LightProbeGrid& held) noexcept;
+
+    // Whether the grid has something new to capture.
+    [[nodiscard]] bool isDue(const Entry& entry) const noexcept;
+
+    // Whether the last drawn frame saw a grid.
+    [[nodiscard]] bool isSeen(const Entry& entry) const noexcept {
+        return entry.seenFrame + 1 >= frame;
+    }
+
+    // Whether the world of a grid still holds it.
+    [[nodiscard]] static bool isHeld(const Entry& entry) noexcept;
+    void startNext();
+
+    // Ends the capture that runs without its light.
+    void drop();
+
+    // Gathers the light of a batch whose faces all drew, and hands the block to the views once the pass filled it.
+    void settle();
+    void finishPass(Entry& entry);
+    [[nodiscard]] Studio& getStudio(int resolution, std::size_t probes);
+
+    // Fills the block of a grid with its baked probes.
+    void followBaked(Entry& entry);
+    [[nodiscard]] std::optional<Block> take(const std::array<int, 3>& counts);
+    void release(std::optional<Block>& block);
+
+    // The first texel of a probe in its page, whose other texels follow at steps of the count of the probes along the x axis.
+    [[nodiscard]] static std::array<int, 2> getTexel(const Block& block, std::size_t probe) noexcept;
+    void draw(const Gather& gather);
+    void draw(const Copy& copy);
+
+    graphics::Device& device;
+    graphics::FrameComposer& composer;
+    const Shaders3D& shaders;
+    LightLayers3D& layers;
+    ProbeTiles3D& tiles;
+    std::optional<graphics::Shader> shader;
+    std::vector<Entry> entries;
+    std::vector<Studio> studios;
+    std::optional<Job> job;
+    std::vector<Gather> gathers;
+    std::vector<Copy> copies;
+    std::uint64_t frame = 0;
+    double clock = 0.0;
+};
+
+} // namespace haylen::graphics3d

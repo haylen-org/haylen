@@ -114,6 +114,8 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
         return "This device draws, filters or makes the mip levels of no images of half floats, so 3D views draw without their environments: no sky light, reflections or background of the environment.";
     case Kind::ReflectionProbes:
         return "This device draws, filters or makes the mip levels of no images of half floats, so the reflection probes of 3D give their surfaces no light.";
+    case Kind::LightProbeGrids:
+        return "This device draws, filters or makes the mip levels of no images of half floats, so the grids of light probes of 3D give their surfaces no light, which take the ambient light of the world.";
     case Kind::Samples:
         return "This device draws fewer than 4 samples in each pixel of a 3D view, so the edges of its surfaces show more steps.";
     case Kind::SampleResolve:
@@ -164,6 +166,7 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
     case Kind::DebugDrawings:
     case Kind::StreamedLevels:
     case Kind::ReflectionProbeTiles:
+    case Kind::LightProbeGridTiles:
         break;
     }
 
@@ -216,6 +219,7 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
         return colorFormat == gpu::Device::PixelFormat::Rgba16Float;
     case Kind::Environment:
     case Kind::ReflectionProbes:
+    case Kind::LightProbeGrids:
         return EnvironmentBaker3D::canBake(capabilities);
     case Kind::Samples:
         return samples == kDefaultSamples;
@@ -266,6 +270,7 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
     case Kind::DebugDrawings:
     case Kind::StreamedLevels:
     case Kind::ReflectionProbeTiles:
+    case Kind::LightProbeGridTiles:
         break;
     }
 

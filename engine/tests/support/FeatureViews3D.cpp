@@ -101,6 +101,7 @@ void FeatureViews3D::addSurfaces() {
     static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.0F, 0.0F}, math::Quat::identity(), {0.5F, 0.5F, 0.5F}), .outline = graphics3d::RenderWorld3D::Outline{}}));
     world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16}));
     static_cast<void>(world->addReflectionProbe({.resolution = 16}));
+    static_cast<void>(world->addLightProbeGrid({.counts = {2, 2, 2}, .resolution = 8, .probesPerFrame = 8, .bounces = 1}));
 }
 
 // Three lights from above, whose shadows a map, the moments of a variance filter and stencil volumes keep.

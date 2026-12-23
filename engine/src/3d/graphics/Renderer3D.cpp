@@ -43,6 +43,7 @@
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/LightCulling3D.hpp"
 #include "3d/graphics/LightLayers3D.hpp"
+#include "3d/graphics/LightProbeGrids3D.hpp"
 #include "3d/graphics/LinearTints3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
 #include "3d/graphics/LodPrograms3D.hpp"
@@ -53,6 +54,8 @@
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/PathTracer3D.hpp"
+#include "3d/graphics/ProbeFace3D.hpp"
+#include "3d/graphics/ProbeTiles3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -104,6 +107,7 @@
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
 #include "haylen/3d/graphics/ViewCells3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -176,8 +180,8 @@ struct Renderer3D::State {
         std::uint64_t turn = 0;
     };
 
-    // A reflection probe that a view can take: its place in the world, how much of the view its box covers, and its priority, the volume of its box and its turn, which order the probes of a view.
-    struct ReflectionProbeCandidate {
+    // The box of a reflection probe or of a grid of light probes that a view can take: its place in the world, how much of the view it covers, and its priority, its volume and its turn, which order the boxes of a view.
+    struct BoxCandidate {
         std::uint32_t place = 0;
         float cover = 0.0F;
         int priority = 0;
@@ -614,8 +618,8 @@ struct Renderer3D::State {
         // The identity of the material whose surfaces the view leaves out, or 0 for none.
         std::uint32_t without = 0;
 
-        // The face of the capture of a reflection probe that the view draws, which reads the light of no probe itself.
-        std::optional<std::size_t> probeFace{};
+        // The face of the capture of a reflection probe or of a grid of light probes that the view draws.
+        std::optional<ProbeFace3D::Slot> probeFace{};
 
         // For a view of a group camera: the camera of the group, whose sight culls, chooses the lights and plans the shadows for every view of the group, its projection, and the index of the view that leads the group, which the view that leads it leaves empty.
         const Camera3D* group = nullptr;
@@ -1075,10 +1079,12 @@ struct Renderer3D::State {
         std::size_t decalsCut = 0;
         std::uint32_t receiverLayers = 0;
 
-        // The reflection probes that the view takes in their order, the count of those it left out, and the face of the capture of a probe that the view draws.
-        std::vector<ReflectionProbeCandidate> reflectionProbes;
+        // The reflection probes and the grids of light probes that the view takes in their order, the count of those it left out, and the face of the capture of one that the view draws.
+        std::vector<BoxCandidate> reflectionProbes;
         std::size_t reflectionProbesCut = 0;
-        std::optional<std::size_t> probeFace;
+        std::vector<BoxCandidate> lightProbeGrids;
+        std::size_t lightProbeGridsCut = 0;
+        std::optional<ProbeFace3D::Slot> probeFace;
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
         math::Quat environmentRotation = math::Quat::identity();
@@ -1652,7 +1658,10 @@ struct Renderer3D::State {
     static constexpr int kLtcSide = 64;
     static constexpr int kLtcRows = 2 * kLtcSide * kLtcSide / LightClusters3D::kWidth;
 
-    // The storage slots of the records of the lights and of the words of their clusters on the modern tier, the records that a decal and a reflection probe take after those of the lights, before the records of the details of the lights that have any, and the records of a row of the data image of the lights on the portable tier, four texels each, whose rows the lighting of the shader library reads the words of the clusters under.
+    // The pages that the light of the reflection probes and of the grids of light probes takes at most.
+    static constexpr int kMaxProbePages = 8;
+
+    // The storage slots of the records of the lights and of the words of their clusters on the modern tier, the records that a decal, a reflection probe and a grid of light probes take after those of the lights, before the records of the details of the lights that have any, and the records of a row of the data image of the lights on the portable tier, four texels each, whose rows the lighting of the shader library reads the words of the clusters under.
     static constexpr std::size_t kLightRecordsStorage = 0;
     static constexpr std::size_t kClusterWordsStorage = 1;
     static constexpr std::size_t kLtcStorage = 3;
@@ -1660,7 +1669,9 @@ struct Renderer3D::State {
     static constexpr std::size_t kLightRowFloats = static_cast<std::size_t>(LightClusters3D::kWidth) * 4;
     static constexpr std::size_t kDecalRecords = 2;
     static constexpr std::size_t kReflectionProbeRecords = 2;
-    static constexpr std::size_t kMaxBoxRecords = RenderWorld3D::kMaxViewDecals * kDecalRecords + RenderWorld3D::kMaxViewReflectionProbes * kReflectionProbeRecords;
+    static constexpr std::size_t kLightProbeGridRecords = 2;
+    static constexpr std::size_t kMaxBoxes = RenderWorld3D::kMaxViewDecals + RenderWorld3D::kMaxViewReflectionProbes + RenderWorld3D::kMaxViewLightProbeGrids;
+    static constexpr std::size_t kMaxBoxRecords = RenderWorld3D::kMaxViewDecals * kDecalRecords + RenderWorld3D::kMaxViewReflectionProbes * kReflectionProbeRecords + RenderWorld3D::kMaxViewLightProbeGrids * kLightProbeGridRecords;
     static constexpr std::size_t kMaxRecords = 2 * RenderSettings3D::kMaxLights + kMaxBoxRecords;
     static constexpr int kLightRows = static_cast<int>((kMaxRecords + kLightRecordsPerRow - 1) / kLightRecordsPerRow);
     static_assert(kLightRows == 19);
@@ -1676,8 +1687,8 @@ struct Renderer3D::State {
     static constexpr int kProfileRows = static_cast<int>(kProfilesVectors / LightClusters3D::kWidth);
     static_assert(kProfileVectors == 256 && kProfileRows == 2);
 
-    // The rows of the words of the clusters of a view whose lights, decals and reflection probes each reach every cluster, which the storage buffer, or the data image with two words to a texel under the records, never outgrows.
-    static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * (RenderSettings3D::kMaxLights + RenderWorld3D::kMaxViewDecals + RenderWorld3D::kMaxViewReflectionProbes) + 1) / 2;
+    // The rows of the words of the clusters of a view whose lights, decals, reflection probes and grids of light probes each reach every cluster, which the storage buffer, or the data image with two words to a texel under the records, never outgrows.
+    static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * (RenderSettings3D::kMaxLights + kMaxBoxes) + 1) / 2;
     static constexpr int kMaxClusterRows = static_cast<int>((kMaxClusterWords + LightClusters3D::kWidth - 1) / LightClusters3D::kWidth);
     static_assert(kLtcRows + kProfileRows + kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
 
@@ -2246,11 +2257,14 @@ struct Renderer3D::State {
     void chooseDecals(View& view) const;
     static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept;
     void requestDecalLayers(View& view);
-    void chooseReflectionProbes(View& view) const;
+    template <typename Held, typename Options> [[nodiscard]] std::size_t chooseBoxes(View& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<BoxCandidate>& chosen) const;
+    void chooseProbes(View& view) const;
+    [[nodiscard]] static LightRecord makeBoxRecord(math::Vec3 position, const math::Quat& rotation, math::Vec3 size, float blendDistance) noexcept;
     static void writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord, kReflectionProbeRecords> records) noexcept;
-    void requestReflectionProbes(View& view);
-    void drawReflectionProbes(graphics::FrameSource& source, bool whole);
-    void drawReflectionProbe(const ReflectionProbes3D::Face& face, graphics::FrameSource& source);
+    static void writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord, kLightProbeGridRecords> records) noexcept;
+    void requestProbes(View& view);
+    void drawProbes(graphics::FrameSource& source, bool whole);
+    void drawProbeFace(const ProbeFace3D& face, graphics::FrameSource& source);
     void renderProbeFace(View& view);
     void requestCookieLayers(View& view);
 
@@ -2679,10 +2693,12 @@ struct Renderer3D::State {
 
     // The layers that the shadows and the reflection probes share, and the captures of the probes.
     LightLayers3D lightLayers;
+    ProbeTiles3D probeTiles;
     ReflectionProbes3D reflectionProbes;
+    LightProbeGrids3D lightProbeGrids;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getAtlasWidth() / 2, planner.getAtlasHeight() / 2), reflectionProbes(graphics, frames, packages, environments, lightLayers) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getAtlasWidth() / 2, planner.getAtlasHeight() / 2), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles) {
     device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
@@ -2705,6 +2721,7 @@ void Renderer3D::State::forgetImages() {
     decalAtlas.forgetCopies();
     lightLayers.forget();
     reflectionProbes.forget();
+    lightProbeGrids.forget();
     sessions.forget();
     if (!captures.empty()) {
         CaptureJob& job = captures.front();
@@ -5239,7 +5256,7 @@ math::Sphere3D Renderer3D::State::getDrawnBounds(const View& view, const RenderW
 // Skips the hidden and shadow only instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and of the passes that draw them, and sorts them.
 void Renderer3D::State::cull(View& view) const {
     chooseDecals(view);
-    chooseReflectionProbes(view);
+    chooseProbes(view);
     chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
@@ -6192,6 +6209,8 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.decalsCut = leader.decalsCut;
     view.reflectionProbes = leader.reflectionProbes;
     view.reflectionProbesCut = leader.reflectionProbesCut;
+    view.lightProbeGrids = leader.lightProbeGrids;
+    view.lightProbeGridsCut = leader.lightProbeGridsCut;
     view.receiverLayers = leader.receiverLayers;
     view.lightCandidates = leader.lightCandidates;
     view.lightsCut = leader.lightsCut;
@@ -6615,38 +6634,37 @@ void Renderer3D::State::chooseDecals(View& view) const {
     }
 }
 
-// A view takes the reflection probes whose boxes it can see, at most `kMaxViewReflectionProbes`: those whose boxes cover the most of it, in the order they give their light, and counts the others as cut. The view of a face of a capture takes none, so no probe mirrors the light of another one, and neither do the views that show no image.
-void Renderer3D::State::chooseReflectionProbes(View& view) const {
-    view.reflectionProbes.clear();
-    view.reflectionProbesCut = 0;
-    const std::span<const RenderWorld3D::ReflectionProbe> probes = view.world->getReflectionProbes();
-    if (probes.empty() || view.picks || view.prepares || view.probeFace) {
-        return;
+// A view takes the boxes of one kind that it can see, at most `most`: those that cover the most of it, in the order they give their light. Returns the count of the others.
+template <typename Held, typename Options> std::size_t Renderer3D::State::chooseBoxes(View& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<BoxCandidate>& chosen) const {
+    chosen.clear();
+    if (held.empty() || view.picks || view.prepares) {
+        return 0;
     }
 
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
     const math::Vec3 eye = getSightCamera(view).position;
-    for (std::uint32_t place = 0; place < probes.size(); ++place) {
-        const lighting3d::ReflectionProbe3D& probe = probes[place].probe;
-        const float radius = probe.getReach();
-        if (!probe.visible || probe.layers == 0 || frustum.classify(math::Sphere3D{.center = probe.position, .radius = radius}) == math::Frustum3D::Containment::Outside) {
+    for (std::uint32_t place = 0; place < held.size(); ++place) {
+        const Options& box = held[place].*options;
+        const float radius = box.getReach();
+        if (!box.visible || box.layers == 0 || frustum.classify(math::Sphere3D{.center = box.position, .radius = radius}) == math::Frustum3D::Containment::Outside) {
             continue;
         }
 
-        const float distance = math::Vec3::distance(probe.position, eye);
-        view.reflectionProbes.push_back({.place = place, .cover = radius / std::max(distance, radius), .priority = probe.priority, .volume = probe.size.x * probe.size.y * probe.size.z, .turn = probes[place].turn});
+        const float distance = math::Vec3::distance(box.position, eye);
+        chosen.push_back({.place = place, .cover = radius / std::max(distance, radius), .priority = box.priority, .volume = box.size.x * box.size.y * box.size.z, .turn = held[place].turn});
     }
 
     // clang-format off
-    if (view.reflectionProbes.size() > RenderWorld3D::kMaxViewReflectionProbes) {
-        view.reflectionProbesCut = view.reflectionProbes.size() - RenderWorld3D::kMaxViewReflectionProbes;
-        std::ranges::nth_element(view.reflectionProbes, view.reflectionProbes.begin() + static_cast<std::ptrdiff_t>(RenderWorld3D::kMaxViewReflectionProbes), [](const ReflectionProbeCandidate& lhs, const ReflectionProbeCandidate& rhs) {
+    std::size_t cut = 0;
+    if (chosen.size() > most) {
+        cut = chosen.size() - most;
+        std::ranges::nth_element(chosen, chosen.begin() + static_cast<std::ptrdiff_t>(most), [](const BoxCandidate& lhs, const BoxCandidate& rhs) {
             return lhs.cover != rhs.cover ? lhs.cover > rhs.cover : lhs.turn > rhs.turn;
         });
-        view.reflectionProbes.resize(RenderWorld3D::kMaxViewReflectionProbes);
+        chosen.resize(most);
     }
 
-    std::ranges::sort(view.reflectionProbes, [](const ReflectionProbeCandidate& lhs, const ReflectionProbeCandidate& rhs) {
+    std::ranges::sort(chosen, [](const BoxCandidate& lhs, const BoxCandidate& rhs) {
         if (lhs.priority != rhs.priority) {
             return lhs.priority > rhs.priority;
         }
@@ -6655,44 +6673,82 @@ void Renderer3D::State::chooseReflectionProbes(View& view) const {
     });
     // clang-format on
 
-    for (const ReflectionProbeCandidate& candidate : view.reflectionProbes) {
-        const std::uint32_t layers = probes[candidate.place].probe.layers;
+    for (const BoxCandidate& candidate : chosen) {
+        const std::uint32_t layers = (held[candidate.place].*options).layers;
         view.receiverLayers |= layers != kEveryLayer ? layers : 0U;
     }
+
+    return cut;
 }
 
-// The records of a reflection probe as `haylen_read_probe` of the shader library reads them: the rows that take a point of the world into its box, in meters from its middle, half the size of the box with 1 over its blend distance, the place of its light, the place of its capture in the box with its intensity, and its levels and its layers.
-void Renderer3D::State::writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord, kReflectionProbeRecords> records) noexcept {
+// The view of a face of a capture takes no reflection probe, so no probe mirrors the light of another one, while it takes the grids of light probes, whose light the surfaces of the capture throw back. The views that show no image take neither.
+void Renderer3D::State::chooseProbes(View& view) const {
+    const std::span<const RenderWorld3D::ReflectionProbe> probes = view.probeFace ? std::span<const RenderWorld3D::ReflectionProbe>() : view.world->getReflectionProbes();
+    view.reflectionProbesCut = chooseBoxes(view, probes, &RenderWorld3D::ReflectionProbe::probe, RenderWorld3D::kMaxViewReflectionProbes, view.reflectionProbes);
+    view.lightProbeGridsCut = chooseBoxes(view, view.world->getLightProbeGrids(), &RenderWorld3D::LightProbeGrid::grid, RenderWorld3D::kMaxViewLightProbeGrids, view.lightProbeGrids);
+}
+
+// The box of a probe or a grid as `haylen_place_box` of the shader library reads it: the rows that take a point of the world into the box, in meters from its middle, and half the size of the box with 1 over its blend distance.
+Renderer3D::State::LightRecord Renderer3D::State::makeBoxRecord(math::Vec3 position, const math::Quat& rotation, math::Vec3 size, float blendDistance) noexcept {
     // clang-format off
-    const auto makeRow = [&probe](math::Vec3 axis) {
-        const math::Vec3 turned = probe.rotation.rotate(axis);
-        return std::array<float, 4>{turned.x, turned.y, turned.z, -math::Vec3::dot(turned, probe.position)};
+    const auto makeRow = [&](math::Vec3 axis) {
+        const math::Vec3 turned = rotation.rotate(axis);
+        return std::array<float, 4>{turned.x, turned.y, turned.z, -math::Vec3::dot(turned, position)};
     };
     // clang-format on
 
-    // A probe without a blend distance ends within a millimeter of its faces, so a floor that lies on one keeps its whole share.
+    // A box without a blend distance ends within a millimeter of its faces, so a floor that lies on one keeps its whole share.
     constexpr float kLeastBlend = 1e-3F;
-    records[0].position = makeRow({1.0F, 0.0F, 0.0F});
-    records[0].direction = makeRow({0.0F, 1.0F, 0.0F});
-    records[0].color = makeRow({0.0F, 0.0F, 1.0F});
-    records[0].extra = {probe.size.x * 0.5F, probe.size.y * 0.5F, probe.size.z * 0.5F, 1.0F / std::max(probe.blendDistance, kLeastBlend)};
+    return {
+        .position = makeRow({1.0F, 0.0F, 0.0F}),
+        .direction = makeRow({0.0F, 1.0F, 0.0F}),
+        .color = makeRow({0.0F, 0.0F, 1.0F}),
+        .extra = {size.x * 0.5F, size.y * 0.5F, size.z * 0.5F, 1.0F / std::max(blendDistance, kLeastBlend)},
+    };
+}
+
+// The records of a reflection probe as `haylen_read_probe` of the shader library reads them: its box, the place of its light, the place of its capture in the box with its intensity, and its levels and its layers.
+void Renderer3D::State::writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord, kReflectionProbeRecords> records) noexcept {
+    records[0] = makeBoxRecord(probe.position, probe.rotation, probe.size, probe.blendDistance);
     records[1].position = {static_cast<float>(light.x), static_cast<float>(light.y), static_cast<float>(light.side), static_cast<float>(light.layer)};
     records[1].direction = {probe.captureOffset.x, probe.captureOffset.y, probe.captureOffset.z, probe.intensity};
     records[1].color = {static_cast<float>(light.levels - 1), probe.boxProjection ? 1.0F : 0.0F, static_cast<float>(probe.layers & 0xFFFFU), static_cast<float>(probe.layers >> 16U)};
 }
 
-// The reflection probes of a view take their places on the frame thread, once the view chose them. The records of a probe without light yet hold no layer, so no surface takes it.
-void Renderer3D::State::requestReflectionProbes(View& view) {
-    const std::size_t first = view.lightCandidates.size() - view.lightsCut + view.decals.size() * kDecalRecords;
-    for (std::size_t index = 0; index < view.reflectionProbes.size(); ++index) {
-        const RenderWorld3D::ReflectionProbe& reflection = view.world->getReflectionProbes()[view.reflectionProbes[index].place];
+// The records of a grid of light probes as `haylen_read_grid` of the shader library reads them: its box, the place of its light with the heights that stand over each other there, the counts of its probes, which are 0 for a grid that is dark, with its normal bias, and its intensity and its layers.
+void Renderer3D::State::writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord, kLightProbeGridRecords> records) noexcept {
+    records[0] = makeBoxRecord(grid.position, grid.rotation, grid.size, grid.blendDistance);
+    records[1].position = {static_cast<float>(light.x), static_cast<float>(light.y), static_cast<float>(light.rows), static_cast<float>(light.layer)};
+    records[1].direction = {static_cast<float>(light.counts[0]), static_cast<float>(light.counts[1]), static_cast<float>(light.counts[2]), grid.normalBias};
+    records[1].color = {grid.intensity, 0.0F, static_cast<float>(grid.layers & 0xFFFFU), static_cast<float>(grid.layers >> 16U)};
+}
+
+// The probes and the grids of a view take their places on the frame thread, once the view chose them. The records of one without light yet hold no layer, so no surface takes it.
+void Renderer3D::State::requestProbes(View& view) {
+    std::size_t record = view.lightCandidates.size() - view.lightsCut + view.decals.size() * kDecalRecords;
+    for (const BoxCandidate& candidate : view.reflectionProbes) {
+        const RenderWorld3D::ReflectionProbe& reflection = view.world->getReflectionProbes()[candidate.place];
         if (const std::optional<ReflectionProbes3D::Light> light = reflectionProbes.request(view.world, reflection)) {
-            writeReflectionProbe(reflection.probe, *light, std::span(view.lightRecords).subspan(first + index * kReflectionProbeRecords).first<kReflectionProbeRecords>());
+            writeReflectionProbe(reflection.probe, *light, std::span(view.lightRecords).subspan(record).first<kReflectionProbeRecords>());
             view.digest = fold(view.digest, light->revision);
         }
+
+        record += kReflectionProbeRecords;
     }
 
-    degradations.add(Degradation3D::Kind::ReflectionProbes, EnvironmentBaker3D::canBake(device.getGpu().getCapabilities()) ? 0 : view.reflectionProbes.size(), deviceSupport.getReason(Degradation3D::Kind::ReflectionProbes));
+    for (const BoxCandidate& candidate : view.lightProbeGrids) {
+        const RenderWorld3D::LightProbeGrid& held = view.world->getLightProbeGrids()[candidate.place];
+        if (const std::optional<LightProbeGrids3D::Light> light = lightProbeGrids.request(view.world, held, view.probeFace.has_value())) {
+            writeLightProbeGrid(held.grid, *light, std::span(view.lightRecords).subspan(record).first<kLightProbeGridRecords>());
+            view.digest = fold(view.digest, light->revision);
+        }
+
+        record += kLightProbeGridRecords;
+    }
+
+    const bool lights = EnvironmentBaker3D::canBake(device.getGpu().getCapabilities());
+    degradations.add(Degradation3D::Kind::ReflectionProbes, lights ? 0 : view.reflectionProbes.size(), deviceSupport.getReason(Degradation3D::Kind::ReflectionProbes));
+    degradations.add(Degradation3D::Kind::LightProbeGrids, lights ? 0 : view.lightProbeGrids.size(), deviceSupport.getReason(Degradation3D::Kind::LightProbeGrids));
 }
 
 // The records of a decal as `haylen_apply_decal` of the shader library reads them: the rows that take a point of the world into its box, its color with its share, its emission with the scale of its normals, its region, the cosine of its largest angle with the scale of its fade and its layers, and its metallic share and roughness, below 0 for what the surface keeps, before the layers of its textures, which follow once the array gave them.
@@ -6835,7 +6891,7 @@ void Renderer3D::State::chooseLights(View& view) const {
     assignScreenShadows(view, taken);
 }
 
-// The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one. The records of its decals and then of its reflection probes, which take theirs once the probes gave them their light, follow those of its lights, and after them come the details of the lights that have any.
+// The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one. The records of its decals, of its reflection probes and then of its grids of light probes, which take theirs once those gave them their light, follow those of its lights, and after them come the details of the lights that have any.
 void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = getLights(view);
     const math::Vec3 eye = view.camera.position;
@@ -6844,7 +6900,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     block.eye = {eye.x, eye.y, eye.z, view.exposure};
     block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), view.compresses ? 1.0F : 0.0F, view.unsignedLight ? 1.0F : 0.0F};
 
-    view.lightRecords.assign(taken + view.decals.size() * kDecalRecords + view.reflectionProbes.size() * kReflectionProbeRecords, {});
+    view.lightRecords.assign(taken + view.decals.size() * kDecalRecords + view.reflectionProbes.size() * kReflectionProbeRecords + view.lightProbeGrids.size() * kLightProbeGridRecords, {});
     for (std::size_t index = 0; index < taken; ++index) {
         const LightCandidate& candidate = view.lightCandidates[index];
         const lighting3d::Light3D& light = lights[candidate.place];
@@ -6870,7 +6926,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     }
 
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
-    block.screen = {occludes ? 1.0F : 0.0F, static_cast<float>(view.decals.size()), 0.0F, static_cast<float>(view.number)};
+    block.screen = {occludes ? 1.0F : 0.0F, static_cast<float>(view.decals.size()), static_cast<float>(view.lightProbeGrids.size()), static_cast<float>(view.number)};
     block.environment = {};
     block.environmentTurn = getSkyTurn(math::Quat::identity());
     block.irradiance = {};
@@ -7011,7 +7067,7 @@ void Renderer3D::State::prepareLightCulling(View& view) {
     }
 
     if (!view.lightCulling) {
-        view.lightCulling.emplace(device, *clustersShader, lightBudget + static_cast<std::uint32_t>(RenderWorld3D::kMaxViewDecals + RenderWorld3D::kMaxViewReflectionProbes));
+        view.lightCulling.emplace(device, *clustersShader, lightBudget + static_cast<std::uint32_t>(kMaxBoxes));
     }
 
     view.culledLights = view.lightCulling->isReady();
@@ -7031,10 +7087,15 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
         view.clusterLights.push_back({.position = decal.position, .range = decal.size.getLength() * 0.5F, .index = static_cast<std::uint16_t>(taken + index)});
     }
 
-    // The reflection probes end the list the same way.
+    // The reflection probes and then the grids of light probes end the list the same way.
     for (std::size_t index = 0; index < view.reflectionProbes.size(); ++index) {
         const lighting3d::ReflectionProbe3D& probe = view.world->getReflectionProbes()[view.reflectionProbes[index].place].probe;
         view.clusterLights.push_back({.position = probe.position, .range = probe.getReach(), .index = static_cast<std::uint16_t>(taken + view.decals.size() + index)});
+    }
+
+    for (std::size_t index = 0; index < view.lightProbeGrids.size(); ++index) {
+        const lighting3d::LightProbeGrid3D& grid = view.world->getLightProbeGrids()[view.lightProbeGrids[index].place].grid;
+        view.clusterLights.push_back({.position = grid.position, .range = grid.getReach(), .index = static_cast<std::uint16_t>(taken + view.decals.size() + view.reflectionProbes.size() + index)});
     }
 
     // The first eye of a pair that draws both eyes in one pass lists its lights in the clusters of the group camera, which both eyes read at the pixel of its image where a point lands, by the depth along it.
@@ -7074,7 +7135,7 @@ void Renderer3D::State::prepareLightBuffers(View& view) {
     }
 }
 
-// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, each light with its details, with the most decals and reflection probes of a view, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
+// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, each light with its details, with the most decals, reflection probes and grids of light probes of a view, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
     const bool storage = deviceSupport.getTier() == Tier3D::Modern;
     bool made = false;
@@ -12665,35 +12726,41 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
     job.environment.setOptions(options);
 }
 
-// A reflection probe that cannot draw ends with the sentence that says why, and the others go on.
-void Renderer3D::State::drawReflectionProbes(graphics::FrameSource& source, bool whole) {
-    try {
-        for (const ReflectionProbes3D::Face& face : reflectionProbes.takeFaces(whole, quality.reflectionProbes.facesPerFrame)) {
-            drawReflectionProbe(face, source);
+// A probe or a grid that cannot draw ends with the sentence that says why, and the others go on.
+void Renderer3D::State::drawProbes(graphics::FrameSource& source, bool whole) {
+    // clang-format off
+    const auto drawFaces = [&](auto& owner, const auto&... options) {
+        try {
+            for (const ProbeFace3D& face : owner.takeFaces(whole, options...)) {
+                drawProbeFace(face, source);
+            }
+        } catch (const std::invalid_argument& error) {
+            owner.fail(error.what());
         }
-    } catch (const std::invalid_argument& error) {
-        reflectionProbes.fail(error.what());
-    }
+    };
+    // clang-format on
+    drawFaces(reflectionProbes, quality.reflectionProbes.facesPerFrame);
+    drawFaces(lightProbeGrids);
 }
 
 // A face of a capture draws as the face of a sky does, from the place where the capture started, so a probe that moves meanwhile shows one place in all its faces.
-void Renderer3D::State::drawReflectionProbe(const ReflectionProbes3D::Face& face, graphics::FrameSource& source) {
+void Renderer3D::State::drawProbeFace(const ProbeFace3D& face, graphics::FrameSource& source) {
     Camera3D placed;
     placed.position = (face.place - face.world->getOrigin()).toVec3();
-    placed.nearPlane = face.probe.nearPlane;
-    placed.farPlane = face.probe.farPlane;
-    placed.layers = face.probe.captureLayers;
+    placed.nearPlane = face.nearPlane;
+    placed.farPlane = face.farPlane;
+    placed.layers = face.layers;
     placed.clear = face.world->getEnvironment() ? Camera3D::Clear::Environment : Camera3D::Clear::Color;
-    placed.clearColor = face.probe.clearColor;
+    placed.clearColor = face.clearColor;
 
-    const Camera3D camera = makeSkyCamera(placed, face.index);
+    const Camera3D camera = makeSkyCamera(placed, face.slot.index % ProbeFace3D::kFaces);
     const math::Vec2 size = face.target.getSize();
     const auto [format, samples] = checkCamera(camera);
-    const Sight sight{.camera = &camera, .position = camera.position, .width = face.target.getWidth(), .height = face.target.getHeight(), .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .probeFace = face.index};
+    const Sight sight{.camera = &camera, .position = camera.position, .width = face.target.getWidth(), .height = face.target.getHeight(), .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .probeFace = face.slot};
     composer.beginCapture(face.target, math::Color::transparent());
     composer.addEntry(source, addView(face.world, sight, sight.area, samples, format), 0);
     composer.endCapture();
-    ++stats.reflectionProbeFaces;
+    ++(face.slot.owner == ProbeFace3D::Slot::Owner::ReflectionProbe ? stats.reflectionProbeFaces : stats.lightProbeFaces);
 }
 
 // A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads, and the two eyes of a pair both draw there, since only what they compile counts.
@@ -13217,7 +13284,7 @@ void Renderer3D::drawCaptures(bool appShown) {
     std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.picks, [](const State::PickJob& job) { return job.owner.isEnded(); });
     current.finishQualityChange();
-    const bool captures = isCapturing() || current.reflectionProbes.isCapturing();
+    const bool captures = isCapturing() || isCapturingProbes();
     if (!captures || current.waitsForShaders()) {
         return;
     }
@@ -13228,7 +13295,7 @@ void Renderer3D::drawCaptures(bool appShown) {
     current.drawPicks(*this);
 
     // The faces of probes keep nothing between frames, so they take the slots after every other view and move none of them.
-    current.drawReflectionProbes(*this, !appShown);
+    current.drawProbes(*this, !appShown);
 }
 
 void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {
@@ -13278,16 +13345,17 @@ bool Renderer3D::isBakingEnvironments() const noexcept {
     return state->environments.isWaiting(state->frame);
 }
 
-void Renderer3D::advanceReflectionProbes(double seconds) noexcept {
+void Renderer3D::advanceProbes(double seconds) noexcept {
     state->reflectionProbes.advance(seconds);
+    state->lightProbeGrids.advance(seconds);
 }
 
-bool Renderer3D::isCapturingReflectionProbes() const noexcept {
-    return state->reflectionProbes.isCapturing();
+bool Renderer3D::isCapturingProbes() const noexcept {
+    return state->reflectionProbes.isCapturing() || state->lightProbeGrids.isCapturing();
 }
 
-bool Renderer3D::isAwaitingReflectionProbes() const noexcept {
-    return state->reflectionProbes.isWaiting();
+bool Renderer3D::isAwaitingProbes() const noexcept {
+    return state->reflectionProbes.isWaiting() || state->lightProbeGrids.isWaiting();
 }
 
 void Renderer3D::addAnchor(const std::shared_ptr<Anchor3D>& anchor) {
@@ -13910,6 +13978,9 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("reflectionProbes3D", "3D reflection probes", stats.reflectionProbes);
     counters.add("reflectionProbesCut3D", "3D reflection probes cut", stats.reflectionProbesCut);
     counters.add("reflectionProbeFaces3D", "3D reflection probe faces drawn", stats.reflectionProbeFaces);
+    counters.add("lightProbeGrids3D", "3D light probe grids", stats.lightProbeGrids);
+    counters.add("lightProbeGridsCut3D", "3D light probe grids cut", stats.lightProbeGridsCut);
+    counters.add("lightProbeFaces3D", "3D light probe faces drawn", stats.lightProbeFaces);
     counters.add("shadowCasters3D", "3D shadow casters", stats.shadowCasters);
     counters.add("shadowTiles3D", "3D shadow tiles drawn", stats.shadowTiles);
     counters.add("shadowTilesCached3D", "3D shadow tiles kept", stats.shadowTilesCached);
@@ -13932,7 +14003,9 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     ++state->frame;
     state->environments.endFrame(state->frame);
     state->decalAtlas.endFrame(state->frame);
+    state->probeTiles.beginFrame(state->frame);
     state->reflectionProbes.beginFrame(state->frame);
+    state->lightProbeGrids.beginFrame(state->frame);
     state->substitutes.collect(state->frame);
     state->meshEdges.collect(state->frame);
 }
@@ -14013,7 +14086,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         // clang-format on
     }
 
-    // The views of the faces of reflection probes stand in no eye of the person, so they choose no level that the others keep. Views cull in parallel and each reads the levels of detail of the frame before, so the levels they chose reach their worlds only once every view culled, in the order of the views, and the views of a group camera keep the levels of the view leading them. A view that prepares draws every level and chooses none.
+    // The views of the faces of probes stand in no eye of the person, so they choose no level that the others keep. Views cull in parallel and each reads the levels of detail of the frame before, so the levels they chose reach their worlds only once every view culled, in the order of the views, and the views of a group camera keep the levels of the view leading them. A view that prepares draws every level and chooses none.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         if (current.views[index].leader == index && !current.views[index].prepares && !current.views[index].picks && !current.views[index].probeFace) {
             current.keepLevels(current.views[index]);
@@ -14040,12 +14113,13 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.prepareReflectionEnvironments(current.views[index]);
         current.requestDecalLayers(current.views[index]);
         current.requestCookieLayers(current.views[index]);
-        current.requestReflectionProbes(current.views[index]);
+        current.requestProbes(current.views[index]);
         current.measureSurfaces(current.views[index]);
     }
 
-    current.lightLayers.prepare(current.reflectionProbes.getPageCount());
+    current.lightLayers.prepare(current.probeTiles.getPageCount());
     current.degradations.add(Degradation3D::Kind::ReflectionProbeTiles, current.reflectionProbes.countReduced(), "The reflection probes in sight ask for more texels than their pages hold, so some show their captures at a smaller resolution.", core::Log::Level::Info);
+    current.degradations.add(Degradation3D::Kind::LightProbeGridTiles, current.lightProbeGrids.countRefused(), "The pages of the light probes have no room for every grid in sight, so some give no light and their surfaces take the ambient light of the world.", core::Log::Level::Info);
 
     // The pairs of eyes choose whether they draw in one pass of two views once each eye knows what it draws, before any view makes its images, which hold a layer for each eye of a pair that draws in one pass, and only the views that draw on their own make images of one view.
     current.mergeEyes();
@@ -14083,6 +14157,8 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.stats.decalsCut += current.views[index].decalsCut;
         current.stats.reflectionProbes += current.views[index].reflectionProbes.size();
         current.stats.reflectionProbesCut += current.views[index].reflectionProbesCut;
+        current.stats.lightProbeGrids += current.views[index].lightProbeGrids.size();
+        current.stats.lightProbeGridsCut += current.views[index].lightProbeGridsCut;
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
@@ -14250,6 +14326,7 @@ void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry
     state->lightLayers.render();
     state->environments.bake(state->frame);
     state->reflectionProbes.render();
+    state->lightProbeGrids.render();
     composer.popDebugGroup();
     composer.pushDebugGroup("haylen-decals3d");
     state->decalAtlas.render(state->frame);
@@ -14279,7 +14356,7 @@ void Renderer3D::State::renderPreparation(View& view) {
 
 // The surfaces that a face of a reflection probe waits for blank no view of the app, so their count leaves the frame with it, and the face draws again in the next one.
 void Renderer3D::State::renderProbeFace(View& view) {
-    composer.pushDebugGroup("haylen-reflection-probe3d");
+    composer.pushDebugGroup("haylen-probe-face3d");
     drawLocalShadows();
     const std::size_t waited = std::exchange(stats.waitingDraws, 0);
     renderView(view);
@@ -14377,7 +14454,7 @@ void Renderer3D::State::renderView(View& view) {
     composer.popDebugGroup();
 
     // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target. A view of a capture also waits for the first light of the reflection probes that it sees, so every tile of an image shows them.
-    view.waiting = stats.waitingDraws > 0 || (view.capture != 0 && reflectionProbes.isWaiting());
+    view.waiting = stats.waitingDraws > 0 || (view.capture != 0 && (reflectionProbes.isWaiting() || lightProbeGrids.isWaiting()));
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
@@ -14974,7 +15051,12 @@ void Renderer3D::endFrame() noexcept {
         view.settling = view.settling || (skyFollows && view.environment);
         if (view.probeFace) {
             // A face whose environment waits for its ambient light would keep a dark world, so it draws again too.
-            current.reflectionProbes.finishFace(*view.probeFace, view.waiting || (view.environment && !view.environment->ambient));
+            const bool waited = view.waiting || (view.environment && !view.environment->ambient);
+            if (view.probeFace->owner == ProbeFace3D::Slot::Owner::ReflectionProbe) {
+                current.reflectionProbes.finishFace(view.probeFace->index, waited);
+            } else {
+                current.lightProbeGrids.finishFace(view.probeFace->index, waited);
+            }
         } else if (view.prepares) {
             current.finishPreparedFrame(view);
         } else if (view.capture != 0 && !view.picks && !current.captures.empty() && !view.waiting) {

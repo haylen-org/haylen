@@ -103,6 +103,9 @@
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightHarmonics3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
+#include "haylen/3d/lighting/LightProbes3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
@@ -1841,6 +1844,84 @@ TEST_P(GpuRenderer3DTest, MirrorsAnEnvironmentThroughAProbeAsTheWorldDoes) {
     world->setEnvironment(lighting3d::Environment3D::create(sky));
     const test::ImageComparison::Result result = test::ImageComparison::compare(readScene(), expected, 12);
     EXPECT_LE(result.differing, kSize * kSize / 100) << "by " << result.largest;
+}
+
+// A grid of light probes between a wall of green light on its right and a red sky on its left gives a ball inside its box the light of both, from the side each comes from, although the box is turned. Each half of the surroundings gives a surface that faces it all of its light, one that turns away none, and one between them its share by the sine of the angle.
+TEST_P(GpuRenderer3DTest, LightsABallByTheWallsThatAGridOfLightProbesCaptured) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    lighting3d::Environment3D::Options sky{.color = math::Color::fromHex(0xFF0000FFU), .resolution = 16};
+    sky.reflectionIntensity = 0.0F;
+    world->setEnvironment(lighting3d::Environment3D::create(sky));
+
+    // The wall is wide enough to fill the half of the surroundings on its side, and only the captures see it from inside the grid.
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x00FF00FFU)});
+    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {glow}, .transform = math::Mat4::compose({4.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.1F, 400.0F, 400.0F})}));
+    const graphics3d::Material3D matte = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F, .specular = 0.0F});
+    static_cast<void>(world->add({.mesh = makeSphere(0.7F), .materials = {matte}, .layers = 2}));
+
+    const math::Quat turned = math::Quat::fromAxisAngle(math::Vec3{1.0F, 2.0F, 0.5F}.getNormalized(), 0.7F);
+    static_cast<void>(world->addLightProbeGrid({.rotation = turned, .size = {2.0F, 2.0F, 2.0F}, .counts = {2, 2, 2}, .resolution = 16, .bounces = 1, .captureLayers = 1, .farPlane = 1000.0F}));
+    const graphics::Image image = readScene();
+
+    const float albedo = kGray.getLinear().r;
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const float side : {-0.6F, 0.0F, 0.6F}) {
+        const math::Vec3 normal{side, 0.0F, std::sqrt(1.0F - side * side)};
+        const math::Vec3 place = camera.project(normal * 0.7F, destination);
+        const math::Color light = image.getPixel(static_cast<int>(place.x), static_cast<int>(place.y)).getLinear();
+        EXPECT_NEAR(light.r, albedo * (1.0F - side) * 0.5F, kLightTolerance) << "facing " << side;
+        EXPECT_NEAR(light.g, albedo * (1.0F + side) * 0.5F, kLightTolerance) << "facing " << side;
+    }
+}
+
+// Baked probes, red on the left of a box and green on its right, light a wall through the box with the blend of the probes around each place, share the wall with the blue sky over the blend distance outside the box, leave it to the sky past that distance, and reach no surface of other layers.
+TEST_P(GpuRenderer3DTest, BlendsTheLightOfBakedProbesAcrossTheirGridAndIntoTheSky) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    lighting3d::Environment3D::Options sky{.color = math::Color::fromHex(0x0000FFFFU), .resolution = 16};
+    sky.reflectionIntensity = 0.0F;
+    world->setEnvironment(lighting3d::Environment3D::create(sky));
+    const graphics3d::Material3D matte = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F, .specular = 0.0F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {matte}}));
+
+    // The harmonics of light of radiance 1 from every side hold it in the first of them alone.
+    const float even = std::sqrt(4.0F * math::Math::kPi);
+    lighting3d::LightProbes3D::Options baked{.counts = {2, 2, 2}};
+    for (int probe = 0; probe < 8; ++probe) {
+        lighting3d::LightHarmonics3D harmonics;
+        harmonics.colors[0] = probe % 2 == 0 ? math::Vec3{even, 0.0F, 0.0F} : math::Vec3{0.0F, even, 0.0F};
+        baked.harmonics.push_back(harmonics);
+    }
+
+    lighting3d::LightProbeGrid3D options{.size = {2.0F, 2.0F, 2.0F}, .blendDistance = 0.5F, .probes = lighting3d::LightProbes3D(baked)};
+    const graphics3d::LightProbeGridInstance3D grid = world->addLightProbeGrid(options);
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    // clang-format off
+    const auto expectLight = [&](const graphics::Image& image, float across, math::Vec3 expected) {
+        const math::Vec3 place = camera.project({across, 0.0F, 0.0F}, destination);
+        const math::Color light = image.getPixel(static_cast<int>(place.x), static_cast<int>(place.y)).getLinear();
+        const float albedo = kGray.getLinear().r;
+        EXPECT_NEAR(light.r, expected.x * albedo, kLightTolerance) << "at " << across;
+        EXPECT_NEAR(light.g, expected.y * albedo, kLightTolerance) << "at " << across;
+        EXPECT_NEAR(light.b, expected.z * albedo, kLightTolerance) << "at " << across;
+    };
+    // clang-format on
+
+    const graphics::Image blended = readScene();
+    expectLight(blended, -0.5F, {0.75F, 0.25F, 0.0F});
+    expectLight(blended, 0.0F, {0.5F, 0.5F, 0.0F});
+    expectLight(blended, 0.5F, {0.25F, 0.75F, 0.0F});
+    expectLight(blended, 1.25F, {0.0F, 0.5F, 0.5F});
+    expectLight(blended, 1.8F, {0.0F, 0.0F, 1.0F});
+
+    options.layers = 2;
+    world->setLightProbeGrid(grid, options);
+    expectLight(readScene(), 0.0F, {0.0F, 0.0F, 1.0F});
 }
 
 // A floor seen from above and the side, under a cube that floats a meter over it: the sun straight above, through each count of cascades, a spot light straight above and a point light straight above leave the floor under the cube dark and light the floor beside it as fully as a floor without the cube, so no surface shadows itself.

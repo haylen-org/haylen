@@ -332,6 +332,40 @@ TEST_F(RenderWorld3DTest, ReflectionProbesReadAndWriteTheirWorldAndLightAroundNo
     EXPECT_NE(lua("graphics3d.setReflectionProbe(tree:add({}):addComponent('light3d'), {})").find("A reflection probe of a node needs a component of the type \"reflectionProbe3d\"."), std::string::npos);
 }
 
+// A grid of light probes takes its options as properties, belongs to the world that made it, takes the light that a script baked instead of its captures, and lights around a node through the component `lightProbeGrid3d`, whose properties read what `graphics3d.setLightProbeGrid` gave it.
+TEST_F(RenderWorld3DTest, LightProbeGridsReadAndWriteTheirWorldAndLightAroundNodes) {
+    fixture.runLua("hall = world:addLightProbeGrid({position = {1, 2, 3}, size = {8, 4, 6}, counts = {5, 3, 4}, update = 'interval', updateInterval = 0.5, probesPerFrame = 4})");
+    EXPECT_EQ(lua("return world.lightProbeGridCount .. ' ' .. tostring(hall.valid) .. ' ' .. f(hall.position.x, hall.size.z, hall.counts.x, hall.updateInterval) .. ' ' .. hall.update .. ' ' .. hall.probesPerFrame"), "1 true 1.00 6.00 5.00 0.50 interval 4");
+    EXPECT_EQ(lua("local plain = world:addLightProbeGrid() local text = f(plain.size.x, plain.counts.y, plain.blendDistance, plain.normalBias, plain.intensity, plain.nearPlane, plain.farPlane) .. ' ' .. plain.resolution .. ' ' .. plain.update .. ' ' .. plain.bounces .. ' ' .. tostring(plain.probes) .. ' ' .. tostring(plain == hall) world:removeLightProbeGrid(plain) return text"), "10.00 3.00 1.00 0.20 1.00 0.05 100.00 32 once 2 nil false");
+
+    // The baked probes bring their own counts, and the grid takes its own back once they leave.
+    fixture.runLua("lighting3d = require('haylen.lighting3d') light = {} for probe = 1, 8 do light[probe] = lighting3d.newLightHarmonics() end baked = lighting3d.newLightProbes({counts = {2, 2, 2}, harmonics = light}) hall.probes = baked");
+    EXPECT_EQ(lua("return tostring(hall.probes == baked) .. ' ' .. f(hall.counts.x)"), "true 2.00");
+    fixture.runLua("hall.probes = nil hall.priority = 2 hall.bounces = 3 hall.captureLayers = 5 hall:refresh()");
+    EXPECT_EQ(lua("return tostring(hall.probes) .. ' ' .. f(hall.counts.x) .. ' ' .. hall.priority .. ' ' .. hall.bounces .. ' ' .. hall.captureLayers"), "nil 5.00 2 3 5");
+    EXPECT_NE(lua("hall.resolution = 100").find("The resolution of a grid of light probes must be a power of 2 from 8 to 64."), std::string::npos);
+    EXPECT_NE(lua("hall.counts = {2.5, 2, 2}").find("The counts of the probes of a grid must be whole numbers from 2 to 64."), std::string::npos);
+    EXPECT_NE(lua("world:addLightProbeGrid({box = true})").find("Unknown option \"box\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.renderWorld(nodes.newWorld()):removeLightProbeGrid(hall)").find("This grid of light probes belongs to another render world."), std::string::npos);
+
+    fixture.runLua("world:removeLightProbeGrid(hall)");
+    EXPECT_EQ(lua("return world.lightProbeGridCount .. ' ' .. tostring(hall.valid)"), "0 false");
+    EXPECT_NE(lua("hall:refresh()").find("The grid of light probes is not in this render world"), std::string::npos);
+
+    // clang-format off
+    fixture.runLua(R"(
+        tree = require('haylen.nodes3d').tree(nodesWorld)
+        room = tree:add({position = {0, 1, 0}, scale = {2, 2, 2}}):addComponent('lightProbeGrid3d', {size = {4, 3, 5}, update = 'move'})
+        graphics3d.setLightProbeGrid(room, {size = {4, 3, 5}, counts = {3, 2, 3}, resolution = 16})
+        graphics3d.refreshLightProbeGrid(room)
+        room:set('priority', 3)
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(lua("return world.lightProbeGridCount .. ' ' .. room:get('update') .. ' ' .. room:get('resolution') .. ' ' .. room:get('priority') .. ' ' .. f(room:get('size').z, room:get('counts').x)"), "1 once 16 3 5.00 3.00");
+    EXPECT_NE(lua("graphics3d.setLightProbeGrid(tree:add({}):addComponent('light3d'), {})").find("A grid of light probes of a node needs a component of the type \"lightProbeGrid3d\"."), std::string::npos);
+}
+
 TEST_F(RenderWorld3DTest, InstancesReadAndWriteTheirWorld) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}, transform = m.compose({2, 0, 0})})");
     EXPECT_EQ(lua("return world.size .. ' ' .. tostring(instance.valid) .. ' ' .. tostring(world:contains(instance)) .. ' ' .. f(instance.transform:translation().x, instance.bounds.center.x)"), "1 true true 2.00 2.00");

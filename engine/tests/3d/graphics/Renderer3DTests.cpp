@@ -35,6 +35,7 @@
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
+#include "haylen/3d/graphics/LightProbeGridInstance3D.hpp"
 #include "haylen/3d/graphics/LineData3D.hpp"
 #include "haylen/3d/graphics/Lines3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -61,6 +62,9 @@
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightHarmonics3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
+#include "haylen/3d/lighting/LightProbes3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -1696,12 +1700,12 @@ TEST_F(Renderer3DTest, CapturesAReflectionProbeWhenItsUpdateModeSays) {
     // clang-format on
 
     ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().reflectionProbes == 1; }));
-    EXPECT_TRUE(getRenderer().isAwaitingReflectionProbes());
+    EXPECT_TRUE(getRenderer().isAwaitingProbes());
     EXPECT_FALSE(fixture.engine().isFrameComplete());
-    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isAwaitingReflectionProbes(); }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isAwaitingProbes(); }));
     fixture.frames(1);
     EXPECT_TRUE(fixture.engine().isFrameComplete());
-    EXPECT_FALSE(getRenderer().isCapturingReflectionProbes());
+    EXPECT_FALSE(getRenderer().isCapturingProbes());
 
     // Another place, box or intensity changes nothing of what a probe that captures once shows.
     options.position = {0.5F, 0.0F, 0.0F};
@@ -1731,7 +1735,7 @@ TEST_F(Renderer3DTest, CapturesAReflectionProbeWhenItsUpdateModeSays) {
     camera.lookAt({0.0F, 0.0F, 100.0F});
     fixture.frames(2);
     EXPECT_EQ(countFaces(90), 0U);
-    EXPECT_FALSE(getRenderer().isCapturingReflectionProbes());
+    EXPECT_FALSE(getRenderer().isCapturingProbes());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -1759,7 +1763,7 @@ TEST(Renderer3DStartTest, CapturesWholeReflectionProbesUntilTheFirstCompleteFram
     }));
     // clang-format on
     EXPECT_EQ(most, 6U);
-    EXPECT_FALSE(renderer.isAwaitingReflectionProbes());
+    EXPECT_FALSE(renderer.isAwaitingProbes());
 
     rooms->refreshReflectionProbe(first);
     opening.frames(2);
@@ -1775,7 +1779,7 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenTheLightOfAProbeLands) {
     const ReflectionProbeInstance3D probe = world->addReflectionProbe({.resolution = 16, .facesPerFrame = 6});
     camera.effects = {"recording"};
     renderWorldEachFrame();
-    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().reflectionProbes == 1 && !getRenderer().isAwaitingReflectionProbes(); }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().reflectionProbes == 1 && !getRenderer().isAwaitingProbes(); }));
     fixture.frames(4);
     const std::uint64_t still = effect->stillFrames;
     ASSERT_GE(still, 3U);
@@ -1803,12 +1807,86 @@ TEST_F(Renderer3DTest, TakesTheReflectionProbesThatItSeesUpToItsLimit) {
     static_cast<void>(world->addReflectionProbe({.layers = 0}));
     renderWorldEachFrame();
     ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().views == 1; }));
-    EXPECT_FALSE(getRenderer().isAwaitingReflectionProbes());
+    EXPECT_FALSE(getRenderer().isAwaitingProbes());
     fixture.frames(1);
     const Renderer3D::Stats& stats = getRenderer().getStats();
     EXPECT_EQ(stats.reflectionProbes, RenderWorld3D::kMaxViewReflectionProbes);
     EXPECT_EQ(stats.reflectionProbesCut, 3U);
     EXPECT_EQ(stats.reflectionProbeFaces, 0U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A grid of light probes captures its probes over as many frames as it asks for, once for each of its bounces, which stay incomplete until its first light shows, and captures again after a refresh and once its interval passed, then over the grid once. A grid that holds baked probes lights at once and never draws a face, and one whose probes the app takes back captures the world.
+TEST_F(Renderer3DTest, CapturesAGridOfLightProbesWhenItsUpdateModeSays) {
+    using Update = lighting3d::LightProbeGrid3D::Update;
+    constexpr std::size_t kPass = 8 * 6;
+    static_cast<void>(addAt({}, Material3D::create()));
+    lighting3d::LightProbeGrid3D options{.size = {3.0F, 3.0F, 3.0F}, .counts = {2, 2, 2}, .resolution = 8, .probesPerFrame = 2, .bounces = 3};
+    const LightProbeGridInstance3D grid = world->addLightProbeGrid(options);
+    renderWorldEachFrame();
+    // clang-format off
+    const auto countFaces = [this](int frames) {
+        std::size_t faces = 0;
+        for (int frame = 0; frame < frames; ++frame) {
+            fixture.frames(1);
+            const std::size_t drawn = getRenderer().getStats().lightProbeFaces;
+            EXPECT_LE(drawn, 12U);
+            faces += drawn;
+        }
+
+        return faces;
+    };
+    // clang-format on
+
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().lightProbeGrids == 1; }));
+    EXPECT_TRUE(getRenderer().isAwaitingProbes());
+    EXPECT_FALSE(fixture.engine().isFrameComplete());
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isAwaitingProbes(); }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturingProbes(); }));
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+
+    options.intensity = 0.5F;
+    options.priority = 1;
+    world->setLightProbeGrid(grid, options);
+    EXPECT_EQ(countFaces(20), 0U);
+    world->refreshLightProbeGrid(grid);
+    EXPECT_EQ(countFaces(20), 3 * kPass);
+
+    // The interval of a second starts with the capture of the refresh, which draws in the first frames of the count.
+    options.update = Update::Interval;
+    options.updateInterval = 1.0F;
+    world->setLightProbeGrid(grid, options);
+    world->refreshLightProbeGrid(grid);
+    EXPECT_EQ(countFaces(20), 3 * kPass);
+    EXPECT_EQ(countFaces(30), 0U);
+    EXPECT_EQ(countFaces(30), kPass);
+
+    options.update = Update::Once;
+    options.probes = lighting3d::LightProbes3D({.harmonics = std::vector<lighting3d::LightHarmonics3D>(8)});
+    world->setLightProbeGrid(grid, options);
+    world->refreshLightProbeGrid(grid);
+    EXPECT_EQ(countFaces(20), 0U);
+    EXPECT_FALSE(getRenderer().isAwaitingProbes());
+    options.probes.reset();
+    world->setLightProbeGrid(grid, options);
+    EXPECT_EQ(countFaces(20), 3 * kPass);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A view takes at most the grids of light probes that its programs hold, and counts the ones it leaves out.
+TEST_F(Renderer3DTest, TakesTheGridsOfLightProbesThatItSeesUpToItsLimit) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    const lighting3d::LightProbes3D probes({.harmonics = std::vector<lighting3d::LightHarmonics3D>(8)});
+    for (std::size_t index = 0; index < RenderWorld3D::kMaxViewLightProbeGrids + 2; ++index) {
+        static_cast<void>(world->addLightProbeGrid({.position = {static_cast<float>(index) * 0.001F, 0.0F, 0.0F}, .probes = probes}));
+    }
+
+    static_cast<void>(world->addLightProbeGrid({.probes = probes, .visible = false}));
+    renderWorldEachFrame();
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().lightProbeGrids > 0; }));
+    const Renderer3D::Stats& stats = getRenderer().getStats();
+    EXPECT_EQ(stats.lightProbeGrids, RenderWorld3D::kMaxViewLightProbeGrids);
+    EXPECT_EQ(stats.lightProbeGridsCut, 2U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

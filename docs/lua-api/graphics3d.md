@@ -80,6 +80,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setDecal(component, options)`](#graphics3dsetdecalcomponent-options) | Nothing | [The decal component](#the-decal-component) |
 | [`graphics3d.setReflectionProbe(component, options)`](#graphics3dsetreflectionprobecomponent-options) | Nothing | [The reflection probe component](#the-reflection-probe-component) |
 | [`graphics3d.refreshReflectionProbe(component)`](#graphics3drefreshreflectionprobecomponent) | Nothing | [The reflection probe component](#the-reflection-probe-component) |
+| [`graphics3d.setLightProbeGrid(component, options)`](#graphics3dsetlightprobegridcomponent-options) | Nothing | [The light probe grid component](#the-light-probe-grid-component) |
+| [`graphics3d.refreshLightProbeGrid(component)`](#graphics3drefreshlightprobegridcomponent) | Nothing | [The light probe grid component](#the-light-probe-grid-component) |
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.behavior(component)`](#graphics3dbehaviorcomponent) | A [`Behavior3D`](#behavior3d) | [Behavior3D](#behavior3d) |
@@ -1120,6 +1122,49 @@ The properties of the `reflectionProbe3d` component, which `node:addComponent('r
 | `clearColor` | Color | black | The color behind the surfaces of a capture in a world without an environment. |
 | `visible` | boolean | `true` | Whether the probe gives its light while its node is on. |
 
+### The light probe grid component
+
+The `lightProbeGrid3d` component of a [3D node](nodes.md#component) keeps a [grid of light probes](#lightprobegridinstance3d) in the render world of the [world](nodes.md#world) of its tree at the world position and rotation of its node, with its `size` times the world scale of the node, as the [light probes guide](../3d/light-probes.md#grids-of-nodes) explains. The grid joins the world in the next frame, hides while its node is off or scaled to nothing and leaves with its component. A clone of its node shows the whole grid of its source.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local room = tree:add({name = 'hall', position = m.vec3(0, 1.5, 0)})
+local grid = room:addComponent('lightProbeGrid3d', {size = m.vec3(9.6, 2.8, 5.6), counts = m.vec3(7, 3, 5)})
+grid:set('intensity', 1.2)
+```
+
+#### graphics3d.setLightProbeGrid(component, options)
+
+Gives a [`Component`](nodes.md#component) of the type `lightProbeGrid3d` the grid of the table `options`, which takes the options of [`world:addLightProbeGrid`](#worldaddlightprobegridoptions) with their checks and their defaults, such as `probes`, which no property of the component holds and no save of the node keeps. The node gives the `position` and the `rotation` in place of those of the table. A component of another type raises `A grid of light probes of a node needs a component of the type "lightProbeGrid3d".`.
+
+#### graphics3d.refreshLightProbeGrid(component)
+
+Captures the world again for the grid of a [`Component`](nodes.md#component) of the type `lightProbeGrid3d`, as [`grid:refresh`](#gridrefresh) does, with the errors of `graphics3d.setLightProbeGrid` for the component.
+
+#### Light probe grid component properties
+
+The properties of the `lightProbeGrid3d` component, which `node:addComponent('lightProbeGrid3d', options)` takes and `component:set` changes, with the meanings and the errors of the properties of a [`LightProbeGridInstance3D`](#lightprobegridinstance3d).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | Vec3 | `(10, 4, 10)` | The size of the box in meters before the scale of the node, which tweens animate. |
+| `counts` | Vec3 | `(6, 3, 6)` | The probes along the x, y and z axis of the box. |
+| `blendDistance` | number | `1` | The meters outside the faces of the box over which the share of the grid shrinks to nothing, which tweens animate. |
+| `normalBias` | number | `0.2` | How far from a surface along its normal it reads the light, in meters. |
+| `intensity` | number | `1` | The scale of the light of the grid, which tweens animate. |
+| `priority` | integer | `0` | Which grid gives its share first where the light of two meets. |
+| `resolution` | integer | `32` | The side in pixels of the faces of the capture of a probe. |
+| `update` | string | `'once'` | `'once'`, `'interval'` or `'move'`. |
+| `updateInterval` | number | `0` | The seconds between the captures of `'interval'`. |
+| `probesPerFrame` | integer | `1` | The probes that one frame captures. Until the app shows its first complete frame, a frame captures 8. |
+| `bounces` | integer | `2` | How often a capture goes over the grid. |
+| `layers` | integer | every layer | The layers of the instances that take the light of the grid. |
+| `captureLayers` | integer | every layer | The layers of the instances that its captures draw. |
+| `nearPlane` | number | `0.05` | The nearest distance in meters that a capture draws. |
+| `farPlane` | number | `100` | The farthest distance in meters that a capture draws. |
+| `clearColor` | Color | black | The color behind the surfaces of a capture in a world without an environment. |
+| `visible` | boolean | `true` | Whether the grid gives its light while its node is on. |
+
 ### The camera component
 
 The `camera3d` component of a [3D node](nodes.md#component) holds a [`Camera3D`](#camera3d) at the world position and rotation of its node, which looks along the negative z axis of its node, so a camera that a model places or that rides on a moving node goes where its node goes, as the [cameras guide](../3d/cameras.md#cameras-on-nodes) explains. A new component starts from the camera of `graphics3d.newCamera()`, its projection is a property of the component, and `setCamera` gives it the rest of how its view draws. A model gives every camera of its file such a component, with the projection of the file, and a clone of its node draws with the whole camera of its source.
@@ -1591,6 +1636,9 @@ Returns a table with what the 3D views of the last frame drew and the memory tha
 | `reflectionProbes` | integer | The reflection probes that the views took. |
 | `reflectionProbesCut` | integer | The reflection probes past the limit of a view. |
 | `reflectionProbeFaces` | integer | The faces of the captures of reflection probes that the frame drew. |
+| `lightProbeGrids` | integer | The grids of light probes that the views took. |
+| `lightProbeGridsCut` | integer | The grids of light probes past the limit of a view. |
+| `lightProbeFaces` | integer | The faces of the captures of light probes that the frame drew. |
 | `shadowCasters` | integer | The instances that the shadow maps drew, once for each tile that drew them. |
 | `shadowTiles` | integer | The tiles of the shadow atlas that the frame drew. |
 | `shadowTilesCached` | integer | The tiles of spot and point lights that the atlas kept without a draw. |
@@ -1847,7 +1895,7 @@ Returns what the 3D renderer does on this device, before any view draws. An app 
 
 Each answer is a table with two fields, as `effect:support()` returns it. The `state` is `'supported'`, `'fallback'` where views draw something close in its place, or `'unsupported'` where they leave it out. The `reason` is a sentence that says what the device lacks, and an empty string for `'supported'`.
 
-The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
+The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `lightProbeGrids`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
 
 The effects and the antialiasings are the ones of the renderer and the ones that the app and its plugins added, while they are connected.
 
@@ -4204,7 +4252,7 @@ A path outside `shaders/` or without the extension raises `A material graph save
 
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them, the decals that lie on them and the reflection probes that they mirror. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `reflectionProbeCount`, the count of its reflection probes, `occluderCount`, the count of its occluders, `lodGroupCount`, the count of its groups of levels of detail, and `clipGroupCount`, the count of its clip groups, read. The property `origin`, a [`DVec3`](math.md#dvec3), reads the place in the world that the zero of its positions stands for, which is the [origin](nodes3d.md#treeorigin) of the tree of 3D nodes of its scene. Everything in the render world moves with it. These properties read and write:
+What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them, the decals that lie on them, the reflection probes that they mirror and the grids of light probes that hold the light around them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `reflectionProbeCount`, the count of its reflection probes, `lightProbeGridCount`, the count of its grids of light probes, `occluderCount`, the count of its occluders, `lodGroupCount`, the count of its groups of levels of detail, and `clipGroupCount`, the count of its clip groups, read. The property `origin`, a [`DVec3`](math.md#dvec3), reads the place in the world that the zero of its positions stands for, which is the [origin](nodes3d.md#treeorigin) of the tree of 3D nodes of its scene. Everything in the render world moves with it. These properties read and write:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4638,6 +4686,30 @@ Removes a reflection probe of the world. The probe then reads `valid` as `false`
 ```lua
 world:removeReflectionProbe(kitchen)
 print(kitchen.valid) -- false
+```
+
+### world:addLightProbeGrid(options)
+
+Adds a [`LightProbeGridInstance3D`](#lightprobegridinstance3d), whose light the surfaces inside its box take instead of the ambient light of the world, as the [light probes guide](../3d/light-probes.md) explains, and returns it. The renderer captures it once a view sees its box. The table `options` is optional and takes every property of a grid, with its checks. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
+
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
+local hall = world:addLightProbeGrid({position = m.vec3(0, 1.5, 0), size = m.vec3(9.6, 2.8, 5.6), counts = {7, 3, 5}})
+print(world.lightProbeGridCount) -- 1
+```
+
+### world:removeLightProbeGrid(grid)
+
+Removes a grid of light probes of the world. The grid then reads `valid` as `false`, and its other properties raise `The grid of light probes is not in this render world, since it was removed or belongs to another world.` A grid of another world raises `This grid of light probes belongs to another render world.`
+
+```lua
+world:removeLightProbeGrid(hall)
+print(hall.valid) -- false
 ```
 
 ### world:addOccluder(options)
@@ -5500,6 +5572,50 @@ Captures the world again, whatever the `update` of the probe is, such as after a
 
 ```lua
 kitchen:refresh()
+```
+
+## LightProbeGridInstance3D
+
+A grid of light probes of a render world, which keeps its world alive and gives the surfaces inside its box the light that the place around them throws back, as the [light probes guide](../3d/light-probes.md) explains. Its properties read and write the world, and `valid` only reads:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `position` | `Vec3` | `(0, 0, 0)` | The middle of the box in meters. A position that is not finite raises `The position of a grid of light probes must hold finite numbers.` |
+| `rotation` | `Quat` | identity | The turn of the box, kept at a length of 1. A quaternion of length 0 or that is not finite raises `The rotation of a grid of light probes must be a finite quaternion longer than 0.` |
+| `size` | `Vec3` | `(10, 4, 10)` | The width, the height and the depth of the box in meters along its own axes, above 0. The outer probes lie on its faces. Another value raises `The size of a grid of light probes must be a finite width, height and depth in meters above 0.` |
+| `counts` | `Vec3` | `(6, 3, 6)` | The probes along the x, y and z axis of the box, whole numbers from 2 to 64 and at most 16384 in all. A grid with `probes` reads their counts. Other counts raise the errors of [`lighting3d.newLightProbes`](lighting3d.md#lighting3dnewlightprobesoptions). |
+| `blendDistance` | number | `1` | The meters outside the faces of the box over which the share of the grid shrinks to nothing, 0 or more, where 0 ends the grid at its faces. |
+| `normalBias` | number | `0.2` | How far from a surface along its normal it reads the light, in meters, 0 or more, so a wall takes the light of the room in front of it. Another value of either distance raises `The blend distance and the normal bias of a grid of light probes must be finite numbers of meters of 0 or more.` |
+| `intensity` | number | `1` | The scale of the light of the grid, 0 or more. Another value raises `The intensity of a grid of light probes must be a finite number of 0 or more.` |
+| `priority` | integer | `0` | Which grid gives its share first where the light of two meets: the one of the higher priority, and among grids of one priority the one with the smaller box. |
+| `resolution` | integer | `32` | The side in pixels of the faces of the capture of a probe, a power of 2 from 8 to 64. Another value raises `The resolution of a grid of light probes must be a power of 2 from 8 to 64.` |
+| `update` | string | `'once'` | When the grid captures the world again: `'once'`, never by itself, `'interval'`, every `updateInterval` seconds while a view sees its box, or `'move'`, whenever its place or its turn changed. |
+| `updateInterval` | number | `0` | The seconds from the start of a capture to the next one with `'interval'`, 0 or more, where 0 starts the next one as soon as the last one ends. Another value raises `The update interval of a grid of light probes must be a finite number of seconds of 0 or more.` |
+| `probesPerFrame` | integer | `1` | The probes that one frame captures. Until the app shows its first complete frame, a frame captures 8. A count outside 1 to 8 raises `A grid of light probes captures from 1 to 8 probes in a frame.` |
+| `bounces` | integer | `2` | How often a capture goes over the grid, where each pass after the first adds the light that comes around one more corner. A count outside 1 to 8 raises `The light of a grid of light probes takes from 1 to 8 bounces.` |
+| `layers` | integer | every layer | The layers of the instances that take the light of the grid, as bits. |
+| `captureLayers` | integer | every layer | The layers of the instances that its captures draw, as bits. |
+| `nearPlane` | number | `0.05` | The nearest distance in meters that a capture draws, above 0. |
+| `farPlane` | number | `100` | The farthest distance in meters that a capture draws. Planes out of order raise `The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.` |
+| `clearColor` | `Color` | black | The color in sRGB behind the surfaces of a capture in a world without an environment. A color that is not finite raises `The clear color of a grid of light probes must hold finite numbers.` |
+| `probes` | [`LightProbes3D`](lighting3d.md#lightprobes3d) or `nil` | `nil` | The light that the grid shows instead of captures of the world. |
+| `visible` | boolean | `true` | Whether the grid gives its light. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two handles of one grid of one world are `==`.
+
+```lua
+local hall = world:addLightProbeGrid({position = m.vec3(0, 1.5, 0), size = m.vec3(9.6, 2.8, 5.6), counts = {7, 3, 5}})
+hall.intensity = 1.2
+hall.bounces = 3
+```
+
+### grid:refresh()
+
+Captures the world again, whatever the `update` of the grid is, such as after a lamp went on. The grid keeps its light until the new one shows, and a grid with `probes` keeps theirs.
+
+```lua
+hall:refresh()
 ```
 
 ## OccluderInstance3D
@@ -7359,6 +7475,20 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A reflection probe draws from 1 to 6 faces of its capture in a frame.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
 | `The near plane of a reflection probe must be above 0 meters and its far plane a finite distance beyond it.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
 | `The clear color of a reflection probe must hold finite numbers.` | Raised by [ReflectionProbeInstance3D](#reflectionprobeinstance3d), as its section explains. |
+| `The grid of light probes is not in this render world, since it was removed or belongs to another world.` | Raised by the properties of a [LightProbeGridInstance3D](#lightprobegridinstance3d) that left its world. |
+| `This grid of light probes belongs to another render world.` | Raised by `world:removeLightProbeGrid`, as its section explains. |
+| `A grid of light probes of a node needs a component of the type "lightProbeGrid3d".` | Raised by `graphics3d.setLightProbeGrid` and `graphics3d.refreshLightProbeGrid`, as their sections explain. |
+| `The position of a grid of light probes must hold finite numbers.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The rotation of a grid of light probes must be a finite quaternion longer than 0.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The size of a grid of light probes must be a finite width, height and depth in meters above 0.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The blend distance and the normal bias of a grid of light probes must be finite numbers of meters of 0 or more.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The intensity of a grid of light probes must be a finite number of 0 or more.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The resolution of a grid of light probes must be a power of 2 from 8 to 64.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The update interval of a grid of light probes must be a finite number of seconds of 0 or more.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `A grid of light probes captures from 1 to 8 probes in a frame.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The light of a grid of light probes takes from 1 to 8 bounces.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The clear color of a grid of light probes must hold finite numbers.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, `graphics3d.setMorphWeights`, `graphics3d.morphWeights`, `graphics3d.setAttributes`, `graphics3d.attributes`, `graphics3d.setBatch`, `graphics3d.clearBatch` and `graphics3d.batch`, as their sections explain. |

@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/CopyBlocks3D.hpp"
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
+#include "haylen/3d/graphics/LightProbeGridInstance3D.hpp"
 #include "haylen/3d/graphics/LodGroups3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -29,6 +30,7 @@
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -152,6 +154,9 @@ class RenderWorld3D final {
     // The most reflection probes that light one view, the ones that cover the most of it.
     static constexpr std::size_t kMaxViewReflectionProbes = 32;
 
+    // The most grids of light probes that light one view, the ones that cover the most of it.
+    static constexpr std::size_t kMaxViewLightProbeGrids = 16;
+
     // A picture that the world projects onto the lit surfaces inside a box, such as a bullet hole, a stain, a poster or a road marking, without a mesh of its own: the box of `size` meters around its position, whose width runs along the `x` axis of its rotation, its height along its `y` axis and its depth along its `z` axis, and which projects along negative `z`, as a camera looks. The surfaces take it before their lights, so it lies on them exactly and takes their light and shadows. The width and the height of the box show the whole of its textures, or the part of them that `region` names in shares of their size, as a sheet of several decals gives.
     struct DecalOptions {
         math::Vec3 position{};
@@ -206,6 +211,13 @@ class RenderWorld3D final {
     // A reflection probe of the world with the number of its turn, which grows with every probe that the world adds, and the count of the refreshes that the app asked it for.
     struct ReflectionProbe {
         lighting3d::ReflectionProbe3D probe{};
+        std::uint64_t turn = 0;
+        std::uint64_t refreshes = 0;
+    };
+
+    // A grid of light probes of the world, as a reflection probe is one.
+    struct LightProbeGrid {
+        lighting3d::LightProbeGrid3D grid{};
         std::uint64_t turn = 0;
         std::uint64_t refreshes = 0;
     };
@@ -733,6 +745,28 @@ class RenderWorld3D final {
         return reflectionProbes;
     }
 
+    // Adds a grid of light probes, whose rotation the world keeps at a length of 1, with the errors of `lighting3d::LightProbeGrid3D::check`. The renderer captures its probes once a view sees its box, unless it holds baked ones, and until its first light shows, the surfaces inside the box take the ambient light of the world.
+    LightProbeGridInstance3D addLightProbeGrid(const lighting3d::LightProbeGrid3D& grid);
+
+    // Removes a grid of light probes, and does nothing for a handle that names none.
+    void removeLightProbeGrid(LightProbeGridInstance3D grid);
+    [[nodiscard]] bool containsLightProbeGrid(LightProbeGridInstance3D grid) const noexcept;
+    [[nodiscard]] std::size_t getLightProbeGridCount() const noexcept {
+        return lightProbeGrids.size();
+    }
+
+    // Changes a grid of light probes, checked as `addLightProbeGrid` checks it, which keeps its light until its next capture shows. Throws `std::invalid_argument` for a handle that names no grid.
+    void setLightProbeGrid(LightProbeGridInstance3D grid, const lighting3d::LightProbeGrid3D& value);
+    [[nodiscard]] const lighting3d::LightProbeGrid3D& getLightProbeGrid(LightProbeGridInstance3D grid) const;
+
+    // Captures the world again for a grid of light probes, such as after a wall fell or the sun moved on, whatever its update mode is. Throws `std::invalid_argument` for a handle that names no grid.
+    void refreshLightProbeGrid(LightProbeGridInstance3D grid);
+
+    // The grids of light probes of the world, which the renderer reads. A removal moves the last grid into the place it leaves.
+    [[nodiscard]] std::span<const LightProbeGrid> getLightProbeGrids() const noexcept {
+        return lightProbeGrids;
+    }
+
     // Adds an occluder. Throws `std::invalid_argument` for a transform that is not finite or a size whose sides are not finite numbers above 0.
     OccluderInstance3D addOccluder(const OccluderOptions& options);
 
@@ -920,6 +954,7 @@ class RenderWorld3D final {
     [[nodiscard]] std::uint32_t placeOf(LightInstance3D light) const;
     [[nodiscard]] std::uint32_t placeOf(DecalInstance3D decal) const;
     [[nodiscard]] std::uint32_t placeOf(ReflectionProbeInstance3D probe) const;
+    [[nodiscard]] std::uint32_t placeOf(LightProbeGridInstance3D grid) const;
     [[nodiscard]] std::uint32_t placeOf(OccluderInstance3D occluder) const;
 
     // A light that comes to shine by a profile takes it into the profiles of the world, past the profiles that it holds already, and a light that leaves one gives it back, so a profile that no light shines by leaves the list.
@@ -1039,6 +1074,9 @@ class RenderWorld3D final {
     std::vector<ReflectionProbe> reflectionProbes;
     Slots reflectionProbeSlots;
     std::uint64_t lastReflectionProbeTurn = 0;
+    std::vector<LightProbeGrid> lightProbeGrids;
+    Slots lightProbeGridSlots;
+    std::uint64_t lastLightProbeGridTurn = 0;
     std::vector<OccluderOptions> occluders;
     std::vector<Occluder> placedOccluders;
     Slots occluderSlots;

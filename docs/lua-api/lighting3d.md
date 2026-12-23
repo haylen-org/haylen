@@ -1,6 +1,6 @@
 # 📖 `haylen.lighting3d`
 
-The module `haylen.lighting3d` makes the environments of 3D worlds and cameras: the sky around a scene, the ambient light and the reflections that it gives the surfaces, and the background that a view shows behind them. It also reads the profiles of real lamps, which the [lights](graphics3d.md#lightinstance3d) of a world shine by. The [environment guide](../3d/environment.md) explains how an environment lights a scene and what a bake costs.
+The module `haylen.lighting3d` makes the environments of 3D worlds and cameras: the sky around a scene, the ambient light and the reflections that it gives the surfaces, and the background that a view shows behind them. It also holds the light of [light probes](../3d/light-probes.md) and reads the profiles of real lamps, which the [lights](graphics3d.md#lightinstance3d) of a world shine by. The [environment guide](../3d/environment.md) explains how an environment lights a scene and what a bake costs.
 
 ```lua
 local lighting3d = require('haylen.lighting3d')
@@ -13,6 +13,8 @@ The module has these functions, which the sections of what they make describe.
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`lighting3d.newEnvironment(options)`](#lighting3dnewenvironmentoptions) | A new environment | [Environment3D](#environment3d) |
+| [`lighting3d.newLightHarmonics(colors)`](#lighting3dnewlightharmonicscolors) | The light around a point | [LightHarmonics3D](#lightharmonics3d) |
+| [`lighting3d.newLightProbes(options)`](#lighting3dnewlightprobesoptions) | The light of a grid of probes | [LightProbes3D](#lightprobes3d) |
 | [`lighting3d.newLightProfile(text, name)`](#lighting3dnewlightprofiletext-name) | A new light profile | [LightProfile3D](#lightprofile3d) |
 
 ## Environment3D
@@ -115,11 +117,85 @@ local straightDown = profile:sample(0, 0)
 local sideways = profile:sample(math.pi / 2, 0)
 ```
 
+## LightHarmonics3D
+
+The light that reaches a point from every side, as the nine spherical harmonics of the first three bands of its radiance in linear light, as the [light probes guide](../3d/light-probes.md#probes-with-light-of-your-own) explains. Two values compare equal with `==` when their colors are the same.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `colors` | list of nine `Vec3` | The colors of the harmonics in the units of the light, in the order `1`, `y`, `z`, `x`, `xy`, `yz`, `3z² - 1`, `xz` and `x² - y²`. It only reads, and the `ambientHarmonics` of an [`Environment3D`](#environment3d) take it. |
+
+### lighting3d.newLightHarmonics(colors)
+
+Returns the light of the list `colors`, or no light without one. A list of another length raises `The harmonics of a light need a list of nine colors, one for each harmonic of the first three bands.`, and a number that is not finite `The harmonics of a light must be nine colors of finite numbers.`
+
+### harmonics:addLight(direction, radiance, solidAngle)
+
+Adds light that comes from a `direction`, a `Vec3` of any length above 0 toward the light. The `radiance` is its color in linear light, a `Vec3`, and the `solidAngle` the part of the surroundings that it fills in steradians, where the whole sphere is `4 * math.pi`.
+
+### harmonics:add(other, share)
+
+Adds the light of other harmonics times `share`, a number of `1` by default.
+
+### harmonics:illuminance(normal)
+
+Returns the light that falls on a surface that faces the direction `normal`, as a `Vec3` of linear light. A white matte surface sends it divided by `math.pi` to the eye.
+
+```lua
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+
+local light = lighting3d.newLightHarmonics()
+light:addLight(m.vec3(0, 1, 0), m.vec3(1, 0.9, 0.8), 0.5)
+print(light:illuminance(m.vec3(0, 1, 0)).x > light:illuminance(m.vec3(1, 0, 0)).x) -- true
+```
+
+## LightProbes3D
+
+The light of the probes of a grid, which a [`LightProbeGridInstance3D`](graphics3d.md#lightprobegridinstance3d) takes as its `probes` instead of captures of the world. It holds no place and no size, so one value lights grids anywhere. Its copies share their light, and two values compare equal with `==` when they share it.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `counts` | `Vec3` | The probes along the x, y and z axis of the grid. |
+| `weights` | list of numbers | How much the light of each probe counts, from 0 to 1. |
+
+### lighting3d.newLightProbes(options)
+
+Returns the light of the table `options`. An unknown key raises `Unknown option "<key>".`
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `counts` | `Vec3` | `(2, 2, 2)` | The probes along each axis, whole numbers from 2 to 64. Others raise `The counts of the probes of a grid must be whole numbers from 2 to 64.`, and more than 16384 in all raise `A grid of light probes holds at most 16384 probes.` |
+| `harmonics` | list of [`LightHarmonics3D`](#lightharmonics3d) or [`FloatBuffer`](collections.md#floatbuffer) | | The light of each probe along x first, then along z and then along y. A buffer holds 27 numbers for each probe, the red, green and blue of its nine harmonics one after the other. |
+| `weights` | list of numbers | `1` for every probe | How much the light of each probe counts, from 0 to 1, such as 0 for a probe inside a wall. |
+
+A count of harmonics that does not fit raises such as `A grid of 2 by 2 by 3 probes takes the light of 12 probes, not of 8.`, a buffer of another length `A buffer of the light of probes holds 27 numbers for each probe, three for each of its nine harmonics.`, a count of weights that does not fit such as `A grid of 8 probes takes one weight for each of them, not 7.`, light that is not finite `The light of the probes of a grid must hold finite numbers.` and a weight outside its range `The weights of the probes of a grid must be from 0 to 1.`
+
+```lua
+local collections = require('haylen.collections')
+local lighting3d = require('haylen.lighting3d')
+
+local numbers = collections.newFloatBuffer(8 * 27)
+for probe = 0, 7 do
+    numbers[probe * 27 + 1] = 1.5
+end
+
+local probes = lighting3d.newLightProbes({counts = {2, 2, 2}, harmonics = numbers})
+```
+
+### probes:harmonics()
+
+Returns the light of every probe as a new `FloatBuffer` in the layout that `lighting3d.newLightProbes` takes, such as to write it into a file.
+
+### probes:sample(place)
+
+Returns the [`LightHarmonics3D`](#lightharmonics3d) at a `place` of the grid, a `Vec3` from 0 to 1 along each of its axes, blended between the eight probes around it as the renderer blends them. A place outside takes the light of the nearest side, and a place whose probes all weigh 0 takes none.
+
 ## Errors
 
 | Message | Cause |
 | --- | --- |
-| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment` and by the tables of `gradient`, `atmosphere` and `background`. |
+| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment` by the tables of `gradient`, `atmosphere` and `background` and by `lighting3d.newLightProbes`. |
 | `An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.` | Raised for a `'panorama'` sky without a flat `texture`. |
 | `An environment with a cube sky needs a cube texture of six faces.` | Raised for a `'cube'` sky without a cube `texture`. |
 | `An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for a `'faces'` sky whose `faces` are missing, not square and flat, or of different sizes. |
@@ -140,4 +216,13 @@ local sideways = profile:sample(math.pi / 2, 0)
 | `The sea level of an atmosphere must be a finite height in meters.` | Raised for a `seaLevel` that is not finite. |
 | `The resolution of an environment must be a power of 2 from 16 to 2048, the side of the faces of the cube that its sky bakes into.` | Raised for another `resolution`. |
 | `A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.` | Raised when a camera that clears to `'environment'` draws a world without an environment and has none of its own. |
+| `The harmonics of a light need a list of nine colors, one for each harmonic of the first three bands.` | Raised by `lighting3d.newLightHarmonics` for a list of another length. |
+| `The harmonics of a light must be nine colors of finite numbers.` | Raised by `lighting3d.newLightHarmonics` for a number that is not finite. |
+| `The counts of the probes of a grid must be whole numbers from 2 to 64.` | Raised by `lighting3d.newLightProbes` and by the `counts` of a grid of light probes for another number. |
+| `A grid of light probes holds at most 16384 probes.` | Raised by the same for more probes in all. |
+| `A grid of <x> by <y> by <z> probes takes the light of <count> probes, not of <count>.` | Raised by `lighting3d.newLightProbes` for `harmonics` that do not fit the counts. |
+| `A buffer of the light of probes holds 27 numbers for each probe, three for each of its nine harmonics.` | Raised by `lighting3d.newLightProbes` for a buffer of another length. |
+| `A grid of <count> probes takes one weight for each of them, not <count>.` | Raised by `lighting3d.newLightProbes` for `weights` that do not fit the counts. |
+| `The light of the probes of a grid must hold finite numbers.` | Raised by `lighting3d.newLightProbes` for light that is not finite. |
+| `The weights of the probes of a grid must be from 0 to 1.` | Raised by `lighting3d.newLightProbes` for a weight outside its range. |
 | `The IES file "<name>" <reason>.` | Raised by `lighting3d.newLightProfile` and a load of a `lightProfile3d` asset for a text that is no IES file that Haylen reads, as [LightProfile3D](#lightprofile3d) explains. |

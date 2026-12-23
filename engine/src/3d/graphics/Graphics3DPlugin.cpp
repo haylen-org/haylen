@@ -22,6 +22,7 @@
 #include "3d/graphics/GuiPanelComponent3D.hpp"
 #include "3d/graphics/GuiPanels3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
+#include "3d/graphics/LightProbeGridComponent3D.hpp"
 #include "3d/graphics/LineComponent3D.hpp"
 #include "3d/graphics/LodGroupComponent3D.hpp"
 #include "3d/graphics/MaterialFile3D.hpp"
@@ -204,6 +205,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     decal = std::make_shared<DecalComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     reflectionProbe = std::make_shared<ReflectionProbeComponent3D>(engine.getTypes(), mesh);
+    lightProbeGrid = std::make_shared<LightProbeGridComponent3D>(engine.getTypes(), mesh);
     camera = std::make_shared<CameraComponent3D>(engine.getTypes(), *this);
     behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
@@ -234,6 +236,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(light);
         plugin->getComponentTypes().add(decal);
         plugin->getComponentTypes().add(reflectionProbe);
+        plugin->getComponentTypes().add(lightProbeGrid);
         plugin->getComponentTypes().add(camera);
         plugin->getComponentTypes().add(behavior);
         plugin->getComponentTypes().add(sprites);
@@ -740,7 +743,7 @@ void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
 
 void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     waters->endFrame();
-    if (renderer.isCompilingPipelines() || renderer.isAwaitingReflectionProbes() || waters->isWaiting()) {
+    if (renderer.isCompilingPipelines() || renderer.isAwaitingProbes() || waters->isWaiting()) {
         engine.getFrames().markIncomplete();
     }
 }
@@ -755,7 +758,7 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
     const double time = engine.getFrames().getTime();
     const double elapsed = time - std::exchange(linesTime, time);
     const bool ended = renderer.getDebugDraw().advance(static_cast<float>(elapsed));
-    renderer.advanceReflectionProbes(elapsed);
+    renderer.advanceProbes(elapsed);
     if (settled || ended || isMoving() || visibility->hasNews()) {
         engine.getFrames().requestFrame(getLifetime());
     }
@@ -768,7 +771,7 @@ bool Graphics3DPlugin::isMoving() const {
         return atlas && atlas->isDrawing();
     });
     // clang-format on
-    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isChangingQuality() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingReflectionProbes() || waters->isWaiting()));
+    return draws || (renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isChangingQuality() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments() || renderer.isCapturingProbes() || waters->isWaiting()));
 }
 
 Camera3D Graphics3DPlugin::makeCamera() const {
@@ -981,22 +984,47 @@ std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getReflectionProbe
 
 void Graphics3DPlugin::setReflectionProbe(const nodes::Component& component, const lighting3d::ReflectionProbe3D& value) const {
     checkReflectionProbeComponent(component);
-    ReflectionProbeComponent3D::setReflectionProbe(component, value);
+    ReflectionProbeComponent3D::Pool::set(component, value);
 }
 
 lighting3d::ReflectionProbe3D Graphics3DPlugin::getReflectionProbe(const nodes::Component& component) const {
     checkReflectionProbeComponent(component);
-    return ReflectionProbeComponent3D::getReflectionProbe(component);
+    return ReflectionProbeComponent3D::Pool::get(component);
 }
 
 void Graphics3DPlugin::refreshReflectionProbe(const nodes::Component& component) const {
     checkReflectionProbeComponent(component);
-    ReflectionProbeComponent3D::refreshReflectionProbe(component);
+    ReflectionProbeComponent3D::Pool::refresh(component);
 }
 
 void Graphics3DPlugin::checkReflectionProbeComponent(const nodes::Component& component) const {
     if (component.getType() != reflectionProbe) {
         throw std::invalid_argument("A reflection probe of a node needs a component of the type \"reflectionProbe3d\".");
+    }
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLightProbeGridType() const noexcept {
+    return lightProbeGrid;
+}
+
+void Graphics3DPlugin::setLightProbeGrid(const nodes::Component& component, const lighting3d::LightProbeGrid3D& value) const {
+    checkLightProbeGridComponent(component);
+    LightProbeGridComponent3D::Pool::set(component, value);
+}
+
+lighting3d::LightProbeGrid3D Graphics3DPlugin::getLightProbeGrid(const nodes::Component& component) const {
+    checkLightProbeGridComponent(component);
+    return LightProbeGridComponent3D::Pool::get(component);
+}
+
+void Graphics3DPlugin::refreshLightProbeGrid(const nodes::Component& component) const {
+    checkLightProbeGridComponent(component);
+    LightProbeGridComponent3D::Pool::refresh(component);
+}
+
+void Graphics3DPlugin::checkLightProbeGridComponent(const nodes::Component& component) const {
+    if (component.getType() != lightProbeGrid) {
+        throw std::invalid_argument("A grid of light probes of a node needs a component of the type \"lightProbeGrid3d\".");
     }
 }
 

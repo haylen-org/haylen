@@ -96,6 +96,10 @@ void RenderWorld3D::setOrigin(const math::DVec3& value) {
         reflection.probe.position = offset.rebase(reflection.probe.position);
     }
 
+    for (LightProbeGrid& held : lightProbeGrids) {
+        held.grid.position = offset.rebase(held.grid.position);
+    }
+
     for (std::size_t place = 0; place < occluders.size(); ++place) {
         occluders[place].transform = offset.rebase(occluders[place].transform);
         placedOccluders[place] = placeOccluder(occluders[place]);
@@ -1491,6 +1495,52 @@ void RenderWorld3D::refreshReflectionProbe(ReflectionProbeInstance3D probe) {
     ++reflectionProbes[placeOf(probe)].refreshes;
 }
 
+LightProbeGridInstance3D RenderWorld3D::addLightProbeGrid(const lighting3d::LightProbeGrid3D& grid) {
+    checkThread();
+    const lighting3d::LightProbeGrid3D checked = lighting3d::LightProbeGrid3D::check(grid);
+    const auto place = static_cast<std::uint32_t>(lightProbeGrids.size());
+    lightProbeGrids.push_back({.grid = checked, .turn = ++lastLightProbeGridTurn});
+    const auto [slot, generation] = lightProbeGridSlots.claim(place);
+    return {.slot = slot, .generation = generation};
+}
+
+void RenderWorld3D::removeLightProbeGrid(LightProbeGridInstance3D grid) {
+    checkThread();
+    if (!containsLightProbeGrid(grid)) {
+        return;
+    }
+
+    // The last grid moves into the place that the removed one leaves, so the array stays contiguous.
+    const std::uint32_t place = lightProbeGridSlots.getPlace(grid.slot);
+    const auto last = static_cast<std::uint32_t>(lightProbeGrids.size() - 1);
+    if (place != last) {
+        lightProbeGrids[place] = std::move(lightProbeGrids[last]);
+        lightProbeGridSlots.move(last, place);
+    }
+
+    lightProbeGrids.pop_back();
+    lightProbeGridSlots.release(grid.slot);
+}
+
+bool RenderWorld3D::containsLightProbeGrid(LightProbeGridInstance3D grid) const noexcept {
+    return grid.isValid() && lightProbeGridSlots.contains(grid.slot, grid.generation);
+}
+
+void RenderWorld3D::setLightProbeGrid(LightProbeGridInstance3D grid, const lighting3d::LightProbeGrid3D& value) {
+    checkThread();
+    const std::uint32_t place = placeOf(grid);
+    lightProbeGrids[place].grid = lighting3d::LightProbeGrid3D::check(value);
+}
+
+const lighting3d::LightProbeGrid3D& RenderWorld3D::getLightProbeGrid(LightProbeGridInstance3D grid) const {
+    return lightProbeGrids[placeOf(grid)].grid;
+}
+
+void RenderWorld3D::refreshLightProbeGrid(LightProbeGridInstance3D grid) {
+    checkThread();
+    ++lightProbeGrids[placeOf(grid)].refreshes;
+}
+
 OccluderInstance3D RenderWorld3D::addOccluder(const OccluderOptions& options) {
     checkThread();
     const Occluder placed = placeOccluder(options);
@@ -1739,6 +1789,14 @@ std::uint32_t RenderWorld3D::placeOf(ReflectionProbeInstance3D probe) const {
     }
 
     return reflectionProbeSlots.getPlace(probe.slot);
+}
+
+std::uint32_t RenderWorld3D::placeOf(LightProbeGridInstance3D grid) const {
+    if (!containsLightProbeGrid(grid)) {
+        throw std::invalid_argument("The grid of light probes is not in this render world, since it was removed or belongs to another world.");
+    }
+
+    return lightProbeGridSlots.getPlace(grid.slot);
 }
 
 std::uint32_t RenderWorld3D::placeOf(OccluderInstance3D occluder) const {

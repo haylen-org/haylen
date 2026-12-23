@@ -9,36 +9,51 @@
 
 namespace haylen::graphics3d {
 
-// Blocks of mixed sides fill the pages without touching each other, and the room of those that left serves new ones, of another side once a whole shelf is free.
+// Blocks of mixed sizes fill the pages without touching each other, and the room of those that left serves new ones, of another size once a whole shelf is free.
 TEST(ProbeTiles3DTest, KeepsBlocksApartAndServesTheRoomOfThoseThatLeft) {
     constexpr int kWidth = 512;
     constexpr int kHeight = 256;
     ProbeTiles3D tiles(kWidth, kHeight, 2);
-    EXPECT_EQ(tiles.getLargestSide(), 256);
-    EXPECT_FALSE(tiles.take(512).has_value());
+    EXPECT_FALSE(tiles.take(kWidth + 1, 8).has_value());
 
     std::vector<ProbeTiles3D::Tile> held;
-    for (const int side : {128, 32, 64, 32, 256, 128, 64}) {
-        const std::optional<ProbeTiles3D::Tile> tile = tiles.take(side);
-        ASSERT_TRUE(tile.has_value()) << side;
-        EXPECT_LE(tile->x + side + side / 2, kWidth) << side;
-        EXPECT_LE(tile->y + side, kHeight) << side;
+    for (const auto& [width, height] : {std::array{192, 128}, std::array{42, 30}, std::array{96, 64}, std::array{42, 30}, std::array{384, 256}, std::array{192, 128}, std::array{96, 64}}) {
+        const std::optional<ProbeTiles3D::Tile> tile = tiles.take(width, height);
+        ASSERT_TRUE(tile.has_value()) << width;
+        EXPECT_LE(tile->x + width, kWidth) << width;
+        EXPECT_LE(tile->y + height, kHeight) << width;
         for (const ProbeTiles3D::Tile& other : held) {
-            const bool apart = tile->page != other.page || tile->x + side + side / 2 <= other.x || other.x + other.side + other.side / 2 <= tile->x || tile->y + side <= other.y || other.y + other.side <= tile->y;
-            EXPECT_TRUE(apart) << side << " over " << other.side;
+            const bool apart = tile->page != other.page || tile->x + width <= other.x || other.x + other.width <= tile->x || tile->y + height <= other.y || other.y + other.height <= tile->y;
+            EXPECT_TRUE(apart) << width << " over " << other.width;
         }
 
         held.push_back(*tile);
     }
 
     EXPECT_EQ(tiles.getPageCount(), 2);
-    EXPECT_FALSE(tiles.take(256).has_value());
+    EXPECT_FALSE(tiles.take(384, 256).has_value());
 
-    // The page of the block of 256 holds nothing else, so the block that takes its place may be of any side, and the pages end at the last block.
-    const auto large = std::ranges::find(held, 256, &ProbeTiles3D::Tile::side);
+    // The page of the largest block holds nothing else, so the block that takes its place may be of any size, and the pages end at the last block.
+    const auto large = std::ranges::find(held, 384, &ProbeTiles3D::Tile::width);
     tiles.release(*large);
     EXPECT_EQ(tiles.getPageCount(), 1);
-    EXPECT_EQ(tiles.take(256), *large);
+    EXPECT_TRUE(tiles.take(384, 256).has_value());
+}
+
+// A full page serves a new block with the room of the block that no view used for longest, and never with that of one in use.
+TEST(ProbeTiles3DTest, TakesTheRoomOfTheBlockUnusedForLongest) {
+    ProbeTiles3D tiles(256, 128, 1);
+    const std::optional<ProbeTiles3D::Tile> first = tiles.take(128, 128);
+    const std::optional<ProbeTiles3D::Tile> second = tiles.take(128, 128);
+    ASSERT_TRUE(first && second);
+    EXPECT_FALSE(tiles.take(128, 128).has_value());
+
+    tiles.beginFrame(4);
+    EXPECT_TRUE(tiles.use(*first));
+    tiles.beginFrame(5);
+    EXPECT_TRUE(tiles.take(128, 128).has_value());
+    EXPECT_FALSE(tiles.use(*second));
+    EXPECT_TRUE(tiles.use(*first));
 }
 
 } // namespace haylen::graphics3d

@@ -1,58 +1,82 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
 
 namespace haylen::graphics3d {
 
-// The places of the reflection probes in the pages of an image, which every page holds at one size. A probe takes a square for its first level with half its width beside it for the smaller ones, so its block is one and a half sides wide and one side high. Blocks of one side stand next to each other on shelves as high as the side, and a shelf that empties gives its room back.
+// The places of the light of the reflection probes and of the grids of light probes in the pages of an image, which every page holds at one size. Blocks of one size stand next to each other on shelves as high as they are, and a shelf that empties gives its room back. A block that no view used for a frame gives its place up once another one needs the room, the one unused for longest first.
 class ProbeTiles3D final {
   public:
-    // The page of a probe, the corner of its block and the side of its first level, in texels.
+    // The page of a block, its corner and its size in texels, with the number that names it, which no other block takes.
     struct Tile {
         int page = 0;
         int x = 0;
         int y = 0;
-        int side = 0;
-
-        friend bool operator==(const Tile&, const Tile&) = default;
+        int width = 0;
+        int height = 0;
+        std::uint32_t id = 0;
     };
 
-    // Takes the size of a page in texels, whose width holds at most 64 blocks of the smallest side that the probes ask for, and the most pages.
+    // Takes the size of a page in texels and the most pages.
     ProbeTiles3D(int pageWidth, int pageHeight, int maxPages) noexcept;
 
-    // The place of a new probe in the first page with room for it, or nothing once no page has any.
-    [[nodiscard]] std::optional<Tile> take(int side);
+    [[nodiscard]] int getPageWidth() const noexcept {
+        return width;
+    }
+    [[nodiscard]] int getPageHeight() const noexcept {
+        return height;
+    }
 
-    // Gives the place of a probe back.
+    void beginFrame(std::uint64_t value) noexcept {
+        frame = value;
+    }
+
+    // The place of a new block in the first page with room for it, or nothing once the blocks in use leave none.
+    [[nodiscard]] std::optional<Tile> take(int blockWidth, int blockHeight);
+
+    // Keeps a block for this frame and the next one. Returns `false` once the block gave its place up.
+    [[nodiscard]] bool use(const Tile& tile) noexcept;
+
+    // Gives the place of a block back.
     void release(const Tile& tile);
 
-    // The pages up to the last one that holds a probe.
+    // The pages up to the last one that holds a block.
     [[nodiscard]] int getPageCount() const noexcept;
 
-    // The largest power of 2 whose block fits a page.
-    [[nodiscard]] int getLargestSide() const noexcept;
-
   private:
-    // A row of blocks of one side in a page, with a bit for each block that a probe holds.
+    // A place on a shelf, with the number of its block, or 0 while it is free, and the frame that used it last.
+    struct Slot {
+        std::uint32_t id = 0;
+        std::uint64_t usedFrame = 0;
+    };
+
+    // A row of blocks of one size in a page.
     struct Shelf {
         int page = 0;
         int y = 0;
-        int side = 0;
-        std::uint64_t taken = 0;
+        int width = 0;
+        int height = 0;
+        std::vector<Slot> slots;
     };
 
-    [[nodiscard]] static int getBlockWidth(int side) noexcept {
-        return side + side / 2;
-    }
+    [[nodiscard]] std::optional<Tile> findRoom(int blockWidth, int blockHeight);
 
-    // The highest free row of a page for a shelf of a side, or nothing for a page without room for it.
-    [[nodiscard]] std::optional<int> findRow(int page, int side) const noexcept;
+    // Frees the block that no view used for longest, or returns `false` while every one is in use.
+    [[nodiscard]] bool evictOldest();
+
+    void release(std::uint32_t id);
+
+    // The highest free row of a page for a shelf of a height, or nothing for a page without room for it.
+    [[nodiscard]] std::optional<int> findRow(int page, int blockHeight) const noexcept;
 
     int width = 0;
     int height = 0;
     int pages = 0;
+    std::uint32_t lastId = 0;
+    std::uint64_t frame = 0;
     std::vector<Shelf> shelves;
 };
 

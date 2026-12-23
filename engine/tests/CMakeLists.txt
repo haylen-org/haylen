@@ -127,6 +127,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/InstanceAssembly3DTests.cpp
   3d/graphics/InstanceAttributes3DTests.cpp
   3d/graphics/LightClusters3DTests.cpp
+  3d/graphics/LightProbeGridComponent3DTests.cpp
   3d/graphics/MapTexture3DTests.cpp
   3d/graphics/Material3DTests.cpp
   3d/graphics/MaterialFile3DTests.cpp
@@ -202,6 +203,8 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/XrHands3DTests.cpp
   3d/lighting/Environment3DTests.cpp
   3d/lighting/Light3DTests.cpp
+  3d/lighting/LightHarmonics3DTests.cpp
+  3d/lighting/LightProbes3DTests.cpp
   3d/lighting/LightProfile3DTests.cpp
   3d/navigation/AgentComponent3DTests.cpp
   3d/navigation/Backends3DTests.cpp

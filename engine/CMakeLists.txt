@@ -209,6 +209,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/lighting/Environment3D.cpp
   src/3d/lighting/IesReader3D.cpp
   src/3d/lighting/Light3D.cpp
+  src/3d/lighting/LightHarmonics3D.cpp
+  src/3d/lighting/LightProbeGrid3D.cpp
+  src/3d/lighting/LightProbes3D.cpp
   src/3d/lighting/LightProfile3D.cpp
   src/3d/lighting/ReflectionProbe3D.cpp
   src/3d/nodes/BehaviorCall3D.cpp
@@ -1781,6 +1784,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightClusters3D.cpp
     src/3d/graphics/LightCulling3D.cpp
     src/3d/graphics/LightLayers3D.cpp
+    src/3d/graphics/LightProbeGridComponent3D.cpp
+    src/3d/graphics/LightProbeGrids3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/LinearTints3D.cpp
     src/3d/graphics/LightmapSeams3D.cpp

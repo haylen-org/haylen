@@ -1,46 +1,96 @@
 #include "3d/graphics/ProbeTiles3D.hpp"
 
 #include <algorithm>
-#include <bit>
 
 namespace haylen::graphics3d {
 
 ProbeTiles3D::ProbeTiles3D(int pageWidth, int pageHeight, int maxPages) noexcept : width(pageWidth), height(pageHeight), pages(maxPages) {}
 
-std::optional<ProbeTiles3D::Tile> ProbeTiles3D::take(int side) {
-    const int blocks = width / getBlockWidth(side);
-    if (blocks == 0 || side > height) {
+std::optional<ProbeTiles3D::Tile> ProbeTiles3D::take(int blockWidth, int blockHeight) {
+    if (blockWidth > width || blockHeight > height) {
         return std::nullopt;
     }
 
+    std::optional<Tile> tile = findRoom(blockWidth, blockHeight);
+    while (!tile && evictOldest()) {
+        tile = findRoom(blockWidth, blockHeight);
+    }
+
+    return tile;
+}
+
+std::optional<ProbeTiles3D::Tile> ProbeTiles3D::findRoom(int blockWidth, int blockHeight) {
     for (int page = 0; page < pages; ++page) {
-        for (Shelf& shelf : shelves) {
-            const int block = std::countr_one(shelf.taken);
-            if (shelf.page == page && shelf.side == side && block < blocks) {
-                shelf.taken |= std::uint64_t{1} << static_cast<unsigned>(block);
-                return Tile{.page = page, .x = block * getBlockWidth(side), .y = shelf.y, .side = side};
+        // clang-format off
+        auto shelf = std::ranges::find_if(shelves, [&](const Shelf& held) {
+            return held.page == page && held.width == blockWidth && held.height == blockHeight && std::ranges::find(held.slots, 0U, &Slot::id) != held.slots.end();
+        });
+        // clang-format on
+        if (shelf == shelves.end()) {
+            const std::optional<int> row = findRow(page, blockHeight);
+            if (!row) {
+                continue;
             }
+
+            shelf = shelves.insert(shelves.end(), Shelf{.page = page, .y = *row, .width = blockWidth, .height = blockHeight, .slots = std::vector<Slot>(static_cast<std::size_t>(width / blockWidth))});
         }
 
-        if (const std::optional<int> row = findRow(page, side)) {
-            shelves.push_back({.page = page, .y = *row, .side = side, .taken = 1});
-            return Tile{.page = page, .x = 0, .y = *row, .side = side};
-        }
+        const auto slot = std::ranges::find(shelf->slots, 0U, &Slot::id);
+        *slot = {.id = ++lastId, .usedFrame = frame};
+        return Tile{.page = page, .x = static_cast<int>(slot - shelf->slots.begin()) * blockWidth, .y = shelf->y, .width = blockWidth, .height = blockHeight, .id = lastId};
     }
 
     return std::nullopt;
 }
 
-void ProbeTiles3D::release(const Tile& tile) {
-    const auto shelf = std::ranges::find_if(shelves, [&tile](const Shelf& held) { return held.page == tile.page && held.y == tile.y; });
-    if (shelf == shelves.end()) {
-        return;
+bool ProbeTiles3D::use(const Tile& tile) noexcept {
+    for (Shelf& shelf : shelves) {
+        const auto slot = std::ranges::find(shelf.slots, tile.id, &Slot::id);
+        if (slot != shelf.slots.end()) {
+            slot->usedFrame = frame;
+            return true;
+        }
     }
 
-    shelf->taken &= ~(std::uint64_t{1} << static_cast<unsigned>(tile.x / getBlockWidth(tile.side)));
-    if (shelf->taken == 0) {
-        shelves.erase(shelf);
+    return false;
+}
+
+void ProbeTiles3D::release(const Tile& tile) {
+    release(tile.id);
+}
+
+void ProbeTiles3D::release(std::uint32_t id) {
+    for (auto shelf = shelves.begin(); shelf != shelves.end(); ++shelf) {
+        const auto slot = std::ranges::find(shelf->slots, id, &Slot::id);
+        if (slot == shelf->slots.end()) {
+            continue;
+        }
+
+        *slot = {};
+        if (std::ranges::all_of(shelf->slots, [](const Slot& held) { return held.id == 0; })) {
+            shelves.erase(shelf);
+        }
+
+        return;
     }
+}
+
+bool ProbeTiles3D::evictOldest() {
+    Slot oldest;
+    for (const Shelf& shelf : shelves) {
+        for (const Slot& slot : shelf.slots) {
+            if (slot.id != 0 && slot.usedFrame + 1 < frame && (oldest.id == 0 || slot.usedFrame < oldest.usedFrame)) {
+                oldest = slot;
+            }
+        }
+    }
+
+    if (oldest.id == 0) {
+        return false;
+    }
+
+    release(oldest.id);
+    return true;
 }
 
 int ProbeTiles3D::getPageCount() const noexcept {
@@ -52,24 +102,20 @@ int ProbeTiles3D::getPageCount() const noexcept {
     return count;
 }
 
-int ProbeTiles3D::getLargestSide() const noexcept {
-    return static_cast<int>(std::bit_floor(static_cast<unsigned>(std::min(height, width * 2 / 3))));
-}
-
 // A shelf starts at the top of its page or right under another one, so the rows under the shelves of the page are the only ones to try.
-std::optional<int> ProbeTiles3D::findRow(int page, int side) const noexcept {
+std::optional<int> ProbeTiles3D::findRow(int page, int blockHeight) const noexcept {
     // clang-format off
     const auto isFree = [&](int row) {
-        return row + side <= height && std::ranges::none_of(shelves, [&](const Shelf& shelf) { return shelf.page == page && row < shelf.y + shelf.side && shelf.y < row + side; });
+        return row + blockHeight <= height && std::ranges::none_of(shelves, [&](const Shelf& shelf) { return shelf.page == page && row < shelf.y + shelf.height && shelf.y < row + blockHeight; });
     };
     // clang-format on
-    std::optional<int> found;
     if (isFree(0)) {
         return 0;
     }
 
+    std::optional<int> found;
     for (const Shelf& shelf : shelves) {
-        const int row = shelf.y + shelf.side;
+        const int row = shelf.y + shelf.height;
         if (shelf.page == page && isFree(row)) {
             found = std::min(found.value_or(row), row);
         }

@@ -1,0 +1,144 @@
+# 🔆 3D light probes
+
+This guide explains grids of light probes, which give the surfaces of a place the light that its walls throw back: how to add a grid, when it captures the world, how the light comes around corners, how grids meet, how an app gives a grid light of its own and what a grid costs. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#lightprobegridinstance3d) lists every property of a grid.
+
+## Why a grid of probes
+
+A lamp lights the red wall of a room, and the wall throws a part of that light back, so the floor beside it and the shirt of a person in front of it turn a little red. The [environment](environment.md#ambient-light) of a world knows nothing of the wall. It gives every surface the light of one sky, also deep inside a house where no sky shines.
+
+A light probe is a point that knows how much light of which color reaches it from every side. A grid places many of them in a box, some across, some up and some deep. A surface inside the box takes the light between the eight probes around it, and the side that it turns to the red wall takes the red light.
+
+The light of a grid takes the place of the ambient light of the environment and of the ambient and hemisphere lights of the world. The directional, point and spot lights shine as before. What a surface mirrors does not change either, since the [reflection probes](reflection-probes.md) give it that.
+
+## Adding a grid
+
+The function `world:addLightProbeGrid` adds a grid and returns a `LightProbeGridInstance3D`, whose properties read and write the world like those of a light. The box lies around the `position` of the grid, turned by its `rotation` and `size` meters large. The outer probes lie on the faces of the box, and `counts` says how many probes stand along each axis.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local world = graphics3d.renderWorld(scene.world(self))
+local hall = world:addLightProbeGrid({
+    position = m.vec3(0, 1.5, 0),
+    size = m.vec3(9.6, 2.8, 5.6),
+    counts = {7, 3, 5},
+})
+hall.intensity = 1.2
+world:removeLightProbeGrid(hall)
+```
+
+These rules place a grid well:
+
+- One probe for each 1 to 2 meters is enough in a room, and one for each 4 to 8 meters in a yard. The light changes slowly between them.
+- Keep the outer probes a little inside the walls, as above, since a probe inside a wall holds the light of the wrong side.
+- Three heights of probes, near the floor, in the middle and near the ceiling, suit most rooms.
+- A grid holds from 2 to 64 probes along an axis and at most 16384 in all. Use a grid for each room instead of one large grid for a whole house, whose probes would stand in the walls.
+
+A wall between two rooms has light on one side and none on the other, and a surface between them could take both. The option `normalBias` moves the place where a surface reads the light away from the surface, 0.2 meters by default, so a wall takes the light of the room in front of it. Raise it to about half the thickness of the walls when light leaks through them.
+
+## When a grid captures
+
+The renderer captures the light by itself. It draws six small views of the world around each probe and turns them into the light from every side. The option `update` says when it captures again:
+
+- With `'once'`, the default, the grid captures the first time a view sees its box and keeps that light. It fits a place whose walls and lamps stay.
+- With `'interval'`, it captures again every `updateInterval` seconds while a view sees its box, and at 0 as soon as the last capture ends. It fits a place whose sun moves or whose lamps change color.
+- With `'move'`, it captures again whenever its place or its turn changed, such as a grid that rides with a ship.
+
+In every mode, `grid:refresh()` captures again, and so does a change of what the capture shows, such as `counts`, `captureLayers` or `clearColor`. Nothing else starts a capture of a grid that captures once, so call `refresh` after a lamp went on or a door opened.
+
+```lua
+function MyScene:switchLamp()
+    self.lamp.visible = not self.lamp.visible
+    self.hall:refresh()
+end
+```
+
+A capture draws the world between `nearPlane` and `farPlane` meters from each probe, with the instances whose `layers` share a bit with its `captureLayers`. Leave out what moves, such as the characters, so their light does not stay where they stood. Behind the surfaces it shows the environment of the world, or `clearColor` in a world without one.
+
+A capture spreads over frames. A frame captures `probesPerFrame` probes, 1 by default and 8 at most, and one grid captures at a time: those without light go first, and then the one whose light is the oldest. The new light shows once every probe of a pass has it, so no surface shows half of a capture. Until the app shows its first complete frame, a frame captures 8 probes, and the splash screen and the screens of the navigation wait for the first light of a grid of up to 512 probes. A larger grid shows its light when it is ready, and until then its surfaces take the ambient light of the world.
+
+## Light around more corners
+
+The first pass over a grid gathers the light that the surfaces throw back from the lamps. That light falls on other surfaces, which throw a part of it back again. With `bounces`, 2 by default, a capture goes over the grid once more for each further bounce, and the surfaces that it draws then take the light of the pass before. A white room with one window needs 3 or 4, and a yard 1.
+
+A grid that captures by an interval goes over its probes once each time, since the light that it already holds brings the bounces before. A lamp that goes on therefore fills the room over a few captures.
+
+## Where grids meet
+
+A grid gives its whole light inside its box. Outside, its share shrinks to nothing over `blendDistance` meters, 1 by default, and the ambient light of the world or the next grid takes over, so no line shows where a grid ends. A `blendDistance` of 0 ends the grid at its faces.
+
+Where two grids meet, the grid of the higher `priority` gives its share first and leaves the rest to the others. Among grids of one priority the smaller box goes first, so a fine grid around a stage inside a hall works without a priority. The `layers` of a grid pick the instances that take its light.
+
+```lua
+world:addLightProbeGrid({position = m.vec3(0, 3, 0), size = m.vec3(40, 6, 20), counts = {11, 3, 6}})
+world:addLightProbeGrid({position = m.vec3(6, 1.5, 0), size = m.vec3(6, 3, 4), counts = {7, 4, 5}, blendDistance = 0.5})
+```
+
+## Probes with light of your own
+
+A grid with `probes` captures nothing and shows the light that they hold, a [`LightProbes3D`](../lua-api/lighting3d.md#lightprobes3d). Use it for light that the app computed or that it read back from a file.
+
+The light of one probe is a [`LightHarmonics3D`](../lua-api/lighting3d.md#lightharmonics3d): nine colors, the spherical harmonics of the first three bands, which hold the soft light from every side within a few percent. The function `addLight` adds light that comes from a direction, and `illuminance` answers the light of a surface that faces one.
+
+```lua
+local lighting3d = require('haylen.lighting3d')
+
+local harmonics = {}
+for probe = 1, 8 do
+    local light = lighting3d.newLightHarmonics()
+    light:addLight(m.vec3(0, 1, 0), m.vec3(0.6, 0.7, 1), 2)
+    light:addLight(m.vec3(probe % 2 == 1 and -1 or 1, 0, 0), m.vec3(1, 0.4, 0.2), 0.5)
+    harmonics[probe] = light
+end
+
+local probes = lighting3d.newLightProbes({counts = {2, 2, 2}, harmonics = harmonics})
+world:addLightProbeGrid({size = m.vec3(6, 3, 6), probes = probes})
+```
+
+The probes run along x first, then along z and then along y, and their light lies along the axes of the grid, so it turns with the grid. The `weights` of the probes say how much each one counts. Give 0 to a probe inside a wall, and the light around it comes from the probes beside it.
+
+The same harmonics light things that no grid reaches. The function `probes:sample` answers the light at a place of the grid, from 0 to 1 along each axis, which the `ambientHarmonics` of an environment take from its `colors`.
+
+## Grids of nodes
+
+The `lightProbeGrid3d` component keeps a grid at a [node](nodes.md), so a room that a scene file holds brings its light. Its properties are the options of a grid. Before each frame draws, the engine places the grid at the world position and rotation of the node, with its `size` times the world scale of the node. A node that goes off hides its grid, and the grid leaves with its component, its node or its world.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local room = tree:add({name = 'hall', position = m.vec3(0, 1.5, 0)})
+local grid = room:addComponent('lightProbeGrid3d', {size = m.vec3(9.6, 2.8, 5.6), counts = m.vec3(7, 3, 5)})
+grid:set('bounces', 3)
+graphics3d.refreshLightProbeGrid(grid)
+```
+
+The function `graphics3d.setLightProbeGrid` gives a component a whole grid at once, with `probes` too.
+
+## Which surfaces take the light
+
+Every lit surface takes the light of the grids, also batches, skinned characters, terrains and [surface shaders](surfaces.md). A person who walks through a grid takes the light of each place, pixel by pixel. The occlusion texture of a material and the [ambient occlusion](post-processing.md) of the screen darken it in creases, as they darken the light of the sky. A light map of a material takes its place by the share of the map.
+
+## What a grid costs
+
+A capture costs six small views of the world for each probe, spread over the frames that `probesPerFrame` gives it, and nothing once it shows. A smaller `resolution` of the faces, a shorter `farPlane` and fewer `captureLayers` make it cheaper. The light is so soft that faces of 16 or 32 pixels are enough. A grid that captures by an interval keeps costing that much while a view sees it, also in an app whose `window.redraw` is `onChange`, which it keeps drawing.
+
+The light of the grids lies in the pages of the [reflection probes](reflection-probes.md#what-probes-cost), and a probe takes 56 bytes there. The [clusters of the view](lighting.md#the-lights-that-a-view-takes) list the grids, so a surface tests only those near it. A pixel inside a grid reads 14 texels, and a world without grids costs a surface one comparison. When the pages have no room for a grid, its surfaces take the ambient light of the world, and the list `degraded` of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) names `lightProbeGridTiles`.
+
+A view takes at most 16 grids, those that cover the most of it. The [statistics](../tools/developer-tools.md#statistics) count them as `lightProbeGrids3D`, those that it left out as `lightProbeGridsCut3D` and the faces that the frame captured as `lightProbeFaces3D`. A device that cannot bake an environment shows no grids, and `degraded` names `lightProbeGrids`.
+
+## From C++
+
+The class `graphics3d::RenderWorld3D` holds the grids with `graphics3d::LightProbeGridInstance3D` handles, and `lighting3d::LightProbeGrid3D` holds the options of one. The function `Graphics3DPlugin::getLightProbeGridType` names the component type, and `setLightProbeGrid`, `getLightProbeGrid` and `refreshLightProbeGrid` of the plugin work on the grid of a component.
+
+```cpp
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
+
+haylen::lighting3d::LightProbeGrid3D options{.position = {0.0F, 1.5F, 0.0F}, .size = {9.6F, 2.8F, 5.6F}, .counts = {7, 3, 5}};
+options.update = haylen::lighting3d::LightProbeGrid3D::Update::Interval;
+const haylen::graphics3d::LightProbeGridInstance3D hall = world.addLightProbeGrid(options);
+
+world.refreshLightProbeGrid(hall);
+world.removeLightProbeGrid(hall);
+```

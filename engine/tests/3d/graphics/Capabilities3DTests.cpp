@@ -80,7 +80,7 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
             capabilities.getFormat(Format::Rgba16Float).render = false;
             capabilities.getFormat(Format::Rgba16Float).blend = false;
             capabilities.getFormat(Format::Rgba16Float).mipmaps = false;
-        }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}}, .missingEffects = {"screenReflections"}},
+        }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::LightProbeGrids, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}}, .missingEffects = {"screenReflections"}},
         {.name = "no sampled depth", .limit = [](Device::Capabilities& capabilities) {
             limitDepths(capabilities, [](Device::FormatSupport& support) { support.sample = false; });
         }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}, {Kind::VariableRateShading, none}}, .missingEffects = {"ambientOcclusion", "contactShadows", "screenReflections", "screenGlobalIllumination"}},
@@ -101,7 +101,7 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
         {.name = "no measured light", .limit = [](Device::Capabilities& capabilities) {
             capabilities.getFormat(Format::R16Float).render = false;
             capabilities.getFormat(Format::Rgba16Float).mipmaps = false;
-        }, .reduced = {{Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::TransmissionBlur, fallback}, {Kind::AutoExposure, none}}},
+        }, .reduced = {{Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::LightProbeGrids, none}, {Kind::TransmissionBlur, fallback}, {Kind::AutoExposure, none}}},
     };
     // clang-format on
 

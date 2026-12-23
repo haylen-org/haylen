@@ -10,6 +10,7 @@
 
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/LightLayers3D.hpp"
+#include "3d/graphics/ProbeFace3D.hpp"
 #include "3d/graphics/ProbeTiles3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -38,27 +39,13 @@ class ReflectionProbes3D final {
         std::uint32_t revision = 0;
     };
 
-    // A face of a capture that the frame draws: the world and the probe, the place of the capture in the world, the index of the face in the order of a cube and the target that takes its light.
-    struct Face {
-        std::shared_ptr<RenderWorld3D> world{};
-        lighting3d::ReflectionProbe3D probe{};
-        math::DVec3 place{};
-        std::size_t index = 0;
-        graphics::RenderTarget target{};
-    };
-
-    static constexpr std::size_t kFaces = 6;
-
-    // The most pages of probes, each as large as a layer of the light.
-    static constexpr int kMaxPages = 8;
-
-    ReflectionProbes3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, EnvironmentBaker3D& baker, LightLayers3D& lightLayers) noexcept;
+    ReflectionProbes3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, EnvironmentBaker3D& baker, LightLayers3D& lightLayers, ProbeTiles3D& places) noexcept;
 
     // Starts a frame, which lets go of the probes that left their worlds and of the images of captures that none used for a while.
     void beginFrame(std::uint64_t value);
 
     // The faces that the frame draws of the capture that runs, or of the next one of the probes that the frame before saw: those without light first, and then the one whose last capture is the oldest. A probe that leaves its faces to the quality draws the given count, and a whole capture draws every face that is left in the frame, whatever its probe asks for.
-    [[nodiscard]] std::vector<Face> takeFaces(bool whole, int facesPerFrame);
+    [[nodiscard]] std::vector<ProbeFace3D> takeFaces(bool whole, int facesPerFrame);
 
     // Hears how a face that the frame drew ended, which draws again when it waited for a pipeline.
     void finishFace(std::size_t index, bool waited) noexcept;
@@ -71,11 +58,6 @@ class ReflectionProbes3D final {
 
     // The light of a probe for a view of the frame, or nothing while it has none.
     [[nodiscard]] std::optional<Light> request(const std::shared_ptr<RenderWorld3D>& world, const RenderWorld3D::ReflectionProbe& reflection);
-
-    // The pages that the probes take of the layers of the light.
-    [[nodiscard]] int getPageCount() const noexcept {
-        return tiles.getPageCount();
-    }
 
     // Draws what the frame baked into the places of its probes, after the baker ran.
     void render();
@@ -98,6 +80,8 @@ class ReflectionProbes3D final {
     void forget() noexcept;
 
   private:
+    static constexpr std::size_t kFaces = ProbeFace3D::kFaces;
+
     // What a capture shows: its place in the world, the options that change it and the refreshes that the app asked for so far.
     struct Subject {
         math::DVec3 place{};
@@ -200,19 +184,21 @@ class ReflectionProbes3D final {
     // Folds the bake of the frame into the place of the probe.
     void land(Entry& entry, const EnvironmentBaker3D::Bake& bake, int cubeSide, const math::Quat& rotation, float intensity);
 
-    // The place of the light of a probe for a resolution, the one it has or another one of the right size, or of the largest smaller size with room once the probes that no view sees gave theirs up.
+    // The place of the light of a probe for a resolution, the one it has or another one of the right size, or of the largest smaller size with room.
     [[nodiscard]] std::optional<ProbeTiles3D::Tile> place(Entry& entry, int resolution);
-    [[nodiscard]] bool evictOldest(const Entry& kept);
     void releaseTile(Entry& entry);
     void draw(const Fold& fold);
     [[nodiscard]] static int countLevels(int side) noexcept;
+
+    // The largest side of a first level, a power of 2, whose block fits a page.
+    [[nodiscard]] int getLargestSide() const noexcept;
 
     graphics::Device& device;
     graphics::FrameComposer& composer;
     const Shaders3D& shaders;
     EnvironmentBaker3D& environments;
     LightLayers3D& layers;
-    ProbeTiles3D tiles;
+    ProbeTiles3D& tiles;
     std::optional<graphics::Shader> shader;
     std::vector<Entry> entries;
     std::vector<Studio> studios;

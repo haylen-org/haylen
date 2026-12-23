@@ -86,7 +86,7 @@ world:addReflectionProbe({size = m.vec3(8, 4, 8), environment = studio})
 
 ## Which surfaces take probes
 
-Every lit surface that mirrors the environment takes probes, also batches, skinned characters, terrains and [surface shaders](surfaces.md), and the light behind a [transmissive](materials.md) surface comes from them where it lies outside the view. A material with a [reflection environment of its own](environment.md#the-reflection-environment-of-a-material) mirrors that one alone, and a material of a [model](materials.md#models-of-a-material) that reflects no environment takes no probes. Probes change what a surface mirrors and leave the ambient light of the environment as it is.
+Every lit surface that mirrors the environment takes probes, also batches, skinned characters, terrains and [surface shaders](surfaces.md), and the light behind a [transmissive](materials.md) surface comes from them where it lies outside the view. A material with a [reflection environment of its own](environment.md#the-reflection-environment-of-a-material) mirrors that one alone, and a material of a [model](materials.md#models-of-a-material) that reflects no environment takes no probes. Probes change what a surface mirrors and leave the ambient light of the environment as it is, which [light probes](light-probes.md) change.
 
 ## Probes of nodes
 

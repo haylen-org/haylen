@@ -19,6 +19,7 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/LightProbeGridInstance3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -28,6 +29,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -570,6 +572,49 @@ TEST_F(RenderWorld3DTest, RefusesReflectionProbesThatCannotCapture) {
     }
 
     EXPECT_EQ(world.getReflectionProbeCount(), 0U);
+}
+
+// A grid of light probes keeps its handle while others leave, takes a refused change without losing its options, and its old handle never names the grid that takes its slot.
+TEST_F(RenderWorld3DTest, KeepsLightProbeGridsWithStableHandles) {
+    const LightProbeGridInstance3D hall = world.addLightProbeGrid({.rotation = {0.0F, 0.0F, 0.0F, 2.0F}});
+    const LightProbeGridInstance3D garage = world.addLightProbeGrid({.priority = 3});
+    EXPECT_EQ(world.getLightProbeGrid(hall).rotation, math::Quat::identity());
+    world.removeLightProbeGrid(hall);
+    ASSERT_EQ(world.getLightProbeGridCount(), 1U);
+    EXPECT_FALSE(world.containsLightProbeGrid(hall));
+
+    EXPECT_THROW(world.setLightProbeGrid(garage, {.resolution = 128}), std::invalid_argument);
+    EXPECT_EQ(world.getLightProbeGrid(garage).priority, 3);
+    world.refreshLightProbeGrid(garage);
+    EXPECT_EQ(world.getLightProbeGrids()[0].refreshes, 1U);
+
+    const LightProbeGridInstance3D next = world.addLightProbeGrid({});
+    EXPECT_NE(next, hall);
+    EXPECT_THROW(world.refreshLightProbeGrid(hall), std::invalid_argument);
+}
+
+TEST_F(RenderWorld3DTest, RefusesLightProbeGridsThatCannotCapture) {
+    constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+    const std::array<lighting3d::LightProbeGrid3D, 13> refused{{
+        {.position = {kNan, 0.0F, 0.0F}},
+        {.rotation = {0.0F, 0.0F, 0.0F, 0.0F}},
+        {.size = {1.0F, 0.0F, 1.0F}},
+        {.counts = {1, 2, 2}},
+        {.counts = {64, 64, 64}},
+        {.blendDistance = -1.0F},
+        {.normalBias = kNan},
+        {.intensity = -1.0F},
+        {.resolution = 48},
+        {.updateInterval = -0.5F},
+        {.probesPerFrame = 9},
+        {.bounces = 0},
+        {.nearPlane = 5.0F, .farPlane = 5.0F},
+    }};
+    for (std::size_t index = 0; index < refused.size(); ++index) {
+        EXPECT_THROW(static_cast<void>(world.addLightProbeGrid(refused[index])), std::invalid_argument) << index;
+    }
+
+    EXPECT_EQ(world.getLightProbeGridCount(), 0U);
 }
 
 // Options that a light already holds, such as the place of a lamp that follows a still object in every frame, keep the version of the lights, so a view of the world holds still.

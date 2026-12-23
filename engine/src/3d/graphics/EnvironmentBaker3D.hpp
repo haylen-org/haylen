@@ -160,9 +160,6 @@ class EnvironmentBaker3D final {
     // The scales of the harmonics of second order in the order xy, yz, 3z^2 - 1, xz and x^2 - y^2.
     static constexpr std::array<float, 5> kSecondOrder{1.092548F, 1.092548F, 0.315392F, 1.092548F, 0.546274F};
 
-    // The scale of each band of the spherical harmonics of radiance that gives the harmonics of the illuminance that the radiance gives a surface: pi, 2 pi / 3 and pi / 4.
-    static constexpr std::array<float, 9> kIrradianceBands{3.14159265F, 2.09439510F, 2.09439510F, 2.09439510F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F};
-
     // The values of the first two harmonics that the irradiance of a sky of two halves needs, the constant one and the one along the up axis.
     static constexpr float kConstantHarmonic = 0.282095F;
     static constexpr float kUpHarmonic = 0.488603F;

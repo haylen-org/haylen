@@ -51,6 +51,8 @@ set(HAYLEN_LUA_SOURCES
   src/2d/tiled/MapQueryBinding.cpp
   src/2d/tiled/TiledBinding.cpp
   src/3d/lighting/Environment3DBinding.cpp
+  src/3d/lighting/LightHarmonics3DBinding.cpp
+  src/3d/lighting/LightProbes3DBinding.cpp
   src/3d/lighting/LightProfile3DBinding.cpp
   src/3d/nodes/NodeList3DBinding.cpp
   src/3d/nodes/Nodes3DBinding.cpp
@@ -488,6 +490,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/PostMaterial3DBinding.cpp
   src/3d/graphics/Primitives3DBinding.cpp
   src/3d/graphics/RenderParts3D.cpp
+  src/3d/graphics/LightProbeGrid3DBinding.cpp
   src/3d/graphics/ReflectionProbe3DBinding.cpp
   src/3d/graphics/RenderWorld3DBinding.cpp
   src/3d/graphics/ScreenGlobalIllumination3DBinding.cpp

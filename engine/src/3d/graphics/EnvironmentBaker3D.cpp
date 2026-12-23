@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "3d/graphics/AirOptics3D.hpp"
+#include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Mat3.hpp"
@@ -478,7 +479,7 @@ void EnvironmentBaker3D::readHarmonics(Entry& entry, bool blends) {
 
         Harmonics& taken = moves ? found->blendedTo : found->irradiance;
         for (std::size_t index = 0; index < taken.size(); ++index) {
-            const float band = kIrradianceBands[index];
+            const float band = lighting3d::LightHarmonics3D::kIlluminance[index];
             taken[index] = {light->values[index * 4] * band, light->values[index * 4 + 1] * band, light->values[index * 4 + 2] * band, 0.0F};
         }
 
@@ -572,7 +573,7 @@ bool EnvironmentBaker3D::workOutIrradiance(Entry& entry) {
     if (options.ambient == Ambient::Harmonics) {
         for (std::size_t index = 0; index < entry.irradiance.size(); ++index) {
             const math::Vec3& radiance = options.ambientHarmonics[index];
-            entry.irradiance[index] = {radiance.x * kIrradianceBands[index], radiance.y * kIrradianceBands[index], radiance.z * kIrradianceBands[index], 0.0F};
+            entry.irradiance[index] = {radiance.x * lighting3d::LightHarmonics3D::kIlluminance[index], radiance.y * lighting3d::LightHarmonics3D::kIlluminance[index], radiance.z * lighting3d::LightHarmonics3D::kIlluminance[index], 0.0F};
         }
 
         entry.harmonicsKnown = true;

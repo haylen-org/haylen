@@ -116,6 +116,9 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t reflectionProbes = 0;
         std::size_t reflectionProbesCut = 0;
         std::size_t reflectionProbeFaces = 0;
+        std::size_t lightProbeGrids = 0;
+        std::size_t lightProbeGridsCut = 0;
+        std::size_t lightProbeFaces = 0;
         std::size_t shadowCasters = 0;
         std::size_t shadowTiles = 0;
         std::size_t shadowTilesCached = 0;
@@ -288,14 +291,14 @@ class Renderer3D final : public graphics::FrameSource {
     // Whether a view of the frame drew an environment whose first bake waits for the GPU to hand back the harmonics of its ambient light, which takes a few frames. The 3D plugin marks such a frame incomplete and asks for the next one, so the splash screen stays until the light of the environment is whole.
     [[nodiscard]] bool isBakingEnvironments() const noexcept;
 
-    // Moves the clock of the reflection probes that capture by an interval, which the 3D plugin does in every frame, also in those that an app that redraws on change skips.
-    void advanceReflectionProbes(double seconds) noexcept;
+    // Moves the clock of the reflection probes and the grids of light probes that capture by an interval, which the 3D plugin does in every frame, also in those that an app that redraws on change skips.
+    void advanceProbes(double seconds) noexcept;
 
-    // Whether a reflection probe that the last frame saw has a capture to draw, which asks for the next frame.
-    [[nodiscard]] bool isCapturingReflectionProbes() const noexcept;
+    // Whether a reflection probe or a grid of light probes that the last frame saw has a capture to draw, which asks for the next frame.
+    [[nodiscard]] bool isCapturingProbes() const noexcept;
 
-    // Whether a view of the frame sees a reflection probe that has no light yet. The 3D plugin marks such a frame incomplete, so the splash screen stays until the first captures show.
-    [[nodiscard]] bool isAwaitingReflectionProbes() const noexcept;
+    // Whether a view of the frame sees a reflection probe that has no light yet, or a grid of light probes small enough to wait for. The 3D plugin marks such a frame incomplete, so the splash screen stays until the first captures show.
+    [[nodiscard]] bool isAwaitingProbes() const noexcept;
 
     // Measures how much of the anchor the first view of its camera sees in each frame, from the depth of its G-buffer, which the view then draws in the frames that measure, and hands the share to the anchor a frame or more later. A view measures only when its camera, its world or the point of an anchor changed since it last measured, so a frame that changes nothing measures nothing. The renderer holds the anchor while anything else owns it, and adding it twice changes nothing. Throws `std::invalid_argument` without an anchor.
     void addAnchor(const std::shared_ptr<Anchor3D>& anchor);
