@@ -2,6 +2,7 @@ import pytest
 
 from haylen.core.host import Host
 from haylen.pipeline.tool_assets import ToolAssets
+from haylen.resolution.app_plugins import AppPlugins
 from tests.support.fake_extension import FakeExtension
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -50,6 +51,13 @@ else:
         files = product.package.files()
         assert "content/maps/island.json" not in files
         assert files["content/hello.txt"].read_text(encoding="utf-8") == "AGAIN"
+
+        # An app that no longer lists the plugins takes its files as they are.
+        AppPlugins(fixture.context, app).remove("maps")
+        AppPlugins(fixture.context, app).remove("words")
+        product = fixture.resolve(app)
+        ToolAssets(fixture.context, product).update(product.package)
+        assert product.package.files()["content/hello.txt"].read_text(encoding="utf-8") == "again"
 
     # An asset processor that reads a file which the developer changes for a moment and then saves as it was before.
     PASSING = """

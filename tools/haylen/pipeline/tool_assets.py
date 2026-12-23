@@ -60,7 +60,8 @@ class ToolAssets:
     def update(self, layout: PackageLayout) -> list[str]:
         """Runs the extensions on the files whose results are out of date, removes the results of files that are gone, and returns the package paths of the files that ran."""
         processed = layout.processed
-        if processed is None or not self.extensions:
+        # The folder may hold what the extensions of a plugin wrote that the app no longer lists, which leaves the package too.
+        if processed is None or not (self.extensions or processed.is_dir()):
             return []
         record_file = processed.parent / ToolAssets.RECORD
         record = ToolAssets.read_record(record_file)
