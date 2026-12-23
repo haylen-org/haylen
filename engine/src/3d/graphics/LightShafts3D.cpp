@@ -15,6 +15,7 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ViewLight3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -77,7 +78,7 @@ struct LightShafts3D::State {
     void loadShader(const Shaders3D& shaders);
     [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height, int views);
     [[nodiscard]] gpu::Device::Pipeline getSumPipeline(int views);
-    [[nodiscard]] static bool isCasting(const RenderWorld3D::LightOptions& light) noexcept;
+    [[nodiscard]] static bool isCasting(const lighting3d::Light3D& light) noexcept;
     [[nodiscard]] static float findWeightPower(float length) noexcept;
 
     graphics::Device& device;
@@ -150,7 +151,7 @@ gpu::Device::Pipeline LightShafts3D::State::getSumPipeline(int views) {
     return shader->keepPipeline(key, std::move(made));
 }
 
-bool LightShafts3D::State::isCasting(const RenderWorld3D::LightOptions& light) noexcept {
+bool LightShafts3D::State::isCasting(const lighting3d::Light3D& light) noexcept {
     return light.lightShafts && ViewLight3D::isPlaceable(light);
 }
 
@@ -225,7 +226,7 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     const std::array<float, 4> area{1.0F / static_cast<float>(images.width), 1.0F / static_cast<float>(images.height), 0.0F, 0.0F};
     const std::array<float, 4> glow{options.radius * static_cast<float>(frame.tile.height) / static_cast<float>(frame.height), static_cast<float>(frame.width) / static_cast<float>(frame.height), frame.farDepth, 0.0F};
     bool summed = false;
-    for (const RenderWorld3D::LightOptions& light : frame.lights) {
+    for (const lighting3d::Light3D& light : frame.lights) {
         if (!State::isCasting(light)) {
             continue;
         }

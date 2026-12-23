@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -164,7 +165,7 @@ class GpuXrSessionTest : public test::Renderer3DFixture {
         addSurface(box, {.baseColor = math::Color::black(), .emissiveColor = {.r = 1.0F, .g = 0.8F, .b = 0.4F, .a = 1.0F}, .emissiveStrength = 6.0F}, {1.4F, -0.5F, -3.5F});
         addSurface(makeQuad(1.0F), {.baseColor = {.r = 0.2F, .g = 0.4F, .b = 0.9F, .a = 0.4F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend}, {0.0F, 0.0F, -2.0F});
         static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {-0.4F, -1.0F, -0.3F}, .castsShadows = castsShadows()}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 3.0F, .position = {0.0F, 1.0F, -2.5F}, .range = 6.0F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 3.0F, .position = {0.0F, 1.0F, -2.5F}, .range = 6.0F}));
     }
 };
 

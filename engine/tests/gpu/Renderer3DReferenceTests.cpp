@@ -31,6 +31,7 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -236,7 +237,7 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsTheGridOfMaterialsOfAGltfFile) {
     useSize(kLargeSize);
     addModel(core::EmbeddedFiles::getMaterialGridModel(), "material-grid.glb", math::Mat4::identity());
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.5F, -0.5F, -1.0F}.getNormalized()}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.4F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.4F}));
     camera.position = {3.75F, 3.75F, 9.5F};
     camera.post.toneMapping = "agx";
 
@@ -249,7 +250,7 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsTheTexturesOfTheMaterialOfAGltfFile) {
     const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), 0.6F) * math::Quat::fromAxisAngle(math::Vec3::right(), 0.45F);
     addModel(core::EmbeddedFiles::getTexturedMaterialsModel(), "textured-materials.glb", placedAt({}, turn, 2.0F));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.6F, -0.5F, -1.0F}.getNormalized()}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.3F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.3F}));
     camera.post.toneMapping = "agx";
 
     // Each GPU picks the mip levels of the faces that lean away and blends their texels with its own precision, and the domes of the normal map turn small differences of the normals into differences of light.
@@ -259,8 +260,8 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsTheTexturesOfTheMaterialOfAGltfFile) {
 // A gray wall lit by a warm point light on the upper left and a cool spot light on the right, whose cone ends in a soft edge.
 TEST_P(GpuRenderer3DReferenceTest, LightsAWallWithAPointLightAndASpotLight) {
     addLit(makeQuad(20.0F), math::Mat4::identity());
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .color = math::Color::fromHex(0xFFC890FFU), .intensity = 3.0F, .position = {-1.2F, 0.8F, 1.0F}, .range = 100.0F}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .color = math::Color::fromHex(0x90B8FFFFU), .intensity = 24.0F, .position = {1.2F, -0.4F, 2.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 100.0F, .innerConeAngle = 0.15F, .outerConeAngle = 0.35F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = math::Color::fromHex(0xFFC890FFU), .intensity = 3.0F, .position = {-1.2F, 0.8F, 1.0F}, .range = 100.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .color = math::Color::fromHex(0x90B8FFFFU), .intensity = 24.0F, .position = {1.2F, -0.4F, 2.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 100.0F, .innerConeAngle = 0.15F, .outerConeAngle = 0.35F}));
 
     // The light falls off smoothly, so only the last bits of the math of each GPU and the rounding of the soft edge of the cone differ.
     expectScene("point-and-spot-lights", {.channel = 3, .allowedPixels = kSize * kSize / 100});
@@ -283,7 +284,7 @@ TEST_P(GpuRenderer3DReferenceTest, CastsTheShadowsOfTheSunAndOfASpotLight) {
     expectScene("sun-shadow", tolerance);
     world->removeLight(sun);
 
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.5F, 4.0F, 0.3F}, .direction = {0.0F, -1.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.5F, 4.0F, 0.3F}, .direction = {0.0F, -1.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true}));
     expectScene("spot-shadow", tolerance);
 }
 
@@ -321,7 +322,7 @@ TEST_P(GpuRenderer3DReferenceTest, WritesTheLinearLightOfAViewIntoATargetOfHalfF
     useLight();
     addLit(makeQuad(20.0F), math::Mat4::identity());
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.0F, -0.5F, -1.0F}.getNormalized()}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 0.6F, .position = {0.8F, 0.6F, 0.7F}, .range = 100.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 0.6F, .position = {0.8F, 0.6F, 0.7F}, .range = 100.0F}));
 
     // Half floats keep about a thousandth of each value, and the math of each GPU adds its last bits, so a pixel may differ by a hundredth of its light, a little more where the falloff of the lamp is steepest.
     test::ImageComparison::expectLightReference(readLight(3), "3d/linear-light", {.relative = 0.01F, .allowedPixels = kSize * kSize / 100});

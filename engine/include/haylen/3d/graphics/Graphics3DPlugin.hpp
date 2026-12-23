@@ -34,6 +34,7 @@
 #include "haylen/3d/graphics/SvgExport3D.hpp"
 #include "haylen/3d/graphics/Text3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/BehaviorOperations3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
@@ -213,8 +214,8 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // The `light3d` component type, and the light that a component of it shines in the render world of its tree at the world transform of its node, along the negative z axis of the node. Throws `std::invalid_argument` for a component of another type and with the errors of `RenderWorld3D::addLight`, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLightType() const noexcept;
-    void setLight(const nodes::Component& component, const RenderWorld3D::LightOptions& light) const;
-    [[nodiscard]] RenderWorld3D::LightOptions getLight(const nodes::Component& component) const;
+    void setLight(const nodes::Component& component, const lighting3d::Light3D& light) const;
+    [[nodiscard]] lighting3d::Light3D getLight(const nodes::Component& component) const;
 
     // The `decal3d` component type, and the decal that a component of it lays in the render world of its tree at the world transform of its node, whose scale multiplies the size of the decal, along the negative z axis of the node. Throws `std::invalid_argument` for a component of another type and with the errors of `RenderWorld3D::addDecal`, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getDecalType() const noexcept;

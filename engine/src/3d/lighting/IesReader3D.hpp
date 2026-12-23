@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-namespace haylen::graphics3d {
+namespace haylen::lighting3d {
 
 // Reads the photometric data of the text of an IES file of LM-63 into the grid of a light profile, treating its bytes as hostile: the keywords before the line `TILT=` stay out, and so do the factors of a tilt that the file includes, while the numbers after it give the photometry, its angles in degrees and its intensities in candela.
 class IesReader3D final {
@@ -83,4 +83,4 @@ class IesReader3D final {
     bool generationType = false;
 };
 
-} // namespace haylen::graphics3d
+} // namespace haylen::lighting3d

@@ -1,4 +1,4 @@
-#include "3d/graphics/LightProfile3DBinding.hpp"
+#include "3d/lighting/LightProfile3DBinding.hpp"
 
 #include <lua.hpp>
 
@@ -8,9 +8,9 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
 
-namespace haylen::lua::graphics3d {
+namespace haylen::lua::lighting3d {
 
-using haylen::graphics3d::LightProfile3D;
+using haylen::lighting3d::LightProfile3D;
 
 void LightProfile3DBinding::install(lua_State* L) {
     lua::ClassBuilder<LightProfile3D>(L).property("peakIntensity", &lua::Binding::native<&getPeakIntensity>).function("sample", &lua::Binding::native<&sample>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<LightProfile3D>>).install();
@@ -38,4 +38,4 @@ int LightProfile3DBinding::sample(lua_State* L) {
     return 1;
 }
 
-} // namespace haylen::lua::graphics3d
+} // namespace haylen::lua::lighting3d

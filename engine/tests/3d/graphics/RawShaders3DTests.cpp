@@ -11,6 +11,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -96,7 +97,7 @@ TEST_F(RawShaders3DTest, DrawsInEveryPassOfAView) {
     static_cast<void>(world->add({.mesh = quad, .materials = {masked}, .transform = math::Mat4::compose({1.5F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     static_cast<void>(world->add({.mesh = quad, .materials = {blended}, .transform = math::Mat4::compose({-1.5F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     static_cast<void>(world->addLight({.direction = {0.3F, -1.0F, -0.2F}, .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 1.0F}, .range = 10.0F, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Vsm}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 1.0F}, .range = 10.0F, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Vsm}));
     camera.effects = {"ambientOcclusion"};
     camera.transparency = Camera3D::Transparency::Weighted;
     renderWorldEachFrame();

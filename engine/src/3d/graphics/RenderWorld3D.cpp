@@ -1037,9 +1037,9 @@ RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
     return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers()};
 }
 
-LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
+LightInstance3D RenderWorld3D::addLight(const lighting3d::Light3D& options) {
     checkThread();
-    const LightOptions checked = checkLight(options);
+    const lighting3d::Light3D checked = lighting3d::Light3D::check(options);
     takeProfile(checked.profile);
     const auto place = static_cast<std::uint32_t>(lights.size());
     lights.push_back(checked);
@@ -1072,10 +1072,10 @@ bool RenderWorld3D::containsLight(LightInstance3D light) const noexcept {
     return light.isValid() && lightSlots.contains(light.slot, light.generation);
 }
 
-void RenderWorld3D::setLight(LightInstance3D light, const LightOptions& value) {
+void RenderWorld3D::setLight(LightInstance3D light, const lighting3d::Light3D& value) {
     checkThread();
     const std::uint32_t place = placeOf(light);
-    const LightOptions checked = checkLight(value);
+    const lighting3d::Light3D checked = lighting3d::Light3D::check(value);
     if (lights[place] == checked) {
         return;
     }
@@ -1095,7 +1095,7 @@ void RenderWorld3D::setLight(LightInstance3D light, const LightOptions& value) {
     ++lightsVersion;
 }
 
-std::optional<std::size_t> RenderWorld3D::findLightProfile(const LightProfile3D& profile) const noexcept {
+std::optional<std::size_t> RenderWorld3D::findLightProfile(const lighting3d::LightProfile3D& profile) const noexcept {
     const auto found = std::ranges::find(lightProfiles, profile);
     if (found == lightProfiles.end()) {
         return std::nullopt;
@@ -1104,7 +1104,7 @@ std::optional<std::size_t> RenderWorld3D::findLightProfile(const LightProfile3D&
     return static_cast<std::size_t>(found - lightProfiles.begin());
 }
 
-void RenderWorld3D::takeProfile(const std::optional<LightProfile3D>& profile) {
+void RenderWorld3D::takeProfile(const std::optional<lighting3d::LightProfile3D>& profile) {
     if (!profile) {
         return;
     }
@@ -1122,7 +1122,7 @@ void RenderWorld3D::takeProfile(const std::optional<LightProfile3D>& profile) {
     lightProfileUses.push_back(1);
 }
 
-void RenderWorld3D::leaveProfile(const std::optional<LightProfile3D>& profile) noexcept {
+void RenderWorld3D::leaveProfile(const std::optional<lighting3d::LightProfile3D>& profile) noexcept {
     if (!profile) {
         return;
     }
@@ -1136,7 +1136,7 @@ void RenderWorld3D::leaveProfile(const std::optional<LightProfile3D>& profile) n
     lightProfileUses.erase(lightProfileUses.begin() + static_cast<std::ptrdiff_t>(*place));
 }
 
-const RenderWorld3D::LightOptions& RenderWorld3D::getLight(LightInstance3D light) const {
+const lighting3d::Light3D& RenderWorld3D::getLight(LightInstance3D light) const {
     return lights[placeOf(light)];
 }
 
@@ -1715,102 +1715,6 @@ void RenderWorld3D::checkMaterials(const std::vector<Material3D>& value) {
             throw std::invalid_argument(std::format("The material {} of a mesh instance is empty, so make each material before the instance takes it.", index + 1));
         }
     }
-}
-
-// The direction keeps its way at a length of 1, and the width axis of a rectangle light turns to cross it at a length of 1. The angles of a cone matter only to a spot light and the size and the width axis only to a rectangle light, though every light keeps them.
-RenderWorld3D::LightOptions RenderWorld3D::checkLight(const LightOptions& value) {
-    const auto finite = [](math::Color color) { return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a); };
-    if (!finite(value.color) || !finite(value.groundColor)) {
-        throw std::invalid_argument("The colors of a light must hold finite numbers.");
-    }
-
-    if (!(std::isfinite(value.intensity) && value.intensity >= 0.0F)) {
-        throw std::invalid_argument("The intensity of a light must be a finite number of 0 or more.");
-    }
-
-    if (!(std::isfinite(value.position.x) && std::isfinite(value.position.y) && std::isfinite(value.position.z))) {
-        throw std::invalid_argument("The position of a light must hold finite numbers.");
-    }
-
-    if (!(std::isfinite(value.range) && value.range > 0.0F)) {
-        throw std::invalid_argument("The range of a light must be a finite number of meters above 0.");
-    }
-
-    const float length = value.direction.getLength();
-    if (!(std::isfinite(length) && length > 0.0F)) {
-        throw std::invalid_argument("The direction of a light must be a finite vector longer than 0.");
-    }
-
-    if (!(value.innerConeAngle >= 0.0F && value.innerConeAngle < value.outerConeAngle && value.outerConeAngle <= math::Math::kHalfPi)) {
-        throw std::invalid_argument("The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.");
-    }
-
-    // One shadow map covers the cone of a spot light, which a perspective covers only below a right angle on each side.
-    if (value.type == LightType::Spot && value.castsShadows && !(value.outerConeAngle < math::Math::kHalfPi)) {
-        throw std::invalid_argument("The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.");
-    }
-
-    if (value.shadowCascades < 1 || value.shadowCascades > kMaxShadowCascades) {
-        throw std::invalid_argument(std::format("The shadows of a light take from 1 to {} cascades.", kMaxShadowCascades));
-    }
-
-    if (!(std::isfinite(value.shadowDistance) && value.shadowDistance > 0.0F)) {
-        throw std::invalid_argument("The shadow distance of a light must be a finite number of meters above 0.");
-    }
-
-    if (!(std::isfinite(value.shadowBias) && value.shadowBias >= 0.0F && std::isfinite(value.shadowNormalBias) && value.shadowNormalBias >= 0.0F)) {
-        throw std::invalid_argument("The shadow biases of a light must be finite numbers of texels of 0 or more.");
-    }
-
-    if (!(std::isfinite(value.sourceRadius) && value.sourceRadius >= 0.0F)) {
-        throw std::invalid_argument("The source radius of a light must be a finite number of meters of 0 or more.");
-    }
-
-    if (!(value.sourceAngle >= 0.0F && value.sourceAngle <= kMaxSourceAngle)) {
-        throw std::invalid_argument(std::format("The source angle of a light must run from 0 to {} radians.", kMaxSourceAngle));
-    }
-
-    if (!(value.shadowBlur >= 0.0F && value.shadowBlur <= kMaxShadowBlur)) {
-        throw std::invalid_argument(std::format("The shadow blur of a light must run from 0 to {} texels.", kMaxShadowBlur));
-    }
-
-    if (!(value.shadowIntensity >= 0.0F && value.shadowIntensity <= 1.0F)) {
-        throw std::invalid_argument("The shadow intensity of a light must run from 0 to 1.");
-    }
-
-    if (!(std::isfinite(value.size.x) && std::isfinite(value.size.y) && value.size.x > 0.0F && value.size.y > 0.0F)) {
-        throw std::invalid_argument("The size of a light must be a finite width and height in meters above 0.");
-    }
-
-    const float planeLength = value.shadowPlane.normal.getLength();
-    if (!(std::isfinite(planeLength) && planeLength > 0.0F && std::isfinite(value.shadowPlane.distance))) {
-        throw std::invalid_argument("The shadow plane of a light must have a finite normal longer than 0 and a finite distance.");
-    }
-
-    if (value.profile && value.type != LightType::Point) {
-        throw std::invalid_argument("Only a point light shines by a profile.");
-    }
-
-    LightOptions checked = value;
-    checked.direction = value.direction / length;
-    checked.shadowPlane = math::Plane3D::fromNormal(value.shadowPlane.normal, value.shadowPlane.distance);
-    if (value.type != LightType::Rectangle && !value.profile) {
-        return checked;
-    }
-
-    if (value.type == LightType::Rectangle && value.castsShadows) {
-        throw std::invalid_argument("A rectangle light casts no shadows, so it cannot ask to cast them.");
-    }
-
-    // The width axis of a rectangle light and of a light with a profile turns across the direction, which keeps its direction.
-    const math::Vec3 across = value.widthAxis - checked.direction * math::Vec3::dot(value.widthAxis, checked.direction);
-    const float acrossLength = across.getLength();
-    if (!(std::isfinite(acrossLength) && acrossLength > 1e-4F * std::max(value.widthAxis.getLength(), 1e-30F))) {
-        throw std::invalid_argument(std::format("The width axis of a {} must be a finite vector that does not lie along its direction.", value.profile ? "light with a profile" : "rectangle light"));
-    }
-
-    checked.widthAxis = across / acrossLength;
-    return checked;
 }
 
 // The rotation keeps its turn at a length of 1.

@@ -14,7 +14,7 @@ namespace haylen::graphics3d {
 LightComponent3D::LightComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, assets::Manager& manager) : ComponentType(types.add<Settings>()), meshes(std::move(meshType)), assets(manager) {}
 
 void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
-    using Light = RenderWorld3D::LightOptions;
+    using Light = lighting3d::Light3D;
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     const core::TypeDescriptor::Flags animated{.serialize = true, .animate = true, .inspect = true};
     type.name("LightComponent3D");
@@ -45,9 +45,9 @@ void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::light, &Light::visible>("visible", {.flags = saved});
 }
 
-RenderWorld3D::LightOptions LightComponent3D::placeAt(const RenderWorld3D::LightOptions& light, const nodes3d::Node3D& node) {
+lighting3d::Light3D LightComponent3D::placeAt(const lighting3d::Light3D& light, const nodes3d::Node3D& node) {
     const math::Quat rotation = node.getWorldRotation();
-    RenderWorld3D::LightOptions placed = light;
+    lighting3d::Light3D placed = light;
     placed.position = node.getWorldPosition();
     placed.direction = rotation.rotate(math::Vec3::forward());
     placed.widthAxis = rotation.rotate(math::Vec3::right());
@@ -60,14 +60,14 @@ std::pair<LightComponent3D::Pool&, std::size_t> LightComponent3D::locate(const n
     return {static_cast<Pool&>(place.pool), place.index};
 }
 
-RenderWorld3D::LightOptions LightComponent3D::getLight(const nodes::Component& component) {
+lighting3d::Light3D LightComponent3D::getLight(const nodes::Component& component) {
     const auto [pool, index] = locate(component);
     return pool.at(index).settings.light;
 }
 
 // A light that fails its checks keeps the options it had, so it goes on shining as it did.
-void LightComponent3D::setLight(const nodes::Component& component, const RenderWorld3D::LightOptions& light) {
-    static_cast<void>(RenderWorld3D::checkLight(light));
+void LightComponent3D::setLight(const nodes::Component& component, const lighting3d::Light3D& light) {
+    static_cast<void>(lighting3d::Light3D::check(light));
     const auto [pool, index] = locate(component);
     pool.at(index).settings.light = light;
     pool.apply(index);
@@ -119,12 +119,12 @@ void LightComponent3D::Pool::remove(std::size_t index) {
 void LightComponent3D::Pool::apply(std::size_t index) {
     Entry& entry = entries[index];
     if (entry.settings.profile != entry.profilePath) {
-        const std::optional<LightProfile3D> profile = entry.settings.profile.empty() ? std::nullopt : std::optional(assets.load<LightProfile3D>("lightProfile3d", entry.settings.profile));
+        const std::optional<lighting3d::LightProfile3D> profile = entry.settings.profile.empty() ? std::nullopt : std::optional(assets.load<lighting3d::LightProfile3D>("lightProfile3d", entry.settings.profile));
         entry.settings.light.profile = profile;
         entry.profilePath = entry.settings.profile;
     }
 
-    static_cast<void>(RenderWorld3D::checkLight(entry.settings.light));
+    static_cast<void>(lighting3d::Light3D::check(entry.settings.light));
     if (entry.instance && attached && entry.node.isValid()) {
         place(entry, entry.node.isWorldEnabled());
     }
@@ -132,7 +132,7 @@ void LightComponent3D::Pool::apply(std::size_t index) {
 
 // A clone shines with the whole light of its source, such as its shadow plane, which is no property of the component, and joins the world at the next run.
 void LightComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
-    const RenderWorld3D::LightOptions light = entries[index].settings.light;
+    const lighting3d::Light3D light = entries[index].settings.light;
     ComponentPool::copy(index, node);
     entries.back().settings.light = light;
 }
@@ -155,7 +155,7 @@ void LightComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
 }
 
 void LightComponent3D::Pool::place(Entry& entry, bool active) {
-    RenderWorld3D::LightOptions placed = placeAt(entry.settings.light, entry.node);
+    lighting3d::Light3D placed = placeAt(entry.settings.light, entry.node);
     placed.visible = placed.visible && active;
     if (entry.instance) {
         attached->setLight(*entry.instance, placed);

@@ -31,6 +31,7 @@
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -219,8 +220,8 @@ class ModelExport3DTest : public ::testing::Test {
             return;
         }
 
-        const RenderWorld3D::LightOptions light = graphics().getLight(actual);
-        const RenderWorld3D::LightOptions source = graphics().getLight(expected);
+        const lighting3d::Light3D light = graphics().getLight(actual);
+        const lighting3d::Light3D source = graphics().getLight(expected);
         EXPECT_EQ(light.type, source.type);
         EXPECT_FLOAT_EQ(light.intensity, source.intensity);
         EXPECT_FLOAT_EQ(light.range, source.range);

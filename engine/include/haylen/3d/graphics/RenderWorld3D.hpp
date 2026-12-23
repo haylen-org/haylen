@@ -15,7 +15,6 @@
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
-#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/LodGroups3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -24,6 +23,8 @@
 #include "haylen/3d/graphics/OccluderMesh3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FrameThread.hpp"
 #include "haylen/core/FunctionRef.hpp"
@@ -54,74 +55,8 @@ class Camera3D;
 // What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread, and a change from another one throws `std::logic_error` before it touches anything.
 class RenderWorld3D final {
   public:
-    // A directional light shines from far away along its direction, as the sun does. A point light shines from its position into every direction, and a spot light into a cone around its direction. An ambient light lights every surface alike from every side, and a hemisphere light lights the surfaces that face against its direction with its color and those that face along it with its ground color, as the sky and the ground do.
-    enum class LightType : std::uint8_t {
-        Directional,
-        Point,
-        Spot,
-        Ambient,
-        Hemisphere,
-        Rectangle,
-    };
-
-    // How a light that casts shadows softens their edges. The percentage-closer filter keeps an edge about a texel wide where an object meets the ground and blends the comparisons of the depths around a point into a penumbra of up to a few texels as the size of the source of the light and the distance from what casts the shadow to what takes it widen it. The percentage-closer soft shadows keep widening that penumbra past a few texels, as wide as the source of the light casts it. The variance and exponential variance filters keep the moments of the depth in an image of their own, blurred, which the GPU filters like any texture, for broad soft edges at the cost of one lookup.
-    enum class ShadowFilter : std::uint8_t {
-        Pcf,
-        Pcss,
-        Vsm,
-        Evsm,
-    };
-
-    // How a light casts its shadows. Shadow maps hold the depth of the casters as the light sees them and fall on every surface, soft by their filter. Stencil volumes extrude the silhouettes of the casters away from the light, through the meshes that keep a shadow volume, into hard shadows exact to the pixel on every surface, out to the range of a spot or point light or the shadow distance of a directional one. Planar shadows flatten the casters onto the shadow plane, into hard shadows that fall only on the surfaces that lie on that plane, such as a floor, the cheapest of the three. Volumes and planar shadows hold back the direct light of the light through a channel of the occlusion image of the view, which they share with contact shadows, so a view gives them to its first three lights that take such a channel.
-    enum class ShadowMethod : std::uint8_t {
-        Map,
-        Volume,
-        Planar,
-    };
-
-    // The most cascades of the shadows of a directional light.
-    static constexpr int kMaxShadowCascades = 4;
-
     // The most profiles that the lights of one world shine by, which the lights of a view read from the data of its lights.
     static constexpr std::size_t kMaxLightProfiles = 8;
-
-    // The widest blur of the moments of the shadows of a light, in texels, and the widest angle that the source of a directional light covers, in radians.
-    static constexpr float kMaxShadowBlur = 8.0F;
-    static constexpr float kMaxSourceAngle = 0.5F;
-
-    // A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle light casts no shadows. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows by its shadow method, through stencil volumes, flattened onto its shadow plane, whose front side faces the light, or through shadow maps: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself. The shadow filter softens the edges of the shadows: the percentage-closer filters widen them away from where a caster meets a surface by the source of the light, a sphere of `sourceRadius` meters around a spot or point light or a disk that covers `sourceAngle` radians of the sky for a directional light, which casts hard shadows at a size of 0, and the variance filters blur the moments of the depth over `shadowBlur` texels. The shadow intensity says how much light its shadows hold back, from 0, which casts none, to 1, which holds back all the light that a caster blocks, so a softer value lets some of the light through, as the light of a cloudy sky or the fill of a stage does. A directional, spot or point light that asks for contact shadows takes the short shadows that the effect `contactShadows` of a view finds where surfaces meet, for the first three such lights of the view. A directional, spot or point light that asks for a lens flare shows the flare that the effect `lensFlares` of a view draws, and one that asks for light shafts casts the shafts that the effect `lightShafts` of a view draws. A point light with a profile shines by it, its intensity the one of the brightest direction of the profile, which every other direction takes its share of, with the vertical angles of the profile measured from its direction and its horizontal angles from its width axis toward the cross product of its direction and its width axis.
-    struct LightOptions {
-        LightType type = LightType::Directional;
-        math::Color color = math::Color::white();
-        math::Color groundColor = math::Color::black();
-        float intensity = 1.0F;
-        math::Vec3 position{};
-        math::Vec3 direction{0.0F, -1.0F, 0.0F};
-        float range = 10.0F;
-        float innerConeAngle = 0.0F;
-        float outerConeAngle = math::Math::kPi / 4.0F;
-        bool castsShadows = false;
-        ShadowMethod shadowMethod = ShadowMethod::Map;
-        math::Plane3D shadowPlane{};
-        int shadowCascades = 4;
-        float shadowDistance = 50.0F;
-        float shadowBias = 1.0F;
-        float shadowNormalBias = 1.0F;
-        ShadowFilter shadowFilter = ShadowFilter::Pcf;
-        float sourceRadius = 0.05F;
-        float sourceAngle = 0.0093F;
-        float shadowBlur = 2.0F;
-        float shadowIntensity = 1.0F;
-        bool contactShadows = false;
-        bool lensFlare = false;
-        bool lightShafts = false;
-        math::Vec2 size{1.0F, 1.0F};
-        math::Vec3 widthAxis{1.0F, 0.0F, 0.0F};
-        std::optional<LightProfile3D> profile{};
-        bool visible = true;
-
-        friend bool operator==(const LightOptions&, const LightOptions&) = default;
-    };
 
     // A line of constant width around the silhouette of an instance as a view sees it, such as the mark of a selected object: its color in sRGB, its width in points of the screen, at most `kMaxOutlineWidth`, the share of its alpha where the instance lies behind other surfaces, so 0 hides that part and 1 draws it like the part in sight, the color of that part, or none for the color of the part in sight, how far a glow of its color fades out past the line in points, at most `kMaxOutlineGlow`, and how many times in a second its light goes down and up again. While the person asked the system for less motion, the pulse holds still.
     struct Outline {
@@ -615,7 +550,7 @@ class RenderWorld3D final {
     }
 
     // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle or reaches it in a spot light that casts shadows, a count of cascades outside 1 to 4, a shadow distance that is not a finite number above 0, biases that are not finite numbers of 0 or more, a source radius that is not a finite number of 0 or more, a source angle outside 0 to `kMaxSourceAngle`, a blur outside 0 to `kMaxShadowBlur`, a shadow intensity outside 0 to 1, a shadow plane whose normal or distance is not finite or whose normal has a length of 0, a profile of a light that is no point light, a width axis of a light with a profile that is not finite or lies along its direction and a profile past the `kMaxLightProfiles` different profiles that the lights of the world shine by, and keeps the normal of the shadow plane at a length of 1 and the width axis of a light with a profile across its direction at a length of 1.
-    LightInstance3D addLight(const LightOptions& options);
+    LightInstance3D addLight(const lighting3d::Light3D& options);
 
     // Removes a light, and does nothing for a handle that names none.
     void removeLight(LightInstance3D light);
@@ -625,14 +560,11 @@ class RenderWorld3D final {
     }
 
     // Changes a light, checked as `addLight` checks it, and keeps the version of the lights for the options that the light already holds, so a view where the app sets a light in every frame, as a lamp that follows a still object, holds still. Throws `std::invalid_argument` for a handle that names no light.
-    void setLight(LightInstance3D light, const LightOptions& value);
-    [[nodiscard]] const LightOptions& getLight(LightInstance3D light) const;
-
-    // The options of a light as `addLight` keeps them, with the errors of `addLight`, for a part that checks a light before it joins a world.
-    [[nodiscard]] static LightOptions checkLight(const LightOptions& value);
+    void setLight(LightInstance3D light, const lighting3d::Light3D& value);
+    [[nodiscard]] const lighting3d::Light3D& getLight(LightInstance3D light) const;
 
     // The lights of the world, which the renderer reads. A removal moves the last light into the place it leaves.
-    [[nodiscard]] std::span<const LightOptions> getLights() const noexcept {
+    [[nodiscard]] std::span<const lighting3d::Light3D> getLights() const noexcept {
         return lights;
     }
 
@@ -643,11 +575,11 @@ class RenderWorld3D final {
     }
 
     // The different profiles that the lights of the world shine by, in the order of their first light, and the place of a profile among them, or none for a profile that no light shines by.
-    [[nodiscard]] std::span<const LightProfile3D> getLightProfiles() const noexcept {
+    [[nodiscard]] std::span<const lighting3d::LightProfile3D> getLightProfiles() const noexcept {
         return lightProfiles;
     }
 
-    [[nodiscard]] std::optional<std::size_t> findLightProfile(const LightProfile3D& profile) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> findLightProfile(const lighting3d::LightProfile3D& profile) const noexcept;
 
     // Grows with every light that the world adds, removes or changes to other options.
     [[nodiscard]] std::uint64_t getLightsVersion() const noexcept {
@@ -839,8 +771,8 @@ class RenderWorld3D final {
     [[nodiscard]] std::uint32_t placeOf(OccluderInstance3D occluder) const;
 
     // A light that comes to shine by a profile takes it into the profiles of the world, past the profiles that it holds already, and a light that leaves one gives it back, so a profile that no light shines by leaves the list.
-    void takeProfile(const std::optional<LightProfile3D>& profile);
-    void leaveProfile(const std::optional<LightProfile3D>& profile) noexcept;
+    void takeProfile(const std::optional<lighting3d::LightProfile3D>& profile);
+    void leaveProfile(const std::optional<lighting3d::LightProfile3D>& profile) noexcept;
     [[nodiscard]] static Occluder placeOccluder(const OccluderOptions& value);
     void placeTransform(std::uint32_t place, const math::Mat4& value);
     [[nodiscard]] static math::Mat4 composeTransform(std::span<const float> values, math::Vec3 scale, float factor);
@@ -922,11 +854,11 @@ class RenderWorld3D final {
     std::vector<math::Mat4> poseMatrices;
 
     Slots instanceSlots;
-    std::vector<LightOptions> lights;
+    std::vector<lighting3d::Light3D> lights;
     Slots lightSlots;
 
     // The profiles of the lights and how many lights shine by each one.
-    std::vector<LightProfile3D> lightProfiles;
+    std::vector<lighting3d::LightProfile3D> lightProfiles;
     std::vector<std::size_t> lightProfileUses;
     std::uint64_t lightsVersion = 0;
     std::vector<Decal> decals;
@@ -953,19 +885,3 @@ class RenderWorld3D final {
 };
 
 } // namespace haylen::graphics3d
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::ShadowMethod> : EnumTable<haylen::graphics3d::RenderWorld3D::ShadowMethod> {
-    static constexpr std::array<Entry, 3> kNames{{{"map", Value::Map}, {"volume", Value::Volume}, {"planar", Value::Planar}}};
-};
-
-template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::ShadowFilter> : EnumTable<haylen::graphics3d::RenderWorld3D::ShadowFilter> {
-    static constexpr std::array<Entry, 4> kNames{{{"pcf", Value::Pcf}, {"pcss", Value::Pcss}, {"vsm", Value::Vsm}, {"evsm", Value::Evsm}}};
-};
-
-template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::LightType> : EnumTable<haylen::graphics3d::RenderWorld3D::LightType> {
-    static constexpr std::array<Entry, 6> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}, {"ambient", Value::Ambient}, {"hemisphere", Value::Hemisphere}, {"rectangle", Value::Rectangle}}};
-};
-
-} // namespace haylen::core

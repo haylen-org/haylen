@@ -5,6 +5,7 @@
 
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Json.hpp"
@@ -38,8 +39,8 @@ TEST_F(LightComponent3DTest, ShinesAtItsNodeWhileItsNodeIsOn) {
 
     app.frames(1);
     ASSERT_EQ(world->getLightCount(), 1U);
-    const RenderWorld3D::LightOptions& shining = world->getLights()[0];
-    EXPECT_EQ(shining.type, RenderWorld3D::LightType::Spot);
+    const lighting3d::Light3D& shining = world->getLights()[0];
+    EXPECT_EQ(shining.type, lighting3d::Light3D::Type::Spot);
     EXPECT_EQ(shining.intensity, 5.0F);
     EXPECT_EQ(shining.range, 8.0F);
     EXPECT_EQ(shining.position, (math::Vec3{0.0F, 2.0F, 0.0F}));

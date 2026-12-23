@@ -266,7 +266,7 @@ An image light is `{index, name, rotation, intensity, irradianceCoefficients, sp
 
 ### Light profiles
 
-A light profile is `{index, name, storage, bufferView, uri, path}`, the IES file of `EXT_lights_ies` that the point lights of nodes shine by, whose text lies in a buffer view, a file beside the document or a `data:` URI. The `uri` and `path`, the path in the content folder, are those of a profile in a file beside the document, which the reader reads with the buffers and the images. The function [`document:readLightProfile`](#documentreadlightprofileprofile) gives its text, which [`graphics3d.newLightProfile`](graphics3d.md#graphics3dnewlightprofiletext-name) reads.
+A light profile is `{index, name, storage, bufferView, uri, path}`, the IES file of `EXT_lights_ies` that the point lights of nodes shine by, whose text lies in a buffer view, a file beside the document or a `data:` URI. The `uri` and `path`, the path in the content folder, are those of a profile in a file beside the document, which the reader reads with the buffers and the images. The function [`document:readLightProfile`](#documentreadlightprofileprofile) gives its text, which [`lighting3d.newLightProfile`](lighting3d.md#lighting3dnewlightprofiletext-name) reads.
 
 ### Videos
 
@@ -354,8 +354,10 @@ print(#indices / 3)
 Returns the text of the IES file of a light profile of the document as a string, for a profile of `document.lightProfiles`.
 
 ```lua
+local lighting3d = require('haylen.lighting3d')
+
 local profile = document.lightProfiles[1]
-local light = graphics3d.newLightProfile(document:readLightProfile(profile), profile.name)
+local light = lighting3d.newLightProfile(document:readLightProfile(profile), profile.name)
 ```
 
 ### document:readVideo(video)

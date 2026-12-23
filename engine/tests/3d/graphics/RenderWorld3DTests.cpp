@@ -19,13 +19,14 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
-#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/OccluderMesh3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Math.hpp"
@@ -396,7 +397,7 @@ TEST_F(RenderWorld3DTest, RefusesInstancesWithoutAMeshOrMaterialsOrWithAnInfinit
 
 TEST_F(RenderWorld3DTest, KeepsLightsContiguousWithStableHandlesAndDirectionsOfLengthOne) {
     const LightInstance3D sun = world.addLight({.direction = {0.0F, -3.0F, 4.0F}});
-    const LightInstance3D lamp = world.addLight({.type = RenderWorld3D::LightType::Point, .intensity = 800.0F, .position = {1.0F, 2.0F, 3.0F}});
+    const LightInstance3D lamp = world.addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 800.0F, .position = {1.0F, 2.0F, 3.0F}});
     EXPECT_FLOAT_EQ(world.getLight(sun).direction.y, -0.6F);
     EXPECT_FLOAT_EQ(world.getLight(sun).direction.z, 0.8F);
 
@@ -405,7 +406,7 @@ TEST_F(RenderWorld3DTest, KeepsLightsContiguousWithStableHandlesAndDirectionsOfL
     ASSERT_EQ(world.getLightCount(), 1U);
     EXPECT_FLOAT_EQ(world.getLights()[0].intensity, 800.0F);
 
-    RenderWorld3D::LightOptions moved = world.getLight(lamp);
+    lighting3d::Light3D moved = world.getLight(lamp);
     moved.position = {4.0F, 0.0F, 0.0F};
     world.setLight(lamp, moved);
     EXPECT_FLOAT_EQ(world.getLights()[0].position.x, 4.0F);
@@ -471,14 +472,14 @@ TEST_F(RenderWorld3DTest, RefusesDecalsThatCannotShow) {
 
 // Options that a light already holds, such as the place of a lamp that follows a still object in every frame, keep the version of the lights, so a view of the world holds still.
 TEST_F(RenderWorld3DTest, KeepsTheVersionOfItsLightsForOptionsThatALightHolds) {
-    const LightInstance3D lamp = world.addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 2.0F, 3.0F}});
+    const LightInstance3D lamp = world.addLight({.type = lighting3d::Light3D::Type::Point, .position = {1.0F, 2.0F, 3.0F}});
     const LightInstance3D sun = world.addLight({.direction = {0.0F, -3.0F, 4.0F}});
     const std::uint64_t version = world.getLightsVersion();
     world.setLight(lamp, world.getLight(lamp));
     world.setLight(sun, {.direction = {0.0F, -3.0F, 4.0F}});
     EXPECT_EQ(world.getLightsVersion(), version);
 
-    RenderWorld3D::LightOptions moved = world.getLight(lamp);
+    lighting3d::Light3D moved = world.getLight(lamp);
     moved.position = {1.0F, 2.5F, 3.0F};
     world.setLight(lamp, moved);
     EXPECT_GT(world.getLightsVersion(), version);
@@ -503,9 +504,9 @@ TEST_F(RenderWorld3DTest, RefusesLightsThatCannotShine) {
 
 // A rectangle light keeps its width axis across its direction at a length of 1, and refuses a size that is not above 0, a width axis along its direction and shadows, which it does not cast.
 TEST_F(RenderWorld3DTest, TurnsTheWidthOfARectangleLightAcrossItsDirection) {
-    using Type = RenderWorld3D::LightType;
+    using Type = lighting3d::Light3D::Type;
     const LightInstance3D panel = world.addLight({.type = Type::Rectangle, .direction = {0.0F, -2.0F, 0.0F}, .size = {2.0F, 0.5F}, .widthAxis = {3.0F, 4.0F, 0.0F}});
-    const RenderWorld3D::LightOptions light = world.getLight(panel);
+    const lighting3d::Light3D light = world.getLight(panel);
     EXPECT_NEAR(light.widthAxis.x, 1.0F, 1e-6F);
     EXPECT_NEAR(light.widthAxis.y, 0.0F, 1e-6F);
     EXPECT_NEAR(light.widthAxis.z, 0.0F, 1e-6F);
@@ -519,11 +520,11 @@ TEST_F(RenderWorld3DTest, TurnsTheWidthOfARectangleLightAcrossItsDirection) {
 
 // A point light shines by a profile with its width axis across its direction, the world keeps each profile once while a light shines by it, a light that changes its profile gives the old one back first, and the world refuses a profile on another type of light and past its profiles.
 TEST_F(RenderWorld3DTest, KeepsTheProfilesThatItsPointLightsShineBy) {
-    using Type = RenderWorld3D::LightType;
-    std::vector<LightProfile3D> profiles;
+    using Type = lighting3d::Light3D::Type;
+    std::vector<lighting3d::LightProfile3D> profiles;
     for (std::size_t index = 0; index <= RenderWorld3D::kMaxLightProfiles; ++index) {
         const std::string text = "IESNA:LM-63-2002\nTILT=NONE\n1 1000 1 2 1 1 2 0 0 0\n1 1 100\n0 180\n0\n" + std::to_string(index + 1) + " 0\n";
-        profiles.push_back(LightProfile3D::fromIes(text, "lamps/" + std::to_string(index) + ".ies"));
+        profiles.push_back(lighting3d::LightProfile3D::fromIes(text, "lamps/" + std::to_string(index) + ".ies"));
     }
 
     const LightInstance3D lamp = world.addLight({.type = Type::Point, .direction = {0.0F, -1.0F, 0.0F}, .widthAxis = {2.0F, 3.0F, 0.0F}, .profile = profiles[0]});
@@ -538,7 +539,7 @@ TEST_F(RenderWorld3DTest, KeepsTheProfilesThatItsPointLightsShineBy) {
     }
 
     EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Point, .profile = profiles.back()})), std::invalid_argument);
-    RenderWorld3D::LightOptions changed = world.getLight(twin);
+    lighting3d::Light3D changed = world.getLight(twin);
     changed.profile = profiles.back();
     EXPECT_THROW(world.setLight(twin, changed), std::invalid_argument);
     EXPECT_EQ(world.getLight(twin).profile, profiles[0]);
@@ -554,7 +555,7 @@ TEST_F(RenderWorld3DTest, KeepsTheProfilesThatItsPointLightsShineBy) {
 
 // The shadows of a light take from 1 to 4 cascades, a distance and biases that can serve, a source and a blur within their ranges, and a spot light that casts shadows stays below a right angle, which one shadow map covers.
 TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
-    using Type = RenderWorld3D::LightType;
+    using Type = lighting3d::Light3D::Type;
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowCascades = 0})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowCascades = 5})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowDistance = 0.0F})), std::invalid_argument);
@@ -568,12 +569,12 @@ TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowBlur = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowIntensity = 1.5F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowIntensity = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 0.0F, 0.0F}, .distance = 1.0F}})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 1.0F, 0.0F}, .distance = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 0.0F, 0.0F}, .distance = 1.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 1.0F, 0.0F}, .distance = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
     EXPECT_EQ(world.getLightCount(), 1U);
 
     // The shadow plane keeps a normal of length 1, which scales its distance with it.
-    const LightInstance3D floor = world.addLight({.type = Type::Spot, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 2.0F, 0.0F}, .distance = -1.0F}});
+    const LightInstance3D floor = world.addLight({.type = Type::Spot, .castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 2.0F, 0.0F}, .distance = -1.0F}});
     EXPECT_FLOAT_EQ(world.getLight(floor).shadowPlane.normal.y, 1.0F);
     EXPECT_FLOAT_EQ(world.getLight(floor).shadowPlane.distance, -0.5F);
 

@@ -21,6 +21,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -208,7 +209,7 @@ class GpuMaterial3DTest : public test::Renderer3DFixture {
 
     // Lights the world with an even sky, whose radiance is 1 from every side.
     void addSky() {
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
     }
 
     [[nodiscard]] static math::Vec3 getLight(const graphics::Device::TargetLight& light, int x, int y) {

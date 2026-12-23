@@ -12,6 +12,7 @@
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -61,7 +62,7 @@ TEST_P(GpuTextureDisplayTest, ShowsTheDepthsOfAShadowMap) {
     }
 
     static_cast<void>(world->add({.mesh = makeQuad(2.0F), .materials = {graphics3d::Material3D::create({})}, .transform = placedAt({})}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 40.0F, .position = {0.0F, 0.0F, 4.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 10.0F, .outerConeAngle = 0.8F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 40.0F, .position = {0.0F, 0.0F, 4.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 10.0F, .outerConeAngle = 0.8F, .castsShadows = true}));
     drawFrames(3);
 
     std::vector<graphics::Texture> living;

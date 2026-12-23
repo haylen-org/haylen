@@ -207,6 +207,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/tiled/WangSet.cpp
   src/2d/tiled/World.cpp
   src/3d/lighting/Environment3D.cpp
+  src/3d/lighting/IesReader3D.cpp
+  src/3d/lighting/Light3D.cpp
+  src/3d/lighting/LightProfile3D.cpp
   src/3d/nodes/BehaviorCall3D.cpp
   src/3d/nodes/BehaviorCompiler3D.cpp
   src/3d/nodes/BehaviorEvents3D.cpp
@@ -1729,7 +1732,6 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GltfStrokes3D.cpp
     src/3d/graphics/Graphics3DPlugin.cpp
     src/3d/graphics/Halftone3D.cpp
-    src/3d/graphics/IesReader3D.cpp
     src/3d/graphics/Impostor3D.cpp
     src/3d/graphics/InstanceAssembly3D.cpp
     src/3d/graphics/InstanceAttributes3D.cpp
@@ -1743,7 +1745,6 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightComponent3D.cpp
     src/3d/graphics/LightClusters3D.cpp
     src/3d/graphics/LightCulling3D.cpp
-    src/3d/graphics/LightProfile3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/LinearTints3D.cpp
     src/3d/graphics/LightmapSeams3D.cpp

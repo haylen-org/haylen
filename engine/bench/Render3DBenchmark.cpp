@@ -38,6 +38,7 @@
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -240,7 +241,7 @@ class Render3DBenchmark final {
         }
 
         static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
         graphics3d::Camera3D camera;
         camera.position = {0.0F, 6.0F, 8.0F};
         camera.lookAt({0.0F, 0.0F, -12.0F});
@@ -299,7 +300,7 @@ class Render3DBenchmark final {
             for (; lamps < count; ++lamps) {
                 const math::Vec3 place{static_cast<float>(lamps % 40) * 1.3F - 26.0F, 1.6F, -static_cast<float>(lamps / 40) * 1.3F + 4.0F};
                 const math::Color color{0.5F + 0.5F * static_cast<float>(lamps % 3) / 2.0F, 0.7F, 1.0F - 0.5F * static_cast<float>(lamps % 5) / 4.0F, 1.0F};
-                static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .color = color, .intensity = 2.0F, .position = place, .range = 3.0F}));
+                static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = color, .intensity = 2.0F, .position = place, .range = 3.0F}));
             }
 
             // clang-format off
@@ -336,7 +337,7 @@ class Render3DBenchmark final {
         for (int index = 0; index < 100; ++index) {
             const math::Vec3 place{static_cast<float>(index % 10) * 2.5F - 11.25F, 0.0F, -static_cast<float>(index / 10) * 2.5F};
             boxes.push_back(world->add({.mesh = box, .materials = {clay}, .transform = math::Mat4::compose(place + math::Vec3{0.3F, 0.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
-            spots.push_back(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 30.0F, .position = place + math::Vec3{0.0F, 3.0F, 0.0F}, .range = 4.0F, .outerConeAngle = 0.7F, .castsShadows = true}));
+            spots.push_back(world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 30.0F, .position = place + math::Vec3{0.0F, 3.0F, 0.0F}, .range = 4.0F, .outerConeAngle = 0.7F, .castsShadows = true}));
         }
 
         graphics3d::Camera3D camera;
@@ -358,7 +359,7 @@ class Render3DBenchmark final {
         frames.measure("3D view, 100 spots with shadows, all moving", [world, camera, spots, frame](core::Engine& current) {
             const float sway = ++*frame % 2 == 0 ? 0.05F : -0.05F;
             for (const graphics3d::LightInstance3D spot : spots) {
-                graphics3d::RenderWorld3D::LightOptions light = world->getLight(spot);
+                lighting3d::Light3D light = world->getLight(spot);
                 light.position.x += sway;
                 world->setLight(spot, light);
             }
@@ -367,15 +368,15 @@ class Render3DBenchmark final {
         });
         // clang-format on
 
-        for (const graphics3d::RenderWorld3D::ShadowFilter filter : {graphics3d::RenderWorld3D::ShadowFilter::Pcss, graphics3d::RenderWorld3D::ShadowFilter::Vsm}) {
+        for (const lighting3d::Light3D::ShadowFilter filter : {lighting3d::Light3D::ShadowFilter::Pcss, lighting3d::Light3D::ShadowFilter::Vsm}) {
             for (const graphics3d::LightInstance3D spot : spots) {
-                graphics3d::RenderWorld3D::LightOptions light = world->getLight(spot);
+                lighting3d::Light3D light = world->getLight(spot);
                 light.shadowFilter = filter;
                 world->setLight(spot, light);
             }
 
             // clang-format off
-            frames.measure(std::format("3D view, 100 spots with {} shadows, still", core::EnumNames<graphics3d::RenderWorld3D::ShadowFilter>::name(filter)), [world, camera](core::Engine& current) {
+            frames.measure(std::format("3D view, 100 spots with {} shadows, still", core::EnumNames<lighting3d::Light3D::ShadowFilter>::name(filter)), [world, camera](core::Engine& current) {
                 current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
             });
             // clang-format on
@@ -400,7 +401,7 @@ class Render3DBenchmark final {
         }
 
         static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
         graphics3d::Camera3D camera;
         camera.position = {0.0F, 4.0F, 6.0F};
         camera.lookAt({0.0F, 0.0F, -40.0F});
@@ -528,7 +529,7 @@ class Render3DBenchmark final {
         static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), waterData), .materials = {sea}, .transform = math::Mat4::compose({0.0F, 0.0F, -30.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .castsShadows = false}));
 
         static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
         graphics3d::Camera3D camera;
         camera.position = {0.0F, 5.0F, 10.0F};
         camera.lookAt({0.0F, 0.0F, -10.0F});
@@ -620,7 +621,7 @@ class Render3DBenchmark final {
         const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(engine.getGraphics(), data);
         const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
         static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
 
         // The matrices of the copies of each batch by columns, 16 floats each, whose translation starts at the thirteenth float.
         auto batches = std::make_shared<std::vector<std::pair<graphics3d::MeshInstance3D, std::vector<float>>>>();
@@ -721,7 +722,7 @@ class Render3DBenchmark final {
 
         for (const auto& world : {cpuWorld, gpuWorld}) {
             static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
-            static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+            static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
         }
 
         graphics3d::Camera3D camera;
@@ -793,7 +794,7 @@ class Render3DBenchmark final {
         }
 
         static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true, .shadowCascades = 4}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
         graphics3d::Camera3D camera;
         camera.position = {0.0F, 9.0F, 11.0F};
         camera.lookAt({0.0F, 1.5F, 0.0F});
@@ -839,7 +840,7 @@ class Render3DBenchmark final {
         const auto world = std::make_shared<graphics3d::RenderWorld3D>();
         static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.roughness = 0.5F})}}));
         static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
 
         graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
         const core::Connection plain = renderer.addEffect("benchmarkPlain", std::make_shared<ScreenLightProbe>(gpu::Device::ColorMask::None));
@@ -861,7 +862,7 @@ class Render3DBenchmark final {
     // The sun and the sky of the rows that measure geometry and materials, without shadows.
     static void addDaylight(graphics3d::RenderWorld3D& world) {
         static_cast<void>(world.addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
-        static_cast<void>(world.addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        static_cast<void>(world.addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
     }
 
     // A million triangles in 50 still spheres of 20000 triangles, all in view, without shadows.

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/3d/graphics/DebugShapes3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/Dimension.hpp"
@@ -178,10 +179,10 @@ void WorldInspector3D::listInstances(const RenderWorld3D& world, debug::Inspecto
 }
 
 void WorldInspector3D::listLights(const RenderWorld3D& world, debug::Inspector::Writer& entries) {
-    const std::span<const RenderWorld3D::LightOptions> shining = world.getLights();
+    const std::span<const lighting3d::Light3D> shining = world.getLights();
     for (std::size_t place = 0; place < shining.size() && !entries.isFull(); ++place) {
         const std::string key = std::format("{}", world.getLightAt(place).slot);
-        entries.add(key, "light", true).value = core::EnumNames<RenderWorld3D::LightType>::name(shining[place].type);
+        entries.add(key, "light", true).value = core::EnumNames<lighting3d::Light3D::Type>::name(shining[place].type);
     }
 }
 
@@ -243,7 +244,7 @@ void WorldInspector3D::listInstance(const Place& place, MeshInstance3D instance,
 
 // The path of a profile loads through the component of a node alone, so a light without a node only tells whether it has a profile.
 void WorldInspector3D::listLight(const Place& place, LightInstance3D light, debug::Inspector::Listing& listing) {
-    const RenderWorld3D::LightOptions& shining = place.render->getLight(light);
+    const lighting3d::Light3D& shining = place.render->getLight(light);
     debug::Inspector::Writer entries(listing);
     if (const nodes3d::Node3D node = lights->findNode(*place.tree, light); node.isValid()) {
         debug::Inspector::appendText(entries.add("node", "string", false).value, node.getPath(), debug::Inspector::kMaxValueText);

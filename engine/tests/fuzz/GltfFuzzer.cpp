@@ -23,7 +23,7 @@
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
-#include "haylen/3d/graphics/LightProfile3D.hpp"
+#include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/3d/physics/CollisionCategories.hpp"
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
 #include "haylen/3d/physics/World.hpp"
@@ -231,7 +231,7 @@ class GltfFuzzer final {
         const std::span<const std::uint8_t> bytes = document.getLightProfileBytes(profile);
         const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
         try {
-            const haylen::graphics3d::LightProfile3D read = haylen::graphics3d::LightProfile3D::fromIes(text, "fuzz.ies");
+            const haylen::lighting3d::LightProfile3D read = haylen::lighting3d::LightProfile3D::fromIes(text, "fuzz.ies");
             for (int step = 0; step <= 8; ++step) {
                 const float angle = 0.4F * static_cast<float>(step);
                 static_cast<void>(read.sample(angle, angle * 2.0F));

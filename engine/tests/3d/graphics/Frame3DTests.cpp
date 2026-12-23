@@ -27,6 +27,7 @@
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
@@ -103,9 +104,9 @@ class Frame3DTest : public ::testing::Test {
         addFace(gltf::Reader::read(*files, "morph.glb"));
 
         static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
-        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 4.0F, 3.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 4.0F, 3.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
         for (int index = 0; index < 4; ++index) {
-            static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {static_cast<float>(index) * 2.0F - 3.0F, 1.5F, 1.0F}, .range = 4.0F}));
+            static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {static_cast<float>(index) * 2.0F - 3.0F, 1.5F, 1.0F}, .range = 4.0F}));
         }
 
         camera.position = {0.0F, 4.0F, 9.0F};

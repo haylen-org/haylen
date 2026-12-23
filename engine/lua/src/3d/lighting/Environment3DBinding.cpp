@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <type_traits>
 
+#include "3d/lighting/LightProfile3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -253,6 +254,7 @@ void Environment3DBinding::install(lua_State* L) {
 int Environment3DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"newEnvironment", &lua::Binding::native<&create>},
+        {"newLightProfile", &lua::Binding::native<&LightProfile3DBinding::create>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());

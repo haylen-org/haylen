@@ -19,25 +19,25 @@
 
 namespace haylen::graphics3d {
 
-void DebugShapes3D::drawLight(DebugDraw3D& target, const RenderWorld3D::LightOptions& light, math::Color color, const DebugDraw3D::Style& style) {
+void DebugShapes3D::drawLight(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style) {
     switch (light.type) {
-    case RenderWorld3D::LightType::Directional:
+    case lighting3d::Light3D::Type::Directional:
         drawSun(target, light, color, style);
         break;
-    case RenderWorld3D::LightType::Point:
+    case lighting3d::Light3D::Type::Point:
         target.drawSphere(light.position, kLightMark, color, style);
         target.drawSphere(light.position, light.range, color, style);
         break;
-    case RenderWorld3D::LightType::Spot:
+    case lighting3d::Light3D::Type::Spot:
         drawSpot(target, light, color, style);
         break;
-    case RenderWorld3D::LightType::Rectangle:
+    case lighting3d::Light3D::Type::Rectangle:
         drawRectangle(target, light, color, style);
         break;
-    case RenderWorld3D::LightType::Ambient:
+    case lighting3d::Light3D::Type::Ambient:
         target.drawSphere(light.position, kLightMark, color, style);
         break;
-    case RenderWorld3D::LightType::Hemisphere:
+    case lighting3d::Light3D::Type::Hemisphere:
         target.drawSphere(light.position, kLightMark, color, style);
         target.drawArrow(light.position, light.position + light.direction * kLightArrow, color, style);
         break;
@@ -45,7 +45,7 @@ void DebugShapes3D::drawLight(DebugDraw3D& target, const RenderWorld3D::LightOpt
 }
 
 // The rays of a sun are parallel, so one arrow leaves the middle of the disk and one each quarter of its edge.
-void DebugShapes3D::drawSun(DebugDraw3D& target, const RenderWorld3D::LightOptions& light, math::Color color, const DebugDraw3D::Style& style) {
+void DebugShapes3D::drawSun(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style) {
     const auto [side, other] = DebugDraw3D::getAcross(light.direction);
     const math::Vec3 ray = light.direction * kLightArrow;
     target.drawCircle(light.position, light.direction, kLightMark, color, style);
@@ -55,14 +55,14 @@ void DebugShapes3D::drawSun(DebugDraw3D& target, const RenderWorld3D::LightOptio
     }
 }
 
-void DebugShapes3D::drawSpot(DebugDraw3D& target, const RenderWorld3D::LightOptions& light, math::Color color, const DebugDraw3D::Style& style) {
+void DebugShapes3D::drawSpot(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style) {
     target.drawCone(light.position, light.direction, light.outerConeAngle, light.range, color, style);
     if (light.innerConeAngle > 0.0F) {
         target.drawCircle(light.position + light.direction * (light.range * std::cos(light.innerConeAngle)), light.direction, light.range * std::sin(light.innerConeAngle), color, style);
     }
 }
 
-void DebugShapes3D::drawRectangle(DebugDraw3D& target, const RenderWorld3D::LightOptions& light, math::Color color, const DebugDraw3D::Style& style) {
+void DebugShapes3D::drawRectangle(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style) {
     const math::Vec3 wide = light.widthAxis * (light.size.x * 0.5F);
     const math::Vec3 tall = math::Vec3::cross(light.widthAxis, light.direction) * (light.size.y * 0.5F);
     const std::array<math::Vec3, 4> corners{light.position - wide - tall, light.position + wide - tall, light.position + wide + tall, light.position - wide + tall};

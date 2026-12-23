@@ -16,6 +16,7 @@
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ViewLight3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -36,7 +37,7 @@ struct LensFlares3D::State {
 
     // A light that shows a flare in the view that draws, with its place on each eye of the view, or nothing on an eye that it lies behind.
     struct Flaring {
-        const RenderWorld3D::LightOptions* light = nullptr;
+        const lighting3d::Light3D* light = nullptr;
         std::array<std::optional<ViewLight3D::Placement>, gpu::Device::kMultiviewViews> placements{};
     };
 
@@ -108,7 +109,7 @@ struct LensFlares3D::State {
     [[nodiscard]] const std::string& getProgram(std::size_t index, int views);
     [[nodiscard]] gpu::Device::Pipeline getElementPipeline(int views);
     [[nodiscard]] static std::array<float, 4> getVisibilityLight(const std::optional<ViewLight3D::Placement>& placement) noexcept;
-    [[nodiscard]] static bool isFlaring(const RenderWorld3D::LightOptions& light) noexcept;
+    [[nodiscard]] static bool isFlaring(const lighting3d::Light3D& light) noexcept;
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
@@ -233,7 +234,7 @@ void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target, fl
         const math::Rect2D texel{static_cast<float>(index), 0.0F, 1.0F, 1.0F};
         gpu.applyViewport(texel);
         gpu.applyScissor(texel);
-        const std::array<float, 4> occlusion{occlusionRadius, frame.farDepth, entry.light->type == RenderWorld3D::LightType::Directional ? 0.0F : 1.0F, 0.0F};
+        const std::array<float, 4> occlusion{occlusionRadius, frame.farDepth, entry.light->type == lighting3d::Light3D::Type::Directional ? 0.0F : 1.0F, 0.0F};
         if (views == 1) {
             const VisibilityBlock block{.light = getVisibilityLight(entry.placements[0]), .occlusion = occlusion, .reconstruction = frame.eyes[0].reconstruction};
             gpu.applyUniforms(0, std::as_bytes(std::span(&block, 1)));
@@ -274,7 +275,7 @@ gpu::Device::Pipeline LensFlares3D::State::getElementPipeline(int views) {
 }
 
 // A visible directional, spot or point light that asks for a flare shows one.
-bool LensFlares3D::State::isFlaring(const RenderWorld3D::LightOptions& light) noexcept {
+bool LensFlares3D::State::isFlaring(const lighting3d::Light3D& light) noexcept {
     return light.lensFlare && ViewLight3D::isPlaceable(light);
 }
 
@@ -331,7 +332,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
 
     current.loadShader(frame.shaders);
     current.flaring.clear();
-    for (const RenderWorld3D::LightOptions& light : frame.lights) {
+    for (const lighting3d::Light3D& light : frame.lights) {
         if (!State::isFlaring(light)) {
             continue;
         }

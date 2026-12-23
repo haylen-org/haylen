@@ -32,6 +32,7 @@
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Handle.hpp"
@@ -996,13 +997,13 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
     EXPECT_EQ(plan.orthographicSize, 6.0F);
     EXPECT_EQ(plan.farPlane, 50.0F);
 
-    const RenderWorld3D::LightOptions bulb = graphics().getLight(root.find("Lamp").findComponent(graphics().getLightType()));
-    EXPECT_EQ(bulb.type, RenderWorld3D::LightType::Point);
+    const lighting3d::Light3D bulb = graphics().getLight(root.find("Lamp").findComponent(graphics().getLightType()));
+    EXPECT_EQ(bulb.type, lighting3d::Light3D::Type::Point);
     EXPECT_EQ(bulb.intensity, 20.0F);
     EXPECT_EQ(bulb.range, 12.0F);
     EXPECT_GT(bulb.color.g, 0.9F);
-    const RenderWorld3D::LightOptions beam = graphics().getLight(root.find("Spot").findComponent(graphics().getLightType()));
-    EXPECT_EQ(beam.type, RenderWorld3D::LightType::Spot);
+    const lighting3d::Light3D beam = graphics().getLight(root.find("Spot").findComponent(graphics().getLightType()));
+    EXPECT_EQ(beam.type, lighting3d::Light3D::Type::Spot);
     EXPECT_NEAR(beam.range, std::sqrt(40.0F / 0.01F), 1e-3F);
     EXPECT_EQ(beam.outerConeAngle, 0.6F);
 
@@ -1011,7 +1012,7 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
     ASSERT_EQ(world->getLightCount(), 3U);
     EXPECT_EQ(world->getLights()[1].position, (math::Vec3{3.0F, 4.0F, 0.0F}));
     EXPECT_NEAR(world->getLights()[1].direction.y, -1.0F, 1e-5F);
-    EXPECT_EQ(world->getLights()[2].type, RenderWorld3D::LightType::Directional);
+    EXPECT_EQ(world->getLights()[2].type, lighting3d::Light3D::Type::Directional);
     EXPECT_NEAR(world->getLights()[2].direction.z, -0.7071068F, 1e-5F);
 }
 
@@ -1019,8 +1020,8 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
 TEST_F(Model3DTest, PlacesTheProfiledLightsOfTheFile) {
     const Model3D model = load("light-profile.glb");
     const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
-    const RenderWorld3D::LightOptions desk = graphics().getLight(root.find("Desk Lamp").findComponent(graphics().getLightType()));
-    EXPECT_EQ(desk.type, RenderWorld3D::LightType::Point);
+    const lighting3d::Light3D desk = graphics().getLight(root.find("Desk Lamp").findComponent(graphics().getLightType()));
+    EXPECT_EQ(desk.type, lighting3d::Light3D::Type::Point);
     ASSERT_TRUE(desk.profile);
     EXPECT_FLOAT_EQ(desk.profile->getPeakIntensity(), 800.0F);
     EXPECT_FLOAT_EQ(desk.intensity, 1600.0F);
@@ -1029,7 +1030,7 @@ TEST_F(Model3DTest, PlacesTheProfiledLightsOfTheFile) {
 
     const nodes3d::Node3D hall = root.find("Hall Lamp");
     EXPECT_FALSE(graphics().getLight(hall.findComponent(graphics().getLightType())).profile);
-    const RenderWorld3D::LightOptions profiled = graphics().getLight(hall.find("Hall Lamp profile").findComponent(graphics().getLightType()));
+    const lighting3d::Light3D profiled = graphics().getLight(hall.find("Hall Lamp profile").findComponent(graphics().getLightType()));
     ASSERT_TRUE(profiled.profile);
     EXPECT_FLOAT_EQ(profiled.intensity, 400.0F);
 

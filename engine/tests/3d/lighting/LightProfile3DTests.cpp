@@ -4,10 +4,10 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/3d/graphics/LightProfile3D.hpp"
+#include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/math/Math.hpp"
 
-namespace haylen::graphics3d {
+namespace haylen::lighting3d {
 
 class LightProfile3DTest : public ::testing::Test {
   protected:
@@ -94,4 +94,4 @@ TEST_F(LightProfile3DTest, RefusesTextsThatAreNoIesFile) {
     EXPECT_EQ(failure(file("IESNA:LM-63-2002", "1 1000 x", "")), "The IES file \"lamps/test.ies\" gives no number for its candela multiplier.");
 }
 
-} // namespace haylen::graphics3d
+} // namespace haylen::lighting3d

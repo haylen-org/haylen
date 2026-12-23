@@ -1,4 +1,4 @@
-#include "3d/graphics/IesReader3D.hpp"
+#include "3d/lighting/IesReader3D.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 
 #include "haylen/math/Math.hpp"
 
-namespace haylen::graphics3d {
+namespace haylen::lighting3d {
 
 // The photometry of the file becomes the grid: every direction of the grid takes the intensity that the photometry gives it, blended between its four nearest angles, and the grid keeps the shares of the brightest of them.
 IesReader3D::Profile IesReader3D::read(std::string_view source, std::string_view name, const Limits& limits) {
@@ -258,4 +258,4 @@ IesReader3D::Between IesReader3D::getBetween(const std::vector<float>& angles, f
     return {.low = low, .high = high, .share = (angle - angles[low]) / (angles[high] - angles[low])};
 }
 
-} // namespace haylen::graphics3d
+} // namespace haylen::lighting3d

@@ -7,6 +7,7 @@
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -25,8 +26,8 @@ class ShadowCache3DTest : public ::testing::Test {
     }
 
     RenderWorld3D world;
-    RenderWorld3D::LightOptions spot{.type = RenderWorld3D::LightType::Spot, .castsShadows = true};
-    RenderWorld3D::LightOptions point{.type = RenderWorld3D::LightType::Point, .castsShadows = true};
+    lighting3d::Light3D spot{.type = lighting3d::Light3D::Type::Spot, .castsShadows = true};
+    lighting3d::Light3D point{.type = lighting3d::Light3D::Type::Point, .castsShadows = true};
     ShadowPlanner3D planner{{}, kMaxImageSize, true, true};
     ShadowCache3D cache{planner};
 };

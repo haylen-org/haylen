@@ -14,7 +14,6 @@
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/gltf/Node.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
-#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/LineData3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -23,6 +22,8 @@
 #include "haylen/3d/graphics/PointData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -171,7 +172,7 @@ class ModelData3D final {
         std::vector<float> weights{};
         std::vector<math::Mat4> copies{};
         std::optional<Camera> camera{};
-        std::optional<RenderWorld3D::LightOptions> light{};
+        std::optional<lighting3d::Light3D> light{};
         std::optional<std::size_t> emitter{};
         bool bone = false;
         bool simulated = false;
@@ -268,8 +269,8 @@ class ModelData3D final {
 
     // The projection of a camera of a file, a light of `KHR_lights_punctual` and the light of a profile that a node places by `EXT_lights_ies`, as the nodes of a model take them.
     [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
-    [[nodiscard]] static RenderWorld3D::LightOptions readLight(const gltf::Light& light);
-    [[nodiscard]] static RenderWorld3D::LightOptions readProfileLight(const gltf::Node::ProfileLight& source, const LightProfile3D& profile);
+    [[nodiscard]] static lighting3d::Light3D readLight(const gltf::Light& light);
+    [[nodiscard]] static lighting3d::Light3D readProfileLight(const gltf::Node::ProfileLight& source, const lighting3d::LightProfile3D& profile);
 
   private:
     friend class MeshStream3D;
@@ -283,7 +284,7 @@ class ModelData3D final {
     [[nodiscard]] static bool isSimulated(const gltf::Node& node);
     [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
     void readProfileLights(const gltf::Document& document);
-    [[nodiscard]] static LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);
+    [[nodiscard]] static lighting3d::LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);
     void readSkins(const gltf::Document& document);
     void readMeshes(const gltf::Document& document);
     void readLevels(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);

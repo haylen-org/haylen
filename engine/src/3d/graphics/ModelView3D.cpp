@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/ModelSounds3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/assets/LoadError.hpp"
@@ -122,8 +123,8 @@ void ModelView3D::show(ui::Context& context) {
 
     world = engine.getService<nodes::NodesPlugin>().createWorld();
     renderWorld = graphics.getRenderWorld(*world);
-    renderWorld->addLight({.type = RenderWorld3D::LightType::Hemisphere, .color = math::Color::fromHex(0x9EBDFFFFU), .groundColor = math::Color::fromHex(0x524538FFU), .intensity = 0.9F});
-    renderWorld->addLight({.type = RenderWorld3D::LightType::Directional, .color = math::Color::fromHex(0xFFF2DBFFU), .intensity = 3.0F, .direction = {-0.6F, -2.0F, -0.9F}, .castsShadows = true});
+    renderWorld->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = math::Color::fromHex(0x9EBDFFFFU), .groundColor = math::Color::fromHex(0x524538FFU), .intensity = 0.9F});
+    renderWorld->addLight({.type = lighting3d::Light3D::Type::Directional, .color = math::Color::fromHex(0xFFF2DBFFU), .intensity = 3.0F, .direction = {-0.6F, -2.0F, -0.9F}, .castsShadows = true});
     camera = graphics.getSettings().camera;
     camera.fieldOfView = kFieldOfView;
     camera.clear = Camera3D::Clear::Depth;

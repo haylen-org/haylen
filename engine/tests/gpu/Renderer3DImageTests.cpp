@@ -95,6 +95,7 @@
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/Trail3D.hpp"
@@ -806,8 +807,8 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         static_cast<void>(world->add({.mesh = wall, .materials = {green}, .transform = math::Mat4::compose({2.0F, 2.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), -quarter), scale)}));
         addLit(makeCube(0.8F), math::Mat4::compose({0.4F, 0.4F, -0.6F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F), {1.0F, 1.0F, 1.0F}));
         const math::Vec3 spot{0.0F, 3.6F, 0.6F};
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 120.0F, .position = spot, .direction = (math::Vec3{-0.7F, 0.0F, -0.4F} - spot).getNormalized(), .range = 8.0F, .innerConeAngle = 0.4F, .outerConeAngle = 0.7F, .castsShadows = true, .contactShadows = true}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.3F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 120.0F, .position = spot, .direction = (math::Vec3{-0.7F, 0.0F, -0.4F} - spot).getNormalized(), .range = 8.0F, .innerConeAngle = 0.4F, .outerConeAngle = 0.7F, .castsShadows = true, .contactShadows = true}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.3F}));
         camera.position = {0.0F, 2.6F, 5.0F};
         camera.lookAt({0.0F, 1.0F, 0.0F});
         camera.samples = 1;
@@ -1089,10 +1090,10 @@ TEST_P(GpuRenderer3DTest, LightsASurfaceByItsAngleToTheSun) {
 TEST_P(GpuRenderer3DTest, FadesPointLightsWithTheSquareOfTheirDistance) {
     const graphics3d::Mesh3D wall = makeWall(false);
     addLit(wall, math::Mat4::identity());
-    const graphics3d::LightInstance3D lamp = world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 4.0F, .position = {0.0F, 0.0F, 1.0F}, .range = 1000.0F});
+    const graphics3d::LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 4.0F, .position = {0.0F, 0.0F, 1.0F}, .range = 1000.0F});
     const float near = readLight(readScene(), kSize / 2, kSize / 2);
 
-    world->setLight(lamp, {.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 4.0F, .position = {0.0F, 0.0F, 2.0F}, .range = 1000.0F});
+    world->setLight(lamp, {.type = lighting3d::Light3D::Type::Point, .intensity = 4.0F, .position = {0.0F, 0.0F, 2.0F}, .range = 1000.0F});
     const float far = readLight(readScene(), kSize / 2, kSize / 2);
 
     EXPECT_GT(far, 0.02F);
@@ -1155,7 +1156,7 @@ TEST_P(GpuRenderer3DTest, ListsTheLightsOfClustersOnTheGpuAsTheCpuDoes) {
 TEST_P(GpuRenderer3DTest, ShinesSpotLightsOnlyInsideTheirCone) {
     const graphics3d::Mesh3D wall = makeWall(true);
     addLit(wall, math::Mat4::identity());
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 16.0F, .position = {0.0F, 0.0F, 2.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 1000.0F, .innerConeAngle = 0.1F, .outerConeAngle = 0.2F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 16.0F, .position = {0.0F, 0.0F, 2.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 1000.0F, .innerConeAngle = 0.1F, .outerConeAngle = 0.2F}));
     const graphics::Image image = readScene();
 
     EXPECT_GT(readLight(image, kSize / 2, kSize / 2), 0.1F);
@@ -1168,7 +1169,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheSunWhenAViewCutsLights) {
     const graphics3d::Mesh3D wall = makeWall(true);
     addLit(wall, math::Mat4::identity());
     for (int index = 0; index < 24; ++index) {
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 0.001F, .position = {static_cast<float>(index % 6) - 2.5F, static_cast<float>(index / 6) - 1.5F, 1.0F}}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 0.001F, .position = {static_cast<float>(index % 6) - 2.5F, static_cast<float>(index / 6) - 1.5F, 1.0F}}));
     }
 
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
@@ -1344,7 +1345,7 @@ TEST_P(GpuRenderer3DTest, StretchesTheHighlightOfABrushedMetalAlongItsTangents) 
 TEST_P(GpuRenderer3DTest, GlowsTheSheenOfAClothAtGrazingAngles) {
     const graphics3d::Material3D cloth = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .specular = 0.0F, .sheenColor = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .sheenRoughness = 0.3F});
     static_cast<void>(world->add({.mesh = makeSphere(1.0F), .materials = {cloth}}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
     const graphics::Image image = readScene();
 
     // The sphere ends 0.968 meters from the middle of the view, seen from 4 meters.
@@ -1362,7 +1363,7 @@ TEST_P(GpuRenderer3DTest, TurnsTheColorOfAThinFilmWithItsThickness) {
     for (const float thickness : {250.0F, 400.0F}) {
         world = std::make_shared<graphics3d::RenderWorld3D>();
         static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.baseColor = kGray, .metallic = 1.0F, .roughness = 0.5F, .iridescence = 1.0F, .iridescenceThicknessMinimum = thickness, .iridescenceThicknessMaximum = thickness})}}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
         const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
         const float brightest = std::max({seen.r, seen.g, seen.b, 0.001F});
         colors.push_back({.r = seen.r / brightest, .g = seen.g / brightest, .b = seen.b / brightest, .a = 1.0F});
@@ -1389,7 +1390,7 @@ TEST_P(GpuRenderer3DTest, ReadsTheMetallicOcclusionAndEmissiveTexturesOfAMateria
 
     world = std::make_shared<graphics3d::RenderWorld3D>();
     addWall(wall, {.occlusionTexture = makeFlat({.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F})});
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
     EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), (0.214F + 0.0123F) * 0.5F, kLightTolerance);
 
     world = std::make_shared<graphics3d::RenderWorld3D>();
@@ -1424,7 +1425,7 @@ TEST_P(GpuRenderer3DTest, LaysADecalOverASurfaceAsTheMaterialOfTheSurfaceDoes) {
     // clang-format off
     const auto light = [this] {
         static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.4F, -0.3F, -1.0F}.getNormalized()}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 1.0F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 1.0F}));
     };
     // clang-format on
     for (const Case& each : cases) {
@@ -1447,7 +1448,7 @@ TEST_P(GpuRenderer3DTest, ReachesOnlyTheLitSurfacesInsideTheBoxOfADecal) {
     const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
     const graphics3d::Material3D rough = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F});
     const graphics3d::MeshInstance3D wall = world->add({.mesh = makeWall(true), .materials = {rough}});
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
     const graphics3d::DecalInstance3D decal = world->addDecal({});
     // clang-format off
     const auto readMiddle = [&](const graphics3d::RenderWorld3D::DecalOptions& options) {
@@ -1485,7 +1486,7 @@ TEST_P(GpuRenderer3DTest, ReachesOnlyTheLitSurfacesInsideTheBoxOfADecal) {
 // The width of a decal runs along its x axis and its height along its y axis with the top of its textures up, its region picks one picture of a sheet without the colors of the pictures next to it, a decal of a higher order lies over the others and among decals of one order the last one does.
 TEST_P(GpuRenderer3DTest, PlacesThePictureOfADecalAndStacksDecalsByTheirOrder) {
     addWall(makeWall(true), {});
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
     graphics::Image sheet(2, 2, math::Color{1.0F, 0.0F, 0.0F, 1.0F});
     sheet.setPixel(1, 0, {0.0F, 1.0F, 0.0F, 1.0F});
     sheet.setPixel(0, 1, {0.0F, 0.0F, 1.0F, 1.0F});
@@ -1534,12 +1535,12 @@ TEST_P(GpuRenderer3DTest, ReflectsTheAmbientAndHemisphereLightsAsASkyOfTheirColo
     const graphics3d::Mesh3D wall = makeWall(true);
     const graphics3d::Material3D metal = graphics3d::Material3D::create({.baseColor = kGray, .metallic = 1.0F, .roughness = 0.0F});
     static_cast<void>(world->add({.mesh = wall, .materials = {metal}}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
     EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F, kLightTolerance);
 
     world = std::make_shared<graphics3d::RenderWorld3D>();
     static_cast<void>(world->add({.mesh = wall, .materials = {metal}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .groundColor = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .groundColor = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}}));
     camera.position = {0.0F, 4.0F, 0.001F};
     camera.fieldOfView = 0.2F;
     camera.lookAt({});
@@ -1556,7 +1557,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheEnergyOfRoughReflectionsAndOccludesTheReflecti
         world = std::make_shared<graphics3d::RenderWorld3D>();
         const graphics3d::Material3D metal = graphics3d::Material3D::create({.baseColor = math::Color::white(), .metallic = 1.0F, .roughness = roughness, .occlusionTexture = makeFlat({.r = occlusion, .g = occlusion, .b = occlusion, .a = 1.0F})});
         static_cast<void>(world->add({.mesh = wall, .materials = {metal}}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi * 0.5F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi * 0.5F}));
         return readLight(readScene(), kSize / 2, kSize / 2);
     };
     // clang-format on
@@ -1635,7 +1636,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
         world->removeLight(sun);
     }
 
-    for (const graphics3d::RenderWorld3D::LightType type : {graphics3d::RenderWorld3D::LightType::Spot, graphics3d::RenderWorld3D::LightType::Point}) {
+    for (const lighting3d::Light3D::Type type : {lighting3d::Light3D::Type::Spot, lighting3d::Light3D::Type::Point}) {
         const graphics3d::LightInstance3D lamp = world->addLight({.type = type, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true});
         const graphics::Image image = readScene();
         EXPECT_LT(readAt(image, under), 0.01F) << static_cast<int>(type);
@@ -1662,20 +1663,20 @@ TEST_P(GpuRenderer3DTest, HoldsBackTheLightOfEachShadowByItsIntensity) {
     const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
     const auto readUnder = [&]() { return readLight(readScene(), static_cast<int>(under.x), static_cast<int>(under.y)); };
 
-    const std::array<graphics3d::RenderWorld3D::LightOptions, 2> lights{{
+    const std::array<lighting3d::Light3D, 2> lights{{
         {.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}},
-        {.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F},
+        {.type = lighting3d::Light3D::Type::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F},
     }};
-    for (const graphics3d::RenderWorld3D::LightOptions& options : lights) {
+    for (const lighting3d::Light3D& options : lights) {
         const graphics3d::LightInstance3D light = world->addLight(options);
         const float unshadowed = readUnder();
         ASSERT_GT(unshadowed, 0.05F) << static_cast<int>(options.type);
-        graphics3d::RenderWorld3D::LightOptions casting = options;
+        lighting3d::Light3D casting = options;
         casting.castsShadows = true;
         world->setLight(light, casting);
         EXPECT_LT(readUnder(), 0.01F) << static_cast<int>(options.type);
         for (const float intensity : {0.5F, 0.0F}) {
-            graphics3d::RenderWorld3D::LightOptions softened = world->getLight(light);
+            lighting3d::Light3D softened = world->getLight(light);
             softened.shadowIntensity = intensity;
             world->setLight(light, softened);
             EXPECT_NEAR(readUnder(), unshadowed * (1.0F - intensity), kLightTolerance + 0.03F * unshadowed) << static_cast<int>(options.type) << " at " << intensity;
@@ -1767,18 +1768,18 @@ TEST_P(GpuRenderer3DTest, CastsHardShadowsThroughStencilVolumesAndOntoAPlane) {
     const math::Vec3 beside = camera.project({2.0F, 0.0F, 0.0F}, destination);
     const auto read = [&](math::Vec3 pixel) { return readLight(readScene(), static_cast<int>(pixel.x), static_cast<int>(pixel.y)); };
 
-    using Method = graphics3d::RenderWorld3D::ShadowMethod;
-    const std::array<graphics3d::RenderWorld3D::LightOptions, 2> lights{{
+    using Method = lighting3d::Light3D::ShadowMethod;
+    const std::array<lighting3d::Light3D, 2> lights{{
         {.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}},
-        {.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F},
+        {.type = lighting3d::Light3D::Type::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F},
     }};
-    for (const graphics3d::RenderWorld3D::LightOptions& options : lights) {
+    for (const lighting3d::Light3D& options : lights) {
         const graphics3d::LightInstance3D light = world->addLight(options);
         const float unshadowed = read(under);
         const float aside = read(beside);
         ASSERT_GT(unshadowed, 0.05F) << static_cast<int>(options.type);
         for (const Method method : {Method::Volume, Method::Planar}) {
-            graphics3d::RenderWorld3D::LightOptions casting = options;
+            lighting3d::Light3D casting = options;
             casting.castsShadows = true;
             casting.shadowMethod = method;
             world->setLight(light, casting);
@@ -1857,12 +1858,12 @@ TEST_P(GpuRenderer3DTest, TintsTheShadowOfColoredGlassAndKeepsItLighterThanAnOpa
     const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return image.getPixel(static_cast<int>(point.x), static_cast<int>(point.y)).getLinear(); };
     const float passed = 0.96F * math::Color{1.0F, 0.2F, 0.2F, 1.0F}.getLinear().g;
 
-    std::vector<graphics3d::RenderWorld3D::LightOptions> lights;
+    std::vector<lighting3d::Light3D> lights;
     for (const int cascades : {1, 4}) {
         lights.push_back({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowCascades = cascades});
     }
 
-    lights.push_back({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true});
+    lights.push_back({.type = lighting3d::Light3D::Type::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true});
     for (std::size_t index = 0; index < lights.size(); ++index) {
         const graphics3d::LightInstance3D light = world->addLight(lights[index]);
         const graphics::Image image = readScene();
@@ -2029,7 +2030,7 @@ TEST_P(GpuRenderer3DTest, KeepsLitSurfacesFreeOfAcneAtGrazingAngles) {
         addLit(subjects[subject / 2], math::Mat4::identity());
         const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = direction, .shadowCascades = cascades});
         const graphics::Image plain = readScene();
-        graphics3d::RenderWorld3D::LightOptions casting = world->getLight(sun);
+        lighting3d::Light3D casting = world->getLight(sun);
         casting.castsShadows = true;
         world->setLight(sun, casting);
         const graphics::Image shadowed = readScene();
@@ -2063,9 +2064,9 @@ TEST_P(GpuRenderer3DTest, KeepsSurfacesNearALampFreeOfTheBordersOfItsCube) {
         addLit(sphere, math::Mat4::identity());
         camera.position = side.getNormalized() * 2.0F;
         camera.lookAt({0.0F, 0.0F, 0.0F});
-        const graphics3d::LightInstance3D lamp = world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 2.0F, .position = side, .range = 6.0F});
+        const graphics3d::LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 2.0F, .position = side, .range = 6.0F});
         const graphics::Image plain = readScene();
-        graphics3d::RenderWorld3D::LightOptions casting = world->getLight(lamp);
+        lighting3d::Light3D casting = world->getLight(lamp);
         casting.castsShadows = true;
         world->setLight(lamp, casting);
         const graphics::Image shadowed = readScene();
@@ -2167,8 +2168,8 @@ TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
         GTEST_SKIP() << kNoShadows;
     }
 
-    using Filter = graphics3d::RenderWorld3D::ShadowFilter;
-    using Type = graphics3d::RenderWorld3D::LightType;
+    using Filter = lighting3d::Light3D::ShadowFilter;
+    using Type = lighting3d::Light3D::Type;
     target = fixture->engine().getGraphics().createRenderTarget(kFilterSide, kFilterSide);
     addFilterScene();
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kFilterSide), static_cast<float>(kFilterSide)};
@@ -2177,7 +2178,7 @@ TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
     const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return readLight(image, static_cast<int>(point.x), static_cast<int>(point.y)); };
 
     for (const Type type : {Type::Directional, Type::Spot, Type::Point}) {
-        graphics3d::RenderWorld3D::LightOptions options{.type = type, .intensity = math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 20.0F, .outerConeAngle = 1.2F, .shadowCascades = 1, .sourceRadius = 1.0F, .sourceAngle = 0.25F, .shadowBlur = 4.0F};
+        lighting3d::Light3D options{.type = type, .intensity = math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 20.0F, .outerConeAngle = 1.2F, .shadowCascades = 1, .sourceRadius = 1.0F, .sourceAngle = 0.25F, .shadowBlur = 4.0F};
         options.intensity = type == Type::Directional ? math::Math::kPi : 32.0F * math::Math::kPi;
         const graphics3d::LightInstance3D light = world->addLight(options);
         const graphics::Image plain = readScene();
@@ -2222,7 +2223,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfAHundredSpotLights) {
             const math::Vec3 place{(static_cast<float>(column) - 4.5F) * kSpacing, 0.0F, (static_cast<float>(row) - 4.5F) * kSpacing};
             places.push_back(place);
             addLit(cube, math::Mat4::compose(place + math::Vec3{0.5F, 1.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
-            static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 4.0F * math::Math::kPi, .position = place + math::Vec3{0.0F, 2.0F, 0.0F}, .range = 4.0F, .innerConeAngle = 0.35F, .outerConeAngle = 0.7F, .castsShadows = true}));
+            static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 4.0F * math::Math::kPi, .position = place + math::Vec3{0.0F, 2.0F, 0.0F}, .range = 4.0F, .innerConeAngle = 0.35F, .outerConeAngle = 0.7F, .castsShadows = true}));
         }
     }
 
@@ -2250,12 +2251,12 @@ TEST_P(GpuRenderer3DTest, MatchesTheReferenceImageOfEachShadowFilter) {
         GTEST_SKIP() << kNoShadows;
     }
 
-    using Filter = graphics3d::RenderWorld3D::ShadowFilter;
+    using Filter = lighting3d::Light3D::ShadowFilter;
     target = fixture->engine().getGraphics().createRenderTarget(kFilterSide, kFilterSide);
     addFilterScene();
     for (const Filter filter : {Filter::Pcf, Filter::Pcss, Filter::Vsm, Filter::Evsm}) {
         const graphics3d::LightInstance3D sun = world->addLight({.intensity = 2.0F, .direction = math::Vec3{0.5F, -1.0F, -0.3F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowFilter = filter, .sourceAngle = 0.08F});
-        const graphics3d::LightInstance3D lamp = world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 20.0F * math::Math::kPi, .position = {-1.0F, 4.0F, 1.0F}, .direction = math::Vec3{0.25F, -1.0F, -0.25F}.getNormalized(), .range = 20.0F, .outerConeAngle = 1.0F, .castsShadows = true, .shadowFilter = filter, .sourceRadius = 0.3F});
+        const graphics3d::LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 20.0F * math::Math::kPi, .position = {-1.0F, 4.0F, 1.0F}, .direction = math::Vec3{0.25F, -1.0F, -0.25F}.getNormalized(), .range = 20.0F, .outerConeAngle = 1.0F, .castsShadows = true, .shadowFilter = filter, .sourceRadius = 0.3F});
         test::ImageComparison::expectReference(readScene(), std::format("3d/shadows-{}", core::EnumNames<Filter>::name(filter)), kFilterTolerance);
         world->removeLight(sun);
         world->removeLight(lamp);
@@ -2277,7 +2278,7 @@ TEST_P(GpuRenderer3DTest, HardensTheShadowOfAnEdgeWhereItsCasterMeetsItsReceiver
     addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 3.0F, 0.0F}, math::Quat::identity(), {0.1F, 6.0F, 4.0F}));
 
     // The one cascade fits the floor that the view sees, so its texels are about as large as the pixels of the view, and 5 meters from the wall the end of the wall stands 5 meters over the floor, past where the penumbra of the sun widens to the tent.
-    graphics3d::RenderWorld3D::LightOptions sun{.intensity = math::Math::kPi, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowDistance = 40.0F, .sourceAngle = 0.05F};
+    lighting3d::Light3D sun{.intensity = math::Math::kPi, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowDistance = 40.0F, .sourceAngle = 0.05F};
     const graphics3d::LightInstance3D light = world->addLight(sun);
     // The edges that the test measures lie inside the floor, where the samples of a pixel all take the light of its center, so the view draws one sample in each pixel.
     camera.samples = 1;
@@ -2313,7 +2314,7 @@ TEST_P(GpuRenderer3DTest, LightsEveryPixelWithEveryLampOfItsCluster) {
         for (int column = 0; column < 16; ++column) {
             const float x = (static_cast<float>(8 + 16 * column) + 0.5F) * kPixel - half;
             const float y = half - (static_cast<float>(16 + 32 * row) + 0.5F) * kPixel;
-            static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = intensity, .position = {x, y, kDistance}, .range = kRange}));
+            static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = intensity, .position = {x, y, kDistance}, .range = kRange}));
         }
     }
 
@@ -2343,12 +2344,12 @@ TEST_P(GpuRenderer3DTest, LightsEveryPixelWithTheLampsOfAGridThroughItsClusters)
     camera.samples = 1;
 
     // The lamps take the points of the grid in a stride that visits 256 of its 1000 points once each, with intensities between 0.01 and 0.03 candela.
-    std::vector<graphics3d::RenderWorld3D::LightOptions> lamps;
+    std::vector<lighting3d::Light3D> lamps;
     for (int lamp = 0; lamp < kLamps; ++lamp) {
         const int point = (lamp * 389) % 1000;
         const math::Vec3 position{-2.25F + 0.5F * static_cast<float>(point % 10), 0.15F + 0.1F * static_cast<float>(point / 10 % 10), -2.25F + 0.5F * static_cast<float>(point / 100)};
         const float intensity = 0.01F + 0.02F * static_cast<float>(lamp * 37 % 100) / 100.0F;
-        lamps.push_back({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = intensity, .position = position, .range = kRange});
+        lamps.push_back({.type = lighting3d::Light3D::Type::Point, .intensity = intensity, .position = position, .range = kRange});
         static_cast<void>(world->addLight(lamps.back()));
     }
 
@@ -2372,7 +2373,7 @@ TEST_P(GpuRenderer3DTest, LightsEveryPixelWithTheLampsOfAGridThroughItsClusters)
             const math::Vec3 toEye = (camera.position - point).getNormalized();
             float expected = 0.0F;
             int reaching = 0;
-            for (const graphics3d::RenderWorld3D::LightOptions& lamp : lamps) {
+            for (const lighting3d::Light3D& lamp : lamps) {
                 const float distance = math::Vec3::distance(lamp.position, point);
                 if (distance >= kRange) {
                     continue;
@@ -2477,8 +2478,8 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
     }
 
     static_cast<void>(world->addLight({.intensity = 3.0F, .direction = math::Vec3{-0.4F, -0.8F, -0.45F}.getNormalized(), .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.6F}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 40.0F, .position = {2.2F, 0.9F, -2.5F}, .range = 20.0F, .lensFlare = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.6F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 40.0F, .position = {2.2F, 0.9F, -2.5F}, .range = 20.0F, .lensFlare = true}));
     static_cast<void>(world->add({.mesh = makeCube(0.3F), .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {.r = 8.0F, .g = 6.0F, .b = 3.0F, .a = 1.0F}})}, .transform = math::Mat4::compose({0.5F, 0.4F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     camera.position = {0.0F, 1.2F, 4.0F};
     camera.lookAt({0.0F, -0.5F, -1.0F});
@@ -2952,7 +2953,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheFlareOfALightAlongTheLineThroughTheMiddleUntil
     constexpr int kSide = 128;
     target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
     const math::Vec3 place{0.6F, 0.4F, -3.0F};
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 400.0F, .position = place, .lensFlare = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 400.0F, .position = place, .lensFlare = true}));
     camera.position = {};
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
@@ -4422,7 +4423,7 @@ TEST_P(GpuRenderer3DTest, DarkensTheAmbientLightInTheCreaseOfAFloorAndAWall) {
     const graphics3d::Mesh3D square = makeWall(true);
     addLit(square, math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
     addLit(square, math::Mat4::compose({0.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
     camera.position = {0.0F, 1.0F, 3.0F};
     camera.lookAt({0.0F, -1.0F, -2.0F});
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
@@ -4462,7 +4463,7 @@ TEST_P(GpuRenderer3DTest, DarkensTheAmbientLightInTheCreaseOfAFloorAndAWall) {
 TEST_P(GpuRenderer3DTest, LeavesAFloorAsItIsToTheEdgesOfTheViewWithEveryEffect) {
     const graphics3d::Material3D polished = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 0.2F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {polished}, .transform = math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
     static_cast<void>(world->addLight({.intensity = 2.0F, .direction = {0.0F, -1.0F, 0.0F}, .contactShadows = true}));
     camera.position = {0.0F, 1.0F, 3.0F};
     camera.lookAt({0.0F, -1.0F, 1.0F});
@@ -4493,7 +4494,7 @@ TEST_P(GpuRenderer3DTest, ForgetsTheOcclusionOfABoxThatMovedAway) {
     addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
     const graphics3d::Material3D gray = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F});
     const graphics3d::MeshInstance3D box = world->add({.mesh = makeCube(0.6F), .materials = {gray}, .transform = math::Mat4::compose({-1.0F, 0.3F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
     camera.position = {0.0F, 4.0F, 3.0F};
     camera.lookAt({});
     camera.samples = 1;
@@ -4652,7 +4653,7 @@ TEST_P(GpuRenderer3DTest, LightsAFloorUnderARectangleLightAsItsReflectionGathers
         world = std::make_shared<graphics3d::RenderWorld3D>();
         const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .metallic = metallic, .roughness = roughness});
         static_cast<void>(world->add({.mesh = floor, .materials = {material}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Rectangle, .intensity = luminance, .position = center, .direction = facing, .range = 100.0F, .size = size, .widthAxis = widthAxis}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Rectangle, .intensity = luminance, .position = center, .direction = facing, .range = 100.0F, .size = size, .widthAxis = widthAxis}));
         camera.position = eye;
         camera.fieldOfView = 0.05F;
         camera.lookAt(point);
@@ -4734,7 +4735,7 @@ TEST_P(GpuRenderer3DTest, DrawsEveryCopyOfABatchAtItsPlaceInItsTint) {
 // A box is its own mirror image, so a box whose scale is negative on one axis or on three shows the same faces in the same light as the box itself, in every way that a surface draws and casts its shadow, while a box drawn inside out would show its far faces.
 TEST_P(GpuRenderer3DTest, DrawsMirroredInstancesWithTheirFacesOut) {
     using Alpha = graphics3d::Material3D::AlphaMode;
-    using Method = graphics3d::RenderWorld3D::ShadowMethod;
+    using Method = lighting3d::Light3D::ShadowMethod;
     const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}), {.shadowVolume = true});
     const graphics3d::Mesh3D floor = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::plane({.size = {20.0F, 20.0F}}));
     const std::array<graphics3d::Material3D::Options, 5> looks{{
@@ -5513,7 +5514,7 @@ TEST_P(GpuRenderer3DTest, DarkensTheFloorBesideTheSphereThatAShaderMarchesTo) {
     const auto lightBeside = [&](const graphics3d::RenderWorld3D::InstanceOptions& sphere, std::string_view method) {
         world = std::make_shared<graphics3d::RenderWorld3D>();
         addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
-        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
         static_cast<void>(world->add(sphere));
         camera.effects.clear();
         if (!method.empty()) {
@@ -5876,7 +5877,7 @@ TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
     sea.set("water_surface", waterSurface);
     const math::GerstnerWaves3D waves({{.direction = {1.0F, 0.3F}, .wavelength = 6.0F, .amplitude = 0.3F}, {.direction = {-0.4F, 1.0F}, .wavelength = 3.0F, .amplitude = 0.1F}});
     graphics3d::WaterWaves3D::write(sea, waves, 1.0F);
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, -1.0F, -0.2F}.getNormalized()}));
     camera.clearColor = {1.0F, 0.0F, 0.0F, 1.0F};
 
@@ -5916,7 +5917,7 @@ TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollo
     sea.set("water_grid", grid);
     sea.set("water_surface", calm);
     graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 1.0F);
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, -1.0F, -0.2F}.getNormalized()}));
     camera.position = {0.0F, 8.0F, 2.0F};
     camera.lookAt({});
@@ -5950,7 +5951,7 @@ TEST_P(GpuRenderer3DTest, FoamsOnlyTheCrestsThatPassWhereItsFoamStarts) {
     sea.set("water_grid", grid);
     sea.set("water_surface", ripples);
     graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 16.0F, .amplitude = 0.5F, .steepness = 0.3F}}), 1.0F);
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     camera.position = {0.0F, 12.0F, 3.0F};
     camera.lookAt({});
 
@@ -5980,7 +5981,7 @@ TEST_P(GpuRenderer3DTest, FoamsTheSharpestCrestsWholeAndTheMildOnesInPatches) {
     sea.set("water_surface", ripples);
     sea.set("water_foam", never);
     graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 1.0F);
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
     camera.position = {0.0F, 12.0F, 3.0F};
     camera.lookAt({});
     const graphics::Image unfoamed = readScene();
@@ -6026,7 +6027,7 @@ TEST_P(GpuRenderer3DTest, CutsTheWaterAwayInsideItsExclusionsAndFadesItOverTheSh
     sea.set("water_foam", foam);
     sea.set("water_surface", waterSurface);
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {sea}, .castsShadows = false}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {1.0F, 1.0F, 1.0F, 1.0F}, .groundColor = {1.0F, 1.0F, 1.0F, 1.0F}, .intensity = 1.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {1.0F, 1.0F, 1.0F, 1.0F}, .groundColor = {1.0F, 1.0F, 1.0F, 1.0F}, .intensity = 1.0F}));
 
     // Without a box or a soft edge, the water covers the whole bed with its own color, which the light of the sky that it reflects tints a little red.
     const int middle = kSize / 2;
@@ -6495,7 +6496,7 @@ TEST_P(GpuRenderer3DTest, HoldsAViewStillWhileTheTimeGoesOnUnlessAShaderOfItRead
     const float quarter = math::Math::kPi / 2.0F;
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {floor}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -quarter), {0.2F, 0.2F, 0.2F})}));
     addLit(makeCube(0.8F), math::Mat4::compose({0.0F, 0.4F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F), {1.0F, 1.0F, 1.0F}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient}));
     addMethods();
     camera.position = {0.0F, 2.0F, 3.0F};
     camera.lookAt({0.0F, 0.3F, 0.0F});
@@ -6529,16 +6530,16 @@ TEST_P(GpuRenderer3DTest, DrawsTheSameImageOfAStillViewWhoseLightsTheAppSetsInEv
     }
 
     static_cast<void>(world->addLight({.intensity = 3.0F, .direction = math::Vec3{0.5F, -0.8F, -0.4F}.getNormalized(), .castsShadows = true, .shadowCascades = 2, .shadowDistance = 30.0F}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 0.9F, 1.0F}, .groundColor = {0.3F, 0.25F, 0.2F, 1.0F}, .intensity = 0.8F}));
-    const graphics3d::LightInstance3D lamp = world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .color = {1.0F, 0.62F, 0.32F, 1.0F}, .intensity = 20.0F, .position = {1.0F, 1.0F, 0.6F}, .range = 6.0F});
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 0.9F, 1.0F}, .groundColor = {0.3F, 0.25F, 0.2F, 1.0F}, .intensity = 0.8F}));
+    const graphics3d::LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .color = {1.0F, 0.62F, 0.32F, 1.0F}, .intensity = 20.0F, .position = {1.0F, 1.0F, 0.6F}, .range = 6.0F});
     const math::Vec3 spot{0.0F, 2.0F, 0.6F};
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .color = {0.6F, 0.85F, 1.0F, 1.0F}, .intensity = 45.0F, .position = spot, .direction = (math::Vec3{} - spot).getNormalized(), .range = 10.0F, .innerConeAngle = 0.25F, .outerConeAngle = 0.4F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .color = {0.6F, 0.85F, 1.0F, 1.0F}, .intensity = 45.0F, .position = spot, .direction = (math::Vec3{} - spot).getNormalized(), .range = 10.0F, .innerConeAngle = 0.25F, .outerConeAngle = 0.4F}));
     camera.position = {0.0F, 2.2F, 3.0F};
     camera.lookAt({0.0F, 0.3F, 0.0F});
     camera.effects = {"ambientOcclusion"};
 
     // Each frame sets the lamp and the floor again after it draws them, with the options they hold.
-    const graphics3d::RenderWorld3D::LightOptions lampOptions = world->getLight(lamp);
+    const lighting3d::Light3D lampOptions = world->getLight(lamp);
     const graphics3d::Material3D::Options floorOptions = floor.getOptions();
     // clang-format off
     drawUntilKept([this, lamp, lampOptions, floor, floorOptions](graphics2d::Renderer2D&) mutable {
@@ -6566,7 +6567,7 @@ TEST_P(GpuRenderer3DTest, DrawsTheSameImageOnceTheViewSettled) {
     }
 
     static_cast<void>(world->addLight({.intensity = 3.0F, .direction = math::Vec3{0.5F, -0.8F, -0.4F}.getNormalized(), .castsShadows = true, .shadowCascades = 2, .shadowDistance = 30.0F}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 0.9F, 1.0F}, .groundColor = {0.3F, 0.25F, 0.2F, 1.0F}, .intensity = 0.8F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {0.6F, 0.7F, 0.9F, 1.0F}, .groundColor = {0.3F, 0.25F, 0.2F, 1.0F}, .intensity = 0.8F}));
     camera.position = {0.0F, 2.2F, 3.0F};
     camera.lookAt({0.0F, 0.3F, 0.0F});
     camera.effects = {"ambientOcclusion"};
@@ -6599,7 +6600,7 @@ TEST_P(GpuRenderer3DTest, DrawsTheSameImageOnceTheViewSettled) {
 TEST_P(GpuRenderer3DTest, ShowsAChangedMaterialInAViewThatKeptItsImage) {
     graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = {0.9F, 0.1F, 0.1F, 1.0F}, .roughness = 1.0F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient}));
     addMethods();
     camera.effects = {"horizons"};
     camera.antialiasing = "temporal";
@@ -6620,7 +6621,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheShaftsOfLightOfAStillViewStill) {
     target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
     const math::Vec3 toward{0.2F, 0.25F, -1.0F};
     static_cast<void>(world->addLight({.intensity = 3.0F, .direction = -toward, .castsShadows = true, .lightShafts = true}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.5F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.5F}));
     const graphics3d::Mesh3D post = makeCube(1.0F);
     for (int index = -4; index <= 4; ++index) {
         addLit(post, math::Mat4::compose({static_cast<float>(index) * 1.2F, 1.5F, -6.0F}, math::Quat::identity(), {0.3F, 3.0F, 0.3F}));
@@ -6666,7 +6667,7 @@ TEST_P(GpuRenderer3DTest, KeepsAHashedSurfaceOfAStillViewStill) {
     constexpr int kSide = 128;
     target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
     static_cast<void>(world->addLight({.intensity = 3.0F, .direction = math::Vec3{-0.3F, -1.0F, -0.4F}.getNormalized(), .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.5F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.5F}));
     addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
     const graphics3d::Material3D hashed = graphics3d::Material3D::create({.baseColor = {0.3F, 0.9F, 0.4F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Hashed});
     static_cast<void>(world->add({.mesh = makeSphere(0.5F), .materials = {hashed}, .transform = math::Mat4::compose({0.0F, 0.8F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));

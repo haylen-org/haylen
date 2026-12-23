@@ -1,0 +1,102 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+
+#include "haylen/3d/lighting/LightProfile3D.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Plane3D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::lighting3d {
+
+// A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle light casts no shadows. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows by its shadow method, through stencil volumes, flattened onto its shadow plane, whose front side faces the light, or through shadow maps: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself. The shadow filter softens the edges of the shadows: the percentage-closer filters widen them away from where a caster meets a surface by the source of the light, a sphere of `sourceRadius` meters around a spot or point light or a disk that covers `sourceAngle` radians of the sky for a directional light, which casts hard shadows at a size of 0, and the variance filters blur the moments of the depth over `shadowBlur` texels. The shadow intensity says how much light its shadows hold back, from 0, which casts none, to 1, which holds back all the light that a caster blocks, so a softer value lets some of the light through, as the light of a cloudy sky or the fill of a stage does. A directional, spot or point light that asks for contact shadows takes the short shadows that the effect `contactShadows` of a view finds where surfaces meet, for the first three such lights of the view. A directional, spot or point light that asks for a lens flare shows the flare that the effect `lensFlares` of a view draws, and one that asks for light shafts casts the shafts that the effect `lightShafts` of a view draws. A point light with a profile shines by it, its intensity the one of the brightest direction of the profile, which every other direction takes its share of, with the vertical angles of the profile measured from its direction and its horizontal angles from its width axis toward the cross product of its direction and its width axis.
+struct Light3D {
+    // A directional light shines from far away along its direction, as the sun does. A point light shines from its position into every direction, and a spot light into a cone around its direction. An ambient light lights every surface alike from every side, and a hemisphere light lights the surfaces that face against its direction with its color and those that face along it with its ground color, as the sky and the ground do.
+    enum class Type : std::uint8_t {
+        Directional,
+        Point,
+        Spot,
+        Ambient,
+        Hemisphere,
+        Rectangle,
+    };
+
+    // How a light that casts shadows softens their edges. The percentage-closer filter keeps an edge about a texel wide where an object meets the ground and blends the comparisons of the depths around a point into a penumbra of up to a few texels as the size of the source of the light and the distance from what casts the shadow to what takes it widen it. The percentage-closer soft shadows keep widening that penumbra past a few texels, as wide as the source of the light casts it. The variance and exponential variance filters keep the moments of the depth in an image of their own, blurred, which the GPU filters like any texture, for broad soft edges at the cost of one lookup.
+    enum class ShadowFilter : std::uint8_t {
+        Pcf,
+        Pcss,
+        Vsm,
+        Evsm,
+    };
+
+    // How a light casts its shadows. Shadow maps hold the depth of the casters as the light sees them and fall on every surface, soft by their filter. Stencil volumes extrude the silhouettes of the casters away from the light, through the meshes that keep a shadow volume, into hard shadows exact to the pixel on every surface, out to the range of a spot or point light or the shadow distance of a directional one. Planar shadows flatten the casters onto the shadow plane, into hard shadows that fall only on the surfaces that lie on that plane, such as a floor, the cheapest of the three. Volumes and planar shadows hold back the direct light of the light through a channel of the occlusion image of the view, which they share with contact shadows, so a view gives them to its first three lights that take such a channel.
+    enum class ShadowMethod : std::uint8_t {
+        Map,
+        Volume,
+        Planar,
+    };
+
+    // The most cascades of the shadows of a directional light.
+    static constexpr int kMaxShadowCascades = 4;
+
+    // The widest blur of the moments of the shadows of a light, in texels, and the widest angle that the source of a directional light covers, in radians.
+    static constexpr float kMaxShadowBlur = 8.0F;
+    static constexpr float kMaxSourceAngle = 0.5F;
+
+    Type type = Type::Directional;
+    math::Color color = math::Color::white();
+    math::Color groundColor = math::Color::black();
+    float intensity = 1.0F;
+    math::Vec3 position{};
+    math::Vec3 direction{0.0F, -1.0F, 0.0F};
+    float range = 10.0F;
+    float innerConeAngle = 0.0F;
+    float outerConeAngle = math::Math::kPi / 4.0F;
+    bool castsShadows = false;
+    ShadowMethod shadowMethod = ShadowMethod::Map;
+    math::Plane3D shadowPlane{};
+    int shadowCascades = 4;
+    float shadowDistance = 50.0F;
+    float shadowBias = 1.0F;
+    float shadowNormalBias = 1.0F;
+    ShadowFilter shadowFilter = ShadowFilter::Pcf;
+    float sourceRadius = 0.05F;
+    float sourceAngle = 0.0093F;
+    float shadowBlur = 2.0F;
+    float shadowIntensity = 1.0F;
+    bool contactShadows = false;
+    bool lensFlare = false;
+    bool lightShafts = false;
+    math::Vec2 size{1.0F, 1.0F};
+    math::Vec3 widthAxis{1.0F, 0.0F, 0.0F};
+    std::optional<LightProfile3D> profile{};
+    bool visible = true;
+
+    // A light as a world keeps it, with its direction at a length of 1, or a `std::invalid_argument` whose sentence says what no light takes.
+    [[nodiscard]] static Light3D check(const Light3D& value);
+
+    friend bool operator==(const Light3D&, const Light3D&) = default;
+};
+
+} // namespace haylen::lighting3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lighting3d::Light3D::ShadowMethod> : EnumTable<haylen::lighting3d::Light3D::ShadowMethod> {
+    static constexpr std::array<Entry, 3> kNames{{{"map", Value::Map}, {"volume", Value::Volume}, {"planar", Value::Planar}}};
+};
+
+template <> struct EnumNames<haylen::lighting3d::Light3D::ShadowFilter> : EnumTable<haylen::lighting3d::Light3D::ShadowFilter> {
+    static constexpr std::array<Entry, 4> kNames{{{"pcf", Value::Pcf}, {"pcss", Value::Pcss}, {"vsm", Value::Vsm}, {"evsm", Value::Evsm}}};
+};
+
+template <> struct EnumNames<haylen::lighting3d::Light3D::Type> : EnumTable<haylen::lighting3d::Light3D::Type> {
+    static constexpr std::array<Entry, 6> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}, {"ambient", Value::Ambient}, {"hemisphere", Value::Hemisphere}, {"rectangle", Value::Rectangle}}};
+};
+
+} // namespace haylen::core

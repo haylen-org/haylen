@@ -1,12 +1,10 @@
 #include "haylen/lua/modules/Graphics3DModule.hpp"
 
 #include "3d/graphics/Graphics3DBinding.hpp"
-#include "3d/graphics/LightProfile3DBinding.hpp"
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Model3DBinding.hpp"
 #include "3d/graphics/Splats3DBinding.hpp"
 #include "3d/graphics/VertexAnimation3DBinding.hpp"
-#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
@@ -21,7 +19,6 @@ void Graphics3DModule::install(haylen::core::Engine& engine, lua_State* L) {
     lua::graphics3d::Graphics3DBinding::install(L);
     AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
     assets.addPusher<haylen::graphics3d::Model3D>("model3d", &lua::graphics3d::Model3DBinding::push);
-    assets.addPusher<haylen::graphics3d::LightProfile3D>("lightProfile3d", &lua::graphics3d::LightProfile3DBinding::push);
     assets.addPusher<haylen::graphics3d::Material3D>("material3d", &lua::graphics3d::Material3DBinding::push);
     assets.addPusher<haylen::graphics3d::Splats3D>("splats3d", &lua::graphics3d::Splats3DBinding::pushAsset);
     assets.addPusher<haylen::graphics3d::VertexAnimation3D>("vertexAnimation3d", &lua::graphics3d::VertexAnimation3DBinding::push);

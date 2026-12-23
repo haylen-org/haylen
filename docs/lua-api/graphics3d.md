@@ -135,7 +135,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newBloom(options)`](#graphics3dnewbloomoptions) | A new bloom | [Bloom3D](#bloom3d) |
 | [`graphics3d.newLensFlares(options)`](#graphics3dnewlensflaresoptions) | New lens flares | [LensFlares3D](#lensflares3d) |
 | [`graphics3d.newLightShafts(options)`](#graphics3dnewlightshaftsoptions) | New light shafts | [LightShafts3D](#lightshafts3d) |
-| [`graphics3d.newLightProfile(text, name)`](#graphics3dnewlightprofiletext-name) | A new light profile | [LightProfile3D](#lightprofile3d) |
 | [`graphics3d.newLens(options)`](#graphics3dnewlensoptions) | A new lens | [Lens3D](#lens3d) |
 | [`graphics3d.newDepthOfField(options)`](#graphics3dnewdepthoffieldoptions) | A new depth of field | [DepthOfField3D](#depthoffield3d) |
 | [`graphics3d.newMotionBlur(options)`](#graphics3dnewmotionbluroptions) | A new motion blur | [MotionBlur3D](#motionblur3d) |
@@ -963,7 +962,7 @@ The properties of the `light3d` component, which `node:addComponent('light3d', o
 | `contactShadows` | boolean | `false` | Whether the light takes the contact shadows of a view. |
 | `lensFlare` | boolean | `false` | Whether the light shows the lens flare of a view. |
 | `lightShafts` | boolean | `false` | Whether the light casts the light shafts of a view. |
-| `profile` | string | `''` | The package path of the IES file of the [profile](#lightprofile3d) that a point light shines by, which loads as a `lightProfile3d` asset, or `''` for a light without a profile. |
+| `profile` | string | `''` | The package path of the IES file of the [profile](lighting3d.md#lightprofile3d) that a point light shines by, which loads as a `lightProfile3d` asset, or `''` for a light without a profile. |
 | `visible` | boolean | `true` | Whether the light shines while its node is on. |
 
 ### The decal component
@@ -4745,7 +4744,7 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `outerConeAngle` | number | `math.pi / 4` | The angle from the direction of a spot light, in radians, where its light ends. Angles that do not run from 0 or more to a larger outer angle of at most `math.pi / 2` raise `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` |
 | `size` | `Vec2` | `(1, 1)` | The width and the height of a rectangle light in meters, above 0. Another value raises `The size of a light must be a finite width and height in meters above 0.` |
 | `widthAxis` | `Vec3` | `(1, 0, 0)` | The direction that the width of a rectangle light runs along, and the direction of the horizontal angle 0 of the profile of a point light, turned to cross its `direction` at a length of 1. A vector along the direction raises `The width axis of a rectangle light must be a finite vector that does not lie along its direction.`, or `The width axis of a light with a profile must be a finite vector that does not lie along its direction.` for a light with a profile. |
-| `profile` | [`LightProfile3D`](#lightprofile3d) or `nil` | `nil` | The profile that a point light shines by, so its `intensity` is the one of the brightest direction of the profile and every other direction takes its share of it, with the vertical angles of the profile from its `direction` and its horizontal angles from its `widthAxis`, as the [lighting guide](../3d/lighting.md#light-profiles) explains. Another type of light raises `Only a point light shines by a profile.`, and a profile past the 8 different profiles that the lights of one world shine by raises `The lights of a world shine by at most 8 different profiles.` |
+| `profile` | [`LightProfile3D`](lighting3d.md#lightprofile3d) or `nil` | `nil` | The profile that a point light shines by, so its `intensity` is the one of the brightest direction of the profile and every other direction takes its share of it, with the vertical angles of the profile from its `direction` and its horizontal angles from its `widthAxis`, as the [lighting guide](../3d/lighting.md#light-profiles) explains. Another type of light raises `Only a point light shines by a profile.`, and a profile past the 8 different profiles that the lights of one world shine by raises `The lights of a world shine by at most 8 different profiles.` |
 | `visible` | boolean | `true` | Whether it lights its world. |
 | `valid` | boolean | | Whether it is still in its world. |
 
@@ -4761,36 +4760,6 @@ local world = graphics3d.renderWorld(nodesWorld)
 local torch = world:addLight({type = 'spot', intensity = 200, position = m.vec3(0, 1.6, 0), direction = m.vec3(0, 0, -1), range = 15, innerConeAngle = 0.2, outerConeAngle = 0.35})
 torch.position = m.vec3(2, 1.6, 0)
 torch.visible = false
-```
-
-## LightProfile3D
-
-The distribution of the light of a point light, read from the photometric data of an IES file of LM-63, the file that the makers of lamps publish for each lamp they sell: the share of its brightest intensity that the lamp sends along each direction, as the [lighting guide](../3d/lighting.md#light-profiles) explains. A light takes it as its `profile`, and the `light3d` component of a node takes the path of its file. A profile is a value whose copies share one grid, and two profiles of one reading are `==`.
-
-| Property | Type | Meaning |
-| --- | --- | --- |
-| `peakIntensity` | number | The intensity of the brightest direction in candela, the candela values of the file times its candela multiplier and its ballast factors. |
-
-### graphics3d.newLightProfile(text, name)
-
-Reads the text of an IES file of LM-63-1995, LM-63-2002 or LM-63-2019 with the photometry of type B or C into a profile, whose `name`, such as the path of the file, the errors name. A text that is no such file raises a sentence that names the file and what is wrong, such as `The IES file "lamps/desk.ies" gives the photometry of type A, which Haylen does not read, so export it with the photometry of type C.` A file of the package loads as a `lightProfile3d` asset as well, with `assets.load(path)`.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-local m = require('haylen.math')
-local storage = require('haylen.storage')
-
-local profile = graphics3d.newLightProfile(storage.readText('downloads/desk.ies'), 'downloads/desk.ies')
-local lamp = world:addLight({type = 'point', intensity = profile.peakIntensity, position = m.vec3(0, 2, 0), direction = m.vec3(0, -1, 0), range = 12, profile = profile})
-```
-
-### profile:sample(vertical, horizontal)
-
-Returns the share of `peakIntensity`, from 0 to 1, that the profile sends along a vertical angle from the direction of its light and a horizontal angle around it from its width axis, both in radians, blended between the four nearest directions of its grid as the renderer blends them.
-
-```lua
-local straightDown = profile:sample(0, 0)
-local sideways = profile:sample(math.pi / 2, 0)
 ```
 
 ## DecalInstance3D
@@ -6668,7 +6637,6 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The width axis of a light with a profile must be a finite vector that does not lie along its direction.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `Only a point light shines by a profile.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The lights of a world shine by at most 8 different profiles.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
-| `The IES file "<name>" <reason>.` | Raised by `graphics3d.newLightProfile` and a load of a `lightProfile3d` asset for a text that is no IES file that Haylen reads, as [LightProfile3D](#lightprofile3d) explains. |
 | `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |

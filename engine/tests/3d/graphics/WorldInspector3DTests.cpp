@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -133,7 +134,7 @@ TEST_F(WorldInspector3DTest, EditsTheInstancesAndLightsThatNoNodeHolds) {
     const MeshInstance3D loose = world->add({.mesh = box, .materials = {material}});
     world->remove(gone);
     ASSERT_EQ(world->add({.mesh = box, .materials = {material}}).slot, gone.slot);
-    const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 3.0F, 0.0F}});
+    const LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 3.0F, 0.0F}});
     const std::string instance = std::format("instances.{}", loose.slot);
     const std::string light = std::format("lights.{}", lamp.slot);
     EXPECT_EQ(read(instance, "position"), "(0, 0, 0)");

@@ -51,13 +51,13 @@
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
-#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/ModelSounds3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/3d/graphics/VertexAnimation3D.hpp"
 #include "haylen/3d/graphics/VertexAnimationData3D.hpp"
+#include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/3d/nodes/BehaviorPlayer3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/TracksClient.hpp"
@@ -338,16 +338,16 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
 // A profile reads the text of its IES file on a worker, and the lights that shine by it keep the profile they took, so a file that changes reaches the lights that load it again.
 void Graphics3DPlugin::addLightProfileType(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().addType<LightProfile3D, LightProfile3D, LightProfile3D>({
+    engine.getAssets().addType<lighting3d::LightProfile3D, lighting3d::LightProfile3D, lighting3d::LightProfile3D>({
         .name = "lightProfile3d",
         .extensions = {".ies"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) {
             const std::string_view text(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size());
-            return LightProfile3D::fromIes(text, request.path);
+            return lighting3d::LightProfile3D::fromIes(text, request.path);
         },
-        .finalize = [](LightProfile3D profile, const assets::Manager::Request&) { return std::make_shared<LightProfile3D>(std::move(profile)); },
-        .view = [](const std::shared_ptr<LightProfile3D>& profile) { return *profile; },
+        .finalize = [](lighting3d::LightProfile3D profile, const assets::Manager::Request&) { return std::make_shared<lighting3d::LightProfile3D>(std::move(profile)); },
+        .view = [](const std::shared_ptr<lighting3d::LightProfile3D>& profile) { return *profile; },
     }, getLifetime());
     // clang-format on
 }
@@ -796,12 +796,12 @@ std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLightType() con
     return light;
 }
 
-void Graphics3DPlugin::setLight(const nodes::Component& component, const RenderWorld3D::LightOptions& value) const {
+void Graphics3DPlugin::setLight(const nodes::Component& component, const lighting3d::Light3D& value) const {
     checkLightComponent(component);
     LightComponent3D::setLight(component, value);
 }
 
-RenderWorld3D::LightOptions Graphics3DPlugin::getLight(const nodes::Component& component) const {
+lighting3d::Light3D Graphics3DPlugin::getLight(const nodes::Component& component) const {
     checkLightComponent(component);
     return LightComponent3D::getLight(component);
 }

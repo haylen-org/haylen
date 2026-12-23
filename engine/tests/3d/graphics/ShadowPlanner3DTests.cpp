@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -46,7 +47,7 @@ class ShadowPlanner3DTest : public ::testing::Test {
     graphics::Device device{std::make_unique<gpu::NullDevice>(), jobs};
     Mesh3D mesh;
     RenderWorld3D world;
-    RenderWorld3D::LightOptions spot{.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 5.0F, 0.0F}, .direction = {0.0F, -1.0F, 0.0F}, .range = 20.0F, .outerConeAngle = 1.2F, .castsShadows = true};
+    lighting3d::Light3D spot{.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 5.0F, 0.0F}, .direction = {0.0F, -1.0F, 0.0F}, .range = 20.0F, .outerConeAngle = 1.2F, .castsShadows = true};
     ShadowPlanner3D planner{{}, kMaxImageSize, true, true};
     ShadowPlanner3D plannerWithoutMap{{}, kMaxImageSize, true, false};
     Material3D opaque = Material3D::create();

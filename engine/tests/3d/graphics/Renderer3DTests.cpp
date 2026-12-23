@@ -52,6 +52,7 @@
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
@@ -617,13 +618,13 @@ TEST_F(Renderer3DTest, GivesEveryNewViewTheSameSequenceOfJitterFromItsFirstFrame
 // The lens flares of a view measure what the view sees of each light that asks for one in a pass of one draw for each light, draw the elements of the flares in a pass of their own, one draw for each element of each light, and add them to the light of the view in a third pass, while a view whose lights ask for no flare keeps its light as it is without a pass.
 TEST_F(Renderer3DTest, DrawsTheLensFlaresOfTheLightsThatAskForThem) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, -2.0F}});
+    const LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.0F, -2.0F}});
     camera.post.effects = {{"lensFlares"}};
     renderWorldEachFrame();
     fixture.frames(1);
     const std::size_t without = getGpu().getLastFrame().passes.size();
 
-    RenderWorld3D::LightOptions flaring = world->getLight(lamp);
+    lighting3d::Light3D flaring = world->getLight(lamp);
     flaring.lensFlare = true;
     world->setLight(lamp, flaring);
     fixture.frames(1);
@@ -673,13 +674,13 @@ TEST_F(Renderer3DTest, DrawsTheViewAtTheResolutionScaleOfItsCameraAndFiltersItTo
 TEST_F(Renderer3DTest, DrawsTheLightShaftsOfTheLightsThatAskForThem) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const LightInstance3D sun = world->addLight({.direction = {0.0F, -0.2F, 1.0F}});
-    const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 0.0F, -2.0F}});
+    const LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {1.0F, 0.0F, -2.0F}});
     camera.post.effects = {{"lightShafts"}};
     renderWorldEachFrame();
     fixture.frames(1);
     const std::size_t without = getGpu().getLastFrame().passes.size();
 
-    RenderWorld3D::LightOptions casting = world->getLight(sun);
+    lighting3d::Light3D casting = world->getLight(sun);
     casting.lightShafts = true;
     world->setLight(sun, casting);
     fixture.frames(1);
@@ -996,7 +997,7 @@ TEST_F(Renderer3DTest, DrawsTheDepthOfOpaqueSurfacesFirstAndKeepsOverlaysOutOfTh
     const core::Connection connection = getRenderer().addEffect("recorded", effect);
     camera.effects = {"recorded"};
     camera.depthPrepass = false;
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
     fixture.frames(1);
 
     // The tile of the spot light clears and draws the three surfaces that are not overlays, the G-buffer the same three, and the view all four.
@@ -1159,15 +1160,15 @@ TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfABatchThatMovesInEveryFra
 // A view takes the lights that reach what it sees, at most its limit, and counts those it cuts, while a light out of sight or hidden is no light of the view.
 TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional}));
     const int points = static_cast<int>(getRenderer().getLightBudget()) + 12;
     for (int index = 0; index < points; ++index) {
         const float angle = static_cast<float>(index) * 0.1F;
-        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = static_cast<float>(index + 1), .position = {std::cos(angle) * 1.5F, std::sin(angle) * 1.5F, 0.0F}, .range = 2.0F}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = static_cast<float>(index + 1), .position = {std::cos(angle) * 1.5F, std::sin(angle) * 1.5F, 0.0F}, .range = 2.0F}));
     }
 
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 40.0F}, .range = 5.0F}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient, .visible = false}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 40.0F}, .range = 5.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .visible = false}));
     renderWorldEachFrame();
     fixture.frames(1);
 
@@ -1346,7 +1347,7 @@ TEST_F(Renderer3DTest, DrawsAViewWithLogarithmicDepthThroughProgramsOfItsOwn) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.model = Material3D::Model::Unlit})));
     static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Mask})));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional}));
     camera.logarithmicDepth = true;
     camera.farPlane = 1.0e7F;
     renderWorldEachFrame();
@@ -1451,7 +1452,7 @@ TEST_F(Renderer3DTest, DrawsTransmissiveSurfacesThatTheirAlphaCuts) {
 TEST_F(Renderer3DTest, FocusesTheCausticsOfAVolumeAfterTheMomentsOfEachCascadeOfItsLight) {
     static_cast<void>(addAt({0.0F, -1.0F, 0.0F}, Material3D::create()));
     const MeshInstance3D glass = addAt({-1.0F, 0.0F, 0.0F}, Material3D::create({.transmission = 1.0F, .refraction = Material3D::Refraction::Sphere, .thickness = 0.5F, .caustics = true}));
-    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Vsm}));
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Vsm}));
     renderWorldEachFrame();
     fixture.frames(1);
     ASSERT_EQ(fixture.engine().getError(), nullptr);
@@ -1516,7 +1517,7 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     const MeshInstance3D pane = addAt({-0.5F, 0.0F, 0.0F}, glass);
     world->setCastsShadows(pane, false);
     const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true});
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
     renderWorldEachFrame();
     fixture.frames(1);
 
@@ -1547,7 +1548,7 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 4U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
 
-    RenderWorld3D::LightOptions options = world->getLight(sun);
+    lighting3d::Light3D options = world->getLight(sun);
     options.castsShadows = false;
     world->setLight(sun, options);
     fixture.frames(1);
@@ -1558,7 +1559,7 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
 // A point light takes the six faces of a cube, which the atlas keeps in the frames after.
 TEST_F(Renderer3DTest, GivesPointLightsTheSixFacesOfACube) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 30.0F, .position = {0.0F, 2.0F, 0.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 30.0F, .position = {0.0F, 2.0F, 0.0F}, .castsShadows = true}));
     renderWorldEachFrame();
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 6U);
@@ -1572,11 +1573,11 @@ TEST_F(Renderer3DTest, GivesPointLightsTheSixFacesOfACube) {
 TEST_F(Renderer3DTest, LightsWithoutShadowsPastTheLastFreeTile) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     for (int index = 0; index < 21; ++index) {
-        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 30.0F, .position = {static_cast<float>(index % 7) - 3.0F, 2.0F, static_cast<float>(index / 7) - 1.0F}, .castsShadows = true}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 30.0F, .position = {static_cast<float>(index % 7) - 3.0F, 2.0F, static_cast<float>(index / 7) - 1.0F}, .castsShadows = true}));
     }
 
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .intensity = 20.0F, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 10.0F, .position = {0.0F, 2.0F, 1.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .intensity = 20.0F, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 10.0F, .position = {0.0F, 2.0F, 1.0F}, .castsShadows = true}));
     renderWorldEachFrame();
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 127U);
@@ -1587,8 +1588,8 @@ TEST_F(Renderer3DTest, KeepsTheTilesOfStillLightsAndDrawsOnlyWhatChanged) {
     const Material3D solid = Material3D::create();
     const MeshInstance3D left = addAt({-5.0F, 0.0F, 0.0F}, solid);
     static_cast<void>(addAt({5.0F, 0.0F, 0.0F}, solid));
-    const LightInstance3D leftSpot = world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {-5.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true});
-    const LightInstance3D rightSpot = world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {5.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true});
+    const LightInstance3D leftSpot = world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {-5.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true});
+    const LightInstance3D rightSpot = world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {5.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true});
     camera.position = {0.0F, 0.0F, 20.0F};
     renderWorldEachFrame();
     fixture.frames(1);
@@ -1605,7 +1606,7 @@ TEST_F(Renderer3DTest, KeepsTheTilesOfStillLightsAndDrawsOnlyWhatChanged) {
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
 
-    RenderWorld3D::LightOptions right = world->getLight(rightSpot);
+    lighting3d::Light3D right = world->getLight(rightSpot);
     right.intensity = 4.0F;
     world->setLight(rightSpot, right);
     fixture.frames(1);
@@ -1617,8 +1618,8 @@ TEST_F(Renderer3DTest, KeepsTheTilesOfStillLightsAndDrawsOnlyWhatChanged) {
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
 
-    RenderWorld3D::LightOptions leftLight = world->getLight(leftSpot);
-    leftLight.shadowFilter = RenderWorld3D::ShadowFilter::Pcss;
+    lighting3d::Light3D leftLight = world->getLight(leftSpot);
+    leftLight.shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss;
     world->setLight(leftSpot, leftLight);
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
@@ -1699,7 +1700,7 @@ TEST_F(Renderer3DTest, DrawsAPanoramaBackgroundAndRefusesItWithADepth) {
 // The pipelines of the surfaces compile in the background on a device that compiles them so, and a view of a frame that skipped a draw whose pipeline still compiled shows nothing, draws the tiles of its shadows again in the next frame and leaves the frame incomplete, until every pipeline it needs is ready.
 TEST_F(Renderer3DTest, ShowsNothingWhileThePipelinesOfItsSurfacesCompile) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
     getGpu().holdPipelines(true);
     renderWorldEachFrame();
     ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().isCompilingPipelines(); }));
@@ -1728,7 +1729,7 @@ TEST_F(Renderer3DTest, ShowsNothingWhileThePipelinesOfItsSurfacesCompile) {
 // A capture of the GPU shows the frame of 3D by its parts: the passes of a view stand in the groups of its steps, each effect in a group of its name, and the screen in its own group.
 TEST_F(Renderer3DTest, NamesThePassesOfAViewByItsStepsInTheDebugGroupsOfTheFrame) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
     camera.effects = {"ambientOcclusion"};
     camera.post.effects = {{"bloom"}};
     renderWorldEachFrame();
@@ -1747,9 +1748,9 @@ TEST_F(Renderer3DTest, NamesThePassesOfAViewByItsStepsInTheDebugGroupsOfTheFrame
 // The percentage-closer soft shadows and the variance filters draw the lit surfaces through programs of their own, whose blocks and images match what the view binds, and the tiles of the variance filters draw their moments, blur them across and blur them down into the atlas of the moments, three passes each, which the atlas keeps too.
 TEST_F(Renderer3DTest, DrawsSoftShadowsThroughProgramsOfTheirOwn) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Pcss});
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Vsm}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 2.0F, 0.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Evsm}));
+    const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss});
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Vsm}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {1.0F, 2.0F, 0.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Evsm}));
     renderWorldEachFrame();
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 11U);
@@ -1761,8 +1762,8 @@ TEST_F(Renderer3DTest, DrawsSoftShadowsThroughProgramsOfTheirOwn) {
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), passes - 21);
 
     // A sun of the variance filter draws the moments of its cascades in every frame, in place of their depths, while the tiles of the other lights stay.
-    RenderWorld3D::LightOptions options = world->getLight(sun);
-    options.shadowFilter = RenderWorld3D::ShadowFilter::Vsm;
+    lighting3d::Light3D options = world->getLight(sun);
+    options.shadowFilter = lighting3d::Light3D::ShadowFilter::Vsm;
     world->setLight(sun, options);
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 4U);
@@ -1836,8 +1837,8 @@ TEST(Renderer3DDeviceTest, ListsTheLightsOfClustersByComputeWhereTheDeviceRunsIt
         const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
         const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
         static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
-        const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, 1.0F}, .range = 2.0F});
-        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 0.0F, 1.0F}, .range = 2.0F}));
+        const LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.0F, 1.0F}, .range = 2.0F});
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {1.0F, 0.0F, 1.0F}, .range = 2.0F}));
         Camera3D camera;
         camera.position = {0.0F, 0.0F, 10.0F};
         // clang-format off
@@ -1849,7 +1850,7 @@ TEST(Renderer3DDeviceTest, ListsTheLightsOfClustersByComputeWhereTheDeviceRunsIt
         const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
         EXPECT_EQ(device.getLastFrame().dispatches, 0) << computes;
 
-        world->setLight(lamp, {.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.5F, 1.0F}, .range = 2.0F});
+        world->setLight(lamp, {.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.5F, 1.0F}, .range = 2.0F});
         fixture.frames(1);
         EXPECT_EQ(device.getLastFrame().computePasses, computes ? 1 : 0);
         EXPECT_EQ(device.getLastFrame().dispatches, computes ? 3 : 0);
@@ -1975,7 +1976,7 @@ TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloat
     const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
     const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
     static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Vsm}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Vsm}));
     Camera3D camera;
     camera.position = {0.0F, 0.0F, 10.0F};
     // clang-format off
@@ -2203,7 +2204,7 @@ TEST(Renderer3DDeviceTest, SendsTheRecordsOfTheRunsOnThePortableTier) {
         instances.push_back(world->add({.mesh = mesh, .materials = {material}, .transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     }
 
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, 1.0F}, .range = 4.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.0F, 1.0F}, .range = 4.0F}));
     Camera3D camera;
     camera.position = {0.0F, 0.0F, 4.0F};
     // clang-format off
@@ -2245,7 +2246,7 @@ TEST(Renderer3DDeviceTest, WritesTheLightsOfAViewInOneRegionOnThePortableTier) {
     for (int index = 0; index < kLights; ++index) {
         const float x = static_cast<float>(index % 20) * 0.1F - 1.0F;
         const float y = static_cast<float>(index / 20) * 0.1F - 0.75F;
-        lights.push_back(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {x, y, 0.5F}, .range = 1.0F}));
+        lights.push_back(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {x, y, 0.5F}, .range = 1.0F}));
     }
 
     Camera3D camera;
@@ -2259,7 +2260,7 @@ TEST(Renderer3DDeviceTest, WritesTheLightsOfAViewInOneRegionOnThePortableTier) {
     EXPECT_EQ(renderer.getStats().uploadedBytes, Renderer3D::kInstanceRecordSize + Renderer3D::kLightsBlockSize + kLights * Renderer3D::kLightRecordSize);
 
     // A light that moves changes its record and the lists of the clusters it reaches, which go up again in the next frame.
-    world->setLight(lights[0], {.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, 0.6F}, .range = 1.0F});
+    world->setLight(lights[0], {.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.0F, 0.6F}, .range = 1.0F});
     fixture.frames(1);
     EXPECT_GE(renderer.getStats().uploadedBytes, kLights * Renderer3D::kLightRecordSize);
 }
@@ -2476,13 +2477,13 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     }
 
     static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .lensFlare = true, .lightShafts = true}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {-1.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Pcss}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {1.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Vsm}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 1.0F, 1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Evsm}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .lensFlare = true, .lightShafts = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {-1.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {1.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Vsm}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 1.0F, 1.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Evsm}));
     std::vector<LightInstance3D> lights;
     for (int index = 0; index < 20; ++index) {
-        lights.push_back(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {static_cast<float>(index % 5) - 2.0F, 1.0F, 0.0F}}));
+        lights.push_back(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {static_cast<float>(index % 5) - 2.0F, 1.0F, 0.0F}}));
     }
 
     static_cast<void>(addAt({0.0F, 1.0F, 0.0F}, Material3D::create({.overlay = true})));
@@ -2508,7 +2509,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     const std::size_t empty = measure([](core::Engine&) {});
     const std::size_t drawn = measure([&](core::Engine&) {
         world->setTransform(instances[0], placedAt({-1.5F, -0.75F, frame % 2 == 0 ? -1.0F : 0.0F}));
-        RenderWorld3D::LightOptions light = world->getLight(lights[frame % lights.size()]);
+        lighting3d::Light3D light = world->getLight(lights[frame % lights.size()]);
         light.intensity += 1.0F;
         world->setLight(lights[frame++ % lights.size()], light);
         getRenderer().render(world, camera);
@@ -2728,7 +2729,7 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfACameraOnTheSurfacesOfItsGBuffer) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Mask})));
     static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend})));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient}));
     camera.effects = {"first", "second"};
     renderWorldEachFrame();
     fixture.frames(1);
@@ -2757,7 +2758,7 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfACameraOnTheSurfacesOfItsGBuffer) {
 // A still view keeps its shadows and its sky on the GPU, so the first frame on the device that replaces a lost one draws both again, and a capture whose frame the lost device committed last goes on to its end, next to what the app made before the next frame.
 TEST_F(Renderer3DTest, DrawsTheShadowsTheSkyAndTheCaptureAgainAfterTheGpuIsLost) {
     static_cast<void>(addAt({}, Material3D::create()));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 30.0F, .position = {0.0F, 2.0F, 0.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 30.0F, .position = {0.0F, 2.0F, 0.0F}, .castsShadows = true}));
     world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Procedural, .resolution = 16}));
     renderWorldEachFrame();
     fixture.frames(1);
@@ -2862,7 +2863,7 @@ TEST_F(Renderer3DTest, DrawsTheLevelsOfTheWholeImageInTheTilesOfACapture) {
 // The tiles of a capture whose camera shows lens flares read what the view of its whole image measured of each light, while the app draws the same world with flares on the screen in every frame of the capture.
 TEST_F(Renderer3DTest, DrawsTheFlaresOfACaptureWhileTheScreenDrawsFlaresOfItsOwn) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, -2.0F}, .lensFlare = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 0.0F, -2.0F}, .lensFlare = true}));
     camera.post.effects = {{"lensFlares"}};
     renderWorldEachFrame();
     fixture.frames(1);
@@ -2991,7 +2992,7 @@ TEST_F(Renderer3DTest, GivesItsEffectsTheMotionAndTheLightOfTheFrameBefore) {
     const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true, .previousLight = true});
     const core::Connection connection = getRenderer().addEffect("recording", effect);
     const MeshInstance3D instance = addAt({0.0F, 0.0F, 0.0F}, Material3D::create());
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient}));
     camera.effects = {"recording"};
     renderWorldEachFrame();
     fixture.frames(1);
@@ -3026,7 +3027,7 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenWhatTheViewDrawsChanges) {
     const graphics::Texture painted = graphics.createDynamicTexture(2, 2, math::Color::white());
     Material3D material = Material3D::create({.baseColorTexture = painted});
     const MeshInstance3D instance = addAt({}, material);
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient}));
     const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, 0.0F}});
     camera.effects = {"recording"};
     renderWorldEachFrame();
@@ -3054,7 +3055,7 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenWhatTheViewDrawsChanges) {
     fixture.frames(1);
     EXPECT_EQ(effect->stillFrames, 1U);
 
-    RenderWorld3D::LightOptions sunOptions = world->getLight(sun);
+    lighting3d::Light3D sunOptions = world->getLight(sun);
     sunOptions.lightShafts = true;
     world->setLight(sun, sunOptions);
     fixture.frames(1);
@@ -3088,7 +3089,7 @@ TEST_F(Renderer3DTest, StartsTheStillFramesOfAViewOfAGroupOverWhenWhatItDrawsCha
     const core::Connection connection = getRenderer().addEffect("recording", effect);
     Material3D material = Material3D::create();
     static_cast<void>(addAt({}, material));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient}));
 
     Camera3D left = camera;
     left.viewport = {0.0F, 0.0F, 0.5F, 1.0F};
@@ -3125,8 +3126,8 @@ TEST_F(Renderer3DTest, HoldsAViewStillWhileTheAppSetsWhatItAlreadyDraws) {
     const core::Connection connection = getRenderer().addEffect("recording", effect);
     Material3D material = Material3D::create({.roughness = 0.4F});
     static_cast<void>(addAt({}, material));
-    const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 1.0F, 1.0F}});
-    RenderWorld3D::LightOptions lampOptions = world->getLight(lamp);
+    const LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 1.0F, 1.0F}});
+    lighting3d::Light3D lampOptions = world->getLight(lamp);
     Material3D::Options materialOptions = material.getOptions();
     camera.effects = {"recording"};
     // clang-format off
@@ -3173,7 +3174,7 @@ TEST_F(Renderer3DTest, HoldsAViewStillWhileTheTimeGoesOnUnlessAShaderOfItReadsTh
     Material3D::Options blended{.alphaMode = Material3D::AlphaMode::Blend};
     blended.shader = particle;
     static_cast<void>(world->add({.mesh = shown, .materials = {Material3D::create(blended)}}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient}));
     camera.effects = {"recording"};
     renderWorldEachFrame();
     fixture.frames(4);
@@ -3195,10 +3196,10 @@ TEST_F(Renderer3DTest, HandsTheLightsWithContactShadowsToTheEffectsThatWriteThem
     const core::Connection occlusionConnection = getRenderer().addEffect("occlusion", occlusion);
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     for (int index = 0; index < 4; ++index) {
-        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional, .contactShadows = true}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .contactShadows = true}));
     }
 
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient, .contactShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .contactShadows = true}));
     camera.effects = {"contact"};
     renderWorldEachFrame();
     fixture.frames(1);
@@ -3213,8 +3214,8 @@ TEST_F(Renderer3DTest, HandsTheLightsWithContactShadowsToTheEffectsThatWriteThem
 TEST_F(Renderer3DTest, CastsVolumesAndPlanarShadowsThroughTheStencilOfTheViewWithoutAllocating) {
     const Mesh3D box = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}), {.shadowVolume = true});
     static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .transform = placedAt({0.0F, 0.0F, 0.0F})}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Volume}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 4.0F, 0.0F}, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = math::Plane3D::fromNormal({0.0F, 1.0F, 0.0F}, -0.5F)}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Volume}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 4.0F, 0.0F}, .castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Planar, .shadowPlane = math::Plane3D::fromNormal({0.0F, 1.0F, 0.0F}, -0.5F)}));
     // clang-format off
     const auto measure = [&](std::function<void(core::Engine&)> draw) {
         drawEachFrame(std::move(draw));
@@ -3317,8 +3318,8 @@ TEST_F(Renderer3DTest, RunsTheAmbientOcclusionInAFrameThatRepeatsWithoutAllocati
         static_cast<void>(addAt({static_cast<float>(index) * 0.3F - 1.5F, 0.0F, 0.0F}, Material3D::create()));
     }
 
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Hemisphere}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional, .contactShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .contactShadows = true}));
     camera.effects = {"ambientOcclusion"};
     Camera3D side = camera;
     side.effects = {"ambientOcclusion", "contactShadows", "screenReflections", "screenGlobalIllumination"};
@@ -3796,7 +3797,7 @@ TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneD
         world->setCastsShadows(pane, false);
     }
 
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 8.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 30.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 8.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 30.0F, .castsShadows = true}));
     renderWorldEachFrame();
     fixture.frames(1);
 
@@ -3842,7 +3843,7 @@ TEST_F(Renderer3DTest, DrawsTheMeshesOfAPoolThatShareAMaterialInOneIndirectDraw)
         world->setCastsShadows(pane, false);
     }
 
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 8.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 30.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 8.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 30.0F, .castsShadows = true}));
     renderWorldEachFrame();
     fixture.frames(1);
 
@@ -4117,7 +4118,7 @@ TEST_F(Renderer3DTest, SharesThePaletteOfABatchedInstanceWithItsCopies) {
 // A skinned and morphed mesh casts its shadow in its pose, through casters of its own whose vertex stage binds the deformation images and reads the directory of its record, as its surface does.
 TEST_F(Renderer3DTest, CastsTheShadowsOfSkinnedAndMorphedMeshesInTheirPose) {
     static_cast<void>(world->add({.mesh = makeDeformed(), .materials = {Material3D::create()}}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
     renderWorldEachFrame();
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -4127,7 +4128,7 @@ TEST_F(Renderer3DTest, CastsTheShadowsOfSkinnedAndMorphedMeshesInTheirPose) {
 // The atlas keeps the tile of a light while the pose of a skinned and morphed caster in it holds, even when the app sets the same palette and weights again, and draws the tile again once the palette or the weights change.
 TEST_F(Renderer3DTest, KeepsTheShadowOfADeformedCasterWhileItsPoseHolds) {
     const MeshInstance3D figure = world->add({.mesh = makeDeformed(), .materials = {Material3D::create()}});
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
     renderWorldEachFrame();
     const std::array palette{math::Mat4::identity(), placedAt({0.0F, 0.5F, 0.0F})};
     world->setPalette(figure, palette);
@@ -4163,7 +4164,7 @@ TEST_F(Renderer3DTest, KeepsTheShadowOfADeformedCasterWhileItsPoseHolds) {
 TEST_F(Renderer3DTest, BendsADeformedCasterOnceForEveryPose) {
     const MeshInstance3D figure = world->add({.mesh = makeDeformed(), .materials = {Material3D::create()}});
     const MeshInstance3D shadowless = world->add({.mesh = makeDeformed(), .materials = {Material3D::create()}, .transform = placedAt({2.0F, 0.0F, 0.0F}), .castsShadows = false});
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
     renderWorldEachFrame();
     fixture.frames(3);
     const int still = getGpu().getLastFrame().dispatches;

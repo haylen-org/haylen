@@ -132,7 +132,6 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/EnvironmentBaker3DTests.cpp
   3d/graphics/EnvironmentComponent3DTests.cpp
   3d/graphics/LightComponent3DTests.cpp
-  3d/graphics/LightProfile3DTests.cpp
   3d/graphics/MeshComponent3DTests.cpp
   3d/graphics/MeshData3DTests.cpp
   3d/graphics/MeshTools3DTests.cpp
@@ -187,6 +186,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/XrControllers3DTests.cpp
   3d/graphics/XrHands3DTests.cpp
   3d/lighting/Environment3DTests.cpp
+  3d/lighting/LightProfile3DTests.cpp
   3d/navigation/AgentComponent3DTests.cpp
   3d/navigation/Backends3DTests.cpp
   3d/navigation/CrowdTests.cpp

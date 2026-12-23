@@ -11,6 +11,7 @@
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelMedia3D.hpp"
 #include "3d/graphics/ModelRoot3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -115,9 +116,9 @@ bool ModelParts3D::setProfileLight(std::size_t node, const gltf::Node::ProfileLi
         return true;
     }
 
-    RenderWorld3D::LightOptions light = LightComponent3D::getLight(component);
+    lighting3d::Light3D light = LightComponent3D::getLight(component);
     if (light.profile) {
-        const RenderWorld3D::LightOptions made = ModelData3D::readProfileLight(value, *light.profile);
+        const lighting3d::Light3D made = ModelData3D::readProfileLight(value, *light.profile);
         light.color = made.color;
         light.intensity = made.intensity;
         light.range = made.range;
@@ -280,7 +281,7 @@ void ModelParts3D::showLight(std::size_t light) const {
         return;
     }
 
-    const RenderWorld3D::LightOptions made = ModelData3D::readLight(source);
+    const lighting3d::Light3D made = ModelData3D::readLight(source);
     const std::vector<gltf::Node>& all = model.getObjects()->nodes;
     for (std::size_t node = 0; node < all.size(); ++node) {
         const nodes3d::Node3D& placed = nodes.getPlaced(node);
@@ -290,7 +291,7 @@ void ModelParts3D::showLight(std::size_t light) const {
         }
 
         // The shadow map of a spot light covers a cone below a right angle, so a light that the app gave shadows keeps the cone it has at one.
-        RenderWorld3D::LightOptions shown = LightComponent3D::getLight(component);
+        lighting3d::Light3D shown = LightComponent3D::getLight(component);
         if (shown.castsShadows && made.outerConeAngle >= math::Math::kPi * 0.5F) {
             continue;
         }

@@ -9,6 +9,7 @@
 #include "3d/graphics/ShadowAtlas3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/math/Rect2D.hpp"
 
 namespace haylen::graphics3d {
@@ -28,7 +29,7 @@ class ShadowCache3D final {
     // A tile of the cache: what it shows, the buffer of the instances of its world in this frame, the most texels a view wants on its side, its side and its pixels in the atlas, whether a view asked for it in this frame, the digest of what it shows and of what it held when it last drew, and its tile with its casters and what the blocks of the views hold for it.
     struct Entry {
         Key key;
-        RenderWorld3D::LightOptions light;
+        lighting3d::Light3D light;
         std::size_t buffer = 0;
         float texels = 0.0F;
         int size = 0;
@@ -53,7 +54,7 @@ class ShadowCache3D final {
     void begin() noexcept;
 
     // Asks for the tile of a face of a light that wants the texels on its side, and returns its entry, which holds the most that any view of the frame wants and which `getPlaced` finds once `place` moved the entries, or nothing once the frame asked for as many tiles as the region holds at the smallest side.
-    [[nodiscard]] std::optional<std::size_t> request(const Key& key, const RenderWorld3D::LightOptions& light, std::size_t buffer, float texels);
+    [[nodiscard]] std::optional<std::size_t> request(const Key& key, const lighting3d::Light3D& light, std::size_t buffer, float texels);
 
     // Lets go of the tiles that no view asked for and gives the others their sides and their pixels.
     void place();

@@ -28,6 +28,7 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -440,8 +441,8 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     // The lights that cast their shadows as volumes or onto a plane mark and lower the shadows of both eyes at once.
     const Mesh3D box = Mesh3D::create(engine.getGraphics(), Primitives3D::box({}), {.shadowVolume = true});
     static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.0F, -3.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Volume}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 4.0F, -3.0F}, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = math::Plane3D::fromNormal({0.0F, 1.0F, 0.0F}, 0.0F)}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Volume}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 4.0F, -3.0F}, .castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Planar, .shadowPlane = math::Plane3D::fromNormal({0.0F, 1.0F, 0.0F}, 0.0F)}));
     fixture.frames(2);
     EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
     EXPECT_EQ(countPasses("haylen-effects3d", 1), 0);
@@ -800,7 +801,7 @@ TEST_F(Renderer3DViewsTest, CapturesASkyIntoTheFacesOfAnEnvironment) {
 // A preparation compiles what the views need for every mesh and material of the world, also those that are hidden, far behind the camera or without a place in its sight, and for their shadows, while the views of the app draw on. The first view of the prepared world then waits for no pipeline.
 TEST_F(Renderer3DViewsTest, PreparesTheWholeWorldBeforeItsFirstView) {
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const MeshInstance3D behind = addAt({0.0F, 0.0F, 500.0F}, Material3D::create({.doubleSided = true}));
     const MeshInstance3D hidden = addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend}));

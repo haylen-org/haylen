@@ -201,15 +201,16 @@ TEST_F(RenderWorld3DTest, PointLightsShineByTheProfilesOfIesFiles) {
     // clang-format off
     fixture.runLua(R"(
         assets = require('haylen.assets')
+        lighting3d = require('haylen.lighting3d')
         desk = assets.load('desk-lamp.ies')
         lamp = world:addLight({type = 'point', intensity = desk.peakIntensity, position = m.vec3(0, 2, 0), direction = m.vec3(0, -1, 0), widthAxis = m.vec3(2, 0, 0), profile = desk})
     )");
     // clang-format on
     EXPECT_EQ(lua("return f(desk.peakIntensity, desk:sample(0, 0), desk:sample(math.pi, 0), lamp.widthAxis.x) .. ' ' .. tostring(lamp.profile == desk)"), "800.00 1.00 0.00 1.00 true");
 
-    fixture.runLua("dim = graphics3d.newLightProfile('IESNA:LM-63-2002\\nTILT=NONE\\n1 1000 1 2 1 1 2 0 0 0\\n1 1 100\\n0 180\\n0\\n50 0\\n', 'lamps/dim.ies') lamp.profile = dim");
+    fixture.runLua("dim = lighting3d.newLightProfile('IESNA:LM-63-2002\\nTILT=NONE\\n1 1000 1 2 1 1 2 0 0 0\\n1 1 100\\n0 180\\n0\\n50 0\\n', 'lamps/dim.ies') lamp.profile = dim");
     EXPECT_EQ(lua("return f(dim.peakIntensity) .. ' ' .. tostring(lamp.profile == dim) .. ' ' .. tostring(dim == desk)"), "50.00 true false");
-    EXPECT_NE(lua("graphics3d.newLightProfile('TILT=NONE\\n1 1000 1 1 1 3 2 0 0 0\\n1 1 100\\n0\\n0\\n1\\n', 'lamps/car.ies')").find("The IES file \"lamps/car.ies\" gives the photometry of type A, which Haylen does not read, so export it with the photometry of type C."), std::string::npos);
+    EXPECT_NE(lua("lighting3d.newLightProfile('TILT=NONE\\n1 1000 1 1 1 3 2 0 0 0\\n1 1 100\\n0\\n0\\n1\\n', 'lamps/car.ies')").find("The IES file \"lamps/car.ies\" gives the photometry of type A, which Haylen does not read, so export it with the photometry of type C."), std::string::npos);
     EXPECT_NE(lua("lamp.type = 'spot'").find("Only a point light shines by a profile."), std::string::npos);
 
     // clang-format off

@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace haylen::graphics3d {
+namespace haylen::lighting3d {
 
 // The distribution of the light of a point light from the photometric data of an IES file of LM-63: the share of its peak intensity that it sends along each direction, on a grid of the vertical angle from its direction, along which it shines, and of the horizontal angle around its direction from its width axis toward the cross product of its direction and its width axis. A profile is a value whose copies share their grid, so every light and world that holds one holds the same profile.
 class LightProfile3D final {
@@ -47,4 +47,4 @@ class LightProfile3D final {
     std::shared_ptr<const State> state;
 };
 
-} // namespace haylen::graphics3d
+} // namespace haylen::lighting3d

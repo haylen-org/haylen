@@ -1,6 +1,6 @@
 # 📖 `haylen.lighting3d`
 
-The module `haylen.lighting3d` makes the environments of 3D worlds and cameras: the sky around a scene, the ambient light and the reflections that it gives the surfaces, and the background that a view shows behind them. The [environment guide](../3d/environment.md) explains how an environment lights a scene and what a bake costs.
+The module `haylen.lighting3d` makes the environments of 3D worlds and cameras: the sky around a scene, the ambient light and the reflections that it gives the surfaces, and the background that a view shows behind them. It also reads the profiles of real lamps, which the [lights](graphics3d.md#lightinstance3d) of a world shine by. The [environment guide](../3d/environment.md) explains how an environment lights a scene and what a bake costs.
 
 ```lua
 local lighting3d = require('haylen.lighting3d')
@@ -8,11 +8,12 @@ local lighting3d = require('haylen.lighting3d')
 
 ## Functions
 
-The module has this function, which the section of what it makes describes.
+The module has these functions, which the sections of what they make describe.
 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`lighting3d.newEnvironment(options)`](#lighting3dnewenvironmentoptions) | A new environment | [Environment3D](#environment3d) |
+| [`lighting3d.newLightProfile(text, name)`](#lighting3dnewlightprofiletext-name) | A new light profile | [LightProfile3D](#lightprofile3d) |
 
 ## Environment3D
 
@@ -59,6 +60,36 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `background` | table | `blur` of `0`, `intensity` of `1` and `rotation` of the identity | The background, which reads and writes as one table: `blur`, from `0`, sharp, to `1`, as blurred as the roughest reflection, `intensity`, the factor of its light, and `rotation`, a quaternion of length one that turns the background before the rotation of the sky turns it. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `resolution` | integer | `256` | The side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048. |
 
+## LightProfile3D
+
+The distribution of the light of a point light, read from the photometric data of an IES file of LM-63, the file that the makers of lamps publish for each lamp they sell: the share of its brightest intensity that the lamp sends along each direction, as the [lighting guide](../3d/lighting.md#light-profiles) explains. A light takes it as its `profile`, and the `light3d` component of a node takes the path of its file. A profile is a value whose copies share one grid, and two profiles of one reading are `==`.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `peakIntensity` | number | The intensity of the brightest direction in candela, the candela values of the file times its candela multiplier and its ballast factors. |
+
+### lighting3d.newLightProfile(text, name)
+
+Reads the text of an IES file of LM-63-1995, LM-63-2002 or LM-63-2019 with the photometry of type B or C into a profile, whose `name`, such as the path of the file, the errors name. A text that is no such file raises a sentence that names the file and what is wrong, such as `The IES file "lamps/desk.ies" gives the photometry of type A, which Haylen does not read, so export it with the photometry of type C.` A file of the package loads as a `lightProfile3d` asset as well, with `assets.load(path)`.
+
+```lua
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+local storage = require('haylen.storage')
+
+local profile = lighting3d.newLightProfile(storage.readText('downloads/desk.ies'), 'downloads/desk.ies')
+local lamp = world:addLight({type = 'point', intensity = profile.peakIntensity, position = m.vec3(0, 2, 0), direction = m.vec3(0, -1, 0), range = 12, profile = profile})
+```
+
+### profile:sample(vertical, horizontal)
+
+Returns the share of `peakIntensity`, from 0 to 1, that the profile sends along a vertical angle from the direction of its light and a horizontal angle around it from its width axis, both in radians, blended between the four nearest directions of its grid as the renderer blends them.
+
+```lua
+local straightDown = profile:sample(0, 0)
+local sideways = profile:sample(math.pi / 2, 0)
+```
+
 ## Errors
 
 | Message | Cause |
@@ -79,3 +110,4 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `The sun radius of an environment must be an angle above 0 and up to 0.5 radians.` | Raised for a `sunRadius` outside its range. |
 | `The resolution of an environment must be a power of 2 from 16 to 2048, the side of the faces of the cube that its sky bakes into.` | Raised for another `resolution`. |
 | `A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.` | Raised when a camera that clears to `'environment'` draws a world without an environment and has none of its own. |
+| `The IES file "<name>" <reason>.` | Raised by `lighting3d.newLightProfile` and a load of a `lightProfile3d` asset for a text that is no IES file that Haylen reads, as [LightProfile3D](#lightprofile3d) explains. |

@@ -15,7 +15,7 @@ void ShadowCache3D::begin() noexcept {
     }
 }
 
-std::optional<std::size_t> ShadowCache3D::request(const Key& key, const RenderWorld3D::LightOptions& light, std::size_t buffer, float texels) {
+std::optional<std::size_t> ShadowCache3D::request(const Key& key, const lighting3d::Light3D& light, std::size_t buffer, float texels) {
     const auto found = std::ranges::find(entries, key, &Entry::key);
     if (found != entries.end() && found->requested) {
         found->texels = std::max(found->texels, texels);
@@ -107,7 +107,7 @@ std::size_t ShadowCache3D::getCapacity() const noexcept {
 
 // The side holds the texels a view wants, as a power of 2 between the smallest side and the largest of a spot light or a face of a point light, and a tile keeps its side while what the views want stays near it.
 int ShadowCache3D::chooseSize(const Entry& entry) const noexcept {
-    const int largest = entry.light.type == RenderWorld3D::LightType::Spot ? planner.getMaxSpotSize() : planner.getMaxFaceSize();
+    const int largest = entry.light.type == lighting3d::Light3D::Type::Spot ? planner.getMaxSpotSize() : planner.getMaxFaceSize();
     const float wanted = std::clamp(entry.texels, static_cast<float>(planner.getMinTileSize()), static_cast<float>(largest));
     const auto current = static_cast<float>(entry.size);
     if (entry.size != 0 && wanted <= current * (1.0F + kHysteresis) && wanted >= current * 0.5F * (1.0F - kHysteresis)) {

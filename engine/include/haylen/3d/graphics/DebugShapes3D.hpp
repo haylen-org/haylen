@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/spatial/AabbTree3D.hpp"
 #include "haylen/3d/spatial/Bvh.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
@@ -47,7 +48,7 @@ class DebugShapes3D final {
     };
 
     // The disk and the rays of a sun, the sphere that a point light reaches, the cone of a spot light, the rectangle of an area light with the way it shines and a small mark for the lights that light every side. The options are those that a render world holds, whose direction and width axis have a length of one.
-    static void drawLight(DebugDraw3D& target, const RenderWorld3D::LightOptions& light, math::Color color, const DebugDraw3D::Style& style);
+    static void drawLight(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style);
 
     // The space that a camera sees from its near plane to its far plane or its reach, whichever is nearer. A reach that ends before the near plane draws nothing. Throws as `Camera3D::getProjectionMatrix` does.
     static void drawCamera(DebugDraw3D& target, const Camera3D& camera, const CameraReach& reach, math::Color color, const DebugDraw3D::Style& style);
@@ -87,9 +88,9 @@ class DebugShapes3D final {
     static constexpr float kLevelFade = 0.12F;
     static constexpr float kLeastOpacity = 0.25F;
 
-    static void drawSun(DebugDraw3D& target, const RenderWorld3D::LightOptions& light, math::Color color, const DebugDraw3D::Style& style);
-    static void drawSpot(DebugDraw3D& target, const RenderWorld3D::LightOptions& light, math::Color color, const DebugDraw3D::Style& style);
-    static void drawRectangle(DebugDraw3D& target, const RenderWorld3D::LightOptions& light, math::Color color, const DebugDraw3D::Style& style);
+    static void drawSun(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style);
+    static void drawSpot(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style);
+    static void drawRectangle(DebugDraw3D& target, const lighting3d::Light3D& light, math::Color color, const DebugDraw3D::Style& style);
 
     // The data that a mesh keeps for the lines of its vertices, whose name the message of a mesh without it takes.
     [[nodiscard]] static std::shared_ptr<const Mesh3D::KeptData> getData(const Mesh3D& mesh, std::string_view lines);

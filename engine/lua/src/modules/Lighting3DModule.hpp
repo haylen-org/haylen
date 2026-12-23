@@ -6,7 +6,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.lighting3d`, with the environments of 3D worlds and cameras: their sky, ambient light, reflections and background.
+// Installs `haylen.lighting3d`, with the environments of 3D worlds and cameras: their sky, ambient light, reflections and background, and the profiles of real lamps.
 class Lighting3DModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {

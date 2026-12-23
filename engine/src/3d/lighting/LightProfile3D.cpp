@@ -1,13 +1,13 @@
-#include "haylen/3d/graphics/LightProfile3D.hpp"
+#include "haylen/3d/lighting/LightProfile3D.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-#include "3d/graphics/IesReader3D.hpp"
+#include "3d/lighting/IesReader3D.hpp"
 #include "haylen/math/Math.hpp"
 
-namespace haylen::graphics3d {
+namespace haylen::lighting3d {
 
 LightProfile3D LightProfile3D::fromIes(std::string_view text, std::string_view file) {
     IesReader3D::Profile read = IesReader3D::read(text, file, {.maxAngles = kMaxAngles, .maxValues = kMaxValues, .verticalSamples = kVerticalSamples, .horizontalSamples = kHorizontalSamples});
@@ -39,4 +39,4 @@ float LightProfile3D::sample(float vertical, float horizontal) const noexcept {
 
 LightProfile3D::LightProfile3D(std::shared_ptr<const State> value) noexcept : state(std::move(value)) {}
 
-} // namespace haylen::graphics3d
+} // namespace haylen::lighting3d

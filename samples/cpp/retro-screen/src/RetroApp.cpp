@@ -10,6 +10,7 @@
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -95,10 +96,10 @@ class RetroApp final : public haylen::core::Application {
       private:
         // A sky over a warm ground fills the shade, and a warm sun from the front left casts the shadows.
         void addLights() {
-            using haylen::graphics3d::RenderWorld3D;
+            using haylen::lighting3d::Light3D;
             using haylen::math::Color;
-            world->addLight({.type = RenderWorld3D::LightType::Hemisphere, .color = Color::fromHex(0xCCD4E0FFU), .groundColor = Color::fromHex(0xB8AD9EFFU), .intensity = 3.2F});
-            world->addLight({.type = RenderWorld3D::LightType::Directional, .color = Color::fromHex(0xFFF5E6FFU), .intensity = 4.7F, .direction = {0.5F, -0.8F, -0.4F}, .castsShadows = true, .shadowCascades = 2, .shadowDistance = 20.0F});
+            world->addLight({.type = Light3D::Type::Hemisphere, .color = Color::fromHex(0xCCD4E0FFU), .groundColor = Color::fromHex(0xB8AD9EFFU), .intensity = 3.2F});
+            world->addLight({.type = Light3D::Type::Directional, .color = Color::fromHex(0xFFF5E6FFU), .intensity = 4.7F, .direction = {0.5F, -0.8F, -0.4F}, .castsShadows = true, .shadowCascades = 2, .shadowDistance = 20.0F});
         }
 
         [[nodiscard]] haylen::math::Mat4 getKnotTransform() const {

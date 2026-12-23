@@ -14,6 +14,7 @@
 #include "haylen/3d/gltf/Camera.hpp"
 #include "haylen/3d/gltf/Light.hpp"
 #include "haylen/3d/gltf/Node.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -380,27 +381,27 @@ void ModelScene3D::addCamera(std::size_t place, const nodes::Component& componen
 
 // The colors of the lights of glTF go up to 1, so the intensity takes what a brighter color holds above it.
 void ModelScene3D::addLight(std::size_t place, const nodes::Component& component) {
-    const RenderWorld3D::LightOptions light = LightComponent3D::getLight(component);
+    const lighting3d::Light3D light = LightComponent3D::getLight(component);
     if (!light.visible) {
         return;
     }
 
     gltf::Light made;
     switch (light.type) {
-    case RenderWorld3D::LightType::Directional:
+    case lighting3d::Light3D::Type::Directional:
         made.type = gltf::Light::Type::Directional;
         break;
-    case RenderWorld3D::LightType::Point:
+    case lighting3d::Light3D::Type::Point:
         made.type = gltf::Light::Type::Point;
         break;
-    case RenderWorld3D::LightType::Spot:
+    case lighting3d::Light3D::Type::Spot:
         made.type = gltf::Light::Type::Spot;
         made.spot = {.innerConeAngle = light.innerConeAngle, .outerConeAngle = light.outerConeAngle};
         break;
-    case RenderWorld3D::LightType::Ambient:
-    case RenderWorld3D::LightType::Hemisphere:
-    case RenderWorld3D::LightType::Rectangle:
-        plan.warnings.insert(std::format("A glTF file holds directional, point and spot lights, so the export leaves out a light of the type \"{}\".", core::EnumNames<RenderWorld3D::LightType>::name(light.type)));
+    case lighting3d::Light3D::Type::Ambient:
+    case lighting3d::Light3D::Type::Hemisphere:
+    case lighting3d::Light3D::Type::Rectangle:
+        plan.warnings.insert(std::format("A glTF file holds directional, point and spot lights, so the export leaves out a light of the type \"{}\".", core::EnumNames<lighting3d::Light3D::Type>::name(light.type)));
         return;
     }
 

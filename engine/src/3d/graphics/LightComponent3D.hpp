@@ -13,6 +13,7 @@
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -29,7 +30,7 @@ class LightComponent3D final : public nodes::ComponentType {
   public:
     // The options of the light, whose position, direction and width axis come from the node, and the package path of the IES file of its profile, which a light without a path keeps as its options give it.
     struct Settings {
-        RenderWorld3D::LightOptions light{};
+        lighting3d::Light3D light{};
         std::string profile{};
 
         static void describe(core::TypeBuilder<Settings>& type);
@@ -92,11 +93,11 @@ class LightComponent3D final : public nodes::ComponentType {
     LightComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, assets::Manager& manager);
 
     // The options of a light at the world transform of a node, which shines along its negative z axis, with the width axis along its x axis.
-    [[nodiscard]] static RenderWorld3D::LightOptions placeAt(const RenderWorld3D::LightOptions& light, const nodes3d::Node3D& node);
+    [[nodiscard]] static lighting3d::Light3D placeAt(const lighting3d::Light3D& light, const nodes3d::Node3D& node);
 
     // The options of the light of a component of this type, and the options that it shines with from now on, with the errors of `RenderWorld3D::addLight`. Its position, direction and width axis come from the node. Throws as `nodes::ComponentStore::locate` does.
-    [[nodiscard]] static RenderWorld3D::LightOptions getLight(const nodes::Component& component);
-    static void setLight(const nodes::Component& component, const RenderWorld3D::LightOptions& light);
+    [[nodiscard]] static lighting3d::Light3D getLight(const nodes::Component& component);
+    static void setLight(const nodes::Component& component, const lighting3d::Light3D& light);
 
     // The light of a component of this type in the render world of its tree, or nothing before it first shines. Throws as `getLight` does.
     [[nodiscard]] static std::optional<LightInstance3D> getInstance(const nodes::Component& component);

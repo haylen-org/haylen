@@ -19,6 +19,7 @@
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/ViewTile3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -73,7 +74,7 @@ class PostEffect3D {
         gpu::Device::Image additive{};
         gpu::Device::Image additiveOutput{};
         std::span<const ViewEffect3D::Eye> eyes;
-        std::span<const RenderWorld3D::LightOptions> lights;
+        std::span<const lighting3d::Light3D> lights;
         gpu::Device::Image depth{};
         float farDepth = 1.0F;
         gpu::Device::Image normals{};
