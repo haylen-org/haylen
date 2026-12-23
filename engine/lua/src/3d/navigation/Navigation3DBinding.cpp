@@ -30,6 +30,7 @@ int Navigation3DBinding::open(lua_State* L) {
         {"setMesh", &lua::Binding::native<&Agent3DBinding::setMesh>},
         {"mesh", &lua::Binding::native<&Agent3DBinding::findMesh>},
         {"crowd", &lua::Binding::native<&Agent3DBinding::findCrowd>},
+        {"meshOrigin", &lua::Binding::native<&Agent3DBinding::findMeshOrigin>},
         {"agent", &lua::Binding::native<&Agent3DBinding::create>},
         {nullptr, nullptr},
     });

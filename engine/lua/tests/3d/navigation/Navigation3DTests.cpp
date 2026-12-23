@@ -235,6 +235,7 @@ TEST_F(Navigation3DTest, WalksAndCarvesTheMeshOfAWorldWithComponentsOfNodes) {
     ASSERT_TRUE(fixture.frameUntil([this] { return lua("return arrival ~= nil") == "true"; }, std::chrono::seconds(20)));
     EXPECT_EQ(lua("return tostring(math.abs(arrival.position.x - 10) < 0.2) .. ' ' .. tostring(arrival.partial) .. ' ' .. crowd.count"), "true false 0");
     EXPECT_NE(lua("navigation3d.agent(crate:component('obstacle3d'))").find("An agent needs a component of the type \"agent3d\"."), std::string::npos);
+    EXPECT_EQ(lua("navigation3d.setMesh(world, mesh, {name = 'far', origin = m.dvec3(100000, 0, 50)}) local origin = navigation3d.meshOrigin(world, 'far') return origin.x .. ' ' .. origin.z .. ' ' .. tostring(navigation3d.meshOrigin(world, 'none'))"), "100000.0 50.0 nil");
     EXPECT_EQ(lua("navigation3d.setMesh(world, nil) return tostring(navigation3d.mesh(world))"), "nil");
 }
 

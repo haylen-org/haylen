@@ -20,6 +20,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation3d.setMesh(world, mesh, options)`](#navigation3dsetmeshworld-mesh-options) | The crowd of the mesh in the world | [Agent3D](#agent3d) |
 | [`navigation3d.mesh(world, name)`](#navigation3dmeshworld-name-and-navigation3dcrowdworld-name) | The mesh of the world with that name, or `nil` | [Agent3D](#agent3d) |
 | [`navigation3d.crowd(world, name)`](#navigation3dmeshworld-name-and-navigation3dcrowdworld-name) | The crowd of that mesh, or `nil` | [Agent3D](#agent3d) |
+| [`navigation3d.meshOrigin(world, name)`](#navigation3dmeshoriginworld-name) | The place in the world of the zero of that mesh, or `nil` | [Agent3D](#agent3d) |
 | [`navigation3d.agent(component)`](#navigation3dagentcomponent) | The agent of an `agent3d` component | [Agent3D](#agent3d) |
 | [`navigation3d.buildVolume(geometry, settings)`](#navigation3dbuildvolumegeometry-settings) | A baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.buildVolumeAsync(geometry, settings)`](#navigation3dbuildvolumeasyncgeometry-settings) | A promise of a baked navigation volume | [NavVolume3D](#navvolume3d) |
@@ -623,11 +624,12 @@ An `Agent3D` is the agent of an `agent3d` component, which makes a [3D node](nod
 
 ### navigation3d.setMesh(world, mesh, options)
 
-Gives a [`World`](nodes.md#world) a [`NavMesh3D`](#navmesh3d) for its `agent3d` and `obstacle3d` components, and returns the [`Crowd3D`](#crowd3d) of its agents. A mesh under a name that the world already has takes the place of the one there, and its agents join the new one. A `mesh` of `nil` takes the mesh of the name out and returns `nil`. The table `options` is optional and takes the options of [`navigation3d.newCrowd`](#navigation3dnewcrowdmesh-options) and one more:
+Gives a [`World`](nodes.md#world) a [`NavMesh3D`](#navmesh3d) for its `agent3d` and `obstacle3d` components, and returns the [`Crowd3D`](#crowd3d) of its agents. A mesh under a name that the world already has takes the place of the one there, and its agents join the new one. A `mesh` of `nil` takes the mesh of the name out and returns `nil`. The table `options` is optional and takes the options of [`navigation3d.newCrowd`](#navigation3dnewcrowdmesh-options) and two more:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `name` | `''` | The name that the property `mesh` of an `agent3d` component picks the mesh by, such as `'large'` for a mesh baked for larger agents. |
+| `origin` | The origin of the tree at the call | The place in the world, a [`DVec3`](math.md#dvec3), that the zero of the mesh stands for. It stays there as the [origin](nodes3d.md#treeorigin) of the tree moves. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -651,7 +653,17 @@ scene.push({
 
 ### navigation3d.mesh(world, name) and navigation3d.crowd(world, name)
 
-Return the mesh that a world holds under `name`, `''` by default, and the crowd of its agents, or `nil` when it holds none. The crowd reads and changes its agents like any [`Crowd3D`](#crowd3d), while the engine alone steps it.
+Return the mesh that a world holds under `name`, `''` by default, and the crowd of its agents, or `nil` when it holds none. The crowd reads and changes its agents like any [`Crowd3D`](#crowd3d), while the engine alone steps it. Both speak in points of the mesh, which are the positions of the tree until its origin moves.
+
+### navigation3d.meshOrigin(world, name)
+
+Returns the place in the world, a [`DVec3`](math.md#dvec3), that the zero of the mesh under `name`, `''` by default, stands for, or `nil` when the world holds no such mesh. An app that asks the mesh or its crowd by itself in a world whose origin moves converts with it. The agents and the obstacles of nodes convert by themselves.
+
+```lua
+local origin = navigation3d.meshOrigin(world)
+local point = (tree:toGlobal(node.worldPosition) - origin):toVec3()
+local nearest = navigation3d.mesh(world):findNearest(point)
+```
 
 ### navigation3d.agent(component)
 

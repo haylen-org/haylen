@@ -205,6 +205,8 @@ The crowds step in the update of the world before its components run, and the ag
 
 Agents of several sizes take one mesh for each size, baked with its `agentRadius` and set under a name, such as `navigation3d.setMesh(world, large, {name = 'large', maxAgentRadius = 1.5})`, which the property `mesh` of the component picks. An obstacle carves every mesh of its world that was baked with `obstacles`. An obstacle that moves bakes the tiles around it again each time it travelled its `moveThreshold`, so keep crowds for what moves all the time and obstacles for what stands most of the time, such as a parked car or a closed gate.
 
+The mesh of a world stays where it is when the [origin](world-cells.md) of the tree moves, and the agents and the obstacles of nodes go on without a jump and without a new bake. The option `origin` of `navigation3d.setMesh` names the place in the world that the zero of the mesh stands for, such as the place of the cell it was baked for, and `navigation3d.meshOrigin` returns it to an app that asks the mesh by itself.
+
 ### Characters that follow an agent
 
 A character of [3D physics](physics.md) climbs stairs, falls and is pushed, so physics has the last word on where it stands. Its agent only tells it where to go. With `movesNode = false` the agent leaves the node to the app: the script moves the character by the velocity of the agent, puts the node where the character got to, and the agent follows the node. A character that a wall or a crowd holds back keeps its agent beside it, with its target and its way.

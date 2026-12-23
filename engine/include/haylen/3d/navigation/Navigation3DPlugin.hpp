@@ -16,6 +16,7 @@
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/World.hpp"
 
@@ -58,12 +59,15 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
         return backends;
     }
 
-    // Gives the world of nodes a mesh that its `agent3d` components walk and its `obstacle3d` components carve, in place of the mesh that the name had, and returns the crowd of its agents, which steps while the world runs. A world holds a mesh for each size of agent under a name of its own, and an agent without a name walks the one without a name. A null mesh takes the one of the name out of the world and returns null. Throws `std::invalid_argument` for options out of their range.
-    std::shared_ptr<Crowd3D> setMesh(nodes::World& world, std::shared_ptr<NavMesh3D> mesh, std::string_view name = {}, const Crowd3D::Options& options = Crowd3D::kDefaultOptions);
+    // Gives the world of nodes a mesh that its `agent3d` components walk and its `obstacle3d` components carve, in place of the mesh that the name had, and returns the crowd of its agents, which steps while the world runs. A world holds a mesh for each size of agent under a name of its own, and an agent without a name walks the one without a name. The zero of the mesh stands at `origin`, a place in the world, or at the origin that the tree of the world has now without one, and stays there as the origin of the tree moves. A null mesh takes the one of the name out of the world and returns null. Throws `std::invalid_argument` for options out of their range.
+    std::shared_ptr<Crowd3D> setMesh(nodes::World& world, std::shared_ptr<NavMesh3D> mesh, std::string_view name = {}, const Crowd3D::Options& options = Crowd3D::kDefaultOptions, const std::optional<math::DVec3>& origin = {});
 
     // The mesh of the name in the world and the crowd of its agents, or null.
     [[nodiscard]] std::shared_ptr<NavMesh3D> findMesh(const nodes::World& world, std::string_view name = {}) const;
     [[nodiscard]] std::shared_ptr<Crowd3D> findCrowd(const nodes::World& world, std::string_view name = {}) const;
+
+    // The place in the world that the zero of the mesh of the name stands for, or nothing. A point of the mesh or of its crowd lies there plus the point.
+    [[nodiscard]] std::optional<math::DVec3> findMeshOrigin(const nodes::World& world, std::string_view name = {}) const;
 
     // The component types `agent3d`, whose components `Agent3D` handles, and `obstacle3d`.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getAgentType() const noexcept;

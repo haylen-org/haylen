@@ -17,6 +17,7 @@
 #include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -64,7 +65,7 @@ class AgentComponent3D final : public nodes::ComponentType {
         Settings settings{};
         NavQueryFilter3D filter{};
 
-        // What the app asked of it, which it keeps while it is out of a crowd.
+        // What the app asked of it, which it keeps while it is out of a crowd, with the target as a position of the tree.
         std::optional<math::Vec3> target{};
         std::optional<math::Vec3> steering{};
 
@@ -72,6 +73,11 @@ class AgentComponent3D final : public nodes::ComponentType {
         std::shared_ptr<const WorldMeshes3D::Place> place{};
         Crowd3D::AgentId id = 0;
         math::Vec3 placed{};
+
+        // Its place in the tree, which its crowd holds as a point of the mesh.
+        [[nodiscard]] math::Vec3 getPosition() const {
+            return place->toTree(node.getTree(), place->crowd->getPosition(id));
+        }
 
         // Whether its values changed since the crowd took them, and how long it stands short of a target that no way reaches.
         bool changed = false;
@@ -83,7 +89,7 @@ class AgentComponent3D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const AgentComponent3D& agentType, nodes3d::NodeTree3D& owner) noexcept;
+        Pool(const AgentComponent3D& agentType, nodes3d::NodeTree3D& owner);
         ~Pool() override;
 
         Pool(const Pool&) = delete;
@@ -120,6 +126,7 @@ class AgentComponent3D final : public nodes::ComponentType {
         const AgentComponent3D& agentComponent;
         nodes3d::NodeTree3D& tree;
         std::vector<std::shared_ptr<Agent>> agents;
+        core::Connection shifted;
     };
 
     // One component with the pool that holds it.

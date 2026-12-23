@@ -11,9 +11,18 @@
 
 namespace haylen::navigation3d {
 
-std::shared_ptr<Crowd3D> WorldMeshes3D::set(std::string_view name, std::shared_ptr<NavMesh3D> mesh, const Crowd3D::Options& options) {
+math::Vec3 WorldMeshes3D::Place::toMesh(const nodes3d::NodeTree3D& nodes, math::Vec3 position) const noexcept {
+    return (nodes.toGlobal(position) - origin).toVec3();
+}
+
+math::Vec3 WorldMeshes3D::Place::toTree(const nodes3d::NodeTree3D& nodes, math::Vec3 point) const noexcept {
+    return nodes.toLocal(origin + math::DVec3::fromVec3(point));
+}
+
+std::shared_ptr<Crowd3D> WorldMeshes3D::set(std::string_view name, std::shared_ptr<NavMesh3D> mesh, const Crowd3D::Options& options, const std::optional<math::DVec3>& origin) {
+    const std::shared_ptr<const nodes3d::NodeTree3D> nodes = tree.lock();
     auto crowd = std::make_shared<Crowd3D>(*mesh, options);
-    auto place = std::make_shared<const Place>(Place{.name = std::string(name), .mesh = std::move(mesh), .crowd = crowd, .maxAgentRadius = options.maxAgentRadius});
+    auto place = std::make_shared<const Place>(Place{.name = std::string(name), .mesh = std::move(mesh), .crowd = crowd, .maxAgentRadius = options.maxAgentRadius, .origin = origin.value_or(nodes ? nodes->getOrigin() : math::DVec3{})});
     const auto found = std::ranges::find(places, name, [](const std::shared_ptr<const Place>& held) { return std::string_view(held->name); });
     if (found != places.end()) {
         *found = std::move(place);
@@ -36,6 +45,21 @@ std::shared_ptr<const WorldMeshes3D::Place> WorldMeshes3D::find(std::string_view
     }
 
     return nullptr;
+}
+
+std::optional<math::Vec3> WorldMeshes3D::findOffset(const NavMesh3D& mesh) const {
+    const auto found = std::ranges::find_if(places, [&mesh](const std::shared_ptr<const Place>& held) { return held->mesh.get() == &mesh; });
+    return getOffset(found != places.end() ? found->get() : nullptr);
+}
+
+std::optional<math::Vec3> WorldMeshes3D::findOffset(const Crowd3D& crowd) const {
+    const auto found = std::ranges::find_if(places, [&crowd](const std::shared_ptr<const Place>& held) { return held->crowd.get() == &crowd; });
+    return getOffset(found != places.end() ? found->get() : nullptr);
+}
+
+std::optional<math::Vec3> WorldMeshes3D::getOffset(const Place* place) const noexcept {
+    const std::shared_ptr<const nodes3d::NodeTree3D> nodes = tree.lock();
+    return place != nullptr && nodes ? std::optional(place->toTree(*nodes, {})) : std::nullopt;
 }
 
 bool WorldMeshes3D::holds(const nodes3d::NodeTree3D& nodes) const noexcept {

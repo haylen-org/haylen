@@ -190,7 +190,8 @@ end, {owner = self})
 | Prefabs that `tree:instantiateAsync` and the cells still build | With the origin. They stand at the place that the app asked for. |
 | A camera, a target or a waypoint that the app keeps | The app takes the offset away. |
 | A tween, a timeline or a behavior that drives the position of a root node to a fixed goal | The app starts it again with the new goal, or moves a child of a node that stands still. |
-| A [navigation mesh](navigation.md) and an index of `haylen.spatial3d` | They stay in a space of their own. The app keeps a node at the place of their zero and converts with `node:toLocal` and `node:toWorld`. |
+| A [navigation mesh](navigation.md) of a world | It stays where it is. The components `agent3d` and `obstacle3d` convert by themselves, and an app that asks the mesh or its crowd converts with `navigation3d.meshOrigin`. |
+| A navigation mesh, a crowd or a volume without a world and an index of `haylen.spatial3d` | They stay in a space of their own. The app keeps the place of their zero in the world and converts with `tree:toGlobal` and `tree:toLocal`. |
 | A save, a map and a message to another player | They hold places in the world, from `tree:toGlobal(position)`, which `tree:toLocal(place)` turns back. |
 
 Two players whose origins differ see the same world to a fraction of a millimeter and not to the last bit, so a game with [rollback](nodes.md#rolling-a-tree-back) shifts every player at the same step. It calls `tree:shiftOrigin` inside its step function, from the simulated position of the player, instead of `tree:followOrigin`, which runs once for each step of the engine and not again for the steps that the game plays again. A saved state of the tree and of its physics world knows its origin, so the game goes back over a shift.

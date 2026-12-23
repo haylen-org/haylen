@@ -14,6 +14,7 @@
 #include "haylen/3d/navigation/NavObstacle3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -42,7 +43,7 @@ class ObstacleComponent3D final : public nodes::ComponentType {
         std::uint32_t id = 0;
     };
 
-    // One obstacle: its node, its settings, the shape that the meshes hold, or nothing while they hold none, and the meshes it carves.
+    // One obstacle: its node, its settings, the shape that the meshes hold, as it lies in the tree, or nothing while they hold none, and the meshes it carves.
     struct Obstacle {
         nodes3d::Node3D node{};
         Settings settings{};
@@ -53,7 +54,7 @@ class ObstacleComponent3D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const ObstacleComponent3D& obstacleType, nodes3d::NodeTree3D& owner) noexcept;
+        Pool(const ObstacleComponent3D& obstacleType, nodes3d::NodeTree3D& owner);
         ~Pool() override;
 
         Pool(const Pool&) = delete;
@@ -79,6 +80,7 @@ class ObstacleComponent3D final : public nodes::ComponentType {
         std::shared_ptr<const TreeMeshes3D> meshes;
         nodes3d::NodeTree3D& tree;
         std::vector<Obstacle> obstacles;
+        core::Connection shifted;
     };
 
     // Registers the values of an obstacle in the types of the engine.
@@ -101,6 +103,9 @@ class ObstacleComponent3D final : public nodes::ComponentType {
 
     // The shape at the place and the turn of the node.
     [[nodiscard]] static NavObstacle3D getShape(const Obstacle& obstacle);
+
+    // The shape that the meshes hold as it lies in one of them.
+    [[nodiscard]] static NavObstacle3D toMesh(const Obstacle& obstacle, const WorldMeshes3D::Place& place);
 
     // How far the edge of a shape is from where it was.
     [[nodiscard]] static float getTravel(const NavObstacle3D& from, const NavObstacle3D& to) noexcept;

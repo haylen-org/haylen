@@ -8,6 +8,8 @@
 
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/math/DVec3.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/World.hpp"
 
 namespace haylen::core {
@@ -24,12 +26,17 @@ namespace haylen::navigation3d {
 // The navigation meshes of a world of nodes by their names, each with the crowd in which the agents of the world walk it, which the navigation plugin steps while the world runs.
 class WorldMeshes3D final {
   public:
-    // A mesh under its name with its crowd and the largest radius that the crowd takes. The agents and the obstacles of the nodes hold the place they joined, so its mesh and its crowd last until they left it.
+    // A mesh under its name with its crowd, the largest radius that the crowd takes and the place in the world that the zero of the mesh stands for, which stays as the origin of the tree moves. The agents and the obstacles of the nodes hold the place they joined, so its mesh and its crowd last until they left it.
     struct Place {
         std::string name{};
         std::shared_ptr<NavMesh3D> mesh{};
         std::shared_ptr<Crowd3D> crowd{};
         float maxAgentRadius = 0.0F;
+        math::DVec3 origin{};
+
+        // The point of the mesh at a position of the tree, and the position of the tree at a point of the mesh.
+        [[nodiscard]] math::Vec3 toMesh(const nodes3d::NodeTree3D& nodes, math::Vec3 position) const noexcept;
+        [[nodiscard]] math::Vec3 toTree(const nodes3d::NodeTree3D& nodes, math::Vec3 point) const noexcept;
     };
 
     // The part of the world that holds its meshes, which end with it.
@@ -54,8 +61,8 @@ class WorldMeshes3D final {
     WorldMeshes3D(const WorldMeshes3D&) = delete;
     WorldMeshes3D& operator=(const WorldMeshes3D&) = delete;
 
-    // Keeps the mesh under the name with a new crowd, in place of the mesh that the name had, and returns the crowd. Throws `std::invalid_argument` for options out of their range.
-    std::shared_ptr<Crowd3D> set(std::string_view name, std::shared_ptr<NavMesh3D> mesh, const Crowd3D::Options& options);
+    // Keeps the mesh under the name with a new crowd, in place of the mesh that the name had, and returns the crowd. The mesh stands at its origin, or at the one that the tree has now without one. Throws `std::invalid_argument` for options out of their range.
+    std::shared_ptr<Crowd3D> set(std::string_view name, std::shared_ptr<NavMesh3D> mesh, const Crowd3D::Options& options, const std::optional<math::DVec3>& origin);
     void remove(std::string_view name);
 
     // The mesh of the name, or null.
@@ -63,6 +70,10 @@ class WorldMeshes3D final {
     [[nodiscard]] const std::vector<std::shared_ptr<const Place>>& getPlaces() const noexcept {
         return places;
     }
+
+    // How far from its own points a mesh or a crowd lies in the tree, or nothing for one that the world does not hold.
+    [[nodiscard]] std::optional<math::Vec3> findOffset(const NavMesh3D& mesh) const;
+    [[nodiscard]] std::optional<math::Vec3> findOffset(const Crowd3D& crowd) const;
 
     [[nodiscard]] bool holds(const nodes3d::NodeTree3D& nodes) const noexcept;
 
@@ -73,6 +84,8 @@ class WorldMeshes3D final {
     [[nodiscard]] bool isMoving(const core::FrameClock& clock);
 
   private:
+    // Where the zero of the mesh of a place lies in the tree, or nothing without a place or once the tree ended.
+    [[nodiscard]] std::optional<math::Vec3> getOffset(const Place* place) const noexcept;
     [[nodiscard]] bool isRunning(const core::FrameClock& clock) const;
     [[nodiscard]] bool isMoving(const Crowd3D& crowd);
 

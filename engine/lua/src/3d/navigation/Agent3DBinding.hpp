@@ -28,12 +28,15 @@ class Agent3DBinding final {
     // Returns the agent of an `agent3d` component with `agent(component)`.
     static int create(lua_State* L);
 
-    // Gives a world a mesh with `setMesh(world, mesh[, {name, maxAgents, maxAgentRadius, pathBudget}])` and returns the crowd of its agents, or takes the mesh of the name out of the world with a nil mesh.
+    // Gives a world a mesh with `setMesh(world, mesh[, {name, origin, maxAgents, maxAgentRadius, pathBudget}])` and returns the crowd of its agents, or takes the mesh of the name out of the world with a nil mesh.
     static int setMesh(lua_State* L);
 
     // Return the mesh of a world and the crowd of its agents with `mesh(world[, name])` and `crowd(world[, name])`, or nil.
     static int findMesh(lua_State* L);
     static int findCrowd(lua_State* L);
+
+    // Returns the place in the world of the zero of the mesh of a name with `meshOrigin(world[, name])`, or nil.
+    static int findMeshOrigin(lua_State* L);
 
   private:
     static void pushCrowd(lua_State* L, const std::shared_ptr<haylen::navigation3d::NavMesh3D>& mesh, const std::shared_ptr<haylen::navigation3d::Crowd3D>& crowd);

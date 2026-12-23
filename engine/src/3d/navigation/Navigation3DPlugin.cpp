@@ -1,4 +1,5 @@
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
+#include "3d/navigation/PlacedDrawing3D.hpp"
 
 #include <memory>
 #include <optional>
@@ -101,7 +102,7 @@ void Navigation3DPlugin::stepCrowds(core::Engine& engine, const core::Plugin::St
     treeMeshes->step(engine.getClock(), deltaSeconds, engine.getJobs());
 }
 
-std::shared_ptr<Crowd3D> Navigation3DPlugin::setMesh(nodes::World& world, std::shared_ptr<NavMesh3D> mesh, std::string_view name, const Crowd3D::Options& options) {
+std::shared_ptr<Crowd3D> Navigation3DPlugin::setMesh(nodes::World& world, std::shared_ptr<NavMesh3D> mesh, std::string_view name, const Crowd3D::Options& options, const std::optional<math::DVec3>& origin) {
     std::shared_ptr<WorldMeshes3D> held = findMeshes(world);
     if (!mesh) {
         if (held) {
@@ -117,7 +118,7 @@ std::shared_ptr<Crowd3D> Navigation3DPlugin::setMesh(nodes::World& world, std::s
         treeMeshes->add(held);
     }
 
-    std::shared_ptr<Crowd3D> crowd = held->set(name, std::move(mesh), options);
+    std::shared_ptr<Crowd3D> crowd = held->set(name, std::move(mesh), options, origin);
     track(crowd);
     return crowd;
 }
@@ -132,6 +133,12 @@ std::shared_ptr<Crowd3D> Navigation3DPlugin::findCrowd(const nodes::World& world
     const std::shared_ptr<WorldMeshes3D> held = findMeshes(world);
     const std::shared_ptr<const WorldMeshes3D::Place> place = held ? held->find(name) : nullptr;
     return place ? place->crowd : nullptr;
+}
+
+std::optional<math::DVec3> Navigation3DPlugin::findMeshOrigin(const nodes::World& world, std::string_view name) const {
+    const std::shared_ptr<WorldMeshes3D> held = findMeshes(world);
+    const std::shared_ptr<const WorldMeshes3D::Place> place = held ? held->find(name) : nullptr;
+    return place ? std::optional(place->origin) : std::nullopt;
 }
 
 std::shared_ptr<WorldMeshes3D> Navigation3DPlugin::findMeshes(const nodes::World& world) {
@@ -185,9 +192,17 @@ void Navigation3DPlugin::draw(debug::DebugDrawClient target) {
         return;
     }
 
-    meshes.forEach([&target](const NavMesh3D& mesh) { mesh.debugDraw(target); });
+    // clang-format off
+    meshes.forEach([this, &target](const NavMesh3D& mesh) {
+        PlacedDrawing3D placed(target, treeMeshes->getOffset(mesh));
+        mesh.debugDraw(placed.getClient());
+    });
+    crowds.forEach([this, &target](const Crowd3D& crowd) {
+        PlacedDrawing3D placed(target, treeMeshes->getOffset(crowd));
+        crowd.debugDraw(placed.getClient());
+    });
+    // clang-format on
     volumes.forEach([&target](const NavVolume3D& volume) { volume.debugDraw(target); });
-    crowds.forEach([&target](const Crowd3D& crowd) { crowd.debugDraw(target); });
 }
 
 } // namespace haylen::navigation3d

@@ -22,10 +22,10 @@ bool Agent3D::walkTo(math::Vec3 point) const {
     const AgentComponent3D::Found found = AgentComponent3D::find(component);
     AgentComponent3D::Agent& agent = *found.agent;
     if (Crowd3D* crowd = AgentComponent3D::findCrowd(agent)) {
-        if (!crowd->setTarget(agent.id, point)) {
+        if (!crowd->setTarget(agent.id, agent.place->toMesh(agent.node.getTree(), point))) {
             return false;
         }
-    } else if (const std::shared_ptr<const WorldMeshes3D::Place> place = found.pool.findPlace(agent); place && !place->mesh->findNearest(point, AgentComponent3D::getQuery(*place, agent.filter))) {
+    } else if (const std::shared_ptr<const WorldMeshes3D::Place> place = found.pool.findPlace(agent); place && !place->mesh->findNearest(place->toMesh(agent.node.getTree(), point), AgentComponent3D::getQuery(*place, agent.filter))) {
         return false;
     }
 

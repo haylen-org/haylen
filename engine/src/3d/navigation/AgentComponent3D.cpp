@@ -105,7 +105,9 @@ void AgentComponent3D::leave(Agent& agent) {
 
 // A target with no mesh near it ends the walk where it starts, as one that no way reaches does.
 void AgentComponent3D::join(const std::shared_ptr<Agent>& agent, const std::shared_ptr<const WorldMeshes3D::Place>& place) const {
-    const math::Vec3 position = agent->node.getWorldPosition();
+    const nodes3d::NodeTree3D& tree = agent->node.getTree();
+    const math::Vec3 stands = agent->node.getWorldPosition();
+    const math::Vec3 position = place->toMesh(tree, stands);
     if (!place->mesh->findNearest(position, getQuery(*place, agent->filter))) {
         return;
     }
@@ -121,12 +123,12 @@ void AgentComponent3D::join(const std::shared_ptr<Agent>& agent, const std::shar
     }
 
     agent->place = place;
-    agent->placed = position;
+    agent->placed = stands;
     agent->changed = false;
     agent->standing = 0.0F;
     if (agent->steering) {
         crowd.setVelocity(agent->id, *agent->steering);
-    } else if (agent->target && !crowd.setTarget(agent->id, *agent->target)) {
+    } else if (agent->target && !crowd.setTarget(agent->id, place->toMesh(tree, *agent->target))) {
         endWalk(agent, true);
     }
 }
@@ -150,7 +152,7 @@ bool AgentComponent3D::update(Agent& agent) {
     const Crowd3D::AgentState state = crowd.getState(agent.id);
     const bool moved = agent.settings.movesNode ? math::Vec3::distance(position, agent.placed) > kMovedDistance : state != Crowd3D::AgentState::OnLink;
     const bool lost = state == Crowd3D::AgentState::Invalid;
-    if ((moved || lost) && !crowd.setPosition(agent.id, position)) {
+    if ((moved || lost) && !crowd.setPosition(agent.id, agent.place->toMesh(agent.node.getTree(), position))) {
         leave(agent);
         return false;
     }
@@ -164,7 +166,7 @@ math::Vec3 AgentComponent3D::getStand(const Agent& agent) {
         return position;
     }
 
-    const float ground = agent.place->crowd->getPosition(agent.id).y;
+    const float ground = agent.getPosition().y;
     if (std::abs(position.y - ground) <= agent.settings.height) {
         position.y = ground;
     }
@@ -174,7 +176,7 @@ math::Vec3 AgentComponent3D::getStand(const Agent& agent) {
 
 void AgentComponent3D::placeNode(Agent& agent, float deltaSeconds) {
     const Crowd3D& crowd = *agent.place->crowd;
-    agent.node.setWorldPosition(crowd.getPosition(agent.id));
+    agent.node.setWorldPosition(agent.getPosition());
     agent.placed = agent.node.getWorldPosition();
 
     const math::Vec3 velocity = crowd.getVelocity(agent.id);
@@ -214,12 +216,25 @@ void AgentComponent3D::endWalk(const std::shared_ptr<Agent>& agent, bool partial
     agent->target.reset();
     agent->standing = 0.0F;
     agent->place->crowd->clearTarget(agent->id);
-    notices->push_back({.agent = agent, .arrival = Agent3D::Arrival{.position = agent->place->crowd->getPosition(agent->id), .partial = partial}});
+    notices->push_back({.agent = agent, .arrival = Agent3D::Arrival{.position = agent->getPosition(), .partial = partial}});
 }
 
-AgentComponent3D::Pool::Pool(const AgentComponent3D& agentType, nodes3d::NodeTree3D& owner) noexcept : ComponentPool(agentType), agentComponent(agentType), tree(owner) {}
+// The mesh and its crowd stay as the origin of the tree moves, and only what the agents keep of the tree moves along.
+AgentComponent3D::Pool::Pool(const AgentComponent3D& agentType, nodes3d::NodeTree3D& owner) : ComponentPool(agentType), agentComponent(agentType), tree(owner) {
+    // clang-format off
+    shifted = tree.originShifted.connect([this](const nodes3d::OriginShift3D& shift) {
+        for (const std::shared_ptr<Agent>& agent : agents) {
+            agent->placed = shift.offset.rebase(agent->placed);
+            if (agent->target) {
+                agent->target = shift.offset.rebase(*agent->target);
+            }
+        }
+    }, {.priority = nodes3d::NodeTree3D::kPartPriority});
+    // clang-format on
+}
 
 AgentComponent3D::Pool::~Pool() {
+    shifted.disconnect();
     for (const std::shared_ptr<Agent>& agent : agents) {
         leave(*agent);
     }
@@ -301,7 +316,10 @@ void AgentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         for (const Crowd3D::LinkEntry& entry : place->crowd->getLinkEntries()) {
             const auto found = std::ranges::find_if(agents, [&place, &entry](const std::shared_ptr<Agent>& agent) { return agent->place == place && agent->id == entry.agent; });
             if (found != agents.end()) {
-                agentComponent.notices->push_back({.agent = *found, .link = entry});
+                Crowd3D::LinkEntry reached = entry;
+                reached.start = place->toTree(tree, entry.start);
+                reached.end = place->toTree(tree, entry.end);
+                agentComponent.notices->push_back({.agent = *found, .link = reached});
             }
         }
     }

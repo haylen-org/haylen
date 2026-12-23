@@ -52,6 +52,25 @@ class ObstacleComponent3DTest : public ::testing::Test {
     std::shared_ptr<nodes3d::NodeTree3D> tree;
 };
 
+// A move of the origin of the tree bakes nothing again, and an obstacle that moves afterwards carves the place in the world where it stands.
+TEST_F(ObstacleComponent3DTest, StaysOnTheMeshAsTheOriginMoves) {
+    const std::shared_ptr<NavMesh3D> mesh = bake(true);
+    navigation().setMesh(*world, mesh);
+    nodes3d::Node3D crate = addObstacle({0.0F, 0.0F, 0.0F}, {{"radius", 1.0F}});
+    app.frames(3);
+    ASSERT_FALSE(isOpen(*mesh, {0.0F, 0.0F, 0.0F}));
+
+    tree->shiftOrigin({2048.0, 0.0, 64.0});
+    app.frames(1);
+    EXPECT_TRUE(mesh->isUpToDate());
+    EXPECT_FALSE(isOpen(*mesh, {0.0F, 0.0F, 0.0F}));
+
+    crate.setWorldPosition(tree->toLocal({5.0, 0.0, 5.0}));
+    app.frames(3);
+    EXPECT_FALSE(isOpen(*mesh, {5.0F, 0.0F, 5.0F}));
+    EXPECT_TRUE(isOpen(*mesh, {0.0F, 0.0F, 0.0F}));
+}
+
 // The ground under an obstacle closes, follows its node as it moves and turns, and opens again once the node is off or gone.
 TEST_F(ObstacleComponent3DTest, CarvesTheMeshAroundItsNode) {
     const std::shared_ptr<NavMesh3D> mesh = bake(true);

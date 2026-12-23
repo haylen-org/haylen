@@ -28,7 +28,7 @@ class NavigationOptions final {
     static constexpr std::array<std::string_view, 4> kLinkFields{"radius", "bidirectional", "kind", "area"};
     static constexpr std::array<std::string_view, 6> kObstacleFields{"shape", "position", "radius", "height", "halfExtents", "yaw"};
     static constexpr std::array<std::string_view, 3> kCrowdFields{"maxAgents", "maxAgentRadius", "pathBudget"};
-    static constexpr std::array<std::string_view, 1> kNameField{"name"};
+    static constexpr std::array<std::string_view, 2> kPlaceFields{"name", "origin"};
     static constexpr std::array<std::string_view, 3> kVolumeSettingFields{"cellSize", "agentRadius", "bounds"};
     static constexpr std::array<std::string_view, 4> kVolumeQueryFields{"filter", "searchExtents", "maxNodes", "smooth"};
     static constexpr std::array<std::string_view, 1> kPositionField{"position"};

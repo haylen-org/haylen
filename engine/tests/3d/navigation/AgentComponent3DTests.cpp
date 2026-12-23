@@ -12,6 +12,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -63,6 +64,33 @@ class AgentComponent3DTest : public ::testing::Test {
     std::shared_ptr<NavMesh3D> mesh;
     std::shared_ptr<Crowd3D> crowd;
 };
+
+// A move of the origin of the tree in the middle of a walk changes nothing in the world: the agent stays the one of its crowd and arrives at the place it was sent to.
+TEST_F(AgentComponent3DTest, GoesOnWithItsWalkAsTheOriginMoves) {
+    const Agent3D agent = addAgent({-10.0F, 0.0F, 0.0F}, {{"maxSpeed", 5.0F}});
+    std::vector<Agent3D::Arrival> arrivals;
+    const core::Connection connection = agent.onArrive([&arrivals](const Agent3D::Arrival& arrival) { arrivals.push_back(arrival); });
+    ASSERT_TRUE(agent.walkTo({10.0F, 0.0F, 0.0F}));
+    run(2.0);
+
+    const math::DVec3 before = tree->toGlobal(getNode(agent).getWorldPosition());
+    tree->shiftOrigin({4096.0, 0.0, -512.0});
+    app.frames(1, kStep);
+    const math::DVec3 after = tree->toGlobal(getNode(agent).getWorldPosition());
+    EXPECT_NEAR(after.x, before.x, 0.2);
+    EXPECT_NEAR(after.z, before.z, 0.1);
+    EXPECT_EQ(crowd->getAgentCount(), 1U);
+
+    run(5.0);
+    ASSERT_EQ(arrivals.size(), 1U);
+    EXPECT_FALSE(arrivals.front().partial);
+    EXPECT_NEAR(tree->toGlobal(arrivals.front().position).x, 10.0, 0.5);
+
+    ASSERT_TRUE(agent.walkTo(tree->toLocal({-10.0, 0.0, 5.0})));
+    run(7.0);
+    ASSERT_EQ(arrivals.size(), 2U);
+    EXPECT_NEAR(tree->toGlobal(getNode(agent).getWorldPosition()).x, -10.0, 0.5);
+}
 
 // An agent takes its node to the target, turned toward its way, and tells that it arrived once.
 TEST_F(AgentComponent3DTest, WalksItsNodeToItsTarget) {

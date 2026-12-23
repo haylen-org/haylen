@@ -22,6 +22,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "nodes/ComponentBinding.hpp"
 #include "nodes/ComponentEvents.hpp"
 #include "nodes/WorldBinding.hpp"
@@ -51,13 +52,15 @@ void Agent3DBinding::pushCrowd(lua_State* L, const std::shared_ptr<NavMesh3D>& m
 int Agent3DBinding::setMesh(lua_State* L) {
     haylen::nodes::World& world = lua::nodes::WorldBinding::check(L, 1);
     const std::shared_ptr<NavMesh3D> mesh = lua_isnoneornil(L, 2) ? nullptr : lua::Userdata::checkShared<NavMesh3D>(L, 2);
-    const Crowd3D::Options options = NavigationOptions::readCrowd(L, 3, NavigationOptions::kNameField);
+    const Crowd3D::Options options = NavigationOptions::readCrowd(L, 3, NavigationOptions::kPlaceFields);
     std::string name;
-    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {NavigationOptions::kCrowdFields, NavigationOptions::kNameField})) {
+    std::optional<haylen::math::DVec3> origin;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {NavigationOptions::kCrowdFields, NavigationOptions::kPlaceFields})) {
         fields->read("name", name);
+        fields->read("origin", origin);
     }
 
-    pushCrowd(L, mesh, lua::Runtime::getEngine(L).getService<Navigation3DPlugin>().setMesh(world, mesh, name, options));
+    pushCrowd(L, mesh, lua::Runtime::getEngine(L).getService<Navigation3DPlugin>().setMesh(world, mesh, name, options, origin));
     return 1;
 }
 
@@ -79,6 +82,13 @@ int Agent3DBinding::findCrowd(lua_State* L) {
     const std::string name = lua_isnoneornil(L, 2) ? std::string() : lua::Stack::read<std::string>(L, 2);
     const Navigation3DPlugin& plugin = lua::Runtime::getEngine(L).getService<Navigation3DPlugin>();
     pushCrowd(L, plugin.findMesh(world, name), plugin.findCrowd(world, name));
+    return 1;
+}
+
+int Agent3DBinding::findMeshOrigin(lua_State* L) {
+    const haylen::nodes::World& world = lua::nodes::WorldBinding::check(L, 1);
+    const std::string name = lua_isnoneornil(L, 2) ? std::string() : lua::Stack::read<std::string>(L, 2);
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<Navigation3DPlugin>().findMeshOrigin(world, name));
     return 1;
 }
 

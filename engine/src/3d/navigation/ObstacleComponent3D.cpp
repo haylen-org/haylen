@@ -40,6 +40,12 @@ NavObstacle3D ObstacleComponent3D::getShape(const Obstacle& obstacle) {
     return NavObstacle3D::box(position, settings.halfExtents, math::Math::atan2(-side.z, side.x));
 }
 
+NavObstacle3D ObstacleComponent3D::toMesh(const Obstacle& obstacle, const WorldMeshes3D::Place& place) {
+    NavObstacle3D shape = *obstacle.carved;
+    shape.position = place.toMesh(obstacle.node.getTree(), shape.position);
+    return shape;
+}
+
 float ObstacleComponent3D::getTravel(const NavObstacle3D& from, const NavObstacle3D& to) noexcept {
     const float reach = to.shape == NavObstacle3D::Shape::Box ? std::hypot(to.halfExtents.x, to.halfExtents.z) : 0.0F;
     return math::Vec3::distance(from.position, to.position) + std::fabs(math::Math::wrapAngle(to.yaw - from.yaw)) * reach;
@@ -68,7 +74,7 @@ void ObstacleComponent3D::carve(Obstacle& obstacle, const WorldMeshes3D& world) 
     if (moved) {
         obstacle.carved = shape;
         for (const Carving& carving : obstacle.carvings) {
-            carving.place->mesh->setObstacle(carving.id, shape);
+            carving.place->mesh->setObstacle(carving.id, toMesh(obstacle, *carving.place));
         }
     }
 
@@ -80,7 +86,7 @@ void ObstacleComponent3D::carve(Obstacle& obstacle, const WorldMeshes3D& world) 
 
         carvable = true;
         if (std::ranges::find(obstacle.carvings, place, &Carving::place) == obstacle.carvings.end()) {
-            obstacle.carvings.push_back({.place = place, .id = place->mesh->addObstacle(*obstacle.carved)});
+            obstacle.carvings.push_back({.place = place, .id = place->mesh->addObstacle(toMesh(obstacle, *place))});
         }
     }
 
@@ -89,9 +95,21 @@ void ObstacleComponent3D::carve(Obstacle& obstacle, const WorldMeshes3D& world) 
     }
 }
 
-ObstacleComponent3D::Pool::Pool(const ObstacleComponent3D& obstacleType, nodes3d::NodeTree3D& owner) noexcept : ComponentPool(obstacleType), meshes(obstacleType.meshes), tree(owner) {}
+// What the meshes hold stays as the origin of the tree moves, so an obstacle that stands still carves nothing again.
+ObstacleComponent3D::Pool::Pool(const ObstacleComponent3D& obstacleType, nodes3d::NodeTree3D& owner) : ComponentPool(obstacleType), meshes(obstacleType.meshes), tree(owner) {
+    // clang-format off
+    shifted = tree.originShifted.connect([this](const nodes3d::OriginShift3D& shift) {
+        for (Obstacle& obstacle : obstacles) {
+            if (obstacle.carved) {
+                obstacle.carved->position = shift.offset.rebase(obstacle.carved->position);
+            }
+        }
+    }, {.priority = nodes3d::NodeTree3D::kPartPriority});
+    // clang-format on
+}
 
 ObstacleComponent3D::Pool::~Pool() {
+    shifted.disconnect();
     for (Obstacle& obstacle : obstacles) {
         leave(obstacle, nullptr);
     }

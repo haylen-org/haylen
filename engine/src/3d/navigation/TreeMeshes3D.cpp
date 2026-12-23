@@ -1,6 +1,7 @@
 #include "3d/navigation/TreeMeshes3D.hpp"
 
 #include <algorithm>
+#include <optional>
 
 namespace haylen::navigation3d {
 
@@ -18,6 +19,30 @@ std::shared_ptr<const WorldMeshes3D> TreeMeshes3D::find(const nodes3d::NodeTree3
     }
 
     return nullptr;
+}
+
+math::Vec3 TreeMeshes3D::getOffset(const NavMesh3D& mesh) const {
+    for (const std::weak_ptr<WorldMeshes3D>& known : worlds) {
+        const std::shared_ptr<WorldMeshes3D> meshes = known.lock();
+        const std::optional<math::Vec3> offset = meshes ? meshes->findOffset(mesh) : std::nullopt;
+        if (offset) {
+            return *offset;
+        }
+    }
+
+    return {};
+}
+
+math::Vec3 TreeMeshes3D::getOffset(const Crowd3D& crowd) const {
+    for (const std::weak_ptr<WorldMeshes3D>& known : worlds) {
+        const std::shared_ptr<WorldMeshes3D> meshes = known.lock();
+        const std::optional<math::Vec3> offset = meshes ? meshes->findOffset(crowd) : std::nullopt;
+        if (offset) {
+            return *offset;
+        }
+    }
+
+    return {};
 }
 
 void TreeMeshes3D::step(const core::FrameClock& clock, float deltaSeconds, core::JobSystem& jobs) {

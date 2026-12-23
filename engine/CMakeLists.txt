@@ -2079,6 +2079,7 @@ haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPl
     src/3d/navigation/Navigation3DPlugin.cpp
     src/3d/navigation/NavigationDrawing3D.cpp
     src/3d/navigation/ObstacleComponent3D.cpp
+    src/3d/navigation/PlacedDrawing3D.cpp
     src/3d/navigation/SourceGeometry3D.cpp
     src/3d/navigation/SteeringAgent3D.cpp
     src/3d/navigation/TeleportArc3D.cpp
