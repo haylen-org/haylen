@@ -25,6 +25,7 @@ from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.project_files import ProjectFiles
 from haylen.platforms.web.web_contributions import WebContributions
+from haylen.platforms.web.web_platform import WebPlatform
 from haylen.platforms.web.web_policy import WebPolicy
 from haylen.platforms.web.web_splash import WebSplash
 from haylen.resolution.product_contributions import ProductContributions
@@ -97,7 +98,6 @@ class WebProject:
         files[WebSiteFiles.MANIFEST] = ((json.dumps(self.manifest(), indent=4) + "\n").encode(), None)
         for name, content in self.well_known_files().items():
             files[f"{WebProject.WELL_KNOWN}/{name}"] = ((json.dumps(content, indent=4) + "\n").encode(), None)
-        files |= self.product_files(files)
 
         splash = WebSplash.of(self.product)
         files[splash.file] = (splash.logo.read_bytes(), None)
@@ -120,6 +120,7 @@ class WebProject:
             files[WebSiteFiles.ARCHIVE] = (WebProject.archive(self.product), None)
         if self.bootstrap is not None:
             files[f"{WebProject.RUNTIME}/{ReleaseTool.BOOTSTRAP_FILE}"] = (self.bootstrap, ReleaseTool.BOOTSTRAP_MODE)
+        files |= self.product_files(files)
         for relative, (content, mode) in sorted(files.items()):
             tree.write_bytes(relative, content, mode)
 
@@ -289,7 +290,7 @@ class WebProject:
         placed: dict[str, tuple[bytes, int | None]] = {}
         primary = self.product.primary
         for item in ProductContributions.files(primary):
-            if item.name in files or item.name.split("/", 1)[0] in (WebProject.RUNTIME, "licenses"):
+            if item.name in files or item.name in WebPlatform.PLAYER_FILES or item.name.split("/", 1)[0] in (WebProject.RUNTIME, "licenses"):
                 owners = " and ".join(f'the plugin "{owner}"' for owner in item.owners)
                 raise InvalidManifestError(f'The "productFile" "{item.name}" of {owners} takes a path that the site holds itself. Give it another destination.')
             placed[item.name] = (item.source.read_bytes(), None)

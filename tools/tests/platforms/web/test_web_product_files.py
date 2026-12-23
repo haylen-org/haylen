@@ -36,6 +36,7 @@ class WebProductFilesTest:
         assert (project / "vendor" / "servers.json").is_file()
         assert (project / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "License."
 
-    def test_a_file_that_takes_a_path_of_the_site_stops_the_preparation(self, fixture: DesktopFixture):
-        with pytest.raises(HaylenError, match=re.escape('The "productFile" "index.html" of the plugin "vendor" takes a path that the site holds itself')):
-            WebProductFilesTest.project(fixture, [{"type": "productFile", "file": "servers.json", "destination": "index.html"}])
+    @pytest.mark.parametrize("name", ["index.html", "config.json", "haylen.js"])
+    def test_a_file_that_takes_a_path_of_the_site_stops_the_preparation(self, fixture: DesktopFixture, name: str):
+        with pytest.raises(HaylenError, match=re.escape(f'The "productFile" "{name}" of the plugin "vendor" takes a path that the site holds itself')):
+            WebProductFilesTest.project(fixture, [{"type": "productFile", "file": "servers.json", "destination": name}])
