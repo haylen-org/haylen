@@ -8,7 +8,7 @@
 namespace haylen::graphics3d {
 
 TraceMesh3D TraceMesh3D::build(const Source& source) {
-    TraceMesh3D mesh;
+    TraceMesh3D mesh{.submeshes = source.submeshes.size()};
     const Mesh3D::Attribute* const position = find(source, MeshData3D::Semantic::Position);
     const Mesh3D::Attribute* const normal = find(source, MeshData3D::Semantic::Normal);
     const Mesh3D::Attribute* const tangent = find(source, MeshData3D::Semantic::Tangent);

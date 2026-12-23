@@ -28,7 +28,7 @@ class TraceMeshes3D final {
   public:
     TraceMeshes3D(graphics::Device& graphics, core::JobSystem& workers) noexcept;
 
-    // The mesh as rays read it with a number that no other content of any mesh takes, or none with whether it is still made. A mesh that neither waits nor is there failed to come back from the GPU, which the log says.
+    // The mesh as rays read it with a number that no other content of any mesh takes, or none with whether it is still made. A mesh that neither waits nor is there failed to come back from the GPU, which the log says. A mesh that waits holds the last content that was made of it, if any, which rays that follow a moving world read meanwhile.
     struct Found {
         std::shared_ptr<const TraceMesh3D> mesh{};
         std::uint64_t revision = 0;
@@ -57,9 +57,11 @@ class TraceMeshes3D final {
         [[nodiscard]] bool operator==(const Key&) const noexcept = default;
     };
 
+    // The content of the mesh that its last tree was asked for, with the last tree that was made, and whether one is on its way. A mesh that changes meanwhile waits for it, so one that changes in every frame still gets a tree after the other.
     struct Entry {
         std::optional<Key> key{};
         Found found{};
+        bool making = false;
         std::uint64_t frame = 0;
     };
 
@@ -79,7 +81,7 @@ class TraceMeshes3D final {
     void build(std::uint32_t id, const Key& key, TraceMesh3D::Source source);
     void fail(std::uint32_t id, const Key& key, const std::string& error);
 
-    // The entry of the mesh that still waits for the content, or null once the mesh changed or left.
+    // The entry of the mesh that still waits for the content, or null once the mesh left.
     [[nodiscard]] Entry* findWaiting(std::uint32_t id, const Key& key) noexcept;
 
     graphics::Device& device;

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <span>
@@ -70,7 +71,10 @@ class TraceScene3D final {
     // Whether the device runs the programs that read a scene.
     [[nodiscard]] static bool canTrace(const gpu::Device::Capabilities& capabilities) noexcept;
 
-    // Brings the buffers up to date before the passes of the frame, with the lights of the world as each view that traces it sees them, whether an instance of the world changed since the frame before, and whether the scene follows a world that moves.
+    // Whether the places of the world that changed since the frame before change the scene, which a character that a skin bends and any other instance that no ray meets leave as it is.
+    [[nodiscard]] bool isTouched(const RenderWorld3D& world) const noexcept;
+
+    // Brings the buffers up to date before the passes of the frame, with the lights of the world as each reader of the scene sees them, whether an instance of the world changed since the frame before, and whether the scene follows a world that moves.
     void update(const RenderWorld3D& world, std::span<const std::span<const lighting3d::Light3D>> seenLights, bool changed, bool follows, std::uint64_t frame);
 
     // Records the copies of the textures that changed, before the paths of the frame run.
@@ -153,13 +157,25 @@ class TraceScene3D final {
         TraceMeshes3D::Found found{};
     };
 
-    // A content of a mesh in the buffers by its revision, with its first node, triangle and vertex there, and the content itself until the buffers hold all of it.
+    // The counts of the nodes, triangles and vertices of meshes, which tell where the next mesh goes and what a place holds.
+    struct Extent {
+        std::size_t nodes = 0;
+        std::size_t triangles = 0;
+        std::size_t points = 0;
+
+        [[nodiscard]] bool holds(const Extent& other) const noexcept {
+            return other.nodes <= nodes && other.triangles <= triangles && other.points <= points;
+        }
+    };
+
+    // A place for a mesh in the buffers: the revision of the content that it holds, or 0 for a free one, its first node, triangle and vertex there with the room that follows them, and the content itself until the buffers hold all of it.
     struct LaidMesh {
         std::uint64_t revision = 0;
         std::shared_ptr<const TraceMesh3D> mesh{};
         std::uint32_t firstNode = 0;
         std::uint32_t firstTriangle = 0;
         std::uint32_t firstPoint = 0;
+        Extent room{};
     };
 
     struct SceneMaterial {
@@ -208,16 +224,8 @@ class TraceScene3D final {
         bool uploaded = false;
     };
 
-    // The counts of the nodes, triangles and vertices of meshes, which tell where the next mesh goes.
-    struct Extent {
-        std::size_t nodes = 0;
-        std::size_t triangles = 0;
-        std::size_t points = 0;
-    };
-
-    // The place where the upload of the meshes goes on.
+    // The place where the upload of the first of the meshes that wait goes on.
     struct Upload {
-        std::size_t mesh = 0;
         std::size_t part = 0;
         std::size_t vector = 0;
     };
@@ -249,7 +257,7 @@ class TraceScene3D final {
     // Lists the materials of the instances, each once, and the material of each submesh, once the content of every mesh came, so the submeshes are those of the level that the content holds.
     static void listMaterials(const RenderWorld3D& world, Listing& list);
 
-    // Takes the content of the meshes. Returns whether all of them came. A scene that follows its world waits for no mesh whose vertices the app writes, and takes the content that the scene that stands has of it, or leaves it out.
+    // Takes the content of the meshes. Returns whether all of them came. A scene that follows its world takes the last content of a mesh whose next one is on its way, and waits for no mesh whose vertices the app writes, which it leaves out until its first content came.
     [[nodiscard]] bool findMeshes(Listing& list, bool follows, std::uint64_t frame);
 
     // Notes the materials that changed. Returns whether paths follow the same ones as before.
@@ -260,11 +268,12 @@ class TraceScene3D final {
     [[nodiscard]] static bool isTraceable(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::uint32_t findOuterGroup(const RenderWorld3D& world, std::uint32_t group) noexcept;
 
-    // Finds places for the meshes in the buffers, after the regions of the trees of the world and the meshes that the buffers hold. Without room for them it lays the meshes of the list alone out again, and no scene stands until they came. Returns whether the buffers of the device hold them.
+    // Finds places for the meshes in the buffers, after the regions of the trees of the world: the places that contents left which no scene names any more, and then those after the last mesh. Without room for them it lays the meshes of the list alone out again, and no scene stands until they came. A device whose buffers hold one region alone makes the next tree of a scene that follows its world over the last one, and the scene stands in between. Returns whether the buffers of the device hold the meshes.
     [[nodiscard]] bool layMeshes(const Listing& list, std::size_t instanceCount, bool follows);
-    [[nodiscard]] bool appendMeshes(const Listing& list);
-    [[nodiscard]] bool layAnew(const Listing& list, std::size_t instanceCount, std::size_t regions);
-    void addMesh(const TraceMeshes3D::Found& found);
+    [[nodiscard]] bool layAnew(const Listing& list, std::size_t instanceCount, std::size_t regions, bool follows);
+    void addMesh(const SceneMesh& mesh);
+    void freeMeshes(const Listing& list);
+    [[nodiscard]] static Extent measure(const SceneMesh& mesh) noexcept;
     [[nodiscard]] const LaidMesh* findLaid(std::uint64_t content) const noexcept;
 
     // Whether the buffers have room for so much, and whether the device has.
@@ -324,13 +333,16 @@ class TraceScene3D final {
     std::optional<Draft> draft;
     bool standing = false;
 
-    // The regions for a tree of the world in the buffers, each with room for so many nodes and half as many instances, and the one of the scene that stands. The meshes follow them.
+    // The regions for a tree of the world in the buffers, each with room for so many nodes and half as many instances, and the one of the scene that stands, with whether the device had no room for two. The meshes follow them, those that wait for their upload in its order.
     std::size_t regionCount = 0;
+    bool single = false;
     std::size_t worldNodes = 0;
     std::size_t region = 0;
     std::vector<LaidMesh> laid;
     std::unordered_map<std::uint64_t, std::size_t> laidPlaces;
     Extent laidExtent;
+    std::deque<std::size_t> waiting;
+    std::vector<std::uint8_t> named;
     Upload uploading;
     std::vector<Words> scratch;
 

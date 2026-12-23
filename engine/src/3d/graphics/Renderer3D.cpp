@@ -559,6 +559,7 @@ struct Renderer3D::State {
         std::uint64_t revision = 0;
         bool drawn = false;
         bool changed = false;
+        bool tracedChanged = false;
         bool timed = false;
         double time = 0.0;
         double previousTime = 0.0;
@@ -8642,6 +8643,7 @@ void Renderer3D::State::prepareShadowSampler() {
 void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world) {
     const bool placesChanged = !world.getChanged().empty();
     buffer.changed = world.hasChanged();
+    buffer.tracedChanged = buffer.scene && buffer.scene->isTouched(world);
     buffer.batches.resize(world.size());
     if (!buffer.buffer.isValid() || buffer.capacity < world.size()) {
         buffer.capacity = std::max({kInitialCapacity, world.size(), buffer.capacity * 2});

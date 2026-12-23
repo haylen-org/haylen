@@ -43,6 +43,7 @@ struct TraceMesh3D {
     std::vector<Words> details;
     math::Box3D box{};
     int depth = 0;
+    std::size_t submeshes = 0;
 
     // Builds the tree, which takes a while for a large mesh and touches nothing but its source, so a worker builds it. A triangle whose corners are not all finite, or name no vertex, takes no part.
     [[nodiscard]] static TraceMesh3D build(const Source& source);

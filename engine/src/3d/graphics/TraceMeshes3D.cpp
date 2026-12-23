@@ -24,8 +24,13 @@ TraceMeshes3D::Found TraceMeshes3D::find(const Mesh3D& mesh, std::uint64_t frame
         return entry.found;
     }
 
+    if (entry.making) {
+        return {.mesh = entry.found.mesh, .revision = entry.found.revision, .waits = true};
+    }
+
     entry.key = key;
-    entry.found = {.waits = true};
+    entry.found.waits = true;
+    entry.making = true;
     if (!mesh.isDynamic()) {
         read(mesh, key);
         return entry.found;
@@ -134,6 +139,7 @@ void TraceMeshes3D::build(std::uint32_t id, const Key& key, TraceMesh3D::Source 
 
         if (Entry* const entry = findWaiting(id, key)) {
             entry->found = {.mesh = std::make_shared<const TraceMesh3D>(std::move(*result.value)), .revision = ++revisions};
+            entry->making = false;
         }
     }, {.owner = owner.getLifetime()});
     // clang-format on
@@ -143,6 +149,7 @@ void TraceMeshes3D::build(std::uint32_t id, const Key& key, TraceMesh3D::Source 
 void TraceMeshes3D::fail(std::uint32_t id, const Key& key, const std::string& error) {
     if (Entry* const entry = findWaiting(id, key)) {
         entry->found = {};
+        entry->making = false;
         core::Log::error("The path tracing of 3D cannot read a mesh back from the GPU. {} The traced image leaves the mesh out.", error);
     }
 }

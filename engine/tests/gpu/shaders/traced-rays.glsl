@@ -12,6 +12,11 @@
 @include_block haylen_shadings3d
 layout(local_size_x=64) in;
 
+// The node that every ray starts at.
+layout(binding=0) uniform traced_rays_params {
+    ivec4 traced_rays_root;
+};
+
 // The origin and the direction of each ray.
 layout(binding=6) readonly buffer traced_rays_list {
     vec4 rays[];
@@ -44,9 +49,8 @@ vec4 find_color(HaylenTraceHit hit) {
     return path_base_color(point);
 }
 
-// The scene of the tests follows no world that moves, so its tree stands at the start of the buffers.
 uint haylen_trace_root() {
-    return 0u;
+    return uint(traced_rays_root.x);
 }
 
 bool haylen_trace_accept(HaylenTraceHit hit, vec3 direction) {

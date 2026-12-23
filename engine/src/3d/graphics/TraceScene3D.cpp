@@ -58,11 +58,18 @@ void TraceScene3D::update(const RenderWorld3D& world, std::span<const std::span<
     }
 
     const bool settled = !stale && !draft && !waits;
-    if (settled && standing && state != State::Ready) {
-        ++revision;
+    state = settled && (standing || empty) ? (empty ? State::Empty : State::Ready) : State::Preparing;
+}
+
+// A place holds the instance that the scene knows there, or the last one of the world, which a removal moved into it, and then the counts differ.
+bool TraceScene3D::isTouched(const RenderWorld3D& world) const noexcept {
+    const RenderWorld3D::Instances instances = world.getInstances();
+    const Listing& list = draft && draft->placed ? draft->list : shown;
+    if (list.roles.size() != world.size() || world.hasChangedClips()) {
+        return true;
     }
 
-    state = settled && (standing || empty) ? (empty ? State::Empty : State::Ready) : State::Preparing;
+    return std::ranges::any_of(world.getChanged(), [&](std::uint32_t place) { return place < world.size() && (list.roles[place] != Role::Drawn || isTraceable(instances, place)); });
 }
 
 void TraceScene3D::renderTextures() {
@@ -112,8 +119,9 @@ bool TraceScene3D::followShown(bool follows, std::uint64_t frame) {
     if (!draft) {
         for (const SceneMesh& mesh : shown.meshes) {
             const TraceMeshes3D::Found content = meshCache.find(mesh.mesh, frame);
+            const bool renewed = content.revision != mesh.found.revision;
             waits = waits || content.waits;
-            stale = stale || (content.waits ? !follows : content.revision != mesh.found.revision);
+            stale = stale || (follows ? renewed && content.mesh : content.waits || renewed);
         }
     }
 
@@ -171,6 +179,7 @@ void TraceScene3D::finishDraft() {
     region = standing ? draft->region : region;
     shown = std::move(draft->list);
     materialsChanged = true;
+    ++revision;
     dropDraft();
 }
 
@@ -242,13 +251,16 @@ bool TraceScene3D::findMeshes(Listing& list, bool follows, std::uint64_t frame) 
             continue;
         }
 
-        if (!follows || !mesh.mesh.isDynamic()) {
+        // The materials of the submeshes follow the mesh as it is, so the last content stands for it only while it has as many.
+        const bool stands = mesh.found.mesh && mesh.found.mesh->submeshes == mesh.mesh.getSubmeshes(mesh.mesh.getLoadedLevel()).size();
+        if (!follows || !(stands || mesh.mesh.isDynamic())) {
             found = false;
             continue;
         }
 
-        const auto earlier = std::ranges::find(shown.meshes, mesh.mesh.getId(), [](const SceneMesh& held) { return held.mesh.getId(); });
-        mesh.found = earlier != shown.meshes.end() ? earlier->found : TraceMeshes3D::Found{};
+        if (!stands) {
+            mesh.found = {};
+        }
     }
 
     return found;
@@ -316,31 +328,28 @@ void TraceScene3D::pickRoles(const RenderWorld3D& world, Listing& list) {
 
 bool TraceScene3D::layMeshes(const Listing& list, std::size_t instanceCount, bool follows) {
     // A tree over the instances holds fewer than two nodes for each of them.
-    const std::size_t regions = follows ? 2 : 1;
-    const bool grows = instanceCount * 2 > worldNodes || regions > regionCount;
-    return (!grows && appendMeshes(list)) || layAnew(list, instanceCount, std::max(regions, regionCount));
-}
+    const bool grows = instanceCount * 2 > worldNodes || (follows && regionCount == 1 && !single);
+    if (!grows) {
+        freeMeshes(list);
+        for (const SceneMesh& mesh : list.meshes) {
+            addMesh(mesh);
+        }
 
-bool TraceScene3D::appendMeshes(const Listing& list) {
-    const std::size_t held = laid.size();
-    const Extent before = laidExtent;
-    for (const SceneMesh& mesh : list.meshes) {
-        addMesh(mesh.found);
+        if (hasRoom(laidExtent)) {
+            return true;
+        }
     }
 
-    if (hasRoom(laidExtent)) {
-        return true;
-    }
-
-    std::erase_if(laidPlaces, [held](const auto& place) { return place.second >= held; });
-    laid.resize(held);
-    laidExtent = before;
-    return false;
+    // A camera that traces its paths needs one region alone, so a device without room for two still traces a world that a grid of light probes follows.
+    const bool pair = follows || regionCount > 1;
+    const bool laysPair = pair && layAnew(list, instanceCount, 2, follows);
+    single = pair && !laysPair;
+    return laysPair || layAnew(list, instanceCount, 1, follows);
 }
 
-// The regions have room for a world that grows, unless the device has none for that much.
-bool TraceScene3D::layAnew(const Listing& list, std::size_t instanceCount, std::size_t regions) {
-    if (instanceCount * 2 > worldNodes || regions > regionCount) {
+// The regions have room for a world that grows, unless the device has none for that much, and a mesh whose vertices the app writes has room for its next content beside the one that the scene shows.
+bool TraceScene3D::layAnew(const Listing& list, std::size_t instanceCount, std::size_t regions, bool follows) {
+    if (instanceCount * 2 > worldNodes || regions != regionCount) {
         const std::size_t roomy = std::bit_ceil(std::max(instanceCount * 2, kFirstWorldNodes));
         worldNodes = fits(roomy / 2 * regions * kPlaceVectors) ? roomy : instanceCount * 2;
         regionCount = regions;
@@ -349,15 +358,22 @@ bool TraceScene3D::layAnew(const Listing& list, std::size_t instanceCount, std::
     standing = false;
     region = 0;
     uploading = {};
+    waiting.clear();
     laid.clear();
     laidPlaces.clear();
     laidExtent = {.nodes = regionCount * worldNodes};
+    Extent roomy;
     for (const SceneMesh& mesh : list.meshes) {
-        addMesh(mesh.found);
+        addMesh(mesh);
+        if (follows && mesh.found.mesh && mesh.mesh.isDynamic()) {
+            const Extent next = measure(mesh);
+            roomy = {.nodes = roomy.nodes + next.nodes, .triangles = roomy.triangles + next.triangles, .points = roomy.points + next.points};
+        }
     }
 
     const std::size_t places = regionCount * (worldNodes / 2) * kPlaceVectors;
     if (!fits(laidExtent) || !fits(places)) {
+        waiting.clear();
         laid.clear();
         laidPlaces.clear();
         regionCount = 0;
@@ -365,30 +381,74 @@ bool TraceScene3D::layAnew(const Listing& list, std::size_t instanceCount, std::
         return false;
     }
 
-    reserve(Part::Nodes, laidExtent.nodes * TraceMesh3D::kNodeVectors);
-    reserve(Part::Triangles, laidExtent.triangles);
-    reserve(Part::Points, laidExtent.points);
-    reserve(Part::Details, laidExtent.points * TraceMesh3D::kDetailVectors);
+    roomy = {.nodes = roomy.nodes + laidExtent.nodes, .triangles = roomy.triangles + laidExtent.triangles, .points = roomy.points + laidExtent.points};
+    const Extent& room = fits(roomy) ? roomy : laidExtent;
+    reserve(Part::Nodes, room.nodes * TraceMesh3D::kNodeVectors);
+    reserve(Part::Triangles, room.triangles);
+    reserve(Part::Points, room.points);
+    reserve(Part::Details, room.points * TraceMesh3D::kDetailVectors);
     reserve(Part::Places, places);
     return true;
 }
 
-void TraceScene3D::addMesh(const TraceMeshes3D::Found& found) {
+// The places of the contents that neither the scene that stands nor the next one names are free, whether the buffers hold those contents by now or not.
+void TraceScene3D::freeMeshes(const Listing& list) {
+    named.assign(laid.size(), 0);
+    // clang-format off
+    const auto keep = [this](const Listing& names) {
+        for (const SceneMesh& mesh : names.meshes) {
+            if (const auto found = laidPlaces.find(mesh.found.revision); found != laidPlaces.end()) {
+                named[found->second] = 1;
+            }
+        }
+    };
+    // clang-format on
+    keep(list);
+    if (standing) {
+        keep(shown);
+    }
+
+    if (!waiting.empty() && named[waiting.front()] == 0) {
+        uploading = {};
+    }
+
+    std::erase_if(waiting, [this](std::size_t place) { return named[place] == 0; });
+    for (std::size_t place = 0; place < laid.size(); ++place) {
+        if (named[place] == 0 && laid[place].revision != 0) {
+            laidPlaces.erase(laid[place].revision);
+            laid[place].revision = 0;
+            laid[place].mesh.reset();
+        }
+    }
+}
+
+// The tree over the triangles of a mesh that the app bends in every frame takes a few nodes more or fewer each time, so its place has room for some more.
+TraceScene3D::Extent TraceScene3D::measure(const SceneMesh& mesh) noexcept {
+    const TraceMesh3D& content = *mesh.found.mesh;
+    const std::size_t nodes = content.nodes.size() / TraceMesh3D::kNodeVectors;
+    return {.nodes = mesh.mesh.isDynamic() ? nodes + nodes / 4 : nodes, .triangles = content.triangles.size(), .points = content.points.size()};
+}
+
+void TraceScene3D::addMesh(const SceneMesh& mesh) {
+    const TraceMeshes3D::Found& found = mesh.found;
     if (!found.mesh || findLaid(found.revision) != nullptr) {
         return;
     }
 
-    laidPlaces.emplace(found.revision, laid.size());
-    laid.push_back({
-        .revision = found.revision,
-        .mesh = found.mesh,
-        .firstNode = static_cast<std::uint32_t>(laidExtent.nodes),
-        .firstTriangle = static_cast<std::uint32_t>(laidExtent.triangles),
-        .firstPoint = static_cast<std::uint32_t>(laidExtent.points),
-    });
-    laidExtent.nodes += found.mesh->nodes.size() / TraceMesh3D::kNodeVectors;
-    laidExtent.triangles += found.mesh->triangles.size();
-    laidExtent.points += found.mesh->points.size();
+    const Extent content{.nodes = found.mesh->nodes.size() / TraceMesh3D::kNodeVectors, .triangles = found.mesh->triangles.size(), .points = found.mesh->points.size()};
+    auto place = std::ranges::find_if(laid, [&content](const LaidMesh& held) { return held.revision == 0 && held.room.holds(content); });
+    if (place == laid.end()) {
+        const Extent room = measure(mesh);
+        const LaidMesh next{.firstNode = static_cast<std::uint32_t>(laidExtent.nodes), .firstTriangle = static_cast<std::uint32_t>(laidExtent.triangles), .firstPoint = static_cast<std::uint32_t>(laidExtent.points), .room = room};
+        place = laid.insert(laid.end(), next);
+        laidExtent = {.nodes = laidExtent.nodes + room.nodes, .triangles = laidExtent.triangles + room.triangles, .points = laidExtent.points + room.points};
+    }
+
+    place->revision = found.revision;
+    place->mesh = found.mesh;
+    const auto index = static_cast<std::size_t>(place - laid.begin());
+    laidPlaces.emplace(found.revision, index);
+    waiting.push_back(index);
 }
 
 const TraceScene3D::LaidMesh* TraceScene3D::findLaid(std::uint64_t content) const noexcept {
@@ -521,7 +581,7 @@ void TraceScene3D::upload() {
         uploadMeshes(budget);
     }
 
-    if (draft && draft->uploaded && uploading.mesh == laid.size()) {
+    if (draft && draft->uploaded && waiting.empty()) {
         finishDraft();
     }
 }
@@ -556,18 +616,19 @@ std::size_t TraceScene3D::uploadTree(std::size_t budget) {
 
 void TraceScene3D::uploadMeshes(std::size_t budget) {
     Upload& at = uploading;
-    while (budget > 0 && at.mesh < laid.size()) {
-        LaidMesh& mesh = laid[at.mesh];
+    while (budget > 0 && !waiting.empty()) {
+        LaidMesh& mesh = laid[waiting.front()];
         if (at.part == kMeshParts.size()) {
             mesh.mesh.reset();
-            at = {.mesh = at.mesh + 1};
+            waiting.pop_front();
+            at = {};
             continue;
         }
 
         const Part part = kMeshParts[at.part];
         const std::span<const Words> rest = std::span<const Words>(getVectors(*mesh.mesh, part)).subspan(at.vector);
         if (rest.empty()) {
-            at = {.mesh = at.mesh, .part = at.part + 1};
+            at = {.part = at.part + 1};
             continue;
         }
 
@@ -585,7 +646,8 @@ void TraceScene3D::uploadMeshes(std::size_t budget) {
         budget -= count;
     }
 
-    if (at.mesh == laid.size() && !draft) {
+    // The vectors of the largest upload leave with a scene that no change follows.
+    if (waiting.empty() && !draft && !stale) {
         scratch = {};
     }
 }

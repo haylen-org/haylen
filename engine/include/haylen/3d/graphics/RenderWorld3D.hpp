@@ -912,7 +912,10 @@ class RenderWorld3D final {
 
     // Whether an instance or a clip group changed since the renderer last cleared the changes.
     [[nodiscard]] bool hasChanged() const noexcept {
-        return !changed.list.empty() || clips.getVersion() != clearedClips;
+        return !changed.list.empty() || hasChangedClips();
+    }
+    [[nodiscard]] bool hasChangedClips() const noexcept {
+        return clips.getVersion() != clearedClips;
     }
 
     // The light that water bends into a net of bright lines on what lies under it, which every directional light without a cookie of its own shines through below the start: a square picture that repeats over the area in meters and holds the share of the light divided by the scale, the height of the still water, whose plane the rays of the light cross at their place in the picture, how far the world lies inside a square along both axes, as a share of it, and the depth in meters under the start where the lines are sharpest.
