@@ -4917,7 +4917,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz do ambiente que acompanha o sol, a hora do dia, o panorama que se deita no chão, o movimento do céu para a suavização temporal, as camadas 2D de nuvens com a sombra delas no mundo e o céu que o app desenha com um shader seu estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. As páginas `G3D-070`, `L3D-004` e `L3D-005` esperam as capturas em um ramo local. Em escrita: as nuvens volumétricas, com o desenho aprovado.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz do ambiente que acompanha o sol, a hora do dia, o panorama que se deita no chão, o movimento do céu para a suavização temporal, as camadas 2D de nuvens com a sombra delas no mundo e o céu que o app desenha com um shader seu estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. As páginas `G3D-070`, `L3D-004` e `L3D-005` esperam as capturas em um ramo local. As nuvens volumétricas estão escritas e lidas em um ramo local, com uma correção em andamento, a do disco do sol que aparece através das nuvens grossas, e entram na `main` depois da névoa, dos mapas de luz e das grades de luz, que mudam os mesmos arquivos.
 
 #### Description
 
