@@ -46,10 +46,10 @@ class BufferRules final {
     // Throws `ContractError` of the rule `BufferWrite` for a write that the buffer does not take.
     static void checkWrite(const Description& buffer, std::size_t offset, std::size_t size);
 
-    // Throws `ContractError` of the rule `BufferWrite` for a copy between ranges that the buffers do not hold, between a buffer and itself or between buffers whose usages do not allow it.
+    // Throws `ContractError` of the rule `BufferWrite` for a copy between empty ranges or ranges that the buffers do not hold, between a buffer and itself or between buffers whose usages do not allow it.
     static void checkCopy(Device::Buffer source, const Description& sourceBuffer, std::size_t sourceOffset, Device::Buffer destination, const Description& destinationBuffer, std::size_t destinationOffset, std::size_t size);
 
-    // Throws `ContractError` of the rule `Readback` for a read of a range that the buffer does not hold or of a buffer that is no copy source.
+    // Throws `ContractError` of the rule `Readback` for a read of an empty range or a range that the buffer does not hold or of a buffer that is no copy source.
     static void checkRead(const Description& buffer, std::size_t offset, std::size_t size);
 
     // Throws `ContractError` of the rule `Bindings` for a vertex or index buffer without that usage, and for a uniform buffer without that usage, at an offset that is no multiple of `Device::kUniformBufferAlignment` or that leaves no room for the block.

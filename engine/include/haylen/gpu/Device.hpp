@@ -1276,7 +1276,7 @@ class Device {
     // Writes data into a buffer that is not immutable at an offset that is a multiple of 4, outside a pass. A stream buffer takes the write before the passes of the frame that read it, and a frame may write several parts of one stream buffer, each at most once. A dynamic buffer takes writes of whole words at any point between passes, which the passes and copies after them read.
     virtual void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) = 0;
 
-    // Copies bytes from a buffer that is a copy source into another one that is a copy destination outside a pass, at offsets and of a size that are multiples of 4, which the passes and copies after it read.
+    // Copies bytes from a buffer that is a copy source into another one that is a copy destination outside a pass, at offsets that are multiples of 4 and of a size that is a positive one, which the passes and copies after it read.
     virtual void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) = 0;
 
     // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `FormatSupport::blockCopies` or into a shading rate image, whose blocks are its bytes, at any point between passes, which the passes after it read. The buffer holds the rows of blocks of the level from the offset on, the top row first, each block in the bytes of its format. The offset is a multiple of `kBlockOffsetAlignment`, every row takes the bytes of its blocks rounded up to a multiple of `kBlockRowAlignment`, the last one too, and a level smaller than a block holds one whole block on each side it lacks, so a compute program writes one layout for every graphics API.
@@ -1363,7 +1363,7 @@ class Device {
     // Starts copying a region of the pixels of the first mip level and layer of a render target, the first slice of a volume, of the width and the height from its top row and its first column, in the layout that names how the copy hands them over, which must come after the frame that renders it was committed.
     [[nodiscard]] virtual std::unique_ptr<Readback> readImage(Image image, int width, int height, ReadbackLayout layout) = 0;
 
-    // Starts copying a range of a buffer that is a copy source, at an offset and of a size that are multiples of 4, outside a pass. The copy reads what the committed frames left in the buffer, so it comes after the frame that wrote it was committed.
+    // Starts copying a range of a buffer that is a copy source, at an offset that is a multiple of 4 and of a size that is a positive one, outside a pass. The copy reads what the committed frames left in the buffer, so it comes after the frame that wrote it was committed.
     [[nodiscard]] virtual std::unique_ptr<Readback> readBuffer(Buffer buffer, std::size_t offset, std::size_t size) = 0;
 
     [[nodiscard]] virtual CaptureSupport getCaptureSupport() const = 0;

@@ -62,13 +62,13 @@ void BufferRules::checkCopy(Device::Buffer source, const Description& sourceBuff
         throw ContractError(ContractError::Rule::BufferWrite);
     }
 
-    if (!isWhole(sourceOffset) || !isWhole(destinationOffset) || !isWhole(size) || !holds(sourceBuffer, sourceOffset, size) || !holds(destinationBuffer, destinationOffset, size)) {
+    if (size == 0 || !isWhole(sourceOffset) || !isWhole(destinationOffset) || !isWhole(size) || !holds(sourceBuffer, sourceOffset, size) || !holds(destinationBuffer, destinationOffset, size)) {
         throw ContractError(ContractError::Rule::BufferWrite);
     }
 }
 
 void BufferRules::checkRead(const Description& buffer, std::size_t offset, std::size_t size) {
-    if (!buffer.usage.copySource || !isWhole(offset) || !isWhole(size) || !holds(buffer, offset, size)) {
+    if (!buffer.usage.copySource || size == 0 || !isWhole(offset) || !isWhole(size) || !holds(buffer, offset, size)) {
         throw ContractError(ContractError::Rule::Readback);
     }
 }
