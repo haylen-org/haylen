@@ -77,20 +77,39 @@ class Math final {
         return 1.0F - exp(-rate * deltaSeconds);
     }
 
-    // The sine, cosine, arcsine, arccosine, arctangent, exponential, power and natural logarithm of the engine, which give the same result to the bit on every platform and compiler, unlike those of the C library. Physics, navigation, poses, easing, tweens and everything that feeds a step use them, so worlds step alike everywhere. The arcsine and arccosine of a value outside [-1, 1] are not a number, and `atan2` gives the angle of the point `(x, y)` from the positive x axis, from -pi to pi. The logarithm of 0 is negative infinity and that of a value below 0 is not a number. A base below 0 takes only whole exponents, and any other power of it is not a number.
+    // The trigonometric and hyperbolic functions, exponentials, logarithms, powers and cube roots of the engine, which give the same result to the bit on every platform and compiler, unlike those of the C library. Physics, navigation, poses, easing, tweens, behavior graphs and everything that feeds a step use them, so worlds step alike everywhere. They take NaN and the infinities as the C library does. The arcsine and arccosine of a value outside [-1, 1] are not a number, and `atan2` gives the angle of the point `(x, y)` from the positive x axis, from -pi to pi. The logarithm of 0 is negative infinity and that of a value below 0 is not a number. A base below 0 takes only whole exponents, and any other power of it is not a number.
     [[nodiscard]] static float sin(float angle) noexcept;
     [[nodiscard]] static double sin(double angle) noexcept;
     [[nodiscard]] static float cos(float angle) noexcept;
     [[nodiscard]] static double cos(double angle) noexcept;
+    [[nodiscard]] static double tan(double angle) noexcept;
     [[nodiscard]] static float asin(float value) noexcept;
+    [[nodiscard]] static double asin(double value) noexcept;
     [[nodiscard]] static float acos(float value) noexcept;
+    [[nodiscard]] static double acos(double value) noexcept;
     [[nodiscard]] static float atan2(float y, float x) noexcept;
     [[nodiscard]] static double atan2(double y, double x) noexcept;
+    [[nodiscard]] static double sinh(double value) noexcept;
+    [[nodiscard]] static double cosh(double value) noexcept;
+    [[nodiscard]] static double tanh(double value) noexcept;
+    [[nodiscard]] static double asinh(double value) noexcept;
+    [[nodiscard]] static double acosh(double value) noexcept;
+    [[nodiscard]] static double atanh(double value) noexcept;
     [[nodiscard]] static float exp(float power) noexcept;
-    [[nodiscard]] static float pow(float base, float exponent) noexcept;
+    [[nodiscard]] static double exp(double power) noexcept;
     [[nodiscard]] static double log(double value) noexcept;
+    [[nodiscard]] static double log2(double value) noexcept;
+    [[nodiscard]] static double log10(double value) noexcept;
+    [[nodiscard]] static float pow(float base, float exponent) noexcept;
+    [[nodiscard]] static double pow(double base, double exponent) noexcept;
+    [[nodiscard]] static double cbrt(double value) noexcept;
 
   private:
+    // The natural logarithm of 2, whole and split into a part whose product with a whole number of steps is exact and the rest.
+    static constexpr double kLn2 = 6.93147180559945286227e-01;
+    static constexpr double kLn2High = 6.93147180369123816490e-01;
+    static constexpr double kLn2Low = 1.90821492927058770002e-10;
+
     // The sine and cosine of an angle within a quarter turn of zero.
     [[nodiscard]] static double sinNearZero(double angle) noexcept;
     [[nodiscard]] static double cosNearZero(double angle) noexcept;
@@ -98,9 +117,13 @@ class Math final {
     [[nodiscard]] static double asinRatio(double square) noexcept;
     // The arctangent of a value of 0 or more.
     [[nodiscard]] static double atanPositive(double value) noexcept;
-    // The float nearest to the exponential of a power in double precision.
-    [[nodiscard]] static float expToFloat(double power) noexcept;
-    // The angle reduced to within a quarter turn of zero, and the quarter turns taken from it.
+    // The logarithm of 1 plus a value, which keeps its precision near zero.
+    [[nodiscard]] static double logOnePlus(double value) noexcept;
+    // The product of a value with itself, as many times as the count says.
+    [[nodiscard]] static double multiply(double value, int count) noexcept;
+    // The float nearest to a value, which is endless past the largest float.
+    [[nodiscard]] static float toFloat(double value) noexcept;
+    // The angle reduced to within a quarter turn of zero, and the quarter turns taken from it. An angle without an end leaves NaN.
     [[nodiscard]] static double reduce(double angle, std::int64_t& quarters) noexcept;
 };
 

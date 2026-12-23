@@ -43,6 +43,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/support/Renderer3DFixture.cpp"
   "${haylen_tests_dir}/gpu/support/ViewCapture3D.cpp"
   "${haylen_tests_dir}/support/AllocationTracker.cpp"
+  "${haylen_tests_dir}/support/BehaviorGraphBuilder.cpp"
   "${haylen_tests_dir}/support/EngineFixture.cpp"
   "${haylen_tests_dir}/support/Environment.cpp"
   "${haylen_tests_dir}/support/EventLoop.cpp"

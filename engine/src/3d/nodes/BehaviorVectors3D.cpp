@@ -21,8 +21,8 @@ class BehaviorVectors3D::AnglesOperation final : public BehaviorOperation3D {
         for (const std::size_t axis : axes) {
             const double half = 0.5 * call.getInput(axis).getFloat();
             Vector imaginary{};
-            imaginary[axis] = std::sin(half);
-            result = multiplyQuaternions(result, makeQuaternion(imaginary, std::cos(half)));
+            imaginary[axis] = math::Math::sin(half);
+            result = multiplyQuaternions(result, makeQuaternion(imaginary, math::Math::cos(half)));
         }
 
         call.setOutput(0, result);
@@ -61,11 +61,11 @@ void BehaviorVectors3D::addTo(BehaviorOperations3D& operations) {
         const double cosine = dot(readVector(left), readVector(right)) + left.numbers[3] * right.numbers[3];
 
         // The product of two unit quaternions rounds past 1, where the arccosine has no value.
-        call.setOutput(0, BehaviorValue3D::fromFloat(2.0 * std::acos(std::clamp(cosine, -1.0, 1.0))));
+        call.setOutput(0, BehaviorValue3D::fromFloat(2.0 * math::Math::acos(std::clamp(cosine, -1.0, 1.0))));
     }, {{Type::Float4, "a"}, {Type::Float4, "b"}}, {{Type::Float, "value"}});
     addFunction(operations, "math/quatFromAxisAngle", [](BehaviorCall3D& call) {
         const double half = 0.5 * call.getInput(1).getFloat();
-        call.setOutput(0, makeQuaternion(scale(readVector(call.getInput(0)), std::sin(half)), std::cos(half)));
+        call.setOutput(0, makeQuaternion(scale(readVector(call.getInput(0)), math::Math::sin(half)), math::Math::cos(half)));
     }, {{Type::Float3, "axis"}, {Type::Float, "angle"}}, {{Type::Float4, "value"}});
     addFunction(operations, "math/quatSlerp", [](BehaviorCall3D& call) {
         call.setOutput(0, call.getInput(0).interpolate(call.getInput(1), call.getInput(2).getFloat(), true));
@@ -274,8 +274,8 @@ void BehaviorVectors3D::normalize(BehaviorCall3D& call) {
 void BehaviorVectors3D::rotate2D(BehaviorCall3D& call) {
     const BehaviorValue3D& value = call.getInput(0);
     const double angle = call.getInput(1).getFloat();
-    const double sine = std::sin(angle);
-    const double cosine = std::cos(angle);
+    const double sine = math::Math::sin(angle);
+    const double cosine = math::Math::cos(angle);
     BehaviorValue3D result = BehaviorValue3D::getZero(Type::Float2);
     result.numbers[0] = value.numbers[0] * cosine - value.numbers[1] * sine;
     result.numbers[1] = value.numbers[0] * sine + value.numbers[1] * cosine;
@@ -332,9 +332,9 @@ void BehaviorVectors3D::slerp(BehaviorCall3D& call) {
         axis = scale(axis, 1.0 / std::sqrt(dot(axis, axis)));
     }
 
-    const double half = 0.5 * share * std::acos(cosine);
+    const double half = 0.5 * share * math::Math::acos(cosine);
     const double length = (1.0 - share) * fromLength + share * toLength;
-    BehaviorValue3D result = makeVector(scale(rotate(start, scale(axis, std::sin(half)), std::cos(half)), length));
+    BehaviorValue3D result = makeVector(scale(rotate(start, scale(axis, math::Math::sin(half)), math::Math::cos(half)), length));
     result.type = from.type;
     if (isFlat) {
         result.numbers[2] = 0.0;
@@ -454,7 +454,7 @@ void BehaviorVectors3D::toAxisAngle(BehaviorCall3D& call) {
     }
 
     call.setOutput(0, makeVector(scale(readVector(rotation), 1.0 / std::sqrt(1.0 - real * real))));
-    call.setOutput(1, BehaviorValue3D::fromFloat(2.0 * std::acos(real)));
+    call.setOutput(1, BehaviorValue3D::fromFloat(2.0 * math::Math::acos(real)));
 }
 
 void BehaviorVectors3D::fromDirections(BehaviorCall3D& call) {
@@ -489,22 +489,22 @@ void BehaviorVectors3D::rgbToOkLCh(BehaviorCall3D& call) {
     const double red = call.getInput(0).getFloat();
     const double green = call.getInput(1).getFloat();
     const double blue = call.getInput(2).getFloat();
-    const double l = std::cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
-    const double m = std::cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
-    const double s = std::cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
+    const double l = math::Math::cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
+    const double m = math::Math::cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
+    const double s = math::Math::cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
     const double a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
     const double b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
     call.setOutput(0, BehaviorValue3D::fromFloat(0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s));
     call.setOutput(1, BehaviorValue3D::fromFloat(std::sqrt(a * a + b * b)));
-    call.setOutput(2, BehaviorValue3D::fromFloat(std::atan2(b, a)));
+    call.setOutput(2, BehaviorValue3D::fromFloat(math::Math::atan2(b, a)));
 }
 
 void BehaviorVectors3D::rgbFromOkLCh(BehaviorCall3D& call) {
     const double lightness = call.getInput(0).getFloat();
     const double chroma = call.getInput(1).getFloat();
     const double hue = call.getInput(2).getFloat();
-    const double a = chroma * std::cos(hue);
-    const double b = chroma * std::sin(hue);
+    const double a = chroma * math::Math::cos(hue);
+    const double b = chroma * math::Math::sin(hue);
     const double lRoot = lightness + 0.3963377774 * a + 0.2158037573 * b;
     const double mRoot = lightness - 0.1055613458 * a - 0.0638541728 * b;
     const double sRoot = lightness - 0.0894841775 * a - 1.2914855480 * b;

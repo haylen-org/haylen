@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <vector>
 
 #include "haylen/math/Math.hpp"
 
@@ -96,12 +98,44 @@ TEST(MathTest, PowerRoundsToTheNearestFloatForEveryBase) {
     }
 }
 
+// A graph that measures a whole number, such as the logarithm of a power of 10, compares it with that number, so those come out exact. The sine of an angle of millions of turns only stays within its range.
 TEST(MathTest, DoubleFormsKeepThePrecisionOfADouble) {
+    using Function = double (*)(double);
+    struct Form {
+        const char* name = nullptr;
+        Function engine = nullptr;
+        Function library = nullptr;
+        double largest = std::numeric_limits<double>::infinity();
+    };
+
+    const std::vector<Form> forms{
+        {"sin", &Math::sin, &std::sin, 1.0e6}, {"cos", &Math::cos, &std::cos, 1.0e6}, {"tan", &Math::tan, &std::tan, 1.0e6}, {"asin", &Math::asin, &std::asin}, {"acos", &Math::acos, &std::acos}, {"sinh", &Math::sinh, &std::sinh}, {"cosh", &Math::cosh, &std::cosh}, {"tanh", &Math::tanh, &std::tanh}, {"asinh", &Math::asinh, &std::asinh}, {"acosh", &Math::acosh, &std::acosh}, {"atanh", &Math::atanh, &std::atanh}, {"exp", &Math::exp, &std::exp}, {"log", &Math::log, &std::log}, {"log2", &Math::log2, &std::log2}, {"log10", &Math::log10, &std::log10}, {"cbrt", &Math::cbrt, &std::cbrt},
+    };
+    std::vector<double> values{0.0, -0.0, 1.0, -1.0, 1e-9, 1e-300, 1e300, 709.9, -745.0, 800.0, 3.0e9, std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()};
     for (int step = -200; step <= 200; ++step) {
-        const double value = 0.173 * step;
-        EXPECT_NEAR(Math::sin(value), std::sin(value), 4e-16) << value;
-        EXPECT_NEAR(Math::cos(value), std::cos(value), 4e-16) << value;
-        EXPECT_NEAR(Math::atan2(value, 3.7), std::atan2(value, 3.7), 4e-16) << value;
+        values.push_back(0.0173 * step);
+        values.push_back(0.173 * step);
+        EXPECT_NEAR(Math::atan2(0.173 * step, 3.7), std::atan2(0.173 * step, 3.7), 4e-16) << step;
+    }
+
+    for (const Form& form : forms) {
+        for (const double value : values) {
+            const double expected = form.library(value);
+            const double result = form.engine(value);
+            if (!std::isfinite(expected)) {
+                EXPECT_TRUE(result == expected || (std::isnan(result) && std::isnan(expected))) << form.name << " of " << value << " is " << result;
+            } else if (std::abs(value) <= form.largest) {
+                EXPECT_NEAR(result, expected, std::max(std::abs(expected) * 2e-15, 4e-16)) << form.name << " of " << value;
+            }
+        }
+    }
+
+    EXPECT_LE(std::abs(Math::sin(1e300)), 1.0);
+    for (int power = 0; power <= 22; ++power) {
+        EXPECT_EQ(Math::log10(std::pow(10.0, power)), power);
+        EXPECT_EQ(Math::log2(std::ldexp(1.0, power)), power);
+        EXPECT_EQ(Math::cbrt(static_cast<double>(power * power * power)), power);
+        EXPECT_EQ(Math::pow(5.0, static_cast<double>(power)), std::pow(5.0, power));
     }
 }
 

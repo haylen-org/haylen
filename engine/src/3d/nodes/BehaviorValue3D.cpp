@@ -79,9 +79,9 @@ BehaviorValue3D BehaviorValue3D::interpolate(const BehaviorValue3D& target, doub
         const double turn = cosine < 0.0 ? -1.0 : 1.0;
         cosine = std::abs(cosine);
         if (cosine < kStraight) {
-            const double angle = std::acos(cosine);
-            from = std::sin(angle * (1.0 - share)) / std::sin(angle);
-            to = std::sin(angle * share) / std::sin(angle);
+            const double angle = math::Math::acos(cosine);
+            from = math::Math::sin(angle * (1.0 - share)) / math::Math::sin(angle);
+            to = math::Math::sin(angle * share) / math::Math::sin(angle);
         }
 
         to *= turn;

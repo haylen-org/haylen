@@ -37,6 +37,8 @@ The property `behavior.graph` picks another graph of the file, and `behavior:res
 
 Graphs run in every frame after the components of the nodes updated and before the bones of characters take their last pose, so a graph has the last word on a bone that a clip moves too. The graph of a disabled node does not run, and the time of a graph stops with the pause of its world. An app that draws only the frames that change rests while its graphs wait for an event.
 
+The operations of `math` give the same bits on every platform, so graphs that move bodies keep the players of a match with rollback together.
+
 ## Events between the app and a graph
 
 An event has a name in the file, such as `door:open`, and values with their own names. The app sends an event with `behavior:emit` and hears one with `behavior:on`.

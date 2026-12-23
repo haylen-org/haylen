@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <string_view>
@@ -9,17 +10,21 @@
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/3d/nodes/BehaviorPlayer3D.hpp"
+#include "haylen/3d/nodes/BehaviorValue3D.hpp"
 #include "haylen/ai/ResponseCurve.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/ParametricCurve3D.hpp"
 #include "haylen/math/Spline2D.hpp"
 #include "haylen/math/Spline3D.hpp"
+#include "support/BehaviorGraphBuilder.hpp"
 #include "support/NavMeshBackends2D.hpp"
 #include "support/NavMeshBackends3D.hpp"
+#include "support/RecordingBehaviorTarget.hpp"
 
 namespace haylen::core {
 
-// Holds the hash of what the engine computes around a physics step and feeds it with, such as paths, curves and the places of turned nodes, which is the same to the bit on every platform. The GPU tests build this file too, so the web and Android check it as well. A platform that reaches another hash moves the bodies of a game with rollback apart from those of the other players, so a mismatch is a defect of the engine.
+// Holds the hash of what the engine computes around a physics step and feeds it with, such as paths, curves, behavior graphs and the places of turned nodes, which is the same to the bit on every platform. The GPU tests build this file too, so the web and Android check it as well. A platform that reaches another hash moves the bodies of a game with rollback apart from those of the other players, so a mismatch is a defect of the engine.
 class StepHashesTest : public ::testing::Test {
   protected:
     struct Source {
@@ -108,11 +113,55 @@ class StepHashesTest : public ::testing::Test {
         }
         return hash.getValue();
     }
+
+    // Sends the value of a node of a graph after the node `last` and returns the node that sends it.
+    static std::size_t report(test::BehaviorGraphBuilder& builder, std::size_t last, std::size_t source, nodes3d::BehaviorValue3D::Type type) {
+        const std::size_t node = builder.addReport(source, "value", type);
+        builder.flow(last, "out", node);
+        return node;
+    }
+
+    // The values and the turn that a behavior graph works out before it moves a node.
+    static std::uint64_t hashBehaviorGraph() {
+        using Type = nodes3d::BehaviorValue3D::Type;
+        test::BehaviorGraphBuilder builder;
+        std::size_t last = builder.add("event/onStart");
+        for (const std::string_view operation : {"math/sin", "math/cos", "math/tan", "math/asin", "math/acos", "math/atan", "math/sinh", "math/cosh", "math/tanh", "math/asinh", "math/acosh", "math/atanh", "math/exp", "math/log", "math/log2", "math/log10", "math/cbrt"}) {
+            const std::size_t node = builder.add(operation);
+            builder.set(node, "a", nodes3d::BehaviorValue3D::fromFloat(operation == "math/acosh" ? 1.7 : 0.37));
+            last = report(builder, last, node, Type::Float);
+        }
+
+        const std::size_t power = builder.add("math/pow");
+        builder.set(power, "a", nodes3d::BehaviorValue3D::fromFloat(1.9));
+        builder.set(power, "b", nodes3d::BehaviorValue3D::fromFloat(2.3));
+        last = report(builder, last, power, Type::Float);
+
+        const std::size_t turn = builder.add("math/quatFromAxisAngle");
+        builder.set(turn, "axis", {.type = Type::Float3, .numbers = {0.6, 0.0, 0.8}});
+        builder.set(turn, "angle", nodes3d::BehaviorValue3D::fromFloat(1.3));
+        const std::size_t part = builder.add("math/quatSlerp");
+        builder.link(part, "a", turn);
+        builder.set(part, "b", {.type = Type::Float4, .numbers = {0.0, 0.0, 0.0, 1.0}});
+        builder.set(part, "c", nodes3d::BehaviorValue3D::fromFloat(0.3));
+        static_cast<void>(report(builder, last, part, Type::Float4));
+
+        test::RecordingBehaviorTarget target;
+        nodes3d::BehaviorPlayer3D player(builder.compile(), target);
+        player.update(0.0);
+        Fnv1a<std::uint64_t> hash;
+        for (const auto& sent : target.sent) {
+            for (const double number : sent.values.at(0).numbers) {
+                hash.mix(std::bit_cast<std::uint64_t>(number));
+            }
+        }
+        return hash.getValue();
+    }
 };
 
 TEST_F(StepHashesTest, EverySourceOfAStepComputesTheSameOnEveryPlatform) {
     const std::vector<Source> sources{
-        {"path2d", 441842593707745431U, &hashPath2D}, {"path3d", 14870429126335262288U, &hashPath3D}, {"curves", 9655573531948831578U, &hashCurves}, {"nodes", 4313085410918458680U, &hashNodes}, {"responseCurves", 1506010045538731038U, &hashResponseCurves},
+        {"path2d", 441842593707745431U, &hashPath2D}, {"path3d", 14870429126335262288U, &hashPath3D}, {"curves", 9655573531948831578U, &hashCurves}, {"nodes", 4313085410918458680U, &hashNodes}, {"responseCurves", 1506010045538731038U, &hashResponseCurves}, {"behaviorGraph", 15477096172095461529U, &hashBehaviorGraph},
     };
     for (const Source& source : sources) {
         SCOPED_TRACE(source.name);

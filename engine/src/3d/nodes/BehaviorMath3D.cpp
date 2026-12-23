@@ -264,7 +264,7 @@ void BehaviorMath3D::convert(BehaviorCall3D& call) {
 // The power of IEEE 754 gives 1 for a base of 1 and for a base of -1 with an endless exponent, where the graph takes `NaN`.
 double BehaviorMath3D::power(double base, double exponent) noexcept {
     const bool unknown = std::isnan(exponent) || (std::isinf(exponent) && std::abs(base) == 1.0);
-    return unknown ? std::numeric_limits<double>::quiet_NaN() : std::pow(base, exponent);
+    return unknown ? std::numeric_limits<double>::quiet_NaN() : math::Math::pow(base, exponent);
 }
 
 std::int32_t BehaviorMath3D::wrap(std::int64_t value) noexcept {
@@ -306,25 +306,25 @@ const std::vector<BehaviorMath3D::Numeric>& BehaviorMath3D::getNumerics() {
         {"math/smoothStep", 3, Domain::Vector, [](const Reals& in) noexcept { const double share = min(max((in[2] - min(in[0], in[1])) / std::abs(in[1] - in[0]), 0.0), 1.0); return share * share * (3.0 - 2.0 * share); }, nullptr},
         {"math/rad", 1, Domain::Vector, [](const Reals& in) noexcept { return in[0] * std::numbers::pi / 180.0; }, nullptr},
         {"math/deg", 1, Domain::Vector, [](const Reals& in) noexcept { return in[0] * 180.0 / std::numbers::pi; }, nullptr},
-        {"math/sin", 1, Domain::Vector, [](const Reals& in) noexcept { return std::sin(in[0]); }, nullptr},
-        {"math/cos", 1, Domain::Vector, [](const Reals& in) noexcept { return std::cos(in[0]); }, nullptr},
-        {"math/tan", 1, Domain::Vector, [](const Reals& in) noexcept { return std::tan(in[0]); }, nullptr},
-        {"math/asin", 1, Domain::Vector, [](const Reals& in) noexcept { return std::asin(in[0]); }, nullptr},
-        {"math/acos", 1, Domain::Vector, [](const Reals& in) noexcept { return std::acos(in[0]); }, nullptr},
-        {"math/atan", 1, Domain::Vector, [](const Reals& in) noexcept { return std::atan(in[0]); }, nullptr},
-        {"math/atan2", 2, Domain::Vector, [](const Reals& in) noexcept { return std::atan2(in[0], in[1]); }, nullptr},
-        {"math/sinh", 1, Domain::Vector, [](const Reals& in) noexcept { return std::sinh(in[0]); }, nullptr},
-        {"math/cosh", 1, Domain::Vector, [](const Reals& in) noexcept { return std::cosh(in[0]); }, nullptr},
-        {"math/tanh", 1, Domain::Vector, [](const Reals& in) noexcept { return std::tanh(in[0]); }, nullptr},
-        {"math/asinh", 1, Domain::Vector, [](const Reals& in) noexcept { return std::asinh(in[0]); }, nullptr},
-        {"math/acosh", 1, Domain::Vector, [](const Reals& in) noexcept { return std::acosh(in[0]); }, nullptr},
-        {"math/atanh", 1, Domain::Vector, [](const Reals& in) noexcept { return std::atanh(in[0]); }, nullptr},
-        {"math/exp", 1, Domain::Vector, [](const Reals& in) noexcept { return std::exp(in[0]); }, nullptr},
-        {"math/log", 1, Domain::Vector, [](const Reals& in) noexcept { return std::log(in[0]); }, nullptr},
-        {"math/log2", 1, Domain::Vector, [](const Reals& in) noexcept { return std::log2(in[0]); }, nullptr},
-        {"math/log10", 1, Domain::Vector, [](const Reals& in) noexcept { return std::log10(in[0]); }, nullptr},
+        {"math/sin", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::sin(in[0]); }, nullptr},
+        {"math/cos", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::cos(in[0]); }, nullptr},
+        {"math/tan", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::tan(in[0]); }, nullptr},
+        {"math/asin", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::asin(in[0]); }, nullptr},
+        {"math/acos", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::acos(in[0]); }, nullptr},
+        {"math/atan", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::atan2(in[0], 1.0); }, nullptr},
+        {"math/atan2", 2, Domain::Vector, [](const Reals& in) noexcept { return math::Math::atan2(in[0], in[1]); }, nullptr},
+        {"math/sinh", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::sinh(in[0]); }, nullptr},
+        {"math/cosh", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::cosh(in[0]); }, nullptr},
+        {"math/tanh", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::tanh(in[0]); }, nullptr},
+        {"math/asinh", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::asinh(in[0]); }, nullptr},
+        {"math/acosh", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::acosh(in[0]); }, nullptr},
+        {"math/atanh", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::atanh(in[0]); }, nullptr},
+        {"math/exp", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::exp(in[0]); }, nullptr},
+        {"math/log", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::log(in[0]); }, nullptr},
+        {"math/log2", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::log2(in[0]); }, nullptr},
+        {"math/log10", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::log10(in[0]); }, nullptr},
         {"math/sqrt", 1, Domain::Vector, [](const Reals& in) noexcept { return std::sqrt(in[0]); }, nullptr},
-        {"math/cbrt", 1, Domain::Vector, [](const Reals& in) noexcept { return std::cbrt(in[0]); }, nullptr},
+        {"math/cbrt", 1, Domain::Vector, [](const Reals& in) noexcept { return math::Math::cbrt(in[0]); }, nullptr},
         {"math/pow", 2, Domain::Vector, [](const Reals& in) noexcept { return power(in[0], in[1]); }, nullptr},
         {"math/not", 1, Domain::Vector, nullptr, [](const Wholes& in) noexcept { return ~in[0]; }},
         {"math/and", 2, Domain::Vector, nullptr, [](const Wholes& in) noexcept { return in[0] & in[1]; }},

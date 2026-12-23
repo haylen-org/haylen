@@ -45,52 +45,62 @@ double Math::cos(double angle) noexcept {
     }
 }
 
-// A value within half of zero takes the arcsine near zero, and a larger one takes it from the arcsine of the square root of half its distance to 1, through the identity of the half angle, so every value keeps the precision of the ratio.
+double Math::tan(double angle) noexcept {
+    return sin(angle) / cos(angle);
+}
+
 float Math::asin(float value) noexcept {
+    return static_cast<float>(asin(static_cast<double>(value)));
+}
+
+// A value within half of zero takes the arcsine near zero, and a larger one takes it from the arcsine of the square root of half its distance to 1, through the identity of the half angle, so every value keeps the precision of the ratio.
+double Math::asin(double value) noexcept {
     static constexpr double kQuarterHigh = 1.57079632679489655800e+00;
     static constexpr double kQuarterLow = 6.12323399573676603587e-17;
 
-    if (std::isnan(value) || value > 1.0F || value < -1.0F) {
-        return std::numeric_limits<float>::quiet_NaN();
+    if (std::isnan(value) || value > 1.0 || value < -1.0) {
+        return std::numeric_limits<double>::quiet_NaN();
     }
 
-    const double input = value;
-    const double magnitude = std::fabs(input);
+    const double magnitude = std::fabs(value);
     if (magnitude < 0.5) {
-        const double square = input * input;
-        return static_cast<float>(input + input * asinRatio(square));
+        const double square = value * value;
+        return value + value * asinRatio(square);
     }
 
     const double half = (1.0 - magnitude) * 0.5;
     const double root = std::sqrt(half);
     const double angle = kQuarterHigh - (2.0 * (root + root * asinRatio(half)) - kQuarterLow);
-    return static_cast<float>(input < 0.0 ? -angle : angle);
+    return value < 0.0 ? -angle : angle;
+}
+
+float Math::acos(float value) noexcept {
+    return static_cast<float>(acos(static_cast<double>(value)));
 }
 
 // The arccosine takes the same ratio as the arcsine, near zero from a quarter turn and near either end from the square root of half the distance to that end.
-float Math::acos(float value) noexcept {
+double Math::acos(double value) noexcept {
     static constexpr double kQuarterHigh = 1.57079632679489655800e+00;
     static constexpr double kQuarterLow = 6.12323399573676603587e-17;
     static constexpr double kHalfTurn = 3.14159265358979311600e+00;
 
-    if (std::isnan(value) || value > 1.0F || value < -1.0F) {
-        return std::numeric_limits<float>::quiet_NaN();
+    if (std::isnan(value) || value > 1.0 || value < -1.0) {
+        return std::numeric_limits<double>::quiet_NaN();
     }
 
-    const double input = value;
-    if (std::fabs(input) < 0.5) {
-        return static_cast<float>(kQuarterHigh - (input - (kQuarterLow - input * asinRatio(input * input))));
+    if (std::fabs(value) < 0.5) {
+        return kQuarterHigh - (value - (kQuarterLow - value * asinRatio(value * value)));
     }
 
-    if (input < 0.0) {
-        const double half = (1.0 + input) * 0.5;
+    if (value < 0.0) {
+        const double half = (1.0 + value) * 0.5;
         const double root = std::sqrt(half);
-        return static_cast<float>(kHalfTurn - 2.0 * (root + (root * asinRatio(half) - kQuarterLow)));
+        return kHalfTurn - 2.0 * (root + (root * asinRatio(half) - kQuarterLow));
     }
 
-    const double half = (1.0 - input) * 0.5;
+    const double half = (1.0 - value) * 0.5;
     const double root = std::sqrt(half);
-    return static_cast<float>(2.0 * (root + root * asinRatio(half)));
+    return 2.0 * (root + root * asinRatio(half));
 }
 
 // The quadrant of the point turns the arctangent of the ratio of its coordinates, and the axes and the infinities take the angles that the C library gives them.
@@ -176,47 +186,106 @@ double Math::asinRatio(double square) noexcept {
     return numerator / denominator;
 }
 
-float Math::exp(float power) noexcept {
-    return expToFloat(power);
+// Near zero the odd terms of the series keep the precision that the difference of two exponentials loses, and a large value takes half its exponential twice, so the result reaches the largest numbers.
+double Math::sinh(double value) noexcept {
+    static constexpr double kLarge = 700.0;
+    static constexpr int kLastTerm = 17;
+
+    if (std::fabs(value) < 1.0) {
+        const double square = value * value;
+        double series = 1.0;
+        for (int term = kLastTerm; term > 1; term -= 2) {
+            series = 1.0 + series * square / static_cast<double>(term * (term - 1));
+        }
+        return value * series;
+    }
+
+    const double magnitude = std::fabs(value);
+    if (magnitude > kLarge) {
+        const double root = exp(magnitude * 0.5);
+        return std::copysign(root * 0.5 * root, value);
+    }
+
+    const double grown = exp(magnitude);
+    return std::copysign(0.5 * (grown - 1.0 / grown), value);
 }
 
-// The power is the exponential of the exponent times the logarithm of the base, and a base below 0 takes its sign from whether the exponent is odd.
-float Math::pow(float base, float exponent) noexcept {
-    if (exponent == 0.0F || base == 1.0F) {
-        return 1.0F;
-    }
-    if (base < 0.0F && std::trunc(exponent) != exponent) {
-        return std::numeric_limits<float>::quiet_NaN();
+double Math::cosh(double value) noexcept {
+    static constexpr double kLarge = 700.0;
+
+    const double magnitude = std::fabs(value);
+    if (magnitude > kLarge) {
+        const double root = exp(magnitude * 0.5);
+        return root * 0.5 * root;
     }
 
-    const double magnitude = std::fabs(static_cast<double>(base));
-    const float result = expToFloat(static_cast<double>(exponent) * log(magnitude));
-    const bool odd = std::fmod(std::fabs(exponent), 2.0F) == 1.0F;
-    return base < 0.0F && odd ? -result : result;
+    const double grown = exp(magnitude);
+    return 0.5 * (grown + 1.0 / grown);
+}
+
+double Math::tanh(double value) noexcept {
+    // Past this value the ratio is the closest number to 1.
+    static constexpr double kFlat = 22.0;
+
+    return std::fabs(value) > kFlat ? std::copysign(1.0, value) : sinh(value) / cosh(value);
+}
+
+double Math::asinh(double value) noexcept {
+    // Past this value its square would lose the 1 that the root adds to it, and at last overflow.
+    static constexpr double kLarge = 0x1.0p28;
+
+    const double magnitude = std::fabs(value);
+    if (magnitude > kLarge) {
+        return std::copysign(log(magnitude) + kLn2, value);
+    }
+
+    const double square = magnitude * magnitude;
+    return std::copysign(logOnePlus(magnitude + square / (1.0 + std::sqrt(square + 1.0))), value);
+}
+
+double Math::acosh(double value) noexcept {
+    static constexpr double kLarge = 0x1.0p28;
+
+    if (value < 1.0) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    if (value > kLarge) {
+        return log(value) + kLn2;
+    }
+
+    const double past = value - 1.0;
+    return logOnePlus(past + std::sqrt(2.0 * past + past * past));
+}
+
+double Math::atanh(double value) noexcept {
+    const double magnitude = std::fabs(value);
+    return std::copysign(0.5 * logOnePlus(2.0 * magnitude / (1.0 - magnitude)), value);
+}
+
+float Math::exp(float power) noexcept {
+    return toFloat(exp(static_cast<double>(power)));
 }
 
 // The power splits into whole steps of the natural logarithm of 2, which scale the result exactly, and a remainder within half a step, whose exponential a rational approximation gives.
-float Math::expToFloat(double power) noexcept {
-    static constexpr double kLn2High = 6.93147180369123816490e-01;
-    static constexpr double kLn2Low = 1.90821492927058770002e-10;
+double Math::exp(double power) noexcept {
     static constexpr double kInverseLn2 = 1.44269504088896338700e+00;
     static constexpr double kP1 = 1.66666666666666019037e-01;
     static constexpr double kP2 = -2.77777777770155933842e-03;
     static constexpr double kP3 = 6.61375632143793436117e-05;
     static constexpr double kP4 = -1.65339022054652515390e-06;
     static constexpr double kP5 = 4.13813679705723846039e-08;
-    // Beyond these powers the float result is infinite or zero.
-    static constexpr double kOverflow = 88.8;
-    static constexpr double kUnderflow = -104.0;
+    // Beyond these powers the result is infinite or zero.
+    static constexpr double kOverflow = 709.782712893383973096;
+    static constexpr double kUnderflow = -745.133219101941108420;
 
     if (std::isnan(power)) {
-        return std::numeric_limits<float>::quiet_NaN();
+        return power;
     }
     if (power > kOverflow) {
-        return std::numeric_limits<float>::infinity();
+        return std::numeric_limits<double>::infinity();
     }
     if (power < kUnderflow) {
-        return 0.0F;
+        return 0.0;
     }
 
     const double steps = std::nearbyint(power * kInverseLn2);
@@ -226,13 +295,11 @@ float Math::expToFloat(double power) noexcept {
     const double square = remainder * remainder;
     const double series = remainder - square * (kP1 + square * (kP2 + square * (kP3 + square * (kP4 + square * kP5))));
     const double scaled = 1.0 - ((low - (remainder * series) / (2.0 - series)) - high);
-    return static_cast<float>(std::ldexp(scaled, static_cast<int>(steps)));
+    return std::ldexp(scaled, static_cast<int>(steps));
 }
 
 // The value splits into a power of 2 and a fraction around 1, whose logarithm a series of the ratio of its distance from 1 to its distance from -1 gives.
 double Math::log(double value) noexcept {
-    static constexpr double kLn2High = 6.93147180369123816490e-01;
-    static constexpr double kLn2Low = 1.90821492927058770002e-10;
     static constexpr double kHalfRoot = 7.07106781186547524401e-01;
     static constexpr double kL1 = 6.666666666666735130e-01;
     static constexpr double kL2 = 3.999999999940941908e-01;
@@ -268,6 +335,116 @@ double Math::log(double value) noexcept {
     return steps * kLn2High - ((half - (ratio * (half + series) + steps * kLn2Low)) - offset);
 }
 
+// The power of 2 of the value adds to the logarithm of the fraction left, so a power of 2 gives its exponent exactly.
+double Math::log2(double value) noexcept {
+    if (!std::isfinite(value) || value <= 0.0) {
+        return log(value);
+    }
+
+    int power = 0;
+    const double fraction = std::frexp(value, &power) * 2.0;
+    return static_cast<double>(power - 1) + log(fraction) / kLn2;
+}
+
+// The logarithm of 2 splits into a part whose product with the power of 2 of the value is exact and the rest, so a power of 10 gives its exponent exactly.
+double Math::log10(double value) noexcept {
+    static constexpr double kInverseLn10 = 4.34294481903251816668e-01;
+    static constexpr double kLog2High = 3.01029995663611771306e-01;
+    static constexpr double kLog2Low = 3.69423907715893078616e-13;
+
+    if (!std::isfinite(value) || value <= 0.0) {
+        return log(value);
+    }
+
+    int power = 0;
+    double fraction = std::frexp(value, &power);
+    if (power > 0) {
+        fraction *= 2.0;
+        --power;
+    }
+
+    const auto steps = static_cast<double>(power);
+    return (steps * kLog2Low + kInverseLn10 * log(fraction)) + steps * kLog2High;
+}
+
+double Math::logOnePlus(double value) noexcept {
+    const double sum = 1.0 + value;
+    if (sum == 1.0 || std::isinf(sum)) {
+        return value;
+    }
+
+    // The part of the value that the sum lost scales the logarithm back.
+    return log(sum) * (value / (sum - 1.0));
+}
+
+float Math::pow(float base, float exponent) noexcept {
+    return toFloat(pow(static_cast<double>(base), static_cast<double>(exponent)));
+}
+
+// A small whole exponent multiplies the base and a half takes its root, so the powers that have an exact result give it. Any other power is the exponential of the exponent times the logarithm of the base. A base below 0 takes its sign from whether the exponent is odd.
+double Math::pow(double base, double exponent) noexcept {
+    static constexpr double kMostProducts = 64.0;
+
+    if (exponent == 0.0 || base == 1.0) {
+        return 1.0;
+    }
+    if (std::isnan(base) || std::isnan(exponent)) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+
+    const bool whole = std::trunc(exponent) == exponent;
+    if (base < 0.0 && std::isfinite(base) && !whole) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+
+    const double magnitude = std::fabs(base);
+    const double size = std::fabs(exponent);
+    double result = 1.0;
+    if (whole && size <= kMostProducts) {
+        const double product = multiply(magnitude, static_cast<int>(size));
+        result = exponent < 0.0 ? 1.0 / product : product;
+    } else if (exponent == 0.5) {
+        result = std::sqrt(magnitude);
+    } else if (magnitude != 1.0) {
+        result = exp(exponent * log(magnitude));
+    }
+
+    const bool odd = std::fmod(size, 2.0) == 1.0;
+    return std::signbit(base) && odd ? -result : result;
+}
+
+double Math::multiply(double value, int count) noexcept {
+    double result = 1.0;
+    double square = value;
+    for (int rest = count; rest > 0; rest /= 2) {
+        if (rest % 2 != 0) {
+            result *= square;
+        }
+        square *= square;
+    }
+    return result;
+}
+
+// The exponential of a third of the logarithm comes close, and one step of the method of Newton brings the cube back to the value, so the root of a whole cube is whole.
+double Math::cbrt(double value) noexcept {
+    if (value == 0.0 || !std::isfinite(value)) {
+        return value;
+    }
+
+    const double magnitude = std::fabs(value);
+    const double close = exp(log(magnitude) / 3.0);
+    const double root = close - (close * close * close - magnitude) / (3.0 * close * close);
+    return std::copysign(root, value);
+}
+
+float Math::toFloat(double value) noexcept {
+    constexpr double kLargest = std::numeric_limits<float>::max();
+    if (std::fabs(value) > kLargest) {
+        return value > 0.0 ? std::numeric_limits<float>::infinity() : -std::numeric_limits<float>::infinity();
+    }
+    return static_cast<float>(value);
+}
+
 double Math::sinNearZero(double angle) noexcept {
     static constexpr double kS1 = -1.66666666666666324348e-01;
     static constexpr double kS2 = 8.33333333332248946124e-03;
@@ -297,15 +474,24 @@ double Math::cosNearZero(double angle) noexcept {
     return rest + (((1.0 - rest) - half) + square * series);
 }
 
-// The quarter turn splits into a part of 33 bits and the rest, so the product with the count of quarter turns of any float angle up to a million radians is exact.
+// The quarter turn splits into a part of 33 bits and the rest, so the product with the count of quarter turns of any angle up to a million radians is exact. A larger angle first leaves out its whole turns.
 double Math::reduce(double angle, std::int64_t& quarters) noexcept {
     static constexpr double kTwoOverPi = 6.36619772367581382433e-01;
     static constexpr double kQuarterHigh = 1.57079632673412561417e+00;
     static constexpr double kQuarterLow = 6.07710050650619224932e-11;
 
-    const double count = std::nearbyint(angle * kTwoOverPi);
+    static constexpr double kTurn = 6.28318530717958623200e+00;
+    static constexpr double kMostExact = 1.0e6;
+
+    const double turned = std::fabs(angle) > kMostExact ? std::fmod(angle, kTurn) : angle;
+    if (std::isnan(turned)) {
+        quarters = 0;
+        return turned;
+    }
+
+    const double count = std::nearbyint(turned * kTwoOverPi);
     quarters = static_cast<std::int64_t>(count);
-    return (angle - count * kQuarterHigh) - count * kQuarterLow;
+    return (turned - count * kQuarterHigh) - count * kQuarterLow;
 }
 
 } // namespace haylen::math
