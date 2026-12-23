@@ -22,6 +22,7 @@ const ShaderResource::Attribute* ShaderResource::LayoutInfo::findAttribute(std::
 }
 
 gpu::Language ShaderResource::getLanguage(std::uint8_t target) noexcept {
+    static_assert(core::EnumNames<gpu::Language>::kNames.size() == ShaderPackage::kTargetCount + 1, "Every target of a package is one shader language after the first.");
     return static_cast<gpu::Language>(target + 1U);
 }
 

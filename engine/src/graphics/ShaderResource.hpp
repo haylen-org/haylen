@@ -177,7 +177,7 @@ struct ShaderResource {
         std::uint64_t key = 0;
         std::uint8_t requirements = 0;
         bool compute = false;
-        std::array<std::optional<Target>, 11> targets{};
+        std::array<std::optional<Target>, ShaderPackage::kTargetCount + 1> targets{};
     };
 
     [[nodiscard]] static bool isEngineBlock(std::string_view block) noexcept;
