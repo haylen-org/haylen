@@ -151,22 +151,26 @@ TEST_F(ComputeProgramTest, AsksAnAppThatRedrawsOnChangeForFramesWhileItCompiles)
     fixture.frames(settle);
     // clang-format off
     const auto countDrawn = [&](int frames) {
-        const std::uint64_t before = engine.getFrames().getMarker().drawn;
-        fixture.frames(frames);
-        return engine.getFrames().getMarker().drawn - before;
+        int drawn = 0;
+        for (int frame = 0; frame < frames; ++frame) {
+            fixture.frames(1);
+            drawn += engine.isDrawing() ? 1 : 0;
+        }
+
+        return drawn;
     };
     // clang-format on
-    EXPECT_EQ(countDrawn(10), 0U);
+    EXPECT_EQ(countDrawn(10), 0);
 
     fixture.device().getGpu().holdPipelines(true);
     const ComputeProgram program(graphics(), readShader(), "scatter");
     EXPECT_FALSE(program.isReady(graphics()));
-    EXPECT_EQ(countDrawn(10), 10U);
+    EXPECT_EQ(countDrawn(10), 10);
 
     fixture.device().getGpu().holdPipelines(false);
     ASSERT_TRUE(fixture.frameUntil([&] { return program.isReady(graphics()); }));
     fixture.frames(settle);
-    EXPECT_EQ(countDrawn(10), 0U);
+    EXPECT_EQ(countDrawn(10), 0);
 }
 
 // A program that does not compile says why, with the names of its shader and of itself, every time it is asked for, until its shader takes new contents.

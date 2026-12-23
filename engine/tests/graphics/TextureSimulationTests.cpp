@@ -35,9 +35,10 @@ class TextureSimulationTest : public ::testing::Test {
         return {.shader = Shader::parse(test::MaterialShaders::read("simulation"), "shaders/simulation.shader"), .width = kSide, .height = kSide, .states = {{.name = "position"}, {.name = "velocity"}}};
     }
 
-    // The programs of the null device decode on a worker too, so a test that counts the passes of its steps waits for them first.
-    void awaitPrograms(const TextureSimulation& simulation, FrameComposer& frames) {
-        ASSERT_TRUE(fixture.frameUntil([&] { return simulation.isReady(frames); }));
+    // Options whose programs compiled for a simulation before, which the simulations of one shader share. The programs of the null device decode on a worker, and the frames that wait for them also clear the states of the simulation that waits, so a test that counts the clears of a new one makes it with these.
+    void compilePrograms(const TextureSimulation::Options& options) {
+        const TextureSimulation first(composer, options);
+        ASSERT_TRUE(fixture.frameUntil([&] { return first.isReady(composer); }));
     }
 
     void playFrame() {
@@ -67,8 +68,9 @@ class TextureSimulationTest : public ::testing::Test {
 TEST_F(TextureSimulationTest, StepsItsStatesInOrderWithTheValuesOfEachCall) {
     gpu::NullDevice& device = fixture.device().getGpu();
     device.setRecordingDraws(true);
-    TextureSimulation simulation(composer, makeOptions());
-    awaitPrograms(simulation, composer);
+    TextureSimulation::Options options = makeOptions();
+    ASSERT_NO_FATAL_FAILURE(compilePrograms(options));
+    TextureSimulation simulation(composer, options);
     simulation.set("spring", std::array{0.25F, 1.0F, 0.0F, 0.0F});
     simulation.step(composer, 2);
     simulation.set("spring", std::array{0.5F, 1.0F, 0.0F, 0.0F});
@@ -143,8 +145,9 @@ TEST_F(TextureSimulationTest, ReportsAProgramThatDoesNotCompileOnce) {
 TEST_F(TextureSimulationTest, ClearsItsStatesInTheFirstFrameThatRenders) {
     FrameComposer inner(fixture.engine().getGraphics(), fixture.engine().getJobs());
     inner.joinFrames(composer, [&inner] { inner.renderFrame(); });
-    TextureSimulation simulation(inner, makeOptions());
-    awaitPrograms(simulation, inner);
+    TextureSimulation::Options options = makeOptions();
+    ASSERT_NO_FATAL_FAILURE(compilePrograms(options));
+    TextureSimulation simulation(inner, options);
     simulation.step(inner);
     inner.beginFrame(fixture.engine().getService<Viewport>(), math::Color::black());
     inner.endFrame(false);

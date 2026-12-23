@@ -34,10 +34,10 @@ TEST_F(TextureSimulationTest, StepsAndReadsItsStates) {
     fixture.runLua(kMake);
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(failure.ready)") == "true"; }));
 
-    // A program that no step took before compiles first, and the step waits for it.
+    // A program that no step took before compiles first, and the step waits for it. A program that is ready at once draws its step in the next frame, so the frame after that one is the first without a step.
     fixture.runLua("failure:step({programs = {velocity = 'halt'}})");
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(failure.ready)") == "true"; }));
-    fixture.frames(1);
+    fixture.frames(2);
     const std::size_t idle = fixture.device().getGpu().getLastFrame().passes.size();
     // clang-format off
     fixture.runLua(R"(

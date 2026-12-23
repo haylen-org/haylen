@@ -12,7 +12,7 @@ namespace haylen::core {
 // The requests of the frames of an app that redraws on change, the completeness of the frame that draws, which plugins push from their hooks instead of the engine asking each of them in every frame, the time of the frames that could draw and the markers of the frames, which any thread reads.
 class Frames final {
   public:
-    // Where the engine is in its frames: the number of the frame that runs, or of the last one that ran, from 1, the interned name of the stage whose hooks run, or 0 between frames, and the number of the last frame that drew.
+    // Where the engine is in its frames: the number of the frame that runs, or of the last one that ran, from 1, the interned name of the stage whose hooks run, or 0 between frames, and in `drawn` the number of the last frame that drew, which grows by the skipped frames too and so counts no drawn ones.
     struct Marker {
         std::uint64_t frame = 0;
         HaylenName stage = 0;
