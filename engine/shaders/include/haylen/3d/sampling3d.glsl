@@ -1,5 +1,8 @@
 // The ways a surface of 3D samples its textures without seams or repeats, which a program pastes into its fragment stage with `@include_block haylen_sampling3d` and every surface shader has: triplanar mapping, which projects a texture along the three axes of the world and blends the projections by the normal, so a steep slope or a cave shows no stretched texels, and stochastic tiling, which samples a texture three times at shifted places on a grid of hexagons and blends them, so a texture repeated over a large surface shows no pattern. Each function gives the places to sample and the weights to blend, and the surface samples its own textures there, since the shader languages pass no texture to a function.
 @block haylen_sampling3d
+// The meters after which the patterns that lie along the world start again. A texture repeats over them without a seam while its repeats in each meter have up to three decimals.
+const float kHaylenWorldRepeat = 1000.0;
+
 // The places of a triplanar lookup, from the projections of a point of the world along the x, y and z axes, and the weight of each projection.
 struct HaylenTriplanar {
     vec2 x;
@@ -54,16 +57,38 @@ vec2 haylen_stochastic_shift(ivec2 corner) {
     return vec2(value >> 8u) * (1.0 / 16777216.0);
 }
 
-// The stochastic lookup of texture coordinates, with the size of a cell of the grid in repeats of the texture: about 1 hides the repeats of most textures.
-HaylenStochastic haylen_stochastic(vec2 uv, float cell) {
+// The corner of the grid that stands for a corner in every period: the columns of the grid in a period along u, and half its rows in one along v, or 0 for a grid that never starts again. A period along v also moves half as many columns, since the grid is skewed.
+ivec2 haylen_stochastic_corner(ivec2 corner, ivec2 counts) {
+    if (counts.x <= 0) {
+        return corner;
+    }
+
+    int down = int(floor((float(corner.y) + 0.5) / float(2 * counts.y)));
+    ivec2 found = ivec2(corner.x + down * counts.y, corner.y - down * 2 * counts.y);
+    int across = int(floor((float(found.x) + 0.5) / float(counts.x)));
+    return ivec2(found.x - across * counts.x, found.y);
+}
+
+// The stochastic lookup of texture coordinates that count from a start, the same for the whole draw, such as `haylen_world_start` times the repeats in each meter, with the size of a cell of the grid in repeats of the texture. The shifts start again after each period, in repeats of the texture on both axes, or never with a period of 0. The start stays apart from the coordinates, so a large one takes nothing from their precision.
+HaylenStochastic haylen_stochastic_from(vec2 uv, vec2 start, float cell, vec2 period) {
     HaylenStochastic lookup;
     lookup.slope_x = dFdx(uv);
     lookup.slope_y = dFdy(uv);
 
     // The point on a grid of equilateral triangles, skewed into a grid of squares whose halves are the triangles.
-    vec2 point = uv * (3.46410162 / max(cell, 1e-3));
-    vec2 skewed = vec2(point.x - 0.57735027 * point.y, 1.15470054 * point.y);
-    ivec2 base = ivec2(floor(skewed));
+    float density = 3.46410162 / max(cell, 1e-3);
+    vec3 grid = density * vec3(1.0, 0.57735027, 1.15470054);
+    ivec2 counts = ivec2(0);
+    if (period.x > 0.0 && period.y > 0.0) {
+        // Whole cells fill a period, so the triangles stretch a little.
+        vec2 whole = max(floor(period * grid.xy + 0.5), vec2(1.0));
+        grid = vec3(whole.x / period.x, whole.y / period.y, 2.0 * whole.y / period.y);
+        counts = ivec2(whole);
+    }
+
+    vec2 first_cell = vec2(start.x * grid.x - start.y * grid.y, start.y * grid.z);
+    vec2 skewed = vec2(uv.x * grid.x - uv.y * grid.y, uv.y * grid.z) + fract(first_cell);
+    ivec2 base = ivec2(floor(skewed)) + ivec2(floor(first_cell));
     vec3 inside = vec3(fract(skewed), 0.0);
     inside.z = 1.0 - inside.x - inside.y;
 
@@ -76,10 +101,16 @@ HaylenStochastic haylen_stochastic(vec2 uv, float cell) {
         lookup.weights = vec3(-inside.z, 1.0 - inside.x, 1.0 - inside.y);
     }
 
-    lookup.first = uv + haylen_stochastic_shift(a);
-    lookup.second = uv + haylen_stochastic_shift(b);
-    lookup.third = uv + haylen_stochastic_shift(c);
+    vec2 place = uv + fract(start);
+    lookup.first = place + haylen_stochastic_shift(haylen_stochastic_corner(a, counts));
+    lookup.second = place + haylen_stochastic_shift(haylen_stochastic_corner(b, counts));
+    lookup.third = place + haylen_stochastic_shift(haylen_stochastic_corner(c, counts));
     return lookup;
+}
+
+// The stochastic lookup of texture coordinates, with the size of a cell of the grid in repeats of the texture: about 1 hides the repeats of most textures.
+HaylenStochastic haylen_stochastic(vec2 uv, float cell) {
+    return haylen_stochastic_from(uv, vec2(0.0), cell, vec2(0.0));
 }
 
 // Blends the three samples of a stochastic lookup. The weights narrow toward the nearest corner and lean toward the brighter sample, so the blend keeps the contrast of the texture instead of washing it into gray.

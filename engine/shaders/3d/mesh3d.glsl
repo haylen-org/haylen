@@ -11,6 +11,11 @@
 vec2 turn_coordinates(vec4 first, vec4 second, vec2 coordinates) {
     return vec2(dot(first.xyz, vec3(coordinates, 1.0)), dot(second.xyz, vec3(coordinates, 1.0)));
 }
+
+// A way between two coordinates through the two rows of a transform, which its offset leaves alone.
+vec2 scale_coordinates(vec4 first, vec4 second, vec2 way) {
+    return vec2(dot(first.xy, way), dot(second.xy, way));
+}
 @end
 
 @block mesh3d_maps
@@ -221,7 +226,7 @@ const int kMostReads = 1;
 const int kMostPlanes = 1;
 #endif
 
-// The reads of one texture of the material, which the surface samples itself, since the shader languages pass no texture to a function: one place along the texture coordinates, one on each plane of a projection, and three shifted places of stochastic tiling for each of those, each place with the slopes of its coordinates across the pixel, so the shifts and the planes never change the mip level. The surface writes the sample of each place into `samples`, then blends them.
+// The reads of one texture of the material, which the surface samples itself, since the shader languages pass no texture to a function: one place along the texture coordinates, one on each plane of a projection, and three shifted places of stochastic tiling for each of those, each place with the slopes of its coordinates across the pixel, so the shifts and the planes never change the mip level. The textures along the world hold the coordinates of its origin on each plane apart. The surface writes the sample of each place into `samples`, then blends them.
 struct TextureReads {
     int count;
     int plane_count;
@@ -233,6 +238,7 @@ struct TextureReads {
 #ifdef HAYLEN_EXTENSIONS
     HaylenTriplanar planes;
     HaylenStochastic tiles[kMostPlanes];
+    vec2 starts[kMostPlanes];
 #endif
 };
 
@@ -255,6 +261,7 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
 #ifdef HAYLEN_EXTENSIONS
     reads.planes = HaylenTriplanar(vec2(0.0), vec2(0.0), vec2(0.0), vec3(1.0, 0.0, 0.0));
     for (int plane = 0; plane < kMostPlanes; ++plane) {
+        reads.starts[plane] = vec2(0.0);
         reads.tiles[plane] = HaylenStochastic(vec2(0.0), vec2(0.0), vec2(0.0), vec3(1.0, 0.0, 0.0), vec2(0.0), vec2(0.0));
     }
     if (projection.x > 0.5) {
@@ -263,6 +270,16 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
         reads.coordinates[0] = turn_coordinates(first, second, reads.planes.x);
         reads.coordinates[1] = turn_coordinates(first, second, reads.planes.y);
         reads.coordinates[2] = turn_coordinates(first, second, reads.planes.z);
+    }
+
+    // The textures along the world count from the place of its origin, which stays apart from the coordinates of the point, so they keep their precision, and the random shifts start again where the world does.
+    vec2 period = vec2(0.0);
+    if (projection.x > 0.5 && projection.x < 1.5) {
+        vec3 start = haylen_world_start() * projection.y;
+        reads.starts[0] = scale_coordinates(first, second, start.zy);
+        reads.starts[1] = scale_coordinates(first, second, start.xz);
+        reads.starts[2] = scale_coordinates(first, second, start.xy);
+        period = scale_coordinates(abs(first), abs(second), vec2(kHaylenWorldRepeat * projection.y));
     }
 #endif
     for (int plane = 0; plane < kMostPlanes; ++plane) {
@@ -275,7 +292,7 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
             vec2 coordinates = reads.coordinates[plane];
 #ifdef HAYLEN_EXTENSIONS
             if (projection.w > 0.5) {
-                HaylenStochastic tile = haylen_stochastic(coordinates, 1.0);
+                HaylenStochastic tile = haylen_stochastic_from(coordinates, reads.starts[plane], 1.0, period);
                 reads.tiles[plane] = tile;
                 reads.places[plane * 3] = tile.first;
                 reads.places[plane * 3 + 1] = tile.second;
@@ -288,6 +305,9 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
             } else {
 #endif
                 reads.places[plane] = coordinates;
+#ifdef HAYLEN_EXTENSIONS
+                reads.places[plane] += fract(reads.starts[plane]);
+#endif
                 reads.across[plane] = dFdx(coordinates) * haylen_texture_scale();
                 reads.down[plane] = dFdy(coordinates) * haylen_texture_scale();
                 reads.count += 1;

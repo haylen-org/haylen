@@ -175,6 +175,22 @@ vec4 color = textureGrad(sampler2D(paint_texture, paint_sampler), f.uv, dFdx(f.u
 
 The library `haylen/3d/sampling3d.glsl`, which the contract includes, gives surfaces two lookups that hide the tiles of a texture. Triplanar mapping, `haylen_triplanar` with `haylen_triplanar_blend` and `haylen_triplanar_normal`, takes a texture along the three axes of the world and blends the projections by the normal, so steep faces and caves show no stretched texels. Stochastic tiling, `haylen_stochastic` with `haylen_stochastic_blend`, samples a texture at three shifted places of a grid of hexagons and blends them, so a texture repeated over a large surface shows no pattern. Each function gives the places to sample and the weights to blend, and the surface samples its own textures there, since the shader languages pass no texture to a function. The function `haylen_coordinate_frame(f, normal, coordinates)` gives the frame in the world of any two coordinates that run over the surface, such as the coordinates of one plane of a triplanar lookup, so a normal texture read along them tilts the normal the right way, as `haylen_map_normal` does along the texture coordinates.
 
+### Textures along the world in a surface shader
+
+A large world moves its [origin](world-cells.md), and the positions that a surface shader reads then count from the new place. A pattern that reads `f.world_position` alone would jump. The function `haylen_world_start()` gives the place that the origin stands at now, in meters without its whole repeats of `kHaylenWorldRepeat`, 1000 meters. A texture along the world adds its share of a repeat, and stochastic tiling takes it as the start of its grid through `haylen_stochastic_from(uv, start, cell, period)`:
+
+```glsl
+vec2 uv = f.world_position.xz * repeats;
+vec2 start = haylen_world_start().xz * repeats;
+
+vec4 plain = texture(sampler2D(moss_texture, moss_sampler), uv + fract(start));
+
+HaylenStochastic tile = haylen_stochastic_from(uv, start, 1.0, vec2(kHaylenWorldRepeat * repeats));
+vec4 first = textureGrad(sampler2D(moss_texture, moss_sampler), tile.first, tile.slope_x, tile.slope_y);
+```
+
+The start stays apart from the coordinates of the point, so a surface far from the origin keeps the precision of its texture. The pattern stays in place while `repeats`, the repeats in each meter, has up to three decimals.
+
 ## Uniforms and textures of a material
 
 The uniform blocks of a surface shader take the bindings 1, 6 and 7, and its textures with their samplers take the bindings 0 to 4, since the renderer keeps the others for the view, the draw, the lights, the shadows and the light of the screen. A uniform keeps zeros until the material sets it, and a texture that the material lacks, of any kind, reads as white.

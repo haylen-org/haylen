@@ -76,6 +76,7 @@
 #include "3d/graphics/SplatOrders3D.hpp"
 #include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
+#include "3d/graphics/WorldPattern3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "core/NameSuccession.hpp"
 #include "haylen/3d/graphics/Afterimage3D.hpp"
@@ -1041,6 +1042,7 @@ struct Renderer3D::State {
         std::size_t weightedDraws = 0;
         std::size_t softDraws = 0;
         std::array<float, 4> depthNumbers{};
+        math::Vec3 patternStart;
         bool split = false;
         graphics::GpuObject<gpu::Device::Image> weightedSums;
         graphics::GpuObject<gpu::Device::Image> revealage;
@@ -1454,7 +1456,7 @@ struct Renderer3D::State {
         std::array<float, 4> pixels{};
     };
 
-    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera and the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along, the positions and sides of the eyes, whether the light of the material is already premultiplied, whether it shades flat, whether it dithers and whether its blend adds, and the lower and the upper 16 of the layers by which the instance takes decals, the share of the points that a changing level of detail draws and whether the instance takes the shadows of the lights.
+    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera and the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along, the positions and sides of the eyes, whether the light of the material is already premultiplied, whether it shades flat, whether it dithers and whether its blend adds, and the lower and the upper 16 of the layers by which the instance takes decals, the share of the points that a changing level of detail draws, whether the instance takes the shadows of the lights, and where the patterns along the world start.
     struct DrawBlock {
         std::array<float, 4> settings{};
         std::array<float, 3> eye{};
@@ -1468,6 +1470,7 @@ struct Renderer3D::State {
         std::array<float, 4> eyeSides{};
         std::array<float, 4> material{};
         std::array<float, 4> receiver{};
+        std::array<float, 4> origin{};
 
         // Only the programs that cut read the clip planes with the numbers of their sets, so the block of every other program ends before them.
         std::array<std::array<float, 4>, ClipPlanes3D::kMaxPlanes> clipPlanes{};
@@ -3898,6 +3901,7 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         const bool adds = blends && options.blend == Material3D::Blend::Additive;
         block.material = {premultiplied ? 1.0F : 0.0F, options.flatShading ? 1.0F : 0.0F, options.dither ? 1.0F : 0.0F, adds ? 1.0F : 0.0F};
         block.receiver = {static_cast<float>(receiver.layers & 0xFFFFU), static_cast<float>(receiver.layers >> 16U), static_cast<float>(fade) / static_cast<float>(LodLevels3D::kSteps), receiver.shadows ? 1.0F : 0.0F};
+        block.origin = {view.patternStart.x, view.patternStart.y, view.patternStart.z, 0.0F};
         if (view.eyeLayer == 0) {
             block.eyes = view.stereoBlock.eye;
         }
@@ -16160,6 +16164,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         view.block.time = static_cast<float>(buffer.time);
         view.block.previousTime = static_cast<float>(buffer.previousTime);
         view.previousSkyTime = std::exchange(view.skyTime, current.findSkyTime(view, buffer.time));
+        view.patternStart = WorldPattern3D::wrap(view.world->getOrigin());
         if (view.eyeLayer == 0) {
             State::writeStereoBlock(view, current.views[*view.partner]);
         }

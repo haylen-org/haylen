@@ -4,12 +4,13 @@
 #include <cmath>
 #include <cstdint>
 
+#include "3d/graphics/WorldPattern3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
-// The quad faces the cut side. Its `y` runs up along the plane in the frame, or to the back on a level one, so a texture stands upright on a wall. The matrix lies at the middle of the quad and the texture coordinates count in numbers of 64 bits, so a cap far from the origin keeps its place and its pattern. The coordinates leave out whole kilometers, which every texture repeats over whose scale has up to three decimals.
+// The quad faces the cut side. Its `y` runs up along the plane in the frame, or to the back on a level one, so a texture stands upright on a wall. The matrix lies at the middle of the quad and the texture coordinates count in numbers of 64 bits, so a cap far from the origin keeps its place and its pattern.
 ClipCap3D::ClipCap3D(const Material3D& surface, const ClipPlanes3D& planes, std::size_t index, const ClipGroups3D::Frame& frame, const math::Sphere3D& body) : material(surface), cut(planes.getCapPlanes(index)) {
     const math::Plane3D& capped = planes.getPlanes()[index];
     plane.add(std::span(&capped, 1), ClipPlanes3D::Mode::Union);
@@ -32,8 +33,7 @@ ClipCap3D::ClipCap3D(const Material3D& surface, const ClipPlanes3D& planes, std:
 }
 
 float ClipCap3D::measure(const math::DVec3& offset, math::Vec3 axis) noexcept {
-    constexpr double kPeriod = 1000.0;
-    return static_cast<float>(std::remainder(offset.x * axis.x + offset.y * axis.y + offset.z * axis.z, kPeriod));
+    return WorldPattern3D::wrap(offset.x * axis.x + offset.y * axis.y + offset.z * axis.z);
 }
 
 math::Mat4 ClipCap3D::getMove(const ClipGroups3D::Frame& frame) {

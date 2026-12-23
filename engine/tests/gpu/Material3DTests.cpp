@@ -771,6 +771,34 @@ TEST_P(GpuMaterial3DTest, MovesAProjectedTextureWithItsMeshOnlyInItsOwnSpace) {
     }
 }
 
+// A texture along the world stays where it is as the origin of the world moves, plain and with the random shifts of stochastic tiling, also where the origin crosses the kilometer after which the pattern starts again.
+TEST_P(GpuMaterial3DTest, KeepsATextureOfTheWorldInItsPlaceAsTheOriginMoves) {
+    constexpr float kScale = 0.7F;
+    constexpr float kDifference = 0.05F;
+    for (const bool stochastic : {false, true}) {
+        coverView({.baseColorTexture = makeSplit(), .roughness = 1.0F, .projection = graphics3d::Material3D::Projection::World, .projectionScale = kScale, .stochasticTiling = stochastic, .specular = 0.0F}, math::Math::kPi / 6.0F);
+        addSky();
+        const graphics::Device::TargetLight before = readLight(3);
+
+        for (const math::DVec3& offset : {math::DVec3{413.3, 27.9, -360.1}, math::DVec3{1204.6, -31.7, 777.7}}) {
+            world->setOrigin(world->getOrigin() + offset);
+            camera.shiftOrigin(offset);
+            const graphics::Device::TargetLight after = readLight(3);
+
+            // The positions round at other places around the new origin, which may turn the pixels on an edge between two texels, while a texture that moved turns a large share of the view.
+            int turned = 0;
+            for (int y = 0; y < kSize; ++y) {
+                for (int x = 0; x < kSize; ++x) {
+                    turned += (getLight(after, x, y) - getLight(before, x, y)).getLength() > kDifference ? 1 : 0;
+                }
+            }
+            EXPECT_LT(turned, kSize * kSize / 25) << (stochastic ? "Stochastic tiling" : "Plain tiling") << " around " << world->getOrigin().x << " meters.";
+        }
+
+        camera.shiftOrigin(world->getOrigin() * -1.0);
+    }
+}
+
 // Stochastic tiling reads a repeated texture at three places that the corners of its grid shift at random and blends them toward the nearest corner and the brighter read, so the repeats that plain tiling shows are gone.
 TEST_P(GpuMaterial3DTest, TilesATextureAtRandomWithoutItsRepeats) {
     constexpr int kTexels = 4;
