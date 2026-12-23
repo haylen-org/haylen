@@ -96,7 +96,7 @@ void VisibilityComponent3D::Sight::see(const RenderWorld3D::View& view) {
             continue;
         }
 
-        const math::Box3D box = math::Box3D::fromCenter(settings.center, settings.size * 0.5F).transformed(watch->node.getWorldMatrix());
+        const math::Box3D box = math::Box3D::fromCenter(settings.center, settings.size).transformed(watch->node.getWorldMatrix());
         watch->seen = frustum.classify(box) != math::Frustum3D::Containment::Outside;
     }
 }
