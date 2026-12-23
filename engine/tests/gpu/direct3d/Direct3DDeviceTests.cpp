@@ -442,7 +442,7 @@ TEST_P(Direct3DDeviceTest, RepeatsAFrameWithoutAllocatingAndMeasuresTheGpu) {
 
         EXPECT_EQ(tracker.getTotal(), 0U);
     }
-    EXPECT_TRUE(device->getGpuFrameSeconds().has_value());
+    EXPECT_TRUE(device->getGpuFrameTime().has_value());
 }
 
 // Frames that start to outrun the GPU, after frames it kept up with, write their buffers into the upload memory of the frame that ended before the frames in flight, so they allocate nothing.
@@ -574,9 +574,9 @@ TEST_P(Direct3DDeviceTest, MeasuresTheCopiesOfAFrame) {
     device->commit();
     device->commit();
 
-    const std::optional<double> seconds = device->getGpuFrameSeconds();
-    ASSERT_TRUE(seconds.has_value());
-    EXPECT_GT(*seconds, 0.001);
+    const std::optional<gpu::Device::GpuFrameTime> time = device->getGpuFrameTime();
+    ASSERT_TRUE(time.has_value());
+    EXPECT_GT(time->seconds, 0.001);
 }
 
 INSTANTIATE_TEST_SUITE_P(Direct3D, Direct3DDeviceTest, ::testing::ValuesIn(Direct3DDeviceTest::getCompiledApis()), [](const ::testing::TestParamInfo<Api>& parameter) { return parameter.param == Api::Direct3D11 ? std::string("Direct3D11") : std::string("Direct3D12"); });

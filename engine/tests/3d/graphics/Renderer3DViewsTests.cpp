@@ -246,6 +246,27 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
     EXPECT_EQ(engine.getError(), nullptr);
 }
 
+// Without a budget of its own, the dynamic resolution takes the time between two frames from the session that paces them, here a headset of 72 hertz beside a window of 60 hertz.
+TEST_F(Renderer3DViewsTest, FollowsTheFrameRateOfARunningXrSessionInTheDynamicResolution) {
+    core::Engine& engine = fixture.engine();
+    getGpu().measureFrames(0.014);
+    getRenderer().setDynamicResolution(DynamicResolution3D::Options{});
+    fixture.frames(20);
+    EXPECT_EQ(getRenderer().getDynamicResolution().getScale(), 1.0F);
+
+    runtime.grant(xr::Session::Mode::ImmersiveVr);
+    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    std::shared_ptr<xr::Session> session;
+    engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(xr::Session::State::Ready);
+    provided->report(xr::Session::State::Focused);
+    fixture.frames(20);
+    EXPECT_LT(getRenderer().getDynamicResolution().getScale(), 1.0F);
+    EXPECT_EQ(engine.getError(), nullptr);
+}
+
 // The views of a session of augmented reality show the image of the camera that its runtime publishes behind the world, one background for each eye, which both eyes draw in one draw of a pass of two views, unless the app turns the image off.
 TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));

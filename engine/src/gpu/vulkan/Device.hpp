@@ -100,7 +100,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] NativeScope beginNativeScope(std::span<const NativeUse> uses) override;
     void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
-    [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
+    [[nodiscard]] std::optional<GpuFrameTime> getGpuFrameTime() const noexcept override;
     void setPassTiming(bool enabled) override;
     [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
@@ -666,7 +666,7 @@ class Device final : public gpu::Device {
     bool withWindow = false;
     std::uint64_t nextSerial = 1;
     std::uint64_t completedSerial = 0;
-    std::optional<double> gpuFrameSeconds;
+    std::optional<GpuFrameTime> gpuFrameTime;
     PassTimes passTimes{kFramesInFlight};
     // The pass that is being timed and the occlusion query that is open.
     std::optional<std::size_t> timedPass;

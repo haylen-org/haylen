@@ -406,8 +406,8 @@ int DebugBinding::frame(lua_State* L) {
     lua::Stack::push(L, profiler.getFramesPerSecond());
     lua_setfield(L, -2, "fps");
 
-    if (const std::optional<double> gpu = lua::Runtime::getEngine(L).getGraphics().getGpuFrameSeconds()) {
-        lua::Stack::push(L, *gpu * 1000.0);
+    if (const std::optional<gpu::Device::GpuFrameTime> gpu = lua::Runtime::getEngine(L).getGraphics().getGpuFrameTime()) {
+        lua::Stack::push(L, gpu->seconds * 1000.0);
         lua_setfield(L, -2, "gpuMilliseconds");
     }
 

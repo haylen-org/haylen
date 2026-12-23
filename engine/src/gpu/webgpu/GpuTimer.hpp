@@ -34,7 +34,9 @@ class GpuTimer final {
     // Maps the buffer of the frame once the frame is submitted, and moves on to the next frame.
     void submitted() noexcept;
 
-    [[nodiscard]] std::optional<double> getSeconds() const noexcept;
+    [[nodiscard]] std::optional<Device::GpuFrameTime> getTime() const noexcept {
+        return time;
+    }
 
     void setPassTiming(bool enabled) noexcept {
         passTimes.setEnabled(enabled);
@@ -78,7 +80,7 @@ class GpuTimer final {
     bool started = false;
     bool measuring = false;
     WGPUPassTimestampWrites writes = WGPU_PASS_TIMESTAMP_WRITES_INIT;
-    std::optional<double> seconds;
+    std::optional<Device::GpuFrameTime> time;
 };
 
 } // namespace haylen::gpu::webgpu

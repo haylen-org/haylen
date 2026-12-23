@@ -97,6 +97,8 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/FilePreviews.hpp"
+#include "haylen/xr/Session.hpp"
+#include "haylen/xr/Xr.hpp"
 
 namespace haylen::graphics3d {
 
@@ -643,7 +645,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     media->videos.update();
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
-    renderer.setGpuSeconds(engine.getGraphics().getGpuFrameSeconds(), getFrameInterval(engine));
+    renderer.setGpuTime(engine.getGraphics().getGpuFrameTime(), getFrameInterval(engine));
     const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
     renderer.setReducedMotion(accessibility.reducedMotion);
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);
@@ -653,8 +655,17 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getWindow().getDpiScale());
 }
 
-// The app plays a frame at every refresh of its display, or at the frame rate that it asks for where that is slower. A display that tells no refresh counts as one of 60 hertz.
+// The app plays a frame at every refresh of its display, or at the frame rate that it asks for where that is slower. A display that tells no refresh counts as one of 60 hertz. A session of XR that runs paces the frames instead, at the rate of its runtime where it tells one.
 double Graphics3DPlugin::getFrameInterval(core::Engine& engine) {
+    if (const xr::Xr* xr = engine.findService<xr::Xr>()) {
+        for (const std::shared_ptr<xr::Session>& session : xr->getSessions()) {
+            const float rate = session->isRunning() ? session->getFrameRate() : 0.0F;
+            if (rate > 0.0F) {
+                return 1.0 / static_cast<double>(rate);
+            }
+        }
+    }
+
     const float refresh = engine.getDisplays().getWindowDisplay().refreshRate;
     const double shown = refresh > 0.0F ? static_cast<double>(refresh) : 60.0;
     const int asked = engine.getWindow().getFrameRate();

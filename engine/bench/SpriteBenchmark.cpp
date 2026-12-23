@@ -148,8 +148,9 @@ class SpriteBenchmark final : public core::Application {
 
         // Adds the time the GPU took for the last frame it finished, where the device measures it.
         void addGpuTime(core::Engine& engine) {
-            if (const std::optional<double> seconds = engine.getGraphics().getGpuFrameSeconds()) {
-                gpuSeconds += *seconds;
+            if (const std::optional<gpu::Device::GpuFrameTime> time = engine.getGraphics().getGpuFrameTime(); time && time->frame != lastGpuFrame) {
+                lastGpuFrame = time->frame;
+                gpuSeconds += time->seconds;
                 ++gpuFrames;
             }
         }
@@ -243,6 +244,7 @@ class SpriteBenchmark final : public core::Application {
         double workMilliseconds = 0.0;
         double gpuSeconds = 0.0;
         int gpuFrames = 0;
+        std::uint64_t lastGpuFrame = 0;
         std::chrono::steady_clock::time_point previousFrame;
         std::vector<assets::Handle<graphics::Texture>> textures;
         int loading = 0;

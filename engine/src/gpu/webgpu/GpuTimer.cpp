@@ -62,7 +62,7 @@ const WGPUPassTimestampWrites* GpuTimer::nextPass(std::string_view label, bool c
         collect();
         measuring = states[current] == State::Free;
         if (measuring) {
-            passTimes.beginFrame(current);
+            passTimes.beginFrame(current, submissions + 1U);
         }
     }
 
@@ -137,15 +137,11 @@ void GpuTimer::read(std::size_t index) {
     wgpuBufferUnmap(slot.readback);
 
     const std::span<const std::uint64_t> measured = std::span(times).first(std::size_t{slot.mapped} * 2U);
-    if (const std::optional<double> frame = timeline.addFrame(slot.frame, measured)) {
-        seconds = frame;
+    if (const std::optional<double> seconds = timeline.addFrame(slot.frame, measured)) {
+        time = {.seconds = *seconds, .frame = slot.frame};
     }
 
     passTimes.finishFrame(index, measured);
-}
-
-std::optional<double> GpuTimer::getSeconds() const noexcept {
-    return seconds;
 }
 
 } // namespace haylen::gpu::webgpu

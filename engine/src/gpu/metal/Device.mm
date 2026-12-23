@@ -209,7 +209,6 @@ struct Device::Native {
     struct Signals {
         dispatch_semaphore_t semaphore = dispatch_semaphore_create(kFramesInFlight);
         std::atomic<std::uint64_t> completed = 0;
-        std::atomic<double> gpuSeconds = 0.0;
         std::atomic<double> inputAge = 0.0;
         std::atomic<bool> lost = false;
 
@@ -217,6 +216,7 @@ struct Device::Native {
         std::array<std::atomic<bool>, kFramesInFlight> failed{};
         std::mutex mutex;
         std::vector<std::string> errors;
+        std::optional<GpuFrameTime> gpuTime;
     };
 
     // The number of the first frame, since the count of the frames that the GPU finished is 0 before any.
@@ -537,7 +537,11 @@ bool Device::Native::isLostError(NSInteger code) noexcept {
 void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame) {
     state.failed[static_cast<std::size_t>(frame % kFramesInFlight)].store(commands.status != MTLCommandBufferStatusCompleted, std::memory_order_relaxed);
     if (commands.status == MTLCommandBufferStatusCompleted) {
-        state.gpuSeconds.store(commands.GPUEndTime - commands.GPUStartTime, std::memory_order_relaxed);
+        const double seconds = commands.GPUEndTime - commands.GPUStartTime;
+        if (seconds > 0.0) {
+            const std::scoped_lock lock(state.mutex);
+            state.gpuTime = {.seconds = seconds, .frame = frame};
+        }
     } else if (commands.status == MTLCommandBufferStatusError) {
         const NSInteger code = commands.error.code;
         const bool lost = isLostError(code);
@@ -1206,9 +1210,9 @@ void Device::endNativeScope(std::span<const NativeUse> left) {
     }
 }
 
-std::optional<double> Device::getGpuFrameSeconds() const noexcept {
-    const double seconds = native->signals->gpuSeconds.load(std::memory_order_relaxed);
-    return seconds > 0.0 ? std::optional<double>(seconds) : std::nullopt;
+std::optional<gpu::Device::GpuFrameTime> Device::getGpuFrameTime() const noexcept {
+    const std::scoped_lock lock(native->signals->mutex);
+    return native->signals->gpuTime;
 }
 
 std::optional<double> Device::getInputAge() const noexcept {
@@ -2624,7 +2628,7 @@ void Device::openFrame() {
     const bool failed = native->signals->failed[native->frameSlot].load(std::memory_order_relaxed);
     native->collectQueries(failed);
     if (native->passCounters) {
-        native->passCounters->beginFrame(native->frameSlot, failed);
+        native->passCounters->beginFrame(native->frameSlot, native->frameNumber, failed);
     }
 
     @autoreleasepool {

@@ -50,8 +50,8 @@ std::string OffscreenSwapchain::getAdapterName() const {
     return device->getAdapterName();
 }
 
-std::optional<double> OffscreenSwapchain::getGpuFrameSeconds() const noexcept {
-    return device->getGpuFrameSeconds();
+std::optional<gpu::Device::GpuFrameTime> OffscreenSwapchain::getGpuFrameTime() const noexcept {
+    return device->getGpuFrameTime();
 }
 
 void OffscreenSwapchain::setPassTiming(bool enabled) {

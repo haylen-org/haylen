@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -330,10 +332,10 @@ TEST_P(GpuLifetimeTest, DestroysObjectsWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
-// A device that measures the GPU reports the time of the frames it finished.
+// A device that measures the GPU reports the time of the frames it finished, each under a number of its own.
 TEST_P(GpuLifetimeTest, MeasuresTheFramesOfTheGpuWhereItCan) {
     if (!capabilities().gpuTiming) {
-        EXPECT_FALSE(device().getGpuFrameSeconds().has_value());
+        EXPECT_FALSE(device().getGpuFrameTime().has_value());
         return;
     }
 
@@ -342,13 +344,19 @@ TEST_P(GpuLifetimeTest, MeasuresTheFramesOfTheGpuWhereItCan) {
     const Device::Pipeline pipeline = makePlanePipeline(formats);
     const Device::Buffer buffer = device().makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-timed"});
     const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
-    while (!device().getGpuFrameSeconds() && std::chrono::steady_clock::now() < deadline) {
+    std::vector<Device::GpuFrameTime> times;
+    while (times.size() < 3 && std::chrono::steady_clock::now() < deadline) {
         drawFrame(target, pipeline, buffer, math::Color::white());
         test::EventLoop::yield();
+        const std::optional<Device::GpuFrameTime> time = device().getGpuFrameTime();
+        if (time && (times.empty() || time->frame != times.back().frame)) {
+            times.push_back(*time);
+        }
     }
 
-    ASSERT_TRUE(device().getGpuFrameSeconds().has_value());
-    EXPECT_GE(*device().getGpuFrameSeconds(), 0.0);
+    ASSERT_EQ(times.size(), 3U);
+    EXPECT_TRUE(std::ranges::is_sorted(times, {}, &Device::GpuFrameTime::frame));
+    EXPECT_TRUE(std::ranges::all_of(times, [](const Device::GpuFrameTime& time) { return time.seconds >= 0.0; }));
     device().destroy(buffer);
 }
 

@@ -139,8 +139,8 @@ std::string NullDevice::getAdapterName() const {
     return {};
 }
 
-std::optional<double> NullDevice::getGpuFrameSeconds() const noexcept {
-    return std::nullopt;
+std::optional<Device::GpuFrameTime> NullDevice::getGpuFrameTime() const noexcept {
+    return frameTime;
 }
 
 void NullDevice::setPassTiming(bool enabled) {
@@ -982,8 +982,12 @@ void NullDevice::commit() {
     std::swap(lastDraws, draws);
     draws.clear();
 
+    if (features.gpuTiming) {
+        frameTime = {.seconds = frameSeconds, .frame = frame};
+    }
+
     passTimes.finishFrame(0, std::span<const double>(passSeconds));
-    passTimes.beginFrame(0);
+    passTimes.beginFrame(0, frame + 1);
     querySets.forEach([](QuerySetState& state) { state.results.collect(0, [&state](std::uint32_t index) { return static_cast<bool>(state.visible[index]); }); });
     ++frame;
     lost = losesAtCommit;

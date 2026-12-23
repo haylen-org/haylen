@@ -49,12 +49,12 @@ id<MTLCounterSet> PassCounters::findTimestamps(id<MTLDevice> device) {
     return nil;
 }
 
-void PassCounters::beginFrame(std::size_t slot, bool failed) {
+void PassCounters::beginFrame(std::size_t slot, std::uint64_t frame, bool failed) {
     if (!failed && times.getPassCount(slot) != 0) {
         collect(slot);
     }
 
-    times.beginFrame(slot);
+    times.beginFrame(slot, frame);
 }
 
 void PassCounters::measure(MTLRenderPassDescriptor* pass, std::size_t slot, std::string_view label) {

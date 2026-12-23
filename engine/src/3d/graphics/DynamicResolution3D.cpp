@@ -27,18 +27,23 @@ void DynamicResolution3D::stop() noexcept {
     change(1.0F);
 }
 
-void DynamicResolution3D::addFrame(double gpuSeconds, double interval) noexcept {
-    if (!options) {
+void DynamicResolution3D::addFrame(const gpu::Device::GpuFrameTime& time, double interval) noexcept {
+    if (!options || time.frame == heardFrame) {
         return;
     }
 
-    if (lateFrames > 0) {
-        --lateFrames;
+    // The device that replaces a lost one counts its frames from the start, and every one of them draws at the scale of now.
+    if (time.frame < heardFrame) {
+        staleFrame = 0;
+    }
+
+    heardFrame = time.frame;
+    if (heardFrame <= staleFrame) {
         return;
     }
 
     const double budget = options->budget ? static_cast<double>(*options->budget) : interval * kBudgetShare;
-    const double load = gpuSeconds / budget;
+    const double load = time.seconds / budget;
 
     // The least load of the slow frames tells what every one of them needed, so a spike among them never lowers the scale further.
     leastLoad = slowFrames > 0 ? std::min(leastLoad, load) : load;
@@ -61,7 +66,7 @@ void DynamicResolution3D::addFrame(double gpuSeconds, double interval) noexcept 
 
 void DynamicResolution3D::change(float value) noexcept {
     if (value != scale) {
-        lateFrames = kLateFrames;
+        staleFrame = heardFrame + kLateFrames;
     }
 
     scale = value;

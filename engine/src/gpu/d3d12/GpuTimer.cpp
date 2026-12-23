@@ -8,7 +8,7 @@
 
 namespace haylen::gpu::d3d12 {
 
-GpuTimer::GpuTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t frames) : measured(frames, false), transferred(frames, false), passTimes(frames) {
+GpuTimer::GpuTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t frames) : measured(frames, false), transferred(frames, false), numbers(frames, 0), passTimes(frames) {
     const D3D12_QUERY_HEAP_DESC heap{.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP, .Count = static_cast<UINT>(frames * kTimestamps), .NodeMask = 0};
     direct3d::HResult::check(device.CreateQueryHeap(&heap, IID_PPV_ARGS(queries.GetAddressOf())), "create the timestamp queries of the frames");
 
@@ -34,7 +34,8 @@ GpuTimer::GpuTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t 
 
 void GpuTimer::begin(ID3D12GraphicsCommandList& list, std::size_t frame) {
     transferred[frame] = false;
-    passTimes.beginFrame(frame);
+    numbers[frame] = ++number;
+    passTimes.beginFrame(frame, number);
     list.EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, static_cast<UINT>(frame * kTimestamps + 1));
 }
 
@@ -76,7 +77,7 @@ void GpuTimer::collect(std::size_t frame) {
     const std::uint64_t start = mapped[frame * kTimestamps + (transferred[frame] ? 0U : 1U)];
     const std::uint64_t finish = mapped[frame * kTimestamps + 2];
     if (finish >= start) {
-        seconds = static_cast<double>(finish - start) / frequency;
+        time = {.seconds = static_cast<double>(finish - start) / frequency, .frame = numbers[frame]};
     }
 
     const std::size_t count = passTimes.getPassCount(frame) * 2U;

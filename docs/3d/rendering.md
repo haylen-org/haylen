@@ -589,7 +589,7 @@ renderer.setDynamicResolution(haylen::graphics3d::DynamicResolution3D::Options{.
 ```
 
 - The scale of the moment multiplies the `resolutionScale` of each camera, so that number stays the largest size of its views. The scale moves in steps of 0.05, from 1 down to `minimum`.
-- Without a `budget`, a frame may take nine tenths of the time between two frames, which comes from the refresh of the display and the [`window.frameRate`](../lua-api/window.md#windowframerate) of the app.
+- Without a `budget`, a frame may take nine tenths of the time between two frames, which comes from the refresh of the display and the [`window.frameRate`](../lua-api/window.md#windowframerate) of the app. While a session of [XR](../xr/xr.md) runs, it comes from the frame rate of its runtime, where the runtime tells one.
 - The scale falls once three frames in a row pass the budget, straight to the size that fits, so one slow frame changes nothing. It climbs one step after 45 frames in a row that leave room for the larger size, so it never swings between two steps.
 - The time is the one of the whole frame, with the 2D, the GUIs and the shadows. When these alone pass the budget, the views stay at `minimum`.
 - The views on the screen follow the scale. A view of a render target, such as a mirror or a map, and the views of an XR session follow it when their camera sets `dynamicResolution = true`, and a camera with `false` keeps its size everywhere. A camera with a `renderHeight` and every [capture](#captures) keep their size too.

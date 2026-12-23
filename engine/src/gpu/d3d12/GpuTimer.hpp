@@ -30,8 +30,8 @@ class GpuTimer final {
     // Reads the timestamps of the frame, which the GPU finished.
     void collect(std::size_t frame);
 
-    [[nodiscard]] std::optional<double> getSeconds() const noexcept {
-        return seconds;
+    [[nodiscard]] std::optional<Device::GpuFrameTime> getTime() const noexcept {
+        return time;
     }
 
     void setPassTiming(bool enabled) noexcept {
@@ -53,7 +53,9 @@ class GpuTimer final {
     double frequency = 0.0;
     std::vector<bool> measured;
     std::vector<bool> transferred;
-    std::optional<double> seconds;
+    std::optional<Device::GpuFrameTime> time;
+    std::uint64_t number = 0;
+    std::vector<std::uint64_t> numbers;
     PassTimes passTimes;
     std::optional<std::size_t> openPass;
 };

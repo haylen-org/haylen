@@ -246,8 +246,8 @@ class Device final {
     // The name of the graphics API the device draws through, from `core::EnumNames<gpu::Api>`: `metal`, `direct3D12`, `direct3D11`, `vulkan`, `openGl`, `openGlEs`, `webGl2`, `webGpu`, `port` for the device of a port, or `none` where nothing draws, such as the headless platform of tests.
     [[nodiscard]] std::string_view getApiName() const;
 
-    // The seconds the GPU took for the last frame that it finished, which lags the frame that runs by a frame or two, or nothing where the GPU device does not measure it, as its capability `gpuTiming` tells.
-    [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept;
+    // The time that the GPU took for the last frame that it finished, with the number of the frame, by which a reader hears each time once. It lags the frame that runs by a frame or two, or nothing where the GPU device does not measure it, as its capability `gpuTiming` tells.
+    [[nodiscard]] std::optional<gpu::Device::GpuFrameTime> getGpuFrameTime() const noexcept;
 
     // Measures how long the GPU takes for each pass of the frames that begin from now on, or stops measuring. A GPU device without the capability `passTiming` measures nothing. The debug plugin turns it on for whoever asks for the times, since the queries cost the GPU a little.
     void setPassTiming(bool enabled);

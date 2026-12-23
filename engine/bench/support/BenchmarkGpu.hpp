@@ -103,6 +103,7 @@ class BenchmarkGpu final {
     int height = 0;
     std::vector<double> frameTimes;
     std::vector<double> gpuTimes;
+    std::uint64_t lastGpuFrame = 0;
 };
 
 } // namespace haylen::bench

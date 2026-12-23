@@ -13178,9 +13178,9 @@ const DynamicResolution3D& Renderer3D::getDynamicResolution() const noexcept {
     return state->dynamicResolution;
 }
 
-void Renderer3D::setGpuSeconds(std::optional<double> seconds, double interval) noexcept {
-    if (seconds) {
-        state->dynamicResolution.addFrame(*seconds, interval);
+void Renderer3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) noexcept {
+    if (time) {
+        state->dynamicResolution.addFrame(*time, interval);
     }
 }
 

@@ -715,8 +715,8 @@ TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheDynamicResolution)
     const std::pair<int, int> area = lens->size;
 
     getRenderer().setDynamicResolution(DynamicResolution3D::Options{.budget = 0.010F, .minimum = 0.5F});
-    for (int frame = 0; frame < 3; ++frame) {
-        getRenderer().setGpuSeconds(0.1, 1.0 / 60.0);
+    for (std::uint64_t frame = 1; frame <= 3; ++frame) {
+        getRenderer().setGpuTime(gpu::Device::GpuFrameTime{.seconds = 0.1, .frame = frame}, 1.0 / 60.0);
     }
     fixture.frames(1);
     EXPECT_NEAR(lens->size.first, area.first / 2, 1);

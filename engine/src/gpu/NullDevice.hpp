@@ -150,7 +150,7 @@ class NullDevice final : public Device {
     [[nodiscard]] NativeScope beginNativeScope(std::span<const NativeUse> uses) override;
     void endNativeScope(std::span<const NativeUse> left) override;
     [[nodiscard]] std::string getAdapterName() const override;
-    [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
+    [[nodiscard]] std::optional<GpuFrameTime> getGpuFrameTime() const noexcept override;
 
     // The device measures no passes until a test gives them a time with `measurePasses`, since nothing draws them.
     void setPassTiming(bool enabled) override;
@@ -418,6 +418,12 @@ class NullDevice final : public Device {
         passSeconds.fill(seconds);
     }
 
+    // Gives the device the capability `gpuTiming` and every frame that it commits from now on the seconds.
+    void measureFrames(double seconds) noexcept {
+        features.gpuTiming = true;
+        frameSeconds = seconds;
+    }
+
     // Hides the draws of the occlusion queries that end from now on or shows them, as something that covers them would, while a query that shows its draws answers whether it ran any.
     void hideQueries(bool value) noexcept {
         queriesHidden = value;
@@ -555,6 +561,8 @@ class NullDevice final : public Device {
     bool queriesHidden = false;
     PassTimes passTimes{1};
     std::array<double, PassTimes::kMaxPasses> passSeconds{};
+    double frameSeconds = 0.0;
+    std::optional<GpuFrameTime> frameTime{};
     int pipelineWrites = 0;
     std::optional<double> inputAge;
 

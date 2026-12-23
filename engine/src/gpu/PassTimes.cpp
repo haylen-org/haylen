@@ -13,10 +13,10 @@ void PassTimes::setEnabled(bool value) noexcept {
     }
 }
 
-void PassTimes::beginFrame(std::size_t slot) noexcept {
+void PassTimes::beginFrame(std::size_t slot, std::uint64_t frame) noexcept {
     Slot& opened = slots[slot];
     opened.count = 0;
-    opened.frame = ++frames;
+    opened.frame = frame;
     opened.measured = enabled;
 }
 
@@ -68,7 +68,7 @@ void PassTimes::publish(Slot& slot, std::span<const double> seconds) {
     std::swap(finished, slot.passes);
     times.clear();
     for (std::size_t pass = 0; pass < seconds.size(); ++pass) {
-        times.push_back({.label = finished[pass].label, .compute = finished[pass].compute, .seconds = seconds[pass]});
+        times.push_back({.label = finished[pass].label, .compute = finished[pass].compute, .seconds = seconds[pass], .frame = slot.frame});
     }
 }
 

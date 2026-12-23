@@ -939,7 +939,7 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `independentBlend` | Whether each color target of a pipeline takes a blend and a write mask of its own. Without it, every target takes those of the first. |
 | `depthResolves` | The modes of `DepthResolve` that a pass resolves a multisampled depth by, as bits that `hasDepthResolve(mode)` reads, 0 on a device without depth resolves. |
 | `memorylessAttachments` | Whether transient images take no memory. |
-| `gpuTiming` | Whether `getGpuFrameSeconds` measures the time the GPU took for a frame. |
+| `gpuTiming` | Whether `getGpuFrameTime` measures the time the GPU took for a frame. |
 | `passTiming` | Whether `getPassTimes` returns the time the GPU took for each pass, while `setPassTiming` asks for it. |
 | `occlusionQueries` | Whether passes run [occlusion queries](#occlusion-queries). |
 | `maxAnisotropy` | The most samples of anisotropic filtering that a sampler takes, 1 without anisotropic filtering. |
@@ -1059,9 +1059,9 @@ The option `validation` of `gpu::DeviceOptions` turns on the validation of the A
 
 Each device turns the messages of its API into lines of the engine log, errors as errors, and every error in the log fails a GPU test. Every object takes the `label` of its description, and debug groups become the markers of GPU debuggers.
 
-For profiling, `getGpuFrameSeconds()` returns the time the GPU took for the last frame it finished, where `Capabilities::gpuTiming` is true, and `readPools(pools)` reports how many objects of each kind exist. The debug overlay and [`debug.stats()`](../lua-api/debug.md) show both.
+For profiling, `getGpuFrameTime()` returns the seconds the GPU took for the last frame it finished and the number of that frame, where `Capabilities::gpuTiming` is true. The time stays until the GPU finishes another frame, so a reader that adds times up compares the numbers and takes each frame once. The function `readPools(pools)` reports how many objects of each kind exist. The debug overlay and [`debug.stats()`](../lua-api/debug.md) show both.
 
-The device also measures each pass of a frame, where `Capabilities::passTiming` is true. The measuring costs the GPU a little for every pass, so it is off until `setPassTiming(true)`. From then on `getPassTimes()` returns a `PassTime` for each pass and compute pass of the last frame that the GPU finished, in their order, with the label of the pass, whether it is a compute pass and its seconds. The list is empty on a device without the capability, while nothing measures and until the first measured frame finished, so a time that nobody measured never reads as 0. The debug plugin turns the measuring on with `setPassTiming`, which [`debug.setPassTiming`](../lua-api/debug.md#debugsetpasstimingenabled) reaches from Lua, and a trace turns it on while it records.
+The device also measures each pass of a frame, where `Capabilities::passTiming` is true. The measuring costs the GPU a little for every pass, so it is off until `setPassTiming(true)`. From then on `getPassTimes()` returns a `PassTime` for each pass and compute pass of the last frame that the GPU finished, in their order, with the label of the pass, whether it is a compute pass, its seconds and the number of its frame. The list is empty on a device without the capability, while nothing measures and until the first measured frame finished, so a time that nobody measured never reads as 0. The debug plugin turns the measuring on with `setPassTiming`, which [`debug.setPassTiming`](../lua-api/debug.md#debugsetpasstimingenabled) reaches from Lua, and a trace turns it on while it records.
 
 ```cpp
 device.setPassTiming(true);

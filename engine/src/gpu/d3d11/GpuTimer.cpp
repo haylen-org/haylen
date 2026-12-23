@@ -29,13 +29,15 @@ bool GpuTimer::readTimestamp(ID3D11DeviceContext& context, ID3D11Query& query, U
 
 void GpuTimer::begin(ID3D11DeviceContext& context) {
     collect(context);
+    ++frame;
     Slot& slot = slots[current];
     open = !slot.pending;
     if (!open) {
         return;
     }
 
-    passTimes.beginFrame(current);
+    slot.frame = frame;
+    passTimes.beginFrame(current, frame);
     context.Begin(slot.disjoint.Get());
     context.End(slot.start.Get());
 }
@@ -104,9 +106,9 @@ void GpuTimer::collect(ID3D11DeviceContext& context) {
         }
 
         if (clock.Disjoint == FALSE && clock.Frequency > 0 && finish >= start) {
-            seconds = static_cast<double>(finish - start) / static_cast<double>(clock.Frequency);
-            for (std::uint64_t& time : times) {
-                time = static_cast<std::uint64_t>(static_cast<double>(time) * 1e9 / static_cast<double>(clock.Frequency));
+            time = {.seconds = static_cast<double>(finish - start) / static_cast<double>(clock.Frequency), .frame = slot.frame};
+            for (std::uint64_t& ticks : times) {
+                ticks = static_cast<std::uint64_t>(static_cast<double>(ticks) * 1e9 / static_cast<double>(clock.Frequency));
             }
 
             passTimes.finishFrame(oldest, std::span<const std::uint64_t>(times).first(count));

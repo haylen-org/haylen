@@ -253,8 +253,8 @@ std::string Device::getAdapterName() const {
     return connection->getAdapterName();
 }
 
-std::optional<double> Device::getGpuFrameSeconds() const noexcept {
-    return timer ? timer->getSeconds() : std::nullopt;
+std::optional<gpu::Device::GpuFrameTime> Device::getGpuFrameTime() const noexcept {
+    return timer ? timer->getTime() : std::nullopt;
 }
 
 void Device::setPassTiming(bool enabled) {

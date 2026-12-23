@@ -75,7 +75,7 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
     [[nodiscard]] std::string getAdapterName() const override;
-    [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
+    [[nodiscard]] std::optional<GpuFrameTime> getGpuFrameTime() const noexcept override;
     void setPassTiming(bool enabled) override;
     [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;

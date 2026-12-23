@@ -46,8 +46,8 @@ std::string EmbeddedDevice::getAdapterName() const {
     return host->getAdapterName();
 }
 
-std::optional<double> EmbeddedDevice::getGpuFrameSeconds() const noexcept {
-    return host->getGpuFrameSeconds();
+std::optional<Device::GpuFrameTime> EmbeddedDevice::getGpuFrameTime() const noexcept {
+    return host->getGpuFrameTime();
 }
 
 void EmbeddedDevice::setPassTiming(bool) {}

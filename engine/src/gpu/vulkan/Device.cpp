@@ -502,8 +502,8 @@ void Device::moveNativeImages(std::span<const NativeUse> uses, bool leaving) {
     vk.vkCmdPipelineBarrier(frames[frameIndex].graphics, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &memory, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
 }
 
-std::optional<double> Device::getGpuFrameSeconds() const noexcept {
-    return gpuFrameSeconds;
+std::optional<gpu::Device::GpuFrameTime> Device::getGpuFrameTime() const noexcept {
+    return gpuFrameTime;
 }
 
 void Device::setPassTiming(bool enabled) {
@@ -567,8 +567,8 @@ bool Device::ensureFrame() {
         vk.vkCmdWriteTimestamp(frame.uploads, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, frame.timestamps, 0);
     }
 
-    passTimes.beginFrame(frameIndex);
     frame.serial = nextSerial;
+    passTimes.beginFrame(frameIndex, frame.serial);
     frameOpen = true;
     bufferUploads = false;
 
@@ -602,7 +602,7 @@ void Device::completeFrame(std::size_t slot) {
     const std::uint32_t bits = context->getTimestampBits();
     const std::uint64_t mask = bits >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
     const std::uint64_t elapsed = ((ticks[1] & mask) - (ticks[0] & mask)) & mask;
-    gpuFrameSeconds = static_cast<double>(elapsed) * static_cast<double>(context->getProperties().limits.timestampPeriod) * 1e-9;
+    gpuFrameTime = {.seconds = static_cast<double>(elapsed) * static_cast<double>(context->getProperties().limits.timestampPeriod) * 1e-9, .frame = frame.serial};
     collectPassTimes(slot);
 }
 

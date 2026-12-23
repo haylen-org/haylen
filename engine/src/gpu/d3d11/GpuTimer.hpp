@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -26,8 +27,8 @@ class GpuTimer final {
     void beginPass(ID3D11DeviceContext& context, std::string_view label, bool compute);
     void endPass(ID3D11DeviceContext& context);
 
-    [[nodiscard]] std::optional<double> getSeconds() const noexcept {
-        return seconds;
+    [[nodiscard]] std::optional<Device::GpuFrameTime> getTime() const noexcept {
+        return time;
     }
 
     void setPassTiming(bool enabled) noexcept {
@@ -47,6 +48,7 @@ class GpuTimer final {
         Microsoft::WRL::ComPtr<ID3D11Query> finish;
         // The timestamps at the start and the end of each pass, which grow to the most passes that a measured frame drew.
         std::vector<Microsoft::WRL::ComPtr<ID3D11Query>> passes;
+        std::uint64_t frame = 0;
         bool pending = false;
     };
 
@@ -59,7 +61,8 @@ class GpuTimer final {
     std::size_t current = 0;
     std::size_t oldest = 0;
     bool open = false;
-    std::optional<double> seconds;
+    std::optional<Device::GpuFrameTime> time;
+    std::uint64_t frame = 0;
     PassTimes passTimes{kSlots};
     std::optional<std::size_t> openPass;
 };

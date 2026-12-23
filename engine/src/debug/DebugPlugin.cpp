@@ -750,8 +750,8 @@ void DebugPlugin::startTrace(std::optional<int> frames, std::size_t capacity) {
     owner->getJobs().setTraceRecorder(trace);
     debug::TraceRecorder::setThreadRecorder(trace.get());
     traceFramesLeft = frames;
-    lastGpuSeconds = 0.0;
-    lastPassSeconds = 0.0;
+    lastGpuFrame = 0;
+    lastPassFrame = 0;
     tracing = true;
     owner->getGraphics().setPassTiming(true);
 }
@@ -779,26 +779,26 @@ void DebugPlugin::setPassTiming(bool value) {
     owner->getGraphics().setPassTiming(passTiming || tracing);
 }
 
-// The GPU reports a frame once it finished it, so times that did not change belong to a frame the trace already holds. The passes run one after another, so the last one ends where their frame ends.
+// The times of a frame stay until the GPU finished another, so the trace takes each frame once by its number. The passes run one after another, so the last one ends where their frame ends.
 void DebugPlugin::recordGpuTimes(core::Engine& engine) {
     const graphics::Device& device = engine.getGraphics();
     const double now = debug::TraceRecorder::now();
-    if (const std::optional<double> gpu = device.getGpuFrameSeconds(); gpu && *gpu != lastGpuSeconds) {
-        trace->recordGpu("gpuFrame", now, *gpu);
-        lastGpuSeconds = *gpu;
+    if (const std::optional<gpu::Device::GpuFrameTime> time = device.getGpuFrameTime(); time && time->frame != lastGpuFrame) {
+        trace->recordGpu("gpuFrame", now, time->seconds);
+        lastGpuFrame = time->frame;
     }
 
     const std::span<const gpu::Device::PassTime> passes = device.getPassTimes();
+    if (passes.empty() || passes.front().frame == lastPassFrame) {
+        return;
+    }
+
+    lastPassFrame = passes.front().frame;
     double total = 0.0;
     for (const gpu::Device::PassTime& pass : passes) {
         total += pass.seconds;
     }
 
-    if (total == lastPassSeconds) {
-        return;
-    }
-
-    lastPassSeconds = total;
     double reached = now - total;
     for (const gpu::Device::PassTime& pass : passes) {
         reached += pass.seconds;

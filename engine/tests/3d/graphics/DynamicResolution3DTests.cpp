@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <vector>
@@ -22,7 +23,7 @@ class DynamicResolution3DTest : public ::testing::Test {
                 const double scale = resolution.getScale();
                 times.push_back(fixed + (pixels * scale * scale));
                 if (times.size() > kLate) {
-                    resolution.addFrame(times[times.size() - 1 - kLate], kInterval);
+                    resolution.addFrame({.seconds = times[times.size() - 1 - kLate], .frame = times.size() - kLate}, kInterval);
                 }
             }
         }
@@ -60,8 +61,14 @@ TEST_F(DynamicResolution3DTest, SettlesUnderItsBudgetAndComesBackOnceTheLoadLeav
 TEST_F(DynamicResolution3DTest, KeepsItsScaleThroughASpikeAndStopsAtItsMinimum) {
     DynamicResolution3D resolution;
     resolution.start({.minimum = 0.4F});
-    for (int frame = 0; frame < 60; ++frame) {
-        resolution.addFrame(frame % 3 == 0 ? 0.010 : 0.060, kInterval);
+    for (std::uint64_t frame = 1; frame <= 60; ++frame) {
+        resolution.addFrame({.seconds = frame % 3 == 0 ? 0.010 : 0.060, .frame = frame}, kInterval);
+    }
+    EXPECT_EQ(resolution.getScale(), 1.0F);
+
+    // A spike that stays the last time of the GPU for several frames of the app is one slow frame.
+    for (int repeated = 0; repeated < 10; ++repeated) {
+        resolution.addFrame({.seconds = 0.060, .frame = 61}, kInterval);
     }
     EXPECT_EQ(resolution.getScale(), 1.0F);
 

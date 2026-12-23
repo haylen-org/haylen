@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -27,8 +28,8 @@ class GpuTimer final {
     void endPass();
     void endFrame();
 
-    [[nodiscard]] std::optional<double> getSeconds() const noexcept {
-        return seconds;
+    [[nodiscard]] std::optional<Device::GpuFrameTime> getTime() const noexcept {
+        return time;
     }
 
     void setPassTiming(bool enabled) noexcept {
@@ -52,6 +53,7 @@ class GpuTimer final {
     struct Frame {
         std::vector<Gl::Uint> queries;
         std::size_t used = 0;
+        std::uint64_t number = 0;
         bool pending = false;
     };
 
@@ -66,7 +68,8 @@ class GpuTimer final {
     std::size_t oldest = 0;
     bool measuring = false;
     bool running = false;
-    std::optional<double> seconds;
+    std::optional<Device::GpuFrameTime> time;
+    std::uint64_t number = 0;
     PassTimes passTimes{kFrames};
     std::vector<double> durations;
 };

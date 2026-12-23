@@ -473,8 +473,8 @@ class DebugPlugin final : public core::Plugin {
     bool breadcrumbsChanged = false;
     std::shared_ptr<debug::TraceRecorder> trace;
     std::optional<int> traceFramesLeft;
-    double lastGpuSeconds = 0.0;
-    double lastPassSeconds = 0.0;
+    std::uint64_t lastGpuFrame = 0;
+    std::uint64_t lastPassFrame = 0;
     bool passTiming = false;
     bool tracing = false;
     bool objectEvents = false;

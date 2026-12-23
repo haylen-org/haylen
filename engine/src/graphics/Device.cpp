@@ -1533,8 +1533,8 @@ std::string_view Device::getApiName() const {
     return core::EnumNames<gpu::Api>::name(state->gpu->getApi());
 }
 
-std::optional<double> Device::getGpuFrameSeconds() const noexcept {
-    return state->gpu->getGpuFrameSeconds();
+std::optional<gpu::Device::GpuFrameTime> Device::getGpuFrameTime() const noexcept {
+    return state->gpu->getGpuFrameTime();
 }
 
 void Device::setPassTiming(bool enabled) {

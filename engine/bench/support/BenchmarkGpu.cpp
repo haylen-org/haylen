@@ -105,8 +105,9 @@ void BenchmarkGpu::addFrame(core::Engine& engine, double milliseconds) {
 
     frameTimes.push_back(milliseconds);
 
-    if (const std::optional<double> seconds = engine.getGraphics().getGpuFrameSeconds()) {
-        gpuTimes.push_back(*seconds * 1000.0);
+    if (const std::optional<gpu::Device::GpuFrameTime> time = engine.getGraphics().getGpuFrameTime(); time && time->frame != lastGpuFrame) {
+        lastGpuFrame = time->frame;
+        gpuTimes.push_back(time->seconds * 1000.0);
     }
 }
 

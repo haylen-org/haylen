@@ -553,8 +553,8 @@ Device::NativeScope Device::describeNativePass() const {
     return inside;
 }
 
-std::optional<double> Device::getGpuFrameSeconds() const noexcept {
-    return timer.getSeconds();
+std::optional<gpu::Device::GpuFrameTime> Device::getGpuFrameTime() const noexcept {
+    return timer.getTime();
 }
 
 void Device::setPassTiming(bool enabled) {

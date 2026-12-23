@@ -29,8 +29,8 @@ class PassCounters final {
         return times.getTimes();
     }
 
-    // Opens a frame in the slot, whose last frame the GPU finished, with the times of that frame unless it failed.
-    void beginFrame(std::size_t slot, bool failed);
+    // Opens the frame with the number in the slot, whose last frame the GPU finished, with the times of that frame unless it failed.
+    void beginFrame(std::size_t slot, std::uint64_t frame, bool failed);
 
     // Samples the pass of the frame of the slot, or nothing in a frame that is not measured.
     void measure(MTLRenderPassDescriptor* pass, std::size_t slot, std::string_view label);

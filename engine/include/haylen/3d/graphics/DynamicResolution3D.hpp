@@ -1,6 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
+
+#include "haylen/gpu/Device.hpp"
 
 namespace haylen::graphics3d {
 
@@ -30,8 +33,8 @@ class DynamicResolution3D final {
     // Ends with the scale at 1.
     void stop() noexcept;
 
-    // Hears the seconds that the GPU took for the last frame that it finished and the seconds between two frames of the app.
-    void addFrame(double gpuSeconds, double interval) noexcept;
+    // Hears the time of the last frame that the GPU finished, which counts once however many frames of the app it stays the last one, and the seconds between two frames of the app.
+    void addFrame(const gpu::Device::GpuFrameTime& time, double interval) noexcept;
 
     [[nodiscard]] const std::optional<Options>& getOptions() const noexcept {
         return options;
@@ -42,8 +45,8 @@ class DynamicResolution3D final {
     }
 
   private:
-    // The frames that the GPU may still work on when the scale changes, whose times tell of the scale before.
-    static constexpr int kLateFrames = 4;
+    // The frames after the last one heard that the app already drew when the scale changes, whose times tell of the scale before.
+    static constexpr std::uint64_t kLateFrames = 4;
 
     // The frames in a row over the budget that lower the scale, so one slow frame changes nothing, and the frames in a row with room that raise it.
     static constexpr int kSlowFrames = 3;
@@ -55,7 +58,8 @@ class DynamicResolution3D final {
     std::optional<Options> options{};
     float scale = 1.0F;
     double leastLoad = 0.0;
-    int lateFrames = 0;
+    std::uint64_t heardFrame = 0;
+    std::uint64_t staleFrame = 0;
     int slowFrames = 0;
     int fastFrames = 0;
 

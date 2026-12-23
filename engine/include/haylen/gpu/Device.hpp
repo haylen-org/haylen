@@ -996,11 +996,18 @@ class Device {
         QuerySet kept{};
     };
 
-    // The time that the GPU took for a pass or a compute pass of a frame, with the label of its description. The GPU overlaps the work of the passes that follow one another, so the time of a pass counts from the end of the pass before it. A device that draws a swapchain pass that keeps what the one right before it drew as part of that one counts its time there.
+    // The time that the GPU took for a pass or a compute pass of a frame, with the label of its description. The GPU overlaps the work of the passes that follow one another, so the time of a pass counts from the end of the pass before it. A device that draws a swapchain pass that keeps what the one right before it drew as part of that one counts its time there. The number of the frame grows with each frame that the device commits, measured or not, so a reader tells a new time from one that it already read, and it starts again with the device that replaces a lost one.
     struct PassTime {
         std::string_view label{};
         bool compute = false;
         double seconds = 0.0;
+        std::uint64_t frame = 0;
+    };
+
+    // The seconds that the GPU took for a frame, with the number of the frame as in `PassTime`.
+    struct GpuFrameTime {
+        double seconds = 0.0;
+        std::uint64_t frame = 0;
     };
 
     // A uniform buffer that feeds the uniform block of a slot from an offset that is a multiple of `kUniformBufferAlignment`, with the bytes of the block from there.
@@ -1184,8 +1191,8 @@ class Device {
     // The name of the GPU as its API reports it, or an empty text where it reports none.
     [[nodiscard]] virtual std::string getAdapterName() const = 0;
 
-    // The seconds the GPU took for the last frame it finished, where the API measures it.
-    [[nodiscard]] virtual std::optional<double> getGpuFrameSeconds() const noexcept = 0;
+    // The time of the last frame that the GPU finished, which stays until it finishes another, where the API measures it.
+    [[nodiscard]] virtual std::optional<GpuFrameTime> getGpuFrameTime() const noexcept = 0;
 
     // Measures the passes of the frames that begin from now on, or stops, on a device with `Capabilities::passTiming`, while every other device ignores it. The measuring costs a little of every pass, so it is off until something reads the times.
     virtual void setPassTiming(bool enabled) = 0;

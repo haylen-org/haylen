@@ -25,8 +25,8 @@ class PassTimes final {
     // Measures the frames that begin from now on or none of them, and without measuring no times are left.
     void setEnabled(bool value) noexcept;
 
-    // Opens a frame in the slot, whose last frame the device collected or gives up.
-    void beginFrame(std::size_t slot) noexcept;
+    // Opens the frame with the number in the slot, whose last frame the device collected or gives up.
+    void beginFrame(std::size_t slot, std::uint64_t frame) noexcept;
 
     // Adds the next pass of the frame of the slot and returns its place among them, or nothing in a frame that is not measured or holds no more passes.
     [[nodiscard]] std::optional<std::size_t> addPass(std::size_t slot, std::string_view label, bool compute);
@@ -65,7 +65,6 @@ class PassTimes final {
     std::vector<Device::PassTime> times;
     std::array<double, kMaxPasses> durations{};
     PassTimeline timeline;
-    std::uint64_t frames = 0;
     bool enabled = false;
 };
 

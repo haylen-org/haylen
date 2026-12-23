@@ -351,8 +351,8 @@ class Renderer3D final : public graphics::FrameSource {
     void setDynamicResolution(const std::optional<DynamicResolution3D::Options>& options);
     [[nodiscard]] const DynamicResolution3D& getDynamicResolution() const noexcept;
 
-    // The seconds that the GPU took for the last frame it finished, or none where the device does not measure them, and the seconds between two frames of the app, which the dynamic resolution follows. The 3D plugin hands the renderer both in every frame.
-    void setGpuSeconds(std::optional<double> seconds, double interval) noexcept;
+    // The time of the last frame that the GPU finished, or none where the device does not measure it, and the seconds between two frames of the app, which the dynamic resolution follows. The 3D plugin hands the renderer both in every frame.
+    void setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) noexcept;
 
     // Sets a uniform of a collection of the parameters of the scene, which the blocks `scene_<collection>` of the shaders of surfaces, raw materials and post materials read in every view from the next frame, takes a collection away and returns them all, as `Parameters3D` describes, while `Camera3D::parameters` holds those of each view.
     void setParameters(std::string_view collection, std::string_view uniform, std::span<const float> numbers);

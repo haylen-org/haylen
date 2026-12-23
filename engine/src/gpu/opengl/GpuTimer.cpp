@@ -22,10 +22,12 @@ void GpuTimer::beginFrame() {
     }
 
     collect();
+    ++number;
     measuring = !frames[next].pending;
     if (measuring) {
         frames[next].used = 0;
-        passTimes.beginFrame(next);
+        frames[next].number = number;
+        passTimes.beginFrame(next, number);
     }
 }
 
@@ -93,7 +95,7 @@ void GpuTimer::collect() {
         }
 
         if (disjoint == 0) {
-            seconds = static_cast<double>(total) * 1e-9;
+            time = {.seconds = static_cast<double>(total) * 1e-9, .frame = frame.number};
             passTimes.finishFrame(oldest, durations);
         }
 
