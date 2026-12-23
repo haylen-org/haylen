@@ -3270,7 +3270,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Na `main`, revisadas por leitura e sem nenhuma rodada em GPU: os filtros de ampliação com a altura de pixel art, a ampliação temporal e a resolução dinâmica pelo tempo de GPU. Falta corrigir a resolução dinâmica, que conta uma mesma medida mais de uma vez, escrever a taxa de sombreamento variável no Direct3D 12 e no Vulkan e a página `G3D-065`. Nas outras APIs essa taxa responde `unsupported` com o motivo. O MetalFX fica para um plugin do repositório `haylen-plugins`, porque o motor não liga um framework que só alguns apps usam.
+- **Progress:** Na `main` e lidas por inteiro: os filtros de ampliação com a altura de pixel art, a ampliação temporal, a resolução dinâmica pelo tempo de GPU e a taxa de sombreamento variável no Direct3D 12 e no Vulkan, que nas outras APIs responde `unsupported` com o motivo. Falta colocar o shader da taxa na lista de pacotes de 3D, sem a qual a opção dá erro nos aparelhos que a suportam, e a página `G3D-065`. A taxa variável ainda não rodou em nenhuma placa. O MetalFX fica para um plugin do repositório `haylen-plugins`, porque o motor não liga um framework que só alguns apps usam.
 
 #### Description
 
@@ -6749,7 +6749,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os campos de distância com marching cubes e surface nets, os voxels com o preenchimento em segundo plano, a erosão, as peças em 3D, o espalhamento de objetos por malhas e terrenos, as booleanas, as metaballs e as árvores estão na `main` e foram lidos. As árvores crescem por regras (sistemas L) ou dentro do espaço da copa, com casca, folhas e uma malha mais leve para longe. As metaballs montam a superfície na GPU onde há programas de compute e nas threads de trabalho nos outros aparelhos. As booleanas usam a Manifold 4.0.0 no plugin opcional `haylen.procedural3d.manifold`, e o comando `haylen app bake boolean` faz o mesmo em um arquivo glTF. No teste completo no M4, dois testes de Lua das booleanas falharam, e a linha dos plugins corrige. Faltam cinco ajustes pequenos nas árvores, as texturas procedurais, os quarteirões de cidade e três páginas do projeto de testes.
+- **Progress:** Os campos de distância com marching cubes e surface nets, os voxels com o preenchimento em segundo plano, a erosão com limite de tempo, as peças em 3D, o espalhamento de objetos por malhas e terrenos, as booleanas, as metaballs, as árvores e as texturas de ruído sem costura estão na `main` e foram lidos. As texturas dão cores, rugosidade e normais do mesmo padrão, também em volume, e `haylen/noise.glsl` leva os mesmos ruídos para os shaders. As metaballs montam a superfície na GPU onde há programas de compute e nas threads de trabalho nos outros aparelhos. As booleanas usam a Manifold 4.0.0 no plugin opcional `haylen.procedural3d.manifold`, e o comando `haylen app bake boolean` faz o mesmo em um arquivo glTF. Faltam os quarteirões de cidade e três páginas do projeto de testes.
 
 #### Description
 
