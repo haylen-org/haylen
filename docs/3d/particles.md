@@ -358,6 +358,22 @@ A finer mesh makes finer folds and stretches more, since what pulls at one end t
 
 The wind pushes each point along the normal of the cloth, by the speed of the air against it, so a sheet that lies along the wind only flutters by its `gusts`. The gusts are waves that travel with the wind. A light cloth, such as silk, takes a `drag` of 6 or more, and a heavy one, such as leather, about 1.
 
+The [wind of the scene](surfaces.md#foliage-and-wind) says how far it bends a plant, while a cloth takes the speed of the air. The gusts of that wind cross the ground by `frequency` times `gustLength` meters in a second, so a flag that takes this speed blows with the grass around it, and its gusts pass as often:
+
+```lua
+self.wind = {direction = m.vec3(1, 0, 0.3), strength = 0.2, frequency = 0.5, gustLength = 12, gustStrength = 0.4}
+graphics3d.setSceneWind(self.wind)
+
+self.flag = particles3d.newCloth(sheet, {
+    pinnedBox = {{-0.76, -0.01, -0.51}, {-0.74, 0.01, 0.51}},
+    position = {0, 3, 0},
+    rotation = m.fromAxisAngle(m.right(), m.halfPi),
+    wind = self.wind.direction:normalized() * (self.wind.frequency * self.wind.gustLength),
+    gusts = self.wind.gustStrength,
+    gustLength = self.wind.gustLength,
+})
+```
+
 A cloth is for the eyes. It lies on up to 16 balls and capsules that the app moves, on one [distance field](#distance-fields) and inside the walls of its `box`, and it pushes none of them back. It passes through itself, so thick folds may cross. A cloth that pushes bodies or decides the rules of a game is a [soft body](physics.md) of 3D physics, which the function `physics3d.newCloth` shapes.
 
 Everything that the cloth takes stands in the space of the mesh. Place its instance at the origin of the world and move the cloth with `setPose`, so it swings when its pins move. A cloth whose instance moves, such as a curtain in a train, hangs still in it.
