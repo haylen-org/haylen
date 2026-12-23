@@ -1376,6 +1376,22 @@ A change of the items costs only the items it touches. The methods `reload` and 
 
 A frame at rest binds nothing, calls no binder and creates no cell. The engine tests check that it calls no Lua and that the collection allocates nothing in it. A frame of a fling binds only the items that enter the window. The cells stay bounded by the window, its `cacheAhead` and `cacheBehind` and the pools of the types. The components inside the cells keep their own costs, since every visible container measures its children every frame. So cells with few parts keep long lists cheapest.
 
+### What a screen costs
+
+The same benchmark measures the other parts of an interface that people notice: how soon a screen shows, how smooth it scrolls and how much memory its nodes take. It opens a settings screen of eight sections, each with a toggle, a slider, a combo box, a stepper and a segmented control. It also flings a list whose every row shows a [native view](native-views.md), on a platform that only counts the views, so the time is that of the engine alone.
+
+| Row | What it measures |
+| --- | --- |
+| `settings, first complete frame, cold` | The time from making the settings screen to the first frame that shows it complete, as the first screen of the app, while the fonts and the caches of the engine are still empty. The splash screen gives way at this frame. |
+| `settings, first complete frame, warm` | The same time when the screen opens again. |
+| `settings, scroll` and `settings, rest` | The time of a frame while a finger flings the screen every 45 frames, and while nothing moves. |
+| `native views, fling` and `native views, rest` | The time of a frame of a list of a hundred thousand rows with a native view each. Two lines under the rows tell how many views the engine made and how many times it placed one. |
+| `Plain node, made, heap bytes` | The heap memory of one empty `column` in a GUI that was made and never drew. |
+| `Plain node, drawn, heap bytes` | The heap memory of the same node once it drew, with its style and its layout. |
+| `Resolved style of a plain node, heap bytes` | The part of that memory that the resolved style takes. |
+
+A screen shows sooner when it has fewer nodes, and a long screen of rows alike shows sooner as a collection, which makes only the rows in view.
+
 ### Data grids and tree tables
 
 Two kinds build on the collection and add a header of columns above the rows, which the [tools guide](tools.md) explains. A [`dataGrid`](../lua-api/ui.md#uidatagridproperties) shows the list of the app, which it gives with `setItems` or `setPages` as it gives a collection its items, and a [`treeTable`](../lua-api/ui.md#uitreetableproperties) shows nested items that open and close. Every column names the field of an item that it shows with its `key`, so the app writes no template.

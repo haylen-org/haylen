@@ -2428,7 +2428,7 @@ if(haylen_benchmarks)
   # The physics benchmark times the steps, fluids, queries, transform sync, debug drawing and Lua events of physics worlds on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-physics-benchmark PhysicsBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
-  # The UI benchmark flings collections of a hundred thousand items on the headless platform, which times what the frame thread spends on long lists and counts their binds and cells.
+  # The UI benchmark times a settings screen, collections of a hundred thousand items, native views and an editor on the headless platform, which is what the frame thread spends on them, and measures the heap bytes of a node and of its style.
   haylen_add_benchmark(haylen-ui-benchmark UiBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
   # The render benchmark times whole frames of sprites, shapes, text, rich text and interface components on the headless platform, with the draw calls, uploads and allocations of each frame.
