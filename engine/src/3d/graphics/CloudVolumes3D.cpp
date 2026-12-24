@@ -199,7 +199,7 @@ void CloudVolumes3D::drawMarch(const Picture& picture, int width, int height, co
         .eyes = makeEyes(frame),
         .place = {frame.place[0] * scale, frame.place[1] * scale, frame.place[2], frame.place[3]},
         .texel = {pattern.stride, pattern.x, pattern.y, pattern.dither},
-        .depth = {frame.farDepth, scale, 0.0F, 0.0F},
+        .depth = {frame.farDepth, scale, std::floor(static_cast<float>(frame.corner[0]) / scale), std::floor(static_cast<float>(frame.corner[1]) / scale)},
         .volume = {images.layer.thickness, images.layer.erosion, images.block.eye[1] - 1.0F, CloudLayers3D::kClouds},
         .steps = {static_cast<float>(frame.detail.steps), static_cast<float>(frame.detail.lightSteps), frame.horizon, static_cast<float>(AirTables3D::kSkyRows)},
     };

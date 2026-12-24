@@ -70,11 +70,12 @@ class CloudVolumes3D final {
         ViewEffect3D::Reconstruction reconstruction{};
     };
 
-    // What the clouds read of a view: its eyes, its size, the scale and the offset that take a pixel to clip space, its depth with the value of the farthest depth, its motion, or no image where nothing reads it, whether the view drew the frame before from the same place in the images, whether it holds still since, whether the wind moves its clouds, how finely it marches, and the sky with the layers of clouds as its eye sees them and the height of its horizon.
+    // What the clouds read of a view: its eyes, its size, the place of its top-left corner in the whole image that it draws a part of, the scale and the offset that take a pixel to clip space, its depth with the value of the farthest depth, its motion, or no image where nothing reads it, whether the view drew the frame before from the same place in the images, whether it holds still since, whether the wind moves its clouds, how finely it marches, and the sky with the layers of clouds as its eye sees them and the height of its horizon.
     struct Frame {
         std::span<const Eye> eyes{};
         int width = 1;
         int height = 1;
+        std::array<int, 2> corner{};
         std::array<float, 4> place{};
         gpu::Device::Image depth{};
         float farDepth = 1.0F;

@@ -78,7 +78,7 @@ ivec2 surface_pixel(ivec2 texel, int pixels, int corner, vec4 size) {
 @include_block haylen_view3d
 @include_block cloudvolumes3d_surface
 
-// For each eye, the matrix that takes a point of the image in clip space on the near plane to the point of the world of a camera at the origin, the direction that the camera looks along with 1 over the texels of the march in a radian, and the numbers that read the depth of the view. Then the place that takes a texel of the clouds to clip space, the texels of the clouds from one that marches to the next, the one that marches first and the start of the steps in this frame, and the farthest depth with the pixels of the view along a texel of the clouds. The layer: its thickness in meters, its erosion, its place among the layers and the periods of the billows along its tile. The steps along the ray and toward the light, the height of the horizon and the rows of the table of the sky.
+// For each eye, the matrix that takes a point of the image in clip space on the near plane to the point of the world of a camera at the origin, the direction that the camera looks along with 1 over the texels of the march in a radian, and the numbers that read the depth of the view. Then the place that takes a texel of the clouds to clip space, the texels of the clouds from one that marches to the next, the one that marches first and the start of the steps in this frame, and the farthest depth with the pixels of the view along a texel of the clouds and the place of the first texel in the whole image that the view draws a part of, which the start of the steps follows. The layer: its thickness in meters, its erosion, its place among the layers and the periods of the billows along its tile. The steps along the ray and toward the light, the height of the horizon and the rows of the table of the sky.
 layout(binding=0) uniform cloudvolumes3d_march_params {
     mat4 eye_to_world[2];
     vec4 eye_forward[2];
@@ -225,7 +225,7 @@ void main() {
     int count = int(steps.x);
     float shortest = room / (1.5 * float(count));
     float densest = cloud_shape[layer].y / volume.x;
-    float dither = fract(52.9829189 * fract(dot(texel, vec2(0.06711056, 0.00583715))) + march_texel.w);
+    float dither = fract(52.9829189 * fract(dot(texel + march_depth.zw, vec2(0.06711056, 0.00583715))) + march_texel.w);
     float meters = span.x;
     float through = 1.0;
     float weighed = 0.0;

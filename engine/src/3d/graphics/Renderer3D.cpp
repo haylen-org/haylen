@@ -927,7 +927,7 @@ struct Renderer3D::State {
         CaptureCallback done{};
         core::Lifetime owner{};
 
-        // The time that the shader of the sky reads in every tile, since the world runs on between them.
+        // The time that the shader of the sky and the wind of the clouds read in every tile, since the world runs on between them.
         std::optional<double> skyTime{};
     };
 
@@ -2992,6 +2992,9 @@ struct Renderer3D::State {
 
     // Whether the picture of a view stays as it is, so the view waits for its own sky.
     [[nodiscard]] static bool keepsPicture(const View& view) noexcept;
+
+    // Whether the view draws the capture that runs, whose tiles all show the sky of the moment in which it began.
+    [[nodiscard]] bool drawsCapture(const View& view) const noexcept;
 
     // The time of the world that the sky of a view shows, which stands still through the tiles of a capture and while the paths of an image gather.
     [[nodiscard]] double findSkyTime(const View& view, double now);
@@ -13459,7 +13462,7 @@ void Renderer3D::State::drawSky(View& view) {
     }
 }
 
-// The fog in front of the background covers the pixels of the view that no opaque or masked surface covers, along the ray of each pixel of the whole image that the view draws a part of.
+// The fog in front of the background covers the pixels of the view that no opaque or masked surface covers, along the ray of each pixel.
 void Renderer3D::State::drawBackgroundFog(const View& view) {
     loadSkyShader();
     gpu::Device& gpu = device.getGpu();
@@ -13698,11 +13701,9 @@ std::array<float, 4> Renderer3D::State::getSkyTurn(const math::Quat& rotation) n
     return {-rotation.x, -rotation.y, -rotation.z, rotation.w};
 }
 
-// The scale and offset that take a pixel of the view to its point in the clip space of the whole image that the view draws a part of.
+// The scale and offset that take a pixel of the view to its point in the clip space of the view. The projection of a tile of a capture is already that of its part of the whole image.
 std::array<float, 4> Renderer3D::State::getSkyPlace(const View& view) noexcept {
-    const auto tileWidth = static_cast<float>(view.tile.width);
-    const auto tileHeight = static_cast<float>(view.tile.height);
-    return {2.0F / tileWidth, -2.0F / tileHeight, 2.0F * static_cast<float>(view.tile.x) / tileWidth - 1.0F, 1.0F - 2.0F * static_cast<float>(view.tile.y) / tileHeight};
+    return {2.0F / static_cast<float>(view.width), -2.0F / static_cast<float>(view.height), -1.0F, 1.0F};
 }
 
 // The place of the eye of a view from the middle of the ground of its background. The picture ends at the dome, so an eye that leaves it sees the picture from the edge.
@@ -13714,7 +13715,7 @@ math::Vec3 Renderer3D::State::getGroundEye(const View& view, const lighting3d::E
     return (away > farthest ? eye * (farthest / away) : eye).toVec3();
 }
 
-// The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky after its own and lit by its own intensity.
+// The background of the environment looks along the direction of each pixel of the view, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky after its own and lit by its own intensity.
 void Renderer3D::State::drawEnvironmentBackground(View& view) {
     view.skyTarget = SkyShader3D::Target{.format = view.format, .depthFormat = view.depthFormat, .reversedDepth = depth.reversedDepth, .samples = view.samples};
     view.skyViews = getViews(view);
@@ -13975,8 +13976,11 @@ bool Renderer3D::State::keepsPicture(const View& view) noexcept {
 }
 
 bool Renderer3D::State::holdsSkyTime(const View& view) const noexcept {
-    const bool captured = view.capture != 0 && !captures.empty() && captures.front().number == view.capture;
-    return captured || (view.traces && view.tracer && view.tracer->shows());
+    return drawsCapture(view) || (view.traces && view.tracer && view.tracer->shows());
+}
+
+bool Renderer3D::State::drawsCapture(const View& view) const noexcept {
+    return view.capture != 0 && !captures.empty() && captures.front().number == view.capture;
 }
 
 double Renderer3D::State::findSkyTime(const View& view, double now) {
@@ -14009,6 +14013,12 @@ void Renderer3D::State::takeEnvironment(View& view) {
     const lighting3d::Environment3D::Options& options = environment->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     view.sight = SkySight3D::find(*view.world, options, getSkyEye(view), getWorldTurn(view));
+
+    // The tiles of a capture stand at one time, for the clouds and for the shadows of the clouds alike.
+    if (drawsCapture(view)) {
+        view.sight.time = findSkyTime(view, view.sight.time);
+    }
+
     environments.getClouds().place(view.sight, *environment, frame);
     view.environment = environments.request(*environment, view.sight, frame);
     view.ambientIntensity = options.ambientIntensity;
@@ -14148,13 +14158,14 @@ CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, std::a
         .eyes = std::span<const CloudVolumes3D::Eye>(eyes.data(), count),
         .width = view.width,
         .height = view.height,
+        .corner = {view.tile.x, view.tile.y},
         .place = place,
         .depth = view.surfaceDepths[view.depthIndex].get(),
         .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
         .motion = view.motion.get(),
         .continues = view.history,
         .still = view.stillFrames > 0,
-        .drifts = CloudLayers3D::isMoving(options) && view.world->getTimeScale() > 0.0F,
+        .drifts = CloudLayers3D::isMoving(options) && view.world->getTimeScale() > 0.0F && !drawsCapture(view),
         .detail = getCloudDetail(view),
         .options = options,
         .sight = view.sight,

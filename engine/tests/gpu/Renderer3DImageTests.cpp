@@ -613,6 +613,39 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         EXPECT_TRUE(fixture->frameUntil([this, &renderer] { return fixture->engine().isFrameComplete() && !renderer.isCapturing(); }, test::EngineFixture::kCompileTimeout)) << "The view never drew.";
     }
 
+    // The scene through the camera, captured in tiles of a size while the scene goes on drawing.
+    [[nodiscard]] graphics3d::Renderer3D::Capture captureScene(int width, int height, int tileSize) {
+        std::optional<graphics3d::Renderer3D::Capture> captured;
+        std::string failure;
+        const core::LifetimeSource owner;
+        // clang-format off
+        fixture->engine().getService<haylen::graphics3d::Renderer3D>().capture(world, camera, {.width = width, .height = height, .tileSize = tileSize}, [&captured, &failure](core::Result<graphics3d::Renderer3D::Capture> drawn) {
+            if (drawn.isOk()) {
+                captured = std::move(drawn).getValue();
+            } else {
+                failure = drawn.getFailure().message;
+            }
+        }, owner.getLifetime());
+        // clang-format on
+        EXPECT_TRUE(fixture->frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); }, test::EngineFixture::kCompileTimeout)) << "The capture never finished.";
+        EXPECT_TRUE(captured.has_value()) << failure;
+        return captured.value_or(graphics3d::Renderer3D::Capture{.image = graphics::Image(width, height)});
+    }
+
+    // How many pixels of two images of one size differ in a channel by more than the tolerance.
+    [[nodiscard]] static int countDiffering(const graphics::Image& first, const graphics::Image& second) {
+        int differing = 0;
+        for (int y = 0; y < first.getHeight(); ++y) {
+            for (int x = 0; x < first.getWidth(); ++x) {
+                const math::Color one = first.getPixel(x, y);
+                const math::Color other = second.getPixel(x, y);
+                const float difference = std::max({std::abs(one.r - other.r), std::abs(one.g - other.g), std::abs(one.b - other.b)});
+                differing += difference > kTolerance ? 1 : 0;
+            }
+        }
+        return differing;
+    }
+
     // Draws the world for the frames, two unless the test lets the history of effects gather, with the 2D of `overlay` after it, and reads the target back as the last of them drew it.
     [[nodiscard]] graphics::Image readScene(std::function<void(graphics2d::Renderer2D&)> overlay = {}, int frames = 2) {
         finishScene(*drawScene(std::move(overlay), frames));
@@ -3776,7 +3809,6 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
     constexpr int kWidth = 896;
     constexpr int kHeight = 512;
     addMethods();
-    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
     addLit(makeWall(true), math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, -math::Math::kPi * 0.5F), {1.0F, 1.0F, 1.0F}));
     for (int index = 0; index < 5; ++index) {
         const float x = -3.0F + 1.5F * static_cast<float>(index);
@@ -3800,41 +3832,51 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
     // The first view compiles the programs of the renderer, which takes seconds on a software rasterizer, so the scene draws once before the captures and the wait for each capture covers its own frames, while the scene goes on drawing in every frame of the captures, as an app draws its screen.
     static_cast<void>(readScene());
     drawScene({}, std::nullopt);
-    // clang-format off
-    const auto capture = [this, &renderer](int tileSize) {
-        std::optional<graphics3d::Renderer3D::Capture> captured;
-        std::string failure;
-        const core::LifetimeSource owner;
-        renderer.capture(world, camera, {.width = kWidth, .height = kHeight, .tileSize = tileSize}, [&captured, &failure](core::Result<graphics3d::Renderer3D::Capture> drawn) {
-            if (drawn.isOk()) {
-                captured = std::move(drawn).getValue();
-            } else {
-                failure = drawn.getFailure().message;
-            }
-        }, owner.getLifetime());
-        EXPECT_TRUE(fixture->frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); })) << "The capture never finished.";
-        EXPECT_TRUE(captured.has_value()) << failure;
-        return captured.value_or(graphics3d::Renderer3D::Capture{.image = graphics::Image(kWidth, kHeight)});
-    };
-    // clang-format on
-    const graphics3d::Renderer3D::Capture whole = capture(kWidth);
-    const graphics3d::Renderer3D::Capture tiled = capture(448);
+    const graphics3d::Renderer3D::Capture whole = captureScene(kWidth, kHeight, kWidth);
+    const graphics3d::Renderer3D::Capture tiled = captureScene(kWidth, kHeight, 448);
     EXPECT_EQ(whole.tiles, 1);
     EXPECT_EQ(tiled.tiles, 4);
     EXPECT_EQ(tiled.changes, whole.changes);
 
     // Every pixel of the tiled image, at the edges of the tiles too, holds the color of the whole image within the tolerance of a channel.
-    int differing = 0;
-    for (int y = 0; y < kHeight; ++y) {
-        for (int x = 0; x < kWidth; ++x) {
-            const math::Color first = whole.image.getPixel(x, y);
-            const math::Color second = tiled.image.getPixel(x, y);
-            const float difference = std::max({std::abs(first.r - second.r), std::abs(first.g - second.g), std::abs(first.b - second.b)});
-            differing += difference > kTolerance ? 1 : 0;
-        }
+    EXPECT_EQ(countDiffering(whole.image, tiled.image), 0);
+}
+
+// The sky of an atmosphere and its clouds with a body stand at one place behind two cubes, whether one tile draws the image or four, also while a strong wind blows as the tiles draw.
+TEST_P(GpuRenderer3DTest, CapturesTheSameSkyInTilesAsInOneTile) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
     }
 
-    EXPECT_EQ(differing, 0);
+    constexpr int kWidth = 896;
+    constexpr int kHeight = 512;
+    static_cast<void>(world->addLight({.intensity = 8.0F, .direction = math::Vec3{0.3F, -1.0F, -0.4F}.getNormalized()}));
+    lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16};
+    options.clouds = {lighting3d::Environment3D::CloudLayer{.coverage = 0.5F, .density = 20.0F, .height = 300.0F, .size = 200.0F, .wind = {120.0F, 0.0F}, .thickness = 300.0F}};
+    world->setEnvironment(lighting3d::Environment3D::create(options));
+    addLit(makeCube(1.0F), math::Mat4::compose({-1.0F, 3.0F, -4.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    addLit(makeCube(1.0F), math::Mat4::compose({1.5F, 4.0F, -5.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    camera.position = {0.0F, 2.0F, 0.0F};
+    camera.lookAt(camera.position + math::Vec3{0.2F, 0.5F, -1.0F});
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.samples = 1;
+    world->setTimeScale(0.0F);
+    static_cast<void>(readScene());
+
+    // The world stands still but for the time after the tiled capture began, so both captures begin at one moment.
+    bool blows = false;
+    // clang-format off
+    drawScene([this, &blows](graphics2d::Renderer2D&) {
+        const bool captures = fixture->engine().getService<haylen::graphics3d::Renderer3D>().isCapturing();
+        world->setTimeScale(blows && captures ? 1.0F : 0.0F);
+    }, std::nullopt);
+    // clang-format on
+    const graphics3d::Renderer3D::Capture whole = captureScene(kWidth, kHeight, kWidth);
+    blows = true;
+    const graphics3d::Renderer3D::Capture tiled = captureScene(kWidth, kHeight, 448);
+    EXPECT_EQ(whole.tiles, 1);
+    EXPECT_EQ(tiled.tiles, 4);
+    EXPECT_EQ(countDiffering(whole.image, tiled.image), 0);
 }
 
 // A slanted white triangle on black, drawn with one sample in each pixel, shows hard steps alone, and smooth edges through temporal antialiasing, whose jitter gathers samples over the frames into the light that each pixel covers, and through fast approximate antialiasing, which smooths the steps of one frame. A shader of an app that gathers its own jitter in the history of its material smooths them too.

@@ -100,7 +100,7 @@ class CloudLayers3D final {
     // The share of the light of the sun and the moon that all the layers let through on average.
     [[nodiscard]] static float getMeanLight(const lighting3d::Environment3D::Options& options) noexcept;
 
-    // Tells a sight where its eye stands in each layer of an environment, whose clouds drift on by the time that its world ran since a frame asked last, so a wind that changes never makes them jump.
+    // Tells a sight where its eye stands in each layer of an environment, whose clouds drift on to the time of the sight since a frame asked last, so a wind that changes never makes them jump. A view that stands at an earlier time, such as that of a capture, takes them back to it.
     void place(SkySight3D& sight, const lighting3d::Environment3D& environment, std::uint64_t frame);
 
     // What the clouds of an environment leave of the light of a body, after `place` in the same frame. A light that throws a picture already, or that comes in low, takes the mean of the clouds.
