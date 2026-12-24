@@ -55,6 +55,7 @@ function CustomEffects:enter()
     for _, choice in ipairs(CustomEffects.choices) do
         stepperItems[#stepperItems + 1] = {id = choice.id, text = choice.text}
     end
+    self:showCode()
     self:frame({
         hint = 'The glow spreads the light of the lamps around them through two passes on a small image, and the fog hazes the crate at the back more than the ball in front and whitens the tops of the ball and the plinth from the normals of the view, while the left side keeps the image of the camera.',
         controls = {
