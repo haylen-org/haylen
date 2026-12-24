@@ -86,8 +86,10 @@ std::uint64_t Joints2D::add(Simulation2D& simulation, Joint2D::Type type, std::u
         def.enableSpring = motor.state == Joint2D::MotorState::Position;
         def.hertz = motor.spring.frequency;
         def.dampingRatio = motor.spring.damping;
-        def.targetAngle = motor.targetPosition;
         joint = b2CreateRevoluteJoint(world, &def);
+
+        // The definition cuts a target off at half a turn, while a running joint takes the short way to any angle.
+        b2RevoluteJoint_SetTargetAngle(joint, motor.targetPosition);
         break;
     }
     case Joint2D::Type::Slider: {

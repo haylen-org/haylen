@@ -11,6 +11,7 @@
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
 
@@ -250,6 +251,18 @@ TEST_F(JointRuntime2DTest, RodsThatLoseTheirHoldLetTheirBodiesFall) {
     EXPECT_NEAR(rope.getLength(), 300.0F, 1.0F);
     EXPECT_NEAR(cord.getLength(), 300.0F, 1.0F);
     EXPECT_NEAR(winch.getLength(), 100.0F, 0.5F);
+}
+
+TEST_F(JointRuntime2DTest, HingesTakeTheShortWayToAnyAngle) {
+    // An angle beyond half a turn stands for the pose it names, whether the options or the motor of a running hinge give it.
+    World2D space({.gravity = {}}, backend);
+    const Body2D needle = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}})});
+    Joint2D hinge = space.addJoint(Joint2D::Type::Hinge, needle, std::nullopt, {.motor = {.state = Joint2D::MotorState::Position, .targetPosition = 4.0F}});
+    run(space, 5.0F);
+    EXPECT_NEAR(hinge.getAngle(), 4.0F - math::Math::kTau, 0.01F);
+    hinge.setMotor({.state = Joint2D::MotorState::Position, .targetPosition = 10.0F});
+    run(space, 5.0F);
+    EXPECT_NEAR(hinge.getAngle(), 10.0F - 2.0F * math::Math::kTau, 0.01F);
 }
 
 } // namespace haylen::physics2d
