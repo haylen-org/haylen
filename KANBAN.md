@@ -6752,7 +6752,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Todo o código está na `main`, lido linha a linha: as ondas, a esteira do que se move na água, a correnteza, os reflexos do céu, da tela e do plano, a luz do sol no fundo, a vista debaixo da água e a luz das grades na água. A página `G3D-067` está escrita em um ramo local e espera as capturas. Nenhum teste rodou ainda.
+- **Progress:** Todo o código está na `main`, lido linha a linha: as ondas, a esteira do que se move na água, a correnteza, os reflexos do céu, da tela e do plano, a luz do sol no fundo, a vista debaixo da água e a luz das grades na água. Os testes na GPU de um Mac acharam dois defeitos da luz que atravessa a água, corrigidos no código e ainda sem rodar de novo. Em trabalho em um ramo local: a margem que deixa ver o fundo e a espuma com a borda irregular. A página `G3D-067` está escrita em outro ramo e espera as capturas.
 
 #### Description
 
@@ -9274,7 +9274,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** low
 - **Complexity:** 3
 - **Parent:** [KB-288 · Documentação final e repositório sem passado](#kb-288)
-- **Progress:** As páginas de `docs/lua-api/` estão conferidas contra os bindings, as de `docs/reference/` contra o código, e os guias de `docs/core/`, `docs/graphics/`, `docs/2d/`, `docs/content/`, `docs/input/`, `docs/audio/`, `docs/xr/`, `docs/ui/`, `docs/tools/` e `docs/platform/` por inteiro, com os exemplos em Lua rodados no player onde ele os alcança, na `main`. Do `docs/3d/`, dezesseis páginas estão prontas: animação, física, nós, gizmos, navegação, partículas, caminhos, estruturas espaciais, geração procedural, glTF, atlas de modelos, coordenadas, gráficos, linhas e pontos, painéis voltados para a câmera e decalques. Em trabalho: as outras páginas do 3D, divididas entre quatro linhas, e `docs/network/`. As páginas do 3D sobre ambiente, luzes, neblina, mapas de luz e sondas ficam para o fim, porque o código delas ainda muda.
+- **Progress:** As páginas de `docs/lua-api/` estão conferidas contra os bindings, as de `docs/reference/` contra o código, e os guias de `docs/core/`, `docs/graphics/`, `docs/2d/`, `docs/content/`, `docs/input/`, `docs/audio/`, `docs/xr/`, `docs/ui/`, `docs/tools/` e `docs/platform/` por inteiro, com os exemplos em Lua rodados no player onde ele os alcança, na `main`. Do `docs/3d/` estão prontas todas as páginas, menos `performance.md`, em trabalho, e as de ambiente, luzes, neblina, mapas de luz e sondas, que ficam para o fim, porque o código delas ainda muda. Em trabalho também: `docs/network/`.
 
 #### Description
 
