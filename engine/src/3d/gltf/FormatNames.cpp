@@ -152,19 +152,14 @@ const FormatNames::ImageSource* FormatNames::findImageSource(std::string_view mi
     return found == kImageSources.end() ? nullptr : &*found;
 }
 
-bool FormatNames::isImageTypeEnabled(std::string_view mimeType, const std::vector<std::string>& extensionsUsed) {
-    if (mimeType == "image/png" || mimeType == "image/jpeg") {
-        return true;
-    }
-
+std::string_view FormatNames::findImageExtension(std::string_view mimeType) noexcept {
     for (const auto& [type, extension] : kImageExtensions) {
         if (type == mimeType) {
-            return std::ranges::find(extensionsUsed, extension) != extensionsUsed.end();
+            return extension;
         }
     }
 
-    // A media type that no extension of glTF 2.0 defines belongs to an extension the reader does not know, which the file may use without requiring it.
-    return true;
+    return {};
 }
 
 } // namespace haylen::gltf

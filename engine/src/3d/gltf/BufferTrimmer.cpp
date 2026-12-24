@@ -9,6 +9,7 @@ std::vector<std::vector<BufferTrimmer::Range>> BufferTrimmer::trim(Document& doc
     BufferTrimmer trimmer(document);
     trimmer.collect();
     trimmer.narrow();
+    trimmer.group();
     std::vector<std::vector<Range>> ranges(document.buffers.size());
     for (std::size_t buffer = 0; buffer < document.buffers.size(); ++buffer) {
         if (document.buffers[buffer].storage == Buffer::Storage::DataUri) {
@@ -124,6 +125,17 @@ bool BufferTrimmer::holdsStream(const BufferView& view, std::size_t buffer, std:
     return stream && stream->buffer == buffer && stream->byteOffset <= length && stream->byteLength <= length - stream->byteOffset;
 }
 
+void BufferTrimmer::group() {
+    viewsOfBuffer.resize(document.buffers.size());
+    for (std::size_t index = 0; index < document.bufferViews.size(); ++index) {
+        const BufferView& view = document.bufferViews[index];
+        viewsOfBuffer[view.buffer].push_back(index);
+        if (view.compression && view.compression->buffer != view.buffer) {
+            viewsOfBuffer[view.compression->buffer].push_back(index);
+        }
+    }
+}
+
 std::vector<BufferTrimmer::Range> BufferTrimmer::layOut(std::size_t buffer) const {
     std::vector<Range> held;
     // clang-format off
@@ -132,7 +144,8 @@ std::vector<BufferTrimmer::Range> BufferTrimmer::layOut(std::size_t buffer) cons
         held.push_back({.source = first, .length = offset - first + length});
     };
     // clang-format on
-    for (const BufferView& view : document.bufferViews) {
+    for (const std::size_t index : viewsOfBuffer[buffer]) {
+        const BufferView& view = document.bufferViews[index];
         if (view.buffer == buffer && view.byteLength > 0) {
             add(view.byteOffset, view.byteLength);
         }
@@ -164,7 +177,8 @@ std::vector<BufferTrimmer::Range> BufferTrimmer::layOut(std::size_t buffer) cons
 
 void BufferTrimmer::move(std::size_t buffer, const std::vector<Range>& ranges) {
     const std::uint64_t length = std::exchange(document.buffers[buffer].byteLength, ranges.empty() ? 0 : ranges.back().target + ranges.back().length);
-    for (BufferView& view : document.bufferViews) {
+    for (const std::size_t index : viewsOfBuffer[buffer]) {
+        BufferView& view = document.bufferViews[index];
         if (view.buffer == buffer && view.byteLength > 0) {
             view.byteOffset = place(ranges, view.byteOffset);
         }

@@ -162,19 +162,22 @@ print(target.object, target.index, target.property, target.texture)
 
 ### Limits
 
-Every read takes the most that one file may ask the reader to hold, so a hostile file never runs out the memory or the time of the app. A file past a limit fails with a sentence that names the limit it passed.
+Every read takes the most that one file may ask the reader to hold, so a hostile file never runs out the memory or the time of the app. A file past a limit fails with a sentence that names the limit it passed, its value and how to raise it. The [guide](../3d/gltf.md#limits) shows when to change them.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `maxJsonBytes` | integer | 67108864 | The bytes of the JSON of the document. |
 | `maxJsonDepth` | integer | 128 | How deep the objects and arrays of the JSON nest. |
 | `maxNodeDepth` | integer | 256 | How deep the nodes nest, with the root and the deepest node counted. |
+| `maxJointSets` | integer | 32 | The sets of joints and weights of the vertices of one primitive, with four joints in each set. |
 | `maxBufferBytes` | integer | 1073741824 | The bytes of every buffer of the file together. |
+| `maxValueBytes` | integer | 4294967296 | The bytes of the values that the read decodes and checks. |
 | `maxDataUriBytes` | integer | 33554432 | The bytes of one `data:` URI. |
 | `maxImageBytes` | integer | 268435456 | The bytes of one image. |
 | `maxAudioBytes` | integer | 268435456 | The bytes of one sound of `KHR_audio_emitter`. |
 | `maxLightProfileBytes` | integer | 16777216 | The bytes of one light profile of `EXT_lights_ies`. |
 | `maxShaderBytes` | integer | 67108864 | The bytes of the shader package of one material of `HAYLEN_material_shader`. |
+| `maxFileBytes` | integer | 4294967296 | The bytes of the images, sounds, light profiles and shaders in files beside the document together, a file once for each time that the document names it. |
 | `maxObjects` | integer | 2097152 | The objects of every list of the document together. |
 
 ### Enum names

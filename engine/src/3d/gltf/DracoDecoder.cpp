@@ -18,10 +18,10 @@ namespace haylen::gltf {
 using Problem = ReadError::Problem;
 using Component = Accessor::ComponentType;
 
-DracoDecoder::DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics), filled(target.accessors.size()) {}
+DracoDecoder::DracoDecoder(Document& target, const Limits& readerLimits, ValueMeter& valueMeter, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), meter(valueMeter), diagnostics(documentDiagnostics), filled(target.accessors.size()) {}
 
-std::vector<double> DracoDecoder::decode(Document& document, const Limits& limits, const Diagnostics& diagnostics) {
-    DracoDecoder decoder(document, limits, diagnostics);
+std::vector<double> DracoDecoder::decode(Document& document, const Limits& limits, ValueMeter& meter, const Diagnostics& diagnostics) {
+    DracoDecoder decoder(document, limits, meter, diagnostics);
     decoder.collect();
     std::vector<double> steps(document.accessors.size(), 0.0);
     if (decoder.fills.empty()) {
@@ -92,7 +92,7 @@ void DracoDecoder::collect() {
             const std::string owner = Diagnostics::item("primitive", index, Diagnostics::item("mesh", meshIndex));
             const Mesh::Primitive::Draco& draco = *primitive.draco;
             for (const Mesh::Primitive::Draco::Attribute& attribute : draco.attributes) {
-                std::size_t& accessor = std::ranges::find(primitive.attributes, attribute.name, &Mesh::Attribute::name)->accessor;
+                std::size_t& accessor = std::ranges::lower_bound(primitive.attributes, attribute.name, {}, &Mesh::Attribute::name)->accessor;
                 accessor = addFill(accessor, draco.bufferView, attribute.id, "the attribute \"" + attribute.name + "\" of " + owner);
             }
 
@@ -136,7 +136,7 @@ std::uint64_t DracoDecoder::layOut() {
         fill.byteOffset = length;
         const std::uint64_t room = limits.maxBufferBytes - std::min(limits.maxBufferBytes, held + length);
         if (accessor.count > room / fill.byteStride) {
-            diagnostics.refuse(Problem::LimitExceeded, "decodes compressed meshes into more than the " + std::to_string(limits.maxBufferBytes) + " bytes of buffers the reader takes from one file", "Split the model into smaller files.");
+            diagnostics.exceed("maxBufferBytes", limits.maxBufferBytes, "decodes its compressed meshes into too many bytes");
         }
 
         length += (accessor.count * fill.byteStride + 3) / 4 * 4;
@@ -172,7 +172,7 @@ DracoDecoder::Decoded DracoDecoder::decodeMesh(std::size_t bufferView, std::span
 
 template <typename Base> DracoDecoder::Decoded DracoDecoder::decodeWithin(draco::DecoderBuffer& buffer, std::size_t bufferView, std::span<const Fill> group, const std::string& problem) const {
     using Decoder = BoundedDracoDecoder<Base>;
-    typename Decoder::Bounds bounds{.attributeBytes = limits.maxBufferBytes};
+    typename Decoder::Bounds bounds{.attributeBytes = std::min(limits.maxBufferBytes, meter.getRoom())};
     for (const Fill& fill : group) {
         const std::uint64_t count = document.accessors[fill.accessor].count;
         std::uint64_t& most = fill.attribute ? bounds.vertices : bounds.triangles;
@@ -190,9 +190,15 @@ template <typename Base> DracoDecoder::Decoded DracoDecoder::decodeWithin(draco:
         case Decoder::Excess::Geometry:
             diagnostics.invalid(Problem::CompressedData, data + " gives more triangles or vertices than the accessors of its primitives hold");
         case Decoder::Excess::Attributes:
-            diagnostics.refuse(Problem::LimitExceeded, "holds Draco data in buffer view " + std::to_string(bufferView) + " whose attributes decode into more than the " + std::to_string(limits.maxBufferBytes) + " bytes of buffers the reader takes from one file", "Split the model into smaller files.");
+            if (bounds.attributeBytes < limits.maxBufferBytes) {
+                meter.exceed();
+            }
+
+            diagnostics.exceed("maxBufferBytes", limits.maxBufferBytes, "holds Draco data in buffer view " + std::to_string(bufferView) + " whose attributes decode into too many bytes");
         }
     }
+
+    meter.take(decoder->getAttributeBytes());
 
     return {.decoder = std::move(decoder), .mesh = std::move(mesh)};
 }

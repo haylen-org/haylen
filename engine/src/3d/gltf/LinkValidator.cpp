@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -19,7 +18,7 @@ using Problem = ReadError::Problem;
 using Component = Accessor::ComponentType;
 using Type = Accessor::Type;
 
-LinkValidator::LinkValidator(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics), viewUses(target.bufferViews.size(), ViewUse::None), attributeViewAccessors(target.bufferViews.size()), quantized(std::ranges::find(target.extensionsUsed, "KHR_mesh_quantization") != target.extensionsUsed.end()), doubles(std::ranges::find(target.extensionsRequired, "KHR_accessor_float64") != target.extensionsRequired.end()) {}
+LinkValidator::LinkValidator(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics), coordinateSets(target.materials.size()), viewUses(target.bufferViews.size(), ViewUse::None), attributeViewAccessors(target.bufferViews.size()), quantized(std::ranges::find(target.extensionsUsed, "KHR_mesh_quantization") != target.extensionsUsed.end()), doubles(std::ranges::find(target.extensionsRequired, "KHR_accessor_float64") != target.extensionsRequired.end()) {}
 
 void LinkValidator::validate(Document& document, const Limits& limits, const Diagnostics& diagnostics) {
     LinkValidator validator(document, limits, diagnostics);
@@ -50,6 +49,7 @@ void LinkValidator::validateMeshes() {
             targets = primitive.targets.size();
         }
 
+        targetCounts.push_back(targets.value_or(0));
         if (!mesh.weights.empty() && mesh.weights.size() != targets.value_or(0)) {
             diagnostics.invalid(Problem::WeightsCount, owner + " gives " + std::to_string(mesh.weights.size()) + " default weights for " + std::to_string(targets.value_or(0)) + " morph targets");
         }
@@ -184,41 +184,51 @@ void LinkValidator::validatePrimitive(const Mesh::Primitive& primitive, const st
         return;
     }
 
-    // Every set of texture coordinates that the material reads must be an attribute of the primitive, and the set of the transform of a texture takes the place of that of the texture.
-    const Material& material = document.materials[*primitive.material];
-    // clang-format off
-    const auto check = [&](const Material::TextureInfo& texture) {
-        const std::uint32_t set = texture.transform ? texture.transform->texCoord.value_or(texture.texCoord) : texture.texCoord;
+    // Every set of texture coordinates that the material reads must be an attribute of the primitive.
+    for (const std::uint32_t set : getCoordinateSets(*primitive.material)) {
         const std::string name = "TEXCOORD_" + std::to_string(set);
         if (!primitive.findAttribute(name)) {
             diagnostics.invalid(Problem::InvalidAttribute, owner + " lacks the attribute \"" + name + "\" that material " + std::to_string(*primitive.material) + " reads a texture at");
         }
-    };
-    // clang-format on
+    }
+}
+
+// The set of the transform of a texture takes the place of that of the texture.
+const std::set<std::uint32_t>& LinkValidator::getCoordinateSets(std::size_t index) {
+    std::optional<std::set<std::uint32_t>>& held = coordinateSets[index];
+    if (held) {
+        return *held;
+    }
+
+    const Material& material = document.materials[index];
+    std::set<std::uint32_t>& sets = held.emplace();
+    const auto add = [&sets](const Material::TextureInfo& texture) { sets.insert(texture.transform ? texture.transform->texCoord.value_or(texture.texCoord) : texture.texCoord); };
     for (const AnimationPointer::Texture slot : core::EnumNames<AnimationPointer::Texture>::values()) {
         if (const Material::TextureInfo* texture = AnimationPointer::getTexture(material, slot)) {
-            check(*texture);
+            add(*texture);
         }
     }
 
     if (material.impostor) {
-        check(material.impostor->normalDepthTexture);
+        add(material.impostor->normalDepthTexture);
     }
 
     if (material.lightMap) {
-        check(material.lightMap->texture);
+        add(material.lightMap->texture);
         for (const std::optional<Material::TextureInfo>* texture : {&material.lightMap->directionTexture, &material.lightMap->shadowMaskTexture}) {
             if (texture->has_value()) {
-                check(**texture);
+                add(**texture);
             }
         }
     }
 
     if (material.shader) {
         for (const Material::Shader::Texture& texture : material.shader->textures) {
-            check(texture.info);
+            add(texture.info);
         }
     }
+
+    return sets;
 }
 
 bool LinkValidator::joins(Mesh::Primitive::Mode mode, std::uint64_t count) noexcept {
@@ -366,6 +376,10 @@ void LinkValidator::validateAttributes(const std::vector<Mesh::Attribute>& attri
         }
     }
 
+    if (indexed["JOINTS"].size() > limits.maxJointSets) {
+        diagnostics.exceed("maxJointSets", limits.maxJointSets, "gives " + owner + " " + std::to_string(indexed["JOINTS"].size()) + " sets of joints and weights", "Export the model with fewer joints for each vertex");
+    }
+
     if (!morph && indexed["JOINTS"] != indexed["WEIGHTS"]) {
         diagnostics.invalid(Problem::InvalidAttribute, "the attributes \"JOINTS_<n>\" and \"WEIGHTS_<n>\" of " + owner + " do not come in pairs");
     }
@@ -416,6 +430,7 @@ void LinkValidator::validateNodes() {
         }
     }
 
+    std::vector<bool> skinned(document.meshes.size(), false);
     for (std::size_t index = 0; index < nodes.size(); ++index) {
         const Node& node = nodes[index];
         validateProbes(node, index);
@@ -424,16 +439,17 @@ void LinkValidator::validateNodes() {
         }
 
         validateInstances(node, index);
-        const Mesh& mesh = document.meshes[*node.mesh];
-        if (!node.weights.empty() && node.weights.size() != mesh.getTargetCount()) {
-            diagnostics.invalid(Problem::WeightsCount, "node " + std::to_string(index) + " gives " + std::to_string(node.weights.size()) + " weights for the " + std::to_string(mesh.getTargetCount()) + " morph targets of mesh " + std::to_string(*node.mesh));
+        const std::size_t targets = targetCounts[*node.mesh];
+        if (!node.weights.empty() && node.weights.size() != targets) {
+            diagnostics.invalid(Problem::WeightsCount, "node " + std::to_string(index) + " gives " + std::to_string(node.weights.size()) + " weights for the " + std::to_string(targets) + " morph targets of mesh " + std::to_string(*node.mesh));
         }
 
-        if (!node.skin) {
+        if (!node.skin || skinned[*node.mesh]) {
             continue;
         }
 
-        for (const Mesh::Primitive& primitive : mesh.primitives) {
+        skinned[*node.mesh] = true;
+        for (const Mesh::Primitive& primitive : document.meshes[*node.mesh].primitives) {
             if (!primitive.findAttribute("JOINTS_0") || !primitive.findAttribute("WEIGHTS_0")) {
                 diagnostics.invalid(Problem::SkinMesh, "node " + std::to_string(index) + " bends mesh " + std::to_string(*node.mesh) + " with a skin, while a primitive of the mesh has no joints and weights");
             }
@@ -521,7 +537,7 @@ void LinkValidator::findRoots() {
 
     for (std::size_t depth = 1; !level.empty(); ++depth) {
         if (depth > limits.maxNodeDepth) {
-            diagnostics.refuse(Problem::LimitExceeded, "holds node " + std::to_string(level.front()) + " deeper in its tree of nodes than the " + std::to_string(limits.maxNodeDepth) + " levels the reader takes", "Export the model with fewer nodes one under another.");
+            diagnostics.exceed("maxNodeDepth", limits.maxNodeDepth, "holds node " + std::to_string(level.front()) + " too deep in its tree of nodes", "Export the model with fewer nodes one under another");
         }
 
         std::vector<std::size_t> below;
@@ -573,19 +589,35 @@ void LinkValidator::validateSkins() {
         }
     }
 
-    // A skinned node of a scene bends with joints of the same scene.
+    validateSkinnedScenes();
+}
+
+// A skinned node of a scene bends with joints of the same scene, so a scene that lists the root of the node lists that of the joints too.
+void LinkValidator::validateSkinnedScenes() {
+    // The roots of the joints that bend the nodes under each root, each with the first node that they bend.
+    std::vector<std::map<std::size_t, std::size_t>> bending(document.nodes.size());
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
-        const Node& node = document.nodes[index];
-        if (!node.skin) {
-            continue;
+        if (const std::optional<std::size_t> skin = document.nodes[index].skin) {
+            const std::size_t jointRoot = roots[document.skins[*skin].joints.front()];
+            if (jointRoot != roots[index]) {
+                bending[roots[index]].try_emplace(jointRoot, index);
+            }
+        }
+    }
+
+    // The last scene that lists each node, counted from one.
+    std::vector<std::size_t> listedBy(document.nodes.size(), 0);
+    for (std::size_t scene = 0; scene < document.scenes.size(); ++scene) {
+        const std::vector<std::size_t>& listed = document.scenes[scene].nodes;
+        for (const std::size_t root : listed) {
+            listedBy[root] = scene + 1;
         }
 
-        const std::size_t nodeRoot = roots[index];
-        const std::size_t jointRoot = roots[document.skins[*node.skin].joints.front()];
-        for (std::size_t sceneIndex = 0; sceneIndex < document.scenes.size(); ++sceneIndex) {
-            const std::vector<std::size_t>& listed = document.scenes[sceneIndex].nodes;
-            if (std::ranges::find(listed, nodeRoot) != listed.end() && std::ranges::find(listed, jointRoot) == listed.end()) {
-                diagnostics.invalid(Problem::SkinHierarchy, "node " + std::to_string(index) + " of scene " + std::to_string(sceneIndex) + " bends with joints that the scene does not hold");
+        for (const std::size_t root : listed) {
+            for (const auto& [jointRoot, node] : bending[root]) {
+                if (listedBy[jointRoot] != scene + 1) {
+                    diagnostics.invalid(Problem::SkinHierarchy, "node " + std::to_string(node) + " of scene " + std::to_string(scene) + " bends with joints that the scene does not hold");
+                }
             }
         }
     }
@@ -613,7 +645,7 @@ void LinkValidator::validateAnimations() {
         }
 
         // Two channels of one animation never animate one property, nor a property and a part of it, which the pointers of the properties tell apart.
-        std::set<std::string, std::less<>> targets;
+        TargetTree targets;
         for (std::size_t channelIndex = 0; channelIndex < animation.channels.size(); ++channelIndex) {
             const Animation::Channel& channel = animation.channels[channelIndex];
             const std::string channelOwner = Diagnostics::item("channel", channelIndex, owner);
@@ -642,21 +674,34 @@ void LinkValidator::validateAnimations() {
     }
 }
 
-void LinkValidator::requireOneTarget(std::set<std::string, std::less<>>& targets, const std::string& target, const std::string& owner) const {
-    if (!targets.insert(target).second) {
-        diagnostics.invalid(Problem::AnimationTarget, owner + " animates the property \"" + target + "\" in two channels");
-    }
+// The parts of a pointer form a path in the tree of the pointers before it, so one that ends inside another, or goes on past the end of another, animates a part of it.
+void LinkValidator::requireOneTarget(TargetTree& targets, const std::string& target, const std::string& owner) const {
+    std::size_t place = 0;
+    bool known = false;
+    for (std::size_t start = 0; start < target.size();) {
+        const std::size_t slash = std::min(target.find('/', start + 1), target.size());
+        const auto [part, added] = targets.parts.try_emplace({place, target.substr(start, slash - start)}, targets.ends.size());
+        if (added) {
+            targets.ends.push_back(false);
+        }
 
-    for (std::size_t slash = target.find('/', 1); slash != std::string::npos; slash = target.find('/', slash + 1)) {
-        if (targets.contains(std::string_view(target).substr(0, slash))) {
+        known = !added;
+        place = part->second;
+        start = slash;
+        if (targets.ends[place] && slash < target.size()) {
             diagnostics.invalid(Problem::AnimationTarget, owner + " animates the property \"" + target.substr(0, slash) + "\" and a part of it in two channels");
         }
     }
 
-    const auto inside = targets.lower_bound(target + "/");
-    if (inside != targets.end() && inside->starts_with(target + "/")) {
+    if (targets.ends[place]) {
+        diagnostics.invalid(Problem::AnimationTarget, owner + " animates the property \"" + target + "\" in two channels");
+    }
+
+    if (known) {
         diagnostics.invalid(Problem::AnimationTarget, owner + " animates the property \"" + target + "\" and a part of it in two channels");
     }
+
+    targets.ends[place] = true;
 }
 
 AnimationPointer::Property LinkValidator::getNodeProperty(Animation::Path path) noexcept {
@@ -690,11 +735,11 @@ std::uint64_t LinkValidator::validateTarget(const AnimationPointer& pointer, con
         }
 
         if (pointer.property == Property::Weights) {
-            if (!node.mesh || document.meshes[*node.mesh].getTargetCount() == 0) {
+            if (!node.mesh || targetCounts[*node.mesh] == 0) {
                 diagnostics.invalid(Problem::AnimationTarget, owner + " animates the morph weights of " + name + ", whose mesh has no morph targets");
             }
 
-            return document.meshes[*node.mesh].getTargetCount();
+            return targetCounts[*node.mesh];
         }
 
         for (const auto& [property, extension] : {std::pair{Property::Visible, "KHR_node_visibility"}, std::pair{Property::Selectable, "KHR_node_selectability"}, std::pair{Property::Hoverable, "KHR_node_hoverability"}}) {
@@ -707,7 +752,7 @@ std::uint64_t LinkValidator::validateTarget(const AnimationPointer& pointer, con
     }
     case AnimationPointer::Object::Mesh: {
         requireIndex(pointer.index, document.meshes.size(), "mesh", owner);
-        const std::size_t targets = document.meshes[pointer.index].getTargetCount();
+        const std::size_t targets = targetCounts[pointer.index];
         if (targets == 0) {
             diagnostics.invalid(Problem::AnimationTarget, owner + " animates the morph weights of mesh " + std::to_string(pointer.index) + ", which has no morph targets");
         }

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -41,6 +42,9 @@ class ExtensionDocument final {
 
     Document& document;
     const Limits& limits;
+
+    // The bytes of every buffer of the document, summed once the first bytes arrive.
+    std::optional<std::uint64_t> held;
 };
 
 } // namespace haylen::gltf

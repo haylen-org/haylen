@@ -47,7 +47,7 @@ UriResolver::DataUri UriResolver::parseDataUri(std::string_view uri, std::string
 std::vector<std::uint8_t> UriResolver::decodeDataUri(const DataUri& data, std::uint64_t maxBytes, std::string_view owner, const Diagnostics& diagnostics) {
     const std::uint64_t largest = data.base64 ? data.payload.size() / 4 * 3 + 3 : data.payload.size();
     if (largest > maxBytes) {
-        diagnostics.refuse(ReadError::Problem::LimitExceeded, "holds a \"data:\" URI in " + std::string(owner) + " of more than the " + std::to_string(maxBytes) + " bytes the reader takes from one", "Keep large buffers and images in a GLB file or in files beside the model.");
+        diagnostics.exceed("maxDataUriBytes", maxBytes, "holds a \"data:\" URI of too many bytes in " + std::string(owner), "Keep large buffers and images in a GLB file or in files beside the model");
     }
 
     std::optional<std::vector<std::uint8_t>> bytes;

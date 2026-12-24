@@ -29,6 +29,11 @@ template <typename Base> class BoundedDracoDecoder final : public Base {
         return excess;
     }
 
+    // The bytes that the attributes of the decoded data took.
+    [[nodiscard]] std::uint64_t getAttributeBytes() const noexcept {
+        return attributeBytes;
+    }
+
   protected:
     // The counts come first in the connectivity, so a copy of the buffer reads them and Draco reads them again. The decoder of the edgebreaker method bounds its vertices by its triangles itself.
     bool DecodeConnectivity() override {
@@ -57,12 +62,11 @@ template <typename Base> class BoundedDracoDecoder final : public Base {
     // Every attribute of the data decodes, the ones that no accessor takes too, and each one takes four bytes for each component of its quantized form.
     bool DecodeAllAttributes() override {
         const auto points = static_cast<std::uint64_t>(this->point_cloud()->num_points());
-        std::uint64_t bytes = 0;
         for (std::int32_t index = 0; index < this->point_cloud()->num_attributes(); ++index) {
             const draco::PointAttribute& attribute = *this->point_cloud()->attribute(index);
             const std::uint64_t quantized = std::uint64_t{attribute.num_components()} * sizeof(std::int32_t);
-            bytes += points * std::max(quantized, static_cast<std::uint64_t>(attribute.byte_stride()));
-            if (bytes > bounds.attributeBytes) {
+            attributeBytes += points * std::max(quantized, static_cast<std::uint64_t>(attribute.byte_stride()));
+            if (attributeBytes > bounds.attributeBytes) {
                 excess = Excess::Attributes;
                 return false;
             }
@@ -81,6 +85,7 @@ template <typename Base> class BoundedDracoDecoder final : public Base {
     }
 
     Bounds bounds;
+    std::uint64_t attributeBytes = 0;
     Excess excess = Excess::None;
 };
 

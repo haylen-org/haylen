@@ -5,7 +5,6 @@
 #include <cmath>
 #include <limits>
 #include <optional>
-#include <set>
 
 #include "3d/gltf/AccessorView.hpp"
 #include "3d/gltf/FormatNames.hpp"
@@ -16,10 +15,10 @@ namespace haylen::gltf {
 
 using Problem = ReadError::Problem;
 
-DataValidator::DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> steps, Reader::Empty value) : document(target), diagnostics(documentDiagnostics), checks(target.accessors.size()), compressionSteps(steps), empty(value) {}
+DataValidator::DataValidator(const Document& target, const Limits& readerLimits, ValueMeter& valueMeter, const Diagnostics& documentDiagnostics, std::span<const double> steps, Reader::Empty value) : document(target), limits(readerLimits), meter(valueMeter), diagnostics(documentDiagnostics), checks(target.accessors.size()), compressionSteps(steps), empty(value) {}
 
-void DataValidator::validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> compressionSteps, Reader::Empty empty) {
-    DataValidator validator(document, diagnostics, compressionSteps, empty);
+void DataValidator::validate(const Document& document, const Limits& limits, ValueMeter& meter, const Diagnostics& diagnostics, std::span<const double> compressionSteps, Reader::Empty empty) {
+    DataValidator validator(document, limits, meter, diagnostics, compressionSteps, empty);
     validator.collect();
     for (std::size_t accessor = 0; accessor < document.accessors.size(); ++accessor) {
         validator.validateSparse(accessor);
@@ -33,9 +32,9 @@ void DataValidator::validate(const Document& document, const Diagnostics& diagno
     validator.validateManifolds();
 }
 
-void DataValidator::validateFilled(const Document& document, const Diagnostics& diagnostics, std::span<const std::size_t> accessors) {
+void DataValidator::validateFilled(const Document& document, const Limits& limits, ValueMeter& meter, const Diagnostics& diagnostics, std::span<const std::size_t> accessors) {
     const std::vector<double> steps(document.accessors.size(), 0.0);
-    DataValidator validator(document, diagnostics, steps, Reader::Empty::Awaited);
+    DataValidator validator(document, limits, meter, diagnostics, steps, Reader::Empty::Awaited);
     validator.collect();
     for (const std::size_t accessor : accessors) {
         validator.validateSparse(accessor);
@@ -157,12 +156,13 @@ void DataValidator::describe(const Mesh::Primitive& primitive) {
     }
 }
 
-void DataValidator::validateSparse(std::size_t accessor) const {
+void DataValidator::validateSparse(std::size_t accessor) {
     const Accessor& found = document.accessors[accessor];
     if (!found.sparse) {
         return;
     }
 
+    meter.take(found.sparse->count, Accessor::getComponentSize(found.sparse->indicesComponentType));
     const AccessorView view(document, accessor);
     for (std::uint64_t position = 0; position < found.sparse->count; ++position) {
         const std::uint64_t index = view.getSparseIndex(position);
@@ -192,7 +192,7 @@ bool DataValidator::isCompressed(const Accessor& accessor) const noexcept {
     return view.compression || storage == Buffer::Storage::Decoded || storage == Buffer::Storage::Extension;
 }
 
-void DataValidator::validateAccessor(std::size_t accessor) const {
+void DataValidator::validateAccessor(std::size_t accessor) {
     const Accessor& found = document.accessors[accessor];
     const Checks& check = checks[accessor];
     if (check.described || isAwaited(accessor)) {
@@ -205,6 +205,8 @@ void DataValidator::validateAccessor(std::size_t accessor) const {
     if (!needed) {
         return;
     }
+
+    meter.take(found.count, found.getElementSize());
 
     const std::size_t components = found.getComponentCount();
     std::array<double, AccessorView::kMaxComponents> lowest{};
@@ -322,7 +324,7 @@ bool DataValidator::isManifoldAwaited(const Mesh& mesh) const noexcept {
     return merges || awaits(manifold.primitive) || std::ranges::any_of(mesh.primitives, awaits);
 }
 
-void DataValidator::validateManifolds() const {
+void DataValidator::validateManifolds() {
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
         if (document.meshes[mesh].manifold && !isManifoldAwaited(document.meshes[mesh])) {
             validateManifold(mesh);
@@ -331,15 +333,20 @@ void DataValidator::validateManifolds() const {
 }
 
 // Every edge of a triangle of a manifold, from one vertex to the next, meets exactly one edge of another triangle that runs the other way, so the triangles close a solid.
-void DataValidator::validateManifold(std::size_t mesh) const {
+void DataValidator::validateManifold(std::size_t mesh) {
     const Mesh::Manifold& manifold = *document.meshes[mesh].manifold;
     const std::string owner = "the manifold of " + Diagnostics::item("mesh", mesh);
-    const std::vector<std::uint64_t> indices = readIntegers(*manifold.primitive.indices);
+    const std::uint64_t corners = document.accessors[*manifold.primitive.indices].count;
+    if (corners > limits.maxBufferBytes / sizeof(std::uint64_t)) {
+        diagnostics.exceed("maxBufferBytes", limits.maxBufferBytes, "holds " + owner + " with " + std::to_string(corners) + " edges, which take too many bytes to pair up");
+    }
+
+    const std::vector<std::uint32_t> indices = readIntegers(*manifold.primitive.indices);
     std::vector<std::uint64_t> edges;
     edges.reserve(indices.size() / 3 * 3);
     for (std::size_t corner = 0; corner + 2 < indices.size(); corner += 3) {
         for (std::size_t side = 0; side < 3; ++side) {
-            edges.push_back(indices[corner + side] << 32U | indices[corner + (side + 1) % 3]);
+            edges.push_back(std::uint64_t{indices[corner + side]} << 32U | indices[corner + (side + 1) % 3]);
         }
     }
 
@@ -363,52 +370,66 @@ void DataValidator::validateManifold(std::size_t mesh) const {
 }
 
 // The merges replace places of the indices of the primitives one after another, in growing order, each with a vertex at the position of the one it replaces, and the result is the indices of the manifold.
-void DataValidator::validateMerges(std::size_t mesh, const std::vector<std::uint64_t>& indices) const {
+void DataValidator::validateMerges(std::size_t mesh, const std::vector<std::uint32_t>& indices) {
     const Mesh& found = document.meshes[mesh];
     const std::string owner = "the merges of the manifold of " + Diagnostics::item("mesh", mesh);
-    std::vector<std::uint64_t> merged;
+    std::uint64_t total = 0;
     for (const Mesh::Primitive& primitive : found.primitives) {
-        const std::vector<std::uint64_t> part = readIntegers(*primitive.indices);
-        merged.insert(merged.end(), part.begin(), part.end());
+        total += document.accessors[*primitive.indices].count;
     }
 
-    const std::vector<double> positions = AccessorReader::readDoubles(document, *found.manifold->primitive.findAttribute("POSITION"));
-    const std::vector<std::uint64_t> places = readIntegers(*found.manifold->mergeIndices);
-    const std::vector<std::uint64_t> vertices = readIntegers(*found.manifold->mergeValues);
+    const std::string differs = owner + " turn the indices of its primitives into others than its own";
+    if (total != indices.size() || document.accessors[*found.manifold->mergeIndices].count > total) {
+        diagnostics.invalid(Problem::InvalidValue, differs);
+    }
+
+    const std::vector<std::uint32_t> places = readIntegers(*found.manifold->mergeIndices);
+    const std::vector<std::uint32_t> vertices = readIntegers(*found.manifold->mergeValues);
     for (std::size_t merge = 0; merge < places.size(); ++merge) {
-        const std::uint64_t place = places[merge];
-        if (place >= merged.size() || (merge > 0 && place <= places[merge - 1])) {
-            diagnostics.invalid(Problem::InvalidValue, owner + " name place " + std::to_string(place) + " of the " + std::to_string(merged.size()) + " indices of its primitives, which lies past their end or not after the place before it");
+        if (places[merge] >= total || (merge > 0 && places[merge] <= places[merge - 1])) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " name place " + std::to_string(places[merge]) + " of the " + std::to_string(total) + " indices of its primitives, which lies past their end or not after the place before it");
         }
-
-        std::uint64_t& replaced = merged[static_cast<std::size_t>(place)];
-        const auto from = positions.begin() + static_cast<std::ptrdiff_t>(replaced * 3);
-        const auto to = positions.begin() + static_cast<std::ptrdiff_t>(vertices[merge] * 3);
-        if (!std::equal(from, from + 3, to)) {
-            diagnostics.invalid(Problem::InvalidValue, owner + " join vertex " + std::to_string(replaced) + " to vertex " + std::to_string(vertices[merge]) + " at another position");
-        }
-
-        replaced = vertices[merge];
     }
 
-    if (merged != indices) {
-        diagnostics.invalid(Problem::InvalidValue, owner + " turn the indices of its primitives into others than its own");
-    }
-}
-
-std::vector<std::uint64_t> DataValidator::readIntegers(std::size_t accessor) const {
-    std::vector<std::uint64_t> values;
-    const AccessorView view(document, accessor);
-    values.reserve(static_cast<std::size_t>(view.getCount()));
+    const std::size_t positionAccessor = *found.manifold->primitive.findAttribute("POSITION");
+    meter.take(document.accessors[positionAccessor].count, 3 * sizeof(double));
+    const std::vector<double> positions = AccessorReader::readDoubles(document, positionAccessor);
+    std::size_t place = 0;
+    std::size_t merge = 0;
     // clang-format off
-    view.forEach([&values](std::uint64_t, const std::array<double, AccessorView::kMaxComponents>& element) {
-        values.push_back(static_cast<std::uint64_t>(element[0]));
-    });
+    const auto join = [&](std::uint64_t, const std::array<double, AccessorView::kMaxComponents>& element) {
+        auto vertex = static_cast<std::uint32_t>(element[0]);
+        if (merge < places.size() && places[merge] == place) {
+            const auto from = positions.begin() + static_cast<std::ptrdiff_t>(std::size_t{vertex} * 3);
+            const auto to = positions.begin() + static_cast<std::ptrdiff_t>(std::size_t{vertices[merge]} * 3);
+            if (!std::equal(from, from + 3, to)) {
+                diagnostics.invalid(Problem::InvalidValue, owner + " join vertex " + std::to_string(vertex) + " to vertex " + std::to_string(vertices[merge]) + " at another position");
+            }
+
+            vertex = vertices[merge];
+            ++merge;
+        }
+
+        if (vertex != indices[place]) {
+            diagnostics.invalid(Problem::InvalidValue, differs);
+        }
+
+        ++place;
+    };
     // clang-format on
-    return values;
+    for (const Mesh::Primitive& primitive : found.primitives) {
+        const Accessor& accessor = document.accessors[*primitive.indices];
+        meter.take(accessor.count, accessor.getElementSize());
+        AccessorView(document, *primitive.indices).forEach(join);
+    }
 }
 
-void DataValidator::validateSkinning() const {
+std::vector<std::uint32_t> DataValidator::readIntegers(std::size_t accessor) {
+    meter.take(document.accessors[accessor].count, sizeof(std::uint32_t));
+    return AccessorReader::readUnsigned(document, accessor);
+}
+
+void DataValidator::validateSkinning() {
     // The joints of a mesh name joints of every skin that bends it, so the skin with the fewest joints bounds them.
     std::vector<std::optional<std::uint64_t>> joints(document.meshes.size());
     for (const Node& node : document.nodes) {
@@ -430,11 +451,9 @@ void DataValidator::validateSkinning() const {
     }
 }
 
-void DataValidator::validateInfluences(const Mesh::Primitive& primitive, std::uint64_t joints, const std::string& owner) const {
-    std::vector<std::vector<std::uint32_t>> jointSets;
-    std::vector<std::vector<float>> weightSets;
-
-    // The largest sum of what the compression of a mesh moves the weights of one vertex by.
+void DataValidator::validateInfluences(const Mesh::Primitive& primitive, std::uint64_t joints, const std::string& owner) {
+    // The accessors of the joints and of the weights of each set in turn, and the largest sum of what the compression of a mesh moves the weights of one vertex by.
+    std::vector<std::size_t> accessors;
     double tolerance = 0.0;
     for (std::uint32_t set = 0;; ++set) {
         const std::optional<std::size_t> jointAccessor = primitive.findAttribute("JOINTS_" + std::to_string(set));
@@ -447,50 +466,82 @@ void DataValidator::validateInfluences(const Mesh::Primitive& primitive, std::ui
             return;
         }
 
-        jointSets.push_back(AccessorReader::readUnsigned(document, *jointAccessor));
-        weightSets.push_back(AccessorReader::readFloats(document, *weightAccessor));
+        accessors.insert(accessors.end(), {*jointAccessor, *weightAccessor});
         tolerance += compressionSteps[*weightAccessor] * 4.0;
     }
 
-    if (jointSets.empty()) {
+    if (accessors.empty()) {
         return;
     }
 
-    const std::size_t vertices = jointSets.front().size() / 4;
-    std::vector<std::uint32_t> seen;
-    for (std::size_t vertex = 0; vertex < vertices; ++vertex) {
-        float sum = 0.0F;
-        double threshold = tolerance;
-        seen.clear();
-        for (std::size_t component = 0; component < 4; ++component) {
-            for (std::size_t set = 0; set < jointSets.size(); ++set) {
-                const std::uint32_t joint = jointSets[set][vertex * 4 + component];
-                const float weight = weightSets[set][vertex * 4 + component];
-                if (joint >= joints) {
-                    diagnostics.invalid(Problem::InvalidJoint, "vertex " + std::to_string(vertex) + " of " + owner + " names joint " + std::to_string(joint) + " of a skin with " + std::to_string(joints) + " joints");
-                }
+    const auto [checked, added] = checkedInfluences.try_emplace(accessors, joints);
+    if (!added && checked->second <= joints) {
+        return;
+    }
 
-                if (weight == 0.0F) {
-                    continue;
-                }
+    checked->second = joints;
+    std::vector<AccessorView> views;
+    for (const std::size_t accessor : accessors) {
+        meter.take(document.accessors[accessor].count, document.accessors[accessor].getElementSize());
+        views.emplace_back(document, accessor);
+    }
 
-                if (weight < 0.0F) {
-                    diagnostics.invalid(Problem::InvalidWeights, "vertex " + std::to_string(vertex) + " of " + owner + " has a negative weight");
+    const std::size_t width = views.size() * 4;
+    const std::uint64_t vertices = views.front().getCount();
+    std::vector<float> influences(width * static_cast<std::size_t>(std::min(vertices, kVertexWindow)));
+    for (std::uint64_t first = 0; first < vertices; first += kVertexWindow) {
+        const std::uint64_t end = std::min(first + kVertexWindow, vertices);
+        for (std::size_t view = 0; view < views.size(); ++view) {
+            const Accessor& accessor = views[view].getAccessor();
+            // clang-format off
+            views[view].forEach(first, end, [&](std::uint64_t vertex, const std::array<double, AccessorView::kMaxComponents>& values) {
+                const std::size_t start = static_cast<std::size_t>(vertex - first) * width + view * 4;
+                for (std::size_t component = 0; component < 4; ++component) {
+                    influences[start + component] = static_cast<float>(accessor.normalized ? AccessorView::normalize(accessor.componentType, values[component]) : values[component]);
                 }
+            });
+            // clang-format on
+        }
 
-                if (std::ranges::find(seen, joint) != seen.end()) {
-                    diagnostics.invalid(Problem::InvalidJoint, "vertex " + std::to_string(vertex) + " of " + owner + " names joint " + std::to_string(joint) + " twice with weights");
-                }
+        for (std::uint64_t vertex = first; vertex < end; ++vertex) {
+            validateVertex(vertex, std::span(influences).subspan(static_cast<std::size_t>(vertex - first) * width, width), joints, tolerance, owner);
+        }
+    }
+}
 
-                seen.push_back(joint);
-                sum += weight;
-                threshold += 2e-7;
+void DataValidator::validateVertex(std::uint64_t vertex, std::span<const float> influences, std::uint64_t joints, double tolerance, const std::string& owner) {
+    weighedBy.resize(std::max(weighedBy.size(), static_cast<std::size_t>(joints)), 0);
+    ++weighed;
+    float sum = 0.0F;
+    double threshold = tolerance;
+    for (std::size_t component = 0; component < 4; ++component) {
+        for (std::size_t set = 0; set < influences.size(); set += 8) {
+            const auto joint = static_cast<std::uint32_t>(influences[set + component]);
+            const float weight = influences[set + 4 + component];
+            if (joint >= joints) {
+                diagnostics.invalid(Problem::InvalidJoint, "vertex " + std::to_string(vertex) + " of " + owner + " names joint " + std::to_string(joint) + " of a skin with " + std::to_string(joints) + " joints");
             }
-        }
 
-        if (std::abs(static_cast<double>(sum) - 1.0) > threshold) {
-            diagnostics.invalid(Problem::InvalidWeights, "the weights of vertex " + std::to_string(vertex) + " of " + owner + " add up to " + core::Json(sum).dump() + " and not to 1");
+            if (weight == 0.0F) {
+                continue;
+            }
+
+            if (weight < 0.0F) {
+                diagnostics.invalid(Problem::InvalidWeights, "vertex " + std::to_string(vertex) + " of " + owner + " has a negative weight");
+            }
+
+            if (weighedBy[joint] == weighed) {
+                diagnostics.invalid(Problem::InvalidJoint, "vertex " + std::to_string(vertex) + " of " + owner + " names joint " + std::to_string(joint) + " twice with weights");
+            }
+
+            weighedBy[joint] = weighed;
+            sum += weight;
+            threshold += 2e-7;
         }
+    }
+
+    if (std::abs(static_cast<double>(sum) - 1.0) > threshold) {
+        diagnostics.invalid(Problem::InvalidWeights, "the weights of vertex " + std::to_string(vertex) + " of " + owner + " add up to " + core::Json(sum).dump() + " and not to 1");
     }
 }
 

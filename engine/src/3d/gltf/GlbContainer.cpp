@@ -85,7 +85,7 @@ GlbContainer::Layout GlbContainer::parse(std::uint64_t fileSize, const ReadAt& r
     }
 
     if (layout.json.length > maxJsonBytes) {
-        diagnostics.refuse(Problem::LimitExceeded, "holds " + std::to_string(layout.json.length) + " bytes of JSON, more than the " + std::to_string(maxJsonBytes) + " bytes the reader takes", "Keep the geometry and the images of the model in its binary chunk.");
+        diagnostics.exceed("maxJsonBytes", maxJsonBytes, "holds " + std::to_string(layout.json.length) + " bytes of JSON", "Keep the geometry and the images of the model in its binary chunk");
     }
 
     return layout;

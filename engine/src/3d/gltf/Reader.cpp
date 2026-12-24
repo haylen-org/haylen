@@ -3,8 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <format>
-#include <limits>
+#include <set>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,6 +21,7 @@
 #include "3d/gltf/MeshoptDecoder.hpp"
 #include "3d/gltf/PointSource.hpp"
 #include "3d/gltf/UriResolver.hpp"
+#include "3d/gltf/ValueMeter.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
@@ -70,7 +72,7 @@ Reader Reader::open(const io::Package& package, std::string_view path, std::shar
     }
 
     if (size > limits.maxJsonBytes) {
-        diagnostics.refuse(Problem::LimitExceeded, "holds " + std::to_string(size) + " bytes of JSON, more than the " + std::to_string(limits.maxJsonBytes) + " bytes the reader takes", "Save the model as a GLB file, or keep its buffers in files beside it.");
+        diagnostics.exceed("maxJsonBytes", limits.maxJsonBytes, "holds " + std::to_string(size) + " bytes of JSON", "Save the model as a GLB file, or keep its buffers in files beside it");
     }
 
     std::string json(static_cast<std::size_t>(size), '\0');
@@ -113,7 +115,7 @@ Reader Reader::openBytes(const io::Package* package, std::span<const std::uint8_
     }
 
     if (bytes.size() > limits.maxJsonBytes) {
-        diagnostics.refuse(Problem::LimitExceeded, "holds " + std::to_string(bytes.size()) + " bytes of JSON, more than the " + std::to_string(limits.maxJsonBytes) + " bytes the reader takes", "Send the model as a GLB file.");
+        diagnostics.exceed("maxJsonBytes", limits.maxJsonBytes, "holds " + std::to_string(bytes.size()) + " bytes of JSON", "Send the model as a GLB file");
     }
 
     reader.parseDocument(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), false, filesAllowed);
@@ -173,9 +175,10 @@ void Reader::parseDocument(std::string_view text, bool glb, bool filesAllowed) {
 
 std::vector<std::string> Reader::getExternalFiles() const {
     std::vector<std::string> files;
+    std::set<std::string_view> named;
     // clang-format off
-    const auto add = [&files](Buffer::Storage storage, const std::string& path) {
-        if (storage == Buffer::Storage::File && std::ranges::find(files, path) == files.end()) {
+    const auto add = [&files, &named](Buffer::Storage storage, const std::string& path) {
+        if (storage == Buffer::Storage::File && named.insert(path).second) {
             files.push_back(path);
         }
     };
@@ -269,8 +272,9 @@ void Reader::loadResources(InPlace left) {
 Document Reader::finish(Empty empty) {
     loadResources();
     const Diagnostics diagnostics(document.file);
-    MeshoptDecoder::decode(document, diagnostics);
-    const std::vector<double> compressionSteps = DracoDecoder::decode(document, limits, diagnostics);
+    ValueMeter meter(limits, diagnostics);
+    MeshoptDecoder::decode(document, meter, diagnostics);
+    const std::vector<double> compressionSteps = DracoDecoder::decode(document, limits, meter, diagnostics);
     if (hasReaders()) {
         ExtensionVisitor::visit(document, limits, *extensions, diagnostics);
     }
@@ -279,7 +283,7 @@ Document Reader::finish(Empty empty) {
         checkAwaited(diagnostics);
     }
 
-    DataValidator::validate(document, diagnostics, compressionSteps, usesAdded() ? empty : Empty::Zeros);
+    DataValidator::validate(document, limits, meter, diagnostics, compressionSteps, usesAdded() ? empty : Empty::Zeros);
     return std::move(document);
 }
 
@@ -311,7 +315,7 @@ void Reader::noteAwaited() {
             }
 
             for (const Mesh::Attribute& attribute : primitive.attributes) {
-                if (splats || std::ranges::find(primitive.draco->attributes, attribute.name, &Mesh::Primitive::Draco::Attribute::name) != primitive.draco->attributes.end()) {
+                if (splats || std::ranges::binary_search(primitive.draco->attributes, attribute.name, {}, &Mesh::Primitive::Draco::Attribute::name)) {
                     packed[attribute.accessor] = true;
                 }
             }
@@ -375,9 +379,12 @@ void Reader::loadBuffer(std::size_t index) {
         buffer.data.resize(static_cast<std::size_t>(buffer.byteLength));
         break;
     }
-    case Buffer::Storage::File:
-        buffer.data = readFile(buffer.path, owner, std::numeric_limits<std::uint64_t>::max(), buffer.byteLength);
+    case Buffer::Storage::File: {
+        const std::shared_ptr<io::PackageReader> source = openFile(buffer.path, owner, buffer.byteLength);
+        buffer.data.resize(static_cast<std::size_t>(buffer.byteLength));
+        source->readExactly(0, buffer.data);
         break;
+    }
     case Buffer::Storage::Decoded:
         buffer.data.assign(static_cast<std::size_t>(buffer.byteLength), 0);
         break;
@@ -485,7 +492,7 @@ void Reader::loadImageFile(Image& image, const std::string& owner, bool left) {
         }
     }
 
-    image.data = readFile(image.path, owner, limits.maxImageBytes, 0);
+    image.data = readFile(image.path, owner, "maxImageBytes", limits.maxImageBytes);
 }
 
 void Reader::loadImage(Image& image, std::size_t index, bool left) {
@@ -535,12 +542,12 @@ void Reader::loadLightProfile(LightProfile& profile, std::size_t index) {
         profile.data = UriResolver::decodeDataUri(data, limits.maxDataUriBytes, owner, diagnostics);
         profile.uri.clear();
     } else if (profile.storage == Buffer::Storage::File) {
-        profile.data = readFile(profile.path, owner, limits.maxLightProfileBytes, 0);
+        profile.data = readFile(profile.path, owner, "maxLightProfileBytes", limits.maxLightProfileBytes);
     }
 }
 
 void Reader::loadShader(Material::Shader& shader, std::size_t material) {
-    shader.data = readFile(shader.path, "the shader of " + Diagnostics::item("material", material), limits.maxShaderBytes, 0);
+    shader.data = readFile(shader.path, "the shader of " + Diagnostics::item("material", material), "maxShaderBytes", limits.maxShaderBytes);
 }
 
 void Reader::loadAudioClip(AudioClip& clip, std::size_t index) {
@@ -551,7 +558,7 @@ void Reader::loadAudioClip(AudioClip& clip, std::size_t index) {
         clip.data = UriResolver::decodeDataUri(data, limits.maxDataUriBytes, owner, diagnostics);
         clip.uri.clear();
     } else if (clip.storage == Buffer::Storage::File) {
-        clip.data = readFile(clip.path, owner, limits.maxAudioBytes, 0);
+        clip.data = readFile(clip.path, owner, "maxAudioBytes", limits.maxAudioBytes);
     }
 }
 
@@ -571,15 +578,20 @@ std::shared_ptr<io::PackageReader> Reader::openFile(const std::string& path, con
     return reader;
 }
 
-std::vector<std::uint8_t> Reader::readFile(const std::string& path, const std::string& owner, std::uint64_t maxBytes, std::uint64_t needed) {
-    const std::shared_ptr<io::PackageReader> reader = openFile(path, owner, needed);
+std::vector<std::uint8_t> Reader::readFile(const std::string& path, const std::string& owner, std::string_view limit, std::uint64_t maxBytes) {
+    const std::shared_ptr<io::PackageReader> reader = openFile(path, owner, 0);
     const std::uint64_t size = reader->getSize();
-    const std::uint64_t length = needed > 0 ? needed : size;
-    if (length > maxBytes) {
-        Diagnostics(document.file).refuse(Problem::LimitExceeded, "names the file \"" + path + "\" of " + std::to_string(size) + " bytes for " + owner + ", more than the " + std::to_string(maxBytes) + " bytes the reader takes", "Make the file smaller.");
+    const std::string named = "names the file \"" + path + "\" of " + std::to_string(size) + " bytes for " + owner;
+    if (size > maxBytes) {
+        Diagnostics(document.file).exceed(limit, maxBytes, named, "Make the file smaller");
     }
 
-    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
+    if (size > limits.maxFileBytes - fileBytes) {
+        Diagnostics(document.file).exceed("maxFileBytes", limits.maxFileBytes, named + " after too many bytes of other files", "Name each file once and make the files smaller");
+    }
+
+    fileBytes += size;
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
     reader->readExactly(0, bytes);
     return bytes;
 }

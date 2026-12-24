@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "3d/gltf/Diagnostics.hpp"
+#include "3d/gltf/ValueMeter.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Limits.hpp"
 
@@ -25,7 +26,7 @@ namespace haylen::gltf {
 // Decodes the meshes that the extension `KHR_draco_mesh_compression` compresses into the accessors of the attributes and the indices of their primitives, after the reader loaded the buffers and before it checks the data of the accessors. The decoded data goes into one buffer after the buffers of the file, with one buffer view for each accessor, and a primitive drawn as a strip of triangles becomes a list, since a Draco mesh holds its triangles one by one. It refuses data that does not decode, data that asks for more than the accessors hold, before it makes room for it, and an attribute or a count that the data does not give. An accessor that several compressed meshes share, such as the indices that a tool wrote once for meshes with the same triangles, gets a copy for each other mesh after the accessors of the file, since the data of each one orders its vertices anew. It returns the step of the quantization of every accessor, the most that a decoded value of an attribute differs from the value that the file was made from, and zero for an accessor that Draco did not quantize.
 class DracoDecoder final {
   public:
-    [[nodiscard]] static std::vector<double> decode(Document& document, const Limits& limits, const Diagnostics& diagnostics);
+    [[nodiscard]] static std::vector<double> decode(Document& document, const Limits& limits, ValueMeter& meter, const Diagnostics& diagnostics);
 
   private:
     // One accessor that a decoded mesh fills, from the attribute with an id of the Draco data of a buffer view, or from its triangles, with the place of its bytes in the buffer of decoded data.
@@ -44,7 +45,7 @@ class DracoDecoder final {
         std::unique_ptr<draco::Mesh> mesh;
     };
 
-    DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics);
+    DracoDecoder(Document& target, const Limits& readerLimits, ValueMeter& valueMeter, const Diagnostics& documentDiagnostics);
 
     // Gathers the accessors that the compressed meshes fill, ordered by the buffer view of their data, and gives each primitive the accessors of its own data.
     void collect();
@@ -63,6 +64,7 @@ class DracoDecoder final {
 
     Document& document;
     const Limits& limits;
+    ValueMeter& meter;
     const Diagnostics& diagnostics;
     std::vector<Fill> fills;
 

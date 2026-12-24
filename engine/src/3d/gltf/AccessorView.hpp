@@ -39,27 +39,32 @@ class AccessorView final {
 
     // Calls `visit(element, values)` for every element, with `values` holding its components as stored.
     template <typename Visit> void forEach(Visit&& visit) const {
+        forEach(0, accessor->count, visit);
+    }
+
+    // Calls `visit` as above for the elements from `first` to before `end`, which is at most the count.
+    template <typename Visit> void forEach(std::uint64_t first, std::uint64_t end, Visit&& visit) const {
         switch (accessor->componentType) {
         case Accessor::ComponentType::Byte:
-            walk<std::int8_t>(visit);
+            walk<std::int8_t>(first, end, visit);
             break;
         case Accessor::ComponentType::UnsignedByte:
-            walk<std::uint8_t>(visit);
+            walk<std::uint8_t>(first, end, visit);
             break;
         case Accessor::ComponentType::Short:
-            walk<std::int16_t>(visit);
+            walk<std::int16_t>(first, end, visit);
             break;
         case Accessor::ComponentType::UnsignedShort:
-            walk<std::uint16_t>(visit);
+            walk<std::uint16_t>(first, end, visit);
             break;
         case Accessor::ComponentType::UnsignedInt:
-            walk<std::uint32_t>(visit);
+            walk<std::uint32_t>(first, end, visit);
             break;
         case Accessor::ComponentType::Float:
-            walk<float>(visit);
+            walk<float>(first, end, visit);
             break;
         case Accessor::ComponentType::Double:
-            walk<double>(visit);
+            walk<double>(first, end, visit);
             break;
         }
     }
@@ -80,12 +85,15 @@ class AccessorView final {
         }
     }
 
-    template <typename T, typename Visit> void walk(Visit& visit) const {
+    // The position of the first sparse entry that replaces an element from the given one on.
+    [[nodiscard]] std::uint64_t findSparse(std::uint64_t element) const noexcept;
+
+    template <typename T, typename Visit> void walk(std::uint64_t first, std::uint64_t end, Visit& visit) const {
         std::array<double, kMaxComponents> values{};
-        std::uint64_t position = 0;
-        std::uint64_t replaced = sparseCount > 0 ? getSparseIndex(0) : accessor->count;
+        std::uint64_t position = findSparse(first);
+        std::uint64_t replaced = position < sparseCount ? getSparseIndex(position) : accessor->count;
         std::uint64_t previous = 0;
-        for (std::uint64_t element = 0; element < accessor->count; ++element) {
+        for (std::uint64_t element = first; element < end; ++element) {
             if (element == replaced) {
                 read<T>(sparseValues + position * elementSize, values);
                 previous = replaced;
@@ -103,7 +111,7 @@ class AccessorView final {
             visit(element, std::as_const(values));
         }
 
-        if (position < sparseCount) {
+        if (end == accessor->count && position < sparseCount) {
             fail(ReadError::Problem::InvalidSparseIndices, "has a sparse index past its count");
         }
     }

@@ -1,12 +1,16 @@
 #include "3d/gltf/MeshSource.hpp"
 
 #include <algorithm>
+#include <iterator>
+#include <map>
+#include <string>
 #include <utility>
 
 #include "3d/gltf/DataValidator.hpp"
 #include "3d/gltf/Diagnostics.hpp"
 #include "3d/gltf/DracoDecoder.hpp"
 #include "3d/gltf/MeshoptDecoder.hpp"
+#include "3d/gltf/ValueMeter.hpp"
 #include "haylen/io/PackageReader.hpp"
 
 namespace haylen::gltf {
@@ -15,39 +19,63 @@ MeshSource::MeshSource(const Document& document, std::span<const std::size_t> me
 
 // A mesh stays in the file only when every node that draws it draws it as a level that can wait, so the levels of a node that cannot take theirs with them.
 MeshSource::Finer MeshSource::findFiner(const Document& document) {
-    std::vector<Levels> levels = listLevels(document);
+    const std::vector<Levels> levels = listLevels(document);
     if (levels.empty()) {
         return {};
     }
 
+    const std::vector<std::optional<std::size_t>> kinds = listKinds(document, levels);
     std::vector<bool> needed = findDrawnAlone(document, levels);
     for (const Levels& entry : levels) {
         needed[entry.meshes.back()] = true;
-        if (!isAlike(document, entry.meshes)) {
+        const std::optional<std::size_t> kind = kinds[entry.meshes.front()];
+        if (!kind || std::ranges::any_of(entry.meshes, [&kinds, kind](std::size_t mesh) { return kinds[mesh] != kind; })) {
             needed[entry.meshes.front()] = true;
         }
     }
 
-    // clang-format off
-    const auto stays = [&needed](const Levels& entry) {
-        const auto finer = std::span(entry.meshes).first(entry.meshes.size() - 1);
-        if (std::ranges::none_of(finer, [&needed](std::size_t mesh) { return needed[mesh]; })) {
-            return false;
+    // The levels that name each mesh as one that can wait, which load with it once something needs it.
+    std::vector<std::vector<std::size_t>> naming(document.meshes.size());
+    for (std::size_t entry = 0; entry < levels.size(); ++entry) {
+        for (const std::size_t mesh : std::span(levels[entry].meshes).first(levels[entry].meshes.size() - 1)) {
+            naming[mesh].push_back(entry);
         }
+    }
 
-        std::ranges::for_each(entry.meshes, [&needed](std::size_t mesh) { needed[mesh] = true; });
-        return true;
-    };
-    // clang-format on
-    std::size_t left = 0;
-    do {
-        left = levels.size();
-        std::erase_if(levels, stays);
-    } while (levels.size() < left);
+    std::vector<std::size_t> waiting;
+    for (std::size_t mesh = 0; mesh < needed.size(); ++mesh) {
+        if (needed[mesh]) {
+            waiting.push_back(mesh);
+        }
+    }
+
+    std::vector<bool> loads(levels.size(), false);
+    while (!waiting.empty()) {
+        const std::size_t mesh = waiting.back();
+        waiting.pop_back();
+        for (const std::size_t entry : naming[mesh]) {
+            if (loads[entry]) {
+                continue;
+            }
+
+            loads[entry] = true;
+            for (const std::size_t level : levels[entry].meshes) {
+                if (!needed[level]) {
+                    needed[level] = true;
+                    waiting.push_back(level);
+                }
+            }
+        }
+    }
 
     Finer finer;
     std::vector<bool> taken(document.meshes.size(), false);
-    for (const Levels& entry : levels) {
+    for (std::size_t place = 0; place < levels.size(); ++place) {
+        const Levels& entry = levels[place];
+        if (loads[place]) {
+            continue;
+        }
+
         for (const std::size_t mesh : entry.meshes) {
             if (!taken[mesh]) {
                 taken[mesh] = true;
@@ -195,28 +223,55 @@ std::vector<bool> MeshSource::findDrawnAlone(const Document& document, std::span
 }
 
 // The levels of a node come and go under one mesh, whose vertices keep their attributes, so the programs that draw it stay the same.
-bool MeshSource::isAlike(const Document& document, std::span<const std::size_t> meshes) {
+std::vector<std::optional<std::size_t>> MeshSource::listKinds(const Document& document, std::span<const Levels> levels) {
+    std::vector<std::optional<std::size_t>> kinds(document.meshes.size());
+    std::vector<bool> read(document.meshes.size(), false);
+    std::map<Names, std::size_t> numbers;
+    for (const Levels& entry : levels) {
+        for (const std::size_t mesh : entry.meshes) {
+            if (read[mesh]) {
+                continue;
+            }
+
+            read[mesh] = true;
+            if (std::optional<Names> names = findNames(document, document.meshes[mesh])) {
+                kinds[mesh] = numbers.try_emplace(std::move(*names), numbers.size()).first->second;
+            }
+        }
+    }
+
+    return kinds;
+}
+
+std::optional<MeshSource::Names> MeshSource::findNames(const Document& document, const Mesh& mesh) {
+    if (mesh.manifold) {
+        return std::nullopt;
+    }
+
     // clang-format off
     const auto sameNames = [](const std::vector<Mesh::Attribute>& left, const std::vector<Mesh::Attribute>& right) {
         return std::ranges::equal(left, right, {}, &Mesh::Attribute::name, &Mesh::Attribute::name);
     };
     // clang-format on
-    const std::vector<Mesh::Primitive>& first = document.meshes[meshes.front()].primitives;
-    for (const std::size_t mesh : meshes) {
-        if (document.meshes[mesh].manifold) {
-            return false;
-        }
-
-        for (const Mesh::Primitive& primitive : document.meshes[mesh].primitives) {
-            const bool triangles = primitive.mode == Mesh::Primitive::Mode::Triangles || primitive.mode == Mesh::Primitive::Mode::TriangleStrip || primitive.mode == Mesh::Primitive::Mode::TriangleFan;
-            const bool alike = sameNames(primitive.attributes, first.front().attributes) && std::ranges::equal(primitive.targets, first.front().targets, sameNames);
-            if (!triangles || !alike || primitive.gaussianSplatting || !isInFile(document, primitive)) {
-                return false;
-            }
+    const Mesh::Primitive& first = mesh.primitives.front();
+    for (const Mesh::Primitive& primitive : mesh.primitives) {
+        const bool triangles = primitive.mode == Mesh::Primitive::Mode::Triangles || primitive.mode == Mesh::Primitive::Mode::TriangleStrip || primitive.mode == Mesh::Primitive::Mode::TriangleFan;
+        const bool alike = sameNames(primitive.attributes, first.attributes) && std::ranges::equal(primitive.targets, first.targets, sameNames);
+        if (!triangles || !alike || primitive.gaussianSplatting || !isInFile(document, primitive)) {
+            return std::nullopt;
         }
     }
 
-    return true;
+    Names names;
+    // clang-format off
+    const auto add = [&names](const std::vector<Mesh::Attribute>& attributes) {
+        std::vector<std::string>& held = names.emplace_back();
+        std::ranges::transform(attributes, std::back_inserter(held), &Mesh::Attribute::name);
+    };
+    // clang-format on
+    add(first.attributes);
+    std::ranges::for_each(first.targets, add);
+    return names;
 }
 
 bool MeshSource::isInFile(const Document& document, const Mesh::Primitive& primitive) {
@@ -329,9 +384,10 @@ void MeshSource::readRanges(const File& file, std::span<const BufferTrimmer::Ran
 
 void MeshSource::finish(Document& document) const {
     const Diagnostics diagnostics(document.file);
-    MeshoptDecoder::decode(document, diagnostics);
-    const std::vector<double> compressionSteps = DracoDecoder::decode(document, limits, diagnostics);
-    DataValidator::validate(document, diagnostics, compressionSteps);
+    ValueMeter meter(limits, diagnostics);
+    MeshoptDecoder::decode(document, meter, diagnostics);
+    const std::vector<double> compressionSteps = DracoDecoder::decode(document, limits, meter, diagnostics);
+    DataValidator::validate(document, limits, meter, diagnostics, compressionSteps);
 }
 
 bool MeshSource::isWaiting(std::uint64_t offset) const noexcept {

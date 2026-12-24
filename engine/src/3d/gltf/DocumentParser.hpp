@@ -3,7 +3,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,6 +36,9 @@ class DocumentParser final {
 
   private:
     // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.
+    // The names of the extensions of a list of the file, which every object that uses one looks up.
+    using Names = std::set<std::string, std::less<>>;
+
     struct Counts {
         std::size_t accessors = 0;
         std::size_t animations = 0;
@@ -186,6 +191,8 @@ class DocumentParser final {
     const Diagnostics& diagnostics;
     Document document;
     Counts counts;
+    Names usedNames;
+    Names requiredNames;
     std::size_t objects = 0;
 };
 

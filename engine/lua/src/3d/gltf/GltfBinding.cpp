@@ -262,12 +262,15 @@ haylen::gltf::Limits GltfBinding::readLimits(lua_State* L, int index, Table::Fie
     fields->read("maxJsonBytes", limits.maxJsonBytes);
     fields->read("maxJsonDepth", limits.maxJsonDepth);
     fields->read("maxNodeDepth", limits.maxNodeDepth);
+    fields->read("maxJointSets", limits.maxJointSets);
     fields->read("maxBufferBytes", limits.maxBufferBytes);
+    fields->read("maxValueBytes", limits.maxValueBytes);
     fields->read("maxDataUriBytes", limits.maxDataUriBytes);
     fields->read("maxImageBytes", limits.maxImageBytes);
     fields->read("maxAudioBytes", limits.maxAudioBytes);
     fields->read("maxLightProfileBytes", limits.maxLightProfileBytes);
     fields->read("maxShaderBytes", limits.maxShaderBytes);
+    fields->read("maxFileBytes", limits.maxFileBytes);
     fields->read("maxObjects", limits.maxObjects);
     return limits;
 }
@@ -401,8 +404,8 @@ void GltfBinding::applyReaders(lua_State* L, int index, const haylen::gltf::Exte
         return;
     }
 
-    const ExtensionReading started{.limits = limits, .filled = {}};
-    const ExtensionReading& reading = lua::Userdata::emplace<ExtensionReading>(L, started);
+    ExtensionReading& reading = lua::Userdata::emplace<ExtensionReading>(L, ExtensionReading{.limits = limits, .filled = {}, .target = std::nullopt});
+    reading.target.emplace(lua::Userdata::check<Document>(L, document), reading.limits);
     lua::Userdata::setField(L, document, kReading, lua_gettop(L));
     pushGraph(L, document);
     const int graph = lua_gettop(L);
@@ -420,7 +423,7 @@ void GltfBinding::applyReaders(lua_State* L, int index, const haylen::gltf::Exte
     }
 
     if (!reading.filled.empty()) {
-        haylen::gltf::ExtensionDocument(lua::Userdata::check<Document>(L, document), limits).check(reading.filled);
+        reading.target->check(reading.filled);
     }
 
     lua_pushnil(L);
@@ -528,14 +531,14 @@ int GltfBinding::readBufferView(lua_State* L) {
 
 int GltfBinding::addBufferView(lua_State* L) {
     Document& document = lua::Userdata::check<Document>(L, 1);
-    const ExtensionReading& reading = checkReading(L);
+    ExtensionReading& reading = checkReading(L);
     const std::string_view bytes = lua::TypeConverter::readBytes(L, 2);
     std::uint32_t byteStride = 0;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kBufferViewFields})) {
         fields->read("byteStride", byteStride);
     }
 
-    const std::size_t bufferView = haylen::gltf::ExtensionDocument(document, reading.limits).addBufferView({bytes.begin(), bytes.end()}, byteStride);
+    const std::size_t bufferView = reading.target->addBufferView({bytes.begin(), bytes.end()}, byteStride);
     const std::size_t buffer = document.bufferViews[bufferView].buffer;
     pushGraph(L, 1);
     const int graph = lua_gettop(L);
@@ -552,7 +555,7 @@ int GltfBinding::setAccessorView(lua_State* L) {
     const std::size_t accessor = checkObject(L, 2, "accessors", document.accessors.size());
     const std::size_t bufferView = checkObject(L, 3, "bufferViews", document.bufferViews.size());
     const std::uint64_t byteOffset = lua_isnoneornil(L, 4) ? 0 : lua::Stack::read<std::uint64_t>(L, 4);
-    haylen::gltf::ExtensionDocument(document, reading.limits).setAccessorView(accessor, bufferView, byteOffset);
+    reading.target->setAccessorView(accessor, bufferView, byteOffset);
     reading.filled.push_back(accessor);
 
     pushGraph(L, 1);

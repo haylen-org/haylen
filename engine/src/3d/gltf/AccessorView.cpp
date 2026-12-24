@@ -96,6 +96,21 @@ std::uint64_t AccessorView::getSparseIndex(std::uint64_t position) const noexcep
     }
 }
 
+std::uint64_t AccessorView::findSparse(std::uint64_t element) const noexcept {
+    std::uint64_t first = 0;
+    std::uint64_t last = sparseCount;
+    while (element > 0 && first < last) {
+        const std::uint64_t middle = first + (last - first) / 2;
+        if (getSparseIndex(middle) < element) {
+            first = middle + 1;
+        } else {
+            last = middle;
+        }
+    }
+
+    return first;
+}
+
 void AccessorView::fail(ReadError::Problem problem, std::string_view reason) const {
     throw ReadError(problem, std::format("The accessor {} of the glTF file \"{}\" {}. Export the model again from the tool that made it, so it follows glTF 2.0.", index, *file, reason));
 }

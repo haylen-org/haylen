@@ -7,7 +7,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "haylen/3d/gltf/Accessor.hpp"
 #include "haylen/3d/gltf/Animation.hpp"
@@ -212,8 +211,8 @@ class FormatNames final {
     // The extension that brings images of a media type, or none for a type that the source of a texture names, such as PNG and JPEG.
     [[nodiscard]] static const ImageSource* findImageSource(std::string_view mimeType) noexcept;
 
-    // Tells whether a file may hold an image of a media type: PNG and JPEG always, and the formats of an extension that the file uses.
-    [[nodiscard]] static bool isImageTypeEnabled(std::string_view mimeType, const std::vector<std::string>& extensionsUsed);
+    // The extension that a file uses to hold images of a media type, or an empty text for PNG and JPEG and for a type of an extension that the reader does not know, which the file may use without requiring it.
+    [[nodiscard]] static std::string_view findImageExtension(std::string_view mimeType) noexcept;
 
   private:
     static const std::array<std::pair<std::uint64_t, Accessor::ComponentType>, 7> kComponentTypes;

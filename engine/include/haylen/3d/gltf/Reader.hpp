@@ -106,7 +106,8 @@ class Reader final {
 
     // Opens a file beside the document that holds the bytes that a buffer needs, or 0 for a file of any size.
     [[nodiscard]] std::shared_ptr<io::PackageReader> openFile(const std::string& path, const std::string& owner, std::uint64_t needed) const;
-    [[nodiscard]] std::vector<std::uint8_t> readFile(const std::string& path, const std::string& owner, std::uint64_t maxBytes, std::uint64_t needed);
+    // Reads a whole file beside the document within the limit of its kind, which the message of a larger file names, and within what the limits leave to every file.
+    [[nodiscard]] std::vector<std::uint8_t> readFile(const std::string& path, const std::string& owner, std::string_view limit, std::uint64_t maxBytes);
 
     // The media type that the signature of encoded image bytes tells, or nothing for a format that the core and the extensions the reader knows do not define.
     [[nodiscard]] static std::string_view detectMimeType(std::span<const std::uint8_t> bytes) noexcept;
@@ -131,6 +132,9 @@ class Reader final {
     std::span<const std::uint8_t> memory;
     std::uint64_t binaryOffset = 0;
     std::uint64_t binaryLength = 0;
+
+    // The bytes of the files beside the document that were read whole, besides its buffers.
+    std::uint64_t fileBytes = 0;
     bool hasBinary = false;
     bool loaded = false;
 };

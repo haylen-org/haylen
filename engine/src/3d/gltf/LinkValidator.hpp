@@ -3,13 +3,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <initializer_list>
+#include <map>
 #include <optional>
 #include <set>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "3d/gltf/Diagnostics.hpp"
@@ -55,6 +56,12 @@ class LinkValidator final {
         bool splat = false;
     };
 
+    // The pointers that the channels of one animation name, as a tree of their parts: the place of each part under the place of the part before it, and whether a pointer ends at each place.
+    struct TargetTree {
+        std::map<std::pair<std::size_t, std::string>, std::size_t> parts{};
+        std::vector<bool> ends{false};
+    };
+
     // The formats that `KHR_mesh_quantization` adds to the attributes of meshes and of morph targets.
     static constexpr std::array<Format, 8> kQuantizedPositions{{{Accessor::Type::Vec3, Accessor::ComponentType::Byte, false}, {Accessor::Type::Vec3, Accessor::ComponentType::Byte, true}, {Accessor::Type::Vec3, Accessor::ComponentType::UnsignedByte, false}, {Accessor::Type::Vec3, Accessor::ComponentType::UnsignedByte, true}, {Accessor::Type::Vec3, Accessor::ComponentType::Short, false}, {Accessor::Type::Vec3, Accessor::ComponentType::Short, true}, {Accessor::Type::Vec3, Accessor::ComponentType::UnsignedShort, false}, {Accessor::Type::Vec3, Accessor::ComponentType::UnsignedShort, true}}};
     static constexpr std::array<Format, 4> kQuantizedMorphPositions{{{Accessor::Type::Vec3, Accessor::ComponentType::Byte, false}, {Accessor::Type::Vec3, Accessor::ComponentType::Byte, true}, {Accessor::Type::Vec3, Accessor::ComponentType::Short, false}, {Accessor::Type::Vec3, Accessor::ComponentType::Short, true}}};
@@ -67,6 +74,9 @@ class LinkValidator final {
 
     void validateMeshes();
     void validatePrimitive(const Mesh::Primitive& primitive, const std::string& owner);
+
+    // The sets of texture coordinates that the textures of a material read.
+    [[nodiscard]] const std::set<std::uint32_t>& getCoordinateSets(std::size_t material);
     void validateManifold(const Mesh& mesh, const std::string& owner);
     void validateAttributes(const std::vector<Mesh::Attribute>& attributes, const std::string& owner, bool morph);
     void validateNodes();
@@ -79,8 +89,9 @@ class LinkValidator final {
     // Fails for a face of a cube of light in a format that takes an extension of the file.
     void validateFaces(const std::array<std::size_t, 6>& faces, const std::string& owner) const;
     void validateSkins();
+    void validateSkinnedScenes();
     void validateAnimations();
-    void requireOneTarget(std::set<std::string, std::less<>>& targets, const std::string& target, const std::string& owner) const;
+    void requireOneTarget(TargetTree& targets, const std::string& target, const std::string& owner) const;
     [[nodiscard]] std::uint64_t validateTarget(const AnimationPointer& pointer, const std::string& target, const std::string& owner) const;
     void requireIndex(std::size_t index, std::size_t count, std::string_view kind, const std::string& owner) const;
     void requireValues(const AnimationPointer& pointer, const Animation::Sampler& sampler, const std::string& owner) const;
@@ -110,6 +121,10 @@ class LinkValidator final {
     const Limits& limits;
     const Diagnostics& diagnostics;
     std::vector<std::size_t> roots;
+
+    // The morph targets of each mesh, and what `getCoordinateSets` read of each material.
+    std::vector<std::size_t> targetCounts;
+    std::vector<std::optional<std::set<std::uint32_t>>> coordinateSets;
     std::vector<ViewUse> viewUses;
     std::vector<std::optional<std::size_t>> attributeViewAccessors;
     // Whether the file uses `KHR_mesh_quantization`, whose formats its attributes may take.

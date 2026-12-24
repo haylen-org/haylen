@@ -10,6 +10,7 @@
 #include "3d/gltf/AccessorView.hpp"
 #include "3d/gltf/DataValidator.hpp"
 #include "3d/gltf/Diagnostics.hpp"
+#include "3d/gltf/ValueMeter.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 
 namespace haylen::gltf {
@@ -34,15 +35,18 @@ std::size_t ExtensionDocument::addBufferView(std::vector<std::uint8_t> bytes, st
         throw std::invalid_argument(std::format("The stride of a buffer view is a multiple of {} up to {} within its bytes, or 0 for elements without a gap, but got {}.", kStrideStep, kMaxStride, byteStride));
     }
 
-    std::uint64_t held = 0;
-    for (const Buffer& buffer : document.buffers) {
-        held += buffer.data.size();
+    if (!held) {
+        held = 0;
+        for (const Buffer& buffer : document.buffers) {
+            *held += buffer.data.size();
+        }
     }
 
-    if (bytes.size() > limits.maxBufferBytes - std::min(limits.maxBufferBytes, held)) {
-        Diagnostics(document.file).refuse(ReadError::Problem::LimitExceeded, std::format("unpacks its extensions into more than the {} bytes of buffers the reader takes from one file", limits.maxBufferBytes), "Split the model into smaller files.");
+    if (bytes.size() > limits.maxBufferBytes - std::min(limits.maxBufferBytes, *held)) {
+        Diagnostics(document.file).exceed("maxBufferBytes", limits.maxBufferBytes, "unpacks its extensions into too many bytes of buffers");
     }
 
+    *held += bytes.size();
     BufferView view;
     view.buffer = document.buffers.size();
     view.byteLength = bytes.size();
@@ -79,7 +83,9 @@ void ExtensionDocument::require(std::size_t index, std::size_t count, std::strin
 }
 
 void ExtensionDocument::check(std::span<const std::size_t> accessors) const {
-    DataValidator::validateFilled(document, Diagnostics(document.file), accessors);
+    const Diagnostics diagnostics(document.file);
+    ValueMeter meter(limits, diagnostics);
+    DataValidator::validateFilled(document, limits, meter, diagnostics, accessors);
 }
 
 } // namespace haylen::gltf

@@ -63,6 +63,9 @@ class MeshSource final {
         std::vector<std::size_t> meshes{};
     };
 
+    // The names of the attributes of a primitive, followed by those of each morph target.
+    using Names = std::vector<std::vector<std::string>>;
+
     // Copies the meshes with what they read, each accessor and buffer view once.
     [[nodiscard]] static Document extract(const Document& document, std::span<const std::size_t> meshes);
     static void takeAccessor(const Document& document, std::size_t& accessor, std::vector<std::optional<std::size_t>>& accessors, std::vector<std::optional<std::size_t>>& views, Document& into);
@@ -72,7 +75,10 @@ class MeshSource final {
     [[nodiscard]] static std::vector<bool> findKept(const Document& document);
     [[nodiscard]] static std::vector<Levels> listLevels(const Document& document);
     [[nodiscard]] static std::vector<bool> findDrawnAlone(const Document& document, std::span<const Levels> levels);
-    [[nodiscard]] static bool isAlike(const Document& document, std::span<const std::size_t> meshes);
+
+    // Gives the meshes of the levels a number for the names of their attributes and their morph targets, equal for meshes that hold the same ones, and none to a mesh whose primitives differ, draw no triangles or lie outside the files.
+    [[nodiscard]] static std::vector<std::optional<std::size_t>> listKinds(const Document& document, std::span<const Levels> levels);
+    [[nodiscard]] static std::optional<Names> findNames(const Document& document, const Mesh& mesh);
     [[nodiscard]] static bool isInFile(const Document& document, const Mesh::Primitive& primitive);
     [[nodiscard]] static bool staysInFile(const Mesh& mesh, const Mesh::Primitive& primitive) noexcept;
 

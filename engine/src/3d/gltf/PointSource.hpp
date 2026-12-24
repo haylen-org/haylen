@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "3d/gltf/MeshSource.hpp"
@@ -12,7 +13,7 @@ namespace haylen::gltf {
 class PointSource final {
   public:
     // Takes what the document says of the primitive before its accessors let go of their bytes.
-    PointSource(const Document& document, const Mesh::Primitive& primitive, std::vector<MeshSource::File> bufferFiles);
+    PointSource(const Document& document, const Mesh::Primitive& primitive, std::span<const MeshSource::File> bufferFiles);
 
     // Whether a file can leave the points of a primitive out, which holds an octree and whose positions, normals and colors lie in a file one after another, neither compressed nor sparse.
     [[nodiscard]] static bool holds(const Document& document, const Mesh::Primitive& primitive);

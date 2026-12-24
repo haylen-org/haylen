@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -14,6 +15,9 @@ class Diagnostics final {
     // What fixes a file that breaks a rule of glTF 2.0.
     static constexpr std::string_view kExportAgain = "Export the model again from the tool that made it, so it follows glTF 2.0.";
 
+    // What brings a file that is too large within the limits.
+    static constexpr std::string_view kSplit = "Split the model into smaller files";
+
     explicit Diagnostics(std::string fileName) : file(std::move(fileName)) {}
 
     [[nodiscard]] const std::string& getFile() const noexcept {
@@ -25,6 +29,9 @@ class Diagnostics final {
 
     // Throws for a file that the reader refuses for another reason, as `The glTF file "<file>" <predicate>. <advice>`.
     [[noreturn]] void refuse(ReadError::Problem problem, std::string_view predicate, std::string_view advice) const;
+
+    // Throws for a file that passes a limit of the read, as `The glTF file "<file>" <predicate>, past the limit "<limit>" of <most>. <advice>, or raise "<limit>" in the limits of the read.`
+    [[noreturn]] void exceed(std::string_view limit, std::uint64_t most, std::string_view predicate, std::string_view advice = kSplit) const;
 
     // Names an object of the file by its kind and its index, such as `mesh 3`, or one inside another, such as `primitive 1 of mesh 3`.
     [[nodiscard]] static std::string item(std::string_view kind, std::size_t index);

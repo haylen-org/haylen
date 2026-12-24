@@ -45,10 +45,14 @@ class BufferTrimmer final {
     [[nodiscard]] static bool holdsStream(const BufferView& view, std::size_t buffer, std::uint64_t length) noexcept;
     [[nodiscard]] std::vector<Range> layOut(std::size_t buffer) const;
     void move(std::size_t buffer, const std::vector<Range>& ranges);
+
+    // Lists the views that take bytes of each buffer, for their elements or for their compressed stream.
+    void group();
     [[nodiscard]] static std::uint64_t place(const std::vector<Range>& ranges, std::uint64_t offset);
 
     Document& document;
     std::vector<Use> uses;
+    std::vector<std::vector<std::size_t>> viewsOfBuffer;
 };
 
 } // namespace haylen::gltf

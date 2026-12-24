@@ -103,13 +103,33 @@ The reader treats every byte as hostile. It checks every offset, size and count 
 | `maxJsonBytes` | 64 MiB | The JSON of the file. |
 | `maxJsonDepth` | 128 | How deep objects and arrays of the JSON nest, so nothing that walks it recurses without bound. |
 | `maxNodeDepth` | 256 | How deep the nodes nest, with the root and the deepest node counted, so nothing that walks a tree of nodes recurses without bound. |
+| `maxJointSets` | 32 | The sets of joints and weights of the vertices of one primitive, with four joints in each set. |
 | `maxBufferBytes` | 1 GiB | The bytes of every buffer together, and the values that one accessor gives when it is read. |
+| `maxValueBytes` | 4 GiB | The bytes of the values that one read decodes and checks. Many accessors may share the same bytes or hold zeros, and compressed data unpacks into more than it holds, so the values of a small file can add up far past its size. |
 | `maxDataUriBytes` | 32 MiB | The bytes of one `data:` URI, checked before it decodes. |
 | `maxImageBytes` | 256 MiB | The encoded bytes of one image in a file beside the document. |
 | `maxAudioBytes` | 256 MiB | The encoded bytes of one sound in a file beside the document. |
 | `maxLightProfileBytes` | 16 MiB | The text of one light profile of `EXT_lights_ies` in a file beside the document. |
 | `maxShaderBytes` | 64 MiB | The shader package of one material of `HAYLEN_material_shader` in a file beside the document. |
+| `maxFileBytes` | 4 GiB | The images, sounds, light profiles and shaders in files beside the document together. A file that the document names many times counts each time. |
 | `maxObjects` | 2 Mi | The objects of every list of the document together. |
+
+The values of an accessor that several primitives share count once, so a mesh with many materials over one set of vertices costs what it holds. The models that people make stay far below these numbers: of the official sample models of glTF, none decodes 40 MiB of values, reads 50 MiB from files beside it or gives a vertex more than one set of joints. A file past a limit fails with a sentence that names the limit and its value, such as `The glTF file "models/city.glb" gives too many bytes of values in its accessors and its compressed data, past the limit "maxValueBytes" of 4294967296. Split the model into smaller files, or raise "maxValueBytes" in the limits of the read.`
+
+An app that trusts its files raises a limit for one read, and an app that reads files of other people lowers it:
+
+```lua
+local gltf = require('haylen.gltf')
+
+local scan = gltf.read('models/museum.glb', {maxValueBytes = 8 << 30})
+local picked = gltf.decode('picked.glb', bytes, {maxBufferBytes = 64 << 20, maxValueBytes = 128 << 20})
+```
+
+In C++, the same names are the fields of the `gltf::Limits` that `Reader::read` takes:
+
+```cpp
+const gltf::Document scan = gltf::Reader::read(package, "models/museum.glb", {.maxValueBytes = std::uint64_t{8} << 30U});
+```
 
 ## Extensions
 

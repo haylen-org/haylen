@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -16,6 +17,7 @@
 #include "haylen/io/Package.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/GltfFiles.hpp"
+#include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::gltf {
@@ -58,8 +60,12 @@ class ReaderRulesTest : public ::testing::Test {
 
     [[nodiscard]] static std::optional<Failure> readPackaged(std::string_view path, Limits limits = {}) {
         static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        return readPackaged(*files, path, limits);
+    }
+
+    [[nodiscard]] static std::optional<Failure> readPackaged(const io::Package& package, std::string_view path, Limits limits) {
         try {
-            static_cast<void>(Reader::read(*files, path, limits));
+            static_cast<void>(Reader::read(package, path, limits));
         } catch (const ReadError& error) {
             return Failure{error.getProblem(), error.what()};
         }
@@ -221,6 +227,89 @@ TEST_F(ReaderRulesTest, RefusesFilesBeyondItsLimits) {
 
     // An accessor without a buffer view holds zeros, which still count against the bytes of a buffer when it is read.
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["accessors"].push_back({{"componentType", 5126}, {"count", 4000000000ULL}, {"type", "MAT4"}}); }), Problem::LimitExceeded);
+}
+
+// A few hundred bytes can ask for far more than the file holds, by accessors that hold zeros or lie over one another, by compressed data that several buffer views unpack, by triangles to pair up, by sets of joints and by a file named many times, so each of them counts against a limit that the sentence names with how to raise it.
+TEST_F(ReaderRulesTest, RefusesFilesThatMultiplyWhatTheyHold) {
+    struct Case {
+        std::string_view name;
+        std::string_view limit;
+        Limits limits;
+        Change change;
+    };
+
+    // clang-format off
+    const auto repeat = [](core::Json& list, core::Json entry) {
+        list.insert(list.end(), 100, entry);
+    };
+    const std::array cases{
+        Case{"cube.glb", "maxValueBytes", {.maxValueBytes = 8192}, [repeat](test::GltfFiles::File& file) {
+            repeat(file.document["accessors"], file.document["accessors"][0]);
+        }},
+        Case{"cube.glb", "maxValueBytes", {.maxValueBytes = 8192}, [repeat](test::GltfFiles::File& file) {
+            repeat(file.document["accessors"], {{"componentType", 5126}, {"count", 24}, {"type", "VEC3"}});
+        }},
+        Case{"mesh-meshopt.glb", "maxValueBytes", {.maxValueBytes = 8192}, [repeat](test::GltfFiles::File& file) {
+            repeat(file.document["bufferViews"], file.document["bufferViews"][0]);
+        }},
+        Case{"mesh-draco.glb", "maxValueBytes", {.maxValueBytes = 8192}, [](test::GltfFiles::File& file) {
+            const core::Json view = file.document["bufferViews"][0];
+            for (std::size_t copy = 1; copy <= 20; ++copy) {
+                core::Json primitive = file.document["meshes"][0]["primitives"][0];
+                primitive["extensions"]["KHR_draco_mesh_compression"]["bufferView"] = copy;
+                file.document["bufferViews"].push_back(view);
+                file.document["meshes"][0]["primitives"].push_back(primitive);
+            }
+        }},
+        Case{"manifold.glb", "maxBufferBytes", {.maxBufferBytes = 8192}, [](test::GltfFiles::File& file) {
+            const core::Json corners{{"componentType", 5123}, {"count", 3000}, {"type", "SCALAR"}};
+            file.document["accessors"][6] = corners;
+        }},
+        Case{"character.glb", "maxJointSets", {}, [](test::GltfFiles::File& file) {
+            core::Json& attributes = file.document["meshes"][0]["primitives"][0]["attributes"];
+            for (std::size_t set = 1; set <= 32; ++set) {
+                attributes["JOINTS_" + std::to_string(set)] = attributes["JOINTS_0"];
+                attributes["WEIGHTS_" + std::to_string(set)] = attributes["WEIGHTS_0"];
+            }
+        }},
+        Case{"wood.glb", "maxFileBytes", {.maxFileBytes = 1000}, [repeat](test::GltfFiles::File& file) {
+            file.document["images"] = core::Json::array();
+            repeat(file.document["images"], {{"uri", "wood.png"}});
+        }},
+    };
+    // clang-format on
+
+    const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    const test::TemporaryDirectory folder;
+    const std::vector<std::uint8_t> wood = test::TestFiles::pngImage(4, 4, 0x8B5A2BFF);
+    ASSERT_LT(wood.size(), 500U);
+    std::filesystem::create_directories(folder.getPath() / "content");
+    test::TestFiles::write(folder.getPath() / "content" / "wood.png", wood);
+    const std::unique_ptr<io::Package> package = io::Package::openDirectory(folder.getPath());
+    for (const Case& found : cases) {
+        test::GltfFiles::File file = found.limit == "maxFileBytes" ? test::GltfFiles::triangle() : test::GltfFiles::unpack(files->readAsset(found.name));
+        EXPECT_EQ(failure(test::GltfFiles::glb(file), found.name, found.limits), std::nullopt) << found.name;
+        found.change(file);
+        test::TestFiles::write(folder.getPath() / "content" / found.name, test::GltfFiles::glb(file));
+        const std::optional<Failure> refused = readPackaged(*package, found.name, found.limits);
+        ASSERT_TRUE(refused) << found.name;
+        EXPECT_EQ(refused->problem, Problem::LimitExceeded) << refused->message;
+        EXPECT_NE(refused->message.find("or raise \"" + std::string(found.limit) + "\" in the limits of the read."), std::string::npos) << refused->message;
+    }
+}
+
+// The primitives of a mesh that share the vertices of one set of accessors, as many exporters write them, count those values once.
+TEST_F(ReaderRulesTest, CountsTheValuesThatPrimitivesShareOnce) {
+    const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    test::GltfFiles::File file = test::GltfFiles::unpack(files->readAsset("character.glb"));
+    Limits limits;
+    while (failure(test::GltfFiles::glb(file), "character.glb", {.maxValueBytes = limits.maxValueBytes / 2}) == std::nullopt) {
+        limits.maxValueBytes /= 2;
+    }
+
+    core::Json& primitives = file.document["meshes"][0]["primitives"];
+    primitives.insert(primitives.end(), 100, core::Json(primitives[0]));
+    EXPECT_EQ(failure(test::GltfFiles::glb(file), "character.glb", limits), std::nullopt);
 }
 
 // Resources lie inside the package: bytes in memory name no file beside them, and URIs hold no scheme, no absolute path and no way out of the content folder.
@@ -609,7 +698,7 @@ TEST_F(ReaderRulesTest, RefusesDracoDataThatAsksForMoreThanItsFileHolds) {
     // clang-format on
     EXPECT_NE(read(vertices).find("gives more triangles or vertices than the accessors of its primitives hold"), std::string::npos) << read(vertices);
     EXPECT_NE(read(triangles).find("gives more triangles or vertices than the accessors of its primitives hold"), std::string::npos) << read(triangles);
-    EXPECT_NE(read(attributes).find("whose attributes decode into more than the 1048576 bytes"), std::string::npos) << read(attributes);
+    EXPECT_NE(read(attributes).find("whose attributes decode into too many bytes, past the limit \"maxBufferBytes\" of 1048576"), std::string::npos) << read(attributes);
 }
 
 // The bounds of compressed data tell of the values that the file was made from, which the compression rounds.

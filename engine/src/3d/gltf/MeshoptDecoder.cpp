@@ -12,10 +12,10 @@ using Problem = ReadError::Problem;
 using Mode = BufferView::Compression::Mode;
 using Filter = BufferView::Compression::Filter;
 
-MeshoptDecoder::MeshoptDecoder(Document& target, const Diagnostics& documentDiagnostics) : document(target), diagnostics(documentDiagnostics) {}
+MeshoptDecoder::MeshoptDecoder(Document& target, ValueMeter& valueMeter, const Diagnostics& documentDiagnostics) : document(target), meter(valueMeter), diagnostics(documentDiagnostics) {}
 
-void MeshoptDecoder::decode(Document& document, const Diagnostics& diagnostics) {
-    MeshoptDecoder decoder(document, diagnostics);
+void MeshoptDecoder::decode(Document& document, ValueMeter& meter, const Diagnostics& diagnostics) {
+    MeshoptDecoder decoder(document, meter, diagnostics);
     for (std::size_t view = 0; view < document.bufferViews.size(); ++view) {
         decoder.decodeView(view);
     }
@@ -34,6 +34,7 @@ void MeshoptDecoder::decodeView(std::size_t view) {
     }
 
     validate(target, owner);
+    meter.take(target.byteLength);
     const BufferView::Compression& compression = *target.compression;
     const std::span<const std::uint8_t> source = std::span<const std::uint8_t>(document.buffers[compression.buffer].data).subspan(static_cast<std::size_t>(compression.byteOffset), static_cast<std::size_t>(compression.byteLength));
     const std::span<std::uint8_t> bytes = std::span(document.buffers[target.buffer].data).subspan(static_cast<std::size_t>(target.byteOffset), static_cast<std::size_t>(target.byteLength));

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <map>
 #include <utility>
 
 #include "3d/gltf/BufferTrimmer.hpp"
@@ -9,26 +10,33 @@
 
 namespace haylen::gltf {
 
-PointSource::PointSource(const Document& document, const Mesh::Primitive& primitive, std::vector<MeshSource::File> bufferFiles) : files(std::move(bufferFiles)) {
+PointSource::PointSource(const Document& document, const Mesh::Primitive& primitive, std::span<const MeshSource::File> bufferFiles) {
     file.file = document.file;
-    for (const Buffer& buffer : document.buffers) {
-        Buffer& empty = file.buffers.emplace_back();
-        empty.storage = buffer.storage;
-        empty.path = buffer.path;
-        empty.byteLength = buffer.byteLength;
-    }
 
-    // Each attribute takes a view of its own, so the bytes that a read brings are those of its points, also where the attributes share a view.
+    // Only the buffers of the points come along, each once, and each attribute takes a view of its own, so the bytes that a read brings are those of its points, also where the attributes share a view.
     Mesh::Primitive& points = file.meshes.emplace_back().primitives.emplace_back();
     points.mode = Mesh::Primitive::Mode::Points;
+    std::map<std::size_t, std::size_t> taken;
     for (const Mesh::Attribute& attribute : primitive.attributes) {
         if (!draws(attribute)) {
             continue;
         }
 
         Accessor accessor = document.accessors[attribute.accessor];
-        file.bufferViews.push_back(document.bufferViews[*accessor.bufferView]);
-        accessor.bufferView = file.bufferViews.size() - 1;
+        BufferView view = document.bufferViews[*accessor.bufferView];
+        const auto [place, added] = taken.try_emplace(view.buffer, file.buffers.size());
+        if (added) {
+            const Buffer& buffer = document.buffers[view.buffer];
+            files.push_back(bufferFiles[view.buffer]);
+            Buffer& empty = file.buffers.emplace_back();
+            empty.storage = buffer.storage;
+            empty.path = buffer.path;
+            empty.byteLength = buffer.byteLength;
+        }
+
+        view.buffer = place->second;
+        accessor.bufferView = file.bufferViews.size();
+        file.bufferViews.push_back(std::move(view));
         points.attributes.push_back({.name = attribute.name, .accessor = file.accessors.size()});
         file.accessors.push_back(std::move(accessor));
     }

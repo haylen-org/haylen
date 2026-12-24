@@ -178,7 +178,7 @@ void DocumentParser::readAsset() {
 
 void DocumentParser::readExtensionLists() {
     // clang-format off
-    const auto readNames = [this](std::string_view key) {
+    const auto readNames = [this](std::string_view key, Names& listed) {
         std::vector<std::string> names;
         const core::Json* list = find(root, key);
         if (list == nullptr) {
@@ -199,19 +199,18 @@ void DocumentParser::readExtensionLists() {
                 wrongType(key, "the document", "an array of strings");
             }
 
-            if (std::ranges::find(names, name.get<std::string>()) != names.end()) {
-                diagnostics.invalid(Problem::DuplicateElement, "its list \"" + std::string(key) + "\" names the extension \"" + name.get<std::string>() + "\" twice");
-            }
-
             names.push_back(name.get<std::string>());
+            if (!listed.insert(names.back()).second) {
+                diagnostics.invalid(Problem::DuplicateElement, "its list \"" + std::string(key) + "\" names the extension \"" + names.back() + "\" twice");
+            }
         }
 
         return names;
     };
     // clang-format on
 
-    document.extensionsUsed = readNames("extensionsUsed");
-    document.extensionsRequired = readNames("extensionsRequired");
+    document.extensionsUsed = readNames("extensionsUsed", usedNames);
+    document.extensionsRequired = readNames("extensionsRequired", requiredNames);
     for (const std::string& extension : document.extensionsRequired) {
         if (!isUsed(extension)) {
             diagnostics.invalid(Problem::UndeclaredExtension, "it requires the extension \"" + extension + "\", which its list \"extensionsUsed\" lacks");
@@ -239,7 +238,7 @@ void DocumentParser::readBuffers() {
         buffer.name = readOptionalString(object, "name", owner).value_or("");
         buffer.byteLength = readInteger(require(object, "byteLength", owner), "byteLength", owner, 1, std::numeric_limits<std::uint64_t>::max());
         if (buffer.byteLength > limits.maxBufferBytes - std::min(total, limits.maxBufferBytes)) {
-            diagnostics.refuse(Problem::LimitExceeded, "holds buffers of more than the " + std::to_string(limits.maxBufferBytes) + " bytes the reader takes from one file", "Split the model into smaller files.");
+            diagnostics.exceed("maxBufferBytes", limits.maxBufferBytes, "holds too many bytes in its buffers");
         }
 
         total += buffer.byteLength;
@@ -358,7 +357,7 @@ void DocumentParser::readAccessors() {
         // The values that one accessor gives when it is read stay within the bytes the reader holds, also for accessors without a buffer view.
         const std::uint64_t components = accessor.getComponentCount();
         if (accessor.count > limits.maxBufferBytes / (components * sizeof(float))) {
-            diagnostics.refuse(Problem::LimitExceeded, "holds " + owner + " with " + std::to_string(accessor.count) + " elements, more than the reader takes", "Split the model into smaller files.");
+            diagnostics.exceed("maxBufferBytes", limits.maxBufferBytes, "holds " + owner + " with " + std::to_string(accessor.count) + " elements, whose values take too many bytes");
         }
 
         const std::size_t componentSize = Accessor::getComponentSize(accessor.componentType);
@@ -542,7 +541,8 @@ void DocumentParser::readImages() {
         Image image;
         image.name = readOptionalString(object, "name", owner).value_or("");
         image.mimeType = readStorage(image, object, owner, "image", Problem::InvalidImage);
-        if (!image.mimeType.empty() && !FormatNames::isImageTypeEnabled(image.mimeType, document.extensionsUsed)) {
+        const std::string_view enabling = FormatNames::findImageExtension(image.mimeType);
+        if (!enabling.empty() && !isUsed(enabling)) {
             diagnostics.invalid(Problem::InvalidImage, owner + " has the media type \"" + image.mimeType + "\", which only an extension that the file does not use enables");
         }
 
@@ -2225,7 +2225,7 @@ std::vector<const core::Json*> DocumentParser::readList(const core::Json& owner,
 
 void DocumentParser::countObjects(std::size_t count) {
     if (count > limits.maxObjects - std::min(objects, limits.maxObjects)) {
-        diagnostics.refuse(Problem::LimitExceeded, "holds more than the " + std::to_string(limits.maxObjects) + " objects the reader takes from one file", "Split the model into smaller files.");
+        diagnostics.exceed("maxObjects", limits.maxObjects, "holds too many objects");
     }
 
     objects += count;
@@ -2479,11 +2479,11 @@ std::string_view DocumentParser::describeType(const core::Json& value) noexcept 
 }
 
 bool DocumentParser::isUsed(std::string_view extension) const noexcept {
-    return std::ranges::find(document.extensionsUsed, extension) != document.extensionsUsed.end();
+    return usedNames.contains(extension);
 }
 
 bool DocumentParser::isRequired(std::string_view extension) const noexcept {
-    return std::ranges::find(document.extensionsRequired, extension) != document.extensionsRequired.end();
+    return requiredNames.contains(extension);
 }
 
 } // namespace haylen::gltf
