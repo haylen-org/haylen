@@ -76,7 +76,7 @@ class Tree final : public Component {
 
     // Returns the first item that shows and can take the focus, the one with the id when an id is given.
     [[nodiscard]] const ChoiceItem* findShown(const std::vector<ChoiceItem>& branch, std::string_view wanted) const;
-    [[nodiscard]] std::size_t countVisible(const std::vector<ChoiceItem>& branch) const;
+    [[nodiscard]] float measureHeight(Context& context, const std::vector<ChoiceItem>& branch) const;
     void drawItems(Context& context, const math::Rect2D& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row);
     void paintItems(PaintContext& paintContext, Painter& painter, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row, bool highlight);
     void toggle(Context& context, const ChoiceItem& item);

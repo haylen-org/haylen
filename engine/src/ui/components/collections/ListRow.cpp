@@ -64,6 +64,10 @@ void ListRow::paintContent(Painter& painter, Context& context, const math::Rect2
     Typography::drawAligned(painter, context, Theme::Font::Caption, {text.x, top + body, text.width, small}, context.getColor(Theme::Color::TextMuted), caption, Alignment::Start);
 }
 
+float ListRow::getHeight(Context& context, bool captioned) {
+    return context.getMetric(Theme::Metric::ListRowHeight) + (captioned ? context.getLineGrowth(Theme::Font::Caption) : 0.0F);
+}
+
 float ListRow::measure(Context& context, const ChoiceItem& item) {
     const float image = item.image.empty() ? 0.0F : context.getMetric(Theme::Metric::IconSize) + context.getMetric(Theme::Metric::RowPadding);
     const float text = std::max(Typography::measure(context, Theme::Font::Body, context.getText(item.text)).x, Typography::measure(context, Theme::Font::Caption, context.getText(item.caption)).x);

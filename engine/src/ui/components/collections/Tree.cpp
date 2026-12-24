@@ -66,7 +66,7 @@ core::Json Tree::writeExpanded(std::string_view) const {
 // A tree fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest row that shows.
 math::Vec2 Tree::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
-    const float height = context.getMetric(Theme::Metric::ListRowHeight) * static_cast<float>(countVisible(items));
+    const float height = measureHeight(context, items);
     const float availableWidth = constraints.getAvailableWidth();
     return {availableWidth < Constraints::kUnbounded ? availableWidth : measureWidth(context, items, 0), height};
 }
@@ -103,9 +103,9 @@ void Tree::paintHighlight(PaintContext& paintContext, Painter& painter) {
 void Tree::paintItems(PaintContext& paintContext, Painter& painter, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row, bool highlight) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
-    const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float indent = context.getMetric(Theme::Metric::IconSize);
     for (const ChoiceItem& item : branch) {
+        const float height = ListRow::getHeight(context, !item.caption.isEmpty());
         const math::Rect2D area{bounds.x, y, bounds.width, height};
         const float left = bounds.x + indent * static_cast<float>(depth);
         const bool open = expanded.contains(item.id);
@@ -168,21 +168,22 @@ const ChoiceItem* Tree::findShown(const std::vector<ChoiceItem>& branch, std::st
     return nullptr;
 }
 
-std::size_t Tree::countVisible(const std::vector<ChoiceItem>& branch) const {
-    std::size_t count = branch.size();
+float Tree::measureHeight(Context& context, const std::vector<ChoiceItem>& branch) const {
+    float height = 0.0F;
     for (const ChoiceItem& item : branch) {
+        height += ListRow::getHeight(context, !item.caption.isEmpty());
         if (expanded.contains(item.id)) {
-            count += countVisible(item.children);
+            height += measureHeight(context, item.children);
         }
     }
 
-    return count;
+    return height;
 }
 
 void Tree::drawItems(Context& context, const math::Rect2D& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row) {
-    const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float indent = context.getMetric(Theme::Metric::IconSize);
     for (const ChoiceItem& item : branch) {
+        const float height = ListRow::getHeight(context, !item.caption.isEmpty());
         const math::Rect2D area{bounds.x, y, bounds.width, height};
         const float left = bounds.x + indent * static_cast<float>(depth);
         const bool open = expanded.contains(item.id);

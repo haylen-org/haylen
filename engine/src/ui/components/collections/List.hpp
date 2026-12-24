@@ -93,6 +93,9 @@ class List final : public Component {
     void drawEnd(Context& context, const math::Rect2D& bounds, float height);
 
     std::vector<ChoiceItem> items;
+
+    // Every row is as tall as the others, so one caption makes room for a caption in each of them.
+    bool captioned = false;
     std::string selected;
     std::string dragging;
 

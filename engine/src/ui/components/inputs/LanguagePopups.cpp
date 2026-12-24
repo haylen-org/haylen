@@ -116,7 +116,7 @@ bool LanguagePopups::draw(Context& context, const math::Rect2D& caret) {
     }
 
     const float padding = context.getMetric(Theme::Metric::MenuPadding);
-    const float height = PopupList::getRowHeight(context);
+    const float height = PopupList::getRowHeight(context, false);
     const std::size_t shown = std::min(rows.size(), kShownRows);
     const float width = context.getMetric(Theme::Metric::TooltipWidth) * kListWidth;
     const std::optional<math::Rect2D> box = list.begin(context, padding, {width, height * static_cast<float>(shown)}, caret, width + padding * 2.0F);

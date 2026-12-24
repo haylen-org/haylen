@@ -18,7 +18,7 @@ namespace haylen::ui {
 // The menu keeps the theme menu padding around its rows, so with the width of its anchor it lines up with it, and the rows round their corners in parallel with the corners of the menu.
 std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const std::vector<ChoiceItem>& items, std::string_view current, const math::Rect2D& anchor, float minimumWidth) {
     const float padding = context.getMetric(Theme::Metric::MenuPadding);
-    const float height = getRowHeight(context);
+    const float height = getRowHeight(context, std::ranges::any_of(items, [](const ChoiceItem& item) { return !item.caption.isEmpty(); }));
     const float width = std::max(minimumWidth - padding * 2.0F, measureWidth(context, items));
     const std::optional<math::Rect2D> box = popup.begin(context, padding, {width, height * static_cast<float>(items.size())}, anchor, minimumWidth);
     if (!box) {
@@ -81,8 +81,9 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
 }
 
 // A row is a touch target as tall as a button at least, so a finger picks one as surely as it presses a control.
-float PopupList::getRowHeight(Context& context) {
-    return std::max(context.getMetric(Theme::Metric::ListRowHeight) * 0.75F, context.getMetric(Theme::Metric::ControlHeight));
+float PopupList::getRowHeight(Context& context, bool captioned) {
+    const float grown = captioned ? context.getLineGrowth(Theme::Font::Caption) : 0.0F;
+    return grown + std::max(context.getMetric(Theme::Metric::ListRowHeight) * 0.75F, context.getMetric(Theme::Metric::ControlHeight));
 }
 
 float PopupList::measureWidth(Context& context, const std::vector<ChoiceItem>& items) {

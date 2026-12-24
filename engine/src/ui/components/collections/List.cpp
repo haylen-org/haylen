@@ -32,6 +32,7 @@ void List::describe(KindBuilder<List>& builder) {
 
 void List::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
     ChoiceItem::readList(reader, name, what, items);
+    captioned = std::ranges::any_of(items, [](const ChoiceItem& item) { return !item.caption.isEmpty(); });
 }
 
 core::Json List::writeItems(std::string_view) const {
@@ -42,7 +43,7 @@ core::Json List::writeItems(std::string_view) const {
 math::Vec2 List::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
     const float availableWidth = constraints.getAvailableWidth();
-    const float rowHeight = context.getMetric(Theme::Metric::ListRowHeight);
+    const float rowHeight = ListRow::getHeight(context, captioned);
     const float emptyRoom = items.empty() && getCommon().draggable ? rowHeight : 0.0F;
     const float height = std::max(emptyRoom, rowHeight * static_cast<float>(items.size()));
     if (availableWidth < Constraints::kUnbounded) {
@@ -72,7 +73,7 @@ void List::render(Context& context, const math::Rect2D& bounds) {
     const std::string_view focused = findFocusedRow(context);
     const auto focusedIndex = focused.empty() ? items.end() : std::ranges::find(items, focused, &ChoiceItem::id);
 
-    const float height = context.getMetric(Theme::Metric::ListRowHeight);
+    const float height = ListRow::getHeight(context, captioned);
     const auto [from, to] = findRowRange(context, bounds, height);
     const auto extra = focusedIndex != items.end() ? std::optional(static_cast<std::size_t>(focusedIndex - items.begin())) : remembered;
     remembered.reset();
@@ -114,7 +115,7 @@ std::string_view List::findFocusedRow(const Context& context) {
 void List::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
-    const float height = context.getMetric(Theme::Metric::ListRowHeight);
+    const float height = ListRow::getHeight(context, captioned);
     for (const std::size_t index : shown.getRows()) {
         const ChoiceItem& item = items[index];
         if (!item.enabled) {
@@ -132,7 +133,7 @@ void List::paint(PaintContext& paintContext, Painter& painter) {
 void List::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
-    const float height = context.getMetric(Theme::Metric::ListRowHeight);
+    const float height = ListRow::getHeight(context, captioned);
     for (const std::size_t index : shown.getRows()) {
         const math::Rect2D area{bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height};
         const std::array<float, 4> radii = ListRow::getRadii(context, area.translated(paintContext.getOffset()));

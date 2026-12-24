@@ -3614,7 +3614,7 @@ Metrics size the parts of the components. Both built-in themes share these value
 | `badgePaddingX` | `14` | The horizontal padding of badges. |
 | `badgePaddingY` | `4` | The vertical padding of badges. |
 | `tabPaddingX` | `24` | The horizontal padding of each tab, and of the labels of segmented controls with room. |
-| `listRowHeight` | `64` | The height of list, tree and table rows, and the smallest height of settings rows. |
+| `listRowHeight` | `64` | The height of list, tree and table rows, and the smallest height of settings rows. A larger text scale makes the rows taller by what their lines grow, a caption included. |
 | `dialogWidth` | `760` | The width of dialogs. |
 | `toastWidth` | `560` | The widest a toast grows at a text scale of 1, and the width of snackbars, banners and the messages of a deck. |
 | `tooltipWidth` | `520` | The width at which tooltips wrap. |

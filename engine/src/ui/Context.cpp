@@ -143,11 +143,11 @@ float Context::getMetric(Theme::Metric role) const noexcept {
 
 float Context::growWithText(Theme::Metric role, float value) const noexcept {
     const std::optional<Theme::Font> line = Theme::findLineFont(role);
-    if (!line || getTextScale() == 1.0F) {
-        return value;
-    }
+    return line ? value + getLineGrowth(*line) : value;
+}
 
-    return value + std::max(0.0F, getFontSize(*line) - getBaseFontSize(*line)) * kLineShare;
+float Context::getLineGrowth(Theme::Font role) const noexcept {
+    return getTextScale() == 1.0F ? 0.0F : std::max(0.0F, getFontSize(role) - getBaseFontSize(role)) * kLineShare;
 }
 
 // Apple platforms bounce and Android stretches whatever moves the content, while the wheels and trackpads of the other systems stop at the ends and their touch screens bounce, since a finger expects an edge it can feel.

@@ -228,6 +228,33 @@ TEST_F(LabelTest, HoldsEveryLineOfAWordWiderThanItsRoom) {
     }
 }
 
+// The rows of lists and trees and of the menu of a combo grow by their caption too as the text scale grows, so no caption reaches the title of the next row.
+TEST_F(LabelTest, GivesTheCaptionsOfRowsTheirRoomAtEveryTextScale) {
+    const std::string items = R"([{"id": "a", "text": "First", "caption": "One"}, {"id": "b", "text": "Second", "caption": "Two"}, {"id": "c", "text": "Third", "caption": "Three"}])";
+    for (const std::string kind : {"list", "tree", "combo"}) {
+        for (const float scale : {1.0F, 2.0F, 3.0F}) {
+            getUi().setTextScale(scale);
+            auto gui = mount(R"({"kind": "column", "children": [{"kind": ")" + kind + R"(", "id": "rows", "selected": "a", "items": )" + items + "}]}");
+            frames(2);
+            if (kind == "combo") {
+                click(getBounds(*gui, "rows").getCenter());
+                frames(20);
+            }
+
+            const std::vector<math::Rect2D> blocks = drawText();
+            ASSERT_GE(blocks.size(), 6U) << kind;
+            for (std::size_t index = blocks.size() - 5; index < blocks.size(); ++index) {
+                EXPECT_GE(blocks[index].y, blocks[index - 1].getBottom() - 0.5F) << kind << ' ' << scale << ' ' << index;
+            }
+
+            getUi().unmount(*gui);
+            frames();
+        }
+    }
+
+    getUi().setTextScale(1.0F);
+}
+
 // A label joins the letters of its role into ligatures, while the monospace role and a role whose style turns them off keep a glyph for every letter, as code and the names of functions need.
 TEST_F(LabelTest, KeepsTheLettersOfCodeAndNamesApart) {
     // clang-format off

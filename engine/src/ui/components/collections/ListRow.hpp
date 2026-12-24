@@ -27,6 +27,9 @@ class ListRow final {
     // Paints the picture, text and caption of an item inside a row.
     static void paintContent(Painter& painter, Context& context, const math::Rect2D& bounds, const ChoiceItem& item);
 
+    // Returns the height of a list row, which grows with the text scale by a line of the captions too where the row holds one.
+    [[nodiscard]] static float getHeight(Context& context, bool captioned);
+
     // Returns the width a row needs to show the picture, text and caption of an item whole.
     [[nodiscard]] static float measure(Context& context, const ChoiceItem& item);
 };
