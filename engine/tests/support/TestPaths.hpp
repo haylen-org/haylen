@@ -5,6 +5,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace haylen::test {
 
@@ -44,6 +45,10 @@ class TestPaths final {
 
     // The folder `docs` of the checkout, whose reference of the Lua API the tests of Lua compare with the modules.
     [[nodiscard]] static std::filesystem::path getDocs();
+
+    // The folder of the build tree that built the program, and the folders of the machine that its compiles map: the repository, the build tree, the cache of the sources of the dependencies and the one of the packages of Varn. Only the builds whose compiler maps every path name them.
+    [[nodiscard]] static std::filesystem::path getBuildTree();
+    [[nodiscard]] static std::vector<std::filesystem::path> getMachineFolders();
 
   private:
     [[nodiscard]] static std::filesystem::path get(std::string_view key);

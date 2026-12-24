@@ -994,6 +994,12 @@ if(TARGET haylen AND TARGET haylen-headless)
   list(APPEND haylen_test_paths playerFolder "$<TARGET_FILE_DIR:haylen>" headlessPlayerFolder "$<TARGET_FILE_DIR:haylen-headless>")
 endif()
 
+# Every object of the build names the files of the repository, of the build tree, of the CPM cache and of the prebuilt packages of Varn by `engine`, `build`, `deps` and `packages`, so it is the same in every folder. The test runs where the compiler maps every path that it writes: MSVC maps none, the programs of a coverage build name the folder of their profiles, AddressSanitizer names each instrumented object after the path of its source, and the intermediate code of link-time optimization keeps the path of its source, as `docs/tools/build.md` describes. The test reads the objects of the compile commands that Ninja and Makefile builds write into `compile_commands.json`. A build without a cache keeps the sources of the dependencies and the packages in its tree.
+if(CMAKE_GENERATOR MATCHES "Ninja|Makefiles" AND NOT MSVC AND NOT HAYLEN_ENABLE_COVERAGE AND NOT HAYLEN_SANITIZERS STREQUAL "ADDRESS" AND NOT HAYLEN_BUILD_FUZZERS AND NOT (HAYLEN_LINK_TIME_OPTIMIZATION AND CMAKE_BUILD_TYPE STREQUAL "Release"))
+  target_sources(haylen-tests PRIVATE cmake/ObjectPathsTests.cpp)
+  list(APPEND haylen_test_paths sourceTree "${CMAKE_SOURCE_DIR}" buildTree "${CMAKE_BINARY_DIR}" cpmCache "$<IF:$<BOOL:${haylen_cpm_cache}>,${haylen_cpm_cache},${CMAKE_BINARY_DIR}>" packageCache "$<IF:$<BOOL:${haylen_package_cache}>,${haylen_package_cache},${CMAKE_BINARY_DIR}>")
+endif()
+
 # The programs of the tests of the core and of Lua find these files and folders in the paths file that the build writes next to them, and the tests of Lua also find the reference of the Lua API there.
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/test-paths.cmake")
 haylen_write_test_paths(haylen-tests ${haylen_test_paths})
@@ -1011,18 +1017,6 @@ endif()
 # The links of a Ninja build run in the pool of links, which the memory of the machine sizes, so a build that links many large programs at once never runs the machine out of memory.
 if(CMAKE_GENERATOR STREQUAL "Ninja")
   add_test(NAME LinkJobsTest.LinksRunInThePoolOfLinks COMMAND "${CMAKE_COMMAND}" "-DTREE=${CMAKE_BINARY_DIR}" "-DDEPTH=${haylen_link_jobs}" -P "${CMAKE_CURRENT_LIST_DIR}/cmake/link-pool-check.cmake")
-endif()
-
-# Every object of the build names the files of the repository, of the build tree, of the CPM cache and of the prebuilt packages of Varn by `engine`, `build`, `deps` and `packages`, so it is the same in every folder. The check runs where the compiler maps every path that it writes: MSVC maps none, the programs of a coverage build name the folder of their profiles, AddressSanitizer names each instrumented object after the path of its source, and the intermediate code of link-time optimization keeps the path of its source, as `docs/tools/build.md` describes. The check reads the objects of the compile commands that Ninja and Makefile builds write into `compile_commands.json`.
-if(CMAKE_GENERATOR MATCHES "Ninja|Makefiles" AND NOT MSVC AND NOT HAYLEN_ENABLE_COVERAGE AND NOT HAYLEN_SANITIZERS STREQUAL "ADDRESS" AND NOT HAYLEN_BUILD_FUZZERS AND NOT (HAYLEN_LINK_TIME_OPTIMIZATION AND CMAKE_BUILD_TYPE STREQUAL "Release"))
-  set(object_folders "${CMAKE_SOURCE_DIR},${CMAKE_BINARY_DIR}")
-  if(haylen_cpm_cache)
-    string(APPEND object_folders ",${haylen_cpm_cache}")
-  endif()
-  if(haylen_package_cache)
-    string(APPEND object_folders ",${haylen_package_cache}")
-  endif()
-  add_test(NAME ObjectPathsTest.ObjectsNameNoFolderOfTheMachine COMMAND "${CMAKE_COMMAND}" "-DTREE=${CMAKE_BINARY_DIR}" "-DFOLDERS=${object_folders}" -P "${CMAKE_CURRENT_LIST_DIR}/cmake/object-paths-check.cmake")
 endif()
 
 # The typed suites name their runs after their types, which the discovery of CMake reads from the names of the suites from CMake 4.2 on, so the engine tests need that version, while the engine itself builds with CMake 3.28.

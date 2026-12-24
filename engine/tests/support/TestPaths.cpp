@@ -80,6 +80,14 @@ std::filesystem::path TestPaths::getDocs() {
     return get("docs");
 }
 
+std::filesystem::path TestPaths::getBuildTree() {
+    return get("buildTree");
+}
+
+std::vector<std::filesystem::path> TestPaths::getMachineFolders() {
+    return {get("sourceTree"), getBuildTree(), get("cpmCache"), get("packageCache")};
+}
+
 std::filesystem::path TestPaths::get(std::string_view key) {
     const auto found = paths.find(key);
     if (found == paths.end()) {
