@@ -312,7 +312,7 @@ class EffectLibrary:
         options.update(extra)
         return self.emitter(piece, **EffectLibrary.once(count), **options)
 
-    def collect(self, piece: str, rgb: str, size: float, blend: str = "alpha", **extra) -> dict:
+    def collect(self, piece: str, size: float, blend: str = "alpha", **extra) -> dict:
         """A collected item that pops, rises and fades away."""
         options = {
             "maxParticles": 2,
