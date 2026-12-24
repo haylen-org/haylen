@@ -47,7 +47,7 @@ WebSocketListener::~WebSocketListener() {
         connection->close(1001, "The server closed.");
     }
 
-    connections->http->close(false, 0, {});
+    connections->http->close(false, 0, [] {});
 }
 
 int WebSocketListener::getPort() const noexcept {

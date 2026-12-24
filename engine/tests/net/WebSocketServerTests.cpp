@@ -128,6 +128,9 @@ TEST_F(WebSocketServerTest, ListensWhileItHoldsItsPeer) {
     EXPECT_EQ(server.getPort(), 0);
     const Peer next = server.addPeer();
     EXPECT_GT(server.getPort(), 0);
+
+    // The loop hears the end of the first listener, and a job that fails there fails the harness.
+    harness.step();
 }
 
 TEST_F(WebSocketServerTest, DropsAClientThatSendsText) {

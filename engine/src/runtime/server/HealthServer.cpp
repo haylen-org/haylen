@@ -28,7 +28,7 @@ HealthServer::HealthServer(const std::string& host, int port, Answerer answerer)
 }
 
 HealthServer::~HealthServer() {
-    http->close(false, 0, {});
+    http->close(false, 0, [] {});
 }
 
 void HealthServer::poll() {
