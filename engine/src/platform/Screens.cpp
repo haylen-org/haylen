@@ -200,17 +200,17 @@ bool Screens::pump() {
         // The call of the screen is gone with the app that opened it, so the end waits for the first listener of the next app, with the state that app gave.
         const ScreenRelay::Screen& screen = ending.screen;
         core::Json payload{{"screen", screen.name}, {"state", screen.state}};
-        std::vector<std::vector<std::byte>> buffers;
+        // The result keeps its data views alive until the bridge took references of its own.
+        Bridge::Payload value;
         if (ending.result.isOk()) {
-            Bridge::Payload value = std::move(ending.result).getValue();
+            value = std::move(ending.result).getValue();
             payload["result"] = std::move(value.json);
-            buffers = std::move(value.buffers);
         } else {
             const core::Failure& failure = ending.result.getFailure();
             payload["error"] = {{"message", failure.message}, {"code", failure.code}, {"data", failure.data}};
         }
 
-        bridge.emit(screen.plugin + ".screenRestored", payload.dump(), std::move(buffers), {.retain = true});
+        bridge.emit(screen.plugin + ".screenRestored", payload.dump(), std::move(value.buffers), {.retain = true});
     }
 
     openWaiting();
