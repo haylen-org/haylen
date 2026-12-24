@@ -23,6 +23,7 @@
 #include "haylen/gpu/FrameFormat.hpp"
 #include "haylen/gpu/FrameKind.hpp"
 #include "haylen/gpu/PlatformFrame.hpp"
+#include "haylen/platform/BridgeClient.hpp"
 #include "haylen/platform/BridgeHandlerProvider.hpp"
 #include "haylen/platform/BridgeHandlersClient.hpp"
 #include "haylen/platform/BridgeHandlersProvider.hpp"
@@ -171,6 +172,60 @@ TEST_F(NativePartServicesTest, KeepsOneNamedHandlerForEachMethodUntilItsOwnerEnd
     EXPECT_TRUE(first.calls.empty());
     EXPECT_EQ(second.calls.size(), 1U);
     handlers.remove(added);
+}
+
+// Code that is no script calls a method of another plugin through the contract, hears its events and gives a call up with its owner.
+TEST_F(NativePartServicesTest, CallsThePluginsAndHearsTheirEventsThroughTheContract) {
+    test::EngineFixture fixture;
+    Handler handler;
+    static_cast<void>(fixture.engine().getClient<BridgeHandlersClient>().add("camera.scan", handler.getClient(), 0));
+    const BridgeClient bridge = fixture.engine().getClient<BridgeClient>();
+    const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    std::vector<std::string> answers;
+    const auto hear = [&answers] { return core::ContractCallback::make<BridgeClient::Answer>([&answers](const BridgeClient::Answer& answer) { answers.push_back((answer.ok ? "ok " : "failed ") + std::string(answer.value)); }); };
+
+    const HaylenHandle scan = bridge.call({.method = "camera.scan", .params = R"({"kind": "qr"})"}, hear());
+    ASSERT_EQ(handler.calls.size(), 1U);
+    getReplies(fixture).resolve({.id = handler.calls.back(), .ok = true, .value = R"({"code":"ABC"})"});
+    fixture.frames(1);
+    EXPECT_EQ(answers, std::vector<std::string>{R"(ok {"code":"ABC"})"});
+    EXPECT_THROW(bridge.cancel(scan), core::ContractError);
+
+    // The end of the owner tells the plugin that nobody waits, and an answer that comes later reaches nobody.
+    const HaylenOwner owner = lifetimes.create({});
+    static_cast<void>(bridge.call({.method = "camera.scan", .owner = owner}, hear()));
+    lifetimes.end(owner);
+    EXPECT_EQ(handler.cancelled, std::vector<std::uint64_t>{handler.calls.back()});
+    getReplies(fixture).resolve({.id = handler.calls.back(), .ok = true, .value = "1"});
+    fixture.frames(2);
+    EXPECT_EQ(answers.size(), 1U);
+
+    // A retained event waits for the first listener of its name.
+    std::vector<std::string> events;
+    getReplies(fixture).emit({.name = "camera.ready", .payload = R"({"lens":2})", .retain = true});
+    fixture.frames(1);
+    const HaylenHandle listener = bridge.listen("camera.ready", core::ContractCallback::make<BridgeClient::Event>([&events](const BridgeClient::Event& event) { events.emplace_back(event.payload); }), 0);
+    fixture.frames(1);
+    bridge.removeListener(listener);
+    getReplies(fixture).emit({.name = "camera.ready", .payload = "{}"});
+    fixture.frames(1);
+    EXPECT_EQ(events, std::vector<std::string>{R"({"lens":2})"});
+
+    EXPECT_THROW(static_cast<void>(bridge.call({.method = "camera.scan", .params = "{"}, hear())), core::ContractError);
+    EXPECT_THROW(static_cast<void>(bridge.call({.method = ""}, hear())), core::ContractError);
+}
+
+TEST_F(NativePartServicesTest, OpensAScreenOfAPluginThroughTheContract) {
+    test::EngineFixture fixture;
+    Opener opener;
+    static_cast<void>(fixture.engine().getClient<ScreenOpenersClient>().add("shop", "paywall", opener.getClient(), 0));
+    std::string end;
+    static_cast<void>(fixture.engine().getClient<BridgeClient>().openScreen({.plugin = "shop", .screen = "paywall"}, core::ContractCallback::make<BridgeClient::Answer>([&end](const BridgeClient::Answer& answer) { end = answer.value; })));
+    fixture.frames(2);
+    ASSERT_EQ(opener.opened.size(), 1U);
+    getReplies(fixture).finishScreen({.id = opener.opened.front(), .ok = true, .value = R"({"bought":true})"});
+    fixture.frames(2);
+    EXPECT_EQ(end, R"({"bought":true})");
 }
 
 // The engine sends each call of the app to the handler that the resolved registry finds, so a plugin that stands in front of the registry answers methods of its own.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `abb01151bdcce5bf4c4cac13199e291748f9b52abad7650bc841b55b9c2462fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8458acfdf15a7f564ae0265fded96a2a23d073e4aca066095684c960ef8a6109`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -888,6 +888,64 @@ typedef struct HaylenPlatformNativeRepliesRestored {
 
 // The id of the type of `HaylenPlatformNativeRepliesRestored`, the hash of `haylen.platform.NativeReplies.Restored`.
 static const uint64_t HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE = 0x5CEA6ACE6605C0E2ULL;
+
+// A call to a method of a plugin.
+typedef struct HaylenPlatformBridgeCall {
+    HaylenStruct header;
+    HaylenString method;
+    HaylenString params;
+    const HaylenBytes* buffers;
+    size_t buffersCount;
+    double timeout;
+    HaylenOwner owner;
+} HaylenPlatformBridgeCall;
+
+// The id of the type of `HaylenPlatformBridgeCall`, the hash of `haylen.platform.Bridge.Call`.
+static const uint64_t HAYLEN_PLATFORM_BRIDGE_CALL_TYPE = 0x374657645D96957EULL;
+
+// A screen of a plugin that shows over the app until it ends with one result, such as a paywall or a sign-in flow.
+typedef struct HaylenPlatformBridgeScreen {
+    HaylenStruct header;
+    HaylenString plugin;
+    HaylenString screen;
+    HaylenString params;
+    const HaylenBytes* buffers;
+    size_t buffersCount;
+    HaylenString state;
+    bool translucent;
+    double timeout;
+    HaylenOwner owner;
+} HaylenPlatformBridgeScreen;
+
+// The id of the type of `HaylenPlatformBridgeScreen`, the hash of `haylen.platform.Bridge.Screen`.
+static const uint64_t HAYLEN_PLATFORM_BRIDGE_SCREEN_TYPE = 0xC77CC574E947DA86ULL;
+
+// How a call or a screen ended, valid while the callback runs.
+typedef struct HaylenPlatformBridgeAnswer {
+    HaylenStruct header;
+    bool ok;
+    HaylenString value;
+    const HaylenBytes* buffers;
+    size_t buffersCount;
+    varn_dataview* const* views;
+    size_t viewsCount;
+} HaylenPlatformBridgeAnswer;
+
+// The id of the type of `HaylenPlatformBridgeAnswer`, the hash of `haylen.platform.Bridge.Answer`.
+static const uint64_t HAYLEN_PLATFORM_BRIDGE_ANSWER_TYPE = 0x3D19EA35F0E347FCULL;
+
+// An event of a plugin, valid while the listener runs.
+typedef struct HaylenPlatformBridgeEvent {
+    HaylenStruct header;
+    HaylenString payload;
+    const HaylenBytes* buffers;
+    size_t buffersCount;
+    varn_dataview* const* views;
+    size_t viewsCount;
+} HaylenPlatformBridgeEvent;
+
+// The id of the type of `HaylenPlatformBridgeEvent`, the hash of `haylen.platform.Bridge.Event`.
+static const uint64_t HAYLEN_PLATFORM_BRIDGE_EVENT_TYPE = 0xB4276DDC332C6F76ULL;
 
 // The pixel formats of video streams, four bytes per pixel.
 enum HaylenPlatformStreamsPixelFormat { HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_RGBA8 = 0, HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8 = 1 };
@@ -1861,6 +1919,23 @@ typedef struct HaylenPlatformNativeRepliesTable {
     // Removes a native listener that `addListener` added. Fails with `invalid` for a listener that is not there.
     HaylenResult (*removeListener)(void* self, uint64_t listener, HaylenError* error);
 } HaylenPlatformNativeRepliesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBridgeTable`.
+static const char HAYLEN_PLATFORM_BRIDGE_SERVICE[] = "haylen.platform.Bridge";
+
+// The calls to the methods of plugins, their screens and their events, for code that is no script, such as a language runtime or a plugin that builds on the native part of another one. A plugin answers through `haylen.platform.BridgeHandlers` or a native part of its platform, and sends its events through `haylen.platform.NativeReplies`.
+typedef struct HaylenPlatformBridgeTable {
+    // Calls a method, which the handlers of the engine and of `haylen.platform.BridgeHandlers` answer before the native parts of the platform. The callback runs once in a later frame with the answer, such as a failure with the code `noHandler` for a method that nothing answers, and never after the call was given up.
+    HaylenResult (*call)(void* self, const HaylenPlatformBridgeCall* call, HaylenCallback answer, HaylenHandle* result, HaylenError* error);
+    // Opens a screen of a plugin over the app, one at a time. The callback runs once with the result of the screen or a failure, such as `cancelled` when the person closed it, `busy` while another screen shows or `noHandler` on a platform without the screen, and never after the screen was given up.
+    HaylenResult (*openScreen)(void* self, const HaylenPlatformBridgeScreen* screen, HaylenCallback answer, HaylenHandle* result, HaylenError* error);
+    // Gives up a call or a screen, which its plugin hears.
+    HaylenResult (*cancel)(void* self, HaylenHandle call, HaylenError* error);
+    // Listens to the events of a name, such as `camera.frameReady`, from the native parts and the engine parts of plugins. The first listener of a name hears the retained events that wait for it.
+    HaylenResult (*listen)(void* self, HaylenString event, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a listener.
+    HaylenResult (*removeListener)(void* self, HaylenHandle listener, HaylenError* error);
+} HaylenPlatformBridgeTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBridgeHandlersTable`.
 static const char HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE[] = "haylen.platform.BridgeHandlers";

@@ -8,16 +8,19 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
+#include "haylen/platform/BridgeClient.hpp"
+#include "haylen/platform/Screens.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowRequestsClient.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BridgeRelay.hpp"
+#include "platform/BridgeService.hpp"
 #include "platform/WindowRequestsService.hpp"
 
 namespace haylen::platform {
 
-PlatformPlugin::PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeLibraries& libraries, PluginStreams& streams) : accessibilityRelay(accessibility), bridgeRelay(bridge), nativeLibraries(libraries), pluginStreams(streams), windowRequests(std::make_unique<WindowRequestsService>()) {}
+PlatformPlugin::PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeLibraries& libraries, PluginStreams& streams) : accessibilityRelay(accessibility), bridgeRelay(bridge), nativeLibraries(libraries), pluginStreams(streams), windowRequests(std::make_unique<WindowRequestsService>()), bridgeService(std::make_unique<BridgeService>()) {}
 
 PlatformPlugin::~PlatformPlugin() = default;
 
@@ -25,6 +28,7 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform");
     definition.setName("Platform");
     definition.provide(*this);
+    definition.provide(BridgeClient::kName, bridgeService->getObject());
     definition.provide(WindowRequestsClient::kName, windowRequests->getObject());
     definition.require(graphics::ExternalTextures::kService, externalTexturesObject);
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
@@ -33,6 +37,7 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
 void PlatformPlugin::start(core::Engine& engine) {
     bridgeRelay.attach(engine.getPlatform());
     accessibilityRelay.attach(engine.getAccessibility());
+    bridgeService->start(engine.getPlatform(), engine.getScreens(), engine.getKernel().getLifetimes());
     windowRequests->start(engine.getWindow(), engine.getKernel().getLifetimes());
 
     const storage::SettingsSectionsClient sections(sectionsObject);
@@ -67,6 +72,7 @@ void PlatformPlugin::applyWindow(platform::Window& window, const core::Json& sto
 // The streams outlive the engine, so their textures let go of the GPU objects and the listeners of this engine, and keep the newest frame for the next one.
 void PlatformPlugin::stop(core::Engine& engine) {
     windowRequests->stop();
+    bridgeService->stop();
     accessibilityRelay.detach(engine.getAccessibility());
     bridgeRelay.detach(engine.getPlatform());
     if (settings) {

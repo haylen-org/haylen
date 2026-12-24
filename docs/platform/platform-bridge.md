@@ -490,6 +490,25 @@ The engine part of a plugin answers methods in C or C++ on every platform throug
 
 The handlers end with their owner. They answer after the engine handlers and before the platform handlers. The [desktop part of plugins](plugins.md#the-desktop-part) shows an engine part that answers a method.
 
+## Calls from a plugin
+
+Code that is no script calls plugins through the service `haylen.platform.Bridge` of the plugin contract, on the frame thread, such as the runtime of another [language](../core/languages.md) or an engine part that builds on the native part of another plugin. A call takes the same road as `bridge.callAsync`: the method goes to its handler, and the answer comes in a later frame.
+
+- The function `call` takes the method, the parameters as JSON text with their byte buffers, a timeout and an owner. Its callback runs once with an `Answer`, whose `value` is the JSON text of the result, or of the failure with its `message`, `code` and `data`.
+- The function `openScreen` opens a [screen](#screens) of a plugin the same way.
+- The function `cancel` gives up a call or a screen by its handle, and so does the end of its owner. The plugin hears it, and the callback never runs.
+- The function `listen` hears the events of a name until `removeListener` or the end of its owner.
+
+```cpp
+const auto bridge = engine.getClient<haylen::platform::BridgeClient>();
+// clang-format off
+const HaylenCallback scanned = haylen::core::ContractCallback::make<haylen::platform::BridgeClient::Answer>([](const haylen::platform::BridgeClient::Answer& answer) {
+    haylen::core::Log::info("The camera {} with {}.", answer.ok ? "answered" : "failed", answer.value);
+});
+// clang-format on
+static_cast<void>(bridge.call({.method = "camera.scan", .params = R"({"kind": "qr"})", .timeout = 30.0}, scanned));
+```
+
 ## C++ handlers and calls
 
 The class `haylen::platform::Bridge` in `engine/include/haylen/platform/Bridge.hpp` is the whole bridge, and `engine.getPlatform()` returns the running one.

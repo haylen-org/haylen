@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 347 of the contract.
+The engine follows version 348 of the contract.
 
 ## The context ai
 
@@ -13263,6 +13263,68 @@ The end of a screen that the platform kept across the end of the process.
 | `ok` | `bool` | Whether the screen succeeded. |
 | `value` | `string` | The result or the failure as JSON text. |
 | `buffers` | `list<bytes>` | The byte buffers that the JSON refers to. |
+
+### `haylen.platform.Bridge`
+
+A singleton service. The calls to the methods of plugins, their screens and their events, for code that is no script, such as a language runtime or a plugin that builds on the native part of another one. A plugin answers through `haylen.platform.BridgeHandlers` or a native part of its platform, and sends its events through `haylen.platform.NativeReplies`. The C++ layer calls it through `platform::BridgeClient` and implements it through `platform::BridgeProvider`.
+
+In Lua: the module `haylen.bridge` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `call(call: struct<Call>, answer: callback<Answer>)` | `handle<Call>` | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Calls a method, which the handlers of the engine and of `haylen.platform.BridgeHandlers` answer before the native parts of the platform. The callback runs once in a later frame with the answer, such as a failure with the code `noHandler` for a method that nothing answers, and never after the call was given up. |
+| `openScreen(screen: struct<Screen>, answer: callback<Answer>)` | `handle<Call>` | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Opens a screen of a plugin over the app, one at a time. The callback runs once with the result of the screen or a failure, such as `cancelled` when the person closed it, `busy` while another screen shows or `noHandler` on a platform without the screen, and never after the screen was given up. |
+| `cancel(call: handle<Call>)` | Nothing | `frame` | `stale` | Gives up a call or a screen, which its plugin hears. |
+| `listen(event: string, listener: callback<Event>, owner: owner)` | `handle<Listener>` | `frame` | `invalid`, `stale` | Listens to the events of a name, such as `camera.frameReady`, from the native parts and the engine parts of plugins. The first listener of a name hears the retained events that wait for it. |
+| `removeListener(listener: handle<Listener>)` | Nothing | `frame` | `stale` | Removes a listener. |
+
+#### The struct `Bridge.Call` of platform
+
+A call to a method of a plugin.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `method` | `string` | The method, such as `camera.scan`. |
+| `params` | `string` | The parameters as JSON text, or an empty text for none. A data view travels by the token that `getToken` of `haylen.platform.DataViews` returns. |
+| `buffers` | `list<bytes>` | The byte buffers that the JSON refers to as `{"$bytes": N}`, which the bridge copies. |
+| `timeout` | `f64` | The seconds after which the call fails with the code `timeout`, or 0 for a call that waits until its answer. |
+| `owner` | `owner` | The owner whose end gives the call up, or 0 for a call that lasts as long as the app. |
+
+#### The struct `Bridge.Screen` of platform
+
+A screen of a plugin that shows over the app until it ends with one result, such as a paywall or a sign-in flow.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plugin` | `string` | The id of the plugin. |
+| `screen` | `string` | The name of the screen in the plugin. |
+| `params` | `string` | The parameters as JSON text, or an empty text for none. |
+| `buffers` | `list<bytes>` | The byte buffers that the JSON refers to as `{"$bytes": N}`, which the bridge copies. |
+| `state` | `string` | The state that the platform keeps with the screen as JSON text and hands back when the screen ends in the next run of the app, or an empty text for none. |
+| `translucent` | `bool` | Whether the app shows through the screen, so its last frame stays behind it. |
+| `timeout` | `f64` | The seconds after which the screen is given up with the code `timeout`, or 0 for a screen that waits until it ends. |
+| `owner` | `owner` | The owner whose end gives the screen up, or 0 for a screen that lasts as long as the app. |
+
+#### The struct `Bridge.Answer` of platform
+
+How a call or a screen ended, valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ok` | `bool` | Whether it succeeded. |
+| `value` | `string` | The result as JSON text, or the failure as an object with its `message`, its `code` and its `data`. |
+| `buffers` | `list<bytes>` | The byte buffers that the JSON refers to as `{"$bytes": N}`. |
+| `views` | `list<view>` | The data views that the JSON names by their tokens, in their order. |
+
+#### The struct `Bridge.Event` of platform
+
+An event of a plugin, valid while the listener runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `payload` | `string` | The payload as JSON text. |
+| `buffers` | `list<bytes>` | The byte buffers that the JSON refers to as `{"$bytes": N}`. |
+| `views` | `list<view>` | The data views that the JSON names by their tokens, in their order. |
 
 ### `haylen.platform.BridgeHandlers`
 

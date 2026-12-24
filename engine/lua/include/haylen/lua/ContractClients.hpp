@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `03108d5b6493889ced3030785c0cf5a174ba8a36c2c0fdc49817c649218fddbb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `564ffc778f387d8598de3cdeac22667176e6f54e43d7bfa55a1a121d900a6b5f`.
 #pragma once
 
 #include <array>
@@ -114,6 +114,7 @@
 #include "haylen/lua/platform/AudioRouteClientBinding.hpp"
 #include "haylen/lua/platform/AudioStreamClientBinding.hpp"
 #include "haylen/lua/platform/BackgroundAudioClientBinding.hpp"
+#include "haylen/lua/platform/BridgeClientBinding.hpp"
 #include "haylen/lua/platform/BridgeHandlerClientBinding.hpp"
 #include "haylen/lua/platform/BridgeHandlersClientBinding.hpp"
 #include "haylen/lua/platform/ClipboardClientBinding.hpp"
@@ -347,6 +348,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::NativeCallsClientBinding::kMetatable, haylen::lua::platform::NativeCallsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ScreensClientBinding::kMetatable, haylen::lua::platform::ScreensClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeRepliesClientBinding::kMetatable, haylen::lua::platform::NativeRepliesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::BridgeClientBinding::kMetatable, haylen::lua::platform::BridgeClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::BridgeHandlersClientBinding::kMetatable, haylen::lua::platform::BridgeHandlersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ScreenOpenersClientBinding::kMetatable, haylen::lua::platform::ScreenOpenersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::StreamsClientBinding::kMetatable, haylen::lua::platform::StreamsClientBinding::getMethods());

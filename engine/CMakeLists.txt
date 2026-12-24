@@ -997,6 +997,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/NativeEvents.cpp
   src/platform/NativeRepliesService.cpp
   src/platform/BridgeHandlersService.cpp
+  src/platform/BridgeService.cpp
   src/platform/ScreenOpenersService.cpp
   src/platform/StreamsService.cpp
   src/platform/CoversService.cpp
