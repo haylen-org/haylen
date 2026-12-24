@@ -788,9 +788,9 @@ void World::addContactListener(ContactListener3D& listener) {
 }
 
 void World::removeContactListener(ContactListener3D& listener) {
-    checkLive();
-    std::erase(listeners, &listener);
-    updateContactHandler();
+    if (std::erase(listeners, &listener) > 0 && !isDestroyed()) {
+        updateContactHandler();
+    }
 }
 
 void World::setContactRules(ContactRules3D value) {
