@@ -110,7 +110,7 @@ TEST_F(QualityController3DTest, KeepsTheQualityThroughASpikeAndStopsAtItsSmalles
     EXPECT_EQ(controller.getAdaptation().step, Step::None);
 }
 
-// The steps come in the order in which a person sees them least, a step that would change nothing or that the options leave out is passed over, and the views keep four fifths of their size until the other steps were taken.
+// The steps come in the order in which a person sees them least, a step that would change nothing or that the options leave out is passed over, and the views keep four fifths of their size until the other steps were taken, or fall straight to the size that fits when there is no other step.
 TEST_F(QualityController3DTest, TakesItsStepsInOrderAndPassesOverThoseThatChangeNothing) {
     struct Case {
         Quality3D::Adaptive options;
@@ -119,7 +119,7 @@ TEST_F(QualityController3DTest, TakesItsStepsInOrderAndPassesOverThoseThatChange
     };
 
     const std::vector<Case> cases{
-        {{}, kEverything, {"resolution 80", "reflectionProbes 80", "localShadows 80", "sunShadows 80", "resolution 50"}}, {{}, {.sunShadows = true}, {"resolution 80", "sunShadows 80", "resolution 50"}}, {{.shadows = false, .probes = false}, kEverything, {"resolution 80", "resolution 50"}}, {{.minimumScale = 0.9F}, kEverything, {"resolution 90", "reflectionProbes 90", "localShadows 90", "sunShadows 90"}}, {{.resolution = false}, kEverything, {"reflectionProbes 100", "localShadows 100", "sunShadows 100"}},
+        {{}, kEverything, {"resolution 80", "reflectionProbes 80", "localShadows 80", "sunShadows 80", "resolution 50"}}, {{}, {.sunShadows = true}, {"resolution 80", "sunShadows 80", "resolution 50"}}, {{.shadows = false, .probes = false}, kEverything, {"resolution 50"}}, {{}, {}, {"resolution 50"}}, {{.minimumScale = 0.9F}, kEverything, {"resolution 90", "reflectionProbes 90", "localShadows 90", "sunShadows 90"}}, {{.resolution = false}, kEverything, {"reflectionProbes 100", "localShadows 100", "sunShadows 100"}},
     };
     for (const Case& given : cases) {
         QualityController3D fresh;

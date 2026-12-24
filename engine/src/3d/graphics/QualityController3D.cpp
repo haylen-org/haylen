@@ -133,14 +133,12 @@ std::size_t QualityController3D::findLower(double load, const Uses& uses) const 
             continue;
         }
 
-        // The frames tell what the smaller views saved before a step of another kind follows.
-        if (lower != level) {
-            return lower;
+        if (!isUsed(rung, uses)) {
+            continue;
         }
 
-        if (isUsed(rung, uses)) {
-            return index + 1;
-        }
+        // The frames tell what the smaller views saved before a step of another kind follows.
+        return lower != level ? lower : index + 1;
     }
 
     return lower;
