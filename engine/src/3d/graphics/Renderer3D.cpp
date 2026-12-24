@@ -14288,7 +14288,7 @@ void Renderer3D::State::takeBakeSky() {
     bakeSkyWaits = !bake->complete && !bake->follows;
 }
 
-// The sky that the paths read draws first, whether a view of the frame asked for it or not.
+// The sky that the paths read draws first, whether a view of the frame asked for it or not. A bake keeps every sample that it takes, so the passes of what its paths read compile inside the frame.
 void Renderer3D::State::updateLightmapBake() {
     if (!lightmapBakes.isBaking() || !shadersRead) {
         return;
@@ -14301,6 +14301,7 @@ void Renderer3D::State::updateLightmapBake() {
     lightmapBakes.update({.number = frame, .lights = bakeLights, .sky = bakeSky, .skyWaits = bakeSkyWaits, .gpuTime = gpuTime, .interval = frameInterval}, *traceMeshes);
     // clang-format off
     composer.getRenderGraph().addStep("haylen-lightmap-bake3d", [this](const graphics::RenderGraph&) {
+        pipelineWaits.setPatient(false);
         lightLayers.render();
         environments.bake(frame);
         if (lightmapBakes.isTracing()) {

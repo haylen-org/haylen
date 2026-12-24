@@ -23,6 +23,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Result.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -144,6 +147,21 @@ TEST_P(GpuLightmapBake3DTest, HoldsTheShadowsOfTheLayersThatItTakes) {
     EXPECT_NEAR(getMean(*bakes[0].result, 0, 14).x, kSun, kSun * 0.01F);
     EXPECT_NEAR(getMean(*bakes[0].result, 18, 32).x, 0.0F, kSun * 0.01F);
     EXPECT_NEAR(getMean(*bakes[1].result, 0, 32).x, kSun, kSun * 0.01F);
+}
+
+// A pane over the floor whose texture cuts its left half away holds back the sun on the right alone, from the first sample on, also while the device never read a texture for its paths before.
+TEST_P(GpuLightmapBake3DTest, LetsTheSunThroughTheHolesOfATexture) {
+    constexpr float kSun = 3.0F;
+    graphics::Image holes(2, 1, math::Color::white());
+    holes.setPixel(0, 0, math::Color::transparent());
+    const Material3D pane = Material3D::create({.baseColorTexture = fixture->engine().getGraphics().createTexture(holes, {.filter = graphics::Texture::Filter::Nearest}), .alphaMode = Material3D::AlphaMode::Mask, .doubleSided = true});
+    static_cast<void>(add(Primitives3D::plane({.size = {4.0F, 4.0F}}), pane, {0.0F, 1.0F, 0.0F}));
+    const LightInstance3D sun = world->addLight({.intensity = kSun, .castsShadows = true});
+    std::vector<Baked> bakes{{.options = {.width = 32, .height = 32, .samples = 64, .bounces = 0, .baked = {sun}}}};
+    ASSERT_NO_FATAL_FAILURE(bake(addFloor(), bakes));
+
+    EXPECT_NEAR(getMean(*bakes.front().result, 0, 14).x, kSun, kSun * 0.01F);
+    EXPECT_NEAR(getMean(*bakes.front().result, 18, 32).x, 0.0F, kSun * 0.01F);
 }
 
 // A floor under an open sky takes the light of all of it, in its colors.
