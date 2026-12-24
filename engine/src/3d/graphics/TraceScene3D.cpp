@@ -10,7 +10,7 @@
 
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "haylen/3d/graphics/LodGroups3D.hpp"
-#include "haylen/3d/spatial/BvhNodes.hpp"
+#include "haylen/3d/spatial/BvhNodes3D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Result.hpp"
@@ -558,7 +558,7 @@ TraceScene3D::Tree TraceScene3D::buildTree(std::span<const Instance> instances) 
         }
     }
 
-    spatial3d::BvhNodes nodes;
+    spatial3d::BvhNodes3D nodes;
     std::vector<std::uint32_t> order;
     nodes.build(boxes, order);
     Tree tree{.depth = nodes.getDepth()};

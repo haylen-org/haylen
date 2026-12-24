@@ -7,10 +7,10 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Box2D.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Gradient.hpp"
@@ -115,7 +115,7 @@ TEST_F(PolygonPainter2DTest, TakesImagesOnlyForGradientsAndBlurs) {
 
 // The glass of a polygon takes the passes of any other glass.
 TEST_F(PolygonPainter2DTest, DrawsGlassInTheFormOfAPolygon) {
-    const Glass glass{.blur = 12.0F, .rim = 0.5F, .refraction = 6.0F};
+    const Glass2D glass{.blur = 12.0F, .rim = 0.5F, .refraction = 6.0F};
     const Renderer2D::Stats plain = render([&glass](Renderer2D& renderer) { renderer.drawGlass({.bounds = kArea}, glass); });
     const Renderer2D::Stats shaped = render([&](Renderer2D& renderer) { renderer.drawGlass({.bounds = kArea, .polygon = star}, glass); });
     EXPECT_EQ(shaped.passes, plain.passes);
@@ -148,7 +148,7 @@ TEST_F(PolygonPainter2DTest, MorphsWithoutAllocating) {
 }
 
 TEST_F(PolygonPainter2DTest, RefusesASectorAndAMaterialOfAGlass) {
-    const Material material(graphics::Shader::parse(test::MaterialShaders::tint()));
+    const Material2D material(graphics::Shader::parse(test::MaterialShaders::tint()));
     // clang-format off
     static_cast<void>(render([&](Renderer2D& renderer) {
         EXPECT_THROW(renderer.drawShape({.bounds = kArea, .polygon = star, .sweep = 1.0F}), std::invalid_argument);

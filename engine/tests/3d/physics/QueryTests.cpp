@@ -14,11 +14,11 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/Raycast3D.hpp"
 #include "haylen/3d/physics/ShapeCast3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "support/AllocationTracker.hpp"
@@ -37,13 +37,13 @@ class PhysicsQuery3DTest : public ::testing::Test {
     }
 
     // A floor whose top lies at zero, a hundred meters wide.
-    Body addFloor(World& world) const {
-        return world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {100.0F, 1.0F, 100.0F}}), .position = {0.0F, -0.5F, 0.0F}});
+    Body3D addFloor(PhysicsWorld3D& world) const {
+        return world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {100.0F, 1.0F, 100.0F}}), .position = {0.0F, -0.5F, 0.0F}});
     }
 
     // A static crate of one meter whose center lies at the position.
-    Body addCrate(World& world, math::Vec3 position, CollisionFilter filter = {}) const {
-        return world.addBody({.type = Body::Type::Static, .shape = crate, .position = position, .filter = filter});
+    Body3D addCrate(PhysicsWorld3D& world, math::Vec3 position, CollisionFilter3D filter = {}) const {
+        return world.addBody({.type = Body3D::Type::Static, .shape = crate, .position = position, .filter = filter});
     }
 
     [[nodiscard]] static math::Ray3D down(math::Vec3 origin, float length = 20.0F) {
@@ -72,15 +72,15 @@ class PhysicsQuery3DTest : public ::testing::Test {
         return bytes;
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
     std::shared_ptr<const CollisionShape3D> crate = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
     std::shared_ptr<const CollisionShape3D> ball = make(CollisionShape3D::Sphere{.radius = 0.5F});
 };
 
 TEST_F(PhysicsQuery3DTest, FindsTheClosestSurfaceOfARayWithItsNormalDistanceAndFraction) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
-    const Body box = addCrate(world, {0.0F, 2.0F, 0.0F});
+    const Body3D box = addCrate(world, {0.0F, 2.0F, 0.0F});
 
     const std::optional<RaycastHit3D> hit = world.raycast(down({0.0F, 10.0F, 0.0F}));
     ASSERT_TRUE(hit);
@@ -94,9 +94,9 @@ TEST_F(PhysicsQuery3DTest, FindsTheClosestSurfaceOfARayWithItsNormalDistanceAndF
 
 // A ray measures the distance to a sphere exactly from any direction, so a laser that sweeps around it lands on its surface every time.
 TEST_F(PhysicsQuery3DTest, HitsTheSurfaceOfASphereWhereGeometrySaysFromEveryDirection) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     const math::Vec3 center{30.0F, -4.0F, 12.0F};
-    world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Sphere{.radius = 2.0F}), .position = center});
+    world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Sphere{.radius = 2.0F}), .position = center});
     for (int step = 0; step < 64; ++step) {
         const float angle = static_cast<float>(step) * 0.0981747704F;
         const math::Vec3 origin = center + math::Vec3{std::cos(angle), 0.3F, std::sin(angle)} * 25.0F;
@@ -110,7 +110,7 @@ TEST_F(PhysicsQuery3DTest, HitsTheSurfaceOfASphereWhereGeometrySaysFromEveryDire
 }
 
 TEST_F(PhysicsQuery3DTest, ReachesTheBodiesWithARayWithoutEndAndHitsNothingWithoutLength) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     addCrate(world, {0.0F, 2.0F, 0.0F});
 
@@ -123,9 +123,9 @@ TEST_F(PhysicsQuery3DTest, ReachesTheBodiesWithARayWithoutEndAndHitsNothingWitho
 }
 
 TEST_F(PhysicsQuery3DTest, ListsEverySurfaceARayEntersFromItsStart) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
-    const Body box = addCrate(world, {0.0F, 2.0F, 0.0F});
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
+    const Body3D box = addCrate(world, {0.0F, 2.0F, 0.0F});
 
     std::vector<RaycastHit3D> hits;
     world.raycastAll(down({0.0F, 10.0F, 0.0F}), hits);
@@ -137,22 +137,22 @@ TEST_F(PhysicsQuery3DTest, ListsEverySurfaceARayEntersFromItsStart) {
 }
 
 TEST_F(PhysicsQuery3DTest, FindsOnlyWhatTheMaskTakesSensorsWhenAskedAndNeverTheBodiesItIgnores) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
-    const Body box = addCrate(world, {0.0F, 2.0F, 0.0F}, {.category = 1U << 3});
-    const Body zone = world.addBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, 5.0F, 0.0F}, .sensor = true});
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
+    const Body3D box = addCrate(world, {0.0F, 2.0F, 0.0F}, {.category = 1U << 3});
+    const Body3D zone = world.addBody({.type = Body3D::Type::Static, .shape = crate, .position = {0.0F, 5.0F, 0.0F}, .sensor = true});
 
     EXPECT_EQ(world.raycast(down({0.0F, 10.0F, 0.0F}))->body, box);
     EXPECT_EQ(world.raycast(down({0.0F, 10.0F, 0.0F}), {.mask = ~(1U << 3)})->body, floor);
     EXPECT_EQ(world.raycast(down({0.0F, 10.0F, 0.0F}), {.sensors = true})->body, zone);
-    const std::vector<Body> ignored{box};
+    const std::vector<Body3D> ignored{box};
     EXPECT_EQ(world.raycast(down({0.0F, 10.0F, 0.0F}), {.ignore = ignored})->body, floor);
 }
 
 TEST_F(PhysicsQuery3DTest, NamesThePartOfACompoundThatARayHits) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     const std::shared_ptr<const CollisionShape3D> chair = make(CollisionShape3D::StaticCompound{.children = {{.shape = crate, .position = {-2.0F, 0.0F, 0.0F}}, {.shape = crate, .position = {2.0F, 0.0F, 0.0F}}}});
-    world.addBody({.type = Body::Type::Static, .shape = chair});
+    world.addBody({.type = Body3D::Type::Static, .shape = chair});
 
     const std::optional<RaycastHit3D> left = world.raycast(down({-2.0F, 5.0F, 0.0F}));
     const std::optional<RaycastHit3D> right = world.raycast(down({2.0F, 5.0F, 0.0F}));
@@ -162,8 +162,8 @@ TEST_F(PhysicsQuery3DTest, NamesThePartOfACompoundThatARayHits) {
 }
 
 TEST_F(PhysicsQuery3DTest, CastsAShapeToTheFirstSurfaceAndHitsWhatItStartsInAtTheStart) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
 
     const std::optional<RaycastHit3D> landing = world.castShape(*ball, {.position = {0.0F, 5.0F, 0.0F}}, {0.0F, -10.0F, 0.0F});
     ASSERT_TRUE(landing);
@@ -188,8 +188,8 @@ TEST_F(PhysicsQuery3DTest, CastsAShapeToTheFirstSurfaceAndHitsWhatItStartsInAtTh
 }
 
 TEST_F(PhysicsQuery3DTest, MeasuresHowDeepAShapeOverlapsAndTheWayOut) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
 
     std::vector<ShapeHit3D> hits;
     world.collideShape(*ball, {.position = {0.0F, 0.3F, 0.0F}}, hits);
@@ -198,30 +198,30 @@ TEST_F(PhysicsQuery3DTest, MeasuresHowDeepAShapeOverlapsAndTheWayOut) {
     EXPECT_NEAR(hits[0].depth, 0.2F, 1.0e-3F);
     EXPECT_NEAR(hits[0].normal.y, 1.0F, 1.0e-3F);
 
-    std::vector<Body> bodies;
+    std::vector<Body3D> bodies;
     world.overlapShape(*ball, {.position = {0.0F, 0.3F, 0.0F}}, bodies);
-    EXPECT_EQ(bodies, std::vector<Body>{floor});
+    EXPECT_EQ(bodies, std::vector<Body3D>{floor});
     world.overlapShape(*ball, {.position = {0.0F, 3.0F, 0.0F}}, bodies);
     EXPECT_TRUE(bodies.empty());
 }
 
 TEST_F(PhysicsQuery3DTest, FindsTheBodiesThatHoldAPointOrTouchASphereOrWhoseBoundsTouchABox) {
-    World world({.gravity = {}}, backend);
-    const Body first = addCrate(world, {0.0F, 0.0F, 0.0F});
-    const Body second = addCrate(world, {3.0F, 0.0F, 0.0F});
-    const Body round = world.addBody({.type = Body::Type::Static, .shape = ball, .position = {10.0F, 0.0F, 0.0F}});
+    PhysicsWorld3D world({.gravity = {}}, backend);
+    const Body3D first = addCrate(world, {0.0F, 0.0F, 0.0F});
+    const Body3D second = addCrate(world, {3.0F, 0.0F, 0.0F});
+    const Body3D round = world.addBody({.type = Body3D::Type::Static, .shape = ball, .position = {10.0F, 0.0F, 0.0F}});
 
-    std::vector<Body> bodies;
+    std::vector<Body3D> bodies;
     world.queryPoint({0.2F, 0.2F, 0.2F}, bodies);
-    EXPECT_EQ(bodies, std::vector<Body>{first});
+    EXPECT_EQ(bodies, std::vector<Body3D>{first});
     world.querySphere({.center = {1.5F, 0.0F, 0.0F}, .radius = 1.1F}, bodies);
     EXPECT_EQ(bodies.size(), 2U);
     world.querySphere({.center = {0.0F, 0.0F, 0.0F}, .radius = 0.0F}, bodies);
-    EXPECT_EQ(bodies, std::vector<Body>{first});
+    EXPECT_EQ(bodies, std::vector<Body3D>{first});
 
     // The corner of the bounds of the sphere lies outside the sphere, which only the broad phase finds.
     world.queryBox({.min = {10.4F, 0.4F, 0.4F}, .max = {11.0F, 1.0F, 1.0F}}, bodies);
-    EXPECT_EQ(bodies, std::vector<Body>{round});
+    EXPECT_EQ(bodies, std::vector<Body3D>{round});
     world.querySphere({.center = {10.7F, 0.7F, 0.7F}, .radius = 0.05F}, bodies);
     EXPECT_TRUE(bodies.empty());
     world.queryBox({.min = {-1.0F, -1.0F, -1.0F}, .max = {4.0F, 1.0F, 1.0F}}, bodies);
@@ -230,8 +230,8 @@ TEST_F(PhysicsQuery3DTest, FindsTheBodiesThatHoldAPointOrTouchASphereOrWhoseBoun
 }
 
 TEST_F(PhysicsQuery3DTest, RefusesValuesThatAQueryCannotTakeWithASentence) {
-    World world({}, backend);
-    World other({}, backend);
+    PhysicsWorld3D world({}, backend);
+    PhysicsWorld3D other({}, backend);
     const std::shared_ptr<const CollisionShape3D> floorMesh = make(CollisionShape3D::Plane{});
     const math::Ray3D crooked{.origin = {}, .direction = {0.0F, -2.0F, 0.0F}};
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(world.raycast(crooked)); }), "The direction of the ray of a 3D physics query must have a length of one. Make the ray with \"ray3d\" of \"haylen.math\", which scales its direction.");
@@ -241,11 +241,11 @@ TEST_F(PhysicsQuery3DTest, RefusesValuesThatAQueryCannotTakeWithASentence) {
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(world.castShape(*ball, {}, {0.0F, -3.0e6F, 0.0F})); }), "The motion of a shape of a 3D physics query must be a vector of finite numbers no longer than two thousand kilometers.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(world.castShape(*ball, {.rotation = {0.0F, 0.0F, 0.0F, 2.0F}}, {0.0F, -1.0F, 0.0F})); }), "The rotation of a 3D physics query must be a quaternion of length one.");
 
-    std::vector<Body> bodies;
+    std::vector<Body3D> bodies;
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.queryBox({.min = {1.0F, 0.0F, 0.0F}, .max = {}}, bodies); }), "The box of a 3D physics query must have its smallest corner at or below its largest corner on every axis.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.querySphere({.center = {}, .radius = -1.0F}, bodies); }), "The radius of the sphere of a 3D physics query must be a number from 0 to a thousand kilometers.");
-    const Body stranger = other.addBody({.type = Body::Type::Static, .shape = crate});
-    const std::vector<Body> ignored{stranger};
+    const Body3D stranger = other.addBody({.type = Body3D::Type::Static, .shape = crate});
+    const std::vector<Body3D> ignored{stranger};
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.queryPoint({}, bodies, {.ignore = ignored}); }), "The bodies that a 3D physics query ignores must be live bodies of its world.");
 
     world.destroy();
@@ -254,13 +254,13 @@ TEST_F(PhysicsQuery3DTest, RefusesValuesThatAQueryCannotTakeWithASentence) {
 
 // The queries reuse the lists they fill and the storage of the world, so a frame that asks again what it asked before allocates nothing.
 TEST_F(PhysicsQuery3DTest, AnswersQueriesAgainWithoutAllocating) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
-    const Body box = addCrate(world, {0.0F, 2.0F, 0.0F});
+    const Body3D box = addCrate(world, {0.0F, 2.0F, 0.0F});
     std::vector<RaycastHit3D> hits;
     std::vector<ShapeHit3D> overlaps;
-    std::vector<Body> bodies;
-    const std::vector<Body> ignored{box};
+    std::vector<Body3D> bodies;
+    const std::vector<Body3D> ignored{box};
     RayBatch3D batch;
     batch.resize(16);
     for (std::size_t index = 0; index < batch.size(); ++index) {
@@ -290,7 +290,7 @@ TEST_F(PhysicsQuery3DTest, AnswersQueriesAgainWithoutAllocating) {
 
 TEST_F(PhysicsQuery3DTest, CastsABatchOfRaysAndMovesThemThroughFloats) {
     core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
-    World world({}, backend, &jobs);
+    PhysicsWorld3D world({}, backend, &jobs);
     addFloor(world);
     addCrate(world, {0.0F, 2.0F, 0.0F});
 
@@ -322,7 +322,7 @@ TEST_F(PhysicsQuery3DTest, CastsABatchOfRaysAndMovesThemThroughFloats) {
 // The end of the owner of a batch drops the answer alone, so the batch still ends its cast and takes changes again.
 TEST_F(PhysicsQuery3DTest, DropsTheAnswerOfABatchWhoseOwnerEnded) {
     core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
-    World world({}, backend, &jobs);
+    PhysicsWorld3D world({}, backend, &jobs);
     addFloor(world);
     auto batch = std::make_shared<RayBatch3D>();
     batch->resize(1);
@@ -340,9 +340,9 @@ TEST_F(PhysicsQuery3DTest, DropsTheAnswerOfABatchWhoseOwnerEnded) {
 // A batch in the background reads the world while frames go on, and a call that changes the world first ends those reads, so the batch sees the world as it was when it began.
 TEST_F(PhysicsQuery3DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsFor) {
     core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
-    World world({}, backend, &jobs);
+    PhysicsWorld3D world({}, backend, &jobs);
     addFloor(world);
-    Body box = addCrate(world, {0.0F, 2.0F, 0.0F});
+    Body3D box = addCrate(world, {0.0F, 2.0F, 0.0F});
 
     auto batch = std::make_shared<RayBatch3D>();
     batch->resize(4000);
@@ -364,14 +364,14 @@ TEST_F(PhysicsQuery3DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsF
         EXPECT_NEAR(batch->getHit(index)->hit.distance, 7.5F, kTolerance);
     }
 
-    World lonely({}, backend);
+    PhysicsWorld3D lonely({}, backend);
     EXPECT_EQ(refusal<std::logic_error>([&] { lonely.raycastBatchAsync(batch, {}, [] {}); }), "A 3D physics world casts a ray batch in the background only with the job system of the engine.");
 }
 
 TEST_F(PhysicsQuery3DTest, KeepsTheHitOfARayCastAfterEveryStepAndMovesItWithItsBody) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
-    Body walker = world.addBody({.type = Body::Type::Kinematic, .shape = crate, .position = {0.0F, 3.0F, 0.0F}});
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
+    Body3D walker = world.addBody({.type = Body3D::Type::Kinematic, .shape = crate, .position = {0.0F, 3.0F, 0.0F}});
     Raycast3D feet(world, {.body = walker, .origin = {0.0F, -0.5F, 0.0F}, .length = 10.0F});
     EXPECT_FALSE(feet.getHit());
 
@@ -400,8 +400,8 @@ TEST_F(PhysicsQuery3DTest, KeepsTheHitOfARayCastAfterEveryStepAndMovesItWithItsB
 }
 
 TEST_F(PhysicsQuery3DTest, KeepsTheHitOfAShapeCastAfterEveryStep) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
     ShapeCast3D probe(world, {.shape = ball, .position = {0.0F, 5.0F, 0.0F}, .motion = {0.0F, -10.0F, 0.0F}});
 
     world.step(kStep);
@@ -416,9 +416,9 @@ TEST_F(PhysicsQuery3DTest, KeepsTheHitOfAShapeCastAfterEveryStep) {
 }
 
 TEST_F(PhysicsQuery3DTest, KeepsCastingOnceABodyThatItIgnoresIsGone) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
-    Body guard = world.addBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, 2.0F, 0.0F}});
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
+    Body3D guard = world.addBody({.type = Body3D::Type::Static, .shape = crate, .position = {0.0F, 2.0F, 0.0F}});
     Raycast3D ray(world, {.origin = {0.0F, 5.0F, 0.0F}, .length = 10.0F, .ignore = {guard}});
     ShapeCast3D probe(world, {.shape = ball, .position = {0.0F, 5.0F, 0.0F}, .motion = {0.0F, -10.0F, 0.0F}, .ignore = {guard}});
     guard.destroy();

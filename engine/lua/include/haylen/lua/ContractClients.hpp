@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `83958402945de7f09889934b93afff4b672b0c5e70cfb3577d62ce0ef8dfbf16`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `95e32248144063662462494f328a7506df6b142cb6ce5c0ee850171a0c7117f1`.
 #pragma once
 
 #include <array>
@@ -9,12 +9,12 @@
 #include <string_view>
 
 #include "haylen/lua/2d/animation/SkeletonModifiers2DClientBinding.hpp"
-#include "haylen/lua/2d/particles/ModulesClientBinding.hpp"
+#include "haylen/lua/2d/particles/Modules2DClientBinding.hpp"
 #include "haylen/lua/2d/procedural/Generators2DClientBinding.hpp"
 #include "haylen/lua/2d/spatial/Indexes2DClientBinding.hpp"
 #include "haylen/lua/2d/tiled/Maps2DClientBinding.hpp"
 #include "haylen/lua/3d/animation/SkeletonModifiers3DClientBinding.hpp"
-#include "haylen/lua/3d/gltf/ExtensionsClientBinding.hpp"
+#include "haylen/lua/3d/gltf/Extensions3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/BehaviorCall3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/BehaviorOperation3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/BehaviorOperations3DClientBinding.hpp"
@@ -22,7 +22,7 @@
 #include "haylen/lua/3d/graphics/GuiPanels3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/PickSource3DClientBinding.hpp"
 #include "haylen/lua/3d/graphics/PickSources3DClientBinding.hpp"
-#include "haylen/lua/3d/particles/ModulesClientBinding.hpp"
+#include "haylen/lua/3d/particles/Modules3DClientBinding.hpp"
 #include "haylen/lua/3d/procedural/Generators3DClientBinding.hpp"
 #include "haylen/lua/3d/spatial/Indexes3DClientBinding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -313,7 +313,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::debug::MonitorClientBinding::kMetatable, haylen::lua::debug::MonitorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::debug::ConsoleCommandClientBinding::kMetatable, haylen::lua::debug::ConsoleCommandClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::debug::WindowClientBinding::kMetatable, haylen::lua::debug::WindowClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::gltf::ExtensionsClientBinding::kMetatable, haylen::lua::gltf::ExtensionsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::gltf::Extensions3DClientBinding::kMetatable, haylen::lua::gltf::Extensions3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::BehaviorOperations3DClientBinding::kMetatable, haylen::lua::graphics3d::BehaviorOperations3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::CameraControls3DClientBinding::kMetatable, haylen::lua::graphics3d::CameraControls3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::graphics3d::GuiPanels3DClientBinding::kMetatable, haylen::lua::graphics3d::GuiPanels3DClientBinding::getMethods());
@@ -368,8 +368,8 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::net::AuthenticatorClientBinding::kMetatable, haylen::lua::net::AuthenticatorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::HttpInterceptorClientBinding::kMetatable, haylen::lua::net::HttpInterceptorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::nodes::ComponentTypesClientBinding::kMetatable, haylen::lua::nodes::ComponentTypesClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::particles2d::ModulesClientBinding::kMetatable, haylen::lua::particles2d::ModulesClientBinding::getMethods());
-        ContractValues::installObject(L, haylen::lua::particles3d::ModulesClientBinding::kMetatable, haylen::lua::particles3d::ModulesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::particles2d::Modules2DClientBinding::kMetatable, haylen::lua::particles2d::Modules2DClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::particles3d::Modules3DClientBinding::kMetatable, haylen::lua::particles3d::Modules3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AccessibilityClientBinding::kMetatable, haylen::lua::platform::AccessibilityClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::BackgroundAudioClientBinding::kMetatable, haylen::lua::platform::BackgroundAudioClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NetworkClientBinding::kMetatable, haylen::lua::platform::NetworkClientBinding::getMethods());

@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/2d/lighting/Occluder2D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Circle2D.hpp"
@@ -32,7 +32,7 @@ class DistanceField2D final {
 
     // The shapes a field measures, in world coordinates: occluders, whose closed ones have an inside and open ones only edges, circles and boxes.
     struct Shapes {
-        std::span<const lighting2d::Occluder> occluders{};
+        std::span<const lighting2d::Occluder2D> occluders{};
         std::span<const math::Circle2D> circles{};
         std::span<const math::Rect2D> boxes{};
     };

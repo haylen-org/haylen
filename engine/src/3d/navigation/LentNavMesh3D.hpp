@@ -44,7 +44,7 @@ class LentNavMesh3D final : public NavMesh3DProvider {
     [[nodiscard]] std::uint32_t addLink(const Link3D& link) override;
     [[nodiscard]] bool removeLink(std::uint32_t id) override;
     [[nodiscard]] NavMesh3DClient::FoundLink getLink(std::uint32_t id) override;
-    void rebuild(const Geometry3D& geometry, math::Box3D area) override;
+    void rebuild(const NavGeometry3D& geometry, math::Box3D area) override;
     void update() override;
     void whenUpToDate(HaylenCallback done) noexcept override;
     void readTriangles(HaylenSink triangles) noexcept override;

@@ -7,9 +7,9 @@
 #include <stdexcept>
 
 #include "2d/physics/ValueValidator2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
@@ -25,7 +25,7 @@ void Vehicle2D::describe(core::TypeBuilder<Vehicle2D>& type) {
     type.property<&Vehicle2D::getSpeed>("speed", {.flags = shown, .unit = "units per second"});
 }
 
-Vehicle2D::Vehicle2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
+Vehicle2D::Vehicle2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings) {
     const bool sized = options.chassisSize.x > 0.0F && options.chassisSize.y > 0.0F && options.wheelRadius > 0.0F;
     const bool driven = options.acceleration > 0.0F && options.topSpeed > 0.0F && options.brakeAcceleration > 0.0F;
     if (!sized || !(options.suspensionTravel >= 0.0F) || options.filter.group >= 0 || !driven || !(options.antiRoll >= 0.0F && options.antiRoll <= 1.0F) || !(options.airControl >= 0.0F)) {
@@ -40,7 +40,7 @@ Vehicle2D::Vehicle2D(World2D& owner, const Options& settings) : world(owner), op
         throw;
     }
 
-    hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     ending = world.addDestroyHook([this] { destroy(); });
     world.addHelper(*this);
     world.vehicles.push_back(this);

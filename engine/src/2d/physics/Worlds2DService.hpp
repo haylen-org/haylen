@@ -6,8 +6,8 @@
 
 #include "2d/physics/ServiceTypes2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/WorldHelper2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractRegistry.hpp"
@@ -45,11 +45,11 @@ class Worlds2DService final : public physics::WorldsService<ServiceTypes2D> {
 
   private:
     struct Helper {
-        std::weak_ptr<World2D> world;
+        std::weak_ptr<PhysicsWorld2D> world;
         std::unique_ptr<ContractWorldHelper2D> helper;
     };
 
-    [[nodiscard]] std::shared_ptr<World2D> getWorldOfTree(std::uint64_t tree) override;
+    [[nodiscard]] std::shared_ptr<PhysicsWorld2D> getWorldOfTree(std::uint64_t tree) override;
     [[nodiscard]] std::shared_ptr<const CollisionShape2D> requireShape(HaylenHandle shape) const override;
     void dropHelper(HaylenHandle helper) noexcept;
 

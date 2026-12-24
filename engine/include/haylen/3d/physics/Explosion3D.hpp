@@ -7,14 +7,14 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // A blast that pushes the dynamic bodies around a point of a 3D world away from it at once, in C++ without a call for each body.
 class Explosion3D final {
@@ -38,19 +38,19 @@ class Explosion3D final {
 
     // A body that the blast pushed, the point of its surface that the blast reached and the impulse it took there.
     struct Hit {
-        Body body;
+        Body3D body;
         math::Vec3 point{};
         math::Vec3 impulse{};
     };
 
     // Pushes every awake or sleeping dynamic body whose shape reaches into the sphere of the blast at the point of its surface that faces the center, so a body hit off its middle spins, with the strength that the blast has at the nearest side of the body, and returns what it pushed. Throws `std::invalid_argument` for a center that a query refuses, a radius that is not positive and finite or an impulse that is not finite, and `std::logic_error` once the world is destroyed.
-    [[nodiscard]] static std::vector<Hit> explode(World& world, const Options& options);
+    [[nodiscard]] static std::vector<Hit> explode(PhysicsWorld3D& world, const Options& options);
 
   private:
     [[nodiscard]] static float fade(Falloff falloff, float share) noexcept;
 
     // Where a ray from the center toward the point enters the body within the radius, whatever stands before it, or nothing for a ray that misses the body.
-    [[nodiscard]] static std::optional<RaycastHit3D> findSurface(World& world, const Body& body, const Options& options, math::Vec3 toward, std::vector<RaycastHit3D>& surfaces);
+    [[nodiscard]] static std::optional<RaycastHit3D> findSurface(PhysicsWorld3D& world, const Body3D& body, const Options& options, math::Vec3 toward, std::vector<RaycastHit3D>& surfaces);
 };
 
 } // namespace haylen::physics3d

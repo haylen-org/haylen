@@ -19,7 +19,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
@@ -51,11 +51,11 @@ bool CollisionShape3D::isSolid(const JPH::Shape& shape) noexcept {
 math::Box3D CollisionShape3D::getBounds() const {
     const JPH::AABox centered = shape->GetLocalBounds();
     const JPH::Vec3 center = shape->GetCenterOfMass();
-    return Converter::fromJolt(JPH::AABox(centered.mMin + center, centered.mMax + center));
+    return Converter3D::fromJolt(JPH::AABox(centered.mMin + center, centered.mMax + center));
 }
 
 math::Vec3 CollisionShape3D::getCenterOfMass() const {
-    return Converter::fromJolt(shape->GetCenterOfMass());
+    return Converter3D::fromJolt(shape->GetCenterOfMass());
 }
 
 float CollisionShape3D::getVolume() const {
@@ -98,7 +98,7 @@ CollisionShape3D::ConvexHull CollisionShape3D::readHull() const {
     ConvexHull geometry{.convexRadius = hull.GetConvexRadius()};
     geometry.points.reserve(hull.GetNumPoints());
     for (JPH::uint point = 0; point < hull.GetNumPoints(); ++point) {
-        geometry.points.push_back(Converter::fromJolt(hull.GetPoint(point) + center));
+        geometry.points.push_back(Converter3D::fromJolt(hull.GetPoint(point) + center));
     }
 
     return geometry;
@@ -110,7 +110,7 @@ CollisionShape3D::Geometry CollisionShape3D::getGeometry() const {
         return Sphere{.radius = static_cast<const JPH::SphereShape&>(*shape).GetRadius()};
     case Kind::Box: {
         const auto& box = static_cast<const JPH::BoxShape&>(*shape);
-        return Box{.size = Converter::fromJolt(box.GetHalfExtent() * 2.0F), .convexRadius = box.GetConvexRadius()};
+        return Box{.size = Converter3D::fromJolt(box.GetHalfExtent() * 2.0F), .convexRadius = box.GetConvexRadius()};
     }
     case Kind::Capsule: {
         const auto& capsule = static_cast<const JPH::CapsuleShape&>(*shape);
@@ -142,7 +142,7 @@ CollisionShape3D::Geometry CollisionShape3D::getGeometry() const {
     }
     case Kind::Plane: {
         const auto& plane = static_cast<const JPH::PlaneShape&>(*shape);
-        return Plane{.normal = Converter::fromJolt(plane.GetPlane().GetNormal()), .distance = -plane.GetPlane().GetConstant(), .halfExtent = plane.GetHalfExtent()};
+        return Plane{.normal = Converter3D::fromJolt(plane.GetPlane().GetNormal()), .distance = -plane.GetPlane().GetConstant(), .halfExtent = plane.GetHalfExtent()};
     }
     case Kind::HeightField:
     case Kind::StaticCompound:

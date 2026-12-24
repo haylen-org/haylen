@@ -36,11 +36,11 @@ std::vector<ModelMaterials3D::Shown> ModelMaterials3D::find(const Material3D& ma
     return shown;
 }
 
-gltf::Material ModelMaterials3D::write(const Material3D& material, const math::Color& tint) {
+gltf::GltfMaterial3D ModelMaterials3D::write(const Material3D& material, const math::Color& tint) {
     const Material3D::Options& options = material.getOptions();
     warn(material);
 
-    gltf::Material result;
+    gltf::GltfMaterial3D result;
     const math::Color base = options.baseColor.getLinear();
     const math::Color shade = tint.getLinear();
     result.baseColorFactor = {std::clamp(base.r * shade.r, 0.0F, 1.0F), std::clamp(base.g * shade.g, 0.0F, 1.0F), std::clamp(base.b * shade.b, 0.0F, 1.0F), std::clamp(base.a * shade.a, 0.0F, 1.0F)};
@@ -49,14 +49,14 @@ gltf::Material ModelMaterials3D::write(const Material3D& material, const math::C
     result.doubleSided = options.doubleSided;
     switch (options.alphaMode) {
     case Material3D::AlphaMode::Opaque:
-        result.alphaMode = gltf::Material::AlphaMode::Opaque;
+        result.alphaMode = gltf::GltfMaterial3D::AlphaMode::Opaque;
         break;
     case Material3D::AlphaMode::Mask:
-        result.alphaMode = gltf::Material::AlphaMode::Mask;
+        result.alphaMode = gltf::GltfMaterial3D::AlphaMode::Mask;
         break;
     case Material3D::AlphaMode::Hashed:
     case Material3D::AlphaMode::Blend:
-        result.alphaMode = gltf::Material::AlphaMode::Blend;
+        result.alphaMode = gltf::GltfMaterial3D::AlphaMode::Blend;
         break;
     }
 
@@ -74,7 +74,7 @@ gltf::Material ModelMaterials3D::write(const Material3D& material, const math::C
     return result;
 }
 
-void ModelMaterials3D::writeSurface(const Material3D::Options& options, gltf::Material& result) {
+void ModelMaterials3D::writeSurface(const Material3D::Options& options, gltf::GltfMaterial3D& result) {
     result.metallicFactor = options.metallic;
     result.roughnessFactor = options.roughness;
     result.metallicRoughnessTexture = addTexture(options.metallicRoughnessTexture, options.metallicRoughnessTransform, false);
@@ -98,55 +98,55 @@ void ModelMaterials3D::writeSurface(const Material3D::Options& options, gltf::Ma
     }
 }
 
-void ModelMaterials3D::writeReflection(const Material3D::Options& options, gltf::Material& result) {
-    gltf::Material::Clearcoat coat{.factor = options.clearcoat, .texture = addMap(options, options.clearcoatMap), .roughnessFactor = options.clearcoatRoughness, .roughnessTexture = addMap(options, options.clearcoatRoughnessMap), .normalTexture = addMap(options, options.clearcoatNormalMap), .normalScale = options.clearcoatNormalScale};
+void ModelMaterials3D::writeReflection(const Material3D::Options& options, gltf::GltfMaterial3D& result) {
+    gltf::GltfMaterial3D::Clearcoat coat{.factor = options.clearcoat, .texture = addMap(options, options.clearcoatMap), .roughnessFactor = options.clearcoatRoughness, .roughnessTexture = addMap(options, options.clearcoatRoughnessMap), .normalTexture = addMap(options, options.clearcoatNormalMap), .normalScale = options.clearcoatNormalScale};
     if (coat.factor > 0.0F || coat.texture || coat.roughnessTexture || coat.normalTexture) {
         result.clearcoat = std::move(coat);
     }
 
-    gltf::Material::Specular specular{.factor = options.specular, .texture = addMap(options, options.specularMap), .colorFactor = getLinear(options.specularColor), .colorTexture = addMap(options, options.specularColorMap)};
+    gltf::GltfMaterial3D::Specular specular{.factor = options.specular, .texture = addMap(options, options.specularMap), .colorFactor = getLinear(options.specularColor), .colorTexture = addMap(options, options.specularColorMap)};
     if (specular.factor != 1.0F || !isWhite(options.specularColor) || specular.texture || specular.colorTexture) {
         result.specular = std::move(specular);
     }
 
-    gltf::Material::Sheen sheen{.colorFactor = getLinear(options.sheenColor), .colorTexture = addMap(options, options.sheenColorMap), .roughnessFactor = options.sheenRoughness, .roughnessTexture = addMap(options, options.sheenRoughnessMap)};
+    gltf::GltfMaterial3D::Sheen sheen{.colorFactor = getLinear(options.sheenColor), .colorTexture = addMap(options, options.sheenColorMap), .roughnessFactor = options.sheenRoughness, .roughnessTexture = addMap(options, options.sheenRoughnessMap)};
     if (!isBlack(options.sheenColor) || sheen.colorTexture || sheen.roughnessTexture) {
         result.sheen = std::move(sheen);
     }
 
-    gltf::Material::Iridescence film{.factor = options.iridescence, .texture = addMap(options, options.iridescenceMap), .ior = options.iridescenceIor, .thicknessMinimum = options.iridescenceThicknessMinimum, .thicknessMaximum = options.iridescenceThicknessMaximum, .thicknessTexture = addMap(options, options.iridescenceThicknessMap)};
+    gltf::GltfMaterial3D::Iridescence film{.factor = options.iridescence, .texture = addMap(options, options.iridescenceMap), .ior = options.iridescenceIor, .thicknessMinimum = options.iridescenceThicknessMinimum, .thicknessMaximum = options.iridescenceThicknessMaximum, .thicknessTexture = addMap(options, options.iridescenceThicknessMap)};
     if (film.factor > 0.0F || film.texture || film.thicknessTexture) {
         result.iridescence = std::move(film);
     }
 
-    gltf::Material::Anisotropy stretch{.strength = options.anisotropy, .rotation = options.anisotropyRotation, .texture = addMap(options, options.anisotropyMap)};
+    gltf::GltfMaterial3D::Anisotropy stretch{.strength = options.anisotropy, .rotation = options.anisotropyRotation, .texture = addMap(options, options.anisotropyMap)};
     if (stretch.strength != 0.0F || stretch.texture) {
         result.anisotropy = std::move(stretch);
     }
 
-    gltf::Material::Retroreflection back{.factor = options.retroreflection, .texture = addMap(options, options.retroreflectionMap)};
+    gltf::GltfMaterial3D::Retroreflection back{.factor = options.retroreflection, .texture = addMap(options, options.retroreflectionMap)};
     if (back.factor > 0.0F || back.texture) {
         result.retroreflection = std::move(back);
     }
 }
 
-void ModelMaterials3D::writeTransmission(const Material3D::Options& options, gltf::Material& result) {
-    gltf::Material::DiffuseTransmission diffuse{.factor = options.diffuseTransmission, .texture = addMap(options, options.diffuseTransmissionMap), .colorFactor = getLinear(options.diffuseTransmissionColor), .colorTexture = addMap(options, options.diffuseTransmissionColorMap)};
+void ModelMaterials3D::writeTransmission(const Material3D::Options& options, gltf::GltfMaterial3D& result) {
+    gltf::GltfMaterial3D::DiffuseTransmission diffuse{.factor = options.diffuseTransmission, .texture = addMap(options, options.diffuseTransmissionMap), .colorFactor = getLinear(options.diffuseTransmissionColor), .colorTexture = addMap(options, options.diffuseTransmissionColorMap)};
     if (diffuse.factor > 0.0F || diffuse.texture || diffuse.colorTexture) {
         result.diffuseTransmission = std::move(diffuse);
     }
 
-    gltf::Material::Scatter scatter{.strengthFactor = options.transmissionScatter, .strengthTexture = addMap(options, options.transmissionScatterMap), .multiscatterColorFactor = getLinear(options.transmissionScatterColor), .multiscatterColorTexture = addMap(options, options.transmissionScatterColorMap), .anisotropy = options.transmissionScatterAnisotropy};
+    gltf::GltfMaterial3D::Scatter scatter{.strengthFactor = options.transmissionScatter, .strengthTexture = addMap(options, options.transmissionScatterMap), .multiscatterColorFactor = getLinear(options.transmissionScatterColor), .multiscatterColorTexture = addMap(options, options.transmissionScatterColorMap), .anisotropy = options.transmissionScatterAnisotropy};
     if (scatter.strengthFactor > 0.0F || scatter.strengthTexture || scatter.multiscatterColorTexture) {
         result.scatter = std::move(scatter);
     }
 
-    gltf::Material::Transmission transmission{.factor = options.transmission, .texture = addMap(options, options.transmissionMap)};
+    gltf::GltfMaterial3D::Transmission transmission{.factor = options.transmission, .texture = addMap(options, options.transmissionMap)};
     if (transmission.factor > 0.0F || transmission.texture) {
         result.transmission = std::move(transmission);
     }
 
-    gltf::Material::Volume volume{.thicknessFactor = options.thickness, .thicknessTexture = addMap(options, options.thicknessMap), .attenuationDistance = options.attenuationDistance, .attenuationColor = getLinear(options.attenuationColor)};
+    gltf::GltfMaterial3D::Volume volume{.thicknessFactor = options.thickness, .thicknessTexture = addMap(options, options.thicknessMap), .attenuationDistance = options.attenuationDistance, .attenuationColor = getLinear(options.attenuationColor)};
     if (volume.thicknessFactor > 0.0F || volume.thicknessTexture || std::isfinite(volume.attenuationDistance)) {
         result.volume = std::move(volume);
     }
@@ -156,10 +156,10 @@ void ModelMaterials3D::writeTransmission(const Material3D::Options& options, glt
     }
 }
 
-void ModelMaterials3D::writeLightMap(const Material3D::Options& options, gltf::Material& result) {
-    const std::optional<gltf::Material::TextureInfo> light = addMap(options, options.lightMap, true);
+void ModelMaterials3D::writeLightMap(const Material3D::Options& options, gltf::GltfMaterial3D& result) {
+    const std::optional<gltf::GltfMaterial3D::TextureInfo> light = addMap(options, options.lightMap, true);
     if (light) {
-        result.lightMap = gltf::Material::LightMap{.texture = *light, .range = options.lightMapRange, .directionTexture = addMap(options, options.lightMapDirection, true), .shadowMaskTexture = addMap(options, options.shadowMask, true), .bicubic = options.lightMapBicubic};
+        result.lightMap = gltf::GltfMaterial3D::LightMap{.texture = *light, .range = options.lightMapRange, .directionTexture = addMap(options, options.lightMapDirection, true), .shadowMaskTexture = addMap(options, options.shadowMask, true), .bicubic = options.lightMapBicubic};
     }
 }
 
@@ -198,7 +198,7 @@ void ModelMaterials3D::warn(const Material3D& material) {
     }
 }
 
-std::optional<gltf::Material::TextureInfo> ModelMaterials3D::addTexture(const graphics::Texture& texture, const Material3D::TextureTransform& transform, bool color) {
+std::optional<gltf::GltfMaterial3D::TextureInfo> ModelMaterials3D::addTexture(const graphics::Texture& texture, const Material3D::TextureTransform& transform, bool color) {
     if (!texture.isValid()) {
         return std::nullopt;
     }
@@ -218,12 +218,12 @@ std::optional<gltf::Material::TextureInfo> ModelMaterials3D::addTexture(const gr
 }
 
 // The layers of a map texture hold the bytes of their images as glTF reads them, the colors with the curve of sRGB.
-std::optional<gltf::Material::TextureInfo> ModelMaterials3D::addMap(const Material3D::Options& options, const Material3D::Map& map, bool keepsValues) {
+std::optional<gltf::GltfMaterial3D::TextureInfo> ModelMaterials3D::addMap(const Material3D::Options& options, const Material3D::Map& map, bool keepsValues) {
     if (map.layer < 0 || !options.mapTexture.isValid()) {
         return std::nullopt;
     }
 
-    gltf::Sampler sampler = getSampler(options.mapTexture);
+    gltf::GltfSampler3D sampler = getSampler(options.mapTexture);
     sampler.wrapS = getWrap(map.wrapU);
     sampler.wrapT = getWrap(map.wrapV);
     const std::size_t image = addImage(options.mapTexture, map.layer, false);
@@ -240,7 +240,7 @@ std::size_t ModelMaterials3D::addImage(const graphics::Texture& texture, int lay
     // The image takes its media type once its pixels are encoded, but for KTX2, which holds whole flat textures.
     const bool whole = images == ModelExport3D::Images::Ktx2 && !encodes && texture.getType() == gpu::Device::TextureType::Flat;
     const std::size_t place = plan.document.images.size();
-    gltf::Image image;
+    gltf::GltfImage3D image;
     image.name = layer == 0 ? std::string(texture.getLabel()) : std::string();
     image.mimeType = whole ? "image/ktx2" : "image/png";
     plan.document.images.push_back(std::move(image));
@@ -249,15 +249,15 @@ std::size_t ModelMaterials3D::addImage(const graphics::Texture& texture, int lay
     return place;
 }
 
-std::size_t ModelMaterials3D::addSampled(std::size_t image, const gltf::Sampler& sampler) {
+std::size_t ModelMaterials3D::addSampled(std::size_t image, const gltf::GltfSampler3D& sampler) {
     const std::tuple key{image, static_cast<int>(*sampler.magFilter), static_cast<int>(*sampler.minFilter), static_cast<int>(sampler.wrapS), static_cast<int>(sampler.wrapT)};
     if (const auto found = textures.find(key); found != textures.end()) {
         return found->second;
     }
 
-    gltf::Document& document = plan.document;
+    gltf::GltfDocument3D& document = plan.document;
     // clang-format off
-    const auto same = std::ranges::find_if(document.samplers, [&sampler](const gltf::Sampler& other) {
+    const auto same = std::ranges::find_if(document.samplers, [&sampler](const gltf::GltfSampler3D& other) {
         return other.magFilter == sampler.magFilter && other.minFilter == sampler.minFilter && other.wrapS == sampler.wrapS && other.wrapT == sampler.wrapT;
     });
     // clang-format on
@@ -266,7 +266,7 @@ std::size_t ModelMaterials3D::addSampled(std::size_t image, const gltf::Sampler&
         document.samplers.push_back(sampler);
     }
 
-    gltf::Texture made;
+    gltf::GltfTexture3D made;
     made.sampler = samplerPlace;
     if (document.images[image].mimeType == "image/ktx2") {
         made.extensions = core::Json{{"KHR_texture_basisu", {{"source", image}}}};
@@ -279,12 +279,12 @@ std::size_t ModelMaterials3D::addSampled(std::size_t image, const gltf::Sampler&
     return document.textures.size() - 1;
 }
 
-gltf::Material::TextureInfo ModelMaterials3D::place(std::size_t texture, const Material3D::TextureTransform& transform) {
-    gltf::Material::TextureInfo info;
+gltf::GltfMaterial3D::TextureInfo ModelMaterials3D::place(std::size_t texture, const Material3D::TextureTransform& transform) {
+    gltf::GltfMaterial3D::TextureInfo info;
     info.index = texture;
     info.texCoord = static_cast<std::uint32_t>(transform.texCoord);
     if (transform.offset != math::Vec2{} || transform.rotation != 0.0F || transform.scale != math::Vec2{1.0F, 1.0F}) {
-        gltf::Material::TextureTransform& moved = info.transform.emplace(gltf::Material::TextureTransform{});
+        gltf::GltfMaterial3D::TextureTransform& moved = info.transform.emplace(gltf::GltfMaterial3D::TextureTransform{});
         moved.offset = transform.offset;
         moved.rotation = transform.rotation;
         moved.scale = transform.scale;
@@ -293,12 +293,12 @@ gltf::Material::TextureInfo ModelMaterials3D::place(std::size_t texture, const M
     return info;
 }
 
-gltf::Sampler ModelMaterials3D::getSampler(const graphics::Texture& texture) {
-    using Filter = gltf::Sampler::Filter;
+gltf::GltfSampler3D ModelMaterials3D::getSampler(const graphics::Texture& texture) {
+    using Filter = gltf::GltfSampler3D::Filter;
     const graphics::Texture::Options options = texture.getOptions();
     const bool smooth = options.getMinFilter() != graphics::Texture::Filter::Nearest;
     const bool blended = options.getMipFilter() != graphics::Texture::Filter::Nearest;
-    gltf::Sampler sampler;
+    gltf::GltfSampler3D sampler;
     sampler.magFilter = options.filter == graphics::Texture::Filter::Nearest ? Filter::Nearest : Filter::Linear;
     sampler.wrapS = getWrap(options.wrapU);
     sampler.wrapT = getWrap(options.wrapV);
@@ -314,18 +314,18 @@ gltf::Sampler ModelMaterials3D::getSampler(const graphics::Texture& texture) {
 }
 
 // A glTF file knows no border color, so a border becomes the edge of the image.
-gltf::Sampler::Wrap ModelMaterials3D::getWrap(graphics::Texture::Wrap wrap) noexcept {
+gltf::GltfSampler3D::Wrap ModelMaterials3D::getWrap(graphics::Texture::Wrap wrap) noexcept {
     switch (wrap) {
     case graphics::Texture::Wrap::Repeat:
-        return gltf::Sampler::Wrap::Repeat;
+        return gltf::GltfSampler3D::Wrap::Repeat;
     case graphics::Texture::Wrap::Mirror:
-        return gltf::Sampler::Wrap::MirroredRepeat;
+        return gltf::GltfSampler3D::Wrap::MirroredRepeat;
     case graphics::Texture::Wrap::Clamp:
     case graphics::Texture::Wrap::Border:
         break;
     }
 
-    return gltf::Sampler::Wrap::ClampToEdge;
+    return gltf::GltfSampler3D::Wrap::ClampToEdge;
 }
 
 math::Vec3 ModelMaterials3D::getLinear(const math::Color& color) noexcept {

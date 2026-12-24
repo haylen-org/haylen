@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
@@ -95,12 +95,12 @@ bool VehicleHelper3D::isApart(math::Vec3 first, math::Vec3 second) {
     return math::Vec3::cross(first.getNormalized(), second.getNormalized()).getLength() > 1.0e-3F;
 }
 
-void VehicleHelper3D::findGround(World& world, VehicleWheelState3D& state) {
+void VehicleHelper3D::findGround(PhysicsWorld3D& world, VehicleWheelState3D& state) {
     if (!state.groundId) {
         return;
     }
 
-    const Body ground{&world, world.getKey(), *state.groundId};
+    const Body3D ground{&world, world.getKey(), *state.groundId};
     if (ground.isValid()) {
         state.ground = ground;
     }

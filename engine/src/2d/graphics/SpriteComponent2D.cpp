@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/graphics/ComponentTextures.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -37,13 +37,13 @@ void SpriteComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::layer>("layer", {.flags = saved});
 }
 
-const Sprite& SpriteComponent2D::getSprite(const nodes::Component& component) {
+const Sprite2D& SpriteComponent2D::getSprite(const nodes::Component& component) {
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     return static_cast<Pool&>(place.pool).getSprite(place.index);
 }
 
-void SpriteComponent2D::setSprite(const nodes::Component& component, const Sprite& value) {
+void SpriteComponent2D::setSprite(const nodes::Component& component, const Sprite2D& value) {
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     static_cast<Pool&>(place.pool).setSprite(place.index, value);
@@ -77,7 +77,7 @@ void SpriteComponent2D::Pool::remove(std::size_t index) {
 void SpriteComponent2D::Pool::apply(std::size_t index) {
     Entry& entry = entries[index];
     const Settings& settings = entry.settings;
-    Sprite& sprite = entry.sprite;
+    Sprite2D& sprite = entry.sprite;
     const graphics::Texture shown = sprite.texture;
     graphics::ComponentTextures::resolve(assets, sprite.texture, settings.texture, settings.filter, settings.wrap);
     const math::Rect2D source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
@@ -108,13 +108,13 @@ void SpriteComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
 
 void SpriteComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 
-void SpriteComponent2D::Pool::setSprite(std::size_t index, const Sprite& value) {
+void SpriteComponent2D::Pool::setSprite(std::size_t index, const Sprite2D& value) {
     Entry& entry = entries[index];
     entry.sprite = value;
     describeSprite(value, entry.settings);
 }
 
-void SpriteComponent2D::Pool::describeSprite(const Sprite& sprite, Settings& settings) {
+void SpriteComponent2D::Pool::describeSprite(const Sprite2D& sprite, Settings& settings) {
     graphics::ComponentTextures::describe(sprite.texture, settings.texture, settings.filter, settings.wrap);
     settings.source = {sprite.source.x, sprite.source.y, sprite.source.width, sprite.source.height};
     settings.position = sprite.position;
@@ -131,7 +131,7 @@ void SpriteComponent2D::Pool::describeSprite(const Sprite& sprite, Settings& set
 
 // A sprite without a texture draws nothing, so nothing of it is left out either. The outline and the glow of an effect reach past the pixels of the source by their size in texels.
 std::optional<DrawablePool2D::Bounds> SpriteComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D&) const {
-    const Sprite& sprite = entries[index].sprite;
+    const Sprite2D& sprite = entries[index].sprite;
     if (!sprite.texture.isValid()) {
         return std::nullopt;
     }
@@ -158,19 +158,19 @@ math::Rect2D SpriteComponent2D::Pool::getArea(const math::Transform2D& placed, c
 
 // Neighbouring sprites of one texture and order gather into a run that draws as one batch, and a sprite with an effect or a part mask draws on its own after the run before it.
 void SpriteComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
-    const Sprite& sprite = entries[index].sprite;
+    const Sprite2D& sprite = entries[index].sprite;
     if (!sprite.texture.isValid()) {
         return;
     }
 
-    const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world.transform * math::Transform2D::compose(sprite.position, sprite.rotation, sprite.scale));
-    DrawOrder order = sprite.order;
+    const nodes2d::NodePlacement2D placement = nodes2d::NodePlacement2D::of(world.transform * math::Transform2D::compose(sprite.position, sprite.rotation, sprite.scale));
+    DrawOrder2D order = sprite.order;
     order.layer += world.layer;
     order.depth += world.depth;
     order.sortOffset += world.sortOffset;
     if (sprite.effect.isActive() || order.partMask.isValid() || sprite.outline) {
         flush(renderer);
-        Sprite placed = sprite;
+        Sprite2D placed = sprite;
         placed.position = placement.position;
         placed.rotation = placement.rotation;
         placed.scale = placement.scale;

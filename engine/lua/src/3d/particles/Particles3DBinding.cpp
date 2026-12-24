@@ -5,13 +5,13 @@
 
 #include "3d/graphics/ViewEffect3DBinding.hpp"
 #include "3d/particles/Cloth3DBinding.hpp"
-#include "3d/particles/Effect3DBinding.hpp"
-#include "3d/particles/Emitter3DBinding.hpp"
 #include "3d/particles/Fluid3DBinding.hpp"
 #include "3d/particles/HeightField3DBinding.hpp"
 #include "3d/particles/MeshShape3DBinding.hpp"
+#include "3d/particles/ParticleEffect3DBinding.hpp"
+#include "3d/particles/ParticleEmitter3DBinding.hpp"
 #include "3d/particles/ParticleOptions3D.hpp"
-#include "3d/particles/System3DBinding.hpp"
+#include "3d/particles/ParticleSystem3DBinding.hpp"
 #include "3d/particles/Trail3DBinding.hpp"
 #include "3d/particles/VectorField3DBinding.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
@@ -25,8 +25,8 @@
 
 namespace haylen::lua::particles3d {
 
-using haylen::particles3d::Effect3D;
 using haylen::particles3d::EmitterConfig3D;
+using haylen::particles3d::ParticleEffect3D;
 
 haylen::particles3d::Particles3DPlugin& Particles3DBinding::getPlugin(lua_State* L) {
     return lua::Runtime::getEngine(L).getService<haylen::particles3d::Particles3DPlugin>();
@@ -39,7 +39,7 @@ std::uint64_t Particles3DBinding::readSeed(lua_State* L, int index) {
 }
 
 int Particles3DBinding::newEmitter(lua_State* L) {
-    const Effect3D* effect = lua::Userdata::test<Effect3D>(L, 1);
+    const ParticleEffect3D* effect = lua::Userdata::test<ParticleEffect3D>(L, 1);
     if (effect == nullptr) {
         EmitterConfig3D config = ParticleOptions3D::readConfig(L, 1, {}, kSeedFields);
         lua::Stack::push(L, getPlugin(L).makeEmitter(std::move(config), readSeed(L, 1)));
@@ -62,7 +62,7 @@ int Particles3DBinding::newEmitter(lua_State* L) {
 }
 
 int Particles3DBinding::newSystem(lua_State* L) {
-    const Effect3D& effect = lua::Userdata::check<Effect3D>(L, 1);
+    const ParticleEffect3D& effect = lua::Userdata::check<ParticleEffect3D>(L, 1);
     const bool seeded = lua::Options::find(L, 2, {kSeedFields}).has_value();
     lua::Stack::push(L, getPlugin(L).makeSystem(effect, seeded ? readSeed(L, 2) : 0));
     return 1;
@@ -79,7 +79,7 @@ int Particles3DBinding::newTrail(lua_State* L) {
 }
 
 int Particles3DBinding::setEffect(lua_State* L) {
-    getPlugin(L).setEffect(lua::Userdata::check<haylen::nodes::Component>(L, 1), lua::Userdata::checkShared<Effect3D>(L, 2));
+    getPlugin(L).setEffect(lua::Userdata::check<haylen::nodes::Component>(L, 1), lua::Userdata::checkShared<ParticleEffect3D>(L, 2));
     return 0;
 }
 
@@ -127,17 +127,17 @@ int Particles3DBinding::open(lua_State* L) {
     return 1;
 }
 
-void Particles3DBinding::pushEffect(lua_State* L, std::shared_ptr<Effect3D> effect) {
-    lua::Userdata::emplace<Effect3D>(L, std::move(effect));
+void Particles3DBinding::pushEffect(lua_State* L, std::shared_ptr<ParticleEffect3D> effect) {
+    lua::Userdata::emplace<ParticleEffect3D>(L, std::move(effect));
 }
 
 void Particles3DBinding::install(lua_State* L) {
-    Effect3DBinding::install(L);
+    ParticleEffect3DBinding::install(L);
     MeshShape3DBinding::install(L);
     HeightField3DBinding::install(L);
     VectorField3DBinding::install(L);
-    Emitter3DBinding::install(L);
-    System3DBinding::install(L);
+    ParticleEmitter3DBinding::install(L);
+    ParticleSystem3DBinding::install(L);
     Trail3DBinding::install(L);
     Fluid3DBinding::install(L);
     Cloth3DBinding::install(L);

@@ -11,9 +11,9 @@
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::TrackedVehicle3D>> {
+template <> struct Type<lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::TrackedVehicle3D>> {
     static constexpr const char* kName = "haylen.TrackedVehicle3D";
-    using Storage = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::TrackedVehicle3D>;
+    using Storage = lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::TrackedVehicle3D>;
 };
 
 } // namespace haylen::lua
@@ -29,7 +29,7 @@ class TrackedVehicle3DBinding final {
     static int addTrackedVehicle(lua_State* L);
 
   private:
-    using ScriptedVehicle = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::TrackedVehicle3D>;
+    using ScriptedVehicle = lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::TrackedVehicle3D>;
     using Vehicle = haylen::physics3d::TrackedVehicle3D;
 
     static constexpr std::array<std::string_view, 5> kVehicleFields{"wheels", "leftTrack", "rightTrack", "engine", "gearbox"};

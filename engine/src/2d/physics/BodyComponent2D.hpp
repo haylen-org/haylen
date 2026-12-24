@@ -18,7 +18,7 @@
 #include "haylen/2d/physics/CollisionCategories2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/2d/physics/PhysicsMaterial2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -50,7 +50,7 @@ class BodyComponent2D final : public nodes::ComponentType {
         math::Vec2 size{32.0F, 32.0F};
         std::vector<math::Vec2> points{};
         bool loop = false;
-        Material2D material{};
+        PhysicsMaterial2D material{};
         std::optional<std::vector<std::string>> category{};
         std::optional<std::vector<std::string>> mask{};
         int group = 0;
@@ -70,7 +70,7 @@ class BodyComponent2D final : public nodes::ComponentType {
         Settings settings{};
         std::shared_ptr<const CollisionShape2D> shape{};
         CollisionFilter2D filter{};
-        std::shared_ptr<World2D> world{};
+        std::shared_ptr<PhysicsWorld2D> world{};
         std::optional<Body2D> body{};
         bool pending = true;
         std::uint64_t placedRun = 0;
@@ -101,7 +101,7 @@ class BodyComponent2D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
 
-        // Makes the shape and the filter of the settings and builds the body again in the next run. Throws `std::invalid_argument` for a number that is not finite, a material that `Material2D::validate` refuses, a shape that does not make, a category that the app does not name and a static body whose sync is not `type`.
+        // Makes the shape and the filter of the settings and builds the body again in the next run. Throws `std::invalid_argument` for a number that is not finite, a material that `PhysicsMaterial2D::validate` refuses, a shape that does not make, a category that the app does not name and a static body whose sync is not `type`.
         void apply(std::size_t index) override;
         void run(nodes::Phase phase, const Batch& batch) override;
 
@@ -122,7 +122,7 @@ class BodyComponent2D final : public nodes::ComponentType {
         };
 
         // Follows the steps of the world that the tree holds now, or of none.
-        void attach(const std::shared_ptr<World2D>& world);
+        void attach(const std::shared_ptr<PhysicsWorld2D>& world);
 
         // Tells the listeners what their bodies met in the last step. A listener may change the components, so every event is collected before the first one runs, and nothing of the pool is read after it.
         void report() const;
@@ -137,14 +137,14 @@ class BodyComponent2D final : public nodes::ComponentType {
         void followActive(const Batch& batch);
         static void rest(const Entry& entry);
         static void resume(const Entry& entry);
-        void build(std::size_t index, const std::shared_ptr<World2D>& world);
-        void buildPending(const std::shared_ptr<World2D>& world, const Batch& batch);
+        void build(std::size_t index, const std::shared_ptr<PhysicsWorld2D>& world);
+        void buildPending(const std::shared_ptr<PhysicsWorld2D>& world, const Batch& batch);
         // Reads where the nodes that bodies follow stand, and forgets it for the nodes that are off.
         void readGoals(const Batch& batch);
         // Moves the bodies that follow their nodes, which arrive with the last fixed step of the frame.
         void follow(float stepSeconds) const;
         // Places the nodes of the awake bodies that move their nodes, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest. A node under a parent scaled to nothing takes its place once the parent grows again.
-        void placeAwake(World2D& world, const Batch& batch);
+        void placeAwake(PhysicsWorld2D& world, const Batch& batch);
         [[nodiscard]] bool place(const Entry& entry, bool blend) const;
         void forget(std::size_t index);
 
@@ -162,7 +162,7 @@ class BodyComponent2D final : public nodes::ComponentType {
         std::vector<Entry> entries;
         // Whether the node of each entry was on in the run before, by the index of the entry.
         std::vector<std::uint8_t> active;
-        std::shared_ptr<World2D> attached;
+        std::shared_ptr<PhysicsWorld2D> attached;
         core::Connection followHook;
         core::Connection reportHook;
         std::size_t listenedCount = 0;

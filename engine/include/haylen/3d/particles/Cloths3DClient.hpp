@@ -1,11 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `19ea281c9f92b407bceda1eb6763dd410d1c71d2ffa74480f9450710ddb15b67`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `b5a1ac810561ab1577f9eeecd0ff58e7176bb33b9d2910d2f27819f546388191`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 #include <string_view>
 
-#include "haylen/3d/particles/Simulation3D.hpp"
+#include "haylen/3d/particles/SimulationMode3D.hpp"
 #include "haylen/3d/procedural/Generators3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenParticles3D.h"
@@ -28,7 +28,7 @@ class Cloths3DClient final {
         haylen::math::Box3D pinnedBox{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
-        Simulation3D simulation{};
+        SimulationMode3D simulation{};
         std::uint32_t substeps{};
         std::uint32_t iterations{};
         float stiffness{};
@@ -85,7 +85,7 @@ class Cloths3DClient final {
             result.pinnedBox = haylen::core::ContractValues::fromC(value.pinnedBox);
             result.position = haylen::core::ContractValues::fromC(value.position);
             result.rotation = haylen::core::ContractValues::fromC(value.rotation);
-            result.simulation = static_cast<Simulation3D>(value.simulation);
+            result.simulation = static_cast<SimulationMode3D>(value.simulation);
             result.substeps = value.substeps;
             result.iterations = value.iterations;
             result.stiffness = value.stiffness;
@@ -149,7 +149,7 @@ class Cloths3DClient final {
         haylen::math::Vec3 gravity{};
         haylen::math::Vec3 wind{};
         float gusts{};
-        Simulation3D simulation{};
+        SimulationMode3D simulation{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenParticles3DCloths3DDescription toC(const Description& value) noexcept {
@@ -177,7 +177,7 @@ class Cloths3DClient final {
             result.gravity = haylen::core::ContractValues::fromC(value.gravity);
             result.wind = haylen::core::ContractValues::fromC(value.wind);
             result.gusts = value.gusts;
-            result.simulation = static_cast<Simulation3D>(value.simulation);
+            result.simulation = static_cast<SimulationMode3D>(value.simulation);
             result.next = value.header.next;
             return result;
         }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `d7797cdea6c576bf1d1d0067f8efb920d2d5c2e4336a914ae828a1567dbafc68`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `f4ab01d9215f1a80d3bcd16c1ea26ce7906161a82fbfc83621a324981fb09054`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -43,20 +43,20 @@ typedef struct HaylenNavigation3DLink3D {
 static const uint64_t HAYLEN_NAVIGATION3D_LINK3D_TYPE = 0xAEDCB1751FD04D78ULL;
 
 // A volume of the geometry of a bake that marks the walkable cells inside it with an area.
-typedef struct HaylenNavigation3DVolume3D {
+typedef struct HaylenNavigation3DAreaVolume3D {
     HaylenStruct header;
     const float* outline;
     size_t outlineCount;
     float bottom;
     float top;
     uint32_t area;
-} HaylenNavigation3DVolume3D;
+} HaylenNavigation3DAreaVolume3D;
 
-// The id of the type of `HaylenNavigation3DVolume3D`, the hash of `haylen.navigation3d.Volume3D`.
-static const uint64_t HAYLEN_NAVIGATION3D_VOLUME3D_TYPE = 0x5B89CDA9FC7AF19AULL;
+// The id of the type of `HaylenNavigation3DAreaVolume3D`, the hash of `haylen.navigation3d.AreaVolume3D`.
+static const uint64_t HAYLEN_NAVIGATION3D_AREA_VOLUME3D_TYPE = 0x6A116CA301B2D537ULL;
 
 // The geometry that a mesh bakes from, which the engine checked: triangles with the area of each, the volumes that mark areas and the links.
-typedef struct HaylenNavigation3DGeometry3D {
+typedef struct HaylenNavigation3DNavGeometry3D {
     HaylenStruct header;
     const HaylenString* areas;
     size_t areasCount;
@@ -66,14 +66,14 @@ typedef struct HaylenNavigation3DGeometry3D {
     size_t trianglesCount;
     const uint32_t* triangleAreas;
     size_t triangleAreasCount;
-    const HaylenNavigation3DVolume3D* volumes;
+    const HaylenNavigation3DAreaVolume3D* volumes;
     size_t volumesCount;
     const HaylenNavigation3DLink3D* links;
     size_t linksCount;
-} HaylenNavigation3DGeometry3D;
+} HaylenNavigation3DNavGeometry3D;
 
-// The id of the type of `HaylenNavigation3DGeometry3D`, the hash of `haylen.navigation3d.Geometry3D`.
-static const uint64_t HAYLEN_NAVIGATION3D_GEOMETRY3D_TYPE = 0xF660654B17328AD4ULL;
+// The id of the type of `HaylenNavigation3DNavGeometry3D`, the hash of `haylen.navigation3d.NavGeometry3D`.
+static const uint64_t HAYLEN_NAVIGATION3D_NAV_GEOMETRY3D_TYPE = 0x8CAA33204C2FF87BULL;
 
 // How a mesh bakes, which the engine checked, in meters and radians.
 typedef struct HaylenNavigation3DBakeSettings3D {
@@ -455,7 +455,7 @@ typedef struct HaylenNavigation3DNavMesh3DTable {
     // Returns a link.
     HaylenResult (*getLink)(void* self, uint32_t id, HaylenNavigation3DNavMesh3DFoundLink* result, HaylenError* error);
     // Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`.
-    HaylenResult (*rebuild)(void* self, const HaylenNavigation3DGeometry3D* geometry, HaylenBox3D area, HaylenError* error);
+    HaylenResult (*rebuild)(void* self, const HaylenNavigation3DNavGeometry3D* geometry, HaylenBox3D area, HaylenError* error);
     // Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished.
     HaylenResult (*update)(void* self, HaylenError* error);
     // Calls back on the frame thread once no tile waits to rebuild, at once when none waits, or once a rebuild failed.
@@ -475,7 +475,7 @@ typedef struct HaylenNavigation3DBackend3DTable {
     // Returns the name that apps choose the backend by, such as `recast`.
     HaylenString (*getName)(void* self);
     // Bakes a mesh from geometry that holds triangles, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake.
-    HaylenResult (*bake)(void* self, const HaylenNavigation3DGeometry3D* geometry, const HaylenNavigation3DBakeSettings3D* settings, HaylenObject* result, HaylenError* error);
+    HaylenResult (*bake)(void* self, const HaylenNavigation3DNavGeometry3D* geometry, const HaylenNavigation3DBakeSettings3D* settings, HaylenObject* result, HaylenError* error);
     // Reads the bytes of a file that `encode` of a mesh of this backend wrote, failing with `invalid` and a sentence that names the file for bytes that are damaged or that another backend or version wrote.
     HaylenResult (*decode)(void* self, HaylenBytes bytes, HaylenString file, HaylenObject* result, HaylenError* error);
 } HaylenNavigation3DBackend3DTable;

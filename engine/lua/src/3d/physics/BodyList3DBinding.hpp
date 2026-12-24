@@ -2,7 +2,7 @@
 
 #include <lua.hpp>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/lua/HandleList.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -12,10 +12,10 @@ namespace haylen::lua::physics3d {
 class BodyList3DBinding final {
   public:
     // Returns the body at `value`, and raises an error unless it is a live body of the world at `world`.
-    [[nodiscard]] static haylen::physics3d::Body checkBody(lua_State* L, int world, int value);
+    [[nodiscard]] static haylen::physics3d::Body3D checkBody(lua_State* L, int world, int value);
 };
 
-using BodyList3D = lua::HandleList<haylen::physics3d::Body, &BodyList3DBinding::checkBody>;
+using BodyList3D = lua::HandleList<haylen::physics3d::Body3D, &BodyList3DBinding::checkBody>;
 
 } // namespace haylen::lua::physics3d
 

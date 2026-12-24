@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Material3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainTiles3D.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
@@ -72,7 +72,7 @@ class Terrain3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<TileMap3D> getTileMap(const nodes::Component& component) const;
 
     // The static bodies of the colliders of a `terrain3d` component, one for each tile, or of a `tileMap3d` component, one for each friction and restitution of each chunk, which are there from the next frame after the component asks for them, such as to give them a collision filter. The bodies of a tile map come and go with its cells.
-    [[nodiscard]] std::vector<physics3d::Body> getBodies(const nodes::Component& component) const;
+    [[nodiscard]] std::vector<physics3d::Body3D> getBodies(const nodes::Component& component) const;
 
   private:
     // Throws `std::invalid_argument` unless the component is of the `terrain3d` type.

@@ -12,12 +12,12 @@
 #include "core/ContractEnums.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "nodes/NodeKeys.hpp"
@@ -73,7 +73,7 @@ Vehicles3DClient::VehicleOfWorld Vehicles3DService::findOfNode(std::uint64_t tre
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The node \"{}\" holds no \"vehicle3d\" component. Add the component to the node first.", holder.getPath()));
     }
 
-    const std::optional<physics3d::Body> chassis = Vehicle3D(component).getBody();
+    const std::optional<physics3d::Body3D> chassis = Vehicle3D(component).getBody();
     if (!chassis || !chassis->isValid()) {
         return {};
     }

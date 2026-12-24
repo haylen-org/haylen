@@ -40,7 +40,7 @@ class ProbeBaker final {
         std::vector<float> weights{};
     };
 
-    // The faces of the cube of a room as PNG images in RGBD, in the order of `gltf::Node::ReflectionProbe`, whose light the intensity scales.
+    // The faces of the cube of a room as PNG images in RGBD, in the order of `gltf::GltfNode3D::ReflectionProbe`, whose light the intensity scales.
     struct Reflection {
         ProbeRooms::Room room{};
         std::array<std::vector<std::uint8_t>, 6> faces{};

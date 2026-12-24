@@ -20,7 +20,7 @@
 
 namespace haylen::physics2d {
 
-class World2D;
+class PhysicsWorld2D;
 
 // A kinematic character of a 2D world: an upright capsule that moves by the displacements an app asks for and slides along what it hits, without the solver pushing it around. It stands still on slopes it can climb, keeps its speed along them, steps onto ledges up to its step height, sticks to the floor over crests and down slopes, rides the bodies it stands on, stops at ceilings and walls, passes one-way platforms from their closed side and pushes dynamic bodies with its strength. The capsule that collides covers the character above its step height, and a ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the character, so other bodies collide with it too. The character owns that body, and the end of its world destroys it.
 class Character2D final : public WorldHelper2D, public std::enable_shared_from_this<Character2D> {
@@ -40,7 +40,7 @@ class Character2D final : public WorldHelper2D, public std::enable_shared_from_t
     static void describe(core::TypeBuilder<Character2D>& type);
 
     // Throws `std::invalid_argument` for a radius of 0.01 meters or less, a height that leaves less than twice the radius above the step height, a slope that is negative or not below half pi radians, or a negative step height, floor distance or strength.
-    Character2D(World2D& owner, const Options& settings);
+    Character2D(PhysicsWorld2D& owner, const Options& settings);
     ~Character2D();
 
     Character2D(const Character2D&) = delete;
@@ -86,7 +86,7 @@ class Character2D final : public WorldHelper2D, public std::enable_shared_from_t
     }
 
     // The world of the character, which an ended character may have outlived.
-    [[nodiscard]] World2D& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld2D& getWorld() const noexcept {
         return world;
     }
 
@@ -117,7 +117,7 @@ class Character2D final : public WorldHelper2D, public std::enable_shared_from_t
     // Gives the body the velocity that brings it to the character at the end of the step, so it stays with a character that moved, was teleported or stopped.
     void moveBody(float deltaSeconds);
 
-    World2D& world;
+    PhysicsWorld2D& world;
     Options options;
     Body2D body;
     std::unique_ptr<CharacterMotion2D> motion;

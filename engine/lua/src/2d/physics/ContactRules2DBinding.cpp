@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "2d/physics/CollisionShape2DBinding.hpp"
-#include "2d/physics/WorldBinding.hpp"
+#include "2d/physics/PhysicsWorld2DBinding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -15,7 +15,7 @@ namespace haylen::lua::physics2d {
 using haylen::physics2d::ContactRules2D;
 
 int ContactRules2DBinding::getContactRules(lua_State* L) {
-    const ContactRules2D& rules = WorldBinding::check(L).getContactRules();
+    const ContactRules2D& rules = PhysicsWorld2DBinding::check(L).getContactRules();
     lua_createtable(L, 0, 3);
 
     lua_createtable(L, static_cast<int>(rules.ignoredCategories.size()), 0);
@@ -62,7 +62,7 @@ int ContactRules2DBinding::setContactRules(lua_State* L) {
     readIgnored(L, 3, rules);
     readGroups(L, 3, rules);
     readMaterials(L, 3, rules);
-    WorldBinding::check(L).setContactRules(std::move(rules));
+    PhysicsWorld2DBinding::check(L).setContactRules(std::move(rules));
     return 0;
 }
 

@@ -4,7 +4,7 @@
 #include <memory>
 #include <optional>
 
-#include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/NineSlice2D.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
@@ -63,7 +63,7 @@ class Surfaces final {
 
     // A nine-slice ready to draw and the scale of its borders.
     struct Frame {
-        graphics2d::NineSlice slice;
+        graphics2d::NineSlice2D slice;
         float scale = 1.0F;
     };
 

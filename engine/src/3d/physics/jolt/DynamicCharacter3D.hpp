@@ -8,7 +8,7 @@
 #include <memory>
 #include <optional>
 
-#include "3d/physics/jolt/Simulation.hpp"
+#include "3d/physics/jolt/Simulation3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -16,7 +16,7 @@ namespace haylen::physics3d::jolt {
 // The motion of a rigid character by a character of Jolt, a dynamic body of the simulation with its rotation locked, which the solver moves and which finds the ground under it after each step.
 class DynamicCharacter3D final : public RigidCharacterMotion3D {
   public:
-    DynamicCharacter3D(Simulation& owner, const RigidCharacter3D::Options& options);
+    DynamicCharacter3D(Simulation3D& owner, const RigidCharacter3D::Options& options);
     ~DynamicCharacter3D() override;
 
     DynamicCharacter3D(const DynamicCharacter3D&) = delete;
@@ -25,8 +25,8 @@ class DynamicCharacter3D final : public RigidCharacterMotion3D {
     void findGround() override;
     [[nodiscard]] math::Vec3 getVelocity() const override;
     void setVelocity(math::Vec3 value) override;
-    [[nodiscard]] Body::Transform getTransform() const override;
-    void setTransform(const Body::Transform& value) override;
+    [[nodiscard]] Body3D::Transform getTransform() const override;
+    void setTransform(const Body3D::Transform& value) override;
     [[nodiscard]] CharacterGround3D::Found getGround() const override;
     [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
     void configure(const RigidCharacter3D::Options& value) override;
@@ -39,7 +39,7 @@ class DynamicCharacter3D final : public RigidCharacterMotion3D {
 
     [[nodiscard]] bool hasBody() const noexcept;
 
-    Simulation& simulation;
+    Simulation3D& simulation;
     JPH::Ref<JPH::Character> character;
 };
 

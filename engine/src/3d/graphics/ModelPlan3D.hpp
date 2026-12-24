@@ -10,8 +10,8 @@
 
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
-#include "haylen/3d/gltf/Animation.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfAnimation3D.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/lighting/LightProbes3D.hpp"
@@ -39,7 +39,7 @@ struct ModelPlan3D {
     // One property of the document that a track of a clip moves, with what multiplies the numbers of the track and how many numbers of each key the property takes, or all of them for 0.
     struct Channel {
         std::size_t track = 0;
-        gltf::Animation::Channel target{};
+        gltf::GltfAnimation3D::Channel target{};
         std::array<float, 4> scale{1.0F, 1.0F, 1.0F, 1.0F};
         std::size_t components = 0;
     };
@@ -64,13 +64,13 @@ struct ModelPlan3D {
         float intensity = 1.0F;
     };
 
-    // The faces of the cube that the reflection probes of nodes mirror, in the order of `gltf::Node::ReflectionProbe`. Their images join the document once they are encoded.
+    // The faces of the cube that the reflection probes of nodes mirror, in the order of `gltf::GltfNode3D::ReflectionProbe`. Their images join the document once they are encoded.
     struct Reflections {
         std::vector<std::size_t> nodes{};
         std::array<graphics::Texture, 6> faces{};
     };
 
-    gltf::Document document{};
+    gltf::GltfDocument3D document{};
     std::vector<Mesh> meshes{};
 
     // The skins fill the skins of the document at the same places.

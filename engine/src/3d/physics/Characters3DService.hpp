@@ -67,7 +67,7 @@ class Characters3DService final : public Characters3DProvider {
     template <typename Kind, typename Options> [[nodiscard]] HaylenHandle keep(HaylenHandle world, HaylenOwner owner, Options options);
 
     // Returns the characters of the world, those that walk by their own rules first.
-    [[nodiscard]] static std::vector<Character> collect(const World& world);
+    [[nodiscard]] static std::vector<Character> collect(const PhysicsWorld3D& world);
 
     // Runs a call on the character of either kind.
     template <typename Call> auto visit(HaylenHandle character, Call call) const;

@@ -53,14 +53,14 @@ TEST_F(WaveFunctionCollapse3DTest, TurnsTilesUntilEverySideFits) {
     EXPECT_EQ(tower->getTile({4, 0, 3}), (TileGrid3D::Tile{kStairs, 1}));
 
     // The upper end of a stair looks forward, along negative `z`, and one quarter turn takes it to the left.
-    const std::vector<spatial3d::Cell> ahead{{0, 0, -1}, {-1, 0, 0}, {0, 0, 1}, {1, 0, 0}};
+    const std::vector<spatial3d::Cell3D> ahead{{0, 0, -1}, {-1, 0, 0}, {0, 0, 1}, {1, 0, 0}};
     int stairs = 0;
     for (int z = 0; z < 8; ++z) {
         for (int y = 0; y < 4; ++y) {
             for (int x = 0; x < 8; ++x) {
                 const TileGrid3D::Tile tile = tower->getTile({x, y, z});
                 if (tile.tile == kStairs) {
-                    const spatial3d::Cell& step = ahead[static_cast<std::size_t>(tile.turns)];
+                    const spatial3d::Cell3D& step = ahead[static_cast<std::size_t>(tile.turns)];
                     EXPECT_EQ(tower->getTile({x + step.x, y + step.y, z + step.z}).tile, kRoom);
                     ++stairs;
                 }

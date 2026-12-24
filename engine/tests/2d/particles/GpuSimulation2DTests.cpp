@@ -15,13 +15,13 @@
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/GpuSimulation2D.hpp"
-#include "haylen/2d/particles/ModuleProvider.hpp"
-#include "haylen/2d/particles/ModulesClient.hpp"
+#include "haylen/2d/particles/Module2DProvider.hpp"
+#include "haylen/2d/particles/Modules2DClient.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -37,9 +37,9 @@ namespace haylen::particles2d {
 class GpuSimulation2DTest : public ::testing::Test {
   protected:
     // A module of a plugin whose compute program, when it has one, blows every particle to the right.
-    class Wind final : public ModuleProvider {
+    class Wind final : public Module2DProvider {
       public:
-        void update(const ModuleClient::Step&) override {
+        void update(const Module2DClient::Step&) override {
             ++updates;
         }
 
@@ -72,18 +72,18 @@ class GpuSimulation2DTest : public ::testing::Test {
         return fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     }
 
-    [[nodiscard]] Emitter makeEmitter(EmitterConfig config) {
-        config.simulation = EmitterConfig::Simulation::Gpu;
-        return Emitter(std::move(config), 3, plugin().getGpuSimulation());
+    [[nodiscard]] ParticleEmitter2D makeEmitter(EmitterConfig2D config) {
+        config.simulation = EmitterConfig2D::Simulation::Gpu;
+        return ParticleEmitter2D(std::move(config), 3, plugin().getGpuSimulation());
     }
 
     // Draws the emitters in a lit world canvas and returns the dispatches and the indirect draws of the frame. The scene keeps its own list, since it goes on drawing in the frames that a test plays afterwards.
-    [[nodiscard]] std::pair<int, int> drawFrame(const std::vector<const Emitter*>& emitters) {
+    [[nodiscard]] std::pair<int, int> drawFrame(const std::vector<const ParticleEmitter2D*>& emitters) {
         // clang-format off
         static_cast<void>(test::FrameRenderer::renderOnce(*fixture, [emitters](core::Engine& engine) {
             graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-            renderer.beginWorld(graphics2d::Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
-            for (const Emitter* emitter : emitters) {
+            renderer.beginWorld(graphics2d::Camera2D{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
+            for (const ParticleEmitter2D* emitter : emitters) {
                 emitter->draw(renderer);
             }
         }));
@@ -107,8 +107,8 @@ class GpuSimulation2DTest : public ::testing::Test {
 TEST_F(GpuSimulation2DTest, DispatchesTheStepsOfAnEmitterAndDrawsItsParticlesIndirectly) {
     start();
     ASSERT_TRUE(plugin().getGpuSimulation()->isAvailable());
-    Emitter emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 256, .lifetime = {1.0F, 1.0F}, .light = EmitterConfig::Light{}});
-    EXPECT_EQ(emitter.getSimulation(), EmitterConfig::Simulation::Gpu);
+    ParticleEmitter2D emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 256, .lifetime = {1.0F, 1.0F}, .light = EmitterConfig2D::Light{}});
+    EXPECT_EQ(emitter.getSimulation(), EmitterConfig2D::Simulation::Gpu);
     const graphics2d::Renderer2D& renderer = fixture->engine().getService<graphics2d::Renderer2D>();
 
     emitter.update(0.1F);
@@ -130,8 +130,8 @@ TEST_F(GpuSimulation2DTest, DispatchesTheStepsOfAnEmitterAndDrawsItsParticlesInd
 TEST_F(GpuSimulation2DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {
     fixture.emplace();
     fixture->device().getGpu().holdPipelines(true);
-    const EmitterConfig config{.texture = texture(), .rate = 100.0F, .maxParticles = 256, .lifetime = {1.0F, 1.0F}};
-    Emitter waiting = makeEmitter(config);
+    const EmitterConfig2D config{.texture = texture(), .rate = 100.0F, .maxParticles = 256, .lifetime = {1.0F, 1.0F}};
+    ParticleEmitter2D waiting = makeEmitter(config);
     waiting.emitting = false;
     waiting.burst(12);
     for (int frame = 0; frame < 3; ++frame) {
@@ -144,7 +144,7 @@ TEST_F(GpuSimulation2DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {
 
     fixture->device().getGpu().holdPipelines(false);
     ASSERT_TRUE(fixture->frameUntil([this] { return plugin().getGpuSimulation()->getPrograms().isReady(); }));
-    Emitter direct = makeEmitter(config);
+    ParticleEmitter2D direct = makeEmitter(config);
     direct.emitting = false;
     direct.burst(12);
     direct.update(0.1F);
@@ -158,14 +158,14 @@ TEST_F(GpuSimulation2DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {
 // Bursts, sub-emitters, ribbons, the lights of particles and collisions with a physics world all run on the GPU, and every part draws through the arguments of its emitter.
 TEST_F(GpuSimulation2DTest, RunsEveryBuiltInModuleOnTheGpu) {
     start();
-    auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
+    auto world = std::make_shared<physics2d::PhysicsWorld2D>(physics2d::WorldSettings2D{}, backend);
     static_cast<void>(world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}}));
-    const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .maxParticles = 64, .lifetime = {0.5F, 0.5F}});
-    Emitter emitter = makeEmitter({.texture = texture(), .rate = 0.0F, .maxParticles = 32, .lifetime = {0.2F, 0.2F}, .speed = {400.0F, 400.0F}, .direction = 0.0F, .collision = {.type = EmitterConfig::Collision::Type::World}, .particleOrder = EmitterConfig::ParticleOrder::NewestFirst, .subEmitters = {{.config = spark, .trigger = EmitterConfig::SubEmitter::Trigger::Death, .count = {2, 2}}}, .trail = {.length = 4}, .particleLights = EmitterConfig::ParticleLights{.max = 8}});
+    const auto spark = std::make_shared<EmitterConfig2D>(EmitterConfig2D{.texture = texture(), .rate = 0.0F, .maxParticles = 64, .lifetime = {0.5F, 0.5F}});
+    ParticleEmitter2D emitter = makeEmitter({.texture = texture(), .rate = 0.0F, .maxParticles = 32, .lifetime = {0.2F, 0.2F}, .speed = {400.0F, 400.0F}, .direction = 0.0F, .collision = {.type = EmitterConfig2D::Collision::Type::World}, .particleOrder = EmitterConfig2D::ParticleOrder::NewestFirst, .subEmitters = {{.config = spark, .trigger = EmitterConfig2D::SubEmitter::Trigger::Death, .count = {2, 2}}}, .trail = {.length = 4}, .particleLights = EmitterConfig2D::ParticleLights{.max = 8}});
     emitter.setCollisionWorld(world);
     emitter.burst(8);
     emitter.update(0.1F);
-    EXPECT_EQ(emitter.getSimulation(), EmitterConfig::Simulation::Gpu);
+    EXPECT_EQ(emitter.getSimulation(), EmitterConfig2D::Simulation::Gpu);
 
     // The emitter draws its sprites, its ribbons and its lights, and the sub-emitter that its births fed draws its sprites.
     const auto [dispatches, indirect] = drawFrame({&emitter});
@@ -176,7 +176,7 @@ TEST_F(GpuSimulation2DTest, RunsEveryBuiltInModuleOnTheGpu) {
 // The compute program of a module runs after the motion of every step, with the program that the simulation keeps for every emitter of the module, and a module without one is refused with the names of its plugin and itself.
 TEST_F(GpuSimulation2DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
     start();
-    const ModulesClient modules = fixture->engine().getClient<ModulesClient>();
+    const Modules2DClient modules = fixture->engine().getClient<Modules2DClient>();
     static_cast<void>(modules.add("test.wind", wind.getClient(), 0));
     try {
         static_cast<void>(makeEmitter({.texture = texture(), .modules = {plugin().findModule("test.wind")}}));
@@ -186,7 +186,7 @@ TEST_F(GpuSimulation2DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
     }
 
     wind.kernel = test::MaterialShaders::read("particles-wind");
-    Emitter emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .lifetime = {1.0F, 1.0F}, .modules = {plugin().findModule("test.wind")}});
+    ParticleEmitter2D emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .lifetime = {1.0F, 1.0F}, .modules = {plugin().findModule("test.wind")}});
     const graphics::ComputeProgram& program = plugin().getGpuSimulation()->getModuleKernels().get({.module = "test.wind", .package = wind.getKernel(), .program = wind.getKernelProgram()});
     ASSERT_TRUE(fixture->frameUntil([&] { return program.isReady(fixture->engine().getGraphics()); }));
     emitter.update(0.1F);
@@ -207,14 +207,14 @@ TEST_F(GpuSimulation2DTest, HoldsTheParticlesThatTheBuffersOfTheDeviceTake) {
     const std::size_t most = plugin().getGpuSimulation()->getSupport().maxParticles;
     EXPECT_EQ(most, (std::size_t{8} << 20U) / 64U);
 
-    const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .maxParticles = 200000});
-    const EmitterConfig::SubEmitter death{.config = spark};
-    Emitter emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 200000, .subEmitters = {death, death, death}});
+    const auto spark = std::make_shared<EmitterConfig2D>(EmitterConfig2D{.texture = texture(), .maxParticles = 200000});
+    const EmitterConfig2D::SubEmitter death{.config = spark};
+    ParticleEmitter2D emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 200000, .subEmitters = {death, death, death}});
     EXPECT_EQ(emitter.getConfig().maxParticles, most);
     emitter.update(0.1F);
     EXPECT_GT(drawFrame({&emitter}).first, 0);
 
-    Emitter ribbons = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 200000, .trail = {.length = 4}});
+    ParticleEmitter2D ribbons = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 200000, .trail = {.length = 4}});
     EXPECT_LT(ribbons.getConfig().maxParticles, most);
     ribbons.update(0.1F);
     EXPECT_GT(drawFrame({&ribbons}).first, 0);
@@ -235,13 +235,13 @@ TEST_F(GpuSimulation2DTest, SimulatesOnTheCpuWhereTheDeviceRunsNoComputePrograms
     EXPECT_THROW(static_cast<void>(simulation->getProgram(GpuSimulation2D::Program::Simulate)), std::logic_error);
 
     const graphics::Texture white = texture();
-    Emitter emitter({.texture = white, .rate = 100.0F, .simulation = EmitterConfig::Simulation::Gpu, .lifetime = {1.0F, 1.0F}}, 3, simulation);
+    ParticleEmitter2D emitter({.texture = white, .rate = 100.0F, .simulation = EmitterConfig2D::Simulation::Gpu, .lifetime = {1.0F, 1.0F}}, 3, simulation);
     emitter.update(0.1F);
-    EXPECT_EQ(emitter.getSimulation(), EmitterConfig::Simulation::Cpu);
+    EXPECT_EQ(emitter.getSimulation(), EmitterConfig2D::Simulation::Cpu);
     EXPECT_EQ(emitter.getCount(), 10U);
     EXPECT_EQ(emitter.getPositions().size(), 10U);
 
-    EXPECT_THROW(Emitter({.texture = white, .simulation = EmitterConfig::Simulation::Gpu}), std::invalid_argument);
+    EXPECT_THROW(ParticleEmitter2D({.texture = white, .simulation = EmitterConfig2D::Simulation::Gpu}), std::invalid_argument);
 }
 
 } // namespace haylen::particles2d

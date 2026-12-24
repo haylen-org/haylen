@@ -9,10 +9,10 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/gltf/NodeNames.hpp"
-#include "3d/graphics/GltfMesh3D.hpp"
+#include "3d/gltf/NodeNames3D.hpp"
+#include "3d/graphics/GltfMeshReader3D.hpp"
 #include "3d/procedural/manifold/ManifoldBoolean3D.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/GltfFileWriter.hpp"
 #include "model/GltfRepacker.hpp"
@@ -28,7 +28,7 @@ void BooleanBaker::Options::describe(core::TypeBuilder<Options>& type) {
 
 BooleanBaker::Result BooleanBaker::bake(const Request& request) {
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
-    const gltf::Document document = gltf::Reader::read(*package, request.model);
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, request.model);
     const std::size_t target = findNode(document, request.node);
     const std::size_t other = findNode(document, request.with);
     if (target == other) {
@@ -37,8 +37,8 @@ BooleanBaker::Result BooleanBaker::bake(const Request& request) {
 
     const std::size_t firstMesh = *document.nodes[target].mesh;
     const std::size_t secondMesh = *document.nodes[other].mesh;
-    const graphics3d::MeshData3D first = graphics3d::GltfMesh3D::read(document, firstMesh, 0, {}).mesh.data;
-    const graphics3d::MeshData3D second = graphics3d::GltfMesh3D::read(document, secondMesh, 0, {}).mesh.data;
+    const graphics3d::MeshData3D first = graphics3d::GltfMeshReader3D::read(document, firstMesh, 0, {}).mesh.data;
+    const graphics3d::MeshData3D second = graphics3d::GltfMeshReader3D::read(document, secondMesh, 0, {}).mesh.data;
     const math::Mat4 place = getPlace(document, target);
     if (!place.isInvertible()) {
         throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" has a scale of 0, so nothing combines with it. Give every axis a scale other than 0.", request.node, document.file));
@@ -60,7 +60,7 @@ BooleanBaker::Result BooleanBaker::bake(const Request& request) {
         }
     }
 
-    const bool shared = std::ranges::count(document.nodes, document.nodes[target].mesh, &gltf::Node::mesh) > 1;
+    const bool shared = std::ranges::count(document.nodes, document.nodes[target].mesh, &gltf::GltfNode3D::mesh) > 1;
     const std::size_t written = shared ? json["meshes"].size() : firstMesh;
     json["meshes"][written] = std::move(mesh);
     json["nodes"][target]["mesh"] = written;
@@ -70,8 +70,8 @@ BooleanBaker::Result BooleanBaker::bake(const Request& request) {
     return {.trianglesBefore = (first.getIndexCount() + second.getIndexCount()) / 3, .triangles = combined.getIndexCount() / 3, .droppedExtensions = repacker.getDroppedExtensions()};
 }
 
-std::size_t BooleanBaker::findNode(const gltf::Document& document, std::string_view name) {
-    const std::size_t index = gltf::NodeNames::find(document.nodes, name, document.file);
+std::size_t BooleanBaker::findNode(const gltf::GltfDocument3D& document, std::string_view name) {
+    const std::size_t index = gltf::NodeNames3D::find(document.nodes, name, document.file);
     const std::string reason = findReason(document, index);
     if (!reason.empty()) {
         throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" cannot combine with another, since {}.", name, document.file, reason));
@@ -80,8 +80,8 @@ std::size_t BooleanBaker::findNode(const gltf::Document& document, std::string_v
     return index;
 }
 
-std::string BooleanBaker::findReason(const gltf::Document& document, std::size_t node) {
-    const gltf::Node& source = document.nodes[node];
+std::string BooleanBaker::findReason(const gltf::GltfDocument3D& document, std::size_t node) {
+    const gltf::GltfNode3D& source = document.nodes[node];
     if (!source.mesh) {
         return "it has no mesh";
     }
@@ -92,7 +92,7 @@ std::string BooleanBaker::findReason(const gltf::Document& document, std::size_t
     return MeshRepacker::findNodeReason(document, node);
 }
 
-math::Mat4 BooleanBaker::getPlace(const gltf::Document& document, std::size_t node) {
+math::Mat4 BooleanBaker::getPlace(const gltf::GltfDocument3D& document, std::size_t node) {
     math::Mat4 place = document.nodes[node].getLocalMatrix();
     for (std::optional<std::size_t> parent = document.nodes[node].parent; parent; parent = document.nodes[*parent].parent) {
         place = document.nodes[*parent].getLocalMatrix() * place;
@@ -101,7 +101,7 @@ math::Mat4 BooleanBaker::getPlace(const gltf::Document& document, std::size_t no
     return place;
 }
 
-graphics3d::MeshData3D BooleanBaker::combine(const gltf::Document& document, const Request& request, const graphics3d::MeshData3D& first, const graphics3d::MeshData3D& second, const math::Mat4& transform) {
+graphics3d::MeshData3D BooleanBaker::combine(const gltf::GltfDocument3D& document, const Request& request, const graphics3d::MeshData3D& first, const graphics3d::MeshData3D& second, const math::Mat4& transform) {
     procedural3d::manifold::ManifoldBoolean3D boolean;
     try {
         graphics3d::MeshData3D combined = graphics3d::MeshBooleans3D::combine(first, second, {.operation = request.options.operation, .transform = transform}, boolean.getClient());

@@ -6,9 +6,9 @@
 #include <format>
 #include <stdexcept>
 
-#include "3d/physics/WorldSlots.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "3d/physics/WorldSlots3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 
 namespace haylen::physics3d {
 
@@ -58,8 +58,8 @@ void SoftBody3D::Options::validate(std::string_view backend) const {
     }
 }
 
-World& SoftBody3D::checkedWorld() const {
-    if (world == nullptr || !WorldSlots::isLive(key)) {
+PhysicsWorld3D& SoftBody3D::checkedWorld() const {
+    if (world == nullptr || !WorldSlots3D::isLive(key)) {
         throw std::logic_error("The 3D physics world of the soft body was destroyed.");
     }
 
@@ -71,7 +71,7 @@ World& SoftBody3D::checkedWorld() const {
 }
 
 bool SoftBody3D::isValid() const noexcept {
-    return world != nullptr && WorldSlots::isLive(key) && world->simulation->isSoftBodyValid(id);
+    return world != nullptr && WorldSlots3D::isLive(key) && world->simulation->isSoftBodyValid(id);
 }
 
 void SoftBody3D::destroy() {
@@ -107,7 +107,7 @@ int SoftBody3D::getIterations() const {
 }
 
 void SoftBody3D::setIterations(int value) {
-    World& owner = checkedWorld();
+    PhysicsWorld3D& owner = checkedWorld();
     if (value < 1 || value > kMaxIterations) {
         throw std::invalid_argument(std::format("The iterations of a 3D soft body take 1 to {}.", kMaxIterations));
     }
@@ -121,7 +121,7 @@ float SoftBody3D::getValue(Value which) const {
 
 // Every number of a soft body is zero or more, but the gravity scale, which turns gravity around below zero.
 void SoftBody3D::setValue(Value which, std::string_view name, float value) {
-    World& owner = checkedWorld();
+    PhysicsWorld3D& owner = checkedWorld();
     const bool signedValue = which == Value::GravityScale;
     if (!std::isfinite(value) || (!signedValue && value < 0.0F)) {
         throw std::invalid_argument(std::format("The {} of a 3D soft body must be a finite number{}.", name, signedValue ? "" : " of zero or more"));
@@ -190,11 +190,11 @@ float SoftBody3D::getVolume() const {
     return getValue(Value::Volume);
 }
 
-CollisionFilter SoftBody3D::getFilter() const {
+CollisionFilter3D SoftBody3D::getFilter() const {
     return checkedWorld().getSimulation().getSoftBodyFilter(id);
 }
 
-void SoftBody3D::setFilter(const CollisionFilter& value) {
+void SoftBody3D::setFilter(const CollisionFilter3D& value) {
     checkedWorld().changeSimulation().setSoftBodyFilter(id, value);
 }
 
@@ -213,13 +213,13 @@ void SoftBody3D::requireValues(std::size_t count) const {
 }
 
 void SoftBody3D::readVertices(VertexData which, std::span<float> values) const {
-    const World& owner = checkedWorld();
+    const PhysicsWorld3D& owner = checkedWorld();
     requireValues(values.size());
     owner.getSimulation().readSoftBodyVertices(id, which, values);
 }
 
 void SoftBody3D::writeVelocities(std::span<const float> values) {
-    World& owner = checkedWorld();
+    PhysicsWorld3D& owner = checkedWorld();
     requireValues(values.size());
     const std::span<const float> used = values.first(getVertexCount() * 3);
     if (!std::ranges::all_of(used, [](float each) { return std::isfinite(each); })) {
@@ -230,14 +230,14 @@ void SoftBody3D::writeVelocities(std::span<const float> values) {
 }
 
 bool SoftBody3D::isPinned(std::uint32_t vertex) const {
-    const World& owner = checkedWorld();
+    const PhysicsWorld3D& owner = checkedWorld();
     requireVertex(vertex);
     return owner.getSimulation().isSoftBodyVertexPinned(id, vertex);
 }
 
 // A vertex that stops being pinned also stops following its body.
 void SoftBody3D::setPinned(std::uint32_t vertex, bool value) {
-    World& owner = checkedWorld();
+    PhysicsWorld3D& owner = checkedWorld();
     requireVertex(vertex);
     if (!value) {
         owner.detachSoftVertex(id, vertex);
@@ -247,7 +247,7 @@ void SoftBody3D::setPinned(std::uint32_t vertex, bool value) {
 }
 
 void SoftBody3D::moveVertices(std::span<const std::uint32_t> vertices, std::span<const float> targets, float seconds) {
-    World& owner = checkedWorld();
+    PhysicsWorld3D& owner = checkedWorld();
     if (!std::isfinite(seconds) || seconds <= 0.0F) {
         throw std::invalid_argument("A 3D soft body moves its pinned vertices over a time above zero.");
     }
@@ -256,7 +256,7 @@ void SoftBody3D::moveVertices(std::span<const std::uint32_t> vertices, std::span
         throw std::invalid_argument("The targets of the pinned vertices of a 3D soft body take three finite numbers for each vertex.");
     }
 
-    Simulation& simulation = owner.changeSimulation();
+    Simulation3D& simulation = owner.changeSimulation();
     for (const std::uint32_t vertex : vertices) {
         requireVertex(vertex);
         if (!simulation.isSoftBodyVertexPinned(id, vertex)) {
@@ -270,8 +270,8 @@ void SoftBody3D::moveVertices(std::span<const std::uint32_t> vertices, std::span
     }
 }
 
-void SoftBody3D::attach(std::uint32_t vertex, const Body& body) {
-    World& owner = checkedWorld();
+void SoftBody3D::attach(std::uint32_t vertex, const Body3D& body) {
+    PhysicsWorld3D& owner = checkedWorld();
     requireVertex(vertex);
     if (body.getWorldKey() != key || !owner.getSimulation().isBodyValid(body.getId())) {
         throw std::invalid_argument("A vertex of a 3D soft body attaches to a live body of its own world.");
@@ -281,13 +281,13 @@ void SoftBody3D::attach(std::uint32_t vertex, const Body& body) {
 }
 
 void SoftBody3D::detach(std::uint32_t vertex) {
-    World& owner = checkedWorld();
+    PhysicsWorld3D& owner = checkedWorld();
     requireVertex(vertex);
     owner.detachSoftVertex(id, vertex);
 }
 
 void SoftBody3D::applyWind(math::Vec3 air, float drag, bool acceleration, float deltaSeconds) {
-    World& owner = checkedWorld();
+    PhysicsWorld3D& owner = checkedWorld();
     if (!air.isFinite() || !std::isfinite(drag) || drag < 0.0F || !std::isfinite(deltaSeconds) || deltaSeconds < 0.0F) {
         throw std::invalid_argument("The wind on a 3D soft body takes a finite air velocity and a drag and a time of zero or more.");
     }
@@ -296,7 +296,7 @@ void SoftBody3D::applyWind(math::Vec3 air, float drag, bool acceleration, float 
 }
 
 void SoftBody3D::skin(std::span<const math::Mat4> joints, bool hard) {
-    World& owner = checkedWorld();
+    PhysicsWorld3D& owner = checkedWorld();
     const std::size_t expected = getShape()->getJointCount();
     if (joints.size() != expected) {
         throw std::invalid_argument(std::format("The template of the 3D soft body skins its vertices to {} joints, and the skin received {} matrices.", expected, joints.size()));

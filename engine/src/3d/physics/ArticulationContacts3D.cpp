@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
@@ -23,12 +23,12 @@ math::Vec3 ArticulationContacts3D::tangentOf(math::Vec3 normal) {
     return math::Vec3::cross(normal, across).getNormalized();
 }
 
-double ArticulationContacts3D::frictionOf(const Body& body, const Body& other) {
-    const Body::CombineRule rule = std::max(body.getFrictionCombine(), other.getFrictionCombine());
-    return static_cast<double>(Body::combine(rule, body.getFriction(), other.getFriction()));
+double ArticulationContacts3D::frictionOf(const Body3D& body, const Body3D& other) {
+    const Body3D::CombineRule rule = std::max(body.getFrictionCombine(), other.getFrictionCombine());
+    return static_cast<double>(Body3D::combine(rule, body.getFriction(), other.getFriction()));
 }
 
-std::optional<ArticulationContacts3D::Node> ArticulationContacts3D::findOther(std::size_t tree, const Body& body) const {
+std::optional<ArticulationContacts3D::Node> ArticulationContacts3D::findOther(std::size_t tree, const Body3D& body) const {
     for (std::size_t index = 0; index < trees.size(); ++index) {
         const Tree& other = trees[index];
         if (index == tree) {
@@ -49,12 +49,12 @@ std::optional<ArticulationContacts3D::Node> ArticulationContacts3D::findOther(st
 }
 
 math::Vec3 ArticulationContacts3D::pointOf(const Node& node, math::Vec3 local) const {
-    const Body::Transform transform = trees[node.tree].dynamics->getTransform(node.joint);
+    const Body3D::Transform transform = trees[node.tree].dynamics->getTransform(node.joint);
     return transform.position + transform.rotation.rotate(local);
 }
 
-void ArticulationContacts3D::collect(World& world, std::size_t tree, const Body& body, std::size_t joint, std::span<const Body> ignored, const CollisionFilter& filter, ArticulationSolver3D& solver) {
-    const Body::Transform transform = trees[tree].dynamics->getTransform(joint);
+void ArticulationContacts3D::collect(PhysicsWorld3D& world, std::size_t tree, const Body3D& body, std::size_t joint, std::span<const Body3D> ignored, const CollisionFilter3D& filter, ArticulationSolver3D& solver) {
+    const Body3D::Transform transform = trees[tree].dynamics->getTransform(joint);
     hits.clear();
     world.collideContacts(*body.getShape(), transform, hits, {.mask = filter.mask, .ignore = ignored});
     for (const ShapeHit3D& hit : hits) {
@@ -62,8 +62,8 @@ void ArticulationContacts3D::collect(World& world, std::size_t tree, const Body&
             continue;
         }
 
-        const Body::Type type = hit.body.getType();
-        const std::optional<Node> other = type == Body::Type::Static ? std::nullopt : findOther(tree, hit.body);
+        const Body3D::Type type = hit.body.getType();
+        const std::optional<Node> other = type == Body3D::Type::Static ? std::nullopt : findOther(tree, hit.body);
         if (other && other->tree < tree) {
             continue;
         }
@@ -71,12 +71,12 @@ void ArticulationContacts3D::collect(World& world, std::size_t tree, const Body&
         const math::Vec3 tangent = tangentOf(hit.normal);
         Contact contact{.link = {.tree = tree, .joint = joint}, .body = hit.body, .point = hit.point, .local = transform.rotation.getInverse().rotate(hit.point - transform.position), .normal = hit.normal, .tangent = tangent, .bitangent = math::Vec3::cross(hit.normal, tangent), .depth = hit.depth, .friction = frictionOf(body, hit.body), .other = other};
         if (other) {
-            const Body::Transform moved = trees[other->tree].dynamics->getTransform(other->joint);
+            const Body3D::Transform moved = trees[other->tree].dynamics->getTransform(other->joint);
             contact.otherLocal = moved.rotation.getInverse().rotate(hit.point - moved.position);
-        } else if (type == Body::Type::Dynamic) {
+        } else if (type == Body3D::Type::Dynamic) {
             contact.state = stateOf(world, hit.body, solver);
             contact.center = hit.body.getWorldCenter();
-        } else if (type == Body::Type::Kinematic) {
+        } else if (type == Body3D::Type::Kinematic) {
             contact.velocity = hit.body.getVelocityAt(hit.point);
         }
 
@@ -84,27 +84,27 @@ void ArticulationContacts3D::collect(World& world, std::size_t tree, const Body&
     }
 }
 
-void ArticulationContacts3D::collectJoints(World& world, std::size_t tree, ArticulationSolver3D& solver) {
+void ArticulationContacts3D::collectJoints(PhysicsWorld3D& world, std::size_t tree, ArticulationSolver3D& solver) {
     const ArticulationDynamics3D& dynamics = *trees[tree].dynamics;
-    const std::span<const Body> links = trees[tree].links;
+    const std::span<const Body3D> links = trees[tree].links;
     world.getSimulation().readJointRows(trees[tree].base->getId(), jointRows);
-    const Body::Transform base = dynamics.getTransform(0);
+    const Body3D::Transform base = dynamics.getTransform(0);
     const math::Quat inverse = base.rotation.getInverse();
-    for (const Simulation::JointRow& row : jointRows) {
+    for (const Simulation3D::JointRow& row : jointRows) {
         Hold hold{.tree = tree, .row = row, .local = inverse.rotate(row.point - base.position), .rotation = base.rotation};
         if (row.other) {
-            const Body other{&world, world.getKey(), *row.other};
+            const Body3D other{&world, world.getKey(), *row.other};
             const auto found = std::ranges::find(links, other);
             if (found != links.end()) {
                 hold.link = trees[tree].firstJoint + static_cast<std::size_t>(found - links.begin());
-                const Body::Transform transform = dynamics.getTransform(*hold.link);
+                const Body3D::Transform transform = dynamics.getTransform(*hold.link);
                 hold.linkLocal = transform.rotation.getInverse().rotate(row.otherPoint - transform.position);
                 hold.linkRotation = transform.rotation;
-            } else if (other.getType() == Body::Type::Dynamic) {
+            } else if (other.getType() == Body3D::Type::Dynamic) {
                 hold.other = other;
                 hold.state = stateOf(world, other, solver);
                 hold.center = other.getWorldCenter();
-            } else if (other.getType() == Body::Type::Kinematic) {
+            } else if (other.getType() == Body3D::Type::Kinematic) {
                 hold.velocity = other.getVelocityAt(row.otherPoint);
                 hold.spin = other.getAngularVelocity();
             }
@@ -115,26 +115,26 @@ void ArticulationContacts3D::collectJoints(World& world, std::size_t tree, Artic
 }
 
 // The dynamic bodies of the solve leave each other out too, so no pair of them holds the other up twice, and the rows of the links hold what they touch.
-void ArticulationContacts3D::collectSupports(World& world) {
+void ArticulationContacts3D::collectSupports(PhysicsWorld3D& world) {
     skipped.assign(touched.begin(), touched.end());
     for (const Tree& tree : trees) {
         skipped.insert(skipped.end(), tree.links.begin(), tree.links.end());
     }
 
     for (std::size_t state = 0; state < touched.size(); ++state) {
-        const Body& body = touched[state];
-        const CollisionFilter filter = body.getFilter();
+        const Body3D& body = touched[state];
+        const CollisionFilter3D filter = body.getFilter();
         hits.clear();
         world.collideContacts(*body.getShape(), body.getTransform(), hits, {.mask = filter.mask, .ignore = skipped});
         for (const ShapeHit3D& hit : hits) {
-            const Body::Type type = hit.body.getType();
-            if (type == Body::Type::Dynamic || !filter.canCollide(hit.body.getFilter())) {
+            const Body3D::Type type = hit.body.getType();
+            if (type == Body3D::Type::Dynamic || !filter.canCollide(hit.body.getFilter())) {
                 continue;
             }
 
             const math::Vec3 tangent = tangentOf(hit.normal);
             Support support{.state = state, .center = body.getWorldCenter(), .point = hit.point, .normal = hit.normal, .tangent = tangent, .bitangent = math::Vec3::cross(hit.normal, tangent), .depth = hit.depth, .friction = frictionOf(body, hit.body)};
-            if (type == Body::Type::Kinematic) {
+            if (type == Body3D::Type::Kinematic) {
                 support.velocity = hit.body.getVelocityAt(hit.point);
             }
 
@@ -143,7 +143,7 @@ void ArticulationContacts3D::collectSupports(World& world) {
     }
 }
 
-std::size_t ArticulationContacts3D::stateOf(const World& world, const Body& body, ArticulationSolver3D& solver) {
+std::size_t ArticulationContacts3D::stateOf(const PhysicsWorld3D& world, const Body3D& body, ArticulationSolver3D& solver) {
     const auto found = std::ranges::find(touched, body);
     if (found != touched.end()) {
         return static_cast<std::size_t>(found - touched.begin());
@@ -207,7 +207,7 @@ void ArticulationContacts3D::addSupportRows(ArticulationSolver3D& solver, float 
 }
 
 double ArticulationContacts3D::movedAlong(bool turn, math::Vec3 direction, const ArticulationDynamics3D& dynamics, std::size_t joint, math::Vec3 local, const math::Quat& rotation, math::Vec3 start) {
-    const Body::Transform transform = dynamics.getTransform(joint);
+    const Body3D::Transform transform = dynamics.getTransform(joint);
     if (!turn) {
         const math::Vec3 point = transform.position + transform.rotation.rotate(local);
         return static_cast<double>(math::Vec3::dot(direction, point - start));
@@ -226,7 +226,7 @@ ArticulationDynamics3D::Wrench ArticulationContacts3D::pushOf(bool turn, math::V
         return {.moment = direction, .force = {}};
     }
 
-    const Body::Transform transform = dynamics.getTransform(joint);
+    const Body3D::Transform transform = dynamics.getTransform(joint);
     const math::Vec3 point = transform.position + transform.rotation.rotate(local);
     return {.moment = math::Vec3::cross(point - dynamics.getReference(), direction), .force = direction};
 }
@@ -251,7 +251,7 @@ void ArticulationContacts3D::addHoldRows(ArticulationSolver3D& solver, float sec
     const double step = static_cast<double>(seconds);
     for (Hold& hold : holds) {
         const ArticulationDynamics3D& dynamics = *trees[hold.tree].dynamics;
-        const Simulation::JointRow& row = hold.row;
+        const Simulation3D::JointRow& row = hold.row;
         double depth = static_cast<double>(row.depth) - movedAlong(row.turn, row.direction, dynamics, 0, hold.local, hold.rotation, row.point) + hold.moved;
         if (hold.link) {
             depth += movedAlong(row.otherTurn, row.otherDirection, dynamics, *hold.link, hold.linkLocal, hold.linkRotation, row.otherPoint);
@@ -260,9 +260,9 @@ void ArticulationContacts3D::addHoldRows(ArticulationSolver3D& solver, float sec
         const double moving = hold.state ? 0.0 : otherVelocity(hold, solver);
         ArticulationSolver3D::Row filled{.tree = hold.tree, .target = static_cast<double>(row.velocity) + moving, .lower = static_cast<double>(row.lower) * step, .upper = static_cast<double>(row.upper) * step, .start = hold.held};
         if (row.spring) {
-            const Joint::Spring& spring = *row.spring;
-            const bool frequency = spring.mode == Joint::SpringMode::Frequency;
-            filled.spring = ArticulationSolver3D::Spring{.frequency = frequency ? static_cast<double>(spring.frequency) : 0.0, .stiffness = frequency ? 0.0 : static_cast<double>(spring.stiffness), .damping = static_cast<double>(spring.damping), .perMass = spring.mode == Joint::SpringMode::Acceleration, .depth = depth, .seconds = step};
+            const Joint3D::Spring& spring = *row.spring;
+            const bool frequency = spring.mode == Joint3D::SpringMode::Frequency;
+            filled.spring = ArticulationSolver3D::Spring{.frequency = frequency ? static_cast<double>(spring.frequency) : 0.0, .stiffness = frequency ? 0.0 : static_cast<double>(spring.stiffness), .damping = static_cast<double>(spring.damping), .perMass = spring.mode == Joint3D::SpringMode::Acceleration, .depth = depth, .seconds = step};
         } else {
             const double rate = depth > 0.0 || row.lower < 0.0F ? kRecovery : 1.0;
             filled.target += rate * depth / step;
@@ -339,7 +339,7 @@ void ArticulationContacts3D::gather(const ArticulationSolver3D& solver, float se
 }
 
 // The rows of one joint follow each other, so the load of a joint is the sum of its rows on the body that carries the tree, as forces along the moves and torques around the turns.
-void ArticulationContacts3D::push(World& world, float deltaSeconds) {
+void ArticulationContacts3D::push(PhysicsWorld3D& world, float deltaSeconds) {
     for (Contact& contact : contacts) {
         if (contact.state && !contact.impulse.isZero()) {
             contact.body.applyImpulse(-contact.impulse, contact.point);
@@ -359,7 +359,7 @@ void ArticulationContacts3D::push(World& world, float deltaSeconds) {
         }
     }
 
-    Simulation::Forces load{};
+    Simulation3D::Forces load{};
     for (std::size_t index = 0; index < holds.size(); ++index) {
         const Hold& hold = holds[index];
         const math::Vec3 held = hold.row.direction * static_cast<float>(hold.impulse / static_cast<double>(deltaSeconds));

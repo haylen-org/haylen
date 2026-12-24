@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "3d/physics/GltfGeometry3D.hpp"
-#include "haylen/3d/spatial/MeshBvh.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
 
 namespace haylen::physics3d {
 
@@ -24,11 +24,11 @@ void CollisionShape3D::describe(core::TypeBuilder<CollisionShape3D>& type) {
     type.property<&CollisionShape3D::isSolid>("solid", {.flags = shown});
 }
 
-CollisionShape3D::Mesh CollisionShape3D::Mesh::fromBvh(const spatial3d::MeshBvh& bvh) {
+CollisionShape3D::Mesh CollisionShape3D::Mesh::fromBvh(const spatial3d::MeshBvh3D& bvh) {
     return {.positions = bvh.getPositions(), .indices = bvh.getIndices()};
 }
 
-CollisionShape3D::Mesh CollisionShape3D::Mesh::fromGltf(const gltf::Document& document, std::size_t node) {
+CollisionShape3D::Mesh CollisionShape3D::Mesh::fromGltf(const gltf::GltfDocument3D& document, std::size_t node) {
     GltfGeometry3D::Surface surface = GltfGeometry3D::readTriangles(document, GltfGeometry3D::ofNode(document, node));
     Mesh mesh;
     mesh.positions.reserve(surface.positions.size() * 3);
@@ -40,7 +40,7 @@ CollisionShape3D::Mesh CollisionShape3D::Mesh::fromGltf(const gltf::Document& do
     return mesh;
 }
 
-CollisionShape3D::ConvexHull CollisionShape3D::ConvexHull::fromGltf(const gltf::Document& document, std::size_t node) {
+CollisionShape3D::ConvexHull CollisionShape3D::ConvexHull::fromGltf(const gltf::GltfDocument3D& document, std::size_t node) {
     return {.points = GltfGeometry3D::readPoints(document, GltfGeometry3D::ofNode(document, node))};
 }
 

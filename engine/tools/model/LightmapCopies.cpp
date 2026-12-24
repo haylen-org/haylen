@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/graphics/GltfMesh3D.hpp"
+#include "3d/graphics/GltfMeshReader3D.hpp"
 #include "3d/graphics/LightmapTexels3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
@@ -17,7 +17,7 @@
 
 namespace haylen::tools::model {
 
-LightmapCopies::LightmapCopies(const gltf::Document& source, const graphics3d::ModelData3D& data, const StillNodes& stillNodes, const Options& settings) : document(source), model(data), options(settings) {
+LightmapCopies::LightmapCopies(const gltf::GltfDocument3D& source, const graphics3d::ModelData3D& data, const StillNodes& stillNodes, const Options& settings) : document(source), model(data), options(settings) {
     std::vector<std::vector<Node>> users(document.meshes.size());
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
         const std::optional<std::size_t> mesh = document.nodes[index].mesh;
@@ -58,7 +58,7 @@ LightmapCopies::LightmapCopies(const gltf::Document& source, const graphics3d::M
 }
 
 void LightmapCopies::addMesh(std::size_t mesh, std::vector<Node> users) {
-    graphics3d::MeshData3D data = graphics3d::GltfMesh3D::read(document, mesh, 0, {}).mesh.data;
+    graphics3d::MeshData3D data = graphics3d::GltfMeshReader3D::read(document, mesh, 0, {}).mesh.data;
     const bool own = LightmapCoordinates::isValid(data);
     const bool empty = LightmapCoordinates::getArea(data, math::Mat4::identity()) <= 0.0;
     if (empty || (!own && readsSecondSet(mesh))) {

@@ -11,24 +11,24 @@
 #include <utility>
 
 #include "3d/navigation/NavigationDrawing3D.hpp"
-#include "3d/navigation/recast/AreaFilter.hpp"
+#include "3d/navigation/recast/AreaFilter3D.hpp"
 #include "3d/navigation/recast/CrowdBackend3D.hpp"
-#include "3d/navigation/recast/DetourVector.hpp"
-#include "3d/navigation/recast/NavMeshFile.hpp"
-#include "3d/navigation/recast/NavMeshState.hpp"
-#include "3d/navigation/recast/NearestPolygon.hpp"
-#include "3d/navigation/recast/RandomPoints.hpp"
+#include "3d/navigation/recast/DetourVector3D.hpp"
+#include "3d/navigation/recast/NavMeshFile3D.hpp"
+#include "3d/navigation/recast/NavMeshState3D.hpp"
+#include "3d/navigation/recast/NearestPolygon3D.hpp"
+#include "3d/navigation/recast/RandomPoints3D.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 
 namespace haylen::navigation3d::recast {
 
-NavMeshBackend3D::NavMeshBackend3D(std::shared_ptr<NavMeshState> value) : state(std::move(value)) {}
+NavMeshBackend3D::NavMeshBackend3D(std::shared_ptr<NavMeshState3D> value) : state(std::move(value)) {}
 
 NavMeshBackend3D::~NavMeshBackend3D() = default;
 
 std::vector<std::uint8_t> NavMeshBackend3D::encode() const {
-    return NavMeshFile::encode(state->getContents());
+    return NavMeshFile3D::encode(state->getContents());
 }
 
 const NavMeshSettings3D& NavMeshBackend3D::getSettings() const noexcept {
@@ -41,7 +41,7 @@ const math::Box3D& NavMeshBackend3D::getBounds() const noexcept {
 
 std::size_t NavMeshBackend3D::getTileCount() const noexcept {
     std::size_t count = 0;
-    for (const NavMeshState::Column& column : state->columns) {
+    for (const NavMeshState3D::Column& column : state->columns) {
         count += column.tiles.size();
     }
 
@@ -66,13 +66,13 @@ const std::vector<std::string>& NavMeshBackend3D::getAreas() const noexcept {
 }
 
 std::size_t NavMeshBackend3D::getPolygonRoom(const NavMesh3D::QueryOptions& options) noexcept {
-    return std::min(options.maxPolygons, NavMeshState::kMaxQueryNodes);
+    return std::min(options.maxPolygons, NavMeshState3D::kMaxQueryNodes);
 }
 
 std::optional<NavMesh3D::Location> NavMeshBackend3D::findNearest(math::Vec3 point, const NavMesh3D::QueryOptions& options) const {
     const dtNavMeshQuery& query = state->getQuery(options.maxNodes);
-    const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
-    const NearestPolygon::Result nearest = NearestPolygon::find(query, state->grid, point, options.searchExtents, filter);
+    const AreaFilter3D filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
+    const NearestPolygon3D::Result nearest = NearestPolygon3D::find(query, state->grid, point, options.searchExtents, filter);
     if (nearest.polygon == 0) {
         return std::nullopt;
     }
@@ -90,9 +90,9 @@ NavMesh3D::Path NavMeshBackend3D::findPath(math::Vec3 start, math::Vec3 goal, co
     }
 
     dtNavMeshQuery& query = state->getQuery(options.maxNodes);
-    const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
-    const std::array<float, 3> startPoint = DetourVector::of(from->position);
-    std::array<float, 3> endPoint = DetourVector::of(to->position);
+    const AreaFilter3D filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
+    const std::array<float, 3> startPoint = DetourVector3D::of(from->position);
+    std::array<float, 3> endPoint = DetourVector3D::of(to->position);
     const std::size_t polygonRoom = getPolygonRoom(options);
     state->polygons.resize(polygonRoom);
     int polygonCount = 0;
@@ -136,7 +136,7 @@ NavMesh3D::Path NavMeshBackend3D::findPath(math::Vec3 start, math::Vec3 goal, co
     path.links.reserve(static_cast<std::size_t>(pointCount));
     for (int index = 0; index < pointCount; ++index) {
         const auto item = static_cast<std::size_t>(index);
-        path.points.push_back(DetourVector::toVec3(&state->points[item * 3]));
+        path.points.push_back(DetourVector3D::toVec3(&state->points[item * 3]));
         std::uint32_t link = 0;
         if ((state->pointFlags[item] & DT_STRAIGHTPATH_OFFMESH_CONNECTION) != 0) {
             const dtOffMeshConnection* connection = state->mesh->getOffMeshConnectionByRef(state->pointPolygons[item]);
@@ -158,9 +158,9 @@ std::optional<NavRayHit3D> NavMeshBackend3D::raycast(math::Vec3 start, math::Vec
     }
 
     dtNavMeshQuery& query = state->getQuery(options.maxNodes);
-    const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
-    const std::array<float, 3> startPoint = DetourVector::of(from->position);
-    const std::array<float, 3> endPoint = DetourVector::of(end);
+    const AreaFilter3D filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
+    const std::array<float, 3> startPoint = DetourVector3D::of(from->position);
+    const std::array<float, 3> endPoint = DetourVector3D::of(end);
     const std::size_t polygonRoom = getPolygonRoom(options);
     state->polygons.resize(polygonRoom);
     dtRaycastHit hit{};
@@ -174,12 +174,12 @@ std::optional<NavRayHit3D> NavMeshBackend3D::raycast(math::Vec3 start, math::Vec
         return std::nullopt;
     }
 
-    NavRayHit3D result{.hit = {.point = math::Vec3::lerp(from->position, end, hit.t), .normal = DetourVector::toVec3(hit.hitNormal), .fraction = hit.t}, .polygon = from->polygon};
+    NavRayHit3D result{.hit = {.point = math::Vec3::lerp(from->position, end, hit.t), .normal = DetourVector3D::toVec3(hit.hitNormal), .fraction = hit.t}, .polygon = from->polygon};
 
     // The ray runs on the ground, so its stop takes the height of the polygon it stopped in.
     if (hit.pathCount > 0) {
         result.polygon = hit.path[hit.pathCount - 1];
-        std::array<float, 3> point = DetourVector::of(result.hit.point);
+        std::array<float, 3> point = DetourVector3D::of(result.hit.point);
         float height = 0.0F;
         if (dtStatusSucceed(query.getPolyHeight(result.polygon, point.data(), &height))) {
             result.hit.point.y = height;
@@ -197,9 +197,9 @@ std::optional<NavMesh3D::Location> NavMeshBackend3D::moveAlongSurface(math::Vec3
     }
 
     dtNavMeshQuery& query = state->getQuery(options.maxNodes);
-    const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
-    const std::array<float, 3> startPoint = DetourVector::of(from->position);
-    const std::array<float, 3> endPoint = DetourVector::of(end);
+    const AreaFilter3D filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
+    const std::array<float, 3> startPoint = DetourVector3D::of(from->position);
+    const std::array<float, 3> endPoint = DetourVector3D::of(end);
     std::array<float, 3> reached{};
     const std::size_t polygonRoom = getPolygonRoom(options);
     state->polygons.resize(polygonRoom);
@@ -224,8 +224,8 @@ std::optional<NavMesh3D::WallHit> NavMeshBackend3D::findDistanceToWall(math::Vec
     }
 
     dtNavMeshQuery& query = state->getQuery(options.maxNodes);
-    const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
-    const std::array<float, 3> center = DetourVector::of(from->position);
+    const AreaFilter3D filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
+    const std::array<float, 3> center = DetourVector3D::of(from->position);
     float distance = 0.0F;
     std::array<float, 3> position{};
     std::array<float, 3> normal{};
@@ -234,13 +234,13 @@ std::optional<NavMesh3D::WallHit> NavMeshBackend3D::findDistanceToWall(math::Vec
     }
 
     // A point on the wall itself has no direction from it, for which Detour divides by zero.
-    return NavMesh3D::WallHit{.distance = distance, .position = DetourVector::toVec3(position.data()), .normal = distance > 0.0F ? DetourVector::toVec3(normal.data()) : math::Vec3{}};
+    return NavMesh3D::WallHit{.distance = distance, .position = DetourVector3D::toVec3(position.data()), .normal = distance > 0.0F ? DetourVector3D::toVec3(normal.data()) : math::Vec3{}};
 }
 
 std::optional<NavMesh3D::Location> NavMeshBackend3D::findRandomPoint(math::Random& random, const NavMesh3D::QueryOptions& options) const {
     const dtNavMeshQuery& query = state->getQuery(options.maxNodes);
-    const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
-    const std::optional<RandomPoints::Point> point = RandomPoints::onMesh(*state->mesh, query, filter, random);
+    const AreaFilter3D filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
+    const std::optional<RandomPoints3D::Point> point = RandomPoints3D::onMesh(*state->mesh, query, filter, random);
     if (!point) {
         return std::nullopt;
     }
@@ -255,8 +255,8 @@ std::optional<NavMesh3D::Location> NavMeshBackend3D::findRandomPointAround(math:
     }
 
     const dtNavMeshQuery& query = state->getQuery(options.maxNodes);
-    const AreaFilter filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
-    const std::optional<RandomPoints::Point> point = RandomPoints::around(*state->mesh, query, filter, from->polygon, DetourVector::of(from->position), radius, random, state->randomBuffers);
+    const AreaFilter3D filter(options.filter != nullptr ? *options.filter : NavQueryFilter3D{});
+    const std::optional<RandomPoints3D::Point> point = RandomPoints3D::around(*state->mesh, query, filter, from->polygon, DetourVector3D::of(from->position), radius, random, state->randomBuffers);
     if (!point) {
         return std::nullopt;
     }
@@ -300,7 +300,7 @@ std::size_t NavMeshBackend3D::getObstacleCount() const noexcept {
 
 std::uint32_t NavMeshBackend3D::addLink(const NavLink3D& link) {
     const std::uint32_t id = state->nextLink++;
-    state->links.emplace(id, MeshLink{.id = id, .link = link, .area = state->getArea(link.area)});
+    state->links.emplace(id, MeshLink3D{.id = id, .link = link, .area = state->getArea(link.area)});
     state->markLinkColumn(link);
     return id;
 }
@@ -332,7 +332,7 @@ void NavMeshBackend3D::rebuild(std::shared_ptr<const SourceGeometry3D> source, c
 void NavMeshBackend3D::update(core::JobSystem* jobs) {
     const std::vector<std::size_t> dirty = std::exchange(state->dirtyColumns, {});
     for (const std::size_t index : dirty) {
-        NavMeshState::Column& column = state->columns[index];
+        NavMeshState3D::Column& column = state->columns[index];
         if (!column.dirty) {
             continue;
         }
@@ -341,17 +341,17 @@ void NavMeshBackend3D::update(core::JobSystem* jobs) {
             continue;
         }
 
-        NavMeshState::Work work = state->prepare(index);
+        NavMeshState3D::Work work = state->prepare(index);
         if (jobs == nullptr) {
-            state->finish(index, core::Result<NavMeshState::Built>::attempt([&] { return NavMeshState::buildColumn(state->settings, state->grid, std::move(work)); }));
+            state->finish(index, core::Result<NavMeshState3D::Built>::attempt([&] { return NavMeshState3D::buildColumn(state->settings, state->grid, std::move(work)); }));
             continue;
         }
 
         // clang-format off
         jobs->run([settings = state->settings, grid = state->grid, work = std::move(work)]() mutable {
-            return NavMeshState::buildColumn(settings, grid, std::move(work));
-        }, [weak = std::weak_ptr<NavMeshState>(state), index](core::Result<NavMeshState::Built> result) {
-            if (const std::shared_ptr<NavMeshState> owner = weak.lock()) {
+            return NavMeshState3D::buildColumn(settings, grid, std::move(work));
+        }, [weak = std::weak_ptr<NavMeshState3D>(state), index](core::Result<NavMeshState3D::Built> result) {
+            if (const std::shared_ptr<NavMeshState3D> owner = weak.lock()) {
                 owner->finish(index, std::move(result));
             }
         });
@@ -398,7 +398,7 @@ NavMesh3D::Triangles NavMeshBackend3D::getTriangles() const {
                 for (int corner = 0; corner < 3; ++corner) {
                     const unsigned char vertex = corners[corner];
                     const float* point = vertex < poly.vertCount ? &tile->verts[poly.verts[vertex] * 3] : &tile->detailVerts[(detail.vertBase + vertex - poly.vertCount) * 3];
-                    triangles.corners.push_back(DetourVector::toVec3(point));
+                    triangles.corners.push_back(DetourVector3D::toVec3(point));
                 }
                 triangles.areas.push_back(poly.getArea());
             }
@@ -432,8 +432,8 @@ void NavMeshBackend3D::debugDraw(const debug::DebugDrawClient& target) const {
                     continue;
                 }
 
-                const math::Vec3 from = DetourVector::toVec3(&tile->verts[poly.verts[edge] * 3]) + lift;
-                const math::Vec3 to = DetourVector::toVec3(&tile->verts[poly.verts[(edge + 1) % poly.vertCount] * 3]) + lift;
+                const math::Vec3 from = DetourVector3D::toVec3(&tile->verts[poly.verts[edge] * 3]) + lift;
+                const math::Vec3 to = DetourVector3D::toVec3(&tile->verts[poly.verts[(edge + 1) % poly.vertCount] * 3]) + lift;
                 if (wall) {
                     target.drawLine(from, to, NavigationDrawing3D::kThick, NavigationDrawing3D::kWall);
                 } else if (tileEdge) {

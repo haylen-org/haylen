@@ -11,11 +11,11 @@
 #include "3d/graphics/ModelRoot3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
-#include "haylen/3d/gltf/Accessor.hpp"
-#include "haylen/3d/gltf/AnimationPointer.hpp"
-#include "haylen/3d/gltf/Camera.hpp"
-#include "haylen/3d/gltf/Light.hpp"
-#include "haylen/3d/gltf/Node.hpp"
+#include "haylen/3d/gltf/GltfAccessor3D.hpp"
+#include "haylen/3d/gltf/GltfAnimationPointer3D.hpp"
+#include "haylen/3d/gltf/GltfCamera3D.hpp"
+#include "haylen/3d/gltf/GltfLight3D.hpp"
+#include "haylen/3d/gltf/GltfNode3D.hpp"
 #include "haylen/animation/Interpolation.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -50,7 +50,7 @@ void ModelClips3D::add() {
 }
 
 bool ModelClips3D::addTrack(const ModelScene3D::Animated& animated, ModelPlan3D::Clip& clip, std::size_t track) {
-    using Path = gltf::Animation::Path;
+    using Path = gltf::GltfAnimation3D::Path;
     using Type = animation3d::Track3D::Type;
     const animation3d::Track3D& keys = clip.clip->getTracks()[track];
     const std::string_view property = keys.getProperty();
@@ -99,7 +99,7 @@ bool ModelClips3D::addTrack(const ModelScene3D::Animated& animated, ModelPlan3D:
 }
 
 // A bone answers before a node of the same name, as in the animator, and moves in every rig of the skeleton. The bones of an animator whose skeleton bends nothing in the file have no nodes there.
-bool ModelClips3D::addTransform(const ModelScene3D::Animated& animated, ModelPlan3D::Clip& clip, std::size_t track, gltf::Animation::Path path) {
+bool ModelClips3D::addTransform(const ModelScene3D::Animated& animated, ModelPlan3D::Clip& clip, std::size_t track, gltf::GltfAnimation3D::Path path) {
     const std::string& target = clip.clip->getTracks()[track].getTarget();
     const std::shared_ptr<const animation3d::Skeleton3D>& skeleton = animated.animator.getSkeleton();
     if (const std::optional<std::size_t> bone = skeleton ? skeleton->findBone(target) : std::nullopt) {
@@ -121,7 +121,7 @@ bool ModelClips3D::addTransform(const ModelScene3D::Animated& animated, ModelPla
 
 // The extension of a flag names it even where it is true, since a pointer moves only what the file holds.
 bool ModelClips3D::addFlag(std::size_t node, ModelPlan3D::Clip& clip, std::size_t track) {
-    gltf::Node& target = plan.document.nodes[node];
+    gltf::GltfNode3D& target = plan.document.nodes[node];
     const std::string& property = clip.clip->getTracks()[track].getProperty();
     std::string_view extension;
     bool value = true;
@@ -149,8 +149,8 @@ bool ModelClips3D::addCamera(std::size_t node, ModelPlan3D::Clip& clip, std::siz
         return false;
     }
 
-    const gltf::Camera& camera = plan.document.cameras[*place];
-    const bool perspective = camera.type == gltf::Camera::Type::Perspective;
+    const gltf::GltfCamera3D& camera = plan.document.cameras[*place];
+    const bool perspective = camera.type == gltf::GltfCamera3D::Type::Perspective;
     const std::string path = std::format("/cameras/{}/{}/", *place, perspective ? "perspective" : "orthographic");
     if (property == "nearPlane") {
         addPointer(clip, track, path + "znear");
@@ -185,7 +185,7 @@ bool ModelClips3D::addLight(std::size_t node, ModelPlan3D::Clip& clip, std::size
         return false;
     }
 
-    const gltf::Light& light = plan.document.lights[*place];
+    const gltf::GltfLight3D& light = plan.document.lights[*place];
     const float brightness = scene.getPlaced()[node].brightness;
     const std::string path = std::format("/extensions/KHR_lights_punctual/lights/{}/", *place);
     const animation3d::Track3D::Type type = clip.clip->getTracks()[track].getType();
@@ -209,7 +209,7 @@ bool ModelClips3D::addLight(std::size_t node, ModelPlan3D::Clip& clip, std::size
         return true;
     }
 
-    if ((property == "innerConeAngle" || property == "outerConeAngle") && light.type == gltf::Light::Type::Spot) {
+    if ((property == "innerConeAngle" || property == "outerConeAngle") && light.type == gltf::GltfLight3D::Type::Spot) {
         addPointer(clip, track, std::format("{}spot/{}", path, property));
         return true;
     }
@@ -220,9 +220,9 @@ bool ModelClips3D::addLight(std::size_t node, ModelPlan3D::Clip& clip, std::size
 // The pointer names a material of the file of the model, whose copy shows a material of the engine that the document may hold under several tints.
 bool ModelClips3D::addMaterial(const ModelScene3D::Animated& animated, ModelPlan3D::Clip& clip, std::size_t track) {
     const std::string& target = clip.clip->getTracks()[track].getTarget();
-    const std::optional<gltf::AnimationPointer> pointer = gltf::AnimationPointer::parse(target);
+    const std::optional<gltf::GltfAnimationPointer3D> pointer = gltf::GltfAnimationPointer3D::parse(target);
     const nodes3d::Node3D& root = scene.getPlaced()[animated.place].node;
-    if (!pointer || pointer->object != gltf::AnimationPointer::Object::Material || !copies.findPlaced(root)) {
+    if (!pointer || pointer->object != gltf::GltfAnimationPointer3D::Object::Material || !copies.findPlaced(root)) {
         return false;
     }
 
@@ -230,13 +230,13 @@ bool ModelClips3D::addMaterial(const ModelScene3D::Animated& animated, ModelPlan
     const std::string property = target.substr(target.find('/', kMaterials.size()));
     bool held = false;
     for (const ModelMaterials3D::Shown& shown : materials.find(copies.getShownMaterial(ModelRoot3D::of(root), pointer->index))) {
-        gltf::Material& material = plan.document.materials[shown.material];
+        gltf::GltfMaterial3D& material = plan.document.materials[shown.material];
         pointer->hold(material);
         if (!pointer->isHeldBy(material)) {
             continue;
         }
 
-        const bool tinted = pointer->property == gltf::AnimationPointer::Property::BaseColorFactor;
+        const bool tinted = pointer->property == gltf::GltfAnimationPointer3D::Property::BaseColorFactor;
         const std::array<float, 4> scale = tinted ? std::array{shown.tint.r, shown.tint.g, shown.tint.b, shown.tint.a} : std::array{1.0F, 1.0F, 1.0F, 1.0F};
         addPointer(clip, track, std::format("{}{}{}", kMaterials, shown.material, property), scale);
         held = true;
@@ -246,7 +246,7 @@ bool ModelClips3D::addMaterial(const ModelScene3D::Animated& animated, ModelPlan
 }
 
 // The levels of detail of a node are nodes of their own that take its place, so they move as it does.
-void ModelClips3D::addNodeChannel(ModelPlan3D::Clip& clip, std::size_t track, std::size_t node, gltf::Animation::Path path) {
+void ModelClips3D::addNodeChannel(ModelPlan3D::Clip& clip, std::size_t track, std::size_t node, gltf::GltfAnimation3D::Path path) {
     std::vector<std::size_t> moved{node};
     moved.insert(moved.end(), plan.document.nodes[node].lods.begin(), plan.document.nodes[node].lods.end());
     for (const std::size_t place : moved) {
@@ -259,7 +259,7 @@ void ModelClips3D::addNodeChannel(ModelPlan3D::Clip& clip, std::size_t track, st
 
 void ModelClips3D::addPointer(ModelPlan3D::Clip& clip, std::size_t track, std::string pointer, const std::array<float, 4>& scale, std::size_t components) {
     ModelPlan3D::Channel channel{.track = track, .scale = scale, .components = components};
-    channel.target.path = gltf::Animation::Path::Pointer;
+    channel.target.path = gltf::GltfAnimation3D::Path::Pointer;
     channel.target.pointer = pointer;
     addChannel(clip, std::move(channel), std::move(pointer));
 }
@@ -290,7 +290,7 @@ void ModelClips3D::write(ModelPlan3D& plan, const ModelPlan3D::Clip& clip, Model
         return;
     }
 
-    gltf::Animation& animation = plan.document.animations.emplace_back();
+    gltf::GltfAnimation3D& animation = plan.document.animations.emplace_back();
     animation.name = clip.clip->getName();
     std::map<std::vector<float>, std::size_t> times;
     std::map<SamplerKey, std::size_t> samplers;
@@ -304,12 +304,12 @@ void ModelClips3D::write(ModelPlan3D& plan, const ModelPlan3D::Clip& clip, Model
             found = samplers.emplace(key, writeSampler(tracks[channel.track], channel, duration, accessors, animation, times)).first;
         }
 
-        gltf::Animation::Channel& made = animation.channels.emplace_back(channel.target);
+        gltf::GltfAnimation3D::Channel& made = animation.channels.emplace_back(channel.target);
         made.sampler = found->second;
     }
 }
 
-std::size_t ModelClips3D::writeSampler(const animation3d::Track3D& source, const ModelPlan3D::Channel& channel, float duration, ModelAccessors3D& accessors, gltf::Animation& animation, std::map<std::vector<float>, std::size_t>& times) {
+std::size_t ModelClips3D::writeSampler(const animation3d::Track3D& source, const ModelPlan3D::Channel& channel, float duration, ModelAccessors3D& accessors, gltf::GltfAnimation3D& animation, std::map<std::vector<float>, std::size_t>& times) {
     using Type = animation3d::Track3D::Type;
     using Interpolation = animation::Interpolation;
     const bool curved = source.getInterpolation() == Interpolation::Bezier;
@@ -367,10 +367,10 @@ std::size_t ModelClips3D::writeSampler(const animation3d::Track3D& source, const
 
     const auto [entry, added] = times.try_emplace(seconds, 0);
     if (added) {
-        entry->second = accessors.addFloats(seconds, gltf::Accessor::Type::Scalar, ModelAccessors3D::Use::Values, true);
+        entry->second = accessors.addFloats(seconds, gltf::GltfAccessor3D::Type::Scalar, ModelAccessors3D::Use::Values, true);
     }
 
-    gltf::Animation::Sampler sampler;
+    gltf::GltfAnimation3D::Sampler sampler;
     sampler.input = entry->second;
     sampler.interpolation = spline ? Interpolation::CubicSpline : cubic ? Interpolation::Step : track.getInterpolation();
     if (track.getType() == Type::Boolean) {
@@ -383,8 +383,8 @@ std::size_t ModelClips3D::writeSampler(const animation3d::Track3D& source, const
         sampler.interpolation = Interpolation::Step;
         sampler.output = accessors.addFlags(flags);
     } else {
-        constexpr std::array kTypes{gltf::Accessor::Type::Scalar, gltf::Accessor::Type::Vec2, gltf::Accessor::Type::Vec3, gltf::Accessor::Type::Vec4};
-        const gltf::Accessor::Type type = track.getType() == Type::Weights ? gltf::Accessor::Type::Scalar : kTypes[taken - 1];
+        constexpr std::array kTypes{gltf::GltfAccessor3D::Type::Scalar, gltf::GltfAccessor3D::Type::Vec2, gltf::GltfAccessor3D::Type::Vec3, gltf::GltfAccessor3D::Type::Vec4};
+        const gltf::GltfAccessor3D::Type type = track.getType() == Type::Weights ? gltf::GltfAccessor3D::Type::Scalar : kTypes[taken - 1];
         sampler.output = accessors.addFloats(written, type, ModelAccessors3D::Use::Values);
     }
 

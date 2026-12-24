@@ -7,16 +7,16 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Ragdoll3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "support/AllocationTracker.hpp"
@@ -27,7 +27,7 @@ class Ragdoll3DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
 
-    static void run(World& world, int steps) {
+    static void run(PhysicsWorld3D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
@@ -44,7 +44,7 @@ class Ragdoll3DTest : public ::testing::Test {
         return std::make_shared<const animation3d::Skeleton3D>(std::move(bones));
     }
 
-    [[nodiscard]] Ragdoll3D::Options makeOptions(Body::Transform placement) const {
+    [[nodiscard]] Ragdoll3D::Options makeOptions(Body3D::Transform placement) const {
         const std::shared_ptr<const CollisionShape3D> limb = backend.createShape({.geometry = CollisionShape3D::Capsule{.height = 0.3F, .radius = 0.08F}});
         const std::shared_ptr<const CollisionShape3D> block = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.25F, 0.2F}}});
         return {
@@ -67,8 +67,8 @@ class Ragdoll3DTest : public ::testing::Test {
         pose.computeModelMatrices();
     }
 
-    void addFloor(World& world) const {
-        world.addBody({.type = Body::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
+    void addFloor(PhysicsWorld3D& world) const {
+        world.addBody({.type = Body3D::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
     }
 
     // Returns the message of the exception of the type that the call throws, or an empty text when it throws none.
@@ -82,20 +82,20 @@ class Ragdoll3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
     std::shared_ptr<const animation3d::Skeleton3D> skeleton = makeSkeleton();
     std::vector<math::Transform3D> room = std::vector<math::Transform3D>(skeleton->getBoneCount());
 };
 
 TEST_F(Ragdoll3DTest, FallsLimpOntoTheFloorWithItsLimbsHeldByTheirJoints) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     const Ragdoll3D ragdoll(world, makeOptions({.position = {0.0F, 1.0F, 0.0F}}));
     EXPECT_EQ(ragdoll.getPartCount(), 4U);
     EXPECT_EQ(world.getStats().bodies, 5);
     EXPECT_FALSE(ragdoll.getJoint(0).has_value());
     ASSERT_TRUE(ragdoll.getJoint(3).has_value());
-    EXPECT_EQ(ragdoll.getJoint(3)->getType(), Joint::Type::SwingTwist);
+    EXPECT_EQ(ragdoll.getJoint(3)->getType(), Joint3D::Type::SwingTwist);
     EXPECT_EQ(ragdoll.getJoint(3)->getFirst(), ragdoll.getBody(1));
     EXPECT_NEAR(ragdoll.getBody(2).getPosition().y, 1.0F + 1.0F + 0.3F + 0.4F + 0.12F, 1.0e-4F);
 
@@ -111,7 +111,7 @@ TEST_F(Ragdoll3DTest, FallsLimpOntoTheFloorWithItsLimbsHeldByTheirJoints) {
 }
 
 TEST_F(Ragdoll3DTest, FollowsAnAnimatedPoseWithItsMotors) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
     animation3d::Pose3D pose(skeleton);
     pose.getLocalTransforms()[2].rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.6F);
@@ -122,15 +122,15 @@ TEST_F(Ragdoll3DTest, FollowsAnAnimatedPoseWithItsMotors) {
     const math::Quat relative = ragdoll.getBody(0).getRotation().getInverse() * ragdoll.getBody(1).getRotation();
     EXPECT_NEAR(math::Quat::angleBetween(relative, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.6F)), 0.0F, 0.05F);
     ASSERT_TRUE(ragdoll.getJoint(1).has_value());
-    EXPECT_EQ(ragdoll.getJoint(1)->getMotor().state, Joint::MotorState::Position);
+    EXPECT_EQ(ragdoll.getJoint(1)->getMotor().state, Joint3D::MotorState::Position);
 
     ragdoll.setMotorStrength(0.0F);
-    EXPECT_EQ(ragdoll.getJoint(1)->getMotor(Joint::MotorSlot::Swing).state, Joint::MotorState::Off);
+    EXPECT_EQ(ragdoll.getJoint(1)->getMotor(Joint3D::MotorSlot::Swing).state, Joint3D::MotorState::Off);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { ragdoll.setMotorStrength(1.5F); }), "The motor strength of a 3D ragdoll goes from 0, limp, to 1, which drives at its max motor torque.");
 }
 
 TEST_F(Ragdoll3DTest, LeavesAnAnimationWithTheVelocityItHad) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
     const animation3d::Pose3D pose(skeleton);
     EXPECT_EQ(refusal<std::logic_error>([&] { ragdoll.moveToPose(pose, {}, kStep); }), "Only a kinematic 3D ragdoll moves along a pose. Make it kinematic first, or drive a dynamic one with its motors.");
@@ -146,21 +146,21 @@ TEST_F(Ragdoll3DTest, LeavesAnAnimationWithTheVelocityItHad) {
     ragdoll.setKinematic(false);
     world.step(kStep);
     EXPECT_NEAR(ragdoll.getBody(0).getLinearVelocity().x, 2.0F, 0.05F);
-    EXPECT_EQ(ragdoll.getBody(3).getType(), Body::Type::Dynamic);
+    EXPECT_EQ(ragdoll.getBody(3).getType(), Body3D::Type::Dynamic);
 }
 
 TEST_F(Ragdoll3DTest, ReadsItsPoseBackSoAnAnimationBlendsFromIt) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
     animation3d::Pose3D bent(skeleton);
     const math::Quat bend = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, 0.4F);
     bent.getLocalTransforms()[3].rotation = bend;
-    const Body::Transform placement{.position = {3.0F, 0.5F, -2.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 1.0F)};
+    const Body3D::Transform placement{.position = {3.0F, 0.5F, -2.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 1.0F)};
     ragdoll.setPose(bent, placement);
 
     animation3d::Pose3D read(skeleton);
     const test::AllocationTracker tracker;
-    const Body::Transform found = ragdoll.readPose(read);
+    const Body3D::Transform found = ragdoll.readPose(read);
     EXPECT_EQ(tracker.getTotal(), 0U);
     EXPECT_NEAR(math::Vec3::distance(found.position, placement.position), 0.0F, 1.0e-4F);
     EXPECT_NEAR(math::Quat::angleBetween(found.rotation, placement.rotation), 0.0F, 1.0e-3F);
@@ -172,7 +172,7 @@ TEST_F(Ragdoll3DTest, ReadsItsPoseBackSoAnAnimationBlendsFromIt) {
 }
 
 TEST_F(Ragdoll3DTest, RefusesPartsThatFormNoTree) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Ragdoll3D::Options missing = makeOptions({});
     missing.parts[2].bone = "tail";
     EXPECT_EQ(refusal<std::invalid_argument>([&] { const Ragdoll3D made(world, missing); }), "A part of a 3D ragdoll names the bone \"tail\", which its skeleton lacks.");
@@ -189,15 +189,15 @@ TEST_F(Ragdoll3DTest, RefusesPartsThatFormNoTree) {
 
 // An arm that comes off with its joint flies on its own, and a head whose body left keeps its bone where the animation has it, while the rest of the ragdoll goes on.
 TEST_F(Ragdoll3DTest, GoesOnWithoutTheLimbsThatCameOff) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
     ragdoll.getModifier()->bind(*skeleton);
-    std::optional<Joint> shoulder = ragdoll.getJoint(3);
+    std::optional<Joint3D> shoulder = ragdoll.getJoint(3);
     ASSERT_TRUE(shoulder);
     shoulder->destroy();
-    Body head = ragdoll.getBody(2);
+    Body3D head = ragdoll.getBody(2);
     head.destroy();
-    Body arm = ragdoll.getBody(3);
+    Body3D arm = ragdoll.getBody(3);
     arm.setLinearVelocity({3.0F, 0.0F, 0.0F});
 
     animation3d::Pose3D pose(skeleton);
@@ -217,9 +217,9 @@ TEST_F(Ragdoll3DTest, GoesOnWithoutTheLimbsThatCameOff) {
 }
 
 TEST_F(Ragdoll3DTest, TakesItsBodiesOutOfTheWorldWhenDestroyed) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
-    const Body hips = ragdoll.getBody(0);
+    const Body3D hips = ragdoll.getBody(0);
     ragdoll.destroy();
     EXPECT_FALSE(ragdoll.isValid());
     EXPECT_FALSE(hips.isValid());
@@ -233,7 +233,7 @@ TEST_F(Ragdoll3DTest, TakesItsBodiesOutOfTheWorldWhenDestroyed) {
 }
 
 TEST_F(Ragdoll3DTest, DrivesStepsAndReadsWithoutAllocating) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     Ragdoll3D ragdoll(world, makeOptions({.position = {0.0F, 0.5F, 0.0F}}));
     animation3d::Pose3D pose(skeleton);
@@ -252,7 +252,7 @@ TEST_F(Ragdoll3DTest, DrivesStepsAndReadsWithoutAllocating) {
 }
 
 TEST_F(Ragdoll3DTest, FollowsAnAnimatorAsKinematicBodiesAndShowsItsFallThroughItsModifier) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     Ragdoll3D ragdoll(world, makeOptions({}));
     const std::shared_ptr<animation3d::SkeletonModifier3D> modifier = ragdoll.getModifier();
@@ -299,7 +299,7 @@ TEST_F(Ragdoll3DTest, FollowsAnAnimatorAsKinematicBodiesAndShowsItsFallThroughIt
 
 // A display of 240 hertz updates the animator four times between two steps, and the ragdoll still walks with the animation instead of leaping ahead and back, and rests once the animation stops.
 TEST_F(Ragdoll3DTest, FollowsAnAnimatorOnAFastDisplay) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
     const std::shared_ptr<animation3d::SkeletonModifier3D> modifier = ragdoll.getModifier();
     modifier->bind(*skeleton);
@@ -321,7 +321,7 @@ TEST_F(Ragdoll3DTest, FollowsAnAnimatorOnAFastDisplay) {
 }
 
 TEST_F(Ragdoll3DTest, DrivesItsMotorsToThePoseBeforeItsModifier) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
     const std::shared_ptr<animation3d::SkeletonModifier3D> modifier = ragdoll.getModifier();
     modifier->bind(*skeleton);

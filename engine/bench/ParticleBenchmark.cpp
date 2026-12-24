@@ -10,10 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/GpuSimulation2D.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -74,7 +74,7 @@ class ParticleBenchmark final {
     }
 
     // A fountain whose rate keeps about `count` particles alive, with gravity, damping and both accelerations, as busy effects use.
-    [[nodiscard]] static particles2d::EmitterConfig fountain(const graphics::Texture& texture, std::size_t count) {
+    [[nodiscard]] static particles2d::EmitterConfig2D fountain(const graphics::Texture& texture, std::size_t count) {
         return {
             .texture = texture,
             .rate = static_cast<float>(count) / 1.5F,
@@ -91,20 +91,20 @@ class ParticleBenchmark final {
             .endSize = {0.0F, 2.0F},
             .spin = {-2.0F, 2.0F},
             .colors = {math::Color::white(), math::Color{1.0F, 0.6F, 0.2F, 1.0F}, math::Color::transparent()},
-            .shape = particles2d::EmitterConfig::Shape::Circle,
+            .shape = particles2d::EmitterConfig2D::Shape::Circle,
             .shapeSize = {20.0F, 0.0F},
         };
     }
 
     // Times each of `kFrames` updates of the emitters after one update that runs their prewarm.
-    static void measureUpdates(std::string_view name, std::vector<particles2d::Emitter>& emitters, core::JobSystem* jobs) {
-        for (particles2d::Emitter& emitter : emitters) {
+    static void measureUpdates(std::string_view name, std::vector<particles2d::ParticleEmitter2D>& emitters, core::JobSystem* jobs) {
+        for (particles2d::ParticleEmitter2D& emitter : emitters) {
             emitter.update(kStep);
         }
 
         // clang-format off
         BenchmarkTable::measureCold(name, kFrames, [&emitters, jobs] {
-            for (particles2d::Emitter& emitter : emitters) {
+            for (particles2d::ParticleEmitter2D& emitter : emitters) {
                 if (jobs != nullptr) {
                     emitter.update(kStep, *jobs);
                 } else {
@@ -116,13 +116,13 @@ class ParticleBenchmark final {
     }
 
     static void measureLarge(core::Engine& engine, const graphics::Texture& texture, bool parallel) {
-        std::vector<particles2d::Emitter> emitters;
+        std::vector<particles2d::ParticleEmitter2D> emitters;
         emitters.emplace_back(fountain(texture, 100000), 1);
         measureUpdates(std::string("One emitter of 100000 particles, ") + (parallel ? "job system" : "one thread"), emitters, parallel ? &engine.getJobs() : nullptr);
     }
 
     static void measureMany(core::Engine& engine, const graphics::Texture& texture) {
-        std::vector<particles2d::Emitter> emitters;
+        std::vector<particles2d::ParticleEmitter2D> emitters;
         for (std::uint64_t index = 0; index < 1000; ++index) {
             emitters.emplace_back(fountain(texture, 100), index);
         }
@@ -132,53 +132,53 @@ class ParticleBenchmark final {
 
     // Short lives replace every particle several times per second, so the cost is mostly spawning.
     static void measureSpawning(core::Engine& engine, const graphics::Texture& texture) {
-        particles2d::EmitterConfig config = fountain(texture, 20000);
+        particles2d::EmitterConfig2D config = fountain(texture, 20000);
         config.lifetime = {0.1F, 0.1F};
         config.rate = 200000.0F;
         config.prewarm = 0.0F;
-        std::vector<particles2d::Emitter> emitters;
+        std::vector<particles2d::ParticleEmitter2D> emitters;
         emitters.emplace_back(config, 2);
         measureUpdates("Spawning 200000 particles per second", emitters, &engine.getJobs());
     }
 
     // Turbulence samples noise twice for every particle, and the attractor and the floor test every particle each step.
     static void measureForces(core::Engine& engine, const graphics::Texture& texture) {
-        particles2d::EmitterConfig config = fountain(texture, 100000);
+        particles2d::EmitterConfig2D config = fountain(texture, 100000);
         config.turbulence = {.strength = 60.0F, .frequency = 0.01F, .speed = 0.5F};
         config.attractors = {{.position = {0.0F, -300.0F}, .strength = 200.0F, .radius = 400.0F}};
-        config.collision = {.type = particles2d::EmitterConfig::Collision::Type::Floor, .y = 200.0F, .bounce = 0.3F};
-        std::vector<particles2d::Emitter> emitters;
+        config.collision = {.type = particles2d::EmitterConfig2D::Collision::Type::Floor, .y = 200.0F, .bounce = 0.3F};
+        std::vector<particles2d::ParticleEmitter2D> emitters;
         emitters.emplace_back(config, 3);
         measureUpdates("One emitter of 100000 particles with turbulence, attractor, floor", emitters, &engine.getJobs());
     }
 
     // Every drop that reaches the ground spawns a splash of three particles in the emitter of its sub-emitter.
     static void measureSubEmitters(core::Engine& engine, const graphics::Texture& texture) {
-        const auto splash = std::make_shared<particles2d::EmitterConfig>(particles2d::EmitterConfig{.texture = texture, .maxParticles = 20000, .lifetime = {0.2F, 0.4F}, .speed = {80.0F, 200.0F}, .spread = 1.4F, .gravity = {0.0F, 900.0F}});
-        particles2d::EmitterConfig rain{.texture = texture, .rate = 2500.0F, .maxParticles = 4000, .lifetime = {2.0F, 2.0F}, .speed = {1200.0F, 1400.0F}, .direction = 1.6F, .spread = 0.04F, .bounds = math::Rect2D{-1000.0F, -100.0F, 2000.0F, 1100.0F}, .shape = particles2d::EmitterConfig::Shape::Rectangle, .shapeSize = {1000.0F, 10.0F}};
-        rain.subEmitters = {{.config = splash, .trigger = particles2d::EmitterConfig::SubEmitter::Trigger::Death, .count = {3, 3}}};
-        std::vector<particles2d::Emitter> emitters;
+        const auto splash = std::make_shared<particles2d::EmitterConfig2D>(particles2d::EmitterConfig2D{.texture = texture, .maxParticles = 20000, .lifetime = {0.2F, 0.4F}, .speed = {80.0F, 200.0F}, .spread = 1.4F, .gravity = {0.0F, 900.0F}});
+        particles2d::EmitterConfig2D rain{.texture = texture, .rate = 2500.0F, .maxParticles = 4000, .lifetime = {2.0F, 2.0F}, .speed = {1200.0F, 1400.0F}, .direction = 1.6F, .spread = 0.04F, .bounds = math::Rect2D{-1000.0F, -100.0F, 2000.0F, 1100.0F}, .shape = particles2d::EmitterConfig2D::Shape::Rectangle, .shapeSize = {1000.0F, 10.0F}};
+        rain.subEmitters = {{.config = splash, .trigger = particles2d::EmitterConfig2D::SubEmitter::Trigger::Death, .count = {3, 3}}};
+        std::vector<particles2d::ParticleEmitter2D> emitters;
         emitters.emplace_back(rain, 4);
         measureUpdates("Rain of 2500 drops per second that splash where they die", emitters, &engine.getJobs());
     }
 
     // Every particle draws a ribbon through its last eight positions, which the emitter builds as one mesh.
     static void measureTrails(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture) {
-        particles2d::EmitterConfig config = fountain(texture, 100);
+        particles2d::EmitterConfig2D config = fountain(texture, 100);
         config.trail = {.length = 8, .lifetime = 0.3F};
-        std::vector<particles2d::Emitter> emitters;
+        std::vector<particles2d::ParticleEmitter2D> emitters;
         for (std::uint64_t index = 0; index < 100; ++index) {
             emitters.emplace_back(config, index);
         }
 
         for (int frame = 0; frame < 30; ++frame) {
-            for (particles2d::Emitter& emitter : emitters) {
+            for (particles2d::ParticleEmitter2D& emitter : emitters) {
                 emitter.update(kStep);
             }
         }
 
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        const graphics2d::Camera camera;
+        const graphics2d::Camera2D camera;
         std::vector<double> milliseconds;
         gpu.resetFrames();
 
@@ -188,7 +188,7 @@ class ParticleBenchmark final {
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
 
-            for (const particles2d::Emitter& emitter : emitters) {
+            for (const particles2d::ParticleEmitter2D& emitter : emitters) {
                 emitter.draw(renderer);
             }
 
@@ -203,9 +203,9 @@ class ParticleBenchmark final {
     // Times the draw calls of the emitters alone, which build the instances of every particle, inside real frames.
     static void measureDraw(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        const graphics2d::Camera camera;
+        const graphics2d::Camera2D camera;
         for (const auto& [count, size] : {std::pair<std::size_t, std::size_t>{1, 100000}, std::pair<std::size_t, std::size_t>{1000, 100}}) {
-            std::vector<particles2d::Emitter> emitters;
+            std::vector<particles2d::ParticleEmitter2D> emitters;
             for (std::size_t index = 0; index < count; ++index) {
                 emitters.emplace_back(fountain(texture, size), index);
                 emitters.back().update(kStep);
@@ -220,7 +220,7 @@ class ParticleBenchmark final {
                 renderer.beginWorld(camera);
                 const auto start = std::chrono::steady_clock::now();
 
-                for (const particles2d::Emitter& emitter : emitters) {
+                for (const particles2d::ParticleEmitter2D& emitter : emitters) {
                     emitter.draw(renderer);
                 }
 
@@ -253,11 +253,11 @@ class ParticleBenchmark final {
         }
 
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        const graphics2d::Camera camera;
+        const graphics2d::Camera2D camera;
         for (const auto& [count, size] : {std::pair<std::size_t, std::size_t>{1, 100000}, std::pair<std::size_t, std::size_t>{1000, 100}}) {
-            particles2d::EmitterConfig config = fountain(texture, size);
-            config.simulation = particles2d::EmitterConfig::Simulation::Gpu;
-            std::vector<particles2d::Emitter> emitters;
+            particles2d::EmitterConfig2D config = fountain(texture, size);
+            config.simulation = particles2d::EmitterConfig2D::Simulation::Gpu;
+            std::vector<particles2d::ParticleEmitter2D> emitters;
             for (std::size_t index = 0; index < count; ++index) {
                 emitters.emplace_back(config, index, engine.getService<particles2d::Particles2DPlugin>().getGpuSimulation());
             }
@@ -267,13 +267,13 @@ class ParticleBenchmark final {
 
             for (int frame = 0; frame < kFrames; ++frame) {
                 const auto began = std::chrono::steady_clock::now();
-                for (particles2d::Emitter& emitter : emitters) {
+                for (particles2d::ParticleEmitter2D& emitter : emitters) {
                     emitter.update(kStep);
                 }
 
                 engine.getFrameComposer().beginFrame(engine.getService<graphics::Viewport>(), math::Color::black());
                 renderer.beginWorld(camera);
-                for (const particles2d::Emitter& emitter : emitters) {
+                for (const particles2d::ParticleEmitter2D& emitter : emitters) {
                     emitter.draw(renderer);
                 }
 

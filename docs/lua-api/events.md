@@ -397,7 +397,7 @@ end)
 | `moduleReloaded` | During hot reload, a changed Lua module reloaded in place, once for each module of a save, as [`haylen.hotReload`](hot-reload.md) describes. Queued. | `{module, path}` |
 | `packageChanged` | During hot reload, files of the package changed in place after the assets read from them reloaded, once for each save that the app applies without a restart, before its modules reload. | `{paths}`, the paths of the files in the package, such as `content/ui/theme.json`. |
 | `breadcrumbAdded` | The function `debug.addBreadcrumb()` added a breadcrumb, which a crash reporting or analytics plugin forwards to its service. | `{message, data, time}`, where `time` counts the seconds since 1970. |
-| `objectCreated`, `objectDestroyed` | While object events are on, a counted object was created or destroyed, as [`haylen.debug`](debug.md#object-counts-and-events) describes. Queued. | `{type, count}`, where `type` is a counter name such as `'haylen.Sprite'` or `'Texture'`. |
+| `objectCreated`, `objectDestroyed` | While object events are on, a counted object was created or destroyed, as [`haylen.debug`](debug.md#object-counts-and-events) describes. Queued. | `{type, count}`, where `type` is a counter name such as `'haylen.Sprite2D'` or `'Texture'`. |
 
 ```lua
 local events = require('haylen.events')

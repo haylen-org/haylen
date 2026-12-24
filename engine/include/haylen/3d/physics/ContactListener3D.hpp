@@ -1,6 +1,6 @@
 #pragma once
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/ContactEvent3D.hpp"
 
 namespace haylen::physics3d {
@@ -21,7 +21,7 @@ class ContactListener3D {
     ContactListener3D& operator=(const ContactListener3D&) = delete;
 
     // Tells whether two bodies whose filters collide may touch. A pair that a listener refuses does not touch in that step, and the world asks again in each step that their bounds overlap.
-    [[nodiscard]] virtual bool validate(const Body& first, const Body& second);
+    [[nodiscard]] virtual bool validate(const Body3D& first, const Body3D& second);
 
     // Changes the friction and restitution of a contact that begins or continues, which comes with its normal, approach speed and points, whose impulses are still zero.
     virtual void adjust(const ContactEvent3D& contact, Settings& settings);

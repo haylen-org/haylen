@@ -6,7 +6,7 @@
 
 namespace haylen::graphics2d {
 
-DebugDraw2D::DebugDraw2D(Renderer2D& drawing, text::Font& labels, const DrawOrder& drawOrder) : renderer(drawing), font(labels), order(drawOrder), destination(findDestination(drawing)), unitSize(drawing.getCanvasUnitSize()) {}
+DebugDraw2D::DebugDraw2D(Renderer2D& drawing, text::Font& labels, const DrawOrder2D& drawOrder) : renderer(drawing), font(labels), order(drawOrder), destination(findDestination(drawing)), unitSize(drawing.getCanvasUnitSize()) {}
 
 debug::DrawingDestination DebugDraw2D::findDestination(const Renderer2D& renderer) {
     switch (renderer.getCanvasKind()) {

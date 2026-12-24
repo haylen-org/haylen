@@ -3,9 +3,9 @@
 #include <numbers>
 #include <optional>
 
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -17,7 +17,7 @@ namespace haylen::graphics2d {
 class AtlasRegion2DTest : public ::testing::Test {
   protected:
     // A frame of 16 by 16 pixels trimmed to the 8 by 8 pixels at 2, 4, with a body box over the pixels it keeps and a hand at its right edge.
-    [[nodiscard]] static animation2d::SpriteFrame makeTrimmedFrame() {
+    [[nodiscard]] static animation2d::SpriteFrame2D makeTrimmedFrame() {
         return {
             .source = {40.0F, 8.0F, 8.0F, 8.0F},
             .offset = {2.0F, 4.0F},
@@ -31,10 +31,10 @@ class AtlasRegion2DTest : public ::testing::Test {
 TEST_F(AtlasRegion2DTest, ShowsTrimmedFramesAtTheirPivotMirroredWhereTheSpriteFlips) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(64, 32));
-    const animation2d::SpriteFrame frame = makeTrimmedFrame();
+    const animation2d::SpriteFrame2D frame = makeTrimmedFrame();
     const AtlasRegion2D region(frame);
 
-    Sprite sprite{.position = {100.0F, 50.0F}, .rotation = 0.5F};
+    Sprite2D sprite{.position = {100.0F, 50.0F}, .rotation = 0.5F};
     region.apply(sprite, texture, {0.5F, 0.5F});
     EXPECT_EQ(sprite.texture, texture);
     EXPECT_EQ(sprite.source, frame.source);
@@ -48,16 +48,16 @@ TEST_F(AtlasRegion2DTest, ShowsTrimmedFramesAtTheirPivotMirroredWhereTheSpriteFl
     EXPECT_EQ(sprite.pivot, math::Vec2(0.25F, 0.5F));
 
     // A frame with a pivot of its own keeps it, whatever pivot the caller gives.
-    animation2d::SpriteFrame pinned = frame;
+    animation2d::SpriteFrame2D pinned = frame;
     pinned.pivot = math::Vec2{10.0F, 12.0F};
     EXPECT_EQ(AtlasRegion2D(pinned).getPivot({0.5F, 0.5F}, {}), math::Vec2(1.0F, 1.0F));
     EXPECT_EQ(AtlasRegion2D(pinned).getPivot({0.5F, 0.5F}, {.vertical = true}), math::Vec2(1.0F, 0.0F));
 }
 
 TEST_F(AtlasRegion2DTest, PlacesBoxesAndPointsThroughTheSprite) {
-    const animation2d::SpriteFrame frame = makeTrimmedFrame();
+    const animation2d::SpriteFrame2D frame = makeTrimmedFrame();
     const AtlasRegion2D region(frame);
-    Sprite sprite{.position = {100.0F, 50.0F}, .size = {8.0F, 8.0F}, .pivot = region.getPivot({0.5F, 0.5F}, {})};
+    Sprite2D sprite{.position = {100.0F, 50.0F}, .size = {8.0F, 8.0F}, .pivot = region.getPivot({0.5F, 0.5F}, {})};
 
     const std::optional<math::Rect2D> body = region.getBox("body", sprite);
     ASSERT_TRUE(body.has_value());

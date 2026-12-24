@@ -43,7 +43,7 @@ A shape that a formula describes needs no edits. The method `field:fill` asks a 
 
 A game that saves a solid keeps the distances of `field:values` and the paint of `field:colors`, and gives them back with `field:setValues` and `field:setColors`. Both are [float buffers](../lua-api/collections.md#floatbuffer), which every function that takes bytes writes as they are.
 
-A model becomes a solid too. The option `mesh` takes the [`MeshBvh`](spatial.md) of a closed mesh, and the method `field:addMesh` joins one to a solid that exists, so a player digs into a statue that an artist made, and [particles](particles.md#distance-fields) bounce off it. The mesh must be closed, since a mesh with holes has no inside.
+A model becomes a solid too. The option `mesh` takes the [`MeshBvh3D`](spatial.md) of a closed mesh, and the method `field:addMesh` joins one to a solid that exists, so a player digs into a statue that an artist made, and [particles](particles.md#distance-fields) bounce off it. The mesh must be closed, since a mesh with holes has no inside.
 
 ## From the solid to triangles
 

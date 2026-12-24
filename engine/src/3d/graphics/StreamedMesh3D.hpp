@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "3d/graphics/MeshStream3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/graphics/StreamedResource.hpp"
@@ -66,7 +66,7 @@ class StreamedMesh3D final : public graphics::StreamedResource {
       private:
         std::shared_ptr<const MeshStream3D> stream;
         std::size_t level = 0;
-        gltf::Document document;
+        gltf::GltfDocument3D document;
         ModelData3D::Mesh mesh;
     };
 

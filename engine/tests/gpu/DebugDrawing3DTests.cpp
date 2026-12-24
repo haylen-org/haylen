@@ -17,12 +17,12 @@
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
-#include "haylen/3d/physics/World.hpp"
-#include "haylen/3d/physics/WorldSettings.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/WorldSettings3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -108,17 +108,17 @@ class GpuDebugDrawing3DTest : public test::Renderer3DFixture {
 TEST_P(GpuDebugDrawing3DTest, DrawsTheBodiesAndJointsOfThePhysicsBehindTheSurfacesInFrontOfThem) {
     physics3d::Physics3DPlugin& physics = fixture->engine().getService<physics3d::Physics3DPlugin>();
     const std::shared_ptr<nodes::World> nodesWorld = fixture->engine().getService<nodes::NodesPlugin>().createWorld();
-    physics3d::WorldSettings settings = physics.getDefaultSettings();
+    physics3d::WorldSettings3D settings = physics.getDefaultSettings();
     settings.gravity = {};
-    const std::shared_ptr<physics3d::World> bodies = physics.createWorld(*nodesWorld, settings);
+    const std::shared_ptr<physics3d::PhysicsWorld3D> bodies = physics.createWorld(*nodesWorld, settings);
     // clang-format off
     const auto makeBox = [&physics](math::Vec3 size) {
         return physics.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = size}});
     };
     // clang-format on
-    static_cast<void>(bodies->addBody({.type = physics3d::Body::Type::Static, .shape = makeBox({3.0F, 0.2F, 2.0F}), .position = {0.0F, -1.2F, 0.0F}}));
-    const physics3d::Body crate = bodies->addBody({.shape = makeBox({1.0F, 1.0F, 1.0F}), .position = {0.4F, 0.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), 0.5F)});
-    static_cast<void>(bodies->addJoint(physics3d::Joint::Type::Hinge, crate, std::nullopt, {.point = {0.4F, 0.9F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -0.5F, .upper = 0.5F}));
+    static_cast<void>(bodies->addBody({.type = physics3d::Body3D::Type::Static, .shape = makeBox({3.0F, 0.2F, 2.0F}), .position = {0.0F, -1.2F, 0.0F}}));
+    const physics3d::Body3D crate = bodies->addBody({.shape = makeBox({1.0F, 1.0F, 1.0F}), .position = {0.4F, 0.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), 0.5F)});
+    static_cast<void>(bodies->addJoint(physics3d::Joint3D::Type::Hinge, crate, std::nullopt, {.point = {0.4F, 0.9F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -0.5F, .upper = 0.5F}));
 
     useSize(kSide);
     debugging().setDrawing(physics3d::Physics3DPlugin::kDrawing, true);

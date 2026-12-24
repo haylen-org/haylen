@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Emitter.hpp"
@@ -166,7 +166,7 @@ class DebugServicesTest : public ::testing::Test {
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([](core::Engine& engine) {
             graphics2d::Renderer2D& renderer = engine.getService<graphics2d::Renderer2D>();
-            const graphics2d::Camera camera;
+            const graphics2d::Camera2D camera;
             renderer.beginWorld(camera);
             renderer.drawCircle({10.0F, 10.0F}, 4.0F, math::Color::white());
             renderer.beginScreen();

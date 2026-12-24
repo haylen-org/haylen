@@ -7,11 +7,11 @@
 #include <string>
 #include <vector>
 
-#include "2d/graphics/GpuInstance.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/PartColors.hpp"
+#include "2d/graphics/GpuInstance2D.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
+#include "haylen/2d/graphics/PartColors2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/SpriteBatch.hpp"
+#include "haylen/2d/graphics/SpriteBatch2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -35,8 +35,8 @@ class PartMask2DTest : public ::testing::Test {
 
 // The record after a recolored sprite holds the colors of its red, green, blue and yellow parts in its first sixteen bytes.
 TEST_F(PartMask2DTest, PacksThePartColorsIntoTheRecordAfterTheSprite) {
-    const haylen::graphics2d::PartColors colors{.red = haylen::math::Color::fromHex(0xC03030FFU), .green = haylen::math::Color::fromHex(0x30C030FFU), .blue = haylen::math::Color::fromHex(0x3030C080U), .yellow = haylen::math::Color::transparent()};
-    const haylen::graphics2d::GpuInstance packed = haylen::graphics2d::GpuInstance::makeParts(colors);
+    const haylen::graphics2d::PartColors2D colors{.red = haylen::math::Color::fromHex(0xC03030FFU), .green = haylen::math::Color::fromHex(0x30C030FFU), .blue = haylen::math::Color::fromHex(0x3030C080U), .yellow = haylen::math::Color::transparent()};
+    const haylen::graphics2d::GpuInstance2D packed = haylen::graphics2d::GpuInstance2D::makeParts(colors);
     std::array<std::uint32_t, 4> read{};
     std::memcpy(read.data(), &packed, sizeof(read));
     EXPECT_EQ(read[0], colors.red.toRgba8());
@@ -49,8 +49,8 @@ TEST_F(PartMask2DTest, PacksThePartColorsIntoTheRecordAfterTheSprite) {
 TEST_F(PartMask2DTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
     const haylen::graphics::Texture texture = makeTexture();
     const haylen::graphics::Texture mask = makeTexture();
-    const std::vector<haylen::graphics2d::SpriteInstance> sprites(5, haylen::graphics2d::SpriteInstance{.size = {8.0F, 8.0F}});
-    const std::vector<haylen::graphics2d::PartColors> colors{haylen::graphics2d::PartColors{.red = haylen::math::Color::black()}};
+    const std::vector<haylen::graphics2d::SpriteInstance2D> sprites(5, haylen::graphics2d::SpriteInstance2D{.size = {8.0F, 8.0F}});
+    const std::vector<haylen::graphics2d::PartColors2D> colors{haylen::graphics2d::PartColors2D{.red = haylen::math::Color::black()}};
 
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
@@ -69,7 +69,7 @@ TEST_F(PartMask2DTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
     // A canvas that sorts by y sorts every recolored sprite of a batch on its own.
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats sorted = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        haylen::graphics2d::Camera camera;
+        haylen::graphics2d::Camera2D camera;
         engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
         engine.getService<haylen::graphics2d::Renderer2D>().drawBatch(texture, sprites, {.partMask = mask});
     });
@@ -83,37 +83,37 @@ TEST_F(PartMask2DTest, RejectsMaterialsBakedBatchesAndTheirOwnTarget) {
     const haylen::graphics::Texture texture = makeTexture();
     const haylen::graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
     haylen::graphics2d::Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
-    const std::vector<haylen::graphics2d::SpriteInstance> sprites(2);
-    const haylen::graphics2d::StaticSpriteBatch baked = renderer.createStaticBatch(texture, sprites);
+    const std::vector<haylen::graphics2d::SpriteInstance2D> sprites(2);
+    const haylen::graphics2d::StaticSpriteBatch2D baked = renderer.createStaticBatch(texture, sprites);
 
     renderer.beginScreen();
     EXPECT_THROW(renderer.drawStatic(baked, {.partMask = texture}), std::invalid_argument);
-    haylen::graphics2d::Camera camera;
+    haylen::graphics2d::Camera2D camera;
     renderer.beginTarget(target, camera);
     EXPECT_THROW(renderer.draw({.texture = texture, .order = {.partMask = target.getTexture()}}), std::invalid_argument);
     fixture.frames(1);
 }
 
 TEST_F(PartMask2DTest, KeepsThePartColorsOfABatchWithItsSprites) {
-    haylen::graphics2d::SpriteBatch batch(makeTexture());
+    haylen::graphics2d::SpriteBatch2D batch(makeTexture());
     batch.add({});
     batch.add({});
-    EXPECT_EQ(batch.getPartColors(1), haylen::graphics2d::PartColors{});
+    EXPECT_EQ(batch.getPartColors(1), haylen::graphics2d::PartColors2D{});
 
     batch.setPartColors(1, {.blue = haylen::math::Color::black()});
     batch.add({});
     EXPECT_EQ(batch.getPartColors(1).blue, haylen::math::Color::black());
-    EXPECT_EQ(batch.getPartColors(2), haylen::graphics2d::PartColors{});
+    EXPECT_EQ(batch.getPartColors(2), haylen::graphics2d::PartColors2D{});
 
     batch.remove(0);
     EXPECT_EQ(batch.getPartColors(0).blue, haylen::math::Color::black());
     batch.resize(4);
-    EXPECT_EQ(batch.getPartColors(3), haylen::graphics2d::PartColors{});
+    EXPECT_EQ(batch.getPartColors(3), haylen::graphics2d::PartColors2D{});
     EXPECT_THROW(batch.setPartColors(4, {}), std::out_of_range);
     EXPECT_THROW(static_cast<void>(batch.getPartColors(4)), std::out_of_range);
     batch.clear();
     batch.add({});
-    EXPECT_EQ(batch.getPartColors(0), haylen::graphics2d::PartColors{});
+    EXPECT_EQ(batch.getPartColors(0), haylen::graphics2d::PartColors2D{});
 }
 
 TEST_F(PartMask2DTest, RecolorsFromLua) {

@@ -12,7 +12,7 @@
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -52,7 +52,7 @@ void Animators2DService::readPose(std::uint64_t tree, std::uint64_t node, Animat
 
         for (std::size_t bone = 0; bone < bones.size(); ++bone) {
             const Pose2D::BonePose& own = bones[bone];
-            const nodes2d::Placement2D place = local ? nodes2d::Placement2D{.position = own.position, .rotation = own.rotation, .scale = own.scale} : nodes2d::Placement2D::of(pose->getBoneWorld(bone));
+            const nodes2d::NodePlacement2D place = local ? nodes2d::NodePlacement2D{.position = own.position, .rotation = own.rotation, .scale = own.scale} : nodes2d::NodePlacement2D::of(pose->getBoneWorld(bone));
             const std::span<float, kBoneFloats> written = floats.subspan(bone * kBoneFloats).first<kBoneFloats>();
             written[0] = place.position.x;
             written[1] = place.position.y;

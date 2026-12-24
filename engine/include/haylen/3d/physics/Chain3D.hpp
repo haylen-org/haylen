@@ -5,16 +5,16 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/CollisionFilter.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // A chain of a 3D world, such as a chain, a rope of rigid segments or a cable: links of one shape in a line from `start` to `end`, each a dynamic body joined to the next by a point joint at the end they share. It hangs from `startBody` at `start`, or from the world there with `pinStart`, and holds `endBody` at `end`, or hangs from the world there too with `pinEnd`. Light links that hold a heavy load or take a hard pull stretch, tremble and come apart, since the solver moves them much more than the load, so with `tethers` a chain that hangs from something ties each link and the end body to its start with a distance joint that lets it come no farther than its length along the chain, as the long range attachments of cloth do, which holds the chain at its length under a heavy load and a hard pull along it. A joint of the chain that breaks or goes takes the tethers past it after that step, so the pieces of a broken chain fall apart. It owns its links and joints and takes them out of the world when it is destroyed, and it must go before its world.
 class Chain3D final {
@@ -33,15 +33,15 @@ class Chain3D final {
         float angularDamping = 0.2F;
         bool pinStart = false;
         bool pinEnd = false;
-        std::optional<Body> startBody{};
-        std::optional<Body> endBody{};
+        std::optional<Body3D> startBody{};
+        std::optional<Body3D> endBody{};
         bool tethers = true;
         std::optional<float> breakForce{};
-        CollisionFilter filter{};
+        CollisionFilter3D filter{};
     };
 
-    // Throws `std::invalid_argument` with a sentence that names the option for a count of links out of range, ends that coincide, a radius that is not positive, an end that both hangs from a body and is pinned, an end body that is not a live body of the world and the values that `World::addBody` and `World::addJoint` refuse, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed. A chain that fails leaves none of its bodies in the world.
-    Chain3D(World& owner, Options settings);
+    // Throws `std::invalid_argument` with a sentence that names the option for a count of links out of range, ends that coincide, a radius that is not positive, an end that both hangs from a body and is pinned, an end body that is not a live body of the world and the values that `PhysicsWorld3D::addBody` and `PhysicsWorld3D::addJoint` refuse, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed. A chain that fails leaves none of its bodies in the world.
+    Chain3D(PhysicsWorld3D& owner, Options settings);
     ~Chain3D();
 
     Chain3D(const Chain3D&) = delete;
@@ -56,10 +56,10 @@ class Chain3D final {
     }
 
     // Throws `std::out_of_range` for a link past the last one.
-    [[nodiscard]] Body getLink(std::size_t index) const;
+    [[nodiscard]] Body3D getLink(std::size_t index) const;
 
     // The joint before the link of the index, to the link before it or to the start of the chain, and with the index of the link count the joint to the end, or nothing where the chain hangs free. Throws `std::out_of_range` past the joint to the end.
-    [[nodiscard]] std::optional<Joint> getJoint(std::size_t index) const;
+    [[nodiscard]] std::optional<Joint3D> getJoint(std::size_t index) const;
 
     // The length of a link and of the whole chain at rest, in meters.
     [[nodiscard]] float getLinkLength() const noexcept {
@@ -83,14 +83,14 @@ class Chain3D final {
   private:
     // A link of the chain: its body, the joint that holds it to the link before it or to the start, and its tether to the start.
     struct Link {
-        Body body;
-        std::optional<Joint> joint{};
-        std::optional<Joint> tether{};
+        Body3D body;
+        std::optional<Joint3D> joint{};
+        std::optional<Joint3D> tether{};
     };
 
     // An end of the chain as a point in the space of the body it hangs from, or a point of the world.
     struct Anchor {
-        std::optional<Body> body{};
+        std::optional<Body3D> body{};
         math::Vec3 local{};
     };
 
@@ -98,20 +98,20 @@ class Chain3D final {
     void requireLive() const;
     void build();
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> linkShape() const;
-    [[nodiscard]] static Anchor anchorOn(const std::optional<Body>& body, math::Vec3 point);
+    [[nodiscard]] static Anchor anchorOn(const std::optional<Body3D>& body, math::Vec3 point);
     [[nodiscard]] static math::Vec3 pointOf(const Anchor& anchor);
-    [[nodiscard]] math::Vec3 endOf(const Body& link, float side) const;
+    [[nodiscard]] math::Vec3 endOf(const Body3D& link, float side) const;
 
     void shift(math::Vec3 offset);
 
     // Takes out the tethers past the first joint that went, after each step.
     void cutBroken();
 
-    World& world;
+    PhysicsWorld3D& world;
     Options options;
     std::vector<Link> links;
-    std::optional<Joint> endJoint{};
-    std::optional<Joint> endTether{};
+    std::optional<Joint3D> endJoint{};
+    std::optional<Joint3D> endTether{};
     Anchor first{};
     Anchor last{};
     float linkLength = 0.0F;

@@ -5,7 +5,7 @@
 #include <numbers>
 #include <stdexcept>
 
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/TextPath2D.hpp"
 #include "haylen/math/Spline2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -60,7 +60,7 @@ TEST(TextPath2DTest, PlacesTextByItsAlignmentAndOffset) {
 
 // A closed circle of a path and a closed spline keep their closing, and lines within a fine tolerance of the curve have nearly its length.
 TEST(TextPath2DTest, FollowsTheCurvesOfPathsAndSplines) {
-    Path circle;
+    Path2D circle;
     circle.arc({}, 10.0F, 0.0F, 2.0F * std::numbers::pi_v<float>);
     circle.close();
     const TextPath2D around = TextPath2D::fromPath(circle, 0.01F);
@@ -82,7 +82,7 @@ TEST(TextPath2DTest, RefusesWhatHasNoLineToFollow) {
     TextPath2D path(line);
     EXPECT_THROW(path.setOffset(std::numeric_limits<float>::infinity()), std::invalid_argument);
 
-    Path two;
+    Path2D two;
     two.moveTo({0.0F, 0.0F});
     two.lineTo({1.0F, 0.0F});
     two.moveTo({0.0F, 1.0F});

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `a8f04a34931abaf35a0e658a656dfa3782d757605f11acb7045a06e35bd1aef7`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `f02126b8991a8191480213df0238c9dc4b4f2534ba87fba91074cb196ebf0139`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -40,7 +40,7 @@ typedef struct HaylenNavigation2DLink2D {
 static const uint64_t HAYLEN_NAVIGATION2D_LINK2D_TYPE = 0x1B5167B5A7EAE3A6ULL;
 
 // The geometry that a mesh bakes from, which the engine checked: polygons with the area that each paints, in the order they paint, and the links.
-typedef struct HaylenNavigation2DGeometry2D {
+typedef struct HaylenNavigation2DNavGeometry2D {
     HaylenStruct header;
     const HaylenString* areas;
     size_t areasCount;
@@ -52,10 +52,10 @@ typedef struct HaylenNavigation2DGeometry2D {
     size_t polygonAreasCount;
     const HaylenNavigation2DLink2D* links;
     size_t linksCount;
-} HaylenNavigation2DGeometry2D;
+} HaylenNavigation2DNavGeometry2D;
 
-// The id of the type of `HaylenNavigation2DGeometry2D`, the hash of `haylen.navigation2d.Geometry2D`.
-static const uint64_t HAYLEN_NAVIGATION2D_GEOMETRY2D_TYPE = 0x8C30866914311B46ULL;
+// The id of the type of `HaylenNavigation2DNavGeometry2D`, the hash of `haylen.navigation2d.NavGeometry2D`.
+static const uint64_t HAYLEN_NAVIGATION2D_NAV_GEOMETRY2D_TYPE = 0x798354829D7B1FE7ULL;
 
 // How a mesh bakes, which the engine checked, in the units of the world.
 typedef struct HaylenNavigation2DBakeSettings2D {
@@ -404,7 +404,7 @@ typedef struct HaylenNavigation2DNavMesh2DTable {
     // Returns a link.
     HaylenResult (*getLink)(void* self, uint32_t id, HaylenNavigation2DNavMesh2DFoundLink* result, HaylenError* error);
     // Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`.
-    HaylenResult (*rebuild)(void* self, const HaylenNavigation2DGeometry2D* geometry, HaylenRect area, HaylenError* error);
+    HaylenResult (*rebuild)(void* self, const HaylenNavigation2DNavGeometry2D* geometry, HaylenRect area, HaylenError* error);
     // Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished.
     HaylenResult (*update)(void* self, HaylenError* error);
     // Calls back on the frame thread once no tile waits to rebuild, at once when none waits, or once a rebuild failed.
@@ -424,7 +424,7 @@ typedef struct HaylenNavigation2DBackend2DTable {
     // Returns the name that apps choose the backend by, such as `delaunay`.
     HaylenString (*getName)(void* self);
     // Bakes a mesh from geometry that holds polygons, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake.
-    HaylenResult (*bake)(void* self, const HaylenNavigation2DGeometry2D* geometry, const HaylenNavigation2DBakeSettings2D* settings, HaylenObject* result, HaylenError* error);
+    HaylenResult (*bake)(void* self, const HaylenNavigation2DNavGeometry2D* geometry, const HaylenNavigation2DBakeSettings2D* settings, HaylenObject* result, HaylenError* error);
     // Reads the bytes of a file that `encode` of a mesh of this backend wrote, failing with `invalid` and a sentence that names the file for bytes that are damaged or that another backend or version wrote.
     HaylenResult (*decode)(void* self, HaylenBytes bytes, HaylenString file, HaylenObject* result, HaylenError* error);
 } HaylenNavigation2DBackend2DTable;

@@ -19,9 +19,9 @@
 
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Node.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfNode3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -92,7 +92,7 @@ class ModelExport3DTest : public ::testing::Test {
     }
 
     // Writes the copy into a file and reads it back.
-    [[nodiscard]] gltf::Document write(const Placed& source, const ModelExport3D& options = {}) {
+    [[nodiscard]] gltf::GltfDocument3D write(const Placed& source, const ModelExport3D& options = {}) {
         std::optional<std::vector<std::uint8_t>> file;
         std::string failure;
         bool done = false;
@@ -110,13 +110,13 @@ class ModelExport3DTest : public ::testing::Test {
             throw std::runtime_error("The export wrote no file. " + failure);
         }
 
-        return gltf::Reader::read(*file, "export.glb");
+        return gltf::GltfReader3D::read(*file, "export.glb");
     }
 
     // Writes the copy into a file and places the model that the file gives.
     [[nodiscard]] Placed writeAndPlace(const Placed& source, const ModelExport3D& options = {}) {
         const graphics::ImageDecoders decoders;
-        const gltf::Document document = write(source, options);
+        const gltf::GltfDocument3D document = write(source, options);
         return place(graphics().createModel(app.engine().getGraphics(), ModelData3D::fromGltf(document, app.engine().getGraphics().getGpu().getCapabilities(), decoders, {})));
     }
 
@@ -351,7 +351,7 @@ TEST_F(ModelExport3DTest, OpensTheFileOfAMeshThatLacksTheCoordinatesOfItsMaps) {
     triangle.positions = {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
     graphics().setMesh(single.findComponent(graphics().getMeshType()), Mesh3D::create(device, triangle, {.keepData = true}), {Material3D::create(options)});
 
-    const gltf::Document document = write({.world = source.world, .root = single});
+    const gltf::GltfDocument3D document = write({.world = source.world, .root = single});
     EXPECT_TRUE(document.meshes.at(0).primitives.at(0).findAttribute("TEXCOORD_0"));
 }
 
@@ -410,7 +410,7 @@ TEST_F(ModelExport3DTest, KeepsTheBakedLight) {
 
     for (const ModelExport3D& options : {ModelExport3D{}, ModelExport3D{.images = ModelExport3D::Images::Jpeg, .quantize = true, .compress = ModelExport3D::Compression::Meshopt}}) {
         SCOPED_TRACE(options.quantize);
-        const gltf::Document document = write(source, options);
+        const gltf::GltfDocument3D document = write(source, options);
         for (const char* const extension : {"HAYLEN_light_probes", "HAYLEN_lightmap", "HAYLEN_reflection_probe"}) {
             EXPECT_EQ(std::ranges::count(document.extensionsUsed, extension), 1) << extension;
             EXPECT_EQ(std::ranges::count(document.extensionsRequired, extension), 0) << extension;
@@ -471,7 +471,7 @@ TEST_F(ModelExport3DTest, KeepsTheTrianglesInFewerBytes) {
         const ModelData3D expected = ModelData3D::fromGltfWithoutImages(write(source));
         for (const Case& entry : cases) {
             SCOPED_TRACE(std::string(path) + " " + *entry.required.rbegin());
-            const gltf::Document document = write(source, entry.options);
+            const gltf::GltfDocument3D document = write(source, entry.options);
             EXPECT_EQ(std::set<std::string>(document.extensionsRequired.begin(), document.extensionsRequired.end()), entry.required);
             const ModelData3D model = ModelData3D::fromGltfWithoutImages(document);
             ASSERT_EQ(model.meshes.size(), expected.meshes.size());
@@ -503,8 +503,8 @@ TEST_F(ModelExport3DTest, KeepsTheMotionOfACharacter) {
     const nodes3d::Node3D sword = source.root.add({.name = "Sword"});
     graphics().setMesh(sword.addComponent(graphics().getMeshType()), blade, getInstances(rack).materials[0]);
     static_cast<void>(sword.addComponent(app.engine().getService<animation3d::Animation3DPlugin>().getBoneAttachmentType(), {{"bone", "Head"}, {"offsetPosition", {0.0F, 0.5F, 0.0F}}}));
-    const gltf::Document document = write(source);
-    const auto held = std::ranges::find(document.nodes, "Sword", &gltf::Node::name);
+    const gltf::GltfDocument3D document = write(source);
+    const auto held = std::ranges::find(document.nodes, "Sword", &gltf::GltfNode3D::name);
     ASSERT_NE(held, document.nodes.end());
     ASSERT_TRUE(held->parent);
     EXPECT_EQ(document.nodes[*held->parent].name, "Head");

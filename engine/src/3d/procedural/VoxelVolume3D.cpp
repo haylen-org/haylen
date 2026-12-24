@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/3d/spatial/GridRay.hpp"
+#include "haylen/3d/spatial/GridRay3D.hpp"
 
 namespace haylen::procedural3d {
 
@@ -28,20 +28,20 @@ void VoxelVolume3D::check(const Options& value) {
     }
 }
 
-std::uint64_t VoxelVolume3D::getKey(const spatial3d::Cell& chunk) noexcept {
+std::uint64_t VoxelVolume3D::getKey(const spatial3d::Cell3D& chunk) noexcept {
     const auto bias = [](int value) { return static_cast<std::uint64_t>(value + kKeyBias); };
     return (bias(chunk.y) << (2 * kKeyBits)) | (bias(chunk.z) << kKeyBits) | bias(chunk.x);
 }
 
-spatial3d::Cell VoxelVolume3D::getChunk(std::uint64_t key) noexcept {
+spatial3d::Cell3D VoxelVolume3D::getChunk(std::uint64_t key) noexcept {
     const auto take = [key](int shift) { return static_cast<int>((key >> shift) & ((std::uint64_t{1} << kKeyBits) - 1)) - kKeyBias; };
     return {take(0), take(2 * kKeyBits), take(kKeyBits)};
 }
 
-template <typename Keys> std::vector<spatial3d::Cell> VoxelVolume3D::sortChunks(const Keys& keys) {
+template <typename Keys> std::vector<spatial3d::Cell3D> VoxelVolume3D::sortChunks(const Keys& keys) {
     std::vector<std::uint64_t> sorted(keys.begin(), keys.end());
     std::ranges::sort(sorted);
-    std::vector<spatial3d::Cell> cells;
+    std::vector<spatial3d::Cell3D> cells;
     cells.reserve(sorted.size());
     for (const std::uint64_t key : sorted) {
         cells.push_back(getChunk(key));
@@ -50,7 +50,7 @@ template <typename Keys> std::vector<spatial3d::Cell> VoxelVolume3D::sortChunks(
     return cells;
 }
 
-void VoxelVolume3D::check(const spatial3d::Cell& low, const spatial3d::Cell& high) {
+void VoxelVolume3D::check(const spatial3d::Cell3D& low, const spatial3d::Cell3D& high) {
     const std::array<std::pair<int, int>, 3> sides{{{low.x, high.x}, {low.y, high.y}, {low.z, high.z}}};
     std::uint64_t count = 1;
     for (const auto& [first, last] : sides) {
@@ -65,7 +65,7 @@ void VoxelVolume3D::check(const spatial3d::Cell& low, const spatial3d::Cell& hig
     }
 }
 
-spatial3d::Cell VoxelVolume3D::getChunkOf(const spatial3d::Cell& cell) const noexcept {
+spatial3d::Cell3D VoxelVolume3D::getChunkOf(const spatial3d::Cell3D& cell) const noexcept {
     // clang-format off
     const auto divide = [this](int value) {
         return value / options.chunkSize - (value % options.chunkSize < 0 ? 1 : 0);
@@ -74,8 +74,8 @@ spatial3d::Cell VoxelVolume3D::getChunkOf(const spatial3d::Cell& cell) const noe
     return {divide(cell.x), divide(cell.y), divide(cell.z)};
 }
 
-VoxelVolume3D::Block VoxelVolume3D::getBlock(const spatial3d::Cell& cell) const noexcept {
-    const spatial3d::Cell chunk = getChunkOf(cell);
+VoxelVolume3D::Block VoxelVolume3D::getBlock(const spatial3d::Cell3D& cell) const noexcept {
+    const spatial3d::Cell3D chunk = getChunkOf(cell);
     const std::span<const Block> blocks = getChunkBlocks(chunk);
     if (blocks.empty()) {
         return kAir;
@@ -84,7 +84,7 @@ VoxelVolume3D::Block VoxelVolume3D::getBlock(const spatial3d::Cell& cell) const 
     return blocks[getIndex(cell.x - chunk.x * options.chunkSize, cell.y - chunk.y * options.chunkSize, cell.z - chunk.z * options.chunkSize)];
 }
 
-std::span<const VoxelVolume3D::Block> VoxelVolume3D::getChunkBlocks(const spatial3d::Cell& chunk) const noexcept {
+std::span<const VoxelVolume3D::Block> VoxelVolume3D::getChunkBlocks(const spatial3d::Cell3D& chunk) const noexcept {
     const bool isInside = std::max({chunk.x, chunk.y, chunk.z}) < kKeyBias && std::min({chunk.x, chunk.y, chunk.z}) > -kKeyBias;
     const auto found = isInside ? chunks.find(getKey(chunk)) : chunks.end();
     if (found == chunks.end()) {
@@ -94,14 +94,14 @@ std::span<const VoxelVolume3D::Block> VoxelVolume3D::getChunkBlocks(const spatia
     return found->second.blocks;
 }
 
-template <typename Write> void VoxelVolume3D::change(const spatial3d::Cell& low, const spatial3d::Cell& high, const Write& write) {
-    const spatial3d::Cell first = getChunkOf(low);
-    const spatial3d::Cell last = getChunkOf(high);
+template <typename Write> void VoxelVolume3D::change(const spatial3d::Cell3D& low, const spatial3d::Cell3D& high, const Write& write) {
+    const spatial3d::Cell3D first = getChunkOf(low);
+    const spatial3d::Cell3D last = getChunkOf(high);
     const int side = options.chunkSize;
     for (int layer = first.z; layer <= last.z; ++layer) {
         for (int row = first.y; row <= last.y; ++row) {
             for (int column = first.x; column <= last.x; ++column) {
-                const spatial3d::Cell corner{column * side, row * side, layer * side};
+                const spatial3d::Cell3D corner{column * side, row * side, layer * side};
                 const Part part{
                     {std::max(low.x - corner.x, 0), std::max(low.y - corner.y, 0), std::max(low.z - corner.z, 0)},
                     {std::min(high.x - corner.x, side - 1), std::min(high.y - corner.y, side - 1), std::min(high.z - corner.z, side - 1)},
@@ -114,8 +114,8 @@ template <typename Write> void VoxelVolume3D::change(const spatial3d::Cell& low,
     refitReach();
 }
 
-template <typename Write> void VoxelVolume3D::changeChunk(const spatial3d::Cell& chunk, const Part& part, const Write& write) {
-    const spatial3d::Cell corner{chunk.x * options.chunkSize, chunk.y * options.chunkSize, chunk.z * options.chunkSize};
+template <typename Write> void VoxelVolume3D::changeChunk(const spatial3d::Cell3D& chunk, const Part& part, const Write& write) {
+    const spatial3d::Cell3D corner{chunk.x * options.chunkSize, chunk.y * options.chunkSize, chunk.z * options.chunkSize};
     const std::uint64_t key = getKey(chunk);
     auto found = chunks.find(key);
     constexpr int kNone = std::numeric_limits<int>::max();
@@ -125,7 +125,7 @@ template <typename Write> void VoxelVolume3D::changeChunk(const spatial3d::Cell&
             for (int x = part.low.x; x <= part.high.x; ++x) {
                 const std::size_t index = getIndex(x, y, z);
                 const Block before = found == chunks.end() ? kAir : found->second.blocks[index];
-                const Block after = write(spatial3d::Cell{corner.x + x, corner.y + y, corner.z + z}, before);
+                const Block after = write(spatial3d::Cell3D{corner.x + x, corner.y + y, corner.z + z}, before);
                 if (after == before) {
                     continue;
                 }
@@ -154,13 +154,13 @@ template <typename Write> void VoxelVolume3D::changeChunk(const spatial3d::Cell&
     }
 }
 
-void VoxelVolume3D::removeChunk(const spatial3d::Cell& chunk) {
+void VoxelVolume3D::removeChunk(const spatial3d::Cell3D& chunk) {
     chunks.erase(getKey(chunk));
     const bool isInside = chunk.x > reach.low.x && chunk.x < reach.high.x && chunk.y > reach.low.y && chunk.y < reach.high.y && chunk.z > reach.low.z && chunk.z < reach.high.z;
     isReachStale = isReachStale || !isInside;
 }
 
-void VoxelVolume3D::growReach(const spatial3d::Cell& chunk) noexcept {
+void VoxelVolume3D::growReach(const spatial3d::Cell3D& chunk) noexcept {
     if (chunks.size() == 1) {
         reach = {chunk, chunk};
         return;
@@ -175,16 +175,16 @@ void VoxelVolume3D::refitReach() noexcept {
         return;
     }
 
-    const spatial3d::Cell first = getChunk(chunks.begin()->first);
+    const spatial3d::Cell3D first = getChunk(chunks.begin()->first);
     reach = {first, first};
     for (const auto& [key, chunk] : chunks) {
-        const spatial3d::Cell cell = getChunk(key);
+        const spatial3d::Cell3D cell = getChunk(key);
         reach.low = {std::min(reach.low.x, cell.x), std::min(reach.low.y, cell.y), std::min(reach.low.z, cell.z)};
         reach.high = {std::max(reach.high.x, cell.x), std::max(reach.high.y, cell.y), std::max(reach.high.z, cell.z)};
     }
 }
 
-void VoxelVolume3D::markChanged(const spatial3d::Cell& chunk, const Part& part) {
+void VoxelVolume3D::markChanged(const spatial3d::Cell3D& chunk, const Part& part) {
     const int last = options.chunkSize - 1;
     for (int z = part.low.z == 0 ? -1 : 0; z <= (part.high.z == last ? 1 : 0); ++z) {
         for (int y = part.low.y == 0 ? -1 : 0; y <= (part.high.y == last ? 1 : 0); ++y) {
@@ -198,13 +198,13 @@ void VoxelVolume3D::markChanged(const spatial3d::Cell& chunk, const Part& part) 
     }
 }
 
-void VoxelVolume3D::setBlock(const spatial3d::Cell& cell, Block block) {
+void VoxelVolume3D::setBlock(const spatial3d::Cell3D& cell, Block block) {
     fill(cell, cell, block);
 }
 
-void VoxelVolume3D::fill(const spatial3d::Cell& low, const spatial3d::Cell& high, Block block) {
+void VoxelVolume3D::fill(const spatial3d::Cell3D& low, const spatial3d::Cell3D& high, Block block) {
     check(low, high);
-    change(low, high, [block](const spatial3d::Cell&, Block) { return block; });
+    change(low, high, [block](const spatial3d::Cell3D&, Block) { return block; });
 }
 
 std::vector<int> VoxelVolume3D::findTops(const Ground& ground) const {
@@ -216,7 +216,7 @@ std::vector<int> VoxelVolume3D::findTops(const Ground& ground) const {
         throw std::invalid_argument("The ground of a voxel volume needs at least one layer, each at least one voxel thick.");
     }
 
-    const spatial3d::Cell low{ground.x, ground.bottom, ground.z};
+    const spatial3d::Cell3D low{ground.x, ground.bottom, ground.z};
     check(low, low);
 
     // The tops count the voxels whose centers lie under the height of their column.
@@ -252,7 +252,7 @@ void VoxelVolume3D::fillGround(const Ground& ground) {
     }
 
     // clang-format off
-    change(box->low, box->high, [&ground, &tops](const spatial3d::Cell& cell, Block before) {
+    change(box->low, box->high, [&ground, &tops](const spatial3d::Cell3D& cell, Block before) {
         const std::size_t column = static_cast<std::size_t>(cell.z - ground.z) * static_cast<std::size_t>(ground.width) + static_cast<std::size_t>(cell.x - ground.x);
         int depth = tops[column] - cell.y;
         if (depth < 0) {
@@ -293,7 +293,7 @@ void VoxelVolume3D::fillVeins(const Veins& veins) {
     const math::Noise3D noise(veins.seed);
 
     // clang-format off
-    change(veins.low, veins.high, [this, &veins, &noise](const spatial3d::Cell& cell, Block before) {
+    change(veins.low, veins.high, [this, &veins, &noise](const spatial3d::Cell3D& cell, Block before) {
         const bool isKept = veins.replaces ? before != *veins.replaces : before == veins.block;
         if (isKept || noise.fractal(getCenter(cell) * veins.frequency, veins.fractal) <= veins.level) {
             return before;
@@ -315,8 +315,8 @@ VoxelVolume3D VoxelVolume3D::copyFor(const Veins& veins) const {
 }
 
 VoxelVolume3D VoxelVolume3D::copyChunks(const Part& box) const {
-    const spatial3d::Cell first = getChunkOf(box.low);
-    const spatial3d::Cell last = getChunkOf(box.high);
+    const spatial3d::Cell3D first = getChunkOf(box.low);
+    const spatial3d::Cell3D last = getChunkOf(box.high);
     VoxelVolume3D copy(options);
     for (int layer = first.z; layer <= last.z; ++layer) {
         for (int row = first.y; row <= last.y; ++row) {
@@ -339,7 +339,7 @@ void VoxelVolume3D::merge(const VoxelVolume3D& copy, VoxelVolume3D&& filled) {
     }
 
     const int last = options.chunkSize - 1;
-    for (const spatial3d::Cell& chunk : sortChunks(filled.changes)) {
+    for (const spatial3d::Cell3D& chunk : sortChunks(filled.changes)) {
         const std::span<const Block> before = copy.getChunkBlocks(chunk);
         const std::span<const Block> after = filled.getChunkBlocks(chunk);
         if (std::ranges::equal(before, after)) {
@@ -363,8 +363,8 @@ void VoxelVolume3D::merge(const VoxelVolume3D& copy, VoxelVolume3D&& filled) {
         }
 
         // clang-format off
-        const spatial3d::Cell corner{chunk.x * options.chunkSize, chunk.y * options.chunkSize, chunk.z * options.chunkSize};
-        changeChunk(chunk, {{}, {last, last, last}}, [this, &before, &after, &corner](const spatial3d::Cell& cell, Block now) {
+        const spatial3d::Cell3D corner{chunk.x * options.chunkSize, chunk.y * options.chunkSize, chunk.z * options.chunkSize};
+        changeChunk(chunk, {{}, {last, last, last}}, [this, &before, &after, &corner](const spatial3d::Cell3D& cell, Block now) {
             const std::size_t index = getIndex(cell.x - corner.x, cell.y - corner.y, cell.z - corner.z);
             const Block old = before.empty() ? kAir : before[index];
             const Block fresh = after.empty() ? kAir : after[index];
@@ -401,7 +401,7 @@ VoxelVolume3D::Part VoxelVolume3D::findSides(std::span<const Block> before, std:
     return sides;
 }
 
-std::vector<spatial3d::Cell> VoxelVolume3D::getChunks() const {
+std::vector<spatial3d::Cell3D> VoxelVolume3D::getChunks() const {
     std::vector<std::uint64_t> keys;
     keys.reserve(chunks.size());
     for (const auto& [key, chunk] : chunks) {
@@ -411,11 +411,11 @@ std::vector<spatial3d::Cell> VoxelVolume3D::getChunks() const {
     return sortChunks(keys);
 }
 
-std::vector<spatial3d::Cell> VoxelVolume3D::takeChanges() {
+std::vector<spatial3d::Cell3D> VoxelVolume3D::takeChanges() {
     return sortChunks(std::exchange(changes, {}));
 }
 
-void VoxelVolume3D::setChunkBlocks(const spatial3d::Cell& chunk, std::span<const Block> blocks) {
+void VoxelVolume3D::setChunkBlocks(const spatial3d::Cell3D& chunk, std::span<const Block> blocks) {
     const auto side = static_cast<std::size_t>(options.chunkSize);
     if (blocks.size() != side * side * side) {
         throw std::invalid_argument(std::format("A chunk of this voxel volume holds {} blocks, but the list holds {}.", side * side * side, blocks.size()));
@@ -426,20 +426,20 @@ void VoxelVolume3D::setChunkBlocks(const spatial3d::Cell& chunk, std::span<const
         throw std::invalid_argument(std::format("The chunks of this voxel volume count from {} to {} along each axis.", 1 - farthest, farthest - 1));
     }
 
-    const spatial3d::Cell corner{chunk.x * options.chunkSize, chunk.y * options.chunkSize, chunk.z * options.chunkSize};
+    const spatial3d::Cell3D corner{chunk.x * options.chunkSize, chunk.y * options.chunkSize, chunk.z * options.chunkSize};
     const int last = options.chunkSize - 1;
 
     // clang-format off
-    changeChunk(chunk, {{}, {last, last, last}}, [this, &blocks, &corner](const spatial3d::Cell& cell, Block) {
+    changeChunk(chunk, {{}, {last, last, last}}, [this, &blocks, &corner](const spatial3d::Cell3D& cell, Block) {
         return blocks[getIndex(cell.x - corner.x, cell.y - corner.y, cell.z - corner.z)];
     });
     // clang-format on
     refitReach();
 }
 
-VoxelVolume3D::Section::Section(const Options& chosen, const spatial3d::Cell& lowest, const spatial3d::Cell& sides) : options(chosen), first(lowest), size(sides), blocks((static_cast<std::size_t>(size.x) + 2) * (static_cast<std::size_t>(size.y) + 2) * (static_cast<std::size_t>(size.z) + 2), kAir) {}
+VoxelVolume3D::Section::Section(const Options& chosen, const spatial3d::Cell3D& lowest, const spatial3d::Cell3D& sides) : options(chosen), first(lowest), size(sides), blocks((static_cast<std::size_t>(size.x) + 2) * (static_cast<std::size_t>(size.y) + 2) * (static_cast<std::size_t>(size.z) + 2), kAir) {}
 
-VoxelVolume3D::Section VoxelVolume3D::copySection(const spatial3d::Cell& chunk) const {
+VoxelVolume3D::Section VoxelVolume3D::copySection(const spatial3d::Cell3D& chunk) const {
     const int side = options.chunkSize;
     Section section(options, {chunk.x * side, chunk.y * side, chunk.z * side}, {side, side, side});
     for (int layer = -1; layer <= 1; ++layer) {
@@ -468,7 +468,7 @@ VoxelVolume3D::Section VoxelVolume3D::copySection(const spatial3d::Cell& chunk) 
 VoxelVolume3D::Section VoxelVolume3D::copySection(const Options& value, const Box& box) {
     check(value);
     const int border = box.isBordered ? 1 : 0;
-    const spatial3d::Cell& size = box.size;
+    const spatial3d::Cell3D& size = box.size;
     const int smallest = 1 + 2 * border;
     if (size.x < smallest || size.y < smallest || size.z < smallest) {
         throw std::invalid_argument(std::format("A box of blocks needs at least {} along each axis, and it has {} by {} by {}.", smallest, size.x, size.y, size.z));
@@ -498,12 +498,12 @@ VoxelVolume3D::Section VoxelVolume3D::copySection(const Options& value, const Bo
     return section;
 }
 
-math::Box3D VoxelVolume3D::getChunkBounds(const spatial3d::Cell& chunk) const noexcept {
+math::Box3D VoxelVolume3D::getChunkBounds(const spatial3d::Cell3D& chunk) const noexcept {
     const int side = options.chunkSize;
     return {getCorner(options, {chunk.x * side, chunk.y * side, chunk.z * side}), getCorner(options, {(chunk.x + 1) * side, (chunk.y + 1) * side, (chunk.z + 1) * side})};
 }
 
-spatial3d::Cell VoxelVolume3D::getCellAt(math::Vec3 point) const noexcept {
+spatial3d::Cell3D VoxelVolume3D::getCellAt(math::Vec3 point) const noexcept {
     // clang-format off
     const auto find = [this](float place, float start) {
         constexpr auto kFarthest = static_cast<float>(kMaxCell);
@@ -513,7 +513,7 @@ spatial3d::Cell VoxelVolume3D::getCellAt(math::Vec3 point) const noexcept {
     return {find(point.x, options.origin.x), find(point.y, options.origin.y), find(point.z, options.origin.z)};
 }
 
-math::Vec3 VoxelVolume3D::getCenter(const spatial3d::Cell& cell) const noexcept {
+math::Vec3 VoxelVolume3D::getCenter(const spatial3d::Cell3D& cell) const noexcept {
     return options.origin + math::Vec3{static_cast<float>(cell.x) + 0.5F, static_cast<float>(cell.y) + 0.5F, static_cast<float>(cell.z) + 0.5F} * options.voxelSize;
 }
 
@@ -561,7 +561,7 @@ std::optional<VoxelVolume3D::Hit> VoxelVolume3D::raycast(const math::Ray3D& ray,
     std::optional<Hit> hit;
 
     // clang-format off
-    spatial3d::GridRay::traverse(walk, {options.voxelSize, options.voxelSize, options.voxelSize}, [&](const spatial3d::Cell& cell, float walked, math::Vec3 normal) {
+    spatial3d::GridRay3D::traverse(walk, {options.voxelSize, options.voxelSize, options.voxelSize}, [&](const spatial3d::Cell3D& cell, float walked, math::Vec3 normal) {
         const Block block = getBlock(cell);
         if (block == kAir || std::ranges::find(skipped, block) != skipped.end()) {
             return true;

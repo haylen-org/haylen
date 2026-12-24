@@ -8,10 +8,10 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/PortableStateError3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "support/PortableStates3D.hpp"
 
 namespace haylen::physics3d {
@@ -42,15 +42,15 @@ class PhysicsPortableState3DTest : public ::testing::Test {
 TEST_F(PhysicsPortableState3DTest, RestoresEveryBodyAndJointIntoAnotherWorldBuiltInTheSameOrder) {
     test::PortableStates3D first;
     first.run(40);
-    std::vector<Body> bodies = first.getBodies();
-    std::vector<Joint> joints = first.getJoints();
+    std::vector<Body3D> bodies = first.getBodies();
+    std::vector<Joint3D> joints = first.getJoints();
     bodies[1].setFriction(0.9F);
     bodies[4].setEnabled(false);
-    joints[0].setMotor({.state = Joint::MotorState::Position, .targetPosition = 0.4F});
+    joints[0].setMotor({.state = Joint3D::MotorState::Position, .targetPosition = 0.4F});
     joints[0].setLimits(-0.6F, 0.6F);
     joints[1].setPlaneHalfConeAngle(0.25F);
     joints[2].setEnabled(false);
-    joints[3].setAxis(Joint::Axis::X, {.mode = Joint::AxisMode::Limited, .lower = -0.2F, .upper = 0.3F, .friction = 2.0F});
+    joints[3].setAxis(Joint3D::Axis::X, {.mode = Joint3D::AxisMode::Limited, .lower = -0.2F, .upper = 0.3F, .friction = 2.0F});
     joints[4].setBreakTorque(500.0F);
     first.getWorld().setGravity({0.0F, -3.0F, 0.0F});
     const std::vector<std::byte> bytes = save(first);
@@ -58,30 +58,30 @@ TEST_F(PhysicsPortableState3DTest, RestoresEveryBodyAndJointIntoAnotherWorldBuil
     test::PortableStates3D second;
     ASSERT_EQ(second.restore(bytes), std::nullopt);
     for (std::size_t index = 0; index < bodies.size(); ++index) {
-        const Body& saved = bodies[index];
-        const Body& restored = second.getBodies()[index];
+        const Body3D& saved = bodies[index];
+        const Body3D& restored = second.getBodies()[index];
         EXPECT_LT((restored.getPosition() - saved.getPosition()).getLength(), 1.0e-5F) << index;
         EXPECT_NEAR(std::abs(math::Quat::dot(restored.getRotation(), saved.getRotation())), 1.0F, 1.0e-6F) << index;
         EXPECT_EQ(restored.getType(), saved.getType()) << index;
         EXPECT_EQ(restored.isEnabled(), saved.isEnabled()) << index;
         EXPECT_EQ(restored.isAwake(), saved.isAwake()) << index;
         EXPECT_EQ(restored.getFriction(), saved.getFriction()) << index;
-        if (saved.getType() != Body::Type::Static) {
+        if (saved.getType() != Body3D::Type::Static) {
             EXPECT_EQ(restored.getLinearVelocity(), saved.getLinearVelocity()) << index;
             EXPECT_EQ(restored.getAngularVelocity(), saved.getAngularVelocity()) << index;
         }
     }
 
-    const std::vector<Joint>& restoredJoints = second.getJoints();
+    const std::vector<Joint3D>& restoredJoints = second.getJoints();
     EXPECT_EQ(second.getWorld().getGravity(), math::Vec3(0.0F, -3.0F, 0.0F));
-    EXPECT_EQ(restoredJoints[0].getMotor().state, Joint::MotorState::Position);
+    EXPECT_EQ(restoredJoints[0].getMotor().state, Joint3D::MotorState::Position);
     EXPECT_EQ(restoredJoints[0].getMotor().targetPosition, 0.4F);
     EXPECT_EQ(restoredJoints[0].getUpper(), 0.6F);
     EXPECT_EQ(restoredJoints[0].getBreakForce(), 1.0e6F);
     EXPECT_EQ(restoredJoints[1].getPlaneHalfConeAngle(), 0.25F);
     EXPECT_FALSE(restoredJoints[2].isEnabled());
-    EXPECT_EQ(restoredJoints[3].getAxis(Joint::Axis::X).upper, 0.3F);
-    EXPECT_EQ(restoredJoints[3].getAxis(Joint::Axis::X).friction, 2.0F);
+    EXPECT_EQ(restoredJoints[3].getAxis(Joint3D::Axis::X).upper, 0.3F);
+    EXPECT_EQ(restoredJoints[3].getAxis(Joint3D::Axis::X).friction, 2.0F);
     EXPECT_EQ(restoredJoints[4].getBreakTorque(), 500.0F);
     EXPECT_EQ(save(second).size(), bytes.size());
 }
@@ -112,15 +112,15 @@ TEST_F(PhysicsPortableState3DTest, RefusesAStateOfAWorldThatHoldsOtherBodiesOrJo
     EXPECT_EQ(grown.getWorld().computeStateHash(), before);
 
     test::PortableStates3D unjointed;
-    Joint distance = unjointed.getJoints()[2];
+    Joint3D distance = unjointed.getJoints()[2];
     distance.destroy();
     EXPECT_EQ(unjointed.restore(bytes), Problem::World);
 
     test::PortableStates3D turned;
-    Body crate = turned.getBodies()[1];
-    crate.setType(Body::Type::Kinematic);
+    Body3D crate = turned.getBodies()[1];
+    crate.setType(Body3D::Type::Kinematic);
     EXPECT_EQ(turned.restore(bytes), std::nullopt);
-    EXPECT_EQ(turned.getBodies()[1].getType(), Body::Type::Dynamic);
+    EXPECT_EQ(turned.getBodies()[1].getType(), Body3D::Type::Dynamic);
 }
 
 TEST_F(PhysicsPortableState3DTest, RefusesDamagedStatesAndKeepsTheWorld) {

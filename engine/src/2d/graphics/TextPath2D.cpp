@@ -6,7 +6,7 @@
 #include <iterator>
 #include <stdexcept>
 
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -46,8 +46,8 @@ TextPath2D TextPath2D::fromSpline(const math::Spline2D& spline, float tolerance)
     return TextPath2D(polyline, spline.isClosed());
 }
 
-TextPath2D TextPath2D::fromPath(const Path& path, float tolerance) {
-    Path::Outlines outlines;
+TextPath2D TextPath2D::fromPath(const Path2D& path, float tolerance) {
+    Path2D::Outlines outlines;
     path.flatten(tolerance, outlines);
     if (outlines.counts.size() != 1) {
         throw std::invalid_argument(std::format("A text path follows one outline of a path, and this path has {}.", outlines.counts.size()));

@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "haylen/2d/graphics/DrawablePool2D.hpp"
-#include "haylen/2d/graphics/NineSlice.hpp"
-#include "haylen/2d/graphics/SpriteInstance.hpp"
+#include "haylen/2d/graphics/NineSlice2D.hpp"
+#include "haylen/2d/graphics/SpriteInstance2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -39,7 +39,7 @@ class FrameComponent2D final : public nodes::ComponentType {
         math::Vec4 source{};
         math::Vec4 borders{};
         std::vector<math::Vec4> pieces{};
-        NineSlice::Fill fill = NineSlice::Fill::Stretch;
+        NineSlice2D::Fill fill = NineSlice2D::Fill::Stretch;
         math::Vec2 size{};
         math::Vec2 pivot{0.5F, 0.5F};
         math::Color color = math::Color::white();
@@ -52,7 +52,7 @@ class FrameComponent2D final : public nodes::ComponentType {
     // One frame: its settings and the slice that the texture, the source and the borders cut.
     struct Entry {
         Settings settings{};
-        NineSlice slice{};
+        NineSlice2D slice{};
     };
 
     class Pool final : public DrawablePool2D {
@@ -83,15 +83,15 @@ class FrameComponent2D final : public nodes::ComponentType {
 
       private:
         static void cut(Entry& entry);
-        [[nodiscard]] static NineSlice cutBorders(const graphics::Texture& texture, const Settings& settings);
-        [[nodiscard]] static NineSlice cutPieces(const graphics::Texture& texture, const Settings& settings);
+        [[nodiscard]] static NineSlice2D cutBorders(const graphics::Texture& texture, const Settings& settings);
+        [[nodiscard]] static NineSlice2D cutPieces(const graphics::Texture& texture, const Settings& settings);
 
         assets::Manager& assets;
         std::vector<Entry> entries;
 
         // Reused by the draws, so drawing allocates nothing once they have grown.
-        std::vector<NineSlice::Patch> patches;
-        std::vector<SpriteInstance> pieces;
+        std::vector<NineSlice2D::Patch> patches;
+        std::vector<SpriteInstance2D> pieces;
     };
 
     // Registers the values of a frame in the types of the engine, and loads textures through the assets of the engine.

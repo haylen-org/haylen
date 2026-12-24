@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Noise3D.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -34,7 +34,7 @@ class VoxelVolume3D final {
     // The voxels along the sides of a chunk, the farthest voxel from the first one along each axis, and the most voxels that one call fills.
     static constexpr int kMinChunkSize = 4;
     static constexpr int kMaxChunkSize = 64;
-    static constexpr int kMaxCell = spatial3d::Cell::kMaxCoordinate;
+    static constexpr int kMaxCell = spatial3d::Cell3D::kMaxCoordinate;
     static constexpr std::size_t kMaxFill = std::size_t{1} << 26;
 
     // One layer of the ground, from the top of a column down.
@@ -56,8 +56,8 @@ class VoxelVolume3D final {
 
     // Writes a block where noise rises above `level`, from -1 to 1, in the voxels from `low` to `high` with both of them, such as caves of air or veins of ore. With `replaces` it changes only the voxels of that block. The noise has `frequency` waves in each meter and reads the centers of the voxels.
     struct Veins {
-        spatial3d::Cell low{};
-        spatial3d::Cell high{};
+        spatial3d::Cell3D low{};
+        spatial3d::Cell3D high{};
         Block block = kAir;
         std::optional<Block> replaces{};
         float level = 0.4F;
@@ -68,7 +68,7 @@ class VoxelVolume3D final {
 
     // Where a ray enters the first block: its voxel, its block, the point and the normal of the face, the distance from the origin of the ray and its share of the length of the ray, which is zero for a ray without end. The voxel in front of the face, where a player places a block, is the voxel plus the normal.
     struct Hit {
-        spatial3d::Cell cell{};
+        spatial3d::Cell3D cell{};
         Block block = kAir;
         math::Vec3 point{};
         math::Vec3 normal{};
@@ -78,8 +78,8 @@ class VoxelVolume3D final {
 
     // A box of blocks from its lowest voxel in the world, the voxels along `x` next to each other, then the rows along `y` and then the layers along `z`. The outermost voxels of a bordered box belong to the boxes beside it.
     struct Box {
-        spatial3d::Cell first{};
-        spatial3d::Cell size{};
+        spatial3d::Cell3D first{};
+        spatial3d::Cell3D size{};
         std::span<const Block> blocks{};
         bool isBordered = false;
     };
@@ -88,7 +88,7 @@ class VoxelVolume3D final {
     class Section final {
       public:
         // The voxels along each axis.
-        [[nodiscard]] const spatial3d::Cell& getSize() const noexcept {
+        [[nodiscard]] const spatial3d::Cell3D& getSize() const noexcept {
             return size;
         }
 
@@ -106,15 +106,15 @@ class VoxelVolume3D final {
         friend class VoxelVolume3D;
 
         // Starts with air in every voxel.
-        Section(const Options& chosen, const spatial3d::Cell& lowest, const spatial3d::Cell& sides);
+        Section(const Options& chosen, const spatial3d::Cell3D& lowest, const spatial3d::Cell3D& sides);
 
         [[nodiscard]] std::size_t getIndex(int x, int y, int z) const noexcept {
             return (static_cast<std::size_t>(z + 1) * (static_cast<std::size_t>(size.y) + 2) + static_cast<std::size_t>(y + 1)) * (static_cast<std::size_t>(size.x) + 2) + static_cast<std::size_t>(x + 1);
         }
 
         Options options;
-        spatial3d::Cell first;
-        spatial3d::Cell size;
+        spatial3d::Cell3D first;
+        spatial3d::Cell3D size;
         std::vector<Block> blocks;
     };
 
@@ -126,13 +126,13 @@ class VoxelVolume3D final {
     }
 
     // The block of a voxel, air where nothing was written.
-    [[nodiscard]] Block getBlock(const spatial3d::Cell& cell) const noexcept;
+    [[nodiscard]] Block getBlock(const spatial3d::Cell3D& cell) const noexcept;
 
     // Every call that writes throws `std::invalid_argument` for a voxel farther than `kMaxCell` from the first one or for more voxels than `kMaxFill`, before it changes anything.
-    void setBlock(const spatial3d::Cell& cell, Block block);
+    void setBlock(const spatial3d::Cell3D& cell, Block block);
 
     // Writes the block in every voxel from `low` to `high` with both of them.
-    void fill(const spatial3d::Cell& low, const spatial3d::Cell& high, Block block);
+    void fill(const spatial3d::Cell3D& low, const spatial3d::Cell3D& high, Block block);
 
     // Also throws `std::invalid_argument` for another count of heights than the columns, a height that is not finite, no layer or a layer below one voxel.
     void fillGround(const Ground& ground);
@@ -148,27 +148,27 @@ class VoxelVolume3D final {
     void merge(const VoxelVolume3D& copy, VoxelVolume3D&& filled);
 
     // The chunks with a block, by their layer, row and column.
-    [[nodiscard]] std::vector<spatial3d::Cell> getChunks() const;
+    [[nodiscard]] std::vector<spatial3d::Cell3D> getChunks() const;
 
     // Returns the chunks whose mesh changed since the last call, by their layer, row and column, and forgets them. A block at the side of a chunk also changes the mesh of the chunk next to it, and a chunk that lost its last block is among them with an empty mesh.
-    [[nodiscard]] std::vector<spatial3d::Cell> takeChanges();
+    [[nodiscard]] std::vector<spatial3d::Cell3D> takeChanges();
 
     // The blocks of a chunk, the voxels along `x` next to each other, then the rows along `y` and then the layers along `z`, or nothing for a chunk of air, such as to save it or send it to another player.
-    [[nodiscard]] std::span<const Block> getChunkBlocks(const spatial3d::Cell& chunk) const noexcept;
+    [[nodiscard]] std::span<const Block> getChunkBlocks(const spatial3d::Cell3D& chunk) const noexcept;
 
     // Takes every block of a chunk in the same order. Throws `std::invalid_argument` for another count.
-    void setChunkBlocks(const spatial3d::Cell& chunk, std::span<const Block> blocks);
+    void setChunkBlocks(const spatial3d::Cell3D& chunk, std::span<const Block> blocks);
 
-    [[nodiscard]] Section copySection(const spatial3d::Cell& chunk) const;
+    [[nodiscard]] Section copySection(const spatial3d::Cell3D& chunk) const;
 
     // Copies a box that lives outside a volume, such as the blocks of a plugin, with air around one without a border. Throws `std::invalid_argument` for the options that a volume refuses, a box without a voxel inside its border, another count of blocks than its size, more than `kMaxFill` or a voxel farther than `kMaxCell` from the first one of the world.
     [[nodiscard]] static Section copySection(const Options& value, const Box& box);
 
     // The chunk of a voxel, the box of a chunk, the voxel that holds a point and the center of a voxel.
-    [[nodiscard]] spatial3d::Cell getChunkOf(const spatial3d::Cell& cell) const noexcept;
-    [[nodiscard]] math::Box3D getChunkBounds(const spatial3d::Cell& chunk) const noexcept;
-    [[nodiscard]] spatial3d::Cell getCellAt(math::Vec3 point) const noexcept;
-    [[nodiscard]] math::Vec3 getCenter(const spatial3d::Cell& cell) const noexcept;
+    [[nodiscard]] spatial3d::Cell3D getChunkOf(const spatial3d::Cell3D& cell) const noexcept;
+    [[nodiscard]] math::Box3D getChunkBounds(const spatial3d::Cell3D& chunk) const noexcept;
+    [[nodiscard]] spatial3d::Cell3D getCellAt(math::Vec3 point) const noexcept;
+    [[nodiscard]] math::Vec3 getCenter(const spatial3d::Cell3D& cell) const noexcept;
 
     // The first voxel along the ray that holds a block, besides the skipped ones, such as water that a player digs through. A ray that starts inside such a voxel hits it at once with a normal of zero. The walk crosses only the box of the chunks with a block, however far away the ray starts.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, std::span<const Block> skipped = {}) const;
@@ -181,25 +181,25 @@ class VoxelVolume3D final {
 
     // The voxels of one chunk that a box of voxels holds, counted from the corner of the chunk with both ends.
     struct Part {
-        spatial3d::Cell low{};
-        spatial3d::Cell high{};
+        spatial3d::Cell3D low{};
+        spatial3d::Cell3D high{};
     };
 
     static constexpr int kKeyBits = 21;
     static constexpr int kKeyBias = 1 << 20;
 
     // The keys of chunks grow by their layer, row and column.
-    [[nodiscard]] static std::uint64_t getKey(const spatial3d::Cell& chunk) noexcept;
-    [[nodiscard]] static spatial3d::Cell getChunk(std::uint64_t key) noexcept;
-    template <typename Keys> [[nodiscard]] static std::vector<spatial3d::Cell> sortChunks(const Keys& keys);
+    [[nodiscard]] static std::uint64_t getKey(const spatial3d::Cell3D& chunk) noexcept;
+    [[nodiscard]] static spatial3d::Cell3D getChunk(std::uint64_t key) noexcept;
+    template <typename Keys> [[nodiscard]] static std::vector<spatial3d::Cell3D> sortChunks(const Keys& keys);
 
     // The place of the lowest corner of a voxel.
-    [[nodiscard]] static math::Vec3 getCorner(const Options& options, const spatial3d::Cell& cell) noexcept {
+    [[nodiscard]] static math::Vec3 getCorner(const Options& options, const spatial3d::Cell3D& cell) noexcept {
         return options.origin + math::Vec3{static_cast<float>(cell.x), static_cast<float>(cell.y), static_cast<float>(cell.z)} * options.voxelSize;
     }
 
     static void check(const Options& value);
-    static void check(const spatial3d::Cell& low, const spatial3d::Cell& high);
+    static void check(const spatial3d::Cell3D& low, const spatial3d::Cell3D& high);
     void check(const Veins& veins) const;
 
     // Counts the voxels under the height of each column of the ground, as the highest one, from below its bottom for a column without any. Throws as `fillGround` does.
@@ -213,9 +213,9 @@ class VoxelVolume3D final {
     [[nodiscard]] Part findSides(std::span<const Block> before, std::span<const Block> after) const;
 
     // Grows the box of the chunks with a block by one of them, and finds it again once a chunk at its side went.
-    void growReach(const spatial3d::Cell& chunk) noexcept;
+    void growReach(const spatial3d::Cell3D& chunk) noexcept;
     void refitReach() noexcept;
-    void removeChunk(const spatial3d::Cell& chunk);
+    void removeChunk(const spatial3d::Cell3D& chunk);
 
     // Where the ray enters and leaves the box of the chunks with a block, grown by one voxel of air, as distances from its origin, or nothing for one that passes it by.
     [[nodiscard]] std::optional<std::pair<double, double>> clip(const math::Ray3D& ray) const noexcept;
@@ -225,9 +225,9 @@ class VoxelVolume3D final {
     }
 
     // Asks `write(cell, block)` for the new block of every voxel of a box, chunk by chunk, and stores what changed.
-    template <typename Write> void change(const spatial3d::Cell& low, const spatial3d::Cell& high, const Write& write);
-    template <typename Write> void changeChunk(const spatial3d::Cell& chunk, const Part& part, const Write& write);
-    void markChanged(const spatial3d::Cell& chunk, const Part& part);
+    template <typename Write> void change(const spatial3d::Cell3D& low, const spatial3d::Cell3D& high, const Write& write);
+    template <typename Write> void changeChunk(const spatial3d::Cell3D& chunk, const Part& part, const Write& write);
+    void markChanged(const spatial3d::Cell3D& chunk, const Part& part);
 
     Options options;
     std::unordered_map<std::uint64_t, Chunk> chunks{};

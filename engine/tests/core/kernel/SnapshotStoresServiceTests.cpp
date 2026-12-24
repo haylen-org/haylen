@@ -9,12 +9,12 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -53,15 +53,15 @@ class SnapshotStoresServiceTest : public ::testing::Test {
 // A crate falls on the ground in both dimensions, so the steps that play again change it by its contacts too.
 TEST_F(SnapshotStoresServiceTest, APluginOfCTakesAWorldOfPhysicsBackAndPlaysItsStepsAgain) {
     auto& physics2D = app.engine().getService<physics2d::Physics2DPlugin>();
-    const std::shared_ptr<physics2d::World2D> flat = physics2D.getWorld(*world);
+    const std::shared_ptr<physics2d::PhysicsWorld2D> flat = physics2D.getWorld(*world);
     const auto square = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{.size = {40.0F, 40.0F}});
     static_cast<void>(flat->addBody({.type = physics2d::Body2D::Type::Static, .shape = square}));
     static_cast<void>(flat->addBody({.shape = square, .position = {10.0F, -40.5F}, .linearVelocity = {0.0F, 200.0F}}));
 
     auto& physics3D = app.engine().getService<physics3d::Physics3DPlugin>();
-    const std::shared_ptr<physics3d::World> deep = physics3D.getWorld(*world);
+    const std::shared_ptr<physics3d::PhysicsWorld3D> deep = physics3D.getWorld(*world);
     const auto cube = physics3D.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}});
-    static_cast<void>(deep->addBody({.type = physics3d::Body::Type::Static, .shape = cube}));
+    static_cast<void>(deep->addBody({.type = physics3d::Body3D::Type::Static, .shape = cube}));
     static_cast<void>(deep->addBody({.shape = cube, .position = {0.2F, 1.05F, 0.0F}, .linearVelocity = {0.0F, -4.0F, 0.0F}}));
 
     struct Case {

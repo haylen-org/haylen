@@ -10,7 +10,7 @@
 
 #include "3d/animation/BoneMap3DBinding.hpp"
 #include "3d/animation/Track3DBinding.hpp"
-#include "3d/gltf/GltfBinding.hpp"
+#include "3d/gltf/Gltf3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -100,14 +100,14 @@ int Clip3DBinding::create(lua_State* L) {
 }
 
 int Clip3DBinding::fromGltf(lua_State* L) {
-    const haylen::gltf::Document& document = lua::Userdata::check<haylen::gltf::Document>(L, 1);
-    const std::size_t animation = lua::gltf::GltfBinding::checkObject(L, 2, "animations", document.animations.size());
+    const haylen::gltf::GltfDocument3D& document = lua::Userdata::check<haylen::gltf::GltfDocument3D>(L, 1);
+    const std::size_t animation = lua::gltf::Gltf3DBinding::checkObject(L, 2, "animations", document.animations.size());
     push(L, std::make_shared<const Clip3D>(Clip3D::fromGltf(document, animation)));
     return 1;
 }
 
 int Clip3DBinding::allFromGltf(lua_State* L) {
-    const haylen::gltf::Document& document = lua::Userdata::check<haylen::gltf::Document>(L, 1);
+    const haylen::gltf::GltfDocument3D& document = lua::Userdata::check<haylen::gltf::GltfDocument3D>(L, 1);
     lua_createtable(L, static_cast<int>(document.animations.size()), 0);
     for (std::size_t animation = 0; animation < document.animations.size(); ++animation) {
         push(L, std::make_shared<const Clip3D>(Clip3D::fromGltf(document, animation)));

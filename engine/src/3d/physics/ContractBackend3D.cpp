@@ -21,7 +21,7 @@ std::string_view ContractBackend3D::getName() const noexcept {
     return name;
 }
 
-std::unique_ptr<Simulation> ContractBackend3D::createSimulation(const WorldSettings& settings, core::JobSystem*) {
+std::unique_ptr<Simulation3D> ContractBackend3D::createSimulation(const WorldSettings3D& settings, core::JobSystem*) {
     const Simulation3DClient::Settings crossing = ContractTypes3D::toContract(settings);
     const Simulation3DClient simulation = core::ContractError::asInvalidArgument([this, &crossing] { return calls->run([&] { return client.createSimulation(crossing); }); });
     return std::make_unique<ContractSimulation3D>(simulation, name);

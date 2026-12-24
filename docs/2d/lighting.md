@@ -29,7 +29,7 @@ scene.push({
 
 ## Lights
 
-Create a light once with `lighting2d.newLight` and draw it in every frame with `graphics2d.drawLight`. A `Light` keeps all its settings, and you change them through its properties, such as `lamp.x` or `lamp.intensity`. The function `graphics2d.drawLight` also takes a plain table with the same keys, which suits a light that lives for one frame.
+Create a light once with `lighting2d.newLight` and draw it in every frame with `graphics2d.drawLight`. A `Light2D` keeps all its settings, and you change them through its properties, such as `lamp.x` or `lamp.intensity`. The function `graphics2d.drawLight` also takes a plain table with the same keys, which suits a light that lives for one frame.
 
 There are three types of light:
 
@@ -305,12 +305,12 @@ The draws of a lit canvas fill four images at once: their colors, their glow, th
 
 ## From C++
 
-The C++ types are `haylen::lighting2d::Light`, `Occluder` and `LightFlicker` in `haylen/2d/lighting/`. The methods `Renderer2D::drawLight` and `Renderer2D::drawOccluder` of `haylen::graphics2d` draw them into a lit canvas, `Light::isShadowedAt` answers the shadow question on the CPU, and `Light::illuminate` tells the light at a point. The class `Graphics2DPlugin` registers `light2d` and `occluder2d`, and its `illuminate` tells the light that the nodes of a tree leave at a point. A plugin that adds a light or an occluder of its own to nodes derives its pool from `graphics2d::LitPool2D`.
+The C++ types are `haylen::lighting2d::Light2D`, `Occluder2D` and `LightFlicker2D` in `haylen/2d/lighting/`. The methods `Renderer2D::drawLight` and `Renderer2D::drawOccluder` of `haylen::graphics2d` draw them into a lit canvas, `Light2D::isShadowedAt` answers the shadow question on the CPU, and `Light2D::illuminate` tells the light at a point. The class `Graphics2DPlugin` registers `light2d` and `occluder2d`, and its `illuminate` tells the light that the nodes of a tree leave at a point. A plugin that adds a light or an occluder of its own to nodes derives its pool from `graphics2d::LitPool2D`.
 
 ```cpp
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/lighting/Light.hpp"
+#include "haylen/2d/lighting/Light2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
@@ -324,8 +324,8 @@ class Cellar final : public haylen::core::Scene {
     }
 
   private:
-    haylen::graphics2d::Camera camera;
-    haylen::lighting2d::Light lamp{.radius = 300.0F, .castsShadows = true};
+    haylen::graphics2d::Camera2D camera;
+    haylen::lighting2d::Light2D lamp{.radius = 300.0F, .castsShadows = true};
 };
 ```
 

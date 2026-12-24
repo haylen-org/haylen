@@ -5,8 +5,8 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/3d/physics/Backend.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/Backend3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Mat4.hpp"
 
 namespace haylen::terrain3d {
@@ -36,8 +36,8 @@ void TileMapColliders3D::clear() noexcept {
     heldCells = 0;
 }
 
-std::vector<physics3d::Body> TileMapColliders3D::getBodies() const {
-    std::vector<physics3d::Body> bodies;
+std::vector<physics3d::Body3D> TileMapColliders3D::getBodies() const {
+    std::vector<physics3d::Body3D> bodies;
     for (const auto& [place, block] : blocks) {
         for (const auto& [material, body] : block.bodies) {
             if (body.isValid()) {
@@ -60,7 +60,7 @@ std::optional<TileMapColliders3D::Placement> TileMapColliders3D::findPlacement()
     return Placement{.position = parts.translation, .rotation = parts.rotation, .scale = same ? held : parts.scale};
 }
 
-void TileMapColliders3D::update(const std::shared_ptr<physics3d::World>& world, const std::shared_ptr<const TileMap3D>& value, bool enabled) {
+void TileMapColliders3D::update(const std::shared_ptr<physics3d::PhysicsWorld3D>& world, const std::shared_ptr<const TileMap3D>& value, bool enabled) {
     if (world != attached || value != map) {
         clear();
         attached = world;
@@ -139,7 +139,7 @@ void TileMapColliders3D::follow(const Placement& value) {
     }
 }
 
-physics3d::Body::Transform TileMapColliders3D::getTransform(const TileMap3D::ChunkPlace& place) const {
+physics3d::Body3D::Transform TileMapColliders3D::getTransform(const TileMap3D::ChunkPlace& place) const {
     return {.position = map->getTransform().apply(map->getCorner(place)), .rotation = placement->rotation};
 }
 
@@ -211,7 +211,7 @@ void TileMapColliders3D::build(const TileMap3D::ChunkPlace& place, Block& block,
         held = block.bodies.erase(held);
     }
 
-    const physics3d::Body::Transform transform = getTransform(place);
+    const physics3d::Body3D::Transform transform = getTransform(place);
     for (auto& [material, parts] : children) {
         std::shared_ptr<const physics3d::CollisionShape3D> shape = attached->getBackend().createShape({.geometry = physics3d::CollisionShape3D::StaticCompound{.children = std::move(parts)}});
         if (placement->scale != math::Vec3{1.0F, 1.0F, 1.0F}) {
@@ -226,7 +226,7 @@ void TileMapColliders3D::build(const TileMap3D::ChunkPlace& place, Block& block,
         }
 
         // A body that joins the simulation wakes what sleeps where it stands, which a new body does not, so a crate that a new tile reaches into moves out of it.
-        physics3d::Body body = attached->addBody({.type = physics3d::Body::Type::Static, .shape = std::move(shape), .position = transform.position, .rotation = transform.rotation, .friction = material.first, .restitution = material.second, .enhancedInternalEdgeRemoval = true, .enabled = false});
+        physics3d::Body3D body = attached->addBody({.type = physics3d::Body3D::Type::Static, .shape = std::move(shape), .position = transform.position, .rotation = transform.rotation, .friction = material.first, .restitution = material.second, .enhancedInternalEdgeRemoval = true, .enabled = false});
         body.setEnabled(enabled);
         block.bodies[material] = body;
     }

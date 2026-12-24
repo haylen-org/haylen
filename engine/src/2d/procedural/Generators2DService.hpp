@@ -4,7 +4,7 @@
 #include <string_view>
 
 #include "haylen/2d/procedural/Generators2DProvider.hpp"
-#include "haylen/2d/spatial/CellGrid.hpp"
+#include "haylen/2d/spatial/CellGrid2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 
 namespace haylen::procedural2d {
@@ -21,12 +21,12 @@ class Generators2DService final : public Generators2DProvider {
 
   private:
     // Keeps the grid of the last call and answers it.
-    [[nodiscard]] Generators2DClient::Grid keep(spatial2d::CellGrid grid);
+    [[nodiscard]] Generators2DClient::Grid keep(spatial2d::CellGrid2D grid);
 
     // Makes the grid of a plugin, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for one whose cells do not match its size.
-    [[nodiscard]] static spatial2d::CellGrid read(const Generators2DClient::Grid& grid, std::string_view subject);
+    [[nodiscard]] static spatial2d::CellGrid2D read(const Generators2DClient::Grid& grid, std::string_view subject);
 
-    std::optional<spatial2d::CellGrid> last;
+    std::optional<spatial2d::CellGrid2D> last;
 };
 
 } // namespace haylen::procedural2d

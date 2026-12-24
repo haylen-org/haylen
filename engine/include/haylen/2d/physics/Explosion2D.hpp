@@ -13,7 +13,7 @@
 
 namespace haylen::physics2d {
 
-class World2D;
+class PhysicsWorld2D;
 
 // Pushes the dynamic bodies around a point away from it, like a blast.
 class Explosion2D final {
@@ -41,10 +41,10 @@ class Explosion2D final {
     };
 
     // Throws `std::invalid_argument` for a radius that is not positive, a number that is not finite or a center out of the reach of the queries of the world.
-    static void validate(const World2D& world, const Options& options);
+    static void validate(const PhysicsWorld2D& world, const Options& options);
 
     // Returns the bodies it pushed with the impulses they took. Throws as `validate` does.
-    static std::vector<Hit> apply(World2D& world, const Options& options);
+    static std::vector<Hit> apply(PhysicsWorld2D& world, const Options& options);
 
   private:
     [[nodiscard]] static float scaleAt(const Options& options, float distance) noexcept;

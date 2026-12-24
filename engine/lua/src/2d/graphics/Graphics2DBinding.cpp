@@ -12,36 +12,36 @@
 #include <utility>
 #include <vector>
 
-#include "2d/graphics/BlurMapBinding.hpp"
-#include "2d/graphics/BoxBinding.hpp"
-#include "2d/graphics/BufferDrawBinding.hpp"
-#include "2d/graphics/CameraBinding.hpp"
+#include "2d/graphics/BlurMap2DBinding.hpp"
+#include "2d/graphics/Box2DBinding.hpp"
+#include "2d/graphics/BufferDraw2DBinding.hpp"
+#include "2d/graphics/Camera2DBinding.hpp"
 #include "2d/graphics/CameraRig2DBinding.hpp"
 #include "2d/graphics/DistanceField2DBinding.hpp"
-#include "2d/graphics/GlassBinding.hpp"
-#include "2d/graphics/GroupBinding.hpp"
-#include "2d/graphics/MaterialBinding.hpp"
-#include "2d/graphics/MeshBinding.hpp"
-#include "2d/graphics/NineSliceBinding.hpp"
-#include "2d/graphics/ParallaxBinding.hpp"
-#include "2d/graphics/PathBinding.hpp"
-#include "2d/graphics/PixelCanvasBinding.hpp"
+#include "2d/graphics/Glass2DBinding.hpp"
+#include "2d/graphics/Group2DBinding.hpp"
+#include "2d/graphics/Material2DBinding.hpp"
+#include "2d/graphics/Mesh2DBinding.hpp"
+#include "2d/graphics/NineSlice2DBinding.hpp"
+#include "2d/graphics/Parallax2DBinding.hpp"
+#include "2d/graphics/Path2DBinding.hpp"
+#include "2d/graphics/PixelCanvas2DBinding.hpp"
 #include "2d/graphics/PolygonShape2DBinding.hpp"
-#include "2d/graphics/RichTextBinding.hpp"
-#include "2d/graphics/SpriteBatchBinding.hpp"
-#include "2d/graphics/SpriteBinding.hpp"
-#include "2d/graphics/StrokeBinding.hpp"
+#include "2d/graphics/RichText2DBinding.hpp"
+#include "2d/graphics/Sprite2DBinding.hpp"
+#include "2d/graphics/SpriteBatch2DBinding.hpp"
+#include "2d/graphics/Stroke2DBinding.hpp"
 #include "2d/graphics/TextPath2DBinding.hpp"
-#include "2d/graphics/TileLayerBinding.hpp"
+#include "2d/graphics/TileLayer2DBinding.hpp"
 #include "2d/graphics/TileMapRenderer2DBinding.hpp"
-#include "2d/lighting/LightBinding.hpp"
-#include "2d/lighting/OccluderBinding.hpp"
+#include "2d/lighting/Light2DBinding.hpp"
+#include "2d/lighting/Occluder2DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "debug/PickRegistry.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
-#include "haylen/2d/graphics/ImageBlend.hpp"
-#include "haylen/2d/graphics/Parallax.hpp"
-#include "haylen/2d/graphics/SpriteBatch.hpp"
+#include "haylen/2d/graphics/ImageBlend2D.hpp"
+#include "haylen/2d/graphics/Parallax2D.hpp"
+#include "haylen/2d/graphics/SpriteBatch2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -111,9 +111,9 @@ haylen::graphics2d::Renderer2D::CanvasOptions Graphics2DBinding::readCanvasOptio
     return options;
 }
 
-haylen::graphics2d::PostProcess Graphics2DBinding::readPostProcess(lua_State* L, int post) {
+haylen::graphics2d::PostProcess2D Graphics2DBinding::readPostProcess(lua_State* L, int post) {
     luaL_checktype(L, post, LUA_TTABLE);
-    haylen::graphics2d::PostProcess process;
+    haylen::graphics2d::PostProcess2D process;
     // clang-format off
     lua::Table::readFields(L, post, kPostProcessFields, {}, [L, &process](std::string_view key) {
         if (key == "tint") {
@@ -137,7 +137,7 @@ haylen::graphics2d::PostProcess Graphics2DBinding::readPostProcess(lua_State* L,
         } else if (key == "pixelate") {
             lua::Table::readValue(L, key, process.pixelate);
         } else if (key == "blur") {
-            BlurMapBinding::read(L, key, process.blur, process.blurMap);
+            BlurMap2DBinding::read(L, key, process.blur, process.blurMap);
         } else if (key == "bloomStrength") {
             lua::Table::readValue(L, key, process.bloomStrength);
         } else if (key == "bloomThreshold") {
@@ -193,7 +193,7 @@ void Graphics2DBinding::assignFields(lua_State* L, int options) {
 
 // Creates a sprite with `newSprite(texture, {x = 10, y = 20, layer = 2, ...})`.
 int Graphics2DBinding::newSprite(lua_State* L) {
-    haylen::graphics2d::Sprite sprite;
+    haylen::graphics2d::Sprite2D sprite;
     sprite.texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);
 
     if (!lua_isnoneornil(L, 2)) {
@@ -201,14 +201,14 @@ int Graphics2DBinding::newSprite(lua_State* L) {
     }
 
     lua_settop(L, 2);
-    lua::Userdata::emplace<haylen::graphics2d::Sprite>(L, std::move(sprite));
+    lua::Userdata::emplace<haylen::graphics2d::Sprite2D>(L, std::move(sprite));
     assignFields(L, 2);
     return 1;
 }
 
 // Creates a parallax layer with `newParallax(texture, {scrollScale = {0.5, 0.5}, repeatX = true, autoscroll = {-20, 0}, ...})`.
 int Graphics2DBinding::newParallax(lua_State* L) {
-    haylen::graphics2d::Parallax parallax;
+    haylen::graphics2d::Parallax2D parallax;
     parallax.texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);
 
     if (!lua_isnoneornil(L, 2)) {
@@ -216,26 +216,26 @@ int Graphics2DBinding::newParallax(lua_State* L) {
     }
 
     lua_settop(L, 2);
-    lua::Userdata::emplace<haylen::graphics2d::Parallax>(L, std::move(parallax));
+    lua::Userdata::emplace<haylen::graphics2d::Parallax2D>(L, std::move(parallax));
     assignFields(L, 2);
     return 1;
 }
 
 int Graphics2DBinding::blendCameras(lua_State* L) {
-    lua::Userdata::emplace<haylen::graphics2d::Camera>(L, haylen::graphics2d::Camera::blend(lua::Userdata::check<haylen::graphics2d::Camera>(L, 1), lua::Userdata::check<haylen::graphics2d::Camera>(L, 2), lua::Stack::read<float>(L, 3)));
+    lua::Userdata::emplace<haylen::graphics2d::Camera2D>(L, haylen::graphics2d::Camera2D::blend(lua::Userdata::check<haylen::graphics2d::Camera2D>(L, 1), lua::Userdata::check<haylen::graphics2d::Camera2D>(L, 2), lua::Stack::read<float>(L, 3)));
     return 1;
 }
 
 // Makes a batch of one texture with `newSpriteBatch(texture)`, or of several with `newSpriteBatch({texture, ...})`.
 int Graphics2DBinding::newSpriteBatch(lua_State* L) {
-    SpriteBatchBinding::Textures textures;
-    const std::span<const haylen::graphics::Texture> read = SpriteBatchBinding::readTextures(L, 1, textures);
-    lua::Userdata::emplace<haylen::graphics2d::SpriteBatch>(L, std::make_shared<haylen::graphics2d::SpriteBatch>(std::vector<haylen::graphics::Texture>(read.begin(), read.end())));
+    SpriteBatch2DBinding::Textures textures;
+    const std::span<const haylen::graphics::Texture> read = SpriteBatch2DBinding::readTextures(L, 1, textures);
+    lua::Userdata::emplace<haylen::graphics2d::SpriteBatch2D>(L, std::make_shared<haylen::graphics2d::SpriteBatch2D>(std::vector<haylen::graphics::Texture>(read.begin(), read.end())));
     return 1;
 }
 
 int Graphics2DBinding::newCamera(lua_State* L) {
-    lua::Userdata::emplace<haylen::graphics2d::Camera>(L);
+    lua::Userdata::emplace<haylen::graphics2d::Camera2D>(L);
     return 1;
 }
 
@@ -245,14 +245,14 @@ int Graphics2DBinding::newNineSlice(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kNineSliceFields});
 
-    haylen::graphics2d::NineSlice slice;
+    haylen::graphics2d::NineSlice2D slice;
     lua_getfield(L, 2, "pieces");
     if (!lua_isnil(L, -1)) {
         const std::vector<haylen::math::Rect2D> pieces = lua::Stack::read<std::vector<haylen::math::Rect2D>>(L, -1);
         luaL_argcheck(L, pieces.size() == 9, 2, "a nine-slice needs exactly nine pieces");
         std::array<haylen::math::Rect2D, 9> regions{};
         std::copy(pieces.begin(), pieces.end(), regions.begin());
-        slice = haylen::graphics2d::NineSlice::fromPieces(texture, regions);
+        slice = haylen::graphics2d::NineSlice2D::fromPieces(texture, regions);
     } else {
         haylen::math::Rect2D source{};
         std::array<float, 4> borders{};
@@ -262,13 +262,13 @@ int Graphics2DBinding::newNineSlice(lua_State* L) {
         luaL_argcheck(L, values.size() == 4, 2, "borders need left, top, right and bottom");
         std::copy(values.begin(), values.end(), borders.begin());
         lua_pop(L, 1);
-        slice = haylen::graphics2d::NineSlice::fromBorders(texture, source, {borders[0], borders[1], borders[2], borders[3]});
+        slice = haylen::graphics2d::NineSlice2D::fromBorders(texture, source, {borders[0], borders[1], borders[2], borders[3]});
     }
 
     lua_pop(L, 1);
 
     fields.read("fill", slice.fill);
-    lua::Userdata::emplace<haylen::graphics2d::NineSlice>(L, std::move(slice));
+    lua::Userdata::emplace<haylen::graphics2d::NineSlice2D>(L, std::move(slice));
     return 1;
 }
 
@@ -333,7 +333,7 @@ void Graphics2DBinding::runOverlay(const lua::Owners::Function& function, lua_St
 }
 
 int Graphics2DBinding::beginWorld(lua_State* L) {
-    getRenderer(L).beginWorld(lua::Userdata::check<haylen::graphics2d::Camera>(L, 1), readCanvasOptions(L, 2));
+    getRenderer(L).beginWorld(lua::Userdata::check<haylen::graphics2d::Camera2D>(L, 1), readCanvasOptions(L, 2));
     return 0;
 }
 
@@ -343,17 +343,17 @@ int Graphics2DBinding::beginScreen(lua_State* L) {
 }
 
 int Graphics2DBinding::beginTarget(lua_State* L) {
-    getRenderer(L).beginTarget(lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1), lua::Userdata::check<haylen::graphics2d::Camera>(L, 2), readCanvasOptions(L, 3));
+    getRenderer(L).beginTarget(lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1), lua::Userdata::check<haylen::graphics2d::Camera2D>(L, 2), readCanvasOptions(L, 3));
     return 0;
 }
 
 // Draws a texture immediately with `draw(texture, x, y, {source, width, height, scaleX, scaleY, pivotX, pivotY, rotation, tilt, color, flash, flipHorizontal, flipVertical, flipDiagonal, partColors, effect, pick})`, which takes the options of the order of a draw too, such as `layer` and `blend`.
 int Graphics2DBinding::draw(lua_State* L) {
-    haylen::graphics2d::Sprite sprite;
+    haylen::graphics2d::Sprite2D sprite;
     sprite.texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);
     sprite.position = {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
     if (!lua_isnoneornil(L, 4)) {
-        const haylen::graphics2d::SpriteInstance instance = lua::TypeConverter2D::readSpriteInstance(L, 4, sprite.texture, {.position = sprite.position}, {kDrawFields, lua::TypeConverter2D::kDrawOrderFields, kPickFields});
+        const haylen::graphics2d::SpriteInstance2D instance = lua::TypeConverter2D::readSpriteInstance(L, 4, sprite.texture, {.position = sprite.position}, {kDrawFields, lua::TypeConverter2D::kDrawOrderFields, kPickFields});
         sprite.position = instance.position;
         sprite.source = instance.source;
         sprite.size = instance.size;
@@ -382,7 +382,7 @@ int Graphics2DBinding::draw(lua_State* L) {
     getRenderer(L).draw(sprite);
     if (const int pick = pushPick(L, 4); pick != 0) {
         const haylen::math::Vec2 natural = sprite.source.isEmpty() ? sprite.texture.getSize() : sprite.source.getSize();
-        offerPick(L, pick, SpriteBinding::place(sprite, natural), sprite.order.layer);
+        offerPick(L, pick, Sprite2DBinding::place(sprite, natural), sprite.order.layer);
     }
 
     return 0;
@@ -391,7 +391,7 @@ int Graphics2DBinding::draw(lua_State* L) {
 // Draws a vector image with `drawVector(image, x, y[, options])`, at the size of the image unless the options give one, where the options take the keys of `draw` but `source` and `partColors`.
 int Graphics2DBinding::drawVector(lua_State* L) {
     const haylen::graphics::VectorImage& image = lua::Userdata::check<haylen::graphics::VectorImage>(L, 1);
-    haylen::graphics2d::Sprite sprite;
+    haylen::graphics2d::Sprite2D sprite;
     sprite.position = {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
@@ -435,7 +435,7 @@ int Graphics2DBinding::drawVector(lua_State* L) {
 
     getRenderer(L).drawVector(image, sprite);
     if (const int pick = pushPick(L, 4); pick != 0) {
-        offerPick(L, pick, SpriteBinding::place(sprite, image.getSize()), sprite.order.layer);
+        offerPick(L, pick, Sprite2DBinding::place(sprite, image.getSize()), sprite.order.layer);
     }
 
     return 0;
@@ -443,34 +443,34 @@ int Graphics2DBinding::drawVector(lua_State* L) {
 
 // Draws a list of sprite tables of one texture, or of a list of textures that each sprite picks from with its `texture`, as a single batch with `drawBatch(textures, {{x, y, width, height, ...}, ...}, order)`, or the sprites a float buffer holds with `drawBatch(textures, buffer, {fields = {'x', 'y', ...}, width = ..., ...}, order)`, where the table is the template of every sprite.
 int Graphics2DBinding::drawBatch(lua_State* L) {
-    SpriteBatchBinding::Textures held;
-    const std::span<const haylen::graphics::Texture> textures = SpriteBatchBinding::readTextures(L, 1, held);
-    haylen::graphics2d::SpriteBatch::checkTextures(textures);
+    SpriteBatch2DBinding::Textures held;
+    const std::span<const haylen::graphics::Texture> textures = SpriteBatch2DBinding::readTextures(L, 1, held);
+    haylen::graphics2d::SpriteBatch2D::checkTextures(textures);
 
     if (const haylen::core::FloatBuffer* buffer = lua::Userdata::test<haylen::core::FloatBuffer>(L, 2)) {
         return drawBufferBatch(L, textures, *buffer);
     }
 
     luaL_checktype(L, 2, LUA_TTABLE);
-    std::vector<haylen::graphics2d::SpriteInstance>& sprites = batchSprites;
-    std::vector<haylen::graphics2d::PartColors>& partColors = batchPartColors;
-    std::vector<haylen::graphics2d::SpriteData>& data = batchData;
+    std::vector<haylen::graphics2d::SpriteInstance2D>& sprites = batchSprites;
+    std::vector<haylen::graphics2d::PartColors2D>& partColors = batchPartColors;
+    std::vector<haylen::graphics2d::SpriteData2D>& data = batchData;
     sprites.resize(static_cast<std::size_t>(lua_rawlen(L, 2)));
     partColors.clear();
     data.clear();
     for (std::size_t index = 0; index < sprites.size(); ++index) {
         lua_rawgeti(L, 2, static_cast<lua_Integer>(index + 1));
         lua::Table::requireItemType(L, "sprites", static_cast<lua_Integer>(index + 1), LUA_TTABLE);
-        const std::optional<haylen::graphics2d::SpriteData> spriteData = SpriteBatchBinding::readSpriteData(L, -1, textures.size());
+        const std::optional<haylen::graphics2d::SpriteData2D> spriteData = SpriteBatch2DBinding::readSpriteData(L, -1, textures.size());
         if (spriteData) {
             data.resize(sprites.size());
             data[index] = *spriteData;
         }
 
-        sprites[index] = lua::TypeConverter2D::readSpriteInstance(L, -1, textures[spriteData ? spriteData->texture : 0], {}, {SpriteBatchBinding::kPartColorFields, SpriteBatchBinding::kDataFields});
+        sprites[index] = lua::TypeConverter2D::readSpriteInstance(L, -1, textures[spriteData ? spriteData->texture : 0], {}, {SpriteBatch2DBinding::kPartColorFields, SpriteBatch2DBinding::kDataFields});
         if (lua_getfield(L, -1, "partColors") != LUA_TNIL) {
             partColors.resize(sprites.size());
-            partColors[index] = lua::Stack::read<haylen::graphics2d::PartColors>(L, -1);
+            partColors[index] = lua::Stack::read<haylen::graphics2d::PartColors2D>(L, -1);
         }
 
         lua_pop(L, 2);
@@ -483,13 +483,13 @@ int Graphics2DBinding::drawBatch(lua_State* L) {
 // The table at 3 is the template of every sprite, with the fields the buffer holds for each sprite.
 int Graphics2DBinding::drawBufferBatch(lua_State* L, std::span<const haylen::graphics::Texture> textures, const haylen::core::FloatBuffer& buffer) {
     luaL_checktype(L, 3, LUA_TTABLE);
-    const haylen::graphics2d::SpriteData data = SpriteBatchBinding::readSpriteData(L, 3, textures.size()).value_or(haylen::graphics2d::SpriteData{});
-    const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter2D::readSpriteInstance(L, 3, textures[data.texture], {}, {SpriteBatchBinding::kLayoutFields, SpriteBatchBinding::kDataFields});
+    const haylen::graphics2d::SpriteData2D data = SpriteBatch2DBinding::readSpriteData(L, 3, textures.size()).value_or(haylen::graphics2d::SpriteData2D{});
+    const haylen::graphics2d::SpriteInstance2D sprite = lua::TypeConverter2D::readSpriteInstance(L, 3, textures[data.texture], {}, {SpriteBatch2DBinding::kLayoutFields, SpriteBatch2DBinding::kDataFields});
     if (lua_getfield(L, 3, "fields") != LUA_TTABLE) {
         throw std::runtime_error("A \"drawBatch\" call with a float buffer needs the fields each sprite takes, such as \"fields = {'x', 'y'}\".");
     }
 
-    const haylen::graphics2d::SpriteLayout layout = SpriteBatchBinding::readLayout(L, -1, sprite, data);
+    const haylen::graphics2d::SpriteLayout2D layout = SpriteBatch2DBinding::readLayout(L, -1, sprite, data);
     lua_pop(L, 1);
     getRenderer(L).drawBatch(textures, buffer.getValues(), layout, lua::TypeConverter2D::readDrawOrder(L, 4));
     return 0;
@@ -498,13 +498,13 @@ int Graphics2DBinding::drawBufferBatch(lua_State* L, std::span<const haylen::gra
 // Draws a baked batch with `drawStatic(batch[, x, y[, order]])`, where `x` and `y` shift the whole batch without rebaking it.
 int Graphics2DBinding::drawStatic(lua_State* L) {
     const haylen::math::Vec2 offset{lua::Converter<float>::readOr(L, 2, 0.0), lua::Converter<float>::readOr(L, 3, 0.0)};
-    getRenderer(L).drawStatic(lua::Userdata::check<haylen::graphics2d::StaticSpriteBatch>(L, 1), lua::TypeConverter2D::readDrawOrder(L, 4), offset);
+    getRenderer(L).drawStatic(lua::Userdata::check<haylen::graphics2d::StaticSpriteBatch2D>(L, 1), lua::TypeConverter2D::readDrawOrder(L, 4), offset);
     return 0;
 }
 
 int Graphics2DBinding::drawRect(lua_State* L) {
     const haylen::math::Rect2D rect = lua::Stack::read<haylen::math::Rect2D>(L, 1);
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 3, {kPickFields});
+    const haylen::graphics2d::DrawOrder2D order = lua::TypeConverter2D::readDrawOrder(L, 3, {kPickFields});
     getRenderer(L).drawRect(rect, lua::Stack::read<haylen::math::Color>(L, 2), order);
     if (const int pick = pushPick(L, 3); pick != 0) {
         offerPick(L, pick, placeRect(rect, 0.0F), order.layer);
@@ -535,13 +535,13 @@ int Graphics2DBinding::drawEllipse(lua_State* L) {
 
 // Draws with `drawPoints(points, {radius, color, colors, count, layer, ...})`, whose points come from a flat list of numbers or a float buffer.
 int Graphics2DBinding::drawPoints(lua_State* L) {
-    StrokeBinding::readPoints(L, 1, pointScratch);
+    Stroke2DBinding::readPoints(L, 1, pointScratch);
     float radius = 1.0F;
     std::optional<std::size_t> count;
     std::optional<haylen::math::Color> color;
     bool eachColor = false;
     colorScratch.clear();
-    haylen::graphics2d::DrawOrder order;
+    haylen::graphics2d::DrawOrder2D order;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         order = lua::TypeConverter2D::readDrawOrder(L, 2, {kPointFields});
@@ -595,7 +595,7 @@ int Graphics2DBinding::drawArc(lua_State* L) {
 
 // Draws a rounded rectangle, an ellipse, a circle, a capsule, a ring or an arc with `drawShape(rect, {kind, polygon, radius, rotation, startAngle, sweep, color, texture, borderWidth, borderColor, softness, layer, depth, ...})`.
 int Graphics2DBinding::drawShape(lua_State* L) {
-    haylen::graphics2d::Shape shape{.bounds = lua::Stack::read<haylen::math::Rect2D>(L, 1)};
+    haylen::graphics2d::Shape2D shape{.bounds = lua::Stack::read<haylen::math::Rect2D>(L, 1)};
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         // clang-format off
@@ -605,7 +605,7 @@ int Graphics2DBinding::drawShape(lua_State* L) {
         // clang-format on
     }
 
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 2, {lua::TypeConverter2D::kShapeFields, kPickFields});
+    const haylen::graphics2d::DrawOrder2D order = lua::TypeConverter2D::readDrawOrder(L, 2, {lua::TypeConverter2D::kShapeFields, kPickFields});
     getRenderer(L).drawShape(shape, order);
     if (const int pick = pushPick(L, 2); pick != 0) {
         offerPick(L, pick, placeRect(shape.bounds, shape.rotation), order.layer);
@@ -630,10 +630,10 @@ int Graphics2DBinding::drawPolyline(lua_State* L) {
 // Draws triangles with `drawMesh(texture or nil, {{x, y, u, v, color}, ...}, {1, 2, 3, ...}, options)`, whose options take `fadeEdges` and the keys of the draw order.
 int Graphics2DBinding::drawMesh(lua_State* L) {
     const haylen::graphics::Texture texture = lua_isnil(L, 1) ? haylen::graphics::Texture{} : lua::Stack::read<haylen::graphics::Texture>(L, 1);
-    std::vector<haylen::graphics2d::MeshVertex>& vertices = meshVertices;
+    std::vector<haylen::graphics2d::MeshVertex2D>& vertices = meshVertices;
     std::vector<std::uint32_t>& indices = meshIndices;
-    MeshBinding::readVertices(L, 2, vertices);
-    MeshBinding::readIndices(L, 3, indices);
+    Mesh2DBinding::readVertices(L, 2, vertices);
+    Mesh2DBinding::readIndices(L, 3, indices);
     bool fadeEdges = true;
     if (lua_istable(L, 4)) {
         // clang-format off
@@ -652,7 +652,7 @@ int Graphics2DBinding::drawText(lua_State* L) {
     if (const haylen::text::Layout* layout = lua::Userdata::test<const haylen::text::Layout>(L, 1)) {
         const haylen::math::Vec2 at{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
         const haylen::text::Style paint = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
-        const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
+        const haylen::graphics2d::DrawOrder2D order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
         lua::text::ColorRunReader::read(L, 4, colorRuns);
         getRenderer(L).drawText(*layout, at, paint, colorRuns, order);
         return 0;
@@ -661,7 +661,7 @@ int Graphics2DBinding::drawText(lua_State* L) {
     const std::string_view content = lua::Stack::read<std::string_view>(L, 2);
     const haylen::math::Vec2 position{lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 5, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 5, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
+    const haylen::graphics2d::DrawOrder2D order = lua::TypeConverter2D::readDrawOrder(L, 5, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
     lua::text::ColorRunReader::read(L, 5, colorRuns);
     haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
     const std::shared_ptr<const haylen::text::Layout> laid = family != nullptr ? family->layout(content, style) : fontArgument(L, 1).layout(content, style);
@@ -674,7 +674,7 @@ int Graphics2DBinding::drawTextOnPath(lua_State* L) {
     if (const haylen::text::Layout* layout = lua::Userdata::test<const haylen::text::Layout>(L, 1)) {
         const haylen::graphics2d::TextPath2D& path = lua::Userdata::check<haylen::graphics2d::TextPath2D>(L, 2);
         const haylen::text::Style paint = lua::TypeConverter::readTextStyle(L, 3, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
-        const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 3, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
+        const haylen::graphics2d::DrawOrder2D order = lua::TypeConverter2D::readDrawOrder(L, 3, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
         lua::text::ColorRunReader::read(L, 3, colorRuns);
         getRenderer(L).drawTextOnPath(*layout, path, paint, colorRuns, order);
         return 0;
@@ -683,7 +683,7 @@ int Graphics2DBinding::drawTextOnPath(lua_State* L) {
     const std::string_view content = lua::Stack::read<std::string_view>(L, 2);
     const haylen::graphics2d::TextPath2D& path = lua::Userdata::check<haylen::graphics2d::TextPath2D>(L, 3);
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
+    const haylen::graphics2d::DrawOrder2D order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
     lua::text::ColorRunReader::read(L, 4, colorRuns);
     haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
     const std::shared_ptr<const haylen::text::Layout> laid = family != nullptr ? family->layout(content, style) : fontArgument(L, 1).layout(content, style);
@@ -715,24 +715,24 @@ int Graphics2DBinding::drawNineSlice(lua_State* L) {
         // clang-format on
     }
 
-    getRenderer(L).drawNineSlice(lua::Userdata::check<haylen::graphics2d::NineSlice>(L, 1), lua::Stack::read<haylen::math::Rect2D>(L, 2), color, lua::TypeConverter2D::readDrawOrder(L, 4, {kNineSliceDrawFields}), borderScale);
+    getRenderer(L).drawNineSlice(lua::Userdata::check<haylen::graphics2d::NineSlice2D>(L, 1), lua::Stack::read<haylen::math::Rect2D>(L, 2), color, lua::TypeConverter2D::readDrawOrder(L, 4, {kNineSliceDrawFields}), borderScale);
     return 0;
 }
 
 // Draws a `Light`, or a table with the properties of one, with `drawLight(light)`.
 int Graphics2DBinding::drawLight(lua_State* L) {
-    getRenderer(L).drawLight(lua::lighting2d::LightBinding::read(L, 1));
+    getRenderer(L).drawLight(lua::lighting2d::Light2DBinding::read(L, 1));
     return 0;
 }
 
 // Draws an `Occluder`, or a table with the properties of one, with `drawOccluder(occluder)`.
 int Graphics2DBinding::drawOccluder(lua_State* L) {
-    if (const haylen::lighting2d::Occluder* occluder = lua::Userdata::test<haylen::lighting2d::Occluder>(L, 1)) {
+    if (const haylen::lighting2d::Occluder2D* occluder = lua::Userdata::test<haylen::lighting2d::Occluder2D>(L, 1)) {
         getRenderer(L).drawOccluder(*occluder);
         return 0;
     }
 
-    lua::lighting2d::OccluderBinding::read(L, 1, occluderScratch);
+    lua::lighting2d::Occluder2DBinding::read(L, 1, occluderScratch);
     getRenderer(L).drawOccluder(occluderScratch);
     return 0;
 }
@@ -775,7 +775,7 @@ int Graphics2DBinding::drawMetaballs(lua_State* L) {
 
 // Blends two textures with `drawImageBlend(from, to, rect, {pattern = 'dissolve', progress = 0.5, center = {0.5, 0.5}, cellSize, blockSize, color, reversed, angle, layer, depth, ...})`.
 int Graphics2DBinding::drawImageBlend(lua_State* L) {
-    haylen::graphics2d::ImageBlend blend{.from = lua::Stack::read<haylen::graphics::Texture>(L, 1), .to = lua::Stack::read<haylen::graphics::Texture>(L, 2), .area = lua::Stack::read<haylen::math::Rect2D>(L, 3)};
+    haylen::graphics2d::ImageBlend2D blend{.from = lua::Stack::read<haylen::graphics::Texture>(L, 1), .to = lua::Stack::read<haylen::graphics::Texture>(L, 2), .area = lua::Stack::read<haylen::math::Rect2D>(L, 3)};
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         // clang-format off
@@ -992,7 +992,7 @@ int Graphics2DBinding::canvasOptions(lua_State* L) {
     return 1;
 }
 
-void Graphics2DBinding::pushPostProcess(lua_State* L, const haylen::graphics2d::PostProcess& process) {
+void Graphics2DBinding::pushPostProcess(lua_State* L, const haylen::graphics2d::PostProcess2D& process) {
     lua_createtable(L, 0, static_cast<int>(kPostProcessFields.size()));
     lua::Stack::push(L, process.tint);
     lua_setfield(L, -2, "tint");
@@ -1016,7 +1016,7 @@ void Graphics2DBinding::pushPostProcess(lua_State* L, const haylen::graphics2d::
     lua_setfield(L, -2, "chromaticAberration");
     lua::Stack::push(L, process.pixelate);
     lua_setfield(L, -2, "pixelate");
-    BlurMapBinding::push(L, process.blur, process.blurMap);
+    BlurMap2DBinding::push(L, process.blur, process.blurMap);
     lua_setfield(L, -2, "blur");
     lua::Stack::push(L, process.bloomStrength);
     lua_setfield(L, -2, "bloomStrength");
@@ -1060,13 +1060,13 @@ int Graphics2DBinding::defaultFont(lua_State* L) {
 
 int Graphics2DBinding::componentSprite(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
-    lua::Userdata::emplace<haylen::graphics2d::Sprite>(L, lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getSprite(component));
+    lua::Userdata::emplace<haylen::graphics2d::Sprite2D>(L, lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getSprite(component));
     return 1;
 }
 
 int Graphics2DBinding::setComponentSprite(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().setSprite(component, lua::Userdata::check<haylen::graphics2d::Sprite>(L, 2));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().setSprite(component, lua::Userdata::check<haylen::graphics2d::Sprite2D>(L, 2));
     return 0;
 }
 
@@ -1084,29 +1084,29 @@ int Graphics2DBinding::setComponentFont(lua_State* L) {
 
 int Graphics2DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"debugView", &lua::Binding::native<&debugView>}, {"setDebugView", &lua::Binding::native<&setDebugView>}, {"newSprite", &lua::Binding::native<&newSprite>}, {"newSpriteBatch", &lua::Binding::native<&newSpriteBatch>}, {"newTileLayer", &lua::Binding::native<&TileLayerBinding::create>}, {"newTileMapRenderer", &lua::Binding::native<&TileMapRenderer2DBinding::create>}, {"newMesh", &lua::Binding::native<&MeshBinding::create>}, {"newCameraRig", &lua::Binding::native<&CameraRig2DBinding::create>}, {"newPixelCanvas", &lua::Binding::native<&PixelCanvasBinding::create>}, {"newGridMesh", &lua::Binding::native<&MeshBinding::createGrid>}, {"newPath", &lua::Binding::native<&PathBinding::create>}, {"newPolygon", &lua::Binding::native<&PolygonShape2DBinding::create>}, {"newMorph", &lua::Binding::native<&PolygonShape2DBinding::createMorph>}, {"newCamera", &lua::Binding::native<&newCamera>}, {"newNineSlice", &lua::Binding::native<&newNineSlice>}, {"newParallax", &lua::Binding::native<&newParallax>}, {"blendCameras", &lua::Binding::native<&blendCameras>}, {"beginWorld", &lua::Binding::native<&beginWorld>}, {"beginScreen", &lua::Binding::native<&beginScreen>}, {"beginTarget", &lua::Binding::native<&beginTarget>}, {"draw", &lua::Binding::native<&draw>}, {"drawVector", &lua::Binding::native<&drawVector>}, {"drawBatch", &lua::Binding::native<&drawBatch>}, {"drawStatic", &lua::Binding::native<&drawStatic>}, {"drawSpriteBuffer", &lua::Binding::native<&BufferDrawBinding::drawSpriteBuffer>}, {"drawMeshBuffer", &lua::Binding::native<&BufferDrawBinding::drawMeshBuffer>}, {"drawLightBuffer", &lua::Binding::native<&BufferDrawBinding::drawLightBuffer>}, {"packSprite", &lua::Binding::native<&BufferDrawBinding::packSprite>}, {"packMeshVertex", &lua::Binding::native<&BufferDrawBinding::packMeshVertex>}, {"packLight", &lua::Binding::native<&BufferDrawBinding::packLight>}, {"pixelSize", &lua::Binding::native<&BufferDrawBinding::pixelSize>}, {"drawRect", &lua::Binding::native<&drawRect>}, {"drawRectOutline", &lua::Binding::native<&drawRectOutline>}, {"drawLine", &lua::Binding::native<&drawLine>}, {"drawCircle", &lua::Binding::native<&drawCircle>}, {"drawEllipse", &lua::Binding::native<&drawEllipse>}, {"drawPoints", &lua::Binding::native<&drawPoints>}, {"drawRing", &lua::Binding::native<&drawRing>}, {"drawArc", &lua::Binding::native<&drawArc>}, {"drawShape", &lua::Binding::native<&drawShape>}, {"drawBox", &lua::Binding::native<&BoxBinding::drawBox>}, {"drawGlass", &lua::Binding::native<&GlassBinding::drawGlass>}, {"newDistanceField", &lua::Binding::native<&DistanceField2DBinding::create>}, {"drawDistanceField", &lua::Binding::native<&DistanceField2DBinding::draw>}, {"drawPolygon", &lua::Binding::native<&drawPolygon>}, {"drawPolyline", &lua::Binding::native<&drawPolyline>}, {"drawMesh", &lua::Binding::native<&drawMesh>}, {"drawStroke", &lua::Binding::native<&StrokeBinding::drawStroke>}, {"drawText", &lua::Binding::native<&drawText>}, {"drawTextOnPath", &lua::Binding::native<&drawTextOnPath>}, {"newTextPath", &lua::Binding::native<&TextPath2DBinding::create>}, {"measureText", &lua::Binding::native<&measureText>}, {"drawNineSlice", &lua::Binding::native<&drawNineSlice>}, {"drawLight", &lua::Binding::native<&drawLight>}, {"drawOccluder", &lua::Binding::native<&drawOccluder>}, {"drawMetaballs", &lua::Binding::native<&drawMetaballs>}, {"newMaterial", &lua::Binding::native<&MaterialBinding::newMaterial>}, {"drawImageBlend", &lua::Binding::native<&drawImageBlend>}, {"pushClip", &lua::Binding::native<&pushClip>}, {"popClip", &lua::Binding::native<&popClip>}, {"pushTransform", &lua::Binding::native<&pushTransform>}, {"popTransform", &lua::Binding::native<&popTransform>}, {"pushTint", &lua::Binding::native<&pushTint>}, {"popTint", &lua::Binding::native<&popTint>}, {"pushFade", &lua::Binding::native<&pushFade>}, {"popFade", &lua::Binding::native<&popFade>}, {"pushLayerOffset", &lua::Binding::native<&pushLayerOffset>}, {"beginGroup", &lua::Binding::native<&GroupBinding::beginGroup>}, {"endGroup", &lua::Binding::native<&GroupBinding::endGroup>}, {"pushMask", &lua::Binding::native<&GroupBinding::pushMask>}, {"popMask", &lua::Binding::native<&GroupBinding::popMask>}, {"popLayerOffset", &lua::Binding::native<&popLayerOffset>}, {"stats", &lua::Binding::native<&stats>}, {"drawn", &lua::Binding::native<&drawn>}, {"addCanvasOverlay", &lua::Binding::native<&addCanvasOverlay>}, {"canvasBounds", &lua::Binding::native<&canvasBounds>}, {"canvasUnitSize", &lua::Binding::native<&canvasUnitSize>}, {"canvasLit", &lua::Binding::native<&canvasLit>}, {"canvasKind", &lua::Binding::native<&canvasKind>}, {"canvasOptions", &lua::Binding::native<&canvasOptions>}, {"lightTexture", &lua::Binding::native<&lightTexture>}, {"hdrLighting", &lua::Binding::native<&hdrLighting>}, {"defaultFont", &lua::Binding::native<&defaultFont>}, {"sprite", &lua::Binding::native<&componentSprite>}, {"setSprite", &lua::Binding::native<&setComponentSprite>}, {"setTexture", &lua::Binding::native<&setComponentTexture>}, {"setFont", &lua::Binding::native<&setComponentFont>}, {"newRichText", &lua::Binding::native<&RichTextBinding::newRichText>}, {"drawRichText", &lua::Binding::native<&RichTextBinding::drawRichText>}, {"drawRichTextOnPath", &lua::Binding::native<&RichTextBinding::drawRichTextOnPath>}, {"measureRichText", &lua::Binding::native<&RichTextBinding::measureRichText>}, {"addTextEffect", &lua::Binding::native<&RichTextBinding::addTextEffect>}, {"addTextIcon", &lua::Binding::native<&RichTextBinding::addTextIcon>}, {"textEffectNames", &lua::Binding::native<&RichTextBinding::textEffectNames>}, {nullptr, nullptr},
+        {"debugView", &lua::Binding::native<&debugView>}, {"setDebugView", &lua::Binding::native<&setDebugView>}, {"newSprite", &lua::Binding::native<&newSprite>}, {"newSpriteBatch", &lua::Binding::native<&newSpriteBatch>}, {"newTileLayer", &lua::Binding::native<&TileLayer2DBinding::create>}, {"newTileMapRenderer", &lua::Binding::native<&TileMapRenderer2DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh2DBinding::create>}, {"newCameraRig", &lua::Binding::native<&CameraRig2DBinding::create>}, {"newPixelCanvas", &lua::Binding::native<&PixelCanvas2DBinding::create>}, {"newGridMesh", &lua::Binding::native<&Mesh2DBinding::createGrid>}, {"newPath", &lua::Binding::native<&Path2DBinding::create>}, {"newPolygon", &lua::Binding::native<&PolygonShape2DBinding::create>}, {"newMorph", &lua::Binding::native<&PolygonShape2DBinding::createMorph>}, {"newCamera", &lua::Binding::native<&newCamera>}, {"newNineSlice", &lua::Binding::native<&newNineSlice>}, {"newParallax", &lua::Binding::native<&newParallax>}, {"blendCameras", &lua::Binding::native<&blendCameras>}, {"beginWorld", &lua::Binding::native<&beginWorld>}, {"beginScreen", &lua::Binding::native<&beginScreen>}, {"beginTarget", &lua::Binding::native<&beginTarget>}, {"draw", &lua::Binding::native<&draw>}, {"drawVector", &lua::Binding::native<&drawVector>}, {"drawBatch", &lua::Binding::native<&drawBatch>}, {"drawStatic", &lua::Binding::native<&drawStatic>}, {"drawSpriteBuffer", &lua::Binding::native<&BufferDraw2DBinding::drawSpriteBuffer>}, {"drawMeshBuffer", &lua::Binding::native<&BufferDraw2DBinding::drawMeshBuffer>}, {"drawLightBuffer", &lua::Binding::native<&BufferDraw2DBinding::drawLightBuffer>}, {"packSprite", &lua::Binding::native<&BufferDraw2DBinding::packSprite>}, {"packMeshVertex", &lua::Binding::native<&BufferDraw2DBinding::packMeshVertex>}, {"packLight", &lua::Binding::native<&BufferDraw2DBinding::packLight>}, {"pixelSize", &lua::Binding::native<&BufferDraw2DBinding::pixelSize>}, {"drawRect", &lua::Binding::native<&drawRect>}, {"drawRectOutline", &lua::Binding::native<&drawRectOutline>}, {"drawLine", &lua::Binding::native<&drawLine>}, {"drawCircle", &lua::Binding::native<&drawCircle>}, {"drawEllipse", &lua::Binding::native<&drawEllipse>}, {"drawPoints", &lua::Binding::native<&drawPoints>}, {"drawRing", &lua::Binding::native<&drawRing>}, {"drawArc", &lua::Binding::native<&drawArc>}, {"drawShape", &lua::Binding::native<&drawShape>}, {"drawBox", &lua::Binding::native<&Box2DBinding::drawBox>}, {"drawGlass", &lua::Binding::native<&Glass2DBinding::drawGlass>}, {"newDistanceField", &lua::Binding::native<&DistanceField2DBinding::create>}, {"drawDistanceField", &lua::Binding::native<&DistanceField2DBinding::draw>}, {"drawPolygon", &lua::Binding::native<&drawPolygon>}, {"drawPolyline", &lua::Binding::native<&drawPolyline>}, {"drawMesh", &lua::Binding::native<&drawMesh>}, {"drawStroke", &lua::Binding::native<&Stroke2DBinding::drawStroke>}, {"drawText", &lua::Binding::native<&drawText>}, {"drawTextOnPath", &lua::Binding::native<&drawTextOnPath>}, {"newTextPath", &lua::Binding::native<&TextPath2DBinding::create>}, {"measureText", &lua::Binding::native<&measureText>}, {"drawNineSlice", &lua::Binding::native<&drawNineSlice>}, {"drawLight", &lua::Binding::native<&drawLight>}, {"drawOccluder", &lua::Binding::native<&drawOccluder>}, {"drawMetaballs", &lua::Binding::native<&drawMetaballs>}, {"newMaterial", &lua::Binding::native<&Material2DBinding::newMaterial>}, {"drawImageBlend", &lua::Binding::native<&drawImageBlend>}, {"pushClip", &lua::Binding::native<&pushClip>}, {"popClip", &lua::Binding::native<&popClip>}, {"pushTransform", &lua::Binding::native<&pushTransform>}, {"popTransform", &lua::Binding::native<&popTransform>}, {"pushTint", &lua::Binding::native<&pushTint>}, {"popTint", &lua::Binding::native<&popTint>}, {"pushFade", &lua::Binding::native<&pushFade>}, {"popFade", &lua::Binding::native<&popFade>}, {"pushLayerOffset", &lua::Binding::native<&pushLayerOffset>}, {"beginGroup", &lua::Binding::native<&Group2DBinding::beginGroup>}, {"endGroup", &lua::Binding::native<&Group2DBinding::endGroup>}, {"pushMask", &lua::Binding::native<&Group2DBinding::pushMask>}, {"popMask", &lua::Binding::native<&Group2DBinding::popMask>}, {"popLayerOffset", &lua::Binding::native<&popLayerOffset>}, {"stats", &lua::Binding::native<&stats>}, {"drawn", &lua::Binding::native<&drawn>}, {"addCanvasOverlay", &lua::Binding::native<&addCanvasOverlay>}, {"canvasBounds", &lua::Binding::native<&canvasBounds>}, {"canvasUnitSize", &lua::Binding::native<&canvasUnitSize>}, {"canvasLit", &lua::Binding::native<&canvasLit>}, {"canvasKind", &lua::Binding::native<&canvasKind>}, {"canvasOptions", &lua::Binding::native<&canvasOptions>}, {"lightTexture", &lua::Binding::native<&lightTexture>}, {"hdrLighting", &lua::Binding::native<&hdrLighting>}, {"defaultFont", &lua::Binding::native<&defaultFont>}, {"sprite", &lua::Binding::native<&componentSprite>}, {"setSprite", &lua::Binding::native<&setComponentSprite>}, {"setTexture", &lua::Binding::native<&setComponentTexture>}, {"setFont", &lua::Binding::native<&setComponentFont>}, {"newRichText", &lua::Binding::native<&RichText2DBinding::newRichText>}, {"drawRichText", &lua::Binding::native<&RichText2DBinding::drawRichText>}, {"drawRichTextOnPath", &lua::Binding::native<&RichText2DBinding::drawRichTextOnPath>}, {"measureRichText", &lua::Binding::native<&RichText2DBinding::measureRichText>}, {"addTextEffect", &lua::Binding::native<&RichText2DBinding::addTextEffect>}, {"addTextIcon", &lua::Binding::native<&RichText2DBinding::addTextIcon>}, {"textEffectNames", &lua::Binding::native<&RichText2DBinding::textEffectNames>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     return 1;
 }
 
 void Graphics2DBinding::install(lua_State* L) {
-    NineSliceBinding::install(L);
-    MaterialBinding::install(L);
-    SpriteBatchBinding::install(L);
-    TileLayerBinding::install(L);
+    NineSlice2DBinding::install(L);
+    Material2DBinding::install(L);
+    SpriteBatch2DBinding::install(L);
+    TileLayer2DBinding::install(L);
     TileMapRenderer2DBinding::install(L);
-    MeshBinding::install(L);
-    PathBinding::install(L);
+    Mesh2DBinding::install(L);
+    Path2DBinding::install(L);
     TextPath2DBinding::install(L);
     DistanceField2DBinding::install(L);
     CameraRig2DBinding::install(L);
-    PixelCanvasBinding::install(L);
+    PixelCanvas2DBinding::install(L);
     PolygonShape2DBinding::install(L);
-    SpriteBinding::install(L);
-    CameraBinding::install(L);
-    ParallaxBinding::install(L);
-    RichTextBinding::install(L);
+    Sprite2DBinding::install(L);
+    Camera2DBinding::install(L);
+    Parallax2DBinding::install(L);
+    RichText2DBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics2d", &lua::Binding::native<&open>);
 }
 

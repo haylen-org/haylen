@@ -8,12 +8,12 @@
 #include <stdexcept>
 
 #include "3d/physics/GltfGeometry3D.hpp"
-#include "haylen/3d/physics/CollisionCategories.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/CollisionCategories3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
-GltfPhysicsBuilder3D::GltfPhysicsBuilder3D(World& owner, const gltf::Document& source, const GltfPhysics3D::Options& settings) : world(owner), document(source), options(settings), description(Parser(source).parse()) {
+GltfPhysicsBuilder3D::GltfPhysicsBuilder3D(PhysicsWorld3D& owner, const gltf::GltfDocument3D& source, const GltfPhysics3D::Options& settings) : world(owner), document(source), options(settings), description(Parser(source).parse()) {
     placements.resize(document.nodes.size());
     const math::Mat4 scene = math::Mat4::compose(options.transform.position, options.transform.rotation.getNormalized(), {1.0F, 1.0F, 1.0F});
     for (const std::size_t root : getRoots()) {
@@ -139,8 +139,8 @@ void GltfPhysicsBuilder3D::addMovingBody(std::size_t node, std::vector<GltfPhysi
         refuse(node, "turns its inertia by \"inertiaOrientation\", which a body does not take. Leave it out, or give the inertia along the axes of the node");
     }
 
-    Body::Options body;
-    body.type = motion.kinematic ? Body::Type::Kinematic : Body::Type::Dynamic;
+    Body3D::Options body;
+    body.type = motion.kinematic ? Body3D::Type::Kinematic : Body3D::Type::Dynamic;
     body.shape = joinParts(node, parts, shapes);
     body.position = placement.transform.position;
     body.rotation = placement.transform.rotation;
@@ -166,8 +166,8 @@ void GltfPhysicsBuilder3D::addStaticBody(std::size_t node, std::vector<GltfPhysi
         return;
     }
 
-    Body::Options body;
-    body.type = Body::Type::Static;
+    Body3D::Options body;
+    body.type = Body3D::Type::Static;
     body.shape = makeShape(collider.geometry, node, false, 1000.0F);
     body.position = placement.transform.position;
     body.rotation = placement.transform.rotation;
@@ -197,17 +197,17 @@ void GltfPhysicsBuilder3D::addTrigger(std::size_t node, std::vector<GltfPhysics3
         shapes.push_back(makeShape(*physics->trigger->geometry, part, false, 1000.0F));
     }
 
-    Body::Options body;
-    body.type = placement.mover ? Body::Type::Kinematic : Body::Type::Static;
+    Body3D::Options body;
+    body.type = placement.mover ? Body3D::Type::Kinematic : Body3D::Type::Static;
     body.sensor = true;
     body.shape = joinParts(node, parts, shapes);
     body.position = placement.transform.position;
     body.rotation = placement.transform.rotation;
     body.filter = makeFilter(trigger.filter);
-    const Body sensor = world.addBody(body);
+    const Body3D sensor = world.addBody(body);
     bodies.push_back({.node = node, .body = sensor});
     if (placement.mover) {
-        const Body carrier = *findBody(bodies, *placement.mover);
+        const Body3D carrier = *findBody(bodies, *placement.mover);
         followers.push_back({.sensor = sensor, .body = carrier, .offset = relative(placements[*placement.mover].transform, placement.transform)});
     }
 }
@@ -233,7 +233,7 @@ void GltfPhysicsBuilder3D::addJoint(std::size_t node, const std::vector<GltfPhys
 
     // The file measures the connected node against the node of the joint, as a joint measures its second body against its first and its body against the world. So only a joint in a moving body that is connected to the world measures the other way around.
     const bool reversed = !otherMover;
-    Joint::Options joint = describeJoint(node, description.joints[link.joint], reversed);
+    Joint3D::Options joint = describeJoint(node, description.joints[link.joint], reversed);
     joint.point = placements[node].transform.position;
     joint.secondPoint = placements[link.connectedNode].transform.position;
     joint.collideConnected = link.enableCollision;
@@ -241,13 +241,13 @@ void GltfPhysicsBuilder3D::addJoint(std::size_t node, const std::vector<GltfPhys
         std::swap(joint.point, *joint.secondPoint);
     }
 
-    const Body first = *findBody(bodies, ownMover ? *ownMover : *otherMover);
-    const std::optional<Body> second = ownMover && otherMover ? findBody(bodies, *otherMover) : std::nullopt;
-    joints.push_back({.node = node, .joint = world.addJoint(Joint::Type::SixDof, first, second, joint)});
+    const Body3D first = *findBody(bodies, ownMover ? *ownMover : *otherMover);
+    const std::optional<Body3D> second = ownMover && otherMover ? findBody(bodies, *otherMover) : std::nullopt;
+    joints.push_back({.node = node, .joint = world.addJoint(Joint3D::Type::SixDof, first, second, joint)});
 }
 
 // The frame of the joint turns so that its twist runs along the axis that a cone of the file leaves free, or that a single limited turn of the file holds, since the joint limits its twist on both sides and its swing around the other two axes alike on both sides.
-Joint::Options GltfPhysicsBuilder3D::describeJoint(std::size_t node, const Parser::JointKind& kind, bool reversed) const {
+Joint3D::Options GltfPhysicsBuilder3D::describeJoint(std::size_t node, const Parser::JointKind& kind, bool reversed) const {
     std::optional<int> twist;
     for (const Parser::Limit& limit : kind.limits) {
         if (limit.angularAxes.size() == 2) {
@@ -269,7 +269,7 @@ Joint::Options GltfPhysicsBuilder3D::describeJoint(std::size_t node, const Parse
     const int first = twist.value_or(0);
     const math::Quat frame = placements[node].transform.rotation;
     const std::array<math::Vec3, 3> axes{frame.rotate({1.0F, 0.0F, 0.0F}), frame.rotate({0.0F, 1.0F, 0.0F}), frame.rotate({0.0F, 0.0F, 1.0F})};
-    Joint::Options joint;
+    Joint3D::Options joint;
     joint.axis = axes[static_cast<std::size_t>(first)];
     joint.normal = axes[static_cast<std::size_t>((first + 1) % 3)];
     joint.targetRotation = math::Quat::identity();
@@ -300,7 +300,7 @@ Joint::Options GltfPhysicsBuilder3D::describeJoint(std::size_t node, const Parse
 }
 
 // A limit of one axis holds that axis between its ends, and limits of more axes that allow no motion fix them, as a cone of no angle does, while a cone holds the swing of the joint within its angle.
-void GltfPhysicsBuilder3D::applyLimit(Joint::Options& joint, const Parser::Limit& limit, std::size_t node, bool reversed) const {
+void GltfPhysicsBuilder3D::applyLimit(Joint3D::Options& joint, const Parser::Limit& limit, std::size_t node, bool reversed) const {
     const bool angular = !limit.angularAxes.empty();
     const std::vector<int>& axes = angular ? limit.angularAxes : limit.linearAxes;
     const std::size_t base = angular ? 3 : 0;
@@ -309,14 +309,14 @@ void GltfPhysicsBuilder3D::applyLimit(Joint::Options& joint, const Parser::Limit
         refuse(node, "softens a limit of the turns of a joint by its \"stiffness\", which a joint holds rigid alone. Leave the stiffness of the limits of turns out");
     }
 
-    Joint::Spring spring{};
+    Joint3D::Spring spring{};
     if (limit.stiffness) {
-        spring = {.mode = Joint::SpringMode::Stiffness, .stiffness = *limit.stiffness, .damping = limit.damping};
+        spring = {.mode = Joint3D::SpringMode::Stiffness, .stiffness = *limit.stiffness, .damping = limit.damping};
     }
 
     if (still) {
         for (const int axis : axes) {
-            joint.axes[base + static_cast<std::size_t>(axis)].mode = Joint::AxisMode::Fixed;
+            joint.axes[base + static_cast<std::size_t>(axis)].mode = Joint3D::AxisMode::Fixed;
         }
 
         return;
@@ -328,8 +328,8 @@ void GltfPhysicsBuilder3D::applyLimit(Joint::Options& joint, const Parser::Limit
         }
 
         for (const int axis : axes) {
-            Joint::AxisSettings& settings = joint.axes[base + static_cast<std::size_t>(axis)];
-            settings = {.mode = Joint::AxisMode::Limited, .lower = -*limit.max, .upper = *limit.max};
+            Joint3D::AxisSettings& settings = joint.axes[base + static_cast<std::size_t>(axis)];
+            settings = {.mode = Joint3D::AxisMode::Limited, .lower = -*limit.max, .upper = *limit.max};
         }
 
         return;
@@ -356,25 +356,25 @@ void GltfPhysicsBuilder3D::applyLimit(Joint::Options& joint, const Parser::Limit
         refuse(node, "limits a turn of a joint unevenly on its two sides while another turn of it is its twist, which a joint holds alike on both sides. Give the turn a \"min\" that is minus its \"max\"");
     }
 
-    joint.axes[base + axis] = {.mode = Joint::AxisMode::Limited, .lower = lower, .upper = upper, .limitSpring = spring};
+    joint.axes[base + axis] = {.mode = Joint3D::AxisMode::Limited, .lower = lower, .upper = upper, .limitSpring = spring};
 }
 
 // A drive pushes by its stiffness toward its position and by its damping toward its velocity, with forces or with accelerations, as the motor of position of each axis of a joint of six degrees of freedom does through its spring. A drive without either pushes nothing, so its axis takes no motor. The turns of the joint share one target rotation.
-void GltfPhysicsBuilder3D::applyDrive(Joint::Options& joint, const Parser::Drive& drive, bool reversed) {
+void GltfPhysicsBuilder3D::applyDrive(Joint3D::Options& joint, const Parser::Drive& drive, bool reversed) {
     if (drive.stiffness == 0.0F && drive.damping == 0.0F) {
         return;
     }
 
     const float sign = reversed ? -1.0F : 1.0F;
     const auto axis = static_cast<std::size_t>(drive.axis);
-    Joint::Motor& motor = joint.axes[(drive.type == Parser::Drive::Type::Angular ? 3 : 0) + axis].motor;
+    Joint3D::Motor& motor = joint.axes[(drive.type == Parser::Drive::Type::Angular ? 3 : 0) + axis].motor;
     if (drive.maxForce) {
         (drive.type == Parser::Drive::Type::Angular ? motor.maxTorque : motor.maxForce) = *drive.maxForce;
     }
 
-    motor.state = Joint::MotorState::Position;
+    motor.state = Joint3D::MotorState::Position;
     motor.targetVelocity = sign * drive.velocityTarget.value_or(0.0F);
-    motor.spring = {.mode = drive.mode == Parser::Drive::Mode::Acceleration ? Joint::SpringMode::Acceleration : Joint::SpringMode::Stiffness, .stiffness = drive.stiffness, .damping = drive.damping};
+    motor.spring = {.mode = drive.mode == Parser::Drive::Mode::Acceleration ? Joint3D::SpringMode::Acceleration : Joint3D::SpringMode::Stiffness, .stiffness = drive.stiffness, .damping = drive.damping};
     const float target = drive.stiffness > 0.0F ? drive.positionTarget.value_or(0.0F) : 0.0F;
     if (drive.type == Parser::Drive::Type::Linear) {
         motor.targetPosition = sign * target;
@@ -392,7 +392,7 @@ std::shared_ptr<const CollisionShape3D> GltfPhysicsBuilder3D::makeShape(const Pa
         settings.geometry = makeImplicit(description.shapes[*geometry.shape], scale, node);
     } else {
         const std::size_t mesh = *geometry.mesh;
-        const gltf::Node& owner = document.nodes[node];
+        const gltf::GltfNode3D& owner = document.nodes[node];
         const std::vector<float>& own = owner.weights.empty() ? document.meshes[mesh].weights : owner.weights;
         const GltfGeometry3D::Source source{.mesh = mesh, .weights = owner.mesh == mesh ? own : document.meshes[mesh].weights, .scale = scale, .subject = std::format("mesh {}", mesh)};
         if (geometry.convexHull) {
@@ -488,7 +488,7 @@ std::shared_ptr<const CollisionShape3D> GltfPhysicsBuilder3D::joinParts(std::siz
 
     CollisionShape3D::StaticCompound compound;
     for (std::size_t index = 0; index < parts.size(); ++index) {
-        const Body::Transform offset = relative(placements[owner].transform, placements[parts[index]].transform);
+        const Body3D::Transform offset = relative(placements[owner].transform, placements[parts[index]].transform);
         compound.children.push_back({.shape = shapes[index], .position = offset.position, .rotation = offset.rotation});
     }
 
@@ -511,7 +511,7 @@ std::optional<std::size_t> GltfPhysicsBuilder3D::agree(std::size_t owner, const 
 }
 
 // A body has one friction, which takes the dynamic friction of the material.
-void GltfPhysicsBuilder3D::applyMaterial(Body::Options& body, std::optional<std::size_t> material) const {
+void GltfPhysicsBuilder3D::applyMaterial(Body3D::Options& body, std::optional<std::size_t> material) const {
     if (!material) {
         return;
     }
@@ -524,13 +524,13 @@ void GltfPhysicsBuilder3D::applyMaterial(Body::Options& body, std::optional<std:
 }
 
 // A body belongs to the categories of its systems, or to every category without one, and collides with the systems it names, or with all but those it excludes.
-CollisionFilter GltfPhysicsBuilder3D::makeFilter(std::optional<std::size_t> filter) const {
+CollisionFilter3D GltfPhysicsBuilder3D::makeFilter(std::optional<std::size_t> filter) const {
     if (!filter) {
         return {};
     }
 
     const Parser::Filter& values = description.filters[*filter];
-    CollisionFilter result;
+    CollisionFilter3D result;
     result.category = values.systems.empty() ? ~std::uint32_t{0} : getBits(values.systems, *filter);
     if (values.collideWith) {
         result.mask = getBits(*values.collideWith, *filter);
@@ -560,12 +560,12 @@ std::uint32_t GltfPhysicsBuilder3D::getBits(const std::vector<std::string>& syst
     return bits;
 }
 
-Body::Transform GltfPhysicsBuilder3D::relative(const Body::Transform& base, const Body::Transform& part) {
+Body3D::Transform GltfPhysicsBuilder3D::relative(const Body3D::Transform& base, const Body3D::Transform& part) {
     const math::Quat inverse = base.rotation.getInverse();
     return {.position = inverse.rotate(part.position - base.position), .rotation = (inverse * part.rotation).getNormalized()};
 }
 
-std::optional<Body> GltfPhysicsBuilder3D::findBody(const std::vector<GltfPhysics3D::NodeBody>& bodies, std::size_t node) {
+std::optional<Body3D> GltfPhysicsBuilder3D::findBody(const std::vector<GltfPhysics3D::NodeBody>& bodies, std::size_t node) {
     const auto found = std::ranges::find(bodies, node, &GltfPhysics3D::NodeBody::node);
     return found != bodies.end() ? std::optional(found->body) : std::nullopt;
 }

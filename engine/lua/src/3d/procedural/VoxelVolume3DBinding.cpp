@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "3d/procedural/Procedural3DBinding.hpp"
-#include "3d/spatial/CellBinding.hpp"
+#include "3d/spatial/Cell3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -31,8 +31,8 @@ namespace haylen::lua::procedural3d {
 using haylen::procedural3d::Geometry3D;
 using haylen::procedural3d::VoxelMesher3D;
 using haylen::procedural3d::VoxelVolume3D;
-using haylen::spatial3d::Cell;
-using lua::spatial3d::CellBinding;
+using haylen::spatial3d::Cell3D;
+using lua::spatial3d::Cell3DBinding;
 
 Geometry3D VoxelVolume3DBinding::Look::build(const VoxelVolume3D::Section& section) const {
     return VoxelMesher3D::build(section, {.kinds = kinds, .occlusion = occlusion, .isMerged = isMerged});
@@ -84,30 +84,30 @@ int VoxelVolume3DBinding::newVoxelVolume(lua_State* L) {
 // Builds the mesh of a chunk with `voxelMesh(volume, chunk, {kinds, occlusion, merge})`.
 int VoxelVolume3DBinding::voxelMesh(lua_State* L) {
     const VoxelVolume3D& volume = lua::Userdata::check<VoxelVolume3D>(L, 1);
-    const Cell chunk = CellBinding::read(L, 2);
+    const Cell3D chunk = Cell3DBinding::read(L, 2);
     Procedural3DBinding::pushMesh(L, Procedural3DBinding::makeMesh(readLook(L, 3, {}).build(volume.copySection(chunk))));
     return 1;
 }
 
 int VoxelVolume3DBinding::voxelMeshAsync(lua_State* L) {
     const VoxelVolume3D& volume = lua::Userdata::check<VoxelVolume3D>(L, 1);
-    const Cell chunk = CellBinding::read(L, 2);
+    const Cell3D chunk = Cell3DBinding::read(L, 2);
     Look look = readLook(L, 3, lua::Promise::kTieOptions);
     return lua::AsyncJob::run(L, 3, "procedural3d.voxelMeshAsync", [section = volume.copySection(chunk), look = std::move(look)] { return Procedural3DBinding::makeMesh(look.build(section)); }, &Procedural3DBinding::pushMesh);
 }
 
 int VoxelVolume3DBinding::blockAt(lua_State* L) {
-    lua_pushinteger(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getBlock(CellBinding::read(L, 2)));
+    lua_pushinteger(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getBlock(Cell3DBinding::read(L, 2)));
     return 1;
 }
 
 int VoxelVolume3DBinding::setBlock(lua_State* L) {
-    lua::Userdata::check<VoxelVolume3D>(L, 1).setBlock(CellBinding::read(L, 2), lua::Stack::read<VoxelVolume3D::Block>(L, 3));
+    lua::Userdata::check<VoxelVolume3D>(L, 1).setBlock(Cell3DBinding::read(L, 2), lua::Stack::read<VoxelVolume3D::Block>(L, 3));
     return 0;
 }
 
 int VoxelVolume3DBinding::fill(lua_State* L) {
-    lua::Userdata::check<VoxelVolume3D>(L, 1).fill(CellBinding::read(L, 2), CellBinding::read(L, 3), lua::Stack::read<VoxelVolume3D::Block>(L, 4));
+    lua::Userdata::check<VoxelVolume3D>(L, 1).fill(Cell3DBinding::read(L, 2), Cell3DBinding::read(L, 3), lua::Stack::read<VoxelVolume3D::Block>(L, 4));
     return 0;
 }
 
@@ -157,8 +157,8 @@ VoxelVolume3D::Veins VoxelVolume3DBinding::readVeins(lua_State* L, int index, st
     fields.read("seed", seed);
     fields.read("frequency", veins.frequency);
     lua::math::Noise3DBinding::readFractal(fields, veins.fractal);
-    veins.low = CellBinding::of(low);
-    veins.high = CellBinding::of(high);
+    veins.low = Cell3DBinding::of(low);
+    veins.high = Cell3DBinding::of(high);
     veins.seed = static_cast<std::uint64_t>(seed);
     return veins;
 }
@@ -224,7 +224,7 @@ int VoxelVolume3DBinding::takeChanges(lua_State* L) {
 
 // Returns the blocks of a chunk as bytes, the low byte of each block first on every platform, or `nil` for a chunk of air.
 int VoxelVolume3DBinding::chunkBlocks(lua_State* L) {
-    const std::span<const VoxelVolume3D::Block> blocks = lua::Userdata::check<VoxelVolume3D>(L, 1).getChunkBlocks(CellBinding::read(L, 2));
+    const std::span<const VoxelVolume3D::Block> blocks = lua::Userdata::check<VoxelVolume3D>(L, 1).getChunkBlocks(Cell3DBinding::read(L, 2));
     if (blocks.empty()) {
         lua_pushnil(L);
         return 1;
@@ -242,7 +242,7 @@ int VoxelVolume3DBinding::chunkBlocks(lua_State* L) {
 
 int VoxelVolume3DBinding::setChunkBlocks(lua_State* L) {
     VoxelVolume3D& volume = lua::Userdata::check<VoxelVolume3D>(L, 1);
-    const Cell chunk = CellBinding::read(L, 2);
+    const Cell3D chunk = Cell3DBinding::read(L, 2);
     const std::string_view bytes = lua::TypeConverter::readBytes(L, 3);
     if (bytes.size() % 2 != 0) {
         throw std::invalid_argument("The blocks of a chunk of a voxel volume take 2 bytes each.");
@@ -260,22 +260,22 @@ int VoxelVolume3DBinding::setChunkBlocks(lua_State* L) {
 }
 
 int VoxelVolume3DBinding::chunkOf(lua_State* L) {
-    CellBinding::push(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getChunkOf(CellBinding::read(L, 2)));
+    Cell3DBinding::push(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getChunkOf(Cell3DBinding::read(L, 2)));
     return 1;
 }
 
 int VoxelVolume3DBinding::chunkBounds(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getChunkBounds(CellBinding::read(L, 2)));
+    lua::Stack::push(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getChunkBounds(Cell3DBinding::read(L, 2)));
     return 1;
 }
 
 int VoxelVolume3DBinding::cellAt(lua_State* L) {
-    CellBinding::push(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getCellAt(lua::Stack::read<haylen::math::Vec3>(L, 2)));
+    Cell3DBinding::push(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getCellAt(lua::Stack::read<haylen::math::Vec3>(L, 2)));
     return 1;
 }
 
 int VoxelVolume3DBinding::centerOf(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getCenter(CellBinding::read(L, 2)));
+    lua::Stack::push(L, lua::Userdata::check<VoxelVolume3D>(L, 1).getCenter(Cell3DBinding::read(L, 2)));
     return 1;
 }
 
@@ -295,7 +295,7 @@ int VoxelVolume3DBinding::raycast(lua_State* L) {
     }
 
     lua_createtable(L, 0, 6);
-    CellBinding::push(L, hit->cell);
+    Cell3DBinding::push(L, hit->cell);
     lua_setfield(L, -2, "cell");
     lua_pushinteger(L, hit->block);
     lua_setfield(L, -2, "block");

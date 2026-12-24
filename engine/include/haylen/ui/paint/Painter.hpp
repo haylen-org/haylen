@@ -8,11 +8,11 @@
 #include <string_view>
 
 #include "haylen/2d/graphics/Box2D.hpp"
-#include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/Glass2D.hpp"
+#include "haylen/2d/graphics/NineSlice2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/2d/graphics/Stroke2D.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -45,8 +45,8 @@ class Painter final {
     struct Line {
         float width = 1.0F;
         math::Color color = math::Color::white();
-        graphics2d::Stroke::Join join = graphics2d::Stroke::Join::Round;
-        graphics2d::Stroke::Cap cap = graphics2d::Stroke::Cap::Round;
+        graphics2d::Stroke2D::Join join = graphics2d::Stroke2D::Join::Round;
+        graphics2d::Stroke2D::Cap cap = graphics2d::Stroke2D::Cap::Round;
         bool closed = false;
     };
 
@@ -68,11 +68,11 @@ class Painter final {
         return opacity;
     }
 
-    void drawShape(const graphics2d::Shape& shape);
+    void drawShape(const graphics2d::Shape2D& shape);
 
     // Takes the shape away from what the canvas drew under it, down to transparent, so whatever lies under the canvas shows there, such as a native view that the platform places under the canvas of the window.
-    void eraseShape(const graphics2d::Shape& shape);
-    void drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass);
+    void eraseShape(const graphics2d::Shape2D& shape);
+    void drawGlass(const graphics2d::Shape2D& shape, const graphics2d::Glass2D& glass);
 
     // Draws a filled polygon through the points in order, such as the arrow that points from a GUI toward what it names.
     void drawPolygon(std::span<const math::Vec2> points, math::Color color);
@@ -98,7 +98,7 @@ class Painter final {
 
     // Draws a part of a texture, the source in its pixels or the whole texture when empty, over the area, with corners that round by the radius.
     void drawImage(const graphics::Texture& texture, const math::Rect2D& area, math::Color tint = math::Color::white(), math::Rect2D source = {}, float radius = 0.0F);
-    void drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect2D& area, math::Color color, float borderScale);
+    void drawNineSlice(const graphics2d::NineSlice2D& slice, const math::Rect2D& area, math::Color color, float borderScale);
 
     // Clips what follows until `popClip`, through a mask of its shape when its corners round. A clip that replaces the clips around it needs no clip of the list open around it, and the list closes every clip and fade it opens before its children draw.
     void pushClip(const math::Rect2D& rect, float radius = 0.0F, ClipMode mode = ClipMode::Intersect);
@@ -125,7 +125,7 @@ class Painter final {
         return color.withAlpha(color.a * opacity);
     }
 
-    void recordShape(const graphics2d::Shape& shape, graphics::BlendMode::Type blend);
+    void recordShape(const graphics2d::Shape2D& shape, graphics::BlendMode::Type blend);
     [[nodiscard]] graphics2d::Box2D& recordBox(const math::Rect2D& rect, const graphics2d::Box2D& box);
     void requireNoFilter() const;
 

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -29,7 +29,7 @@ struct SpriteAnimation2D {
     };
 
     graphics::Texture texture{};
-    std::vector<SpriteFrame> frames{};
+    std::vector<SpriteFrame2D> frames{};
     animation::Loop loop = animation::Loop::Loop;
 
     // Cuts equally sized cells numbered from zero, left to right and top to bottom. An empty cell list uses every cell of the texture.

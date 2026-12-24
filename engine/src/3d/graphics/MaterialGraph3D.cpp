@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/gltf/ObjectWriter.hpp"
+#include "3d/gltf/ObjectWriter3D.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -93,7 +93,7 @@ core::Json MaterialGraph3D::writePorts(const std::map<std::string, ValueType>& p
 
 core::Json MaterialGraph3D::writeInput(const Input& value) {
     if (const float* number = std::get_if<float>(&value)) {
-        return gltf::ObjectWriter::number(*number);
+        return gltf::ObjectWriter3D::number(*number);
     }
 
     if (const Link* link = std::get_if<Link>(&value)) {
@@ -112,14 +112,14 @@ core::Json MaterialGraph3D::writeInput(const Input& value) {
     }
 
     if (const math::Vec2* vector = std::get_if<math::Vec2>(&value)) {
-        return gltf::ObjectWriter::numbers(*vector);
+        return gltf::ObjectWriter3D::numbers(*vector);
     }
 
     if (const math::Vec3* vector = std::get_if<math::Vec3>(&value)) {
-        return gltf::ObjectWriter::numbers(*vector);
+        return gltf::ObjectWriter3D::numbers(*vector);
     }
 
-    return gltf::ObjectWriter::numbers(std::get<math::Vec4>(value));
+    return gltf::ObjectWriter3D::numbers(std::get<math::Vec4>(value));
 }
 
 void MaterialGraph3D::setFeatures(const std::optional<std::vector<std::string>>& names) {
@@ -150,7 +150,7 @@ void MaterialGraph3D::addParameter(const std::string& name, const Parameter& par
     }
 
     if (parameter.range) {
-        written["range"] = gltf::ObjectWriter::numbers(math::Vec2{parameter.range->min, parameter.range->max});
+        written["range"] = gltf::ObjectWriter3D::numbers(math::Vec2{parameter.range->min, parameter.range->max});
     }
 
     if (!parameter.unit.empty()) {

@@ -12,7 +12,7 @@
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
@@ -66,8 +66,8 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] std::size_t countTallBars() {
-        const std::vector<graphics2d::Shape> shapes = inspect(getUi()).shapes;
-        return static_cast<std::size_t>(std::ranges::count_if(shapes, [](const graphics2d::Shape& shape) { return shape.bounds.height > 10.0F && shape.bounds.width < 3.0F; }));
+        const std::vector<graphics2d::Shape2D> shapes = inspect(getUi()).shapes;
+        return static_cast<std::size_t>(std::ranges::count_if(shapes, [](const graphics2d::Shape2D& shape) { return shape.bounds.height > 10.0F && shape.bounds.width < 3.0F; }));
     }
 
     // Opens every video with a fake decoder of a second of 4 by 2 pixels at 10 frames a second, and the file `videos/broken.mp4` with an error.
@@ -202,7 +202,7 @@ TEST_F(MediaViewTest, CoversTheViewAndShowsTheAlphaOverTheBackground) {
     gui->set("view", {{"background", "#FF000000"}, {"channel", "all"}});
     frames(2);
     const DrawListPlayer::Drawn drawn = inspect(getUi());
-    const auto black = std::ranges::count_if(drawn.shapes, [](const graphics2d::Shape& shape) { return shape.color == math::Color::black(); });
+    const auto black = std::ranges::count_if(drawn.shapes, [](const graphics2d::Shape2D& shape) { return shape.color == math::Color::black(); });
     EXPECT_EQ(black, 1);
     EXPECT_LT(drawn.shapes.size(), 10U);
     EXPECT_TRUE(drawn.filters.empty());
@@ -215,9 +215,9 @@ TEST_F(MediaViewTest, PlaysASoundAndSeeksAlongItsWaveform) {
     const float side = getMetric(Theme::Metric::ControlHeight);
     const float spacing = getMetric(Theme::Metric::ItemSpacing);
     const math::Rect2D wave{view.x + side + spacing, view.y, view.width - side - spacing, view.height};
-    const std::vector<graphics2d::Shape> shapes = inspect(getUi()).shapes;
-    const auto loud = std::ranges::count_if(shapes, [&wave](const graphics2d::Shape& shape) { return shape.bounds.x < wave.getCenter().x && shape.bounds.height > 10.0F; });
-    const auto silent = std::ranges::count_if(shapes, [&wave](const graphics2d::Shape& shape) { return shape.bounds.x > wave.getCenter().x + 2.0F && shape.bounds.height > 2.0F && shape.bounds.width < 3.0F; });
+    const std::vector<graphics2d::Shape2D> shapes = inspect(getUi()).shapes;
+    const auto loud = std::ranges::count_if(shapes, [&wave](const graphics2d::Shape2D& shape) { return shape.bounds.x < wave.getCenter().x && shape.bounds.height > 10.0F; });
+    const auto silent = std::ranges::count_if(shapes, [&wave](const graphics2d::Shape2D& shape) { return shape.bounds.x > wave.getCenter().x + 2.0F && shape.bounds.height > 2.0F && shape.bounds.width < 3.0F; });
     EXPECT_GT(loud, 30);
     EXPECT_EQ(silent, 0);
 

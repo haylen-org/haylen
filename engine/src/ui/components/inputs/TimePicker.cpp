@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/localization/FormatterClient.hpp"
 #include "haylen/localization/FormatterRules.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"

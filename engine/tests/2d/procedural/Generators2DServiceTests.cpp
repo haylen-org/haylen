@@ -59,13 +59,13 @@ TEST_F(Generators2DServiceTest, MakesCavesWalksDungeonsAndMazesThatTheSeedRepeat
     EXPECT_EQ(resultOf([&] { static_cast<void>(generators.generateWalk({.width = 2, .height = 20, .coverage = 0.3F, .walkers = 1, .maxSteps = 10, .seed = 0, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
 
     std::vector<Generators2DClient::Room> rooms;
-    const Generators2DClient::DungeonOptions layout{.method = DungeonMethod::Bsp, .width = 60, .height = 40, .minimumRoomSize = 4, .maximumRoomSize = 8, .minimumLeafSize = 10, .maximumRooms = 8, .roomAttempts = 100, .padding = 1, .seed = 9, .next = nullptr};
+    const Generators2DClient::DungeonOptions layout{.method = DungeonMethod2D::Bsp, .width = 60, .height = 40, .minimumRoomSize = 4, .maximumRoomSize = 8, .minimumLeafSize = 10, .maximumRooms = 8, .roomAttempts = 100, .padding = 1, .seed = 9, .next = nullptr};
     const Generators2DClient::Grid dungeon = generators.generateDungeon(HaylenSink{.write = &Generators2DServiceTest::collectRoom, .user = &rooms}, layout);
     ASSERT_FALSE(rooms.empty());
     const Generators2DClient::Room& room = rooms.front();
     EXPECT_EQ(dungeon.cells[static_cast<std::size_t>(room.y * dungeon.width + room.x)], 0);
 
-    const Generators2DClient::Grid maze = generators.generateMaze({.columns = 5, .rows = 4, .algorithm = MazeAlgorithm::Kruskal, .seed = 1, .next = nullptr});
+    const Generators2DClient::Grid maze = generators.generateMaze({.columns = 5, .rows = 4, .algorithm = MazeAlgorithm2D::Kruskal, .seed = 1, .next = nullptr});
     EXPECT_EQ(maze.width, 11);
     EXPECT_EQ(maze.height, 9);
     EXPECT_EQ(maze.cells[static_cast<std::size_t>(1 * maze.width + 1)], 0);

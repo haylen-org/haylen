@@ -44,7 +44,7 @@
       ]
     },
     {
-      "name": "Volume3D",
+      "name": "AreaVolume3D",
       "documentation": "A volume of the geometry of a bake that marks the walkable cells inside it with an area.",
       "fields": [
         {"name": "outline", "type": "list<f32>", "documentation": "The corners of the outline seen from above, three numbers each, in meters."},
@@ -54,14 +54,14 @@
       ]
     },
     {
-      "name": "Geometry3D",
+      "name": "NavGeometry3D",
       "documentation": "The geometry that a mesh bakes from, which the engine checked: triangles with the area of each, the volumes that mark areas and the links.",
       "fields": [
         {"name": "areas", "type": "list<string>", "documentation": "The names of the areas from area 1 on, `ground` first, while area 0 is `none`, which is never walked."},
         {"name": "vertices", "type": "list<f32>", "documentation": "The vertices, three numbers each, in meters."},
         {"name": "triangles", "type": "list<u32>", "documentation": "The vertices of the triangles, three for each triangle, whose corners run counter-clockwise seen from above."},
         {"name": "triangleAreas", "type": "list<u32>", "documentation": "The area of each triangle."},
-        {"name": "volumes", "type": "list<struct<Volume3D>>", "documentation": "The volumes."},
+        {"name": "volumes", "type": "list<struct<AreaVolume3D>>", "documentation": "The volumes."},
         {"name": "links", "type": "list<struct<Link3D>>", "documentation": "The links."}
       ]
     },
@@ -701,7 +701,7 @@
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
-            {"name": "geometry", "type": "struct<Geometry3D>", "documentation": "The geometry, which the mesh copies."},
+            {"name": "geometry", "type": "struct<NavGeometry3D>", "documentation": "The geometry, which the mesh copies."},
             {"name": "area", "type": "box3d", "documentation": "The area that changed, in meters."}
           ]
         },
@@ -758,7 +758,7 @@
           "thread": "any",
           "errors": ["invalid", "unsupported"],
           "parameters": [
-            {"name": "geometry", "type": "struct<Geometry3D>", "documentation": "The geometry, valid during the call."},
+            {"name": "geometry", "type": "struct<NavGeometry3D>", "documentation": "The geometry, valid during the call."},
             {"name": "settings", "type": "struct<BakeSettings3D>", "documentation": "How the mesh bakes."}
           ],
           "returns": {"type": "object<NavMesh3D>", "documentation": "The mesh, which its holder releases once."}

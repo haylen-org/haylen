@@ -14,7 +14,7 @@
 #include "3d/graphics/ModelBehaviorTarget3D.hpp"
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelVideos3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/Behavior3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/nodes/BehaviorGraph3D.hpp"
@@ -45,7 +45,7 @@ class BehaviorComponent3D final : public nodes::ComponentType {
 
     // A compiled graph that the behaviors of one file share while one of them runs it.
     struct Compiled {
-        std::weak_ptr<const gltf::Document> objects{};
+        std::weak_ptr<const gltf::GltfDocument3D> objects{};
         std::size_t index = 0;
         std::uint64_t version = 0;
         std::weak_ptr<const nodes3d::BehaviorGraph3D> graph{};
@@ -66,7 +66,7 @@ class BehaviorComponent3D final : public nodes::ComponentType {
         std::uint64_t startCount = 0;
 
         // Throws `std::invalid_argument` with the rule that the graph breaks.
-        [[nodiscard]] std::shared_ptr<const nodes3d::BehaviorGraph3D> compile(const std::shared_ptr<const gltf::Document>& objects, std::size_t index);
+        [[nodiscard]] std::shared_ptr<const nodes3d::BehaviorGraph3D> compile(const std::shared_ptr<const gltf::GltfDocument3D>& objects, std::size_t index);
     };
 
     // One behavior, which is the values of its component. It lives in a shared pointer, so one that its own graph removes ends its update first.
@@ -82,7 +82,7 @@ class BehaviorComponent3D final : public nodes::ComponentType {
         bool restarting = false;
 
         // The objects of the file and the index of the graph that the player was made for, or that have the problem.
-        std::shared_ptr<const gltf::Document> objects{};
+        std::shared_ptr<const gltf::GltfDocument3D> objects{};
         std::optional<std::size_t> index{};
         std::unique_ptr<ModelBehaviorTarget3D> target{};
         std::unique_ptr<nodes3d::BehaviorPlayer3D> player{};

@@ -7,9 +7,9 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "haylen/2d/tiled/Layer.hpp"
-#include "haylen/2d/tiled/Object.hpp"
-#include "haylen/2d/tiled/Property.hpp"
+#include "haylen/2d/tiled/Layer2D.hpp"
+#include "haylen/2d/tiled/Object2D.hpp"
+#include "haylen/2d/tiled/Property2D.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -54,7 +54,7 @@ std::uint32_t Maps2DService::getTile(HaylenHandle map, std::string_view layer, s
 
 void Maps2DService::setTile(HaylenHandle map, std::string_view layer, std::int32_t column, std::int32_t row, std::uint32_t gid) {
     Map2D& found = find(map);
-    if (found.findLayer(layer, Layer::Kind::Tile) == nullptr) {
+    if (found.findLayer(layer, Layer2D::Kind::Tile) == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The map has no tile layer named \"{}\".", layer));
     }
 
@@ -67,14 +67,14 @@ void Maps2DService::setTile(HaylenHandle map, std::string_view layer, std::int32
 
 void Maps2DService::getObjects(HaylenHandle map, std::string_view layer, HaylenSink objects) {
     const Map2D& found = find(map);
-    if (!layer.empty() && found.findLayer(layer, Layer::Kind::Object) == nullptr) {
+    if (!layer.empty() && found.findLayer(layer, Layer2D::Kind::Object) == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The map has no object layer named \"{}\".", layer));
     }
 
     // clang-format off
-    found.forEachObject(layer, [&objects](const Object& object, math::Vec2 position) {
+    found.forEachObject(layer, [&objects](const Object2D& object, math::Vec2 position) {
         core::Json values = core::Json::object();
-        for (const Property& entry : object.properties.getItems()) {
+        for (const Property2D& entry : object.properties.getItems()) {
             values[entry.name] = entry.value;
         }
 
@@ -97,7 +97,7 @@ void Maps2DService::getObjects(HaylenHandle map, std::string_view layer, HaylenS
 }
 
 const core::Variant& Maps2DService::getProperty(HaylenHandle map, std::string_view name) {
-    const Property* found = find(map).properties.find(name);
+    const Property2D* found = find(map).properties.find(name);
     property = found == nullptr ? core::Variant() : core::VariantJson::fromJson(found->value);
     return property;
 }

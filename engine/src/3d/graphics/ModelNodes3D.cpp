@@ -9,17 +9,17 @@
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/core/Variant.hpp"
 
 namespace haylen::graphics3d {
 
 ModelNodes3D::ModelNodes3D(Model3D source, nodes3d::Node3D copy, std::vector<nodes3d::Node3D> nodes, const ModelInstancer3D::Types& kinds) : model(std::move(source)), root(std::move(copy)), placed(std::move(nodes)), types(kinds) {
-    const gltf::Document& objects = *model.getObjects();
+    const gltf::GltfDocument3D& objects = *model.getObjects();
     states.resize(objects.nodes.size());
     placed.resize(std::max(placed.size(), states.size()));
     for (std::size_t index = 0; index < states.size(); ++index) {
-        const gltf::Node& node = objects.nodes[index];
+        const gltf::GltfNode3D& node = objects.nodes[index];
         State& state = states[index];
         state.transform = model.getNodes()[index].transform;
         state.visible = node.visible;
@@ -27,7 +27,7 @@ ModelNodes3D::ModelNodes3D(Model3D source, nodes3d::Node3D copy, std::vector<nod
         state.hoverable = node.hoverable;
         state.place = findPlace(index);
         if (node.mesh) {
-            const gltf::Mesh& mesh = objects.meshes[*node.mesh];
+            const gltf::GltfMesh3D& mesh = objects.meshes[*node.mesh];
             state.weights = node.weights.empty() ? mesh.weights : node.weights;
             state.weights.resize(mesh.getTargetCount());
         }

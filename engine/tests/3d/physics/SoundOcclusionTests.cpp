@@ -5,9 +5,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/SoundOcclusion3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/MixerClient.hpp"
@@ -28,7 +28,7 @@ class SoundOcclusion3DTest : public ::testing::Test {
         return mixer.play(tone, {.loop = true, .emitter = audio::Emitter{.position = position}});
     }
 
-    static void run(World& world, int steps) {
+    static void run(PhysicsWorld3D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
@@ -37,13 +37,13 @@ class SoundOcclusion3DTest : public ::testing::Test {
     test::EngineFixture fixture;
     audio::Mixer& mixer = fixture.engine().getService<audio::Audio>().getMixer();
     const audio::MixerClient client = fixture.engine().getClient<audio::MixerClient>();
-    jolt::Backend backend;
-    World world{{.gravity = {}}, backend};
+    jolt::Backend3D backend;
+    PhysicsWorld3D world{{.gravity = {}}, backend};
 };
 
 TEST_F(SoundOcclusion3DTest, MufflesAVoiceThatAWallHidesFromTheListener) {
     const auto wall = backend.createShape({.geometry = CollisionShape3D::Box{.size = {6.0F, 6.0F, 0.2F}}});
-    Body slab = world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
+    Body3D slab = world.addBody({.type = Body3D::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
     const audio::Mixer::VoiceId open = playAt({20.0F, 0.0F, 0.0F});
 
@@ -69,7 +69,7 @@ TEST_F(SoundOcclusion3DTest, MufflesAVoiceThatAWallHidesFromTheListener) {
 
 TEST_F(SoundOcclusion3DTest, SmoothsTheChangeOverTime) {
     const auto wall = backend.createShape({.geometry = CollisionShape3D::Box{.size = {6.0F, 6.0F, 0.2F}}});
-    world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
+    world.addBody({.type = Body3D::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
 
     SoundOcclusion3D occlusion(world, client, {.smoothing = 0.5F});
@@ -85,7 +85,7 @@ TEST_F(SoundOcclusion3DTest, SmoothsTheChangeOverTime) {
 
 TEST_F(SoundOcclusion3DTest, LetsAVoiceGoWhenItEndsOrLeaves) {
     const auto wall = backend.createShape({.geometry = CollisionShape3D::Box{.size = {6.0F, 6.0F, 0.2F}}});
-    world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
+    world.addBody({.type = Body3D::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
     const audio::Mixer::VoiceId ending = playAt({0.0F, 1.0F, -4.0F});
 
@@ -114,7 +114,7 @@ TEST_F(SoundOcclusion3DTest, LetsAVoiceGoWhenItEndsOrLeaves) {
 // A voice may play on after the scene whose wall hid it, and nothing hides it any more.
 TEST_F(SoundOcclusion3DTest, OpensItsVoicesWhenTheWorldEnds) {
     const auto wall = backend.createShape({.geometry = CollisionShape3D::Box{.size = {6.0F, 6.0F, 0.2F}}});
-    world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
+    world.addBody({.type = Body3D::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
     SoundOcclusion3D occlusion(world, client, {.smoothing = 0.0F});
     occlusion.add(hidden);

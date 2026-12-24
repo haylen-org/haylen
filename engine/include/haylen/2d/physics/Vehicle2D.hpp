@@ -23,7 +23,7 @@
 
 namespace haylen::physics2d {
 
-class World2D;
+class PhysicsWorld2D;
 
 // A car seen from the side: a box chassis on two wheels held by wheel joints on springy suspension along the vertical axis of the chassis. The motors size their torque from the mass of the car and the acceleration it asks for, so the car accelerates, brakes and coasts without lifting its nose or flipping. The center of mass sits at the height of the axles, the wheels may spin fast, an anti-roll coupling between the axles resists pitching, and the throttle turns the car in the air. The parts share a negative collision group, so the wheels never hit the chassis. The vehicle owns its bodies and acts on them every step of its world, and the end of its world destroys it.
 class Vehicle2D final : public WorldHelper2D, public std::enable_shared_from_this<Vehicle2D> {
@@ -61,7 +61,7 @@ class Vehicle2D final : public WorldHelper2D, public std::enable_shared_from_thi
     static void describe(core::TypeBuilder<Vehicle2D>& type);
 
     // Throws `std::invalid_argument` for a chassis or wheel without size, a negative suspension travel, a group that is not negative, an acceleration, top speed or brake that is not positive, an anti-roll outside 0 to 1 or an invalid material, and then leaves no bodies behind.
-    Vehicle2D(World2D& owner, const Options& settings);
+    Vehicle2D(PhysicsWorld2D& owner, const Options& settings);
     ~Vehicle2D();
 
     Vehicle2D(const Vehicle2D&) = delete;
@@ -105,7 +105,7 @@ class Vehicle2D final : public WorldHelper2D, public std::enable_shared_from_thi
     }
 
     // The world of the vehicle, which an ended vehicle may have outlived.
-    [[nodiscard]] World2D& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld2D& getWorld() const noexcept {
         return world;
     }
 
@@ -129,7 +129,7 @@ class Vehicle2D final : public WorldHelper2D, public std::enable_shared_from_thi
     void update(float deltaSeconds);
     [[nodiscard]] float getCompression(std::size_t wheel) const;
 
-    World2D& world;
+    PhysicsWorld2D& world;
     Options options;
     Body2D body;
     std::array<Body2D, 2> wheels{};

@@ -4,10 +4,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 
 namespace haylen::physics3d {
 
@@ -25,18 +25,18 @@ class PhysicsRigidCharacter3DTest : public ::testing::Test {
     }
 
     // A floor whose top lies at zero, a hundred meters wide.
-    Body addFloor(World& world) const {
-        return world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {100.0F, 1.0F, 100.0F}}), .position = {0.0F, -0.5F, 0.0F}});
+    Body3D addFloor(PhysicsWorld3D& world) const {
+        return world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {100.0F, 1.0F, 100.0F}}), .position = {0.0F, -0.5F, 0.0F}});
     }
 
-    static void run(World& world, int steps) {
+    static void run(PhysicsWorld3D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
     }
 
     // Walks the rigid character along x at the speed for the steps, keeping the velocity that gravity gives it along y, as the input of a player does.
-    static void walk(World& world, RigidCharacter3D& character, float speed, int steps) {
+    static void walk(PhysicsWorld3D& world, RigidCharacter3D& character, float speed, int steps) {
         for (int step = 0; step < steps; ++step) {
             character.setVelocity({speed, character.getVelocity().y, 0.0F});
             world.step(kStep);
@@ -54,15 +54,15 @@ class PhysicsRigidCharacter3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(PhysicsRigidCharacter3DTest, FallsOntoTheFloorStandsOnItAndWalks) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
     RigidCharacter3D hero(world, {.shape = standing(1.8F), .position = {0.0F, 2.0F, 0.0F}});
     EXPECT_FALSE(hero.isOnGround());
-    EXPECT_EQ(hero.getBody().getType(), Body::Type::Dynamic);
+    EXPECT_EQ(hero.getBody().getType(), Body3D::Type::Dynamic);
     EXPECT_EQ(world.getStats().bodies, 2);
 
     run(world, 90);
@@ -77,9 +77,9 @@ TEST_F(PhysicsRigidCharacter3DTest, FallsOntoTheFloorStandsOnItAndWalks) {
 }
 
 TEST_F(PhysicsRigidCharacter3DTest, RefusesAShapeThatDoesNotFitUnderALowCeiling) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
-    world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {4.0F, 0.2F, 4.0F}}), .position = {0.0F, 1.3F, 0.0F}});
+    world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {4.0F, 0.2F, 4.0F}}), .position = {0.0F, 1.3F, 0.0F}});
     RigidCharacter3D hero(world, {.shape = standing(1.0F)});
     run(world, 10);
 
@@ -90,7 +90,7 @@ TEST_F(PhysicsRigidCharacter3DTest, RefusesAShapeThatDoesNotFitUnderALowCeiling)
 }
 
 TEST_F(PhysicsRigidCharacter3DTest, RefusesOptionsWithSentencesThatNameThemAndKeepsItsBody) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(RigidCharacter3D(world, {})); }), "A 3D character needs a shape, such as a capsule.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(RigidCharacter3D(world, {.shape = standing(1.8F), .up = {0.0F, 2.0F, 0.0F}})); }), "The \"up\" direction of a 3D character must be a vector of length one.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(RigidCharacter3D(world, {.shape = standing(1.8F), .mass = 0.0F})); }), "The mass of a 3D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.");
@@ -100,7 +100,7 @@ TEST_F(PhysicsRigidCharacter3DTest, RefusesOptionsWithSentencesThatNameThemAndKe
     heavier.mass = 90.0F;
     EXPECT_EQ(refusal<std::invalid_argument>([&] { hero->setOptions(heavier); }), "The mass, friction, gravity scale, category and mask of a 3D rigid character are those of its body. Change them through the body.");
 
-    Body body = hero->getBody();
+    Body3D body = hero->getBody();
     EXPECT_EQ(refusal<std::logic_error>([&] { body.destroy(); }), "The body of a 3D character belongs to the character. Change it through the character.");
     hero.reset();
     run(world, 2);
@@ -110,7 +110,7 @@ TEST_F(PhysicsRigidCharacter3DTest, RefusesOptionsWithSentencesThatNameThemAndKe
 
 // A virtual character pushes a rigid one as it pushes any body, and a rigid character meets a virtual one through the body of the virtual one. A virtual character made without a body never stops a rigid one, which only pushes it out of its way as the virtual one moves out of the bodies it overlaps.
 TEST_F(PhysicsRigidCharacter3DTest, MeetsVirtualCharactersBothWays) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     RigidCharacter3D pushed(world, {.shape = standing(1.8F), .position = {2.0F, 0.0F, 0.0F}});
     Character3D pusher(world, {.shape = standing(1.8F), .position = {0.0F, 0.0F, 0.0F}, .strength = 400.0F});
@@ -136,7 +136,7 @@ TEST_F(PhysicsRigidCharacter3DTest, MeetsVirtualCharactersBothWays) {
 }
 
 TEST_F(PhysicsRigidCharacter3DTest, BlocksOtherRigidCharacters) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     RigidCharacter3D walker(world, {.shape = standing(1.8F), .position = {0.0F, 0.0F, 0.0F}});
     RigidCharacter3D standingStill(world, {.shape = standing(1.8F), .position = {2.0F, 0.0F, 0.0F}, .friction = 1.0F});

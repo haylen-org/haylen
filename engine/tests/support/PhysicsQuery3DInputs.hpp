@@ -7,9 +7,9 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::test {
 
@@ -21,8 +21,8 @@ class PhysicsQuery3DInputs final {
   private:
     // The world and the shapes that every input queries, made once.
     struct Scene {
-        physics3d::jolt::Backend backend;
-        std::unique_ptr<physics3d::World> world;
+        physics3d::jolt::Backend3D backend;
+        std::unique_ptr<physics3d::PhysicsWorld3D> world;
         std::vector<std::shared_ptr<const physics3d::CollisionShape3D>> probes;
     };
 

@@ -12,7 +12,7 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`procedural2d.region(description)`](#procedural2dregiondescription) | A region of a description | [Region](#region) |
+| [`procedural2d.region(description)`](#procedural2dregiondescription) | A region of a description | [Region](#region2d) |
 | [`procedural2d.scatter(options)`](#procedural2dscatteroptions) | A list of typed points | [Scattering](#scattering) |
 | [`procedural2d.scatterAsync(options)`](#procedural2dscatterasyncoptions) | A promise of typed points | [Scattering](#scattering) |
 | [`procedural2d.place(options)`](#procedural2dplaceoptions) | The placed entities and the count of each kind that found no room | [Placement](#placement) |
@@ -26,10 +26,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural2d.dungeonAsync(options)`](#procedural2ddungeonasyncoptions) | A promise of the same table | [Dungeons](#dungeons) |
 | [`procedural2d.maze(options)`](#procedural2dmazeoptions) | A carved maze | [Mazes](#mazes) |
 | [`procedural2d.mazeAsync(options)`](#procedural2dmazeasyncoptions) | A promise of a carved maze | [Mazes](#mazes) |
-| [`procedural2d.newMaze(width, height)`](#procedural2dnewmazewidth-height) | A maze with every wall closed | [Maze](#maze) |
+| [`procedural2d.newMaze(width, height)`](#procedural2dnewmazewidth-height) | A maze with every wall closed | [Maze](#maze2d) |
 | [`procedural2d.waveFunctionCollapse(options)`](#procedural2dwavefunctioncollapseoptions) | A map of tile numbers, or `nil` | [Wave Function Collapse](#wave-function-collapse) |
 | [`procedural2d.waveFunctionCollapseAsync(options)`](#procedural2dwavefunctioncollapseasyncoptions) | A promise of a map of tile numbers, or of `nil` | [Wave Function Collapse](#wave-function-collapse) |
-| [`procedural2d.waveFunctionCollapseRules(options)`](#procedural2dwavefunctioncollapserulesoptions) | The rules of a set of tiles | [WaveFunctionCollapseRules](#wavefunctioncollapserules) |
+| [`procedural2d.waveFunctionCollapseRules(options)`](#procedural2dwavefunctioncollapserulesoptions) | The rules of a set of tiles | [WaveFunctionCollapseRules](#wavefunctioncollapserules2d) |
 | [`procedural2d.delaunay(points)`](#procedural2ddelaunaypoints) | A triangulation of points | [Delaunay2D](#delaunay2d) |
 | [`procedural2d.voronoi(points, bounds)`](#procedural2dvoronoipoints-bounds) | The Voronoi cells of points | [Triangulation and Voronoi](#triangulation-and-voronoi) |
 | [`procedural2d.voronoiAsync(points, bounds, options)`](#procedural2dvoronoiasyncpoints-bounds-options) | A promise of Voronoi cells | [Triangulation and Voronoi](#triangulation-and-voronoi) |
@@ -48,7 +48,7 @@ The fields `procedural2d.north`, `procedural2d.east`, `procedural2d.south` and `
 
 Every generator draws its random numbers from a generator. Give it a `Random` of [`haylen.math`](math.md#random) in the `random` field, and it advances as the generator draws. Or give a `seed` field, an integer, and the function makes a new generator from it. The seed is `0` when the options have neither.
 
-The maps that generators return are `CellGrid` values of [`haylen.spatial2d`](spatial2d.md#cellgrid). A `CellGrid` holds one integer per cell, and cells count from 0. Generators write `1` for a wall and `0` for a floor.
+The maps that generators return are `CellGrid2D` values of [`haylen.spatial2d`](spatial2d.md#cellgrid2d). A `CellGrid2D` holds one integer per cell, and cells count from 0. Generators write `1` for a wall and `0` for a floor.
 
 Functions whose names end in `Async` take the same options and return a promise at once. The work runs on the worker threads of the engine, and the promise resolves on a later frame. Wait for it with `:await()` inside a coroutine that `async.spawn` of Varn starts. An unknown option or a value of the wrong type raises at once, in the call. A failure of the generator itself, such as a map that is too small, rejects the promise with the same message that the other version raises. An asynchronous generator works on a copy of the `random` field, so the generator that the app passed does not advance, and several calls that run at once each take a `seed` or a `Random` of their own.
 
@@ -64,7 +64,7 @@ end)
 
 ### Regions
 
-A region is an area to place things in. Every function that takes a region accepts any of these descriptions, or a `Region` value.
+A region is an area to place things in. Every function that takes a region accepts any of these descriptions, or a `Region2D` value.
 
 | Description | Area |
 | --- | --- |
@@ -243,7 +243,7 @@ end)
 
 #### procedural2d.cellularAutomaton(options)
 
-Grows a cave map and returns it as a `CellGrid`. It fills the map with random walls, then smooths it a few times. Each smoothing step counts the walls among the eight neighbors of every cell. A floor turns into a wall when it has at least `birthLimit` wall neighbors. A wall stays a wall when it has at least `survivalLimit`. The table `options` is optional.
+Grows a cave map and returns it as a `CellGrid2D`. It fills the map with random walls, then smooths it a few times. Each smoothing step counts the walls among the eight neighbors of every cell. A floor turns into a wall when it has at least `birthLimit` wall neighbors. A wall stays a wall when it has at least `survivalLimit`. The table `options` is optional.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -266,7 +266,7 @@ print(cave:get(40, 25), regions, labels.width)
 
 #### procedural2d.cellularAutomatonAsync(options)
 
-Grows a cave like [`procedural2d.cellularAutomaton`](#procedural2dcellularautomatonoptions) on a worker thread and resolves with the `CellGrid`.
+Grows a cave like [`procedural2d.cellularAutomaton`](#procedural2dcellularautomatonoptions) on a worker thread and resolves with the `CellGrid2D`.
 
 The options also take two keys of the call, which `procedural2d.cellularAutomaton` does not take:
 
@@ -287,7 +287,7 @@ end)
 
 #### procedural2d.cellularAutomatonStep(grid, options)
 
-Runs one smoothing step of the cave rule over any `CellGrid` of walls (`1`) and floors (`0`), such as a painted map or a noise map cut at a threshold. It returns a new smoothed grid and leaves `grid` as it was. The table `options` is optional and takes `birthLimit`, `survivalLimit` and `solidBorder`, with the defaults and meaning of [`procedural2d.cellularAutomaton`](#procedural2dcellularautomatonoptions).
+Runs one smoothing step of the cave rule over any `CellGrid2D` of walls (`1`) and floors (`0`), such as a painted map or a noise map cut at a threshold. It returns a new smoothed grid and leaves `grid` as it was. The table `options` is optional and takes `birthLimit`, `survivalLimit` and `solidBorder`, with the defaults and meaning of [`procedural2d.cellularAutomaton`](#procedural2dcellularautomatonoptions).
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -301,7 +301,7 @@ print(smooth:get(2, 2), procedural2d.cellularAutomatonStep(painted):get(0, 0)) -
 
 #### procedural2d.drunkardWalk(options)
 
-Carves winding tunnels and returns the `CellGrid`. Random walkers start at the center of a map of walls. They take turns to step in a random direction and dig a floor where they stand. They stop once `coverage` of the cells inside the border is floor, or after `maxSteps` steps in total. The outermost cells stay walls. The table `options` is optional.
+Carves winding tunnels and returns the `CellGrid2D`. Random walkers start at the center of a map of walls. They take turns to step in a random direction and dig a floor where they stand. They stop once `coverage` of the cells inside the border is floor, or after `maxSteps` steps in total. The outermost cells stay walls. The table `options` is optional.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -322,7 +322,7 @@ print(tunnels:get(30, 20)) -- 0
 
 #### procedural2d.drunkardWalkAsync(options)
 
-Carves tunnels like [`procedural2d.drunkardWalk`](#procedural2ddrunkardwalkoptions) on a worker thread and resolves with the `CellGrid`.
+Carves tunnels like [`procedural2d.drunkardWalk`](#procedural2ddrunkardwalkoptions) on a worker thread and resolves with the `CellGrid2D`.
 
 The options also take two keys of the call, which `procedural2d.drunkardWalk` does not take:
 
@@ -347,7 +347,7 @@ end)
 
 Lays out rooms and joins them with corridors, so every room can reach every other one. It returns a table with three fields:
 
-- The field `grid` is the `CellGrid` of the map, with walls `1` and floors `0`.
+- The field `grid` is the `CellGrid2D` of the map, with walls `1` and floors `0`.
 - The field `rooms` is a list of `{x, y, width, height}` tables in cells.
 - The field `connections` is a list of `{first, second}` pairs. Each pair holds the positions in `rooms` of the two rooms that a corridor joins, counted from 1.
 
@@ -400,7 +400,7 @@ end)
 
 #### procedural2d.maze(options)
 
-Carves a perfect maze, where exactly one path joins any two cells, and returns a [`Maze`](#maze). The table `options` is required.
+Carves a perfect maze, where exactly one path joins any two cells, and returns a [`Maze2D`](#maze2d). The table `options` is required.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -419,7 +419,7 @@ print(maze.width, maze.height, maze.passageCount) -- 20 12 239
 
 #### procedural2d.mazeAsync(options)
 
-Carves a maze like [`procedural2d.maze`](#procedural2dmazeoptions) on a worker thread and resolves with the `Maze`.
+Carves a maze like [`procedural2d.maze`](#procedural2dmazeoptions) on a worker thread and resolves with the `Maze2D`.
 
 The options also take two keys of the call, which `procedural2d.maze` does not take:
 
@@ -456,7 +456,7 @@ Wave Function Collapse fills a map with tiles so that every pair of neighbors fo
 
 #### procedural2d.waveFunctionCollapse(options)
 
-Fills a map and returns a `CellGrid` of tile numbers, counted from 0. It returns `nil` when every attempt ran into a contradiction, a cell with no tile left. It settles the cell with the fewest choices left, picks one of its tiles by weight, and spreads what that choice rules out to the other cells. It starts over when a cell runs out of tiles. The table `options` is required.
+Fills a map and returns a `CellGrid2D` of tile numbers, counted from 0. It returns `nil` when every attempt ran into a contradiction, a cell with no tile left. It settles the cell with the fewest choices left, picks one of its tiles by weight, and spreads what that choice rules out to the other cells. It starts over when a cell runs out of tiles. The table `options` is required.
 
 The rules come from a sample or from a list:
 
@@ -507,7 +507,7 @@ These errors come from wrong rules or output keys:
 
 #### procedural2d.waveFunctionCollapseAsync(options)
 
-Fills a map like [`procedural2d.waveFunctionCollapse`](#procedural2dwavefunctioncollapseoptions) on a worker thread. It resolves with the `CellGrid`, or with `nil` after a contradiction in every attempt.
+Fills a map like [`procedural2d.waveFunctionCollapse`](#procedural2dwavefunctioncollapseoptions) on a worker thread. It resolves with the `CellGrid2D`, or with `nil` after a contradiction in every attempt.
 
 The options also take two keys of the call, which `procedural2d.waveFunctionCollapse` does not take:
 
@@ -666,7 +666,7 @@ print(procedural2d.blobIndex(0), procedural2d.blobIndex(255), procedural2d.blobI
 
 #### procedural2d.autotile4(grid, value, edgesMatch)
 
-Returns a new `CellGrid` of the size of `grid`. Each cell that holds `value` gets its [`procedural2d.mask4`](#procedural2dmask4grid-x-y-edgesmatch), and every other cell gets `-1`.
+Returns a new `CellGrid2D` of the size of `grid`. Each cell that holds `value` gets its [`procedural2d.mask4`](#procedural2dmask4grid-x-y-edgesmatch), and every other cell gets `-1`.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -678,7 +678,7 @@ print(walls:get(0, 0), walls:get(1, 1)) -- 15 -1
 
 #### procedural2d.autotile8(grid, value, edgesMatch)
 
-Returns a new `CellGrid` of the size of `grid`. Each cell that holds `value` gets the [`procedural2d.blobIndex`](#procedural2dblobindexmask) of its mask, and every other cell gets `-1`.
+Returns a new `CellGrid2D` of the size of `grid`. Each cell that holds `value` gets the [`procedural2d.blobIndex`](#procedural2dblobindexmask) of its mask, and every other cell gets `-1`.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -690,9 +690,9 @@ print(walls:get(0, 0))
 
 #### procedural2d.autotileWang(colors, wangSet, seed)
 
-Picks the tiles of a Wang set of Tiled and returns a `CellGrid` of the tile ids of the tileset, or `-1` where no tile matches. A Wang set gives each tile a color on its corners, its edges or both, and the tiles of a map match where their colors meet.
+Picks the tiles of a Wang set of Tiled and returns a `CellGrid2D` of the tile ids of the tileset, or `-1` where no tile matches. A Wang set gives each tile a color on its corners, its edges or both, and the tiles of a map match where their colors meet.
 
-- The argument `colors` is a `CellGrid` of the Wang color numbers of Tiled, from 1, with 0 for no color.
+- The argument `colors` is a `CellGrid2D` of the Wang color numbers of Tiled, from 1, with 0 for no color.
 - The argument `wangSet` is one of the `wangSets` of a tileset of [`haylen.tiled`](tiled.md#maptilesets), or a table like it: `{kind = 'corner', tiles = {{tileId = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}}`. A Wang id lists 8 colors, clockwise from the top edge.
 - The integer `seed`, `0` by default, picks among several tiles that match. A hash of the cell and the seed makes the choice, so a cell keeps its tile.
 
@@ -714,9 +714,9 @@ local tiles = procedural2d.autotileWang(corners, terrain, 7)
 print(tiles.width, tiles:get(10, 10))
 ```
 
-## Region
+## Region2D
 
-A `Region` is an area that [`procedural2d.region`](#procedural2dregiondescription) returns.
+A `Region2D` is an area that [`procedural2d.region`](#procedural2dregiondescription) returns.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -726,7 +726,7 @@ A `Region` is an area that [`procedural2d.region`](#procedural2dregiondescriptio
 
 ### procedural2d.region(description)
 
-Returns a `Region` made from a description. Make one when the same area serves many calls, so the area is read once. The polygon of a region is split into triangles when the region is made.
+Returns a `Region2D` made from a description. Make one when the same area serves many calls, so the area is read once. The polygon of a region is split into triangles when the region is made.
 
 ```lua
 local m = require('haylen.math')
@@ -763,9 +763,9 @@ for i = 1, 5 do
 end
 ```
 
-## Maze
+## Maze2D
 
-A `Maze` is a grid of cells with walls between them, which [`procedural2d.maze`](#procedural2dmazeoptions) and [`procedural2d.newMaze`](#procedural2dnewmazewidth-height) return. Cells count from 0. A cell outside the maze raises `The cell is outside the maze.`
+A `Maze2D` is a grid of cells with walls between them, which [`procedural2d.maze`](#procedural2dmazeoptions) and [`procedural2d.newMaze`](#procedural2dnewmazewidth-height) return. Cells count from 0. A cell outside the maze raises `The cell is outside the maze.`
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -775,7 +775,7 @@ A `Maze` is a grid of cells with walls between them, which [`procedural2d.maze`]
 
 ### procedural2d.newMaze(width, height)
 
-Returns a `Maze` with every wall closed. Carve it by hand with `maze:open`, or with an algorithm of your own. The sizes follow the rules of [`procedural2d.maze`](#procedural2dmazeoptions).
+Returns a `Maze2D` with every wall closed. Carve it by hand with `maze:open`, or with an algorithm of your own. The sizes follow the rules of [`procedural2d.maze`](#procedural2dmazeoptions).
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -817,7 +817,7 @@ print(room:openings(0, 1) == procedural2d.north) -- true
 
 ### maze:toGrid()
 
-Draws the maze as a `CellGrid` of tiles, with walls `1` and floors `0`. The grid is `2 * width + 1` tiles wide and `2 * height + 1` tiles high. Cell `(x, y)` sits on tile `(2x + 1, 2y + 1)`, and an open wall becomes a floor tile between two cells. The grid is ready for path finding and for the tiles of a map.
+Draws the maze as a `CellGrid2D` of tiles, with walls `1` and floors `0`. The grid is `2 * width + 1` tiles wide and `2 * height + 1` tiles high. Cell `(x, y)` sits on tile `(2x + 1, 2y + 1)`, and an open wall becomes a floor tile between two cells. The grid is ready for path finding and for the tiles of a map.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -827,9 +827,9 @@ local tiles = maze:toGrid()
 print(tiles.width, tiles:get(1, 1), tiles:get(0, 0)) -- 17 0 1
 ```
 
-## WaveFunctionCollapseRules
+## WaveFunctionCollapseRules2D
 
-A `WaveFunctionCollapseRules` holds the tiles, their weights and which tile may sit beside which. The function [`procedural2d.waveFunctionCollapseRules`](#procedural2dwavefunctioncollapserulesoptions) returns one.
+A `WaveFunctionCollapseRules2D` holds the tiles, their weights and which tile may sit beside which. The function [`procedural2d.waveFunctionCollapseRules`](#procedural2dwavefunctioncollapserulesoptions) returns one.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -837,7 +837,7 @@ A `WaveFunctionCollapseRules` holds the tiles, their weights and which tile may 
 
 ### procedural2d.waveFunctionCollapseRules(options)
 
-Reads the rule keys of [`procedural2d.waveFunctionCollapse`](#procedural2dwavefunctioncollapseoptions), which are `sample`, `periodicSample`, `tiles`, `allow` and `weights`, and returns a [`WaveFunctionCollapseRules`](#wavefunctioncollapserules). Use it to see what a sample taught, or to check a map painted by hand against the rules. Any other key raises `Unknown option "<key>".`
+Reads the rule keys of [`procedural2d.waveFunctionCollapse`](#procedural2dwavefunctioncollapseoptions), which are `sample`, `periodicSample`, `tiles`, `allow` and `weights`, and returns a [`WaveFunctionCollapseRules2D`](#wavefunctioncollapserules2d). Use it to see what a sample taught, or to check a map painted by hand against the rules. Any other key raises `Unknown option "<key>".`
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -875,7 +875,7 @@ print(rules:weight(0), rules:weight(2), rules:weight(7)) -- 5.0 0.0 0.0
 
 ### rules:valid(grid, periodic)
 
-Returns `true` when every pair of neighbors of the `CellGrid` follows the rules. With `periodic` set to `true`, it also checks the pairs across opposite edges. A cell that holds no tile of the rules makes it `false`.
+Returns `true` when every pair of neighbors of the `CellGrid2D` follows the rules. With `periodic` set to `true`, it also checks the pairs across opposite edges. A cell that holds no tile of the rules makes it `false`.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')

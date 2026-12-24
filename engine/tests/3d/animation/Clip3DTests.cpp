@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "haylen/3d/animation/Clip3D.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Quat.hpp"
 #include "support/AllocationTracker.hpp"
@@ -21,9 +21,9 @@ namespace haylen::animation3d {
 // Builds clips from tracks, events and glTF files, samples them in one buffer and edits them.
 class Clip3DTest : public ::testing::Test {
   protected:
-    [[nodiscard]] static gltf::Document read(std::string_view path) {
+    [[nodiscard]] static gltf::GltfDocument3D read(std::string_view path) {
         static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-        return gltf::Reader::read(*files, path);
+        return gltf::GltfReader3D::read(*files, path);
     }
 
     [[nodiscard]] static Track3D line(std::string target, std::string property, std::vector<float> times, std::vector<float> values) {
@@ -39,10 +39,10 @@ class Clip3DTest : public ::testing::Test {
     }
 
     // The problem of the read error that the clip of the first animation of a document throws, or nothing for a document that makes a clip.
-    [[nodiscard]] static std::optional<gltf::ReadError::Problem> problemOf(const gltf::Document& document) {
+    [[nodiscard]] static std::optional<gltf::GltfReadError3D::Problem> problemOf(const gltf::GltfDocument3D& document) {
         try {
             static_cast<void>(Clip3D::fromGltf(document, 0));
-        } catch (const gltf::ReadError& error) {
+        } catch (const gltf::GltfReadError3D& error) {
             return error.getProblem();
         }
 
@@ -104,7 +104,7 @@ TEST_F(Clip3DTest, RefusesTracksAndEventsThatBreakTheRules) {
 
 // The clip of a glTF animation names its nodes by their names and moves their transforms with the interpolation of each sampler.
 TEST_F(Clip3DTest, ReadsTheAnimationsOfAGltfFile) {
-    const gltf::Document document = read("character.glb");
+    const gltf::GltfDocument3D document = read("character.glb");
     const Clip3D clip = Clip3D::fromGltf(document, 0);
     EXPECT_EQ(clip.getName(), "Wave");
     EXPECT_EQ(clip.getDuration(), 1.0F);
@@ -137,7 +137,7 @@ TEST_F(Clip3DTest, ReadsTheAnimationsOfAGltfFile) {
 
 // The pointers of `KHR_animation_pointer` key the property of the node, the camera, the light or the material that they name, a camera and a light on every node that holds them and a material as one track named after its pointer, while a pointer that no clip keys stays out of the clip.
 TEST_F(Clip3DTest, ReadsThePointersOfAGltfAnimation) {
-    const gltf::Document document = read("animation-pointer.glb");
+    const gltf::GltfDocument3D document = read("animation-pointer.glb");
     const Clip3D clip = Clip3D::fromGltf(document, 0);
     ASSERT_EQ(clip.getTracks().size(), 7U);
     EXPECT_EQ(clip.getTracks()[0].getTarget(), "Sign");
@@ -172,32 +172,32 @@ TEST_F(Clip3DTest, ReadsThePointersOfAGltfAnimation) {
 
 // A document made in code is checked again, so a hostile channel is refused as a read error of the file, with a sentence that names the file and the animation.
 TEST_F(Clip3DTest, RefusesHostileGltfAnimations) {
-    gltf::Document document = read("character.glb");
+    gltf::GltfDocument3D document = read("character.glb");
     document.animations[0].channels[0].sampler = 9;
     try {
         static_cast<void>(Clip3D::fromGltf(document, 0));
         ADD_FAILURE() << "The clip of a channel without its sampler was made.";
-    } catch (const gltf::ReadError& error) {
-        EXPECT_EQ(error.getProblem(), gltf::ReadError::Problem::InvalidIndex);
+    } catch (const gltf::GltfReadError3D& error) {
+        EXPECT_EQ(error.getProblem(), gltf::GltfReadError3D::Problem::InvalidIndex);
         EXPECT_STREQ(error.what(), "The animation 0 of the glTF file \"character.glb\" does not make a clip, since channel 0 names sampler 9, which the animation lacks. Export the model again from the tool that made it, so it follows glTF 2.0.");
     }
 
-    gltf::Document weights = read("character.glb");
-    weights.animations[0].channels[0].path = gltf::Animation::Path::Weights;
-    EXPECT_EQ(problemOf(weights), gltf::ReadError::Problem::AnimationTarget);
+    gltf::GltfDocument3D weights = read("character.glb");
+    weights.animations[0].channels[0].path = gltf::GltfAnimation3D::Path::Weights;
+    EXPECT_EQ(problemOf(weights), gltf::GltfReadError3D::Problem::AnimationTarget);
     weights.nodes[3].mesh = 0;
     weights.meshes[0].primitives[0].targets.emplace_back();
-    EXPECT_EQ(problemOf(weights), gltf::ReadError::Problem::AccessorFormat);
+    EXPECT_EQ(problemOf(weights), gltf::GltfReadError3D::Problem::AccessorFormat);
 
-    gltf::Document unordered = read("character.glb");
+    gltf::GltfDocument3D unordered = read("character.glb");
     unordered.animations[0].samplers[0].input = unordered.animations[0].samplers[0].output;
-    EXPECT_EQ(problemOf(unordered), gltf::ReadError::Problem::AccessorFormat);
+    EXPECT_EQ(problemOf(unordered), gltf::GltfReadError3D::Problem::AccessorFormat);
 
-    gltf::Document missing = read("character.glb");
+    gltf::GltfDocument3D missing = read("character.glb");
     missing.animations[0].samplers[0].output = 99;
-    EXPECT_EQ(problemOf(missing), gltf::ReadError::Problem::InvalidIndex);
+    EXPECT_EQ(problemOf(missing), gltf::GltfReadError3D::Problem::InvalidIndex);
 
-    gltf::Document duplicated = read("character.glb");
+    gltf::GltfDocument3D duplicated = read("character.glb");
     duplicated.nodes[5].name = "Spine";
     const Clip3D clip = Clip3D::fromGltf(duplicated, 0);
     EXPECT_EQ(clip.getTracks()[0].getTarget(), "/nodes/3");

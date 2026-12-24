@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "3d/physics/Boat3DBinding.hpp"
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/BodyEvents3DBinding.hpp"
 #include "3d/physics/BodyList3DBinding.hpp"
 #include "3d/physics/Cast3DBinding.hpp"
@@ -22,7 +22,9 @@
 #include "3d/physics/Fracture3DBinding.hpp"
 #include "3d/physics/GltfPhysics3DBinding.hpp"
 #include "3d/physics/Grabber3DBinding.hpp"
-#include "3d/physics/JointBinding.hpp"
+#include "3d/physics/Joint3DBinding.hpp"
+#include "3d/physics/PhysicsWorld3DBinding.hpp"
+#include "3d/physics/PhysicsWorldQuery3DBinding.hpp"
 #include "3d/physics/Ragdoll3DBinding.hpp"
 #include "3d/physics/RigidCharacter3DBinding.hpp"
 #include "3d/physics/Senses3DBinding.hpp"
@@ -31,8 +33,6 @@
 #include "3d/physics/TrackedVehicle3DBinding.hpp"
 #include "3d/physics/Vehicle3DBinding.hpp"
 #include "3d/physics/WheeledVehicle3DBinding.hpp"
-#include "3d/physics/World3DQueryBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -51,14 +51,14 @@ namespace haylen::lua::physics3d {
 int Physics3DBinding::world(lua_State* L) {
     haylen::nodes::World& nodesWorld = lua::nodes::WorldBinding::check(L, 1);
     haylen::physics3d::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>();
-    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {haylen::physics3d::WorldSettings::kKeys, kBackendFields});
-    std::shared_ptr<haylen::physics3d::World> held = plugin.findWorld(nodesWorld);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {haylen::physics3d::WorldSettings3D::kKeys, kBackendFields});
+    std::shared_ptr<haylen::physics3d::PhysicsWorld3D> held = plugin.findWorld(nodesWorld);
     if (held && fields) {
         throw std::logic_error("The world already has a 3D physics world. Destroy it with \"destroy\" before you give the world one with other options.");
     }
 
     if (held && lua::nodes::WorldBinding::pushPart(L, nodesWorld, haylen::physics3d::Physics3DPlugin::kWorldPart)) {
-        if (lua::Userdata::checkShared<haylen::physics3d::World>(L, -1) == held) {
+        if (lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, -1) == held) {
             return 1;
         }
 
@@ -66,7 +66,7 @@ int Physics3DBinding::world(lua_State* L) {
     }
 
     if (!held) {
-        haylen::physics3d::WorldSettings settings = plugin.getDefaultSettings();
+        haylen::physics3d::WorldSettings3D settings = plugin.getDefaultSettings();
         if (fields) {
             fields->read("gravity", settings.gravity);
             fields->read("collisionSteps", settings.collisionSteps);
@@ -90,26 +90,26 @@ int Physics3DBinding::world(lua_State* L) {
         held = plugin.createWorld(nodesWorld, settings, readBackend(L, 2));
     }
 
-    lua::Userdata::emplace<haylen::physics3d::World>(L, held);
-    WorldBinding::resetState(L, -1);
-    WorldBinding::follow(L, -1);
+    lua::Userdata::emplace<haylen::physics3d::PhysicsWorld3D>(L, held);
+    PhysicsWorld3DBinding::resetState(L, -1);
+    PhysicsWorld3DBinding::follow(L, -1);
     Vehicle3DBinding::addWorld(L, -1);
     lua::nodes::WorldBinding::keepPart(L, nodesWorld, haylen::physics3d::Physics3DPlugin::kWorldPart, -1);
     return 1;
 }
 
-void Physics3DBinding::pushBody(lua_State* L, int worldIndex, const haylen::physics3d::Body& body) {
+void Physics3DBinding::pushBody(lua_State* L, int worldIndex, const haylen::physics3d::Body3D& body) {
     const int owner = lua_absindex(L, worldIndex);
-    lua::Userdata::emplace<ScriptedBody3D>(L, ScriptedBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, owner), .body = body});
+    lua::Userdata::emplace<ScriptedBody3D>(L, ScriptedBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, owner), .body = body});
     lua_pushvalue(L, owner);
     lua_setiuservalue(L, -2, 1);
 }
 
-haylen::physics3d::Backend& Physics3DBinding::findBackend(lua_State* L, std::string_view name) {
+haylen::physics3d::Backend3D& Physics3DBinding::findBackend(lua_State* L, std::string_view name) {
     return lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().get(name);
 }
 
-haylen::physics3d::Backend& Physics3DBinding::readBackend(lua_State* L, int options, haylen::physics3d::Backend& fallback) {
+haylen::physics3d::Backend3D& Physics3DBinding::readBackend(lua_State* L, int options, haylen::physics3d::Backend3D& fallback) {
     if (!lua_istable(L, options)) {
         return fallback;
     }
@@ -125,7 +125,7 @@ haylen::physics3d::Backend& Physics3DBinding::readBackend(lua_State* L, int opti
     return findBackend(L, name);
 }
 
-haylen::physics3d::Backend& Physics3DBinding::readBackend(lua_State* L, int options) {
+haylen::physics3d::Backend3D& Physics3DBinding::readBackend(lua_State* L, int options) {
     return readBackend(L, options, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected());
 }
 
@@ -161,20 +161,20 @@ int Physics3DBinding::open(lua_State* L) {
     CollisionShape3DBinding::addFunctions(L);
     Fracture3DBinding::addFunctions(L);
     SoftBody3DBinding::addFunctions(L);
-    World3DQueryBinding::addFunctions(L);
+    PhysicsWorldQuery3DBinding::addFunctions(L);
     Vehicle3DBinding::addFunctions(L);
     BodyEvents3DBinding::addFunctions(L);
     return 1;
 }
 
 void Physics3DBinding::install(lua_State* L) {
-    WorldBinding::install(L);
+    PhysicsWorld3DBinding::install(L);
     BodyList3D::install(L);
-    BodyBinding::install(L);
+    Body3DBinding::install(L);
     BodyEvents3DBinding::install(L);
-    JointBinding::install(L);
+    Joint3DBinding::install(L);
     CollisionShape3DBinding::install(L);
-    World3DQueryBinding::install(L);
+    PhysicsWorldQuery3DBinding::install(L);
     Cast3DBinding::install(L);
     ForceField3DBinding::install(L);
     Grabber3DBinding::install(L);

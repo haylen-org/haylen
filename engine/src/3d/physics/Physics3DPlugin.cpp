@@ -23,10 +23,10 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backends3DClient.hpp"
 #include "haylen/3d/physics/Bodies3DClient.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/Characters3DClient.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Joints3DClient.hpp"
 #include "haylen/3d/physics/Ragdoll3D.hpp"
 #include "haylen/3d/physics/Ragdolls3DClient.hpp"
@@ -95,9 +95,9 @@ void Physics3DPlugin::start(core::Engine& engine) {
 
     core::TypeRegistry& registry = engine.getTypes();
     registry.add<CollisionShape3D>();
-    registry.add<World>();
-    registry.add<Body>();
-    registry.add<Joint>();
+    registry.add<PhysicsWorld3D>();
+    registry.add<Body3D>();
+    registry.add<Joint3D>();
     registry.add<SoftBody3D>();
     registry.add<Character3D>();
     registry.add<RigidCharacter3D>();
@@ -138,7 +138,7 @@ void Physics3DPlugin::stop(core::Engine&) {
 }
 
 void Physics3DPlugin::readBackend(const core::Json& section) {
-    const auto found = section.find(WorldSettings::kBackendKey);
+    const auto found = section.find(WorldSettings3D::kBackendKey);
     if (found == section.end()) {
         return;
     }
@@ -150,21 +150,21 @@ void Physics3DPlugin::readBackend(const core::Json& section) {
     backends.choose(found->get<std::string>());
 }
 
-std::shared_ptr<World> Physics3DPlugin::getWorld(nodes::World& world) {
-    if (std::shared_ptr<World> found = findWorld(world)) {
+std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::getWorld(nodes::World& world) {
+    if (std::shared_ptr<PhysicsWorld3D> found = findWorld(world)) {
         return found;
     }
 
     return createWorld(world, defaults);
 }
 
-std::shared_ptr<World> Physics3DPlugin::createWorld(nodes::World& world, const WorldSettings& settings) {
+std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::createWorld(nodes::World& world, const WorldSettings3D& settings) {
     return createWorld(world, settings, backends.getSelected());
 }
 
-std::shared_ptr<World> Physics3DPlugin::createWorld(nodes::World& world, const WorldSettings& settings, Backend& backend) {
+std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::createWorld(nodes::World& world, const WorldSettings3D& settings, Backend3D& backend) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = world.getTree<nodes3d::NodeTree3D>();
-    auto made = std::make_shared<World>(settings, backend, &running->getJobs());
+    auto made = std::make_shared<PhysicsWorld3D>(settings, backend, &running->getJobs());
     world.setPart(kWorldPart, std::make_unique<WorldPart3D>(made, *tree));
     worlds.add(made);
     worldsService->add(made);
@@ -172,7 +172,7 @@ std::shared_ptr<World> Physics3DPlugin::createWorld(nodes::World& world, const W
     return made;
 }
 
-std::shared_ptr<World> Physics3DPlugin::findWorld(const nodes::World& world) const {
+std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::findWorld(const nodes::World& world) const {
     const auto* part = static_cast<const WorldPart3D*>(world.findPart(kWorldPart));
     if (part == nullptr || part->getWorld()->isDestroyed()) {
         return nullptr;
@@ -190,7 +190,7 @@ void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, Shap
 }
 
 // The job holds the backend, which may leave the registry before the shape builds.
-void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, const Backend& backend, ShapeCompletion completion, core::Lifetime owner) const {
+void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, const Backend3D& backend, ShapeCompletion completion, core::Lifetime owner) const {
     running->getJobs().run([held = backend.shared_from_this(), settings = std::move(settings)] { return held->createShape(settings); }, std::move(completion), {.owner = std::move(owner)});
 }
 
@@ -202,11 +202,11 @@ void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings setting
     createSoftBodyShapeAsync(std::move(settings), backends.getSelected(), std::move(completion), std::move(owner));
 }
 
-void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend& backend, SoftBodyShapeCompletion completion, core::Lifetime owner) const {
+void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend3D& backend, SoftBodyShapeCompletion completion, core::Lifetime owner) const {
     running->getJobs().run([held = backend.shared_from_this(), settings = std::move(settings)] { return held->createSoftBodyShape(settings); }, std::move(completion), {.owner = std::move(owner)});
 }
 
-std::shared_ptr<World> Physics3DPlugin::findTreeWorld(const nodes3d::NodeTree3D& tree) const {
+std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::findTreeWorld(const nodes3d::NodeTree3D& tree) const {
     return treeWorlds->find(tree);
 }
 
@@ -222,7 +222,7 @@ std::shared_ptr<const nodes::ComponentType> Physics3DPlugin::getBodyType() const
     return body;
 }
 
-std::optional<Body> Physics3DPlugin::findBody(const nodes::Component& component) const {
+std::optional<Body3D> Physics3DPlugin::findBody(const nodes::Component& component) const {
     if (component.getType() != body) {
         throw std::invalid_argument("A body of a node needs a component of the type \"body3d\".");
     }
@@ -230,7 +230,7 @@ std::optional<Body> Physics3DPlugin::findBody(const nodes::Component& component)
     return BodyComponent3D::findBody(component);
 }
 
-nodes3d::Node3D Physics3DPlugin::findNode(const Body& value) const {
+nodes3d::Node3D Physics3DPlugin::findNode(const Body3D& value) const {
     if (!value.isValid()) {
         return {};
     }
@@ -246,7 +246,7 @@ void Physics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::St
 }
 
 bool Physics3DPlugin::isMoving() const {
-    return worlds.any([](const World& world) { return !world.isDestroyed() && world.getStats().activeBodies > 0; });
+    return worlds.any([](const PhysicsWorld3D& world) { return !world.isDestroyed() && world.getStats().activeBodies > 0; });
 }
 
 void Physics3DPlugin::draw(debug::DebugDrawClient target) {
@@ -254,7 +254,7 @@ void Physics3DPlugin::draw(debug::DebugDrawClient target) {
         return;
     }
 
-    worlds.forEach([&target](const World& world) { world.drawDebug(target); });
+    worlds.forEach([&target](const PhysicsWorld3D& world) { world.drawDebug(target); });
 }
 
 } // namespace haylen::physics3d

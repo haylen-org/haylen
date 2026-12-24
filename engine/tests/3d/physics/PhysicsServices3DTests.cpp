@@ -10,22 +10,22 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/physics/Backend.hpp"
+#include "haylen/3d/physics/Backend3D.hpp"
 #include "haylen/3d/physics/Backend3DProvider.hpp"
 #include "haylen/3d/physics/Backends3DClient.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ContactListener3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/StepHook3DProvider.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -148,16 +148,16 @@ class PhysicsServices3DTest : public ::testing::Test {
         math::Vec3 clothCorner{};
     };
 
-    [[nodiscard]] static std::shared_ptr<const CollisionShape3D> make(const World& world, CollisionShape3D::Geometry geometry, float density = 1000.0F) {
+    [[nodiscard]] static std::shared_ptr<const CollisionShape3D> make(const PhysicsWorld3D& world, CollisionShape3D::Geometry geometry, float density = 1000.0F) {
         return world.getBackend().createShape({.geometry = std::move(geometry), .density = density});
     }
 
     // Stacks of crates, balls that fall through a sensor, a chain whose heavy end breaks off, a car, a crate in water, a cloth, a character and a rigid character that walk, then a save in the middle that the world restores and steps again.
-    [[nodiscard]] static Outcome play(World& world) {
+    [[nodiscard]] static Outcome play(PhysicsWorld3D& world) {
         SlipperyListener listener;
         world.addContactListener(listener);
-        world.addBody({.type = Body::Type::Static, .shape = make(world, CollisionShape3D::Box{.size = {60.0F, 1.0F, 60.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
-        world.addBody({.type = Body::Type::Static, .shape = make(world, CollisionShape3D::Box{.size = {4.0F, 0.5F, 4.0F}}), .position = {0.0F, 6.0F, -12.0F}, .sensor = true});
+        world.addBody({.type = Body3D::Type::Static, .shape = make(world, CollisionShape3D::Box{.size = {60.0F, 1.0F, 60.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
+        world.addBody({.type = Body3D::Type::Static, .shape = make(world, CollisionShape3D::Box{.size = {4.0F, 0.5F, 4.0F}}), .position = {0.0F, 6.0F, -12.0F}, .sensor = true});
 
         const std::shared_ptr<const CollisionShape3D> crate = make(world, CollisionShape3D::Box{.size = {0.8F, 0.8F, 0.8F}}, 300.0F);
         for (int level = 0; level < 6; ++level) {
@@ -171,16 +171,16 @@ class PhysicsServices3DTest : public ::testing::Test {
         }
 
         const std::shared_ptr<const CollisionShape3D> link = make(world, CollisionShape3D::Capsule{.height = 0.4F, .radius = 0.1F});
-        std::optional<Body> previous;
+        std::optional<Body3D> previous;
         for (int index = 0; index < 6; ++index) {
             const float x = 8.0F + 0.6F * static_cast<float>(index);
-            const Body body = world.addBody({.shape = link, .position = {x, 6.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 1.5707964F)});
-            world.addJoint(Joint::Type::Point, body, previous, {.point = {x - 0.3F, 6.0F, 0.0F}});
+            const Body3D body = world.addBody({.shape = link, .position = {x, 6.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 1.5707964F)});
+            world.addJoint(Joint3D::Type::Point, body, previous, {.point = {x - 0.3F, 6.0F, 0.0F}});
             previous = body;
         }
 
-        const Body weight = world.addBody({.shape = make(world, CollisionShape3D::Sphere{.radius = 0.4F}, 20000.0F), .position = {11.9F, 6.0F, 0.0F}});
-        world.addJoint(Joint::Type::Point, weight, previous, {.point = {11.6F, 6.0F, 0.0F}, .breakForce = 10.0F});
+        const Body3D weight = world.addBody({.shape = make(world, CollisionShape3D::Sphere{.radius = 0.4F}, 20000.0F), .position = {11.9F, 6.0F, 0.0F}});
+        world.addJoint(Joint3D::Type::Point, weight, previous, {.point = {11.6F, 6.0F, 0.0F}, .breakForce = 10.0F});
 
         WheeledVehicle3D::Options car{.shape = make(world, CollisionShape3D::Box{.size = {1.8F, 0.6F, 4.0F}}), .position = {0.0F, 1.0F, 6.0F}, .centerOfMass = math::Vec3{0.0F, -0.3F, 0.0F}};
         for (const math::Vec3 position : {math::Vec3{-0.9F, -0.3F, -1.4F}, math::Vec3{0.9F, -0.3F, -1.4F}, math::Vec3{-0.9F, -0.3F, 1.4F}, math::Vec3{0.9F, -0.3F, 1.4F}}) {
@@ -199,7 +199,7 @@ class PhysicsServices3DTest : public ::testing::Test {
         RigidCharacter3D runner(world, {.shape = make(world, CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F}), .position = {-6.0F, 0.9F, 4.0F}});
 
         Outcome outcome;
-        World::State saved;
+        PhysicsWorld3D::State saved;
         std::uint64_t hashAtSave = 0;
         for (int step = 0; step < kSteps; ++step) {
             vehicle.setInput({.forward = step < 30 ? 0.0F : 1.0F, .right = step < kSteps / 2 ? 0.0F : 0.4F});
@@ -223,7 +223,7 @@ class PhysicsServices3DTest : public ::testing::Test {
         outcome.clothCorner = {vertices[vertices.size() - 3], vertices[vertices.size() - 2], vertices[vertices.size() - 1]};
         const std::optional<RaycastHit3D> hit = world.raycast(math::Ray3D{{0.0F, 20.0F, -8.0F}, {0.0F, -1.0F, 0.0F}, 40.0F});
         outcome.rayDistance = hit ? hit->hit.distance : -1.0F;
-        std::vector<Body> found;
+        std::vector<Body3D> found;
         world.overlapShape(*crate, {.position = {0.0F, 2.0F, -8.0F}}, found);
         outcome.overlaps = found.size();
 
@@ -243,13 +243,13 @@ class PhysicsServices3DTest : public ::testing::Test {
         return fixture.engine().getService<Physics3DPlugin>();
     }
 
-    [[nodiscard]] std::shared_ptr<World> createWorld() {
+    [[nodiscard]] std::shared_ptr<PhysicsWorld3D> createWorld() {
         const std::shared_ptr<nodes::World> made = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
         nodesWorlds.push_back(made);
         return physics().createWorld(*made, physics().getDefaultSettings());
     }
 
-    [[nodiscard]] std::shared_ptr<World> createWorld(std::string_view backend) {
+    [[nodiscard]] std::shared_ptr<PhysicsWorld3D> createWorld(std::string_view backend) {
         const std::shared_ptr<nodes::World> made = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
         nodesWorlds.push_back(made);
         return physics().createWorld(*made, physics().getDefaultSettings(), physics().getBackends().get(backend));
@@ -276,8 +276,8 @@ TEST_F(PhysicsServices3DTest, TheBackendOfAPluginThatTheAppPicksStepsEverySceneT
     EXPECT_EQ(physics().getBackends().getSelected().getName(), "relay");
     EXPECT_EQ(physics().getBackends().getNames(), (std::vector<std::string>{"jolt", "relay"}));
 
-    const std::shared_ptr<World> relayed = createWorld();
-    const std::shared_ptr<World> direct = createWorld("jolt");
+    const std::shared_ptr<PhysicsWorld3D> relayed = createWorld();
+    const std::shared_ptr<PhysicsWorld3D> direct = createWorld("jolt");
     EXPECT_EQ(relayed->getBackendName(), "relay");
     EXPECT_EQ(relay->backend->simulations, 1);
 
@@ -300,9 +300,9 @@ TEST_F(PhysicsServices3DTest, TheBackendOfAPluginThatTheAppPicksStepsEverySceneT
 TEST_F(PhysicsServices3DTest, ABackendRefusesAChainedStructThatItDoesNotKnowOnlyWhenItIsRequired) {
     const HaylenStruct optional{.type = 0x7465737400000001ULL, .flags = 0, .next = nullptr};
     const HaylenStruct required{.type = 0x7465737400000002ULL, .flags = HAYLEN_STRUCT_REQUIRED, .next = &optional};
-    for (const std::shared_ptr<World>& world : {createWorld(), createWorld("jolt")}) {
+    for (const std::shared_ptr<PhysicsWorld3D>& world : {createWorld(), createWorld("jolt")}) {
         const std::shared_ptr<const CollisionShape3D> box = make(*world, CollisionShape3D::Box{});
-        const Body body = world->addBody({.shape = box, .next = &optional});
+        const Body3D body = world->addBody({.shape = box, .next = &optional});
         EXPECT_TRUE(body.isValid());
         try {
             static_cast<void>(world->addBody({.shape = box, .next = &required}));
@@ -319,7 +319,7 @@ TEST_F(PhysicsServices3DTest, AddsTheStepHooksOfAPluginToAWorldUntilTheirOwnerEn
     const Worlds3DClient worlds = fixture.engine().getClient<Worlds3DClient>();
     std::vector<std::string> earlier;
     worlds.listWorlds(HaylenSink{.write = &PhysicsServices3DTest::collectWorld, .user = &earlier});
-    const std::shared_ptr<World> world = createWorld("jolt");
+    const std::shared_ptr<PhysicsWorld3D> world = createWorld("jolt");
     std::vector<std::string> listed;
     worlds.listWorlds(HaylenSink{.write = &PhysicsServices3DTest::collectWorld, .user = &listed});
     ASSERT_EQ(listed.size(), earlier.size() + 1);
@@ -351,8 +351,8 @@ TEST_F(PhysicsServices3DTest, AddsTheStepHooksOfAPluginToAWorldUntilTheirOwnerEn
 }
 
 TEST_F(PhysicsServices3DTest, ABackendThatLeavesDestroysItsWorldsAndKeepsNewWorldsFromAnotherBackend) {
-    const std::shared_ptr<World> relayed = createWorld();
-    const std::shared_ptr<World> direct = createWorld("jolt");
+    const std::shared_ptr<PhysicsWorld3D> relayed = createWorld();
+    const std::shared_ptr<PhysicsWorld3D> direct = createWorld("jolt");
     relay->leave();
     EXPECT_TRUE(relayed->isDestroyed());
     EXPECT_FALSE(direct->isDestroyed());

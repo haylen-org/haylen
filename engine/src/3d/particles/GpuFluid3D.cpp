@@ -12,8 +12,8 @@
 
 namespace haylen::particles3d {
 
-GpuFluid3D::GpuFluid3D(GpuSimulation3D& simulation, bool onGrid, std::size_t capacity, const spatial3d::Cell& cells) : gpu(simulation), programs(simulation.getFluidPrograms()), grid(onGrid) {
-    const spatial3d::Cell counts = FluidSolver3D::countSamples(cells);
+GpuFluid3D::GpuFluid3D(GpuSimulation3D& simulation, bool onGrid, std::size_t capacity, const spatial3d::Cell3D& cells) : gpu(simulation), programs(simulation.getFluidPrograms()), grid(onGrid) {
+    const spatial3d::Cell3D counts = FluidSolver3D::countSamples(cells);
     sampleCount = static_cast<std::size_t>(counts.x) * static_cast<std::size_t>(counts.y) * static_cast<std::size_t>(counts.z);
     splats = make(sampleCount * kEntryWords, "haylen-fluid3d-splats");
     levels = make(sampleCount, "haylen-fluid3d-levels");
@@ -170,7 +170,7 @@ void GpuFluid3D::showSurface(const FluidSettings3D& settings, float lead, graphi
     block.shares.w = lead;
     dispatch(Program::Clear, {writeClear(block, sampleCount), {.name = "fluid3d_cleared", .resource = {.buffer = splats}}}, sampleCount);
 
-    const spatial3d::Cell samples = FluidSolver3D::countSamples(settings.cells);
+    const spatial3d::Cell3D samples = FluidSolver3D::countSamples(settings.cells);
     const graphics::ComputePrograms::Named step = writeStep(block);
     const graphics::ComputePrograms::Named sums{.name = "fluid3d_splats", .resource = {.buffer = splats}};
     const graphics::ComputePrograms::Named raw{.name = "fluid3d_levels", .resource = {.buffer = levels}};

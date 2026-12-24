@@ -18,7 +18,7 @@
 #include "haylen/2d/physics/ContactListener2D.hpp"
 #include "haylen/2d/physics/ContactPoint2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
-#include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/2d/physics/PhysicsMaterial2D.hpp"
 #include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/2d/physics/WorldStats2D.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
@@ -29,7 +29,7 @@
 
 namespace haylen::physics2d {
 
-// The simulation of one 2D physics world, which a backend makes for `World2D`, in the world units of the settings of the world. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own. The casts of rays, `findBodies` and `castLine` only read the simulation, so the threads of a batch of rays and of the senses run them side by side while nothing changes the simulation, and the other queries reuse storage of the simulation on the thread that steps the world.
+// The simulation of one 2D physics world, which a backend makes for `PhysicsWorld2D`, in the world units of the settings of the world. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own. The casts of rays, `findBodies` and `castLine` only read the simulation, so the threads of a batch of rays and of the senses run them side by side while nothing changes the simulation, and the other queries reuse storage of the simulation on the thread that steps the world.
 class Simulation2D {
   public:
     // The id of a body or of a joint names it while it lives and is never 0, so 0 names no body, and the id of a destroyed body never names a body that comes after it.
@@ -45,7 +45,7 @@ class Simulation2D {
     // The shape of a body with the material, filter, sensor flag and events that every part of it shares unless a child of a compound gives its own.
     struct BodyShape {
         std::shared_ptr<const CollisionShape2D> shape{};
-        Material2D material;
+        PhysicsMaterial2D material;
         CollisionFilter2D filter;
         bool sensor = false;
         Body2D::Events events;
@@ -342,7 +342,7 @@ class Simulation2D {
     [[nodiscard]] virtual math::Vec2 toLocalPoint(BodyId id, math::Vec2 point) const = 0;
     [[nodiscard]] virtual math::Vec2 toWorldVector(BodyId id, math::Vec2 local) const = 0;
 
-    // Makes a joint of options that the world checked between two bodies of the simulation, or between a body and the world without a second one, as `World2D::addJoint` describes. Throws `std::invalid_argument` with a sentence that says what to change for a joint that the simulation cannot hold at its scale.
+    // Makes a joint of options that the world checked between two bodies of the simulation, or between a body and the world without a second one, as `PhysicsWorld2D::addJoint` describes. Throws `std::invalid_argument` with a sentence that says what to change for a joint that the simulation cannot hold at its scale.
     [[nodiscard]] virtual JointId addJoint(Joint2D::Type type, BodyId first, std::optional<BodyId> second, const Joint2D::Options& options) = 0;
     virtual void destroyJoint(JointId id) = 0;
     [[nodiscard]] virtual bool isJointValid(JointId id) const noexcept = 0;
@@ -378,7 +378,7 @@ class Simulation2D {
     [[nodiscard]] virtual std::optional<Hit> castShape(const CollisionShape2D& shape, const Body2D::Transform& start, math::Vec2 motion, Collect collect, const QueryFilter& filter) const = 0;
     virtual void castShapeAll(const CollisionShape2D& shape, const Body2D::Transform& start, math::Vec2 motion, const QueryFilter& filter, std::vector<Hit>& hits) const = 0;
 
-    // The queries of areas fill `bodies` with each body once, in the order of their first part that the query found, after clearing it, as `World2D` describes them.
+    // The queries of areas fill `bodies` with each body once, in the order of their first part that the query found, after clearing it, as `PhysicsWorld2D` describes them.
     virtual void overlapShape(const CollisionShape2D& shape, const Body2D::Transform& transform, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
     virtual void queryPoint(math::Vec2 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
     virtual void queryCircle(const math::Circle2D& circle, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;

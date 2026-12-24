@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/graphics/ComponentTextures.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -18,7 +18,7 @@ namespace haylen::graphics2d {
 LightComponent2D::LightComponent2D(core::TypeRegistry& types, assets::Manager& manager) : ComponentType(types.add<Settings>()), assets(manager) {}
 
 void LightComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
-    using Light = lighting2d::Light;
+    using Light = lighting2d::Light2D;
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     const core::TypeDescriptor::Flags animated{.serialize = true, .animate = true, .inspect = true};
     type.name("LightComponent2D");
@@ -89,7 +89,7 @@ void LightComponent2D::Pool::limit(std::size_t index, std::span<const core::Type
         return std::ranges::find(written, name, &core::TypeDescriptor::Property::getName) != written.end();
     };
     // clang-format on
-    lighting2d::Light& light = entries[index].light;
+    lighting2d::Light2D& light = entries[index].light;
     light.intensity = std::max(light.intensity, 0.0F);
     light.radius = std::max(light.radius, std::numeric_limits<float>::min());
     light.height = std::max(light.height, 0.0F);
@@ -122,9 +122,9 @@ void LightComponent2D::Pool::setTexture(std::size_t index, const graphics::Textu
 }
 
 // A light has no mirrored side, so a mirrored node gives it the size of its scale alone.
-std::optional<lighting2d::Light> LightComponent2D::Pool::place(std::size_t index, const nodes2d::WorldState2D& world) const {
-    const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world.transform);
-    lighting2d::Light light = entries[index].light;
+std::optional<lighting2d::Light2D> LightComponent2D::Pool::place(std::size_t index, const nodes2d::WorldState2D& world) const {
+    const nodes2d::NodePlacement2D placement = nodes2d::NodePlacement2D::of(world.transform);
+    lighting2d::Light2D light = entries[index].light;
     light.position = placement.position;
     light.rotation = placement.rotation;
     light.scale = {std::fabs(placement.scale.x), std::fabs(placement.scale.y)};
@@ -137,13 +137,13 @@ std::optional<lighting2d::Light> LightComponent2D::Pool::place(std::size_t index
 }
 
 bool LightComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world, const math::Rect2D& view) {
-    const std::optional<lighting2d::Light> light = place(index, world);
+    const std::optional<lighting2d::Light2D> light = place(index, world);
     if (!light) {
         return false;
     }
 
     // The light draws a quad that turns with it, and a texture fills it up to its corners, so the bounds are those of the turned quad.
-    if (light->type != lighting2d::Light::Type::Directional) {
+    if (light->type != lighting2d::Light2D::Type::Directional) {
         const math::Vec2 half = light->scale * light->radius;
         const math::Vec2 direction = math::Vec2::fromAngle(light->rotation);
         const float cosine = std::fabs(direction.x);

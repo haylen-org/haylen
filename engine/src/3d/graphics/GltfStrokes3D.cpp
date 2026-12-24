@@ -6,18 +6,18 @@
 #include <utility>
 #include <vector>
 
-#include "3d/graphics/GltfMesh3D.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
+#include "3d/graphics/GltfMeshReader3D.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
 // Pairs of points and loops alone keep the form that joins them, while a mesh that mixes them takes a line for each pair and brings each loop back to its first point.
-GltfStrokes3D::Result GltfStrokes3D::read(const gltf::Document& document, std::size_t mesh, bool skinned, std::span<const ModelData3D::Material> materials) {
-    using Mode = gltf::Mesh::Primitive::Mode;
+GltfStrokes3D::Result GltfStrokes3D::read(const gltf::GltfDocument3D& document, std::size_t mesh, bool skinned, std::span<const ModelData3D::Material> materials) {
+    using Mode = gltf::GltfMesh3D::Primitive::Mode;
     Result result;
-    std::vector<const gltf::Mesh::Primitive*> primitives;
-    for (const gltf::Mesh::Primitive& primitive : document.meshes.at(mesh).primitives) {
+    std::vector<const gltf::GltfMesh3D::Primitive*> primitives;
+    for (const gltf::GltfMesh3D::Primitive& primitive : document.meshes.at(mesh).primitives) {
         if (!draws(primitive)) {
             continue;
         }
@@ -28,18 +28,18 @@ GltfStrokes3D::Result GltfStrokes3D::read(const gltf::Document& document, std::s
         }
 
         if (!primitive.findAttribute("POSITION")) {
-            throw gltf::ReadError(gltf::ReadError::Problem::MissingProperty, std::format("A primitive of mesh {} of the glTF file \"{}\" has no positions, so it draws nothing. Export the model again from the tool that made it, so it follows glTF 2.0.", mesh, document.file));
+            throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::MissingProperty, std::format("A primitive of mesh {} of the glTF file \"{}\" has no positions, so it draws nothing. Export the model again from the tool that made it, so it follows glTF 2.0.", mesh, document.file));
         }
 
         primitives.push_back(&primitive);
     }
 
-    const auto holdsOnly = [&primitives](Mode mode) { return std::ranges::all_of(primitives, [mode](const gltf::Mesh::Primitive* primitive) { return primitive->mode == Mode::Points || primitive->mode == mode; }); };
+    const auto holdsOnly = [&primitives](Mode mode) { return std::ranges::all_of(primitives, [mode](const gltf::GltfMesh3D::Primitive* primitive) { return primitive->mode == Mode::Points || primitive->mode == mode; }); };
     LineData3D lines;
     PointData3D points;
     lines.segments = holdsOnly(Mode::Lines);
     lines.closed = !lines.segments && holdsOnly(Mode::LineLoop);
-    for (const gltf::Mesh::Primitive* primitive : primitives) {
+    for (const gltf::GltfMesh3D::Primitive* primitive : primitives) {
         if (primitive->mode == Mode::Points) {
             append(document, *primitive, materials, points);
         } else {
@@ -58,16 +58,16 @@ GltfStrokes3D::Result GltfStrokes3D::read(const gltf::Document& document, std::s
     return result;
 }
 
-std::size_t GltfStrokes3D::count(const gltf::Document& document, std::size_t mesh) {
+std::size_t GltfStrokes3D::count(const gltf::GltfDocument3D& document, std::size_t mesh) {
     return static_cast<std::size_t>(std::ranges::count_if(document.meshes.at(mesh).primitives, draws));
 }
 
-bool GltfStrokes3D::draws(const gltf::Mesh::Primitive& primitive) noexcept {
-    return !primitive.gaussianSplatting && !primitive.octree && !GltfMesh3D::drawsTriangles(primitive.mode);
+bool GltfStrokes3D::draws(const gltf::GltfMesh3D::Primitive& primitive) noexcept {
+    return !primitive.gaussianSplatting && !primitive.octree && !GltfMeshReader3D::drawsTriangles(primitive.mode);
 }
 
-void GltfStrokes3D::append(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, bool repeatsLoops, std::span<const ModelData3D::Material> materials, LineData3D& lines) {
-    using Mode = gltf::Mesh::Primitive::Mode;
+void GltfStrokes3D::append(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, bool repeatsLoops, std::span<const ModelData3D::Material> materials, LineData3D& lines) {
+    using Mode = gltf::GltfMesh3D::Primitive::Mode;
     PointData3D vertices;
     append(document, primitive, materials, vertices);
     if (vertices.points.empty()) {
@@ -95,12 +95,12 @@ void GltfStrokes3D::append(const gltf::Document& document, const gltf::Mesh::Pri
     lines.colors.insert(lines.colors.end(), vertices.colors.begin(), vertices.colors.end());
 }
 
-void GltfStrokes3D::append(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::span<const ModelData3D::Material> materials, PointData3D& points) {
-    const std::vector<math::Vec3> positions = GltfMesh3D::readVec3(document, *primitive.findAttribute("POSITION"));
+void GltfStrokes3D::append(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, std::span<const ModelData3D::Material> materials, PointData3D& points) {
+    const std::vector<math::Vec3> positions = GltfMeshReader3D::readVec3(document, *primitive.findAttribute("POSITION"));
     const std::optional<std::size_t> attribute = primitive.findAttribute("COLOR_0");
-    const std::vector<math::Color> colors = attribute ? GltfMesh3D::readColors(document, *attribute) : std::vector<math::Color>();
+    const std::vector<math::Color> colors = attribute ? GltfMeshReader3D::readColors(document, *attribute) : std::vector<math::Color>();
     const Shade shade = getShade(primitive, materials);
-    for (const std::uint32_t vertex : GltfMesh3D::readCorners(document, primitive, positions.size())) {
+    for (const std::uint32_t vertex : GltfMeshReader3D::readCorners(document, primitive, positions.size())) {
         points.points.push_back(positions.at(vertex));
         points.colors.push_back(shade.apply(colors.empty() ? math::Color::white() : colors.at(vertex)));
     }
@@ -119,7 +119,7 @@ math::Color GltfStrokes3D::Shade::apply(const math::Color& vertex) const noexcep
     return math::Color::fromLinear({base.r * vertex.r + light.r, base.g * vertex.g + light.g, base.b * vertex.b + light.b, alpha});
 }
 
-GltfStrokes3D::Shade GltfStrokes3D::getShade(const gltf::Mesh::Primitive& primitive, std::span<const ModelData3D::Material> materials) noexcept {
+GltfStrokes3D::Shade GltfStrokes3D::getShade(const gltf::GltfMesh3D::Primitive& primitive, std::span<const ModelData3D::Material> materials) noexcept {
     return primitive.material && *primitive.material < materials.size() ? Shade(materials[*primitive.material].options) : Shade();
 }
 

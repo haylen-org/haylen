@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 452 of the contract.
+The engine follows version 453 of the contract.
 
 ## The context ai
 
@@ -3974,9 +3974,9 @@ In Lua: the module `haylen.debug` reaches it.
 
 The files of glTF that the engine reads: the extensions of the format that a plugin reads itself, such as the compression of a studio, with the readers that turn their data into the values that the document of a file holds.
 
-### `haylen.gltf.ExtensionDocument`
+### `haylen.gltf.ExtensionDocument3D`
 
-An interface. The document of a file while a reader reads one use of its extension, which the reader reads the packed bytes and the accessors from and hands what it unpacked. It is valid during the call that received it, on the thread of that call alone. The C++ layer calls it through `gltf::ExtensionDocumentClient` and implements it through `gltf::ExtensionDocumentProvider`.
+An interface. The document of a file while a reader reads one use of its extension, which the reader reads the packed bytes and the accessors from and hands what it unpacked. It is valid during the call that received it, on the thread of that call alone. The C++ layer calls it through `gltf::ExtensionDocument3DClient` and implements it through `gltf::ExtensionDocument3DProvider`.
 
 In Lua: A document that is being read lives on a thread of the workers, where Lua never runs, and the reader of a script gets the document of `haylen.gltf` with the same functions.
 
@@ -3992,7 +3992,7 @@ In Lua: A document that is being read lives on a thread of the workers, where Lu
 | `setAccessorView(accessor: u64, bufferView: u64, byteOffset: u64)` | Nothing | `any` | `notFound`, `failed` | Gives an accessor the bytes of a buffer view, in place of the bytes that it had, failing with `failed` where its elements do not fit in the view. |
 | `setData(data: variant)` | Nothing | `any` | `invalid` | Puts a value in the place of the data of the extension that the reader reads, which the app, the physics and the writer of files then find in the document. |
 
-#### The struct `ExtensionDocument.Attribute` of gltf
+#### The struct `ExtensionDocument3D.Attribute` of gltf
 
 One attribute of the vertices of a primitive.
 
@@ -4001,7 +4001,7 @@ One attribute of the vertices of a primitive.
 | `name` | `string` | The name of the attribute, such as `POSITION`. |
 | `accessor` | `u64` | The accessor that holds its values, by its place in the file. |
 
-#### The struct `ExtensionDocument.Accessor` of gltf
+#### The struct `ExtensionDocument3D.Accessor` of gltf
 
 What an accessor holds, as the file declares it.
 
@@ -4015,17 +4015,17 @@ What an accessor holds, as the file declares it.
 | `bufferView` | `i64` | The buffer view that holds its bytes, or -1 for an accessor without bytes, such as one that the extension fills. |
 | `byteOffset` | `u64` | Where its bytes start in the buffer view. |
 
-### `haylen.gltf.ExtensionReader`
+### `haylen.gltf.ExtensionReader3D`
 
-An interface. Reads the data of an extension of glTF in every file that uses it, before the engine checks the data of the accessors, so what the reader unpacks is checked like the data of the file. Several files read at once call it from several threads, so it keeps no state of a file. The C++ layer calls it through `gltf::ExtensionReaderClient` and implements it through `gltf::ExtensionReaderProvider`.
+An interface. Reads the data of an extension of glTF in every file that uses it, before the engine checks the data of the accessors, so what the reader unpacks is checked like the data of the file. Several files read at once call it from several threads, so it keeps no state of a file. The C++ layer calls it through `gltf::ExtensionReader3DClient` and implements it through `gltf::ExtensionReader3DProvider`.
 
 In Lua: A reader runs on the threads of the workers that read a file, where Lua never runs, and a script adds a reader of its own with `gltf.addExtension`, which runs on the frame thread.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `read(use: struct<Use>, document: object<ExtensionDocument>)` | Nothing | `any` | `failed`, `invalid`, `unsupported` | Reads one use of the extension. A reader that fails fails the read of the file, whose error names the file, the extension and the object and carries the sentence of the reader. |
+| `read(use: struct<Use>, document: object<ExtensionDocument3D>)` | Nothing | `any` | `failed`, `invalid`, `unsupported` | Reads one use of the extension. A reader that fails fails the read of the file, whose error names the file, the extension and the object and carries the sentence of the reader. |
 
-#### The struct `ExtensionReader.Use` of gltf
+#### The struct `ExtensionReader3D.Use` of gltf
 
 One use of the extension by an object of the file.
 
@@ -4035,16 +4035,16 @@ One use of the extension by an object of the file.
 | `pointer` | `string` | The object that carries the extension as the JSON pointer to it in the file, such as `/meshes/0/primitives/1`, and empty for the extension of the document itself. |
 | `data` | `variant` | The data of the extension, usually a map. |
 
-### `haylen.gltf.Extensions`
+### `haylen.gltf.Extensions3D`
 
-A registry service. The extensions of glTF that plugins and the app read themselves, besides those that the engine knows. A file that requires one of them reads instead of failing, through `haylen.gltf`, as the mesh of an emitter of particles and as a model from bytes in memory. The C++ layer calls it through `gltf::ExtensionsClient` and implements it through `gltf::ExtensionsProvider`.
+A registry service. The extensions of glTF that plugins and the app read themselves, besides those that the engine knows. A file that requires one of them reads instead of failing, through `haylen.gltf`, as the mesh of an emitter of particles and as a model from bytes in memory. The C++ layer calls it through `gltf::Extensions3DClient` and implements it through `gltf::Extensions3DProvider`.
 
 In Lua: the module `haylen.gltf` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, reader: object<ExtensionReader> or none, owner: owner)` | `handle<ExtensionReader>` | `frame` | `invalid`, `stale` | Adds an extension until its owner ends or it is removed. A file that was opened before keeps the extensions of that moment. |
-| `remove(extension: handle<ExtensionReader>)` | Nothing | `frame` | `stale` | Removes an extension, so a file that requires it fails again. |
+| `add(name: string, reader: object<ExtensionReader3D> or none, owner: owner)` | `handle<ExtensionReader3D>` | `frame` | `invalid`, `stale` | Adds an extension until its owner ends or it is removed. A file that was opened before keeps the extensions of that moment. |
+| `remove(extension: handle<ExtensionReader3D>)` | Nothing | `frame` | `stale` | Removes an extension, so a file that requires it fails again. |
 
 ## The context gpu
 
@@ -7191,7 +7191,7 @@ In Lua: Scripts make animated batches with `animation2d.newAnimatedBatch` of `ha
 | `draw(batch: handle<AnimatedBatch2D>, options: struct<Draw>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Draws every sprite into the canvas that is open in one call, such as one that `Canvases2D.beginWorld` began. Fails with `invalid` when no canvas is open and for a material with a part mask. |
 | `makeStateGraphPlayer(batch: handle<AnimatedBatch2D>, sprite: u32, graph: handle<animation.StateGraph>, owner: owner)` | `handle<animation.StateGraphPlayer>` | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Makes a player that plays a state graph on a sprite, whose animations switch at once. It enters the initial state, and it stays on its sprite as others leave the batch. Once the sprite itself left, `update` of the player fails with `failed` and moves nothing. Fails with `invalid` for a sprite or an animation that the batch lacks and for a blend tree. |
 | `getTexture(batch: handle<AnimatedBatch2D>, owner: owner)` | `handle<graphics.Textures.Texture>` | `frame` | `stale`, `failed`, `unsupported` | Returns a handle of the texture of a batch. |
-| `getInstance(batch: handle<AnimatedBatch2D>)` | `instance` | `frame` | `stale` | Returns a batch as an object of the registered type `AnimatedBatch2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `AnimatedBatch` of `haylen.animation2d`. The object is valid while the handle is. |
+| `getInstance(batch: handle<AnimatedBatch2D>)` | `instance` | `frame` | `stale` | Returns a batch as an object of the registered type `AnimatedBatch2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `AnimatedBatch2D` of `haylen.animation2d`. The object is valid while the handle is. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<AnimatedBatch2D>` | `frame` | `invalid`, `stale` | Returns a handle of a batch that a script or C++ handed over as an object of the registered type `AnimatedBatch2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
 | `release(batch: handle<AnimatedBatch2D>)` | Nothing | `frame` | `stale` | Lets a batch go. |
 
@@ -9944,7 +9944,7 @@ A link between two points of a mesh that an agent crosses by its kind, such as a
 | `kind` | `enum<LinkKind2D>` | How an agent crosses the link. |
 | `area` | `string` | The name of the area of the link. |
 
-#### The struct `Geometry2D` of navigation2d
+#### The struct `NavGeometry2D` of navigation2d
 
 The geometry that a mesh bakes from, which the engine checked: polygons with the area that each paints, in the order they paint, and the links.
 
@@ -10116,7 +10116,7 @@ In Lua: Scripts reach the part of a mesh through the methods of the `NavMesh2D` 
 | `addLink(link: struct<Link2D>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds a link and returns its id, while the links of the geometry of the bake take the ids from 1 on in their order. |
 | `removeLink(id: u32)` | `bool` | `frame` | `invalid` | Removes a link and returns whether the mesh held it. |
 | `getLink(id: u32)` | `struct<FoundLink>` | `frame` | `invalid` | Returns a link. |
-| `rebuild(geometry: struct<Geometry2D>, area: rect)` | Nothing | `frame` | `invalid`, `unsupported` | Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`. |
+| `rebuild(geometry: struct<NavGeometry2D>, area: rect)` | Nothing | `frame` | `invalid`, `unsupported` | Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`. |
 | `update()` | Nothing | `frame` | `failed` | Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished. |
 | `whenUpToDate(done: callback<Settled>)` | Nothing | `frame` | None | Calls back on the frame thread once no tile waits to rebuild, at once when none waits, or once a rebuild failed. |
 | `readTriangles(triangles: sink<Triangle>)` | Nothing | `frame` | None | Writes the triangles of the mesh into the sink, such as to draw the mesh. |
@@ -10308,7 +10308,7 @@ In Lua: Backends bake on the workers of the task pool, where Lua never runs, and
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getName()` | `string` | `any` | None | Returns the name that apps choose the backend by, such as `delaunay`. |
-| `bake(geometry: struct<Geometry2D>, settings: struct<BakeSettings2D>)` | `object<NavMesh2D>` | `any` | `invalid`, `unsupported` | Bakes a mesh from geometry that holds polygons, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake. |
+| `bake(geometry: struct<NavGeometry2D>, settings: struct<BakeSettings2D>)` | `object<NavMesh2D>` | `any` | `invalid`, `unsupported` | Bakes a mesh from geometry that holds polygons, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake. |
 | `decode(bytes: bytes, file: string)` | `object<NavMesh2D>` | `any` | `invalid` | Reads the bytes of a file that `encode` of a mesh of this backend wrote, failing with `invalid` and a sentence that names the file for bytes that are damaged or that another backend or version wrote. |
 
 ### `haylen.navigation2d.Backends2D`
@@ -10385,7 +10385,7 @@ A link between two points of a mesh that an agent crosses by its kind, such as a
 | `kind` | `enum<LinkKind3D>` | How an agent crosses the link. |
 | `area` | `string` | The name of the area of the link. |
 
-#### The struct `Volume3D` of navigation3d
+#### The struct `AreaVolume3D` of navigation3d
 
 A volume of the geometry of a bake that marks the walkable cells inside it with an area.
 
@@ -10396,7 +10396,7 @@ A volume of the geometry of a bake that marks the walkable cells inside it with 
 | `top` | `f32` | The top of the volume, in meters. |
 | `area` | `u32` | The area that the volume marks. |
 
-#### The struct `Geometry3D` of navigation3d
+#### The struct `NavGeometry3D` of navigation3d
 
 The geometry that a mesh bakes from, which the engine checked: triangles with the area of each, the volumes that mark areas and the links.
 
@@ -10406,7 +10406,7 @@ The geometry that a mesh bakes from, which the engine checked: triangles with th
 | `vertices` | `list<f32>` | The vertices, three numbers each, in meters. |
 | `triangles` | `list<u32>` | The vertices of the triangles, three for each triangle, whose corners run counter-clockwise seen from above. |
 | `triangleAreas` | `list<u32>` | The area of each triangle. |
-| `volumes` | `list<struct<Volume3D>>` | The volumes. |
+| `volumes` | `list<struct<AreaVolume3D>>` | The volumes. |
 | `links` | `list<struct<Link3D>>` | The links. |
 
 #### The struct `BakeSettings3D` of navigation3d
@@ -10589,7 +10589,7 @@ In Lua: Scripts reach the part of a mesh through the methods of the `NavMesh3D` 
 | `addLink(link: struct<Link3D>)` | `u32` | `frame` | `invalid`, `unsupported` | Adds a link and returns its id, while the links of the geometry of the bake take the ids from 1 on in their order. |
 | `removeLink(id: u32)` | `bool` | `frame` | `invalid` | Removes a link and returns whether the mesh held it. |
 | `getLink(id: u32)` | `struct<FoundLink>` | `frame` | `invalid` | Returns a link. |
-| `rebuild(geometry: struct<Geometry3D>, area: box3d)` | Nothing | `frame` | `invalid`, `unsupported` | Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`. |
+| `rebuild(geometry: struct<NavGeometry3D>, area: box3d)` | Nothing | `frame` | `invalid`, `unsupported` | Marks the tiles that an area of new geometry reaches, which rebuild in the next `update`. |
 | `update()` | Nothing | `frame` | `failed` | Starts the rebuilds of the marked tiles, through the jobs of `haylen.core.Jobs` where the mesh spreads its work, and places the tiles that finished. |
 | `whenUpToDate(done: callback<Settled>)` | Nothing | `frame` | None | Calls back on the frame thread once no tile waits to rebuild, at once when none waits, or once a rebuild failed. |
 | `readTriangles(triangles: sink<Triangle>)` | Nothing | `frame` | None | Writes the triangles of the surface of the mesh into the sink, such as to draw the mesh. |
@@ -10779,7 +10779,7 @@ In Lua: Backends bake on the workers of the task pool, where Lua never runs, and
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getName()` | `string` | `any` | None | Returns the name that apps choose the backend by, such as `recast`. |
-| `bake(geometry: struct<Geometry3D>, settings: struct<BakeSettings3D>)` | `object<NavMesh3D>` | `any` | `invalid`, `unsupported` | Bakes a mesh from geometry that holds triangles, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake. |
+| `bake(geometry: struct<NavGeometry3D>, settings: struct<BakeSettings3D>)` | `object<NavMesh3D>` | `any` | `invalid`, `unsupported` | Bakes a mesh from geometry that holds triangles, on the calling thread, which is a worker of the task pool or the frame thread, failing with `invalid` for geometry that the backend cannot bake. |
 | `decode(bytes: bytes, file: string)` | `object<NavMesh3D>` | `any` | `invalid` | Reads the bytes of a file that `encode` of a mesh of this backend wrote, failing with `invalid` and a sentence that names the file for bytes that are damaged or that another backend or version wrote. |
 
 ### `haylen.navigation3d.Backends3D`
@@ -12086,9 +12086,9 @@ The particles of 2D, which the built-in plugin `haylen.particles2d` provides, wi
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.particles2d`.
 
-### `haylen.particles2d.Module`
+### `haylen.particles2d.Module2D`
 
-An interface. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`. The C++ layer calls it through `particles2d::ModuleClient` and implements it through `particles2d::ModuleProvider`.
+An interface. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`. The C++ layer calls it through `particles2d::Module2DClient` and implements it through `particles2d::Module2DProvider`.
 
 In Lua: An emitter runs its modules in every update over the arrays of its particles, which a call across the Lua boundary would make the hottest path of the particles, so scripts name the modules of plugins in the `modules` of an emitter through `haylen.particles2d`.
 
@@ -12098,7 +12098,7 @@ In Lua: An emitter runs its modules in every update over the arrays of its parti
 | `getKernel()` | `bytes` | `frame` | None | Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/2d/particles.md` describes, and which includes `haylen/particles2d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it. |
 | `getKernelProgram()` | `string` | `frame` | None | Returns the name of the compute program of the module in the shader package that `getKernel` returns. |
 
-#### The struct `Module.Step` of particles2d
+#### The struct `Module2D.Step` of particles2d
 
 The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in the units of the world, or relative to the emitter for an emitter in local space.
 
@@ -12112,17 +12112,17 @@ The particles of one emitter in one update, as views of the arrays of the emitte
 | `ages` | `view` | The seconds that each particle has lived, a 32-bit float each, which the module may change. |
 | `lifetimes` | `view` | The seconds that each particle lives, a 32-bit float each, which the module reads. |
 
-### `haylen.particles2d.Modules`
+### `haylen.particles2d.Modules2D`
 
-A registry service. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles` files of their effects. The C++ layer calls it through `particles2d::ModulesClient` and implements it through `particles2d::ModulesProvider`.
+A registry service. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles` files of their effects. The C++ layer calls it through `particles2d::Modules2DClient` and implements it through `particles2d::Modules2DProvider`.
 
 In Lua: the module `haylen.particles2d` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module under a name until its owner ends or it is removed. |
-| `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module. |
-| `find(name: string)` | `object<Module>` | `frame` | `notFound` | Finds a module by its name. |
+| `add(name: string, module: object<Module2D>, owner: owner)` | `handle<Module2D>` | `frame` | `invalid`, `stale` | Adds a module under a name until its owner ends or it is removed. |
+| `remove(module: handle<Module2D>)` | Nothing | `frame` | `stale` | Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module. |
+| `find(name: string)` | `object<Module2D>` | `frame` | `notFound` | Finds a module by its name. |
 
 ### `haylen.particles2d.Emitters2D`
 
@@ -12157,7 +12157,7 @@ The particles of 3D, which the built-in plugin `haylen.particles3d` provides, wi
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.particles3d`.
 
-#### The enum `Simulation3D` of particles3d
+#### The enum `SimulationMode3D` of particles3d
 
 Where what a plugin simulates moves. The GPU moves many more points, and the CPU keeps their places in its memory, where `readPositions` reads them.
 
@@ -12166,9 +12166,9 @@ Where what a plugin simulates moves. The GPU moves many more points, and the CPU
 | `gpu` | The compute programs of the engine move it, where the device runs them. |
 | `cpu` | The worker threads move it. |
 
-### `haylen.particles3d.Module`
+### `haylen.particles3d.Module3D`
 
-An interface. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`. The C++ layer calls it through `particles3d::ModuleClient` and implements it through `particles3d::ModuleProvider`.
+An interface. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`. The C++ layer calls it through `particles3d::Module3DClient` and implements it through `particles3d::Module3DProvider`.
 
 In Lua: An emitter runs its modules in every update over the arrays of its particles, which a call across the Lua boundary would make the hottest path of the particles, so scripts name the modules of plugins in the `modules` of an emitter through `haylen.particles3d`.
 
@@ -12178,7 +12178,7 @@ In Lua: An emitter runs its modules in every update over the arrays of its parti
 | `getKernel()` | `bytes` | `frame` | None | Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/3d/particles.md` describes, and which includes `haylen/3d/particlekernel3d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it. |
 | `getKernelProgram()` | `string` | `frame` | None | Returns the name of the compute program of the module in the shader package that `getKernel` returns. |
 
-#### The struct `Module.Step` of particles3d
+#### The struct `Module3D.Step` of particles3d
 
 The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in meters in the world, or relative to the emitter for an emitter in local space.
 
@@ -12192,17 +12192,17 @@ The particles of one emitter in one update, as views of the arrays of the emitte
 | `ages` | `view` | The seconds that each particle has lived, a 32-bit float each, which the module may change. |
 | `lifetimes` | `view` | The seconds that each particle lives, a 32-bit float each, which the module reads. |
 
-### `haylen.particles3d.Modules`
+### `haylen.particles3d.Modules3D`
 
-A registry service. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles3d` files of their effects. The C++ layer calls it through `particles3d::ModulesClient` and implements it through `particles3d::ModulesProvider`.
+A registry service. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles3d` files of their effects. The C++ layer calls it through `particles3d::Modules3DClient` and implements it through `particles3d::Modules3DProvider`.
 
 In Lua: the module `haylen.particles3d` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module under a name until its owner ends or it is removed. |
-| `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module. |
-| `find(name: string)` | `object<Module>` | `frame` | `notFound` | Finds a module by its name. |
+| `add(name: string, module: object<Module3D>, owner: owner)` | `handle<Module3D>` | `frame` | `invalid`, `stale` | Adds a module under a name until its owner ends or it is removed. |
+| `remove(module: handle<Module3D>)` | Nothing | `frame` | `stale` | Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module. |
+| `find(name: string)` | `object<Module3D>` | `frame` | `notFound` | Finds a module by its name. |
 
 ### `haylen.particles3d.Cloths3D`
 
@@ -12243,7 +12243,7 @@ How `create` makes a cloth. The numbers of a common cloth come from `getDefaults
 | `pinnedBox` | `box3d` | The box around more vertices to pin, where the mesh has them, such as the top of a curtain. |
 | `position` | `vec3` | Where the cloth starts. |
 | `rotation` | `quat` | How the cloth turns there. |
-| `simulation` | `enum<Simulation3D>` | Where the cloth moves. A device without the compute programs moves it on the CPU, which `describe` tells. |
+| `simulation` | `enum<SimulationMode3D>` | Where the cloth moves. A device without the compute programs moves it on the CPU, which `describe` tells. |
 | `substeps` | `u32` | The parts of a step, from 1 to 16. More of them stretch the cloth less and cost more. |
 | `iterations` | `u32` | The passes over the links between the points in each part, from 1 to 16. |
 | `stiffness` | `f32` | The share of its stretch that a step takes back, from 0 to 1. |
@@ -12287,7 +12287,7 @@ What a cloth is now.
 | `gravity` | `vec3` | The acceleration of the cloth. |
 | `wind` | `vec3` | The speed of the air. |
 | `gusts` | `f32` | The share of the wind that its gusts sway to the sides. |
-| `simulation` | `enum<Simulation3D>` | Where the cloth moves. |
+| `simulation` | `enum<SimulationMode3D>` | Where the cloth moves. |
 
 ### `haylen.particles3d.Fluids3D`
 
@@ -12333,7 +12333,7 @@ How `create` makes a liquid. The numbers of water come from `getDefaults`.
 | `box` | `box3d` | The box that holds the liquid. Each side is at least four radii long, and the box holds at most 262144 cells whose sides are four radii long. |
 | `radius` | `f32` | The radius of a particle in meters. Particles at rest lie two radii apart, and the surface shows waves and drops from about that size on. |
 | `method` | `enum<Method>` | How the particles push each other. |
-| `simulation` | `enum<Simulation3D>` | Where the particles move. A device without the compute programs moves them on the CPU, which `describe` tells. |
+| `simulation` | `enum<SimulationMode3D>` | Where the particles move. A device without the compute programs moves them on the CPU, which `describe` tells. |
 | `iterations` | `u32` | The passes of a step, from 1 to 16. More of them compress the liquid less and cost more. |
 | `viscosity` | `f32` | The share of the difference between the speeds of neighbors that a step evens out, from 0 for water to 1 for honey. |
 | `friction` | `f32` | The share of its speed along a surface that a particle loses in a step that touches it, from 0 to 1. |
@@ -12365,7 +12365,7 @@ What a liquid is now.
 | `method` | `enum<Method>` | How the particles push each other. |
 | `gravity` | `vec3` | The acceleration of every particle. |
 | `viscosity` | `f32` | The share of the difference between the speeds of neighbors that a step evens out. |
-| `simulation` | `enum<Simulation3D>` | Where the particles move. |
+| `simulation` | `enum<SimulationMode3D>` | Where the particles move. |
 
 ### `haylen.particles3d.Emitters3D`
 
@@ -18782,7 +18782,7 @@ The generators of 2D maps, which the built-in plugin `haylen.procedural2d` provi
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.procedural2d`.
 
-#### The enum `DungeonMethod` of procedural2d
+#### The enum `DungeonMethod2D` of procedural2d
 
 How a dungeon lays out its rooms.
 
@@ -18791,7 +18791,7 @@ How a dungeon lays out its rooms.
 | `bsp` | Splits the map in two again and again and puts one room in each part. |
 | `placement` | Drops rooms at random free spots and joins them with a minimum spanning tree. |
 
-#### The enum `MazeAlgorithm` of procedural2d
+#### The enum `MazeAlgorithm2D` of procedural2d
 
 How a maze carves its passages. Every maze is perfect, so exactly one path joins any two cells.
 
@@ -18860,7 +18860,7 @@ How a dungeon lays out rooms joined by corridors, so every room reaches every ot
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `method` | `enum<DungeonMethod>` | How the rooms are laid out. |
+| `method` | `enum<DungeonMethod2D>` | How the rooms are laid out. |
 | `width` | `i32` | The columns of the map. |
 | `height` | `i32` | The rows of the map. |
 | `minimumRoomSize` | `i32` | The smallest side of a room. |
@@ -18890,7 +18890,7 @@ How a maze is carved.
 | --- | --- | --- |
 | `columns` | `i32` | The columns of cells of the maze, at least 1. |
 | `rows` | `i32` | The rows of cells of the maze, at least 1. |
-| `algorithm` | `enum<MazeAlgorithm>` | How the passages are carved. |
+| `algorithm` | `enum<MazeAlgorithm2D>` | How the passages are carved. |
 | `seed` | `u64` | The seed of the random numbers. |
 
 #### The struct `Generators2D.CollapseOptions` of procedural2d

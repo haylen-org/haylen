@@ -194,7 +194,7 @@ void SpriteAnimator2D::advance(const SpriteAnimation2D& active, float amount) {
     }
 }
 
-const SpriteFrame* SpriteAnimator2D::getShownFrame() const {
+const SpriteFrame2D* SpriteAnimator2D::getShownFrame() const {
     return current.empty() ? nullptr : &getAnimation(current).frames[frame];
 }
 

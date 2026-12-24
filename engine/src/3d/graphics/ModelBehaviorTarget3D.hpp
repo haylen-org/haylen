@@ -17,7 +17,7 @@
 #include "3d/graphics/ModelParts3D.hpp"
 #include "3d/graphics/ModelVideos3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
-#include "haylen/3d/gltf/AnimationPointer.hpp"
+#include "haylen/3d/gltf/GltfAnimationPointer3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/nodes/BehaviorReference3D.hpp"
@@ -103,14 +103,14 @@ class ModelBehaviorTarget3D final : public nodes3d::BehaviorTarget3D {
         Kind kind = Kind::Constant;
         Property property{};
         Value constant{};
-        gltf::AnimationPointer pointer{};
+        gltf::GltfAnimationPointer3D pointer{};
         std::size_t index = 0;
         std::size_t weight = 0;
         std::string text{};
         bool warned = false;
     };
 
-    // The pointers of the properties of a node that `gltf::AnimationPointer` does not name, with `#` for the index of the node, and those of the image-based lights.
+    // The pointers of the properties of a node that `gltf::GltfAnimationPointer3D` does not name, with `#` for the index of the node, and those of the image-based lights.
     class NodePaths final : public core::EnumTable<Kind, NodePaths> {
       public:
         static constexpr std::array<Entry, 4> kNames{{{"/nodes/#/matrix", Kind::Matrix}, {"/nodes/#/globalMatrix", Kind::GlobalMatrix}, {"/nodes/#/extensions/EXT_lights_ies/color", Kind::ProfileColor}, {"/nodes/#/extensions/EXT_lights_ies/multiplier", Kind::ProfileMultiplier}}};
@@ -130,7 +130,7 @@ class ModelBehaviorTarget3D final : public nodes3d::BehaviorTarget3D {
     // A track of an animation with the property that it moves, the factor from its numbers to those of the file, and its cursor.
     struct Track {
         const animation3d::Track3D* source = nullptr;
-        gltf::AnimationPointer pointer{};
+        gltf::GltfAnimationPointer3D pointer{};
         float scale = 1.0F;
         std::size_t cursor = 0;
     };
@@ -149,18 +149,18 @@ class ModelBehaviorTarget3D final : public nodes3d::BehaviorTarget3D {
     [[nodiscard]] std::optional<Slot> makeObjectSlot(std::string_view pointer) const;
 
     // Whether the file holds the property, so a pointer to one that it leaves out, such as the range of a light without one, names nothing.
-    [[nodiscard]] bool holds(const gltf::AnimationPointer& pointer) const;
-    [[nodiscard]] bool holdsNode(const gltf::AnimationPointer& pointer) const;
-    [[nodiscard]] bool holdsCamera(const gltf::AnimationPointer& pointer) const;
-    [[nodiscard]] bool holdsLight(const gltf::AnimationPointer& pointer) const;
+    [[nodiscard]] bool holds(const gltf::GltfAnimationPointer3D& pointer) const;
+    [[nodiscard]] bool holdsNode(const gltf::GltfAnimationPointer3D& pointer) const;
+    [[nodiscard]] bool holdsCamera(const gltf::GltfAnimationPointer3D& pointer) const;
+    [[nodiscard]] bool holdsLight(const gltf::GltfAnimationPointer3D& pointer) const;
 
-    [[nodiscard]] Value readObject(const gltf::AnimationPointer& pointer) const;
+    [[nodiscard]] Value readObject(const gltf::GltfAnimationPointer3D& pointer) const;
     [[nodiscard]] Value readView(Kind kind) const;
 
     // Give a property a value and return `false` for one that it never takes.
     [[nodiscard]] bool write(const Slot& slot, const Value& value);
-    [[nodiscard]] bool writeObject(const gltf::AnimationPointer& pointer, math::Vec4 value);
-    [[nodiscard]] bool writeNode(const gltf::AnimationPointer& pointer, math::Vec4 value);
+    [[nodiscard]] bool writeObject(const gltf::GltfAnimationPointer3D& pointer, math::Vec4 value);
+    [[nodiscard]] bool writeNode(const gltf::GltfAnimationPointer3D& pointer, math::Vec4 value);
 
     void bind(std::size_t index);
     void bindTrack(const animation3d::Track3D& track, std::vector<Track>& tracks) const;
@@ -169,7 +169,7 @@ class ModelBehaviorTarget3D final : public nodes3d::BehaviorTarget3D {
     [[nodiscard]] static Type getType(Kind kind) noexcept;
 
     // The property of the node at an index, or of its camera or its light, that a track of a clip moves, by the name that the clip gives it.
-    [[nodiscard]] std::optional<gltf::AnimationPointer> findKeyed(std::size_t index, std::string_view property) const;
+    [[nodiscard]] std::optional<gltf::GltfAnimationPointer3D> findKeyed(std::size_t index, std::string_view property) const;
 
     Model3D model;
     ModelNodes3D nodes;

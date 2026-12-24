@@ -14,9 +14,9 @@
 #include <variant>
 #include <vector>
 
-#include "3d/gltf/GltfBinding.hpp"
+#include "3d/gltf/Gltf3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/spatial/MeshBvhBinding.hpp"
+#include "3d/spatial/MeshBvh3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
@@ -63,14 +63,14 @@ template <typename Geometry> CollisionShape3D::Settings CollisionShape3DBinding:
     return settings;
 }
 
-int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings& settings, const haylen::physics3d::Backend& backend) {
+int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings& settings, const haylen::physics3d::Backend3D& backend) {
     push(L, backend.createShape(settings));
     return 1;
 }
 
 // A shape that fails to build rejects the promise with the sentence that says why.
 int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings settings, int options, std::string_view function) {
-    const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, options);
+    const haylen::physics3d::Backend3D& backend = Physics3DBinding::readBackend(L, options);
     lua::Cancellation::check(L, options);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
@@ -131,17 +131,17 @@ std::size_t CollisionShape3DBinding::readGltfNode(lua_State* L, int index) {
 }
 
 int CollisionShape3DBinding::findHullOptions(lua_State* L) {
-    return lua::Userdata::test<haylen::gltf::Document>(L, 1) != nullptr ? 3 : 2;
+    return lua::Userdata::test<haylen::gltf::GltfDocument3D>(L, 1) != nullptr ? 3 : 2;
 }
 
 // Takes the points of a float buffer of three numbers for each point or a list of `Vec3` values, or the mesh of a node of a glTF document.
 CollisionShape3D::Settings CollisionShape3DBinding::readHull(lua_State* L, std::span<const std::string_view> extra) {
     const int options = findHullOptions(L);
-    if (const haylen::gltf::Document* document = lua::Userdata::test<haylen::gltf::Document>(L, 1)) {
+    if (const haylen::gltf::GltfDocument3D* document = lua::Userdata::test<haylen::gltf::GltfDocument3D>(L, 1)) {
         return readSettings(L, options, CollisionShape3D::ConvexHull::fromGltf(*document, readGltfNode(L, 2)), extra);
     }
 
-    const std::vector<float> positions = lua::spatial3d::MeshBvhBinding::readPositions(L, 1);
+    const std::vector<float> positions = lua::spatial3d::MeshBvh3DBinding::readPositions(L, 1);
     if (positions.size() % 3 != 0) {
         throw std::invalid_argument("The points of a convex hull take three numbers for each point.");
     }
@@ -167,7 +167,7 @@ int CollisionShape3DBinding::newConvexHullAsync(lua_State* L) {
 
 // The options of `newMesh` and `newMeshAsync` follow a `MeshBvh` at index 2, and the node of a glTF document or the optional indices at index 3.
 int CollisionShape3DBinding::findMeshOptions(lua_State* L) {
-    return lua::Userdata::test<lua::spatial3d::ScriptedMesh3D>(L, 1) != nullptr ? 2 : 3;
+    return lua::Userdata::test<lua::spatial3d::ScriptedMeshBvh3D>(L, 1) != nullptr ? 2 : 3;
 }
 
 // Takes a `MeshBvh`, a glTF document and one of its nodes, or the positions and the optional indices that `newMeshBvh` takes, followed by options without a density, since a mesh has no mass, where `extra` names the keys the options may hold besides the backend.
@@ -178,17 +178,17 @@ CollisionShape3D::Settings CollisionShape3DBinding::readMesh(lua_State* L, std::
         lua::Table::checkFields(L, options, {Physics3DBinding::kBackendFields, extra});
     }
 
-    if (const lua::spatial3d::ScriptedMesh3D* scripted = lua::Userdata::test<lua::spatial3d::ScriptedMesh3D>(L, 1)) {
+    if (const lua::spatial3d::ScriptedMeshBvh3D* scripted = lua::Userdata::test<lua::spatial3d::ScriptedMeshBvh3D>(L, 1)) {
         return {.geometry = CollisionShape3D::Mesh::fromBvh(scripted->mesh)};
     }
 
-    if (const haylen::gltf::Document* document = lua::Userdata::test<haylen::gltf::Document>(L, 1)) {
+    if (const haylen::gltf::GltfDocument3D* document = lua::Userdata::test<haylen::gltf::GltfDocument3D>(L, 1)) {
         return {.geometry = CollisionShape3D::Mesh::fromGltf(*document, readGltfNode(L, 2))};
     }
 
     CollisionShape3D::Mesh mesh;
-    mesh.positions = lua::spatial3d::MeshBvhBinding::readPositions(L, 1);
-    mesh.indices = lua::spatial3d::MeshBvhBinding::readIndices(L, 2, mesh.positions.size() / 3);
+    mesh.positions = lua::spatial3d::MeshBvh3DBinding::readPositions(L, 1);
+    mesh.indices = lua::spatial3d::MeshBvh3DBinding::readIndices(L, 2, mesh.positions.size() / 3);
     return {.geometry = std::move(mesh)};
 }
 
@@ -324,7 +324,7 @@ int CollisionShape3DBinding::newCompound(lua_State* L) {
         fields.read("mutable", isMutable);
     }
 
-    const haylen::physics3d::Backend& backend = children.empty() ? Physics3DBinding::readBackend(L, 2) : Physics3DBinding::readBackend(L, 2, Physics3DBinding::findBackend(L, children.front().shape->getBackendName()));
+    const haylen::physics3d::Backend3D& backend = children.empty() ? Physics3DBinding::readBackend(L, 2) : Physics3DBinding::readBackend(L, 2, Physics3DBinding::findBackend(L, children.front().shape->getBackendName()));
     if (isMutable) {
         return make(L, {.geometry = CollisionShape3D::MutableCompound{.children = std::move(children)}}, backend);
     }

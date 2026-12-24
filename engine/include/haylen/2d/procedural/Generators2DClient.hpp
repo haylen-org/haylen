@@ -1,12 +1,12 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `d1e6b96d42a0efd8297cde46b3a0d47495c84f73ccb1d3f06cd8437621a25c90`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `2c0590b90ada812d617c0402607ea3c692c3a1c5472edd65db5b98aadf5aa2d6`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 #include <string_view>
 
-#include "haylen/2d/procedural/DungeonMethod.hpp"
-#include "haylen/2d/procedural/MazeAlgorithm.hpp"
+#include "haylen/2d/procedural/DungeonMethod2D.hpp"
+#include "haylen/2d/procedural/MazeAlgorithm2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenProcedural2D.h"
 #include "haylen/core/ContractGuard.hpp"
@@ -121,7 +121,7 @@ class Generators2DClient final {
 
     // How a dungeon lays out rooms joined by corridors, so every room reaches every other one.
     struct DungeonOptions {
-        DungeonMethod method{};
+        DungeonMethod2D method{};
         std::int32_t width{};
         std::int32_t height{};
         std::int32_t minimumRoomSize{};
@@ -151,7 +151,7 @@ class Generators2DClient final {
         }
         [[nodiscard]] static DungeonOptions fromC(const HaylenProcedural2DGenerators2DDungeonOptions& value) noexcept {
             DungeonOptions result;
-            result.method = static_cast<DungeonMethod>(value.method);
+            result.method = static_cast<DungeonMethod2D>(value.method);
             result.width = value.width;
             result.height = value.height;
             result.minimumRoomSize = value.minimumRoomSize;
@@ -199,7 +199,7 @@ class Generators2DClient final {
     struct MazeOptions {
         std::int32_t columns{};
         std::int32_t rows{};
-        MazeAlgorithm algorithm{};
+        MazeAlgorithm2D algorithm{};
         std::uint64_t seed{};
         const HaylenStruct* next = nullptr;
 
@@ -217,7 +217,7 @@ class Generators2DClient final {
             MazeOptions result;
             result.columns = value.columns;
             result.rows = value.rows;
-            result.algorithm = static_cast<MazeAlgorithm>(value.algorithm);
+            result.algorithm = static_cast<MazeAlgorithm2D>(value.algorithm);
             result.seed = value.seed;
             result.next = value.header.next;
             return result;

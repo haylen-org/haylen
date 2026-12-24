@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "3d/spatial/ScriptedMesh3D.hpp"
+#include "3d/spatial/ScriptedMeshBvh3D.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
 #include "haylen/lua/Type.hpp"
@@ -47,7 +47,7 @@ class DistanceField3DBinding final {
     // The options of a field with the mesh and the edits that make its first solid.
     struct Recipe {
         haylen::procedural3d::DistanceField3D::Options options{};
-        std::shared_ptr<const lua::spatial3d::ScriptedMesh3D> mesh{};
+        std::shared_ptr<const lua::spatial3d::ScriptedMeshBvh3D> mesh{};
         std::vector<haylen::procedural3d::DistanceField3D::Edit> edits{};
 
         [[nodiscard]] haylen::procedural3d::DistanceField3D make() const;

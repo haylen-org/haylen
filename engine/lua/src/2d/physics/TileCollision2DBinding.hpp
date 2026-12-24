@@ -15,9 +15,9 @@ struct lua_State;
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::TileCollision2D>> {
+template <> struct Type<lua::physics::SharedHelper<haylen::physics2d::PhysicsWorld2D, haylen::physics2d::TileCollision2D>> {
     static constexpr const char* kName = "haylen.TileCollision2D";
-    using Storage = std::shared_ptr<lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::TileCollision2D>>;
+    using Storage = std::shared_ptr<lua::physics::SharedHelper<haylen::physics2d::PhysicsWorld2D, haylen::physics2d::TileCollision2D>>;
 };
 
 } // namespace haylen::lua
@@ -33,7 +33,7 @@ class TileCollision2DBinding final {
     static int addTileCollision(lua_State* L);
 
   private:
-    using Scripted = lua::physics::SharedHelper<haylen::physics2d::World2D, haylen::physics2d::TileCollision2D>;
+    using Scripted = lua::physics::SharedHelper<haylen::physics2d::PhysicsWorld2D, haylen::physics2d::TileCollision2D>;
 
     // The tile collisions with an owner by their address, held weakly, so an owner that ends finds the object that the world keeps.
     static constexpr const char* kCollisions = "haylen.tileCollisions2D";

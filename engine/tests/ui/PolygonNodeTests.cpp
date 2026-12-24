@@ -10,7 +10,7 @@
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
@@ -49,7 +49,7 @@ class PolygonNodeTest : public ::testing::Test, public test::UiFixture {
     [[nodiscard]] std::vector<std::shared_ptr<const graphics2d::PolygonShape2D>> getDrawnPolygons() {
         const DrawListPlayer::Drawn painted = inspect(getUi());
         std::vector<std::shared_ptr<const graphics2d::PolygonShape2D>> drawn;
-        for (const graphics2d::Shape& shape : painted.shapes) {
+        for (const graphics2d::Shape2D& shape : painted.shapes) {
             if (shape.polygon != nullptr) {
                 drawn.push_back(shape.polygon);
             }

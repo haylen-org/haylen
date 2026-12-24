@@ -9,20 +9,20 @@
 
 #include "3d/physics/QueryValidator3D.hpp"
 #include "haylen/3d/physics/Hearing3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Sight3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
 
 namespace haylen::physics3d {
 
-Senses3D::Senses3D(World& owner) : world(owner) {
+Senses3D::Senses3D(PhysicsWorld3D& owner) : world(owner) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
 
-    hook = world.addStepHook(World::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
     destroyHook = world.addDestroyHook([this] { destroy(); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
@@ -99,7 +99,7 @@ void Senses3D::shift(math::Vec3 offset) {
 
 // The eyes stand where their bodies stand after the step, the broad phase finds the bodies near each eye, and the rays of line of sight of every sight go out side by side, since the simulation does not change while its hooks run.
 void Senses3D::look() {
-    Simulation& simulation = world.getSimulation();
+    Simulation3D& simulation = world.getSimulation();
     looking.clear();
     for (Sight3D* sight : sights) {
         sight->candidates.clear();
@@ -109,7 +109,7 @@ void Senses3D::look() {
             continue;
         }
 
-        const Body::Transform transform = simulation.getBodyTransform(sight->options.body.getId());
+        const Body3D::Transform transform = simulation.getBodyTransform(sight->options.body.getId());
         sight->eyePoint = transform.position + transform.rotation.rotate(sight->options.eye);
         sight->lookDirection = transform.rotation.rotate(sight->options.forward);
         looking.push_back(sight);
@@ -119,7 +119,7 @@ void Senses3D::look() {
     const auto findNearby = [&simulation, this](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             Sight3D& sight = *looking[index];
-            const Simulation::BodyId self = sight.options.body.getId();
+            const Simulation3D::BodyId self = sight.options.body.getId();
             const float reach = sight.getReach();
             const math::Box3D area{sight.eyePoint - math::Vec3{reach, reach, reach}, sight.eyePoint + math::Vec3{reach, reach, reach}};
             simulation.overlapBounds(area, {.mask = sight.options.mask, .sensors = false, .ignored = std::span(&self, 1)}, sight.nearby);
@@ -144,7 +144,7 @@ void Senses3D::look() {
     const auto see = [&simulation, this](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             Sight3D& sight = *looking[index];
-            const Simulation::BodyId self = sight.options.body.getId();
+            const Simulation3D::BodyId self = sight.options.body.getId();
             const float halfCosine = math::Math::cos(sight.options.angle * 0.5F);
             for (Sight3D::Candidate& candidate : sight.candidates) {
                 const math::Vec3 offset = candidate.point - sight.eyePoint;
@@ -163,7 +163,7 @@ void Senses3D::look() {
                     continue;
                 }
 
-                const std::optional<Simulation::Hit> hit = simulation.castRay({.origin = sight.eyePoint, .direction = direction, .length = distance}, Simulation::Collect::Closest, {.mask = sight.options.occluders, .sensors = false, .ignored = std::span(&self, 1)});
+                const std::optional<Simulation3D::Hit> hit = simulation.castRay({.origin = sight.eyePoint, .direction = direction, .length = distance}, Simulation3D::Collect::Closest, {.mask = sight.options.occluders, .sensors = false, .ignored = std::span(&self, 1)});
                 candidate.visible = !hit || hit->body == candidate.id;
             }
         }
@@ -194,11 +194,11 @@ void Senses3D::look() {
 
 // Each hearing measures every noise of the step at its ear, side by side when walls muffle noises, since the rays of occlusion read the simulation alone.
 void Senses3D::listen() {
-    Simulation& simulation = world.getSimulation();
+    Simulation3D& simulation = world.getSimulation();
     heard.clear();
     for (const Noise& noise : noises) {
         const bool sourced = noise.source && noise.source->isValid();
-        const std::optional<Simulation::BodyId> source = sourced ? std::optional(noise.source->getId()) : std::nullopt;
+        const std::optional<Simulation3D::BodyId> source = sourced ? std::optional(noise.source->getId()) : std::nullopt;
         const std::uint32_t team = noise.team.value_or(~std::uint32_t{0});
         heard.push_back({.position = noise.position, .range = noise.range, .loudness = noise.loudness, .team = team, .source = source});
     }
@@ -206,7 +206,7 @@ void Senses3D::listen() {
     for (Hearing3D* hearing : hearings) {
         hearing->strengths.assign(heard.size(), 0.0F);
         if (hearing->isListening()) {
-            const Body::Transform transform = simulation.getBodyTransform(hearing->options.body.getId());
+            const Body3D::Transform transform = simulation.getBodyTransform(hearing->options.body.getId());
             hearing->earPoint = transform.position + transform.rotation.rotate(hearing->options.ear);
         }
     }
@@ -222,7 +222,7 @@ void Senses3D::listen() {
                 continue;
             }
 
-            const Simulation::BodyId self = hearing.options.body.getId();
+            const Simulation3D::BodyId self = hearing.options.body.getId();
             for (std::size_t noise = 0; noise < heard.size(); ++noise) {
                 const HeardNoise& sound = heard[noise];
                 const float distance = math::Vec3::distance(hearing.earPoint, sound.position);
@@ -232,9 +232,9 @@ void Senses3D::listen() {
 
                 float strength = sound.loudness * (1.0F - distance / sound.range);
                 if (hearing.options.occlusion > 0.0F && distance > kTouching) {
-                    const std::array<Simulation::BodyId, 2> ignored{self, sound.source.value_or(self)};
+                    const std::array<Simulation3D::BodyId, 2> ignored{self, sound.source.value_or(self)};
                     const math::Ray3D line{.origin = sound.position, .direction = (hearing.earPoint - sound.position) / distance, .length = distance};
-                    const std::optional<Simulation::Hit> wall = simulation.castRay(line, Simulation::Collect::Any, {.mask = hearing.options.occluders, .sensors = false, .ignored = ignored});
+                    const std::optional<Simulation3D::Hit> wall = simulation.castRay(line, Simulation3D::Collect::Any, {.mask = hearing.options.occluders, .sensors = false, .ignored = ignored});
                     strength = wall ? strength * (1.0F - hearing.options.occlusion) : strength;
                 }
                 hearing.strengths[noise] = strength;

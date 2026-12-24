@@ -4,7 +4,7 @@
 #include <string_view>
 
 #include "3d/graphics/ModelCopies3D.hpp"
-#include "haylen/3d/gltf/AnimationPointer.hpp"
+#include "haylen/3d/gltf/GltfAnimationPointer3D.hpp"
 #include "haylen/animation/TrackProvider.hpp"
 #include "haylen/math/Vec4.hpp"
 
@@ -19,7 +19,7 @@ class MaterialTrack3D final : public animation::TrackProvider {
     [[nodiscard]] math::Vec4 getRest(std::uint64_t tree, std::uint64_t node, std::string_view target) override;
 
   private:
-    [[nodiscard]] static gltf::AnimationPointer parse(std::string_view target);
+    [[nodiscard]] static gltf::GltfAnimationPointer3D parse(std::string_view target);
 
     ModelCopies3D& copies;
 };

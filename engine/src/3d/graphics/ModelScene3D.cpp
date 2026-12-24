@@ -16,9 +16,9 @@
 #include "3d/graphics/ModelMeshes3D.hpp"
 #include "3d/graphics/ReflectionProbeComponent3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
-#include "haylen/3d/gltf/Camera.hpp"
-#include "haylen/3d/gltf/Light.hpp"
-#include "haylen/3d/gltf/Node.hpp"
+#include "haylen/3d/gltf/GltfCamera3D.hpp"
+#include "haylen/3d/gltf/GltfLight3D.hpp"
+#include "haylen/3d/gltf/GltfNode3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
@@ -59,7 +59,7 @@ void ModelScene3D::add(std::span<const nodes3d::Node3D> nodes) {
         }
     }
 
-    gltf::Scene& scene = plan.document.scenes.emplace_back();
+    gltf::GltfScene3D& scene = plan.document.scenes.emplace_back();
     plan.document.scene = 0;
     for (const nodes3d::Node3D& root : roots) {
         scene.nodes.push_back(plan.document.nodes.size());
@@ -99,7 +99,7 @@ std::optional<std::size_t> ModelScene3D::find(const nodes3d::Node3D& node) const
 void ModelScene3D::addNode(const nodes3d::Node3D& node, std::optional<std::size_t> parent) {
     const std::size_t place = placed.size();
     const math::Transform3D transform = getTransform(node, parent);
-    gltf::Node& made = plan.document.nodes.emplace_back();
+    gltf::GltfNode3D& made = plan.document.nodes.emplace_back();
     made.name = node.getName().starts_with("/nodes/") ? std::string() : node.getName();
     made.translation = transform.position;
     made.rotation = transform.rotation;
@@ -206,7 +206,7 @@ void ModelScene3D::addMesh(std::size_t place, const MeshComponent3D::Entry& entr
         return;
     }
 
-    gltf::Node& made = plan.document.nodes[place];
+    gltf::GltfNode3D& made = plan.document.nodes[place];
     made.mesh = mesh;
     made.skin = skin;
     if (entry.mesh.hasMorphTargets()) {
@@ -248,8 +248,8 @@ void ModelScene3D::addLevels(std::size_t place, const MeshComponent3D::Entry& en
         }
 
         levels.push_back(plan.document.nodes.size());
-        const gltf::Node source = plan.document.nodes[place];
-        gltf::Node& made = plan.document.nodes.emplace_back();
+        const gltf::GltfNode3D source = plan.document.nodes[place];
+        gltf::GltfNode3D& made = plan.document.nodes.emplace_back();
         made.name = source.name.empty() ? std::string() : std::format("{} level {}", source.name, level + 1);
         made.weights = source.weights;
         made.mesh = mesh;
@@ -269,9 +269,9 @@ void ModelScene3D::addLevels(std::size_t place, const MeshComponent3D::Entry& en
 
 // The attachment of a node to a bone may come after its mesh, so the levels take the transform once every part of the node is in the file.
 void ModelScene3D::placeLevels(std::size_t place) {
-    const gltf::Node& source = plan.document.nodes[place];
+    const gltf::GltfNode3D& source = plan.document.nodes[place];
     for (const std::size_t level : source.lods) {
-        gltf::Node& made = plan.document.nodes[level];
+        gltf::GltfNode3D& made = plan.document.nodes[level];
         made.translation = source.translation;
         made.rotation = source.rotation;
         made.scale = source.scale;
@@ -325,7 +325,7 @@ std::optional<std::size_t> ModelScene3D::makeSkin(std::size_t place, const std::
         return found->second;
     }
 
-    gltf::Skin& made = plan.document.skins.emplace_back();
+    gltf::GltfSkin3D& made = plan.document.skins.emplace_back();
     for (const animation3d::Skin3D::Joint& joint : skin->getJoints()) {
         made.joints.push_back(rig.bones[joint.bone]);
     }
@@ -349,7 +349,7 @@ const ModelScene3D::Rig& ModelScene3D::makeRig(const animation3d::Animator3D& an
         const math::Transform3D transform = pose != nullptr ? pose->getLocalTransforms()[bone] : bones[bone].rest;
         rig.bones.push_back(plan.document.nodes.size());
         parents.emplace_back(bones[bone].parent ? rig.bones[*bones[bone].parent] : holder);
-        gltf::Node& made = plan.document.nodes.emplace_back();
+        gltf::GltfNode3D& made = plan.document.nodes.emplace_back();
         made.name = bones[bone].name.starts_with("/nodes/") ? std::string() : bones[bone].name;
         made.translation = transform.position;
         made.rotation = transform.rotation;
@@ -381,7 +381,7 @@ void ModelScene3D::attach(std::size_t place, const nodes::Component& component) 
 
     parents[place] = makeRig(animator, *found).bones[*bone];
     placed[place].follows = true;
-    gltf::Node& made = plan.document.nodes[place];
+    gltf::GltfNode3D& made = plan.document.nodes[place];
     made.translation = component.get("offsetPosition").getVec3();
     made.rotation = component.get("offsetRotation").getQuat();
     made.scale = {1.0F, 1.0F, 1.0F};
@@ -397,7 +397,7 @@ nodes3d::Node3D ModelScene3D::findAnimator(nodes3d::Node3D node) const {
 
 void ModelScene3D::addCamera(std::size_t place, const nodes::Component& component) {
     const Camera3D camera = CameraComponent3D::getCamera(component);
-    gltf::Camera made;
+    gltf::GltfCamera3D made;
     made.name = placed[place].node.getName();
     if (camera.projection == Camera3D::Projection::Perspective) {
         made.perspective.yfov = camera.getVerticalFieldOfView(aspect);
@@ -412,7 +412,7 @@ void ModelScene3D::addCamera(std::size_t place, const nodes::Component& componen
         }
     } else if (camera.projection == Camera3D::Projection::Orthographic) {
         const float height = camera.fovAxis == Camera3D::FovAxis::Vertical ? camera.orthographicSize : camera.orthographicSize / aspect;
-        made.type = gltf::Camera::Type::Orthographic;
+        made.type = gltf::GltfCamera3D::Type::Orthographic;
         made.orthographic = {.xmag = height * aspect * 0.5F, .ymag = height * 0.5F, .zfar = camera.farPlane, .znear = camera.nearPlane};
     } else {
         plan.warnings.insert(std::format("A glTF file holds perspective and orthographic cameras, so the export leaves out a camera with the projection \"{}\".", core::EnumNames<Camera3D::Projection>::name(camera.projection)));
@@ -436,16 +436,16 @@ void ModelScene3D::addLight(std::size_t place, const nodes::Component& component
         return;
     }
 
-    gltf::Light made;
+    gltf::GltfLight3D made;
     switch (light.type) {
     case lighting3d::Light3D::Type::Directional:
-        made.type = gltf::Light::Type::Directional;
+        made.type = gltf::GltfLight3D::Type::Directional;
         break;
     case lighting3d::Light3D::Type::Point:
-        made.type = gltf::Light::Type::Point;
+        made.type = gltf::GltfLight3D::Type::Point;
         break;
     case lighting3d::Light3D::Type::Spot:
-        made.type = gltf::Light::Type::Spot;
+        made.type = gltf::GltfLight3D::Type::Spot;
         made.spot = {.innerConeAngle = light.innerConeAngle, .outerConeAngle = light.outerConeAngle};
         break;
     case lighting3d::Light3D::Type::Ambient:
@@ -470,7 +470,7 @@ void ModelScene3D::addLight(std::size_t place, const nodes::Component& component
     made.name = placed[place].node.getName();
     made.color = math::Vec3{color.r, color.g, color.b} * (1.0F / brightness);
     made.intensity = light.getStandardIntensity() * brightness;
-    if (made.type != gltf::Light::Type::Directional && std::isfinite(light.range)) {
+    if (made.type != gltf::GltfLight3D::Type::Directional && std::isfinite(light.range)) {
         made.range = light.range;
     }
 
@@ -494,7 +494,7 @@ void ModelScene3D::addLightProbes(std::size_t place, const nodes::Component& com
     }
 
     const std::array<int, 3>& counts = grid.getCounts();
-    plan.document.nodes[place].lightProbes = gltf::Node::LightProbes{.size = grid.size, .counts = {static_cast<std::uint32_t>(counts[0]), static_cast<std::uint32_t>(counts[1]), static_cast<std::uint32_t>(counts[2])}, .blendDistance = grid.blendDistance};
+    plan.document.nodes[place].lightProbes = gltf::GltfNode3D::LightProbes{.size = grid.size, .counts = {static_cast<std::uint32_t>(counts[0]), static_cast<std::uint32_t>(counts[1]), static_cast<std::uint32_t>(counts[2])}, .blendDistance = grid.blendDistance};
     plan.lightProbes.push_back({.node = place, .probes = *grid.probes, .intensity = grid.intensity});
 }
 
@@ -511,7 +511,7 @@ void ModelScene3D::addReflectionProbe(std::size_t place, const nodes::Component&
     }
 
     const lighting3d::Environment3D::Options& sky = probe.environment->getOptions();
-    plan.document.nodes[place].reflectionProbe = gltf::Node::ReflectionProbe{.size = probe.size, .captureOffset = probe.captureOffset, .blendDistance = probe.blendDistance, .resolution = sky.faces[0].getWidth(), .intensity = probe.intensity * sky.intensity * sky.reflectionIntensity};
+    plan.document.nodes[place].reflectionProbe = gltf::GltfNode3D::ReflectionProbe{.size = probe.size, .captureOffset = probe.captureOffset, .blendDistance = probe.blendDistance, .resolution = sky.faces[0].getWidth(), .intensity = probe.intensity * sky.intensity * sky.reflectionIntensity};
 
     // The copies of a room mirror the same faces, which the file holds once.
     const auto found = std::ranges::find(plan.reflections, sky.faces, &ModelPlan3D::Reflections::faces);

@@ -4,7 +4,7 @@
 #include <memory>
 #include <optional>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
@@ -26,8 +26,8 @@ class RigidCharacterMotion3D {
 
     [[nodiscard]] virtual math::Vec3 getVelocity() const = 0;
     virtual void setVelocity(math::Vec3 value) = 0;
-    [[nodiscard]] virtual Body::Transform getTransform() const = 0;
-    virtual void setTransform(const Body::Transform& value) = 0;
+    [[nodiscard]] virtual Body3D::Transform getTransform() const = 0;
+    virtual void setTransform(const Body3D::Transform& value) = 0;
     [[nodiscard]] virtual CharacterGround3D::Found getGround() const = 0;
 
     // Switches to a solid shape of the backend unless it overlaps the geometry around the character, and tells whether it switched.

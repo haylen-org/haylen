@@ -4,10 +4,10 @@
 #include <vector>
 
 #include "haylen/3d/spatial/AabbTree3D.hpp"
-#include "haylen/3d/spatial/Bvh.hpp"
+#include "haylen/3d/spatial/Bvh3D.hpp"
 #include "haylen/3d/spatial/HashGrid3D.hpp"
 #include "haylen/3d/spatial/KdTree3D.hpp"
-#include "haylen/3d/spatial/Octree.hpp"
+#include "haylen/3d/spatial/Octree3D.hpp"
 #include "haylen/3d/spatial/SpatialRayHit3D.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -36,9 +36,9 @@ template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::HashG
     using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::HashGrid3D>;
 };
 
-template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Octree>> {
-    static constexpr const char* kName = "haylen.Octree";
-    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Octree>;
+template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Octree3D>> {
+    static constexpr const char* kName = "haylen.Octree3D";
+    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Octree3D>;
 };
 
 template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::AabbTree3D>> {
@@ -46,9 +46,9 @@ template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::AabbT
     using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::AabbTree3D>;
 };
 
-template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Bvh>> {
-    static constexpr const char* kName = "haylen.Bvh";
-    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Bvh>;
+template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Bvh3D>> {
+    static constexpr const char* kName = "haylen.Bvh3D";
+    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Bvh3D>;
 };
 
 template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::KdTree3D>> {

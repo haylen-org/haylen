@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/2d/graphics/DrawOrder2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/debug/DebugDrawProvider.hpp"
 #include "haylen/debug/DrawingDestination.hpp"
@@ -25,7 +25,7 @@ class Renderer2D;
 class DebugDraw2D final : public debug::DebugDrawProvider {
   public:
     // Throws `std::logic_error` when no canvas is open.
-    DebugDraw2D(Renderer2D& drawing, text::Font& labels, const DrawOrder& drawOrder);
+    DebugDraw2D(Renderer2D& drawing, text::Font& labels, const DrawOrder2D& drawOrder);
 
     [[nodiscard]] debug::DrawingDestination getDestination() noexcept override {
         return destination;
@@ -49,7 +49,7 @@ class DebugDraw2D final : public debug::DebugDrawProvider {
   private:
     Renderer2D& renderer;
     text::Font& font;
-    DrawOrder order;
+    DrawOrder2D order;
     debug::DrawingDestination destination;
     float unitSize;
     bool refused = false;

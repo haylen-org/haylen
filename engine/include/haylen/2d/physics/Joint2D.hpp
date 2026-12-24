@@ -13,7 +13,7 @@
 namespace haylen::physics2d {
 
 class Body2D;
-class World2D;
+class PhysicsWorld2D;
 
 // Handle to a joint between two bodies of a 2D world, or between a body and the world, in world units and radians. It reports `false` from `isValid` once the joint, one of its bodies or its world is destroyed, and throws `std::logic_error` when used after that, as it does for a member that the type of the joint lacks.
 class Joint2D final {
@@ -67,7 +67,7 @@ class Joint2D final {
 
     Joint2D() = default;
     // A handle remembers the key of its world, so it turns invalid once that world is destroyed, even after a new world takes its slot.
-    Joint2D(World2D* owner, std::uint64_t handle) noexcept;
+    Joint2D(PhysicsWorld2D* owner, std::uint64_t handle) noexcept;
 
     // Registers the properties of a joint, which plugins reach through `haylen.core.Types`. A property that the type of a joint lacks throws as its getter does, and the inspector shows those that every joint has.
     static void describe(core::TypeBuilder<Joint2D>& type);
@@ -145,7 +145,7 @@ class Joint2D final {
     [[nodiscard]] std::uint64_t getWorldKey() const noexcept {
         return worldKey;
     }
-    [[nodiscard]] World2D* getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld2D* getWorld() const noexcept {
         return world;
     }
     [[nodiscard]] bool operator==(const Joint2D& other) const noexcept {
@@ -154,11 +154,11 @@ class Joint2D final {
 
   private:
     // Returns the world of a live joint. Throws `std::logic_error` once the world or the joint was destroyed.
-    [[nodiscard]] World2D& checkedWorld() const;
+    [[nodiscard]] PhysicsWorld2D& checkedWorld() const;
     // Returns the world when the joint is one of the types, and throws `std::logic_error` with the message otherwise.
-    [[nodiscard]] World2D& checkedWorld(std::initializer_list<Type> types, const char* message) const;
+    [[nodiscard]] PhysicsWorld2D& checkedWorld(std::initializer_list<Type> types, const char* message) const;
 
-    World2D* world = nullptr;
+    PhysicsWorld2D* world = nullptr;
     std::uint64_t worldKey = 0;
     std::uint64_t id = 0;
 };

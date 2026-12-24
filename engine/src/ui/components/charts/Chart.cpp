@@ -1010,7 +1010,7 @@ void Chart::paintPoints(Painter& painter, Context& context, const math::Rect2D& 
             }
 
             const float y = toY(plot, point.y);
-            painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = {x - radius, y - radius, radius * 2.0F, radius * 2.0F}, .color = color});
+            painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = {x - radius, y - radius, radius * 2.0F, radius * 2.0F}, .color = color});
         }
     }
 }
@@ -1042,7 +1042,7 @@ void Chart::paintGuide(Painter& painter, Context& context, const math::Rect2D& p
         }
 
         const float y = toY(plot, *value);
-        painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = {x - radius, y - radius, radius * 2.0F, radius * 2.0F}, .color = getColor(context, index)});
+        painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = {x - radius, y - radius, radius * 2.0F, radius * 2.0F}, .color = getColor(context, index)});
     }
 }
 

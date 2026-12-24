@@ -6,8 +6,8 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/particles/EmitterConfig.hpp"
-#include "haylen/2d/particles/Trail.hpp"
+#include "haylen/2d/particles/EmitterConfig2D.hpp"
+#include "haylen/2d/particles/Trail2D.hpp"
 #include "haylen/lua/OpenTable.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
@@ -16,23 +16,23 @@ struct lua_State;
 
 namespace haylen::particles2d {
 
-struct Effect;
-class Emitter;
-class ImageShape;
-class System;
+struct ParticleEffect2D;
+class ParticleEmitter2D;
+class ImageShape2D;
+class ParticleSystem2D;
 
 } // namespace haylen::particles2d
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::particles2d::Emitter> {
-    static constexpr const char* kName = "haylen.ParticleEmitter";
-    using Storage = std::shared_ptr<haylen::particles2d::Emitter>;
+template <> struct Type<haylen::particles2d::ParticleEmitter2D> {
+    static constexpr const char* kName = "haylen.ParticleEmitter2D";
+    using Storage = std::shared_ptr<haylen::particles2d::ParticleEmitter2D>;
 };
 
-template <> struct Type<haylen::particles2d::System> {
-    static constexpr const char* kName = "haylen.ParticleSystem";
-    using Storage = std::shared_ptr<haylen::particles2d::System>;
+template <> struct Type<haylen::particles2d::ParticleSystem2D> {
+    static constexpr const char* kName = "haylen.ParticleSystem2D";
+    using Storage = std::shared_ptr<haylen::particles2d::ParticleSystem2D>;
 };
 
 } // namespace haylen::lua
@@ -45,10 +45,10 @@ class Particles2DBinding final {
     static void install(lua_State* L);
 
     // Pushes a loaded effect, which the asset loader of particle effects hands to Lua.
-    static void pushEffect(lua_State* L, std::shared_ptr<haylen::particles2d::Effect> effect);
+    static void pushEffect(lua_State* L, std::shared_ptr<haylen::particles2d::ParticleEffect2D> effect);
 
     // Pushes a loaded image shape, which the asset loader of image shapes hands to Lua.
-    static void pushImageShape(lua_State* L, std::shared_ptr<haylen::particles2d::ImageShape> shape);
+    static void pushImageShape(lua_State* L, std::shared_ptr<haylen::particles2d::ImageShape2D> shape);
 
   private:
     static constexpr std::array<std::string_view, 73> kConfigFields{
@@ -69,29 +69,29 @@ class Particles2DBinding final {
     static constexpr std::array<std::string_view, 7> kTrailOptionFields{"lifetime", "minDistance", "maxPoints", "widthStart", "widthEnd", "colors", "texture"};
     static constexpr std::array<std::string_view, 9> kTrailOrderFields{"layer", "depth", "sortOffset", "visibility", "blend", "material", "emission", "unshaded", "lightMask"};
 
-    [[nodiscard]] static haylen::particles2d::EmitterConfig readConfig(lua_State* L, int index, haylen::particles2d::EmitterConfig config, lua::Table::FieldNames extraFields, const lua::OpenTable* outer = nullptr);
-    static void readKey(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config, const lua::OpenTable& open);
-    static void readSimulation(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config);
-    static void readLook(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config);
-    static void readBursts(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Burst>& bursts);
-    static void readAttractors(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Attractor>& attractors);
-    static void readCollision(lua_State* L, haylen::particles2d::EmitterConfig::Collision& collision);
-    static void readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::SubEmitter>& subEmitters, const lua::OpenTable& open);
+    [[nodiscard]] static haylen::particles2d::EmitterConfig2D readConfig(lua_State* L, int index, haylen::particles2d::EmitterConfig2D config, lua::Table::FieldNames extraFields, const lua::OpenTable* outer = nullptr);
+    static void readKey(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig2D& config, const lua::OpenTable& open);
+    static void readSimulation(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig2D& config);
+    static void readLook(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig2D& config);
+    static void readBursts(lua_State* L, std::vector<haylen::particles2d::EmitterConfig2D::Burst>& bursts);
+    static void readAttractors(lua_State* L, std::vector<haylen::particles2d::EmitterConfig2D::Attractor>& attractors);
+    static void readCollision(lua_State* L, haylen::particles2d::EmitterConfig2D::Collision& collision);
+    static void readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig2D::SubEmitter>& subEmitters, const lua::OpenTable& open);
 
     // Reads the names of the modules of plugins and finds each one in the registry of the engine.
-    static void readModules(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Module>& modules);
-    static void readLight(lua_State* L, haylen::particles2d::EmitterConfig& config);
-    static void readParticleLights(lua_State* L, haylen::particles2d::EmitterConfig& config);
-    static void readTrail(lua_State* L, haylen::particles2d::EmitterConfig::ParticleTrail& trail);
+    static void readModules(lua_State* L, std::vector<haylen::particles2d::EmitterConfig2D::Module>& modules);
+    static void readLight(lua_State* L, haylen::particles2d::EmitterConfig2D& config);
+    static void readParticleLights(lua_State* L, haylen::particles2d::EmitterConfig2D& config);
+    static void readTrail(lua_State* L, haylen::particles2d::EmitterConfig2D::ParticleTrail& trail);
     static void readCurve(lua_State* L, std::string_view key, haylen::math::EasingCurve& curve);
     static void readCurve(lua_State* L, std::string_view key, std::optional<haylen::math::EasingCurve>& curve);
-    [[nodiscard]] static haylen::particles2d::Trail::Options readTrailOptions(lua_State* L, int index, haylen::particles2d::Trail::Options options);
+    [[nodiscard]] static haylen::particles2d::Trail2D::Options readTrailOptions(lua_State* L, int index, haylen::particles2d::Trail2D::Options options);
 
     template <typename T> static void setValue(lua_State* L, const char* name, const T& value);
-    static void pushConfig(lua_State* L, const haylen::particles2d::EmitterConfig& config);
-    static void pushMotion(lua_State* L, const haylen::particles2d::EmitterConfig& config);
-    static void pushLook(lua_State* L, const haylen::particles2d::EmitterConfig& config);
-    static void pushTrailOptions(lua_State* L, const haylen::particles2d::Trail::Options& options);
+    static void pushConfig(lua_State* L, const haylen::particles2d::EmitterConfig2D& config);
+    static void pushMotion(lua_State* L, const haylen::particles2d::EmitterConfig2D& config);
+    static void pushLook(lua_State* L, const haylen::particles2d::EmitterConfig2D& config);
+    static void pushTrailOptions(lua_State* L, const haylen::particles2d::Trail2D::Options& options);
 
     static int newEmitter(lua_State* L);
     static int newSystem(lua_State* L);

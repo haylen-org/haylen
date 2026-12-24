@@ -12,8 +12,8 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactListener2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Shapes2DClient.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -78,7 +78,7 @@ class ContractBodies2DTest : public ::testing::Test {
 
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-hover", .entry = &haylen_plugin_c_hover}}}};
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World2D> world;
+    std::shared_ptr<PhysicsWorld2D> world;
     Body2D ground;
     nodes2d::Node2D crate;
     nodes::Component body;

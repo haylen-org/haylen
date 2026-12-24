@@ -1,9 +1,9 @@
 #pragma once
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Canvases2DProvider.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/2d/lighting/Occluder2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/graphics/RenderTarget.hpp"
 
@@ -37,15 +37,15 @@ class Canvases2DService final : public Canvases2DProvider {
     [[nodiscard]] static Renderer2D::CanvasOptions toOptions(const Canvases2DClient::Canvas& canvas);
 
     // Returns the camera of a canvas, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for one whose zoom is not above 0.
-    [[nodiscard]] static Camera toCamera(const Canvases2DClient::Camera& camera);
-    void beginTarget(const graphics::RenderTarget& target, const Camera& camera, const Canvases2DClient::Canvas& canvas);
+    [[nodiscard]] static Camera2D toCamera(const Canvases2DClient::Camera& camera);
+    void beginTarget(const graphics::RenderTarget& target, const Camera2D& camera, const Canvases2DClient::Canvas& canvas);
 
     Renderer2D& renderer;
     DrawLists2DService& lists;
     core::Engine* engine = nullptr;
 
     // The occluder that the last call drew, whose points keep their room for the next one.
-    lighting2d::Occluder outline;
+    lighting2d::Occluder2D outline;
 };
 
 } // namespace haylen::graphics2d

@@ -8,10 +8,10 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/ModelTool.hpp"
 #include "support/GltfFiles.hpp"
@@ -81,7 +81,7 @@ TEST_F(CollisionBakerTest, SplitsTheMeshOfAMovingColliderIntoHullsThatTheFileKee
     ASSERT_EQ(run({"collision", "--app", folder, "--model", "models/boxes.glb", "--max-hulls", "8", "--resolution", "100000"}), 0) << errors.str();
 
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-    const gltf::Document document = gltf::Reader::read(*package, "models/boxes.glb");
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, "models/boxes.glb");
     const std::size_t hulls = document.nodes[0].children.size();
     ASSERT_GE(hulls, 3U);
     ASSERT_LE(hulls, 8U);
@@ -90,17 +90,17 @@ TEST_F(CollisionBakerTest, SplitsTheMeshOfAMovingColliderIntoHullsThatTheFileKee
     for (const std::size_t child : document.nodes[0].children) {
         const haylen::core::Json& geometry = document.nodes[child].extensions.at("KHR_physics_rigid_bodies").at("collider").at("geometry");
         EXPECT_TRUE(geometry.at("convexHull"));
-        const gltf::Accessor& points = document.accessors[document.meshes[geometry.at("mesh").get<std::size_t>()].primitives[0].findAttribute("POSITION").value()];
+        const gltf::GltfAccessor3D& points = document.accessors[document.meshes[geometry.at("mesh").get<std::size_t>()].primitives[0].findAttribute("POSITION").value()];
         const double center = std::round(points.max[0] / 1.5) * 1.5;
         EXPECT_GE(points.min[0], center - 0.5 - kVoxel) << "A hull spans the gap before the box at " << center << ".";
         EXPECT_LE(points.max[0], center + 0.5 + kVoxel) << "A hull spans the gap after the box at " << center << ".";
     }
 
-    physics3d::jolt::Backend backend;
-    physics3d::World world({}, backend);
+    physics3d::jolt::Backend3D backend;
+    physics3d::PhysicsWorld3D world({}, backend);
     physics3d::GltfPhysics3D physics(world, document, {});
     ASSERT_TRUE(physics.findBody(0));
-    EXPECT_EQ(physics.findBody(0)->getType(), physics3d::Body::Type::Dynamic);
+    EXPECT_EQ(physics.findBody(0)->getType(), physics3d::Body3D::Type::Dynamic);
     EXPECT_NEAR(physics.findBody(0)->getShape()->getVolume(), 3.0, 3.0 * kVoxel);
 }
 

@@ -10,11 +10,11 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backend3DClient.hpp"
 #include "haylen/3d/physics/Bodies3DClient.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/ContactListener3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Shapes3DClient.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -37,7 +37,7 @@ class ContractBodies3DTest : public ::testing::Test {
       public:
         AskingListener(Worlds3DClient service, HaylenHandle asked) noexcept : worlds(service), world(asked) {}
 
-        [[nodiscard]] bool validate(const Body&, const Body&) override {
+        [[nodiscard]] bool validate(const Body3D&, const Body3D&) override {
             try {
                 static_cast<void>(worlds.getGravity(world));
             } catch (const core::ContractError& failure) {
@@ -82,7 +82,7 @@ class ContractBodies3DTest : public ::testing::Test {
 
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-bumpers", .entry = &haylen_plugin_c_bumpers}}}};
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World> world;
+    std::shared_ptr<PhysicsWorld3D> world;
     std::shared_ptr<nodes3d::NodeTree3D> tree;
     nodes3d::Node3D bumper;
     nodes3d::Node3D ball;
@@ -103,7 +103,7 @@ TEST_F(ContractBodies3DTest, APluginSeesTheBodyOfANodeAndThrowsItWhereItTouches)
     }
 
     ASSERT_EQ(bumpers().getBumps(bumpersObject.self), 1U);
-    const std::optional<Body> thrown = physics().findBody(ballBody);
+    const std::optional<Body3D> thrown = physics().findBody(ballBody);
     ASSERT_TRUE(thrown.has_value());
     EXPECT_GT(thrown->getLinearVelocity().y, 0.3F * static_cast<float>(TEST_BUMPER_SPEED));
 }

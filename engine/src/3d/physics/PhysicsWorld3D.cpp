@@ -1,0 +1,1128 @@
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <format>
+#include <stdexcept>
+#include <utility>
+
+#include "3d/physics/ArticulationIslands3D.hpp"
+#include "3d/physics/JointValidator3D.hpp"
+#include "3d/physics/PortableState3D.hpp"
+#include "3d/physics/QueryJobs3D.hpp"
+#include "3d/physics/QueryValidator3D.hpp"
+#include "3d/physics/WorldSlots3D.hpp"
+#include "haylen/3d/physics/Articulation3D.hpp"
+#include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/CharacterMotion3D.hpp"
+#include "haylen/3d/physics/RigidCharacter3D.hpp"
+#include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
+#include "haylen/core/Fnv1a.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Log.hpp"
+#include "physics/StepScope.hpp"
+
+namespace haylen::physics3d {
+
+debug::ObjectCounter& PhysicsWorld3D::bodyCounter = *new debug::ObjectCounter("PhysicsBody3D", debug::ObjectCounter::Kind::Native);
+
+void PhysicsWorld3D::describe(core::TypeBuilder<PhysicsWorld3D>& type) {
+    const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
+    type.name("PhysicsWorld3D");
+    type.property<&PhysicsWorld3D::getGravity, &PhysicsWorld3D::setGravity>("gravity", {.flags = {.serialize = true, .animate = true, .inspect = true}, .unit = "meters per second squared"});
+    type.property<&PhysicsWorld3D::getCollisionSteps, &PhysicsWorld3D::setCollisionSteps>("collisionSteps", {.flags = kept});
+    type.property<&PhysicsWorld3D::getVelocitySteps, &PhysicsWorld3D::setVelocitySteps>("velocitySteps", {.flags = kept});
+    type.property<&PhysicsWorld3D::getPositionSteps, &PhysicsWorld3D::setPositionSteps>("positionSteps", {.flags = kept});
+    type.property<&PhysicsWorld3D::isSleepEnabled, &PhysicsWorld3D::setSleepEnabled>("sleepEnabled", {.flags = kept});
+    type.property<&PhysicsWorld3D::getTimeBeforeSleep, &PhysicsWorld3D::setTimeBeforeSleep>("timeBeforeSleep", {.flags = kept, .unit = "seconds"});
+    type.property<&PhysicsWorld3D::getSleepVelocity, &PhysicsWorld3D::setSleepVelocity>("sleepVelocity", {.flags = kept, .unit = "meters per second"});
+    type.property<&PhysicsWorld3D::getSpeculativeContactDistance, &PhysicsWorld3D::setSpeculativeContactDistance>("speculativeContactDistance", {.flags = kept, .unit = "meters"});
+    type.property<&PhysicsWorld3D::getPenetrationSlop, &PhysicsWorld3D::setPenetrationSlop>("penetrationSlop", {.flags = kept, .unit = "meters"});
+    type.property<&PhysicsWorld3D::getRestitutionThreshold, &PhysicsWorld3D::setRestitutionThreshold>("restitutionThreshold", {.flags = kept, .unit = "meters per second"});
+    type.property<&PhysicsWorld3D::getHitThreshold, &PhysicsWorld3D::setHitThreshold>("hitThreshold", {.flags = kept, .unit = "meters per second"});
+    type.property<&PhysicsWorld3D::hasEnhancedInternalEdgeRemoval, &PhysicsWorld3D::setEnhancedInternalEdgeRemoval>("enhancedInternalEdgeRemoval", {.flags = kept});
+    type.property<&PhysicsWorld3D::getBackendName>("backend", {.flags = {.inspect = true}});
+}
+
+void PhysicsWorld3D::checkStepTime(float deltaSeconds) {
+    if (!std::isfinite(deltaSeconds) || deltaSeconds < 0.0F) {
+        throw std::invalid_argument("A step of a 3D physics world takes a time of zero seconds or more.");
+    }
+}
+
+// The slot of the world comes last, once the backend made the simulation, so a world that fails to start holds none.
+PhysicsWorld3D::PhysicsWorld3D(const WorldSettings3D& initial, Backend3D& source, core::JobSystem* jobSystem) : settings(initial), backend(source), jobs(jobSystem) {
+    settings.validate();
+    if (settings.threads > 1 && jobSystem == nullptr) {
+        throw std::invalid_argument("A 3D physics world that steps on more than one thread needs the job system of the engine.");
+    }
+
+    simulation = source.createSimulation(settings, jobSystem);
+    activeBodies.reserve(static_cast<std::size_t>(settings.maxBodies));
+    if (settings.interpolate) {
+        motions.resize(static_cast<std::size_t>(settings.maxBodies));
+    }
+
+    key = WorldSlots3D::acquire();
+}
+
+PhysicsWorld3D::~PhysicsWorld3D() {
+    destroy();
+}
+
+// The helpers that hold parts of the simulation let go of them first, while the simulation still lives.
+void PhysicsWorld3D::destroy() noexcept {
+    if (simulation == nullptr || ending) {
+        return;
+    }
+
+    finishReads();
+    ending = true;
+    while (std::exchange(destroyHooksWait, false)) {
+        destroyHooks.emit();
+    }
+
+    destroyHooks.clear();
+
+    WorldSlots3D::release(key);
+    key = 0;
+    beforeHooks.clear();
+    afterHooks.clear();
+    originHooks.clear();
+    breakables.clear();
+    softAttachments.clear();
+    jointBreaks.clear();
+    listeners.clear();
+    contactRules = {};
+    contactBegins.clear();
+    contactPersists.clear();
+    contactEnds.clear();
+    contactHits.clear();
+    sensorBegins.clear();
+    sensorEnds.clear();
+    wokenBodies.clear();
+    sleepingBodies.clear();
+    simulation.reset();
+    bodyCounter.remove(bodyCount);
+    bodyCount = 0;
+}
+
+Simulation3D& PhysicsWorld3D::getSimulation() const {
+    if (simulation == nullptr) {
+        throw std::logic_error("The 3D physics world was destroyed.");
+    }
+
+    return *simulation;
+}
+
+Body3D PhysicsWorld3D::addBody(const Body3D::Options& options) {
+    Simulation3D& simulated = changeSimulation();
+    options.validate(getBackendName());
+
+    Body3D::Options resolved = options;
+    resolved.rotation = options.rotation.getNormalized();
+    resolved.enhancedInternalEdgeRemoval = options.enhancedInternalEdgeRemoval.value_or(settings.enhancedInternalEdgeRemoval);
+    return adoptBody(simulated.addBody(resolved));
+}
+
+SoftBody3D PhysicsWorld3D::addSoftBody(const SoftBody3D::Options& options) {
+    Simulation3D& simulated = changeSimulation();
+    options.validate(getBackendName());
+
+    SoftBody3D::Options resolved = options;
+    resolved.rotation = options.rotation.getNormalized();
+    const std::optional<Simulation3D::SoftBodyId> id = simulated.addSoftBody(resolved);
+    if (!id) {
+        throw std::length_error("The 3D physics world holds \"maxBodies\" bodies already, rigid and soft together. Raise \"maxBodies\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world, or destroy bodies it no longer needs.");
+    }
+
+    return {this, key, *id};
+}
+
+void PhysicsWorld3D::querySoftBodies(const math::Box3D& box, std::vector<SoftBody3D>& softBodies, std::uint32_t mask) {
+    getSimulation().collectSoftBodies(box, mask, softBodyIds);
+    softBodies.clear();
+    for (const Simulation3D::SoftBodyId id : softBodyIds) {
+        softBodies.emplace_back(this, key, id);
+    }
+}
+
+void PhysicsWorld3D::destroySoftBody(Simulation3D::SoftBodyId id) {
+    changeSimulation().destroySoftBody(id);
+    std::erase_if(softAttachments, [id](const SoftAttachment& each) { return each.softBody == id; });
+}
+
+// The vertex attaches where it stands now, in the space of the body.
+void PhysicsWorld3D::attachSoftVertex(Simulation3D::SoftBodyId softBody, std::uint32_t vertex, const Body3D& body) {
+    Simulation3D& simulated = changeSimulation();
+    const std::size_t count = simulated.getSoftBodyShape(softBody)->getVertexCount();
+    softVertices.resize(count * 3);
+    simulated.readSoftBodyVertices(softBody, SoftBody3D::VertexData::Position, softVertices);
+
+    const math::Vec3 point{softVertices[vertex * 3], softVertices[vertex * 3 + 1], softVertices[vertex * 3 + 2]};
+    const Body3D::Transform transform = simulated.getBodyTransform(body.getId());
+    const math::Vec3 local = transform.rotation.getInverse().rotate(point - transform.position);
+    detachSoftVertex(softBody, vertex);
+    simulated.setSoftBodyVertexPinned(softBody, vertex, true);
+    softAttachments.push_back({.softBody = softBody, .vertex = vertex, .body = body.getId(), .local = local});
+}
+
+void PhysicsWorld3D::detachSoftVertex(Simulation3D::SoftBodyId softBody, std::uint32_t vertex) {
+    const auto found = std::ranges::find_if(softAttachments, [softBody, vertex](const SoftAttachment& each) { return each.softBody == softBody && each.vertex == vertex; });
+    if (found == softAttachments.end()) {
+        return;
+    }
+
+    softAttachments.erase(found);
+    simulation->setSoftBodyVertexPinned(softBody, vertex, true);
+}
+
+// The body moves its point at its velocity through the step, so the vertex reaches the point where the body carries it by the end of the step.
+void PhysicsWorld3D::moveAttachedVertices(float deltaSeconds) {
+    if (deltaSeconds <= 0.0F) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < softAttachments.size();) {
+        const SoftAttachment& attachment = softAttachments[index];
+        if (!simulation->isSoftBodyValid(attachment.softBody)) {
+            softAttachments[index] = softAttachments.back();
+            softAttachments.pop_back();
+            continue;
+        }
+
+        if (!simulation->isBodyValid(attachment.body)) {
+            simulation->setSoftBodyVertexPinned(attachment.softBody, attachment.vertex, true);
+            softAttachments[index] = softAttachments.back();
+            softAttachments.pop_back();
+            continue;
+        }
+
+        const Body3D::Transform transform = simulation->getBodyTransform(attachment.body);
+        const math::Vec3 point = transform.position + transform.rotation.rotate(attachment.local);
+        const bool moving = simulation->hasBodyFlag(attachment.body, Body3D::Flag::Enabled);
+        const math::Vec3 velocity = moving ? simulation->getVelocityAt(attachment.body, point) : math::Vec3{};
+        simulation->moveSoftBodyVertex(attachment.softBody, attachment.vertex, point + velocity * deltaSeconds, deltaSeconds);
+        ++index;
+    }
+}
+
+Body3D PhysicsWorld3D::adoptBody(std::optional<Simulation3D::BodyId> id) {
+    if (!id) {
+        throw std::length_error("The 3D physics world holds \"maxBodies\" bodies already. Raise \"maxBodies\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world, or destroy bodies it no longer needs.");
+    }
+
+    ++bodyCount;
+    bodyCounter.add();
+    return {this, key, *id};
+}
+
+void PhysicsWorld3D::forgetBody(Simulation3D::BodyId id) {
+    forgetMotion(id);
+    destroyedBodies.push_back(id);
+    --bodyCount;
+    bodyCounter.remove();
+}
+
+void PhysicsWorld3D::forgetMotion(Simulation3D::BodyId id) {
+    if (motions.empty()) {
+        return;
+    }
+
+    motions[simulation->getBodySlot(id)].id = 0;
+}
+
+void PhysicsWorld3D::collectAwakeBodies(std::vector<Body3D>& bodies) {
+    getSimulation().collectActiveBodies(activeBodies);
+    bodies.clear();
+    for (const Simulation3D::BodyId id : activeBodies) {
+        bodies.push_back({this, key, id});
+    }
+}
+
+void PhysicsWorld3D::takeDestroyedBodies(std::vector<std::uint64_t>& ids) {
+    ids.insert(ids.end(), destroyedBodies.begin(), destroyedBodies.end());
+    destroyedBodies.clear();
+}
+
+void PhysicsWorld3D::checkLive() const {
+    static_cast<void>(getSimulation());
+}
+
+Simulation3D& PhysicsWorld3D::changeSimulation() {
+    Simulation3D& simulated = getSimulation();
+    finishReads();
+    return simulated;
+}
+
+bool PhysicsWorld3D::PendingRead::isWaiting() const noexcept {
+    return batch->casting && batch->casts == cast;
+}
+
+void PhysicsWorld3D::finishReads() {
+    for (const PendingRead& read : pendingReads) {
+        read.jobs->finish();
+    }
+
+    std::erase_if(pendingReads, [](const PendingRead& read) { return !read.isWaiting(); });
+}
+
+// A hook before the step may start a batch of queries, so the step finishes the reads after the hooks. The articulations solve after every hook before the step, so the pushes that those hooks give the bodies that carry them reach their trees in the same step, and their islands go in the order they were made.
+void PhysicsWorld3D::step(float deltaSeconds) {
+    checkLive();
+    checkStepTime(deltaSeconds);
+    const physics::StepScope scope(stepping);
+    beforeHooks.emit(deltaSeconds);
+    if (simulation == nullptr) {
+        return;
+    }
+
+    if (articulationIslands != nullptr) {
+        articulationIslands->step(*this, articulations, deltaSeconds);
+    }
+
+    moveAttachedVertices(deltaSeconds);
+    const Simulation3D::StepReport report = advance(deltaSeconds);
+    if (articulationIslands != nullptr) {
+        articulationIslands->rest();
+    }
+
+    lastStep = deltaSeconds;
+    reportLimits(report);
+    collectEvents();
+    breakJoints();
+    if (settings.interpolate) {
+        recordMotion();
+    }
+
+    afterHooks.emit(deltaSeconds);
+}
+
+Simulation3D::StepReport PhysicsWorld3D::advance(float deltaSeconds) {
+    Simulation3D& simulated = changeSimulation();
+    const physics::StepScope scope(advancing);
+    return simulated.step(deltaSeconds);
+}
+
+void PhysicsWorld3D::checkJointBodies(Joint3D::Type type, const Body3D& first, const std::optional<Body3D>& second, const Joint3D::Options& options) const {
+    const auto ours = [this](const Body3D& body) { return body.getWorldKey() == key && simulation->isBodyValid(body.getId()); };
+    if (!ours(first) || (second && !ours(*second))) {
+        throw std::invalid_argument("A 3D joint holds live bodies of its own world.");
+    }
+
+    if (second && *second == first) {
+        throw std::invalid_argument("A 3D joint holds two different bodies, or one body and the world.");
+    }
+
+    const bool needsSecond = type == Joint3D::Type::Path || type == Joint3D::Type::Gear || type == Joint3D::Type::RackAndPinion || type == Joint3D::Type::Pulley;
+    if (needsSecond && !second) {
+        throw std::invalid_argument(std::format("A joint of the type \"{}\" needs a second body.", core::EnumNames<Joint3D::Type>::name(type)));
+    }
+
+    if (type != Joint3D::Type::Gear && type != Joint3D::Type::RackAndPinion) {
+        return;
+    }
+
+    const Joint3D::Type secondType = type == Joint3D::Type::Gear ? Joint3D::Type::Hinge : Joint3D::Type::Slider;
+    for (std::size_t index = 0; index < options.joints.size(); ++index) {
+        const Joint3D& joint = options.joints[index];
+        const Joint3D::Type expected = index == 0 ? Joint3D::Type::Hinge : secondType;
+        if (joint.getWorldKey() != key || !simulation->isJointValid(joint.getId()) || simulation->getJointType(joint.getId()) != expected) {
+            throw std::invalid_argument(std::format("A joint of the type \"{}\" takes as its joints {} of its own world.", core::EnumNames<Joint3D::Type>::name(type), type == Joint3D::Type::Gear ? "two live hinges" : "a live hinge and a live slider"));
+        }
+    }
+}
+
+Joint3D PhysicsWorld3D::addJoint(Joint3D::Type type, const Body3D& first, const std::optional<Body3D>& second, const Joint3D::Options& options) {
+    Simulation3D& simulated = changeSimulation();
+    checkJointBodies(type, first, second, options);
+    JointValidator3D::checkOptions(type, options);
+
+    const std::optional<Simulation3D::BodyId> secondId = second ? std::optional<Simulation3D::BodyId>(second->getId()) : std::nullopt;
+    const Simulation3D::JointId id = simulated.addJoint(type, first.getId(), secondId, options);
+    if (options.breakForce || options.breakTorque) {
+        breakables.push_back({.id = id, .limits = {.force = options.breakForce, .torque = options.breakTorque}});
+    }
+
+    return {this, key, id};
+}
+
+void PhysicsWorld3D::destroyJoint(Simulation3D::JointId id) {
+    changeSimulation().destroyJoint(id);
+    std::erase_if(breakables, [id](const Breakable& each) { return each.id == id; });
+}
+
+PhysicsWorld3D::BreakLimits PhysicsWorld3D::getBreakLimits(Simulation3D::JointId id) const {
+    const auto found = std::ranges::find_if(breakables, [id](const Breakable& each) { return each.id == id; });
+    return found != breakables.end() ? found->limits : BreakLimits{};
+}
+
+void PhysicsWorld3D::setBreakLimits(Simulation3D::JointId id, const BreakLimits& limits) {
+    std::erase_if(breakables, [id](const Breakable& each) { return each.id == id; });
+    if (limits.force || limits.torque) {
+        breakables.push_back({.id = id, .limits = limits});
+    }
+}
+
+// A joint that its body took with it leaves the list here, and a joint loaded past a limit is destroyed and recorded once.
+void PhysicsWorld3D::breakJoints() {
+    jointBreaks.clear();
+    for (std::size_t index = 0; index < breakables.size();) {
+        const Breakable& breakable = breakables[index];
+        if (!simulation->isJointValid(breakable.id)) {
+            breakables[index] = breakables.back();
+            breakables.pop_back();
+            continue;
+        }
+
+        const Joint3D::Load load = simulation->getJointLoad(breakable.id);
+        const bool forced = breakable.limits.force && load.force > *breakable.limits.force;
+        const bool twisted = breakable.limits.torque && load.torque > *breakable.limits.torque;
+        if (!forced && !twisted) {
+            ++index;
+            continue;
+        }
+
+        const auto [firstId, secondId] = simulation->getJointBodies(breakable.id);
+        const std::optional<Body3D> second = secondId ? std::optional<Body3D>(Body3D{this, key, *secondId}) : std::nullopt;
+        jointBreaks.push_back({.joint = {this, key, breakable.id}, .first = {this, key, firstId}, .second = second, .load = load});
+        simulation->destroyJoint(breakable.id);
+        breakables[index] = breakables.back();
+        breakables.pop_back();
+    }
+}
+
+core::Connection PhysicsWorld3D::addStepHook(StepPhase phase, StepHook hook, core::Lifetime owner) {
+    checkLive();
+    core::Signal<float>& hooks = phase == StepPhase::Before ? beforeHooks : afterHooks;
+    return hooks.connect(std::move(hook), {.owner = std::move(owner)});
+}
+
+core::Connection PhysicsWorld3D::addDestroyHook(std::function<void()> hook, core::Lifetime owner) {
+    checkLive();
+    destroyHooksWait = true;
+    return destroyHooks.connect(std::move(hook), {.once = true, .owner = std::move(owner)});
+}
+
+core::Connection PhysicsWorld3D::addOriginHook(OriginHook hook, core::Lifetime owner) {
+    checkLive();
+    return originHooks.connect(std::move(hook), {.owner = std::move(owner)});
+}
+
+void PhysicsWorld3D::shiftOrigin(math::Vec3 offset) {
+    if (!offset.isFinite()) {
+        throw std::invalid_argument("The offset of the origin of a 3D physics world must be a vector of three finite numbers.");
+    }
+
+    if (stepping) {
+        throw std::logic_error("The origin of a 3D physics world cannot move inside a step of the world. Move it before or after the step.");
+    }
+
+    changeSimulation().shiftOrigin(offset);
+    origin += math::DVec3::fromVec3(offset);
+    for (const PendingRead& read : pendingReads) {
+        if (read.isWaiting()) {
+            read.batch->shift(offset);
+        }
+    }
+
+    for (std::vector<ContactEvent3D>* contacts : {&contactBegins, &contactPersists, &contactEnds, &contactHits}) {
+        for (ContactEvent3D& contact : *contacts) {
+            for (ContactPoint3D& point : contact.points) {
+                point.point -= offset;
+            }
+        }
+    }
+
+    for (Motion& motion : motions) {
+        motion.previous.position -= offset;
+        motion.current.position -= offset;
+    }
+
+    originHooks.emit(offset);
+}
+
+// The simulation moves by floats, which hold a move of whole meters exactly up to thousands of kilometers, so a longer or a finer one takes a few moves until nothing is left.
+void PhysicsWorld3D::setOrigin(math::DVec3 value) {
+    if (!value.isFinite()) {
+        throw std::invalid_argument("The origin of a 3D physics world must be a point of three finite numbers.");
+    }
+
+    for (math::Vec3 offset = (value - origin).toVec3(); offset != math::Vec3{} && simulation != nullptr; offset = (value - origin).toVec3()) {
+        shiftOrigin(offset);
+    }
+
+    origin = value;
+}
+
+// A body that moved in the step before keeps its transform of that step as the previous one, and a body seen moving for the first time starts from where it is.
+void PhysicsWorld3D::recordMotion() {
+    ++motionStep;
+    simulation->collectActiveBodies(activeBodies);
+    for (const Simulation3D::BodyId id : activeBodies) {
+        Motion& motion = motions[simulation->getBodySlot(id)];
+        const Body3D::Transform current = simulation->getBodyTransform(id);
+        const bool continues = motion.id == id && motion.step + 1 == motionStep;
+        motion.previous = continues ? motion.current : current;
+        motion.current = current;
+        motion.id = id;
+        motion.step = motionStep;
+    }
+}
+
+Body3D::Transform PhysicsWorld3D::blendMotion(Simulation3D::BodyId id, float blend) const {
+    const Motion& motion = motions[simulation->getBodySlot(id)];
+    if (motion.id != id || motion.step != motionStep) {
+        return simulation->getBodyTransform(id);
+    }
+
+    return {.position = math::Vec3::lerp(motion.previous.position, motion.current.position, blend), .rotation = math::Quat::slerp(motion.previous.rotation, motion.current.rotation, blend)};
+}
+
+Body3D::Transform PhysicsWorld3D::getInterpolatedTransform(const Body3D& body, float blend) const {
+    if (!settings.interpolate) {
+        throw std::logic_error("Only a 3D physics world made with \"interpolate\" blends the transforms of its bodies.");
+    }
+
+    if (body.getWorldKey() != key || !body.isValid()) {
+        throw std::invalid_argument("Body transforms need live bodies of this world.");
+    }
+
+    return blendMotion(body.getId(), std::clamp(blend, 0.0F, 1.0F));
+}
+
+void PhysicsWorld3D::checkTransforms(std::span<const Body3D> bodies, std::size_t valueCount) const {
+    checkLive();
+    if (valueCount < bodies.size() * kTransformFloats) {
+        throw std::invalid_argument("Body transforms take seven floats for each body.");
+    }
+
+    for (const Body3D& body : bodies) {
+        if (body.getWorldKey() != key || !simulation->isBodyValid(body.getId())) {
+            throw std::invalid_argument("Body transforms need live bodies of this world.");
+        }
+    }
+}
+
+void PhysicsWorld3D::collectIds(std::span<const Body3D> bodies) const {
+    transformIds.clear();
+    for (const Body3D& body : bodies) {
+        transformIds.push_back(body.getId());
+    }
+}
+
+void PhysicsWorld3D::readTransforms(std::span<const Body3D> bodies, std::span<float> values, std::optional<float> blend) const {
+    checkTransforms(bodies, values.size());
+    if (blend && !settings.interpolate) {
+        throw std::logic_error("Only a 3D physics world made with \"interpolate\" blends the transforms of its bodies.");
+    }
+
+    if (!blend) {
+        collectIds(bodies);
+        simulation->readBodyTransforms(transformIds, values.first(bodies.size() * kTransformFloats));
+        return;
+    }
+
+    const float amount = std::clamp(*blend, 0.0F, 1.0F);
+    for (std::size_t index = 0; index < bodies.size(); ++index) {
+        const Body3D::Transform transform = blendMotion(bodies[index].getId(), amount);
+        const std::span<float> target = values.subspan(index * kTransformFloats, kTransformFloats);
+        target[0] = transform.position.x;
+        target[1] = transform.position.y;
+        target[2] = transform.position.z;
+        target[3] = transform.rotation.x;
+        target[4] = transform.rotation.y;
+        target[5] = transform.rotation.z;
+        target[6] = transform.rotation.w;
+    }
+}
+
+// The rotations are normalized here, so a buffer of rotations that drifted from a length of one still places the bodies.
+void PhysicsWorld3D::writeTransforms(std::span<const Body3D> bodies, std::span<const float> values) {
+    checkTransforms(bodies, values.size());
+    for (std::size_t index = 0; index < bodies.size(); ++index) {
+        const std::span<const float> source = values.subspan(index * kTransformFloats, kTransformFloats);
+        const math::Vec3 position{source[0], source[1], source[2]};
+        const math::Quat rotation{source[3], source[4], source[5], source[6]};
+        if (!position.isFinite() || !std::isfinite(rotation.getLength()) || rotation.getLength() <= 0.0F) {
+            throw std::invalid_argument("Body transforms take finite positions and rotations that are not zero.");
+        }
+    }
+
+    collectIds(bodies);
+    changeSimulation().writeBodyTransforms(transformIds, values.first(bodies.size() * kTransformFloats));
+    for (const Simulation3D::BodyId id : transformIds) {
+        forgetMotion(id);
+    }
+}
+
+// A full cache leaves contacts out of the step, so bodies may sink into each other, so each is a limit of the settings that the developer raises.
+void PhysicsWorld3D::reportLimits(const Simulation3D::StepReport& report) {
+    if (report.bodyPairsFull && !reported.bodyPairsFull) {
+        reported.bodyPairsFull = true;
+        core::Log::warning("A step of a 3D physics world found more pairs of touching bodies than \"maxBodyPairs\" holds, so it left contacts out. Raise \"maxBodyPairs\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world.");
+    }
+
+    if (report.contactConstraintsFull && !reported.contactConstraintsFull) {
+        reported.contactConstraintsFull = true;
+        core::Log::warning("A step of a 3D physics world found more contacts than \"maxContactConstraints\" holds, so it left contacts out. Raise \"maxContactConstraints\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world.");
+    }
+}
+
+void PhysicsWorld3D::reconfigure(const WorldSettings3D& changed) {
+    Simulation3D& simulated = changeSimulation();
+    changed.validate();
+    simulated.configure(changed);
+    settings = changed;
+}
+
+void PhysicsWorld3D::setGravity(math::Vec3 value) {
+    WorldSettings3D changed = settings;
+    changed.gravity = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setCollisionSteps(int value) {
+    WorldSettings3D changed = settings;
+    changed.collisionSteps = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setVelocitySteps(int value) {
+    WorldSettings3D changed = settings;
+    changed.velocitySteps = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setPositionSteps(int value) {
+    WorldSettings3D changed = settings;
+    changed.positionSteps = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setSleepEnabled(bool value) {
+    WorldSettings3D changed = settings;
+    changed.sleepEnabled = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setTimeBeforeSleep(float value) {
+    WorldSettings3D changed = settings;
+    changed.timeBeforeSleep = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setSleepVelocity(float value) {
+    WorldSettings3D changed = settings;
+    changed.sleepVelocity = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setSpeculativeContactDistance(float value) {
+    WorldSettings3D changed = settings;
+    changed.speculativeContactDistance = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setPenetrationSlop(float value) {
+    WorldSettings3D changed = settings;
+    changed.penetrationSlop = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setRestitutionThreshold(float value) {
+    WorldSettings3D changed = settings;
+    changed.restitutionThreshold = value;
+    reconfigure(changed);
+}
+
+void PhysicsWorld3D::setHitThreshold(float value) {
+    WorldSettings3D changed = settings;
+    changed.hitThreshold = value;
+    reconfigure(changed);
+}
+
+WorldStats3D PhysicsWorld3D::getStats() const {
+    return getSimulation().getStats();
+}
+
+void PhysicsWorld3D::drawDebug(const debug::DebugDrawClient& target) const {
+    if (isDestroyed()) {
+        return;
+    }
+
+    getSimulation().drawDebug(target);
+}
+
+// The trees of the articulations join the hash of the simulation, so a world without them keeps the hash of its simulation.
+std::uint64_t PhysicsWorld3D::computeStateHash() const {
+    const std::uint64_t simulated = getSimulation().computeStateHash();
+    if (articulations.empty() && characters.empty()) {
+        return simulated;
+    }
+
+    core::Fnv1a<std::uint64_t> hash(simulated);
+    for (const Character3D* character : characters) {
+        const auto [position, rotation] = character->motion->getTransform();
+        const math::Vec3 velocity = character->velocity;
+        for (const float value : {position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w, velocity.x, velocity.y, velocity.z}) {
+            hash.mix(std::bit_cast<std::uint32_t>(value));
+        }
+    }
+
+    for (const Articulation3D* articulation : articulations) {
+        articulation->mixState(hash);
+    }
+
+    return hash.getValue();
+}
+
+void PhysicsWorld3D::findGrounds() {
+    for (const RigidCharacter3D* character : rigidCharacters) {
+        character->motion->findGround();
+    }
+}
+
+void PhysicsWorld3D::save(WorldState3D& state) const {
+    checkLive();
+    const Simulation3D& simulated = getSimulation();
+    state.layout = simulated.computeLayoutHash();
+    state.origin = origin;
+    state.bytes.clear();
+    simulated.saveState(state.bytes);
+    state.velocities.clear();
+    for (const Character3D* character : characters) {
+        state.velocities.push_back(character->velocity);
+    }
+
+    state.articulations.clear();
+    for (const Articulation3D* articulation : articulations) {
+        articulation->writeState(state.articulations);
+    }
+}
+
+void PhysicsWorld3D::restore(const WorldState3D& state) {
+    checkLive();
+    if (!state.isSaved()) {
+        throw std::invalid_argument("No 3D physics world saved into this state. Save it with \"save\" before restoring it.");
+    }
+
+    std::size_t articulated = 0;
+    for (const Articulation3D* articulation : articulations) {
+        articulated += articulation->getStateSize();
+    }
+
+    if (state.layout != getSimulation().computeLayoutHash() || state.velocities.size() != characters.size() || state.articulations.size() != articulated) {
+        throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.");
+    }
+
+    // What helpers keep in the world moves to the origin of the state with the bodies, which then take their places of the state.
+    setOrigin(state.origin);
+    if (!changeSimulation().restoreState(state.bytes)) {
+        throw std::logic_error("Haylen hit an internal error while it restored the state of a 3D physics world. Please report it.");
+    }
+
+    for (std::size_t index = 0; index < characters.size(); ++index) {
+        characters[index]->velocity = state.velocities[index];
+    }
+
+    std::size_t offset = 0;
+    for (Articulation3D* articulation : articulations) {
+        const std::size_t size = articulation->getStateSize();
+        articulation->readState(std::span<const float>(state.articulations).subspan(offset, size));
+        offset += size;
+    }
+
+    for (Motion& motion : motions) {
+        motion.id = 0;
+    }
+
+    jointBreaks.clear();
+    collectEvents();
+    findGrounds();
+}
+
+void PhysicsWorld3D::encode(std::vector<std::byte>& bytes) const {
+    checkLive();
+    PortableState3D::save(*this, bytes);
+}
+
+void PhysicsWorld3D::decode(std::span<const std::byte> bytes) {
+    checkLive();
+    PortableState3D::restore(*this, bytes);
+    for (Motion& motion : motions) {
+        motion.id = 0;
+    }
+
+    jointBreaks.clear();
+    findGrounds();
+}
+
+ContactEvent3D PhysicsWorld3D::makeContact(const Simulation3D::Event& event) {
+    return {.first = {this, key, event.first}, .second = {this, key, event.second}, .normal = event.normal, .speed = event.speed, .tangentImpulse = event.tangentImpulse, .points = event.points, .pointCount = event.pointCount};
+}
+
+void PhysicsWorld3D::collectEvents() {
+    contactBegins.clear();
+    contactPersists.clear();
+    contactEnds.clear();
+    contactHits.clear();
+    sensorBegins.clear();
+    sensorEnds.clear();
+    wokenBodies.clear();
+    sleepingBodies.clear();
+    for (const Simulation3D::Event& event : simulation->getEvents()) {
+        switch (event.kind) {
+        case Simulation3D::Event::Kind::ContactBegin:
+            contactBegins.push_back(makeContact(event));
+            break;
+        case Simulation3D::Event::Kind::ContactPersist:
+            contactPersists.push_back(makeContact(event));
+            break;
+        case Simulation3D::Event::Kind::ContactEnd:
+            contactEnds.push_back(makeContact(event));
+            break;
+        case Simulation3D::Event::Kind::Hit:
+            contactHits.push_back(makeContact(event));
+            break;
+        case Simulation3D::Event::Kind::SensorBegin:
+            sensorBegins.push_back({.sensor = {this, key, event.first}, .visitor = {this, key, event.second}});
+            break;
+        case Simulation3D::Event::Kind::SensorEnd:
+            sensorEnds.push_back({.sensor = {this, key, event.first}, .visitor = {this, key, event.second}});
+            break;
+        case Simulation3D::Event::Kind::Wake:
+            wokenBodies.push_back({this, key, event.first});
+            break;
+        case Simulation3D::Event::Kind::Sleep:
+            sleepingBodies.push_back({this, key, event.first});
+            break;
+        }
+    }
+}
+
+void PhysicsWorld3D::addContactListener(ContactListener3D& listener) {
+    checkLive();
+    if (std::ranges::find(listeners, &listener) == listeners.end()) {
+        listeners.push_back(&listener);
+    }
+
+    updateContactHandler();
+}
+
+void PhysicsWorld3D::removeContactListener(ContactListener3D& listener) {
+    if (std::erase(listeners, &listener) > 0 && !isDestroyed()) {
+        updateContactHandler();
+    }
+}
+
+void PhysicsWorld3D::setContactRules(ContactRules3D value) {
+    checkLive();
+    value.validate();
+    contactRules = std::move(value);
+    updateContactHandler();
+}
+
+// The simulation asks the bridge only while the world holds listeners or rules.
+void PhysicsWorld3D::updateContactHandler() {
+    const bool needed = !listeners.empty() || !contactRules.empty();
+    changeSimulation().setContactHandler(needed ? &bridge : nullptr);
+}
+
+// The rules decide before the listeners, so a listener never hears a pair that the rules keep apart.
+bool PhysicsWorld3D::ListenerBridge::validate(Simulation3D::BodyId first, Simulation3D::BodyId second) {
+    const Simulation3D& simulated = world.getSimulation();
+    if (world.contactRules.ignores(simulated.getBodyFilter(first), simulated.getBodyFilter(second))) {
+        return false;
+    }
+
+    const Body3D firstBody{&world, world.key, first};
+    const Body3D secondBody{&world, world.key, second};
+    return std::ranges::all_of(world.listeners, [&](ContactListener3D* listener) { return listener->validate(firstBody, secondBody); });
+}
+
+void PhysicsWorld3D::ListenerBridge::adjust(const Simulation3D::Event& contact, ContactListener3D::Settings& material) {
+    const Simulation3D& simulated = world.getSimulation();
+    world.contactRules.adjust(simulated.getBodyFilter(contact.first), simulated.getBodyFilter(contact.second), material);
+    if (world.listeners.empty()) {
+        return;
+    }
+
+    const ContactEvent3D event = world.makeContact(contact);
+    for (ContactListener3D* listener : world.listeners) {
+        listener->adjust(event, material);
+    }
+}
+
+Simulation3D::QueryFilter PhysicsWorld3D::resolveFilter(const PhysicsQueryFilter3D& filter) {
+    ignoredIds.clear();
+    for (const Body3D& body : filter.ignore) {
+        if (body.getWorldKey() != key || !simulation->isBodyValid(body.getId())) {
+            throw std::invalid_argument("The bodies that a 3D physics query ignores must be live bodies of its world.");
+        }
+
+        ignoredIds.push_back(body.getId());
+    }
+
+    return {.mask = filter.mask, .sensors = filter.sensors, .ignored = ignoredIds};
+}
+
+// No body lies past the bounds of every body, so a ray reaches no farther than the far side of those bounds, which also gives a ray without end a length.
+std::optional<float> PhysicsWorld3D::reachOf(const math::Ray3D& ray, const math::Box3D& bounds) {
+    if (ray.length <= 0.0F || bounds.isEmpty()) {
+        return std::nullopt;
+    }
+
+    const float farSide = (bounds.getCenter() - ray.origin).getLength() + bounds.getHalfExtents().getLength();
+    return std::min(ray.length, farSide);
+}
+
+RaycastHit3D PhysicsWorld3D::makeHit(const Simulation3D::Hit& hit, float castLength, float reach) {
+    const float distance = hit.fraction * reach;
+    const float fraction = std::isinf(castLength) ? 0.0F : distance / castLength;
+    return {.hit = {.point = hit.point, .normal = hit.normal, .distance = distance, .fraction = fraction}, .body = {this, key, hit.body}, .shape = hit.child};
+}
+
+std::optional<RaycastHit3D> PhysicsWorld3D::castRay(const math::Ray3D& ray, Simulation3D::Collect collect, const PhysicsQueryFilter3D& filter) {
+    const Simulation3D& simulated = getSimulation();
+    QueryValidator3D::checkRay(ray);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    const std::optional<float> reach = reachOf(ray, simulated.getBounds());
+    if (!reach) {
+        return std::nullopt;
+    }
+
+    const std::optional<Simulation3D::Hit> hit = simulated.castRay({.origin = ray.origin, .direction = ray.direction, .length = *reach}, collect, resolved);
+    if (!hit) {
+        return std::nullopt;
+    }
+
+    return makeHit(*hit, ray.length, *reach);
+}
+
+std::optional<RaycastHit3D> PhysicsWorld3D::raycast(const math::Ray3D& ray, const PhysicsQueryFilter3D& filter) {
+    return castRay(ray, Simulation3D::Collect::Closest, filter);
+}
+
+std::optional<RaycastHit3D> PhysicsWorld3D::raycastAny(const math::Ray3D& ray, const PhysicsQueryFilter3D& filter) {
+    return castRay(ray, Simulation3D::Collect::Any, filter);
+}
+
+void PhysicsWorld3D::raycastAll(const math::Ray3D& ray, std::vector<RaycastHit3D>& hits, const PhysicsQueryFilter3D& filter) {
+    const Simulation3D& simulated = getSimulation();
+    QueryValidator3D::checkRay(ray);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    hits.clear();
+    const std::optional<float> reach = reachOf(ray, simulated.getBounds());
+    if (!reach) {
+        return;
+    }
+
+    simulated.castRayAll({.origin = ray.origin, .direction = ray.direction, .length = *reach}, resolved, queryHits);
+    for (const Simulation3D::Hit& hit : queryHits) {
+        hits.push_back(makeHit(hit, ray.length, *reach));
+    }
+}
+
+void PhysicsWorld3D::checkShapeQuery(const CollisionShape3D& shape, const Body3D::Transform& transform) const {
+    checkLive();
+    QueryValidator3D::checkShape(shape, getBackendName());
+    QueryValidator3D::checkTransform(transform);
+}
+
+std::optional<RaycastHit3D> PhysicsWorld3D::castShape(const CollisionShape3D& shape, const Body3D::Transform& start, math::Vec3 motion, Simulation3D::Collect collect, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, start);
+    QueryValidator3D::checkMotion(motion);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    const float length = motion.getLength();
+    if (length <= 0.0F) {
+        return std::nullopt;
+    }
+
+    const std::optional<Simulation3D::Hit> hit = simulation->castShape(shape, {.position = start.position, .rotation = start.rotation.getNormalized()}, motion, collect, resolved);
+    if (!hit) {
+        return std::nullopt;
+    }
+
+    return makeHit(*hit, length, length);
+}
+
+std::optional<RaycastHit3D> PhysicsWorld3D::castShape(const CollisionShape3D& shape, const Body3D::Transform& start, math::Vec3 motion, const PhysicsQueryFilter3D& filter) {
+    return castShape(shape, start, motion, Simulation3D::Collect::Closest, filter);
+}
+
+std::optional<RaycastHit3D> PhysicsWorld3D::castShapeAny(const CollisionShape3D& shape, const Body3D::Transform& start, math::Vec3 motion, const PhysicsQueryFilter3D& filter) {
+    return castShape(shape, start, motion, Simulation3D::Collect::Any, filter);
+}
+
+void PhysicsWorld3D::castShapeAll(const CollisionShape3D& shape, const Body3D::Transform& start, math::Vec3 motion, std::vector<RaycastHit3D>& hits, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, start);
+    QueryValidator3D::checkMotion(motion);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    hits.clear();
+    const float length = motion.getLength();
+    if (length <= 0.0F) {
+        return;
+    }
+
+    simulation->castShapeAll(shape, {.position = start.position, .rotation = start.rotation.getNormalized()}, motion, resolved, queryHits);
+    for (const Simulation3D::Hit& hit : queryHits) {
+        hits.push_back(makeHit(hit, length, length));
+    }
+}
+
+void PhysicsWorld3D::collideShape(const CollisionShape3D& shape, const Body3D::Transform& transform, std::vector<ShapeHit3D>& hits, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, transform);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    simulation->collideShape(shape, {.position = transform.position, .rotation = transform.rotation.getNormalized()}, resolved, queryHits);
+    hits.clear();
+    for (const Simulation3D::Hit& hit : queryHits) {
+        hits.push_back({.body = {this, key, hit.body}, .point = hit.point, .normal = hit.normal, .depth = hit.depth, .shape = hit.child});
+    }
+}
+
+void PhysicsWorld3D::collideContacts(const CollisionShape3D& shape, const Body3D::Transform& transform, std::vector<ShapeHit3D>& hits, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, transform);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    simulation->collideContacts(shape, {.position = transform.position, .rotation = transform.rotation.getNormalized()}, resolved, queryHits);
+    hits.clear();
+    for (const Simulation3D::Hit& hit : queryHits) {
+        hits.push_back({.body = {this, key, hit.body}, .point = hit.point, .normal = hit.normal, .depth = hit.depth, .shape = hit.child});
+    }
+}
+
+void PhysicsWorld3D::takeBodies(std::vector<Body3D>& bodies) {
+    bodies.clear();
+    for (const Simulation3D::BodyId id : queryBodies) {
+        bodies.push_back({this, key, id});
+    }
+}
+
+void PhysicsWorld3D::overlapShape(const CollisionShape3D& shape, const Body3D::Transform& transform, std::vector<Body3D>& bodies, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, transform);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    simulation->collideShape(shape, {.position = transform.position, .rotation = transform.rotation.getNormalized()}, resolved, queryHits);
+    queryBodies.clear();
+    for (const Simulation3D::Hit& hit : queryHits) {
+        queryBodies.push_back(hit.body);
+    }
+
+    std::ranges::sort(queryBodies);
+    const auto repeated = std::ranges::unique(queryBodies);
+    queryBodies.erase(repeated.begin(), repeated.end());
+    takeBodies(bodies);
+}
+
+void PhysicsWorld3D::queryPoint(math::Vec3 point, std::vector<Body3D>& bodies, const PhysicsQueryFilter3D& filter) {
+    const Simulation3D& simulated = getSimulation();
+    QueryValidator3D::checkPoint("point", point);
+    simulated.collidePoint(point, resolveFilter(filter), queryBodies);
+    takeBodies(bodies);
+}
+
+// A sphere without a radius is a point, which the shape of a sphere cannot be.
+void PhysicsWorld3D::querySphere(const math::Sphere3D& sphere, std::vector<Body3D>& bodies, const PhysicsQueryFilter3D& filter) {
+    const Simulation3D& simulated = getSimulation();
+    QueryValidator3D::checkSphere(sphere);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    if (sphere.radius > 0.0F) {
+        simulated.collideSphere(sphere, resolved, queryBodies);
+    } else {
+        simulated.collidePoint(sphere.center, resolved, queryBodies);
+    }
+
+    takeBodies(bodies);
+}
+
+void PhysicsWorld3D::queryBox(const math::Box3D& box, std::vector<Body3D>& bodies, const PhysicsQueryFilter3D& filter) {
+    const Simulation3D& simulated = getSimulation();
+    QueryValidator3D::checkBox(box);
+    simulated.overlapBounds(box, resolveFilter(filter), queryBodies);
+    takeBodies(bodies);
+}
+
+math::Box3D PhysicsWorld3D::prepareBatch(const RayBatch3D& batch) const {
+    const Simulation3D& simulated = getSimulation();
+    batch.requireIdle();
+    for (const math::Ray3D& ray : batch.rays) {
+        QueryValidator3D::checkRay(ray);
+    }
+
+    return simulated.getBounds();
+}
+
+void PhysicsWorld3D::castBatchRays(RayBatch3D& batch, std::size_t begin, std::size_t end, const Simulation3D::QueryFilter& filter, const math::Box3D& bounds) {
+    for (std::size_t index = begin; index < end; ++index) {
+        const math::Ray3D& ray = batch.rays[index];
+        std::optional<RaycastHit3D>& result = batch.hits[index];
+        result.reset();
+        const std::optional<float> reach = reachOf(ray, bounds);
+        if (!reach) {
+            continue;
+        }
+
+        const std::optional<Simulation3D::Hit> hit = simulation->castRay({.origin = ray.origin, .direction = ray.direction, .length = *reach}, Simulation3D::Collect::Closest, filter);
+        if (hit) {
+            result = makeHit(*hit, ray.length, *reach);
+        }
+    }
+}
+
+void PhysicsWorld3D::raycastBatch(RayBatch3D& batch, const PhysicsQueryFilter3D& filter) {
+    const math::Box3D bounds = prepareBatch(batch);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    if (jobs == nullptr || batch.size() <= kBatchChunk) {
+        castBatchRays(batch, 0, batch.size(), resolved, bounds);
+        return;
+    }
+
+    // clang-format off
+    jobs->parallelFor(0, batch.size(), kBatchChunk, [this, &batch, &resolved, &bounds](std::size_t begin, std::size_t end) {
+        castBatchRays(batch, begin, end, resolved, bounds);
+    });
+    // clang-format on
+}
+
+// The batch keeps its own copy of the bodies it ignores, since the filter of the call ends before the batch.
+void PhysicsWorld3D::raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const PhysicsQueryFilter3D& filter, std::function<void()> completion, core::Lifetime owner) {
+    if (jobs == nullptr) {
+        throw std::logic_error("A 3D physics world casts a ray batch in the background only with the job system of the engine.");
+    }
+
+    const math::Box3D bounds = prepareBatch(*batch);
+    const Simulation3D::QueryFilter resolved = resolveFilter(filter);
+    std::erase_if(pendingReads, [](const PendingRead& read) { return !read.isWaiting(); });
+    auto ignored = std::make_shared<const std::vector<Simulation3D::BodyId>>(resolved.ignored.begin(), resolved.ignored.end());
+    batch->casting = true;
+    ++batch->casts;
+
+    // clang-format off
+    std::function<void()> deliver = [batch, completion = std::move(completion), owner = std::move(owner)] {
+        batch->casting = false;
+        if (!owner.isEnded()) {
+            completion();
+        }
+    };
+    // clang-format on
+    QueryJobs3D::End end = [system = jobs, deliver] { system->postToFrame(deliver); };
+    if (batch->size() == 0) {
+        end();
+        return;
+    }
+
+    const Simulation3D::QueryFilter owned{.mask = resolved.mask, .sensors = resolved.sensors, .ignored = *ignored};
+    // clang-format off
+    QueryJobs3D::Chunk chunk = [this, batch, ignored, owned, bounds](std::size_t begin, std::size_t chunkEnd) {
+        castBatchRays(*batch, begin, chunkEnd, owned, bounds);
+    };
+    // clang-format on
+    auto reads = std::make_shared<QueryJobs3D>(batch->size(), kBatchChunk, std::move(chunk), std::move(end));
+    pendingReads.push_back({.jobs = reads, .batch = batch, .cast = batch->casts});
+    const std::size_t workers = std::min(jobs->getWorkerCount(), (batch->size() + kBatchChunk - 1) / kBatchChunk);
+    for (std::size_t worker = 0; worker < workers; ++worker) {
+        jobs->schedule([reads] { reads->run(); });
+    }
+}
+
+} // namespace haylen::physics3d

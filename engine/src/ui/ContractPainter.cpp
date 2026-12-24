@@ -8,7 +8,7 @@
 #include <span>
 #include <string>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/ui/Alignment.hpp"
@@ -32,7 +32,7 @@ void ContractPainter::strokeRect(math::Rect2D bounds, float radius, float width,
 }
 
 void ContractPainter::fillCircle(math::Vec2 center, float radius, math::Color color) noexcept {
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(center, {radius * 2.0F, radius * 2.0F}), .color = color});
+    painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(center, {radius * 2.0F, radius * 2.0F}), .color = color});
 }
 
 void ContractPainter::drawLine(math::Vec2 from, math::Vec2 to, float width, math::Color color) noexcept {

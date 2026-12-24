@@ -8,12 +8,12 @@
 #include "SparksPlugin.h"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/Emitters2DClient.hpp"
-#include "haylen/2d/particles/ModuleProvider.hpp"
-#include "haylen/2d/particles/ModulesClient.hpp"
+#include "haylen/2d/particles/Module2DProvider.hpp"
+#include "haylen/2d/particles/Modules2DClient.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
+#include "haylen/2d/particles/ParticleSystem2D.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
-#include "haylen/2d/particles/System.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -33,11 +33,11 @@ namespace haylen::particles2d {
 class Emitters2DServiceTest : public ::testing::Test {
   protected:
     // A module that puts out the torch it burns on: it destroys the node of its emitter in its first update.
-    class Rain final : public ModuleProvider {
+    class Rain final : public Module2DProvider {
       public:
         explicit Rain(nodes2d::Node2D value) : torch(std::move(value)) {}
 
-        void update(const ModuleClient::Step&) override {
+        void update(const Module2DClient::Step&) override {
             ++updates;
             torch.destroy();
         }
@@ -84,9 +84,9 @@ TEST_F(Emitters2DServiceTest, APluginPlaysAnEffectOfItsOwnAndSteersItsEmitters) 
     ASSERT_EQ(strike(count), HAYLEN_RESULT_OK) << message;
     EXPECT_EQ(count, 9U);
 
-    const std::shared_ptr<System> system = app.engine().getService<Particles2DPlugin>().getSystem(component);
+    const std::shared_ptr<ParticleSystem2D> system = app.engine().getService<Particles2DPlugin>().getSystem(component);
     ASSERT_TRUE(system);
-    const std::shared_ptr<Emitter> flash = system->findEmitter("flash");
+    const std::shared_ptr<ParticleEmitter2D> flash = system->findEmitter("flash");
     ASSERT_TRUE(flash);
     ASSERT_EQ(flash->getPositions().size(), 7U);
     EXPECT_EQ(flash->getPositions().front(), node.getPosition());
@@ -121,7 +121,7 @@ TEST_F(Emitters2DServiceTest, TheEffectOfAFileStaysLoadedWhileANodePlaysIt) {
 // The emitter whose module destroys its node ends its update first, and the particles of the other nodes go on.
 TEST_F(Emitters2DServiceTest, AModuleDestroysTheNodeOfItsEmitter) {
     Rain rain(node);
-    static_cast<void>(app.engine().getClient<ModulesClient>().add("test.rain", rain.getClient(), 0));
+    static_cast<void>(app.engine().getClient<Modules2DClient>().add("test.rain", rain.getClient(), 0));
     const Particles2DPlugin& plugin = app.engine().getService<Particles2DPlugin>();
     const graphics::Texture spark = app.engine().getGraphics().createTexture(graphics::Image(4, 4));
     const nodes::Component torch = addParticles();

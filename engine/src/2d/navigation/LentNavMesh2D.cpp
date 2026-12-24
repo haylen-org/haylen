@@ -154,7 +154,7 @@ NavMesh2DClient::FoundLink LentNavMesh2D::getLink(std::uint32_t id) {
     return {.found = true, .link = ContractTypes2D::toContract(answeredLink)};
 }
 
-void LentNavMesh2D::rebuild(const Geometry2D& geometry, math::Rect2D area) {
+void LentNavMesh2D::rebuild(const NavGeometry2D& geometry, math::Rect2D area) {
     // clang-format off
     core::ContractError::asInvalidResult([this, &geometry, area] {
         std::shared_ptr<const SourceGeometry2D> source = ContractTypes2D::fromContract(geometry);

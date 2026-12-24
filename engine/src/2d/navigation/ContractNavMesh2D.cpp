@@ -147,7 +147,7 @@ std::size_t ContractNavMesh2D::getLinkCount() const noexcept {
 
 void ContractNavMesh2D::rebuild(std::shared_ptr<const SourceGeometry2D> source, const math::Rect2D& area) {
     ContractTypes2D::GeometryLists lists;
-    const Geometry2D geometry = ContractTypes2D::toContract(*source, lists);
+    const NavGeometry2D geometry = ContractTypes2D::toContract(*source, lists);
     client.rebuild(geometry, area);
 }
 

@@ -15,7 +15,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/DrawList2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -505,7 +505,7 @@ TEST_F(NativeViewTest, DrawsThePictureOfAStreamViewAndHandsItTheInputOfItsNode) 
 
     const math::Rect2D bounds = getBounds(*gui, "camera");
     const auto drawn = inspect(getUi());
-    const auto picture = std::ranges::find_if(drawn.shapes, [&](const graphics2d::Shape& shape) { return shape.texture.isValid() && shape.bounds == bounds; });
+    const auto picture = std::ranges::find_if(drawn.shapes, [&](const graphics2d::Shape2D& shape) { return shape.texture.isValid() && shape.bounds == bounds; });
     ASSERT_NE(picture, drawn.shapes.end());
     EXPECT_FLOAT_EQ(picture->radii[0], 12.0F);
     EXPECT_FLOAT_EQ(view.getFrame().radii.x, 12.0F * toPixels({0.0F, 0.0F, 1.0F, 1.0F}).width);

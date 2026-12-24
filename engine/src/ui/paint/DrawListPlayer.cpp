@@ -236,10 +236,10 @@ void DrawListPlayer::collect(const Segment& segment, const DrawList& list, Range
 }
 
 // The radii run from the top left corner clockwise, so a mirror across the vertical axis swaps the corners of each side and a mirror across the horizontal axis swaps the corners of the top and the bottom.
-graphics2d::Shape DrawListPlayer::transformShape(const Segment& segment, const graphics2d::Shape& shape) noexcept {
+graphics2d::Shape2D DrawListPlayer::transformShape(const Segment& segment, const graphics2d::Shape2D& shape) noexcept {
     const math::Transform2D& transform = segment.transform;
     const float magnitude = getMagnitude(transform);
-    graphics2d::Shape placed = shape;
+    graphics2d::Shape2D placed = shape;
     placed.bounds = transformRect(transform, shape.bounds);
     for (std::size_t corner = 0; corner < placed.radii.size(); ++corner) {
         const std::size_t across = transform.a < 0.0F ? corner ^ 1U : corner;

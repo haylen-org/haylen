@@ -7,8 +7,8 @@
 #include <stdexcept>
 
 #include "2d/physics/QueryValidator2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray2D.hpp"
 
@@ -28,7 +28,7 @@ float Explosion2D::scaleAt(const Options& options, float distance) noexcept {
     return remaining;
 }
 
-void Explosion2D::validate(const World2D& world, const Options& options) {
+void Explosion2D::validate(const PhysicsWorld2D& world, const Options& options) {
     if (!(options.radius > 0.0F) || !std::isfinite(options.radius) || !std::isfinite(options.impulse)) {
         throw std::invalid_argument("An explosion needs a positive and finite radius and a finite impulse.");
     }
@@ -36,7 +36,7 @@ void Explosion2D::validate(const World2D& world, const Options& options) {
     QueryValidator2D::checkCircle({options.center, options.radius}, world.getPixelsPerMeter());
 }
 
-std::vector<Explosion2D::Hit> Explosion2D::apply(World2D& world, const Options& options) {
+std::vector<Explosion2D::Hit> Explosion2D::apply(PhysicsWorld2D& world, const Options& options) {
     validate(world, options);
 
     // Every dynamic body keeps the point of its solid parts closest to the center.

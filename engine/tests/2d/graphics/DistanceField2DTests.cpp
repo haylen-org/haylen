@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/DistanceField2D.hpp"
-#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/2d/lighting/Occluder2D.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -22,7 +22,7 @@ class DistanceField2DTest : public ::testing::Test {
         return DistanceField2D({.area = {0.0F, 0.0F, 100.0F, 100.0F}, .columns = 100, .rows = 100});
     }
 
-    [[nodiscard]] static lighting2d::Occluder makeSquare(math::Vec2 position, float half, bool closed) {
+    [[nodiscard]] static lighting2d::Occluder2D makeSquare(math::Vec2 position, float half, bool closed) {
         return {.points = {{-half, -half}, {half, -half}, {half, half}, {-half, half}}, .closed = closed, .position = position};
     }
 };
@@ -123,7 +123,7 @@ TEST_F(DistanceField2DTest, RefusesAreasCountsAndShapesItCannotMeasure) {
     EXPECT_THROW(field.build({.circles = circles}), std::invalid_argument);
     const std::array boxes{math::Rect2D{10.0F, 10.0F, 0.0F, 5.0F}};
     EXPECT_THROW(field.build({.boxes = boxes}), std::invalid_argument);
-    const std::array occluders{lighting2d::Occluder{.points = {{0.0F, 0.0F}, {5.0F, 0.0F}}}};
+    const std::array occluders{lighting2d::Occluder2D{.points = {{0.0F, 0.0F}, {5.0F, 0.0F}}}};
     EXPECT_THROW(field.build({.occluders = occluders}), std::invalid_argument);
     const std::array nowhere{makeSquare({std::numeric_limits<float>::quiet_NaN(), 0.0F}, 5.0F, true)};
     EXPECT_THROW(field.build({.occluders = nowhere}), std::invalid_argument);

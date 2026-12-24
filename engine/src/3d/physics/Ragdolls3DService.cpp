@@ -17,10 +17,10 @@
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Skeleton3DClient.hpp"
 #include "haylen/3d/animation/Skeletons3DClient.hpp"
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Ragdoll3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -56,7 +56,7 @@ Ragdolls3DClient::Options Ragdolls3DService::getDefaultOptions() noexcept {
 }
 
 HaylenHandle Ragdolls3DService::add(HaylenHandle world, HaylenOwner owner, const Ragdolls3DClient::Options& options) {
-    const std::shared_ptr<World> holder = worlds.require(world);
+    const std::shared_ptr<PhysicsWorld3D> holder = worlds.require(world);
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     const HaylenInstance skeleton = engine->getClient<animation3d::Skeletons3DClient>().getInstance(options.skeleton);
     Ragdoll3D::Options settings;
@@ -95,7 +95,7 @@ void Ragdolls3DService::remove(HaylenHandle world, HaylenHandle ragdoll) {
 }
 
 void Ragdolls3DService::listRagdolls(HaylenHandle world, HaylenSink ragdolls) {
-    const std::shared_ptr<World> holder = worlds.require(world);
+    const std::shared_ptr<PhysicsWorld3D> holder = worlds.require(world);
     const std::vector<Ragdoll3D*> every = holder->ragdolls;
     for (const Ragdoll3D* each : every) {
         if (isWhole(*each)) {
@@ -105,7 +105,7 @@ void Ragdolls3DService::listRagdolls(HaylenHandle world, HaylenSink ragdolls) {
 }
 
 HaylenHandle Ragdolls3DService::findOfBody(HaylenHandle world, HaylenHandle body) {
-    const Body asked = bodies.require(world, body);
+    const Body3D asked = bodies.require(world, body);
     for (const Ragdoll3D* each : asked.getWorld()->ragdolls) {
         for (std::size_t part = 0; part < each->getPartCount(); ++part) {
             if (each->getBody(part) == asked && isWhole(*each)) {
@@ -146,7 +146,7 @@ Ragdolls3DClient::PartState Ragdolls3DService::getPart(HaylenHandle world, Hayle
     }
 
     const auto place = static_cast<std::size_t>(index);
-    const std::optional<Joint> joint = asked.getJoint(place);
+    const std::optional<Joint3D> joint = asked.getJoint(place);
     return {.bone = asked.getOptions().parts[place].bone, .body = asked.getBody(place).getId(), .joint = joint ? joint->getId() : 0};
 }
 
@@ -201,7 +201,7 @@ BodyTransform3D Ragdolls3DService::readPose(HaylenHandle world, HaylenHandle rag
     animation3d::Pose3D& target = readValues(asked, values);
     // clang-format off
     return physics::WorldCalls::run([&] {
-        const Body::Transform placement = asked.readPose(target);
+        const Body3D::Transform placement = asked.readPose(target);
         target.readTransforms(getFloats(values, target.getSkeleton()));
         return ContractTypes3D::toContract(placement);
     });

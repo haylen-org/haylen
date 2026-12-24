@@ -9,10 +9,10 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/TopDownVehicle2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/2d/physics/Vehicles2DClient.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -59,7 +59,7 @@ class ContractVehicles2DTest : public ::testing::Test {
 
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-kart", .entry = &haylen_plugin_c_kart}}}};
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World2D> world;
+    std::shared_ptr<PhysicsWorld2D> world;
     std::uint64_t tree = 0;
     HaylenObject kartObject{};
 };

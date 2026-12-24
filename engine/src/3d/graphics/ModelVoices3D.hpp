@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "3d/graphics/ModelRoot3D.hpp"
-#include "haylen/3d/gltf/AnimationPointer.hpp"
+#include "haylen/3d/gltf/GltfAnimationPointer3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelSounds3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
@@ -39,8 +39,8 @@ class ModelVoices3D final {
     [[nodiscard]] std::shared_ptr<ModelSounds3D> getSounds(const ModelRoot3D& root) const;
 
     // The value of a property of a source or of a node of an audio graph in the copy of the root, where a boolean is 0 or 1 and a duration without an end is 0. A copy without the object reads 0 and changes nothing, and a value that the property never takes leaves it as it is and returns `false`.
-    [[nodiscard]] float read(const ModelRoot3D& root, const gltf::AnimationPointer& pointer) const;
-    bool write(const ModelRoot3D& root, const gltf::AnimationPointer& pointer, float value);
+    [[nodiscard]] float read(const ModelRoot3D& root, const gltf::GltfAnimationPointer3D& pointer) const;
+    bool write(const ModelRoot3D& root, const gltf::GltfAnimationPointer3D& pointer, float value);
 
   private:
     // The voice of an emitter with its node, or none for an emitter without a place, the sound that it plays, the sources that feed it with the priority of the highest of them, whether an oscillator feeds it too, and what the mixer holds of it: the plays of its sources as it started, or none before, its volume, its bus and whether it is paused.
@@ -69,7 +69,7 @@ class ModelVoices3D final {
     void updateVoice(const Copy& copy, Voice& voice) const;
     void startVoice(const Copy& copy, Voice& voice) const;
     [[nodiscard]] static audio::Emitter makeEmitter(const Copy& copy, const Voice& voice);
-    [[nodiscard]] static bool holds(const audio::SoundGraphState& state, const gltf::AnimationPointer& pointer) noexcept;
+    [[nodiscard]] static bool holds(const audio::SoundGraphState& state, const gltf::GltfAnimationPointer3D& pointer) noexcept;
 
     audio::MixerClient mixer;
     std::unordered_map<ModelRoot3D, Copy, ModelRoot3D::Hash> copies;

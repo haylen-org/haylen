@@ -51,8 +51,8 @@ class BuiltInPlugins:
             (Module("haylen.navigation2d", "haylen::lua::modules::Navigation2DModule", "haylen/lua/modules/Navigation2DModule.hpp"),),
         ),
         Plugin("haylen.navigation2d.delaunay", "haylen::navigation2d::delaunay::Delaunay2DPlugin", "haylen/2d/navigation/delaunay/Delaunay2DPlugin.hpp", ("haylen.navigation2d",), ()),
-        Plugin("haylen.gltf", "haylen::gltf::GltfPlugin", "haylen/3d/gltf/GltfPlugin.hpp", (), (Module("haylen.gltf", "haylen::lua::modules::GltfModule", "haylen/lua/modules/GltfModule.hpp"),)),
-        Plugin("haylen.gltf.draco", "haylen::gltf::DracoPlugin", "haylen/3d/gltf/DracoPlugin.hpp", ("haylen.gltf",), (), off_by_default=True),
+        Plugin("haylen.gltf", "haylen::gltf::Gltf3DPlugin", "haylen/3d/gltf/Gltf3DPlugin.hpp", (), (Module("haylen.gltf", "haylen::lua::modules::GltfModule", "haylen/lua/modules/GltfModule.hpp"),)),
+        Plugin("haylen.gltf.draco", "haylen::gltf::Draco3DPlugin", "haylen/3d/gltf/Draco3DPlugin.hpp", ("haylen.gltf",), (), off_by_default=True),
         Plugin(
             "haylen.animation3d",
             "haylen::animation3d::Animation3DPlugin",

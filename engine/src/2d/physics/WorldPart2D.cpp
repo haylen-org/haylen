@@ -1,6 +1,6 @@
 #include "2d/physics/WorldPart2D.hpp"
 
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 

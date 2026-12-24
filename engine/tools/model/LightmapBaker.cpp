@@ -9,11 +9,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/gltf/FormatNames.hpp"
-#include "3d/gltf/NodeNames.hpp"
+#include "3d/gltf/FormatNames3D.hpp"
+#include "3d/gltf/NodeNames3D.hpp"
 #include "3d/graphics/GltfEnvironment3D.hpp"
 #include "3d/graphics/LightmapFilter3D.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
@@ -46,7 +46,7 @@ void LightmapBaker::Options::describe(core::TypeBuilder<Options>& type) {
 LightmapBaker::Result LightmapBaker::bake(const Request& request) {
     checkRequest(request);
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
-    const gltf::Document document = gltf::Reader::read(*package, request.model);
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, request.model);
     checkSource(document);
     graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltfWithoutImages(document);
     const StillNodes still(document, model, request.moving);
@@ -130,14 +130,14 @@ unsigned LightmapBaker::getThreads(const Options& options) noexcept {
     return options.threads == 0 ? EncoderThreads::getCount() : options.threads;
 }
 
-void LightmapBaker::checkSource(const gltf::Document& document) {
-    if (std::ranges::find(document.extensionsUsed, gltf::FormatNames::kLightmap) != document.extensionsUsed.end()) {
+void LightmapBaker::checkSource(const gltf::GltfDocument3D& document) {
+    if (std::ranges::find(document.extensionsUsed, gltf::FormatNames3D::kLightmap) != document.extensionsUsed.end()) {
         throw std::invalid_argument(std::format("The glTF file \"{}\" holds lightmaps already, and the lights that they hold are gone from it. Bake the model that it was baked from.", document.file));
     }
 }
 
 // The light of a profile that stands beside another light of its node hangs on a node of its own after those of the file, under the node that places it.
-LightmapBaker::Lights LightmapBaker::collectLights(const gltf::Document& document, const graphics3d::ModelData3D& model, const StillNodes& still, const Request& request) {
+LightmapBaker::Lights LightmapBaker::collectLights(const gltf::GltfDocument3D& document, const graphics3d::ModelData3D& model, const StillNodes& still, const Request& request) {
     const std::vector<bool> kept = findLights(document, request.realTime);
     const std::vector<bool> named = findLights(document, request.mixed);
     Lights lights;
@@ -189,10 +189,10 @@ LightmapBaker::Lights LightmapBaker::collectLights(const gltf::Document& documen
     return lights;
 }
 
-std::vector<bool> LightmapBaker::findLights(const gltf::Document& document, const std::vector<std::string>& names) {
+std::vector<bool> LightmapBaker::findLights(const gltf::GltfDocument3D& document, const std::vector<std::string>& names) {
     std::vector<bool> found(document.nodes.size());
     for (const std::string& name : names) {
-        const std::size_t node = gltf::NodeNames::find(document.nodes, name, document.file);
+        const std::size_t node = gltf::NodeNames3D::find(document.nodes, name, document.file);
         if (!document.nodes[node].light && !document.nodes[node].profileLight) {
             throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" holds no light. Name nodes with lights in \"--mixed\" and \"--real-time\".", name, document.file));
         }
@@ -203,7 +203,7 @@ std::vector<bool> LightmapBaker::findLights(const gltf::Document& document, cons
     return found;
 }
 
-BakedSky LightmapBaker::readSky(const io::Package& package, const gltf::Document& document, const Request& request) {
+BakedSky LightmapBaker::readSky(const io::Package& package, const gltf::GltfDocument3D& document, const Request& request) {
     const float intensity = request.options.skyIntensity;
     if (request.skyColor) {
         const math::Color color = request.skyColor->getLinear();
@@ -219,7 +219,7 @@ BakedSky LightmapBaker::readSky(const io::Package& package, const gltf::Document
         return BakedSky(math::Vec3{});
     }
 
-    const gltf::ImageLight& light = document.imageLights[*found];
+    const gltf::GltfImageLight3D& light = document.imageLights[*found];
     const graphics::ImageDecoders decoders;
     std::array<BakedSky::Image, 6> faces;
     for (std::size_t face = 0; face < faces.size(); ++face) {

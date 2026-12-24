@@ -5,7 +5,7 @@
 #include <memory>
 #include <utility>
 
-#include "2d/lighting/OccluderBinding.hpp"
+#include "2d/lighting/Occluder2DBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -54,7 +54,7 @@ void DistanceField2DBinding::readShapes(lua_State* L, int index, Shapes& shapes)
                 shapes.occluders.emplace_back();
             }
 
-            lighting2d::OccluderBinding::read(L, -1, shapes.occluders[shapes.occluderCount]);
+            lighting2d::Occluder2DBinding::read(L, -1, shapes.occluders[shapes.occluderCount]);
             ++shapes.occluderCount;
             lua_pop(L, 1);
         }

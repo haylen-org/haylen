@@ -5,8 +5,8 @@
 #include <span>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Mesh.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfMesh3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/PointCloudData3D.hpp"
 
@@ -23,13 +23,13 @@ class GltfClouds3D final {
     };
 
     // Throws `std::runtime_error` for an octree that Haylen does not write.
-    [[nodiscard]] static Result read(const gltf::Document& document, std::size_t mesh, bool skinned, std::span<const ModelData3D::Material> materials);
+    [[nodiscard]] static Result read(const gltf::GltfDocument3D& document, std::size_t mesh, bool skinned, std::span<const ModelData3D::Material> materials);
 
     // How many primitives of a mesh hold an octree.
-    [[nodiscard]] static std::size_t count(const gltf::Document& document, std::size_t mesh);
+    [[nodiscard]] static std::size_t count(const gltf::GltfDocument3D& document, std::size_t mesh);
 
   private:
-    [[nodiscard]] static std::shared_ptr<const PointCloudData3D> readCloud(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::span<const ModelData3D::Material> materials);
+    [[nodiscard]] static std::shared_ptr<const PointCloudData3D> readCloud(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, std::span<const ModelData3D::Material> materials);
 };
 
 } // namespace haylen::graphics3d

@@ -6,8 +6,8 @@
 #include <string>
 #include <string_view>
 
-#include "3d/gltf/Diagnostics.hpp"
-#include "3d/gltf/GlbContainer.hpp"
+#include "3d/gltf/Diagnostics3D.hpp"
+#include "3d/gltf/GlbContainer3D.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestPaths.hpp"
 
@@ -176,19 +176,19 @@ std::vector<std::uint8_t> GltfFiles::glb(const core::Json& document, std::span<c
 
     std::vector<std::uint8_t> chunks;
     appendWord(chunks, static_cast<std::uint32_t>(json.size()));
-    appendWord(chunks, gltf::GlbContainer::kJsonChunk);
+    appendWord(chunks, gltf::GlbContainer3D::kJsonChunk);
     chunks.insert(chunks.end(), json.begin(), json.end());
     if (!binary.empty()) {
         std::vector<std::uint8_t> padded(binary.begin(), binary.end());
         pad(padded, 0);
         appendWord(chunks, static_cast<std::uint32_t>(padded.size()));
-        appendWord(chunks, gltf::GlbContainer::kBinaryChunk);
+        appendWord(chunks, gltf::GlbContainer3D::kBinaryChunk);
         chunks.insert(chunks.end(), padded.begin(), padded.end());
     }
 
     std::vector<std::uint8_t> file;
-    appendWord(file, gltf::GlbContainer::kMagic);
-    appendWord(file, gltf::GlbContainer::kVersion);
+    appendWord(file, gltf::GlbContainer3D::kMagic);
+    appendWord(file, gltf::GlbContainer3D::kVersion);
     appendWord(file, static_cast<std::uint32_t>(12 + chunks.size()));
     file.insert(file.end(), chunks.begin(), chunks.end());
     return file;
@@ -200,11 +200,11 @@ std::vector<std::uint8_t> GltfFiles::glb(const File& file) {
 
 GltfFiles::File GltfFiles::unpack(std::span<const std::uint8_t> glb) {
     // clang-format off
-    const gltf::GlbContainer::ReadAt read = [glb](std::uint64_t offset, std::span<std::uint8_t> target) {
+    const gltf::GlbContainer3D::ReadAt read = [glb](std::uint64_t offset, std::span<std::uint8_t> target) {
         std::memcpy(target.data(), glb.data() + offset, target.size());
     };
     // clang-format on
-    const gltf::GlbContainer::Layout layout = gltf::GlbContainer::parse(glb.size(), read, glb.size(), gltf::Diagnostics("test.glb"));
+    const gltf::GlbContainer3D::Layout layout = gltf::GlbContainer3D::parse(glb.size(), read, glb.size(), gltf::Diagnostics3D("test.glb"));
     const std::span<const std::uint8_t> json = glb.subspan(static_cast<std::size_t>(layout.json.offset), static_cast<std::size_t>(layout.json.length));
 
     File file;

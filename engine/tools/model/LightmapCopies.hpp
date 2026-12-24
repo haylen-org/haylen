@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -50,7 +50,7 @@ class LightmapCopies final {
     };
 
     // Throws `std::invalid_argument` with a sentence that names the mesh for one whose copy does not fit a page.
-    LightmapCopies(const gltf::Document& source, const graphics3d::ModelData3D& data, const StillNodes& stillNodes, const Options& settings);
+    LightmapCopies(const gltf::GltfDocument3D& source, const graphics3d::ModelData3D& data, const StillNodes& stillNodes, const Options& settings);
 
     [[nodiscard]] std::span<const Mesh> getMeshes() const noexcept {
         return meshes;
@@ -96,7 +96,7 @@ class LightmapCopies final {
     [[nodiscard]] std::string describe(std::size_t mesh) const;
     [[noreturn]] void refuse(std::size_t mesh) const;
 
-    const gltf::Document& document;
+    const gltf::GltfDocument3D& document;
     const graphics3d::ModelData3D& model;
     Options options{};
     std::vector<Mesh> meshes;

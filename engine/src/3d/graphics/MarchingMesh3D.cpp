@@ -21,11 +21,11 @@ MarchingMesh3D::MarchingMesh3D(graphics::Device& graphics, graphics::FrameCompos
     }
 }
 
-std::size_t MarchingMesh3D::countCells(const spatial3d::Cell& cells) noexcept {
+std::size_t MarchingMesh3D::countCells(const spatial3d::Cell3D& cells) noexcept {
     return static_cast<std::size_t>(cells.x) * static_cast<std::size_t>(cells.y) * static_cast<std::size_t>(cells.z);
 }
 
-std::size_t MarchingMesh3D::countSamples(const spatial3d::Cell& cells) noexcept {
+std::size_t MarchingMesh3D::countSamples(const spatial3d::Cell3D& cells) noexcept {
     return countCells({cells.x + 1, cells.y + 1, cells.z + 1});
 }
 
@@ -90,7 +90,7 @@ std::vector<std::uint32_t> MarchingMesh3D::packCases() {
 
 math::Box3D MarchingMesh3D::getBounds(const Cells& cells) const noexcept {
     // clang-format off
-    const auto place = [this](const spatial3d::Cell& cell) {
+    const auto place = [this](const spatial3d::Cell3D& cell) {
         return options.origin + math::Vec3{static_cast<float>(cell.x), static_cast<float>(cell.y), static_cast<float>(cell.z)} * options.spacing;
     };
     // clang-format on
@@ -135,7 +135,7 @@ void MarchingMesh3D::march(graphics::ComputePrograms& programs, std::size_t coun
     std::ranges::copy(others, held.begin() + kResources);
     const std::span<const graphics::ComputePrograms::Named> named = std::span(held).first(kResources + others.size());
 
-    const spatial3d::Cell size{block.cells[0], block.cells[1], block.cells[2]};
+    const spatial3d::Cell3D size{block.cells[0], block.cells[1], block.cells[2]};
     const std::size_t count = countCells(size);
     const auto divide = [](int value) { return (value + kCountGroup - 1) / kCountGroup; };
     programs.dispatch(programs.get(countProgram), named, std::array{divide(size.x), divide(size.y), divide(size.z)});

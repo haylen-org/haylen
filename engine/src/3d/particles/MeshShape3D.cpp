@@ -12,7 +12,7 @@
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
-#include "haylen/3d/spatial/MeshBvh.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
 
@@ -139,7 +139,7 @@ void MeshShape3D::prepareVolume(std::size_t count) {
         indices.insert(indices.end(), triangle.begin(), triangle.end());
     }
 
-    const spatial3d::MeshBvh tree(std::move(vertices), std::move(indices));
+    const spatial3d::MeshBvh3D tree(std::move(vertices), std::move(indices));
     const float reach = (highest - lowest).getLength();
     const float gap = reach * 1e-5F;
     math::Random random;
@@ -156,7 +156,7 @@ void MeshShape3D::prepareVolume(std::size_t count) {
 
         const math::Vec3 direction = leaning.getNormalized();
         const math::Vec3 start = getPlace(from).position + direction * gap;
-        const std::optional<spatial3d::MeshBvh::Hit> hit = tree.raycast({.origin = start, .direction = direction, .length = reach});
+        const std::optional<spatial3d::MeshBvh3D::Hit> hit = tree.raycast({.origin = start, .direction = direction, .length = reach});
         if (!hit || hit->front || hit->distance <= 0.0F) {
             continue;
         }

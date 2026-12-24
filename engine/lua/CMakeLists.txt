@@ -1,10 +1,10 @@
 # The Lua layer of the engine: the toolkit of bindings, the binding of every context, the Lua modules that install each `haylen.<module>`, the runtime of the scripts of an app, the Lua development tools and the Lua player. It reaches the engine only through its public C++ API, so the core of the engine never depends on it and an app without Lua never links it.
 set(HAYLEN_LUA_SOURCES
-  src/2d/animation/AnimatedBatchBinding.cpp
+  src/2d/animation/AnimatedBatch2DBinding.cpp
   src/2d/animation/Animation2DBinding.cpp
   src/2d/animation/Animator2DBinding.cpp
-  src/2d/animation/AtlasBuilderBinding.cpp
-  src/2d/animation/ChainBinding.cpp
+  src/2d/animation/AtlasBuilder2DBinding.cpp
+  src/2d/animation/Chain2DBinding.cpp
   src/2d/animation/BoneMask2DBinding.cpp
   src/2d/animation/ClipPlayer2DBinding.cpp
   src/2d/animation/ModifierPose2DBinding.cpp
@@ -14,46 +14,46 @@ set(HAYLEN_LUA_SOURCES
   src/2d/animation/Skeleton2DBinding.cpp
   src/2d/animation/SkeletonModifier2DBinding.cpp
   src/2d/animation/SpriteAnimator2DBinding.cpp
-  src/2d/graphics/BoxBinding.cpp
-  src/2d/graphics/BufferDrawBinding.cpp
-  src/2d/graphics/CameraBinding.cpp
+  src/2d/graphics/Box2DBinding.cpp
+  src/2d/graphics/BufferDraw2DBinding.cpp
+  src/2d/graphics/Camera2DBinding.cpp
   src/2d/graphics/CameraRig2DBinding.cpp
   src/2d/graphics/DistanceField2DBinding.cpp
-  src/2d/graphics/BlurMapBinding.cpp
-  src/2d/graphics/FilterBinding.cpp
-  src/2d/graphics/GlassBinding.cpp
+  src/2d/graphics/BlurMap2DBinding.cpp
+  src/2d/graphics/Filter2DBinding.cpp
+  src/2d/graphics/Glass2DBinding.cpp
   src/2d/graphics/Graphics2DBinding.cpp
-  src/2d/graphics/GroupBinding.cpp
-  src/2d/graphics/MaterialBinding.cpp
-  src/2d/graphics/MeshBinding.cpp
-  src/2d/graphics/NineSliceBinding.cpp
-  src/2d/graphics/ParallaxBinding.cpp
-  src/2d/graphics/PathBinding.cpp
-  src/2d/graphics/PixelCanvasBinding.cpp
+  src/2d/graphics/Group2DBinding.cpp
+  src/2d/graphics/Material2DBinding.cpp
+  src/2d/graphics/Mesh2DBinding.cpp
+  src/2d/graphics/NineSlice2DBinding.cpp
+  src/2d/graphics/Parallax2DBinding.cpp
+  src/2d/graphics/Path2DBinding.cpp
+  src/2d/graphics/PixelCanvas2DBinding.cpp
   src/2d/graphics/PolygonShape2DBinding.cpp
-  src/2d/graphics/RichTextBinding.cpp
-  src/2d/graphics/SpriteBatchBinding.cpp
-  src/2d/graphics/SpriteBinding.cpp
-  src/2d/graphics/StrokeBinding.cpp
+  src/2d/graphics/RichText2DBinding.cpp
+  src/2d/graphics/SpriteBatch2DBinding.cpp
+  src/2d/graphics/Sprite2DBinding.cpp
+  src/2d/graphics/Stroke2DBinding.cpp
   src/2d/graphics/TextPath2DBinding.cpp
-  src/2d/graphics/TileLayerBinding.cpp
+  src/2d/graphics/TileLayer2DBinding.cpp
   src/2d/graphics/TileMapRenderer2DBinding.cpp
   src/2d/graphics/TypeConverter2D.cpp
-  src/2d/lighting/LightBinding.cpp
+  src/2d/lighting/Light2DBinding.cpp
   src/2d/lighting/Lighting2DBinding.cpp
-  src/2d/lighting/OccluderBinding.cpp
+  src/2d/lighting/Occluder2DBinding.cpp
   src/2d/nodes/NodeList2DBinding.cpp
   src/2d/nodes/Nodes2DBinding.cpp
-  src/2d/procedural/MapGeneratorsBinding.cpp
-  src/2d/procedural/PlacementBinding.cpp
+  src/2d/procedural/MapGenerators2DBinding.cpp
+  src/2d/procedural/Placement2DBinding.cpp
   src/2d/procedural/Procedural2DBinding.cpp
-  src/2d/spatial/GridBinding.cpp
-  src/2d/spatial/OverlapWorldBinding.cpp
+  src/2d/spatial/CellGrid2DBinding.cpp
+  src/2d/spatial/OverlapWorld2DBinding.cpp
   src/2d/spatial/Spatial2DBinding.cpp
-  src/2d/spatial/SpatialIndexBinding.cpp
-  src/2d/tiled/MapBuilderBinding.cpp
-  src/2d/tiled/MapQueryBinding.cpp
-  src/2d/tiled/TiledBinding.cpp
+  src/2d/spatial/SpatialIndex2DBinding.cpp
+  src/2d/tiled/MapBuilder2DBinding.cpp
+  src/2d/tiled/MapQuery2DBinding.cpp
+  src/2d/tiled/Tiled2DBinding.cpp
   src/3d/lighting/Environment3DBinding.cpp
   src/3d/lighting/Fog3DBinding.cpp
   src/3d/lighting/LightHarmonics3DBinding.cpp
@@ -65,10 +65,10 @@ set(HAYLEN_LUA_SOURCES
   src/3d/nodes/OwnedWorldCells3D.cpp
   src/3d/nodes/Path3DBinding.cpp
   src/3d/nodes/WorldCells3DBinding.cpp
-  src/3d/spatial/CellBinding.cpp
-  src/3d/spatial/MeshBvhBinding.cpp
+  src/3d/spatial/Cell3DBinding.cpp
+  src/3d/spatial/MeshBvh3DBinding.cpp
   src/3d/spatial/Spatial3DBinding.cpp
-  src/3d/spatial/SpatialIndexBinding.cpp
+  src/3d/spatial/SpatialIndex3DBinding.cpp
   src/ai/AiBinding.cpp
   src/ai/BehaviorTreeBinding.cpp
   src/ai/InfluenceMapBinding.cpp
@@ -385,25 +385,25 @@ haylen_enable_coverage(haylen-lua)
 
 # The Lua modules of the optional built-in plugins join the Lua layer while the build holds their plugins, whose libraries the Lua layer links.
 haylen_add_plugin_module(haylen.physics2d PLUGIN haylen.physics2d CLASS haylen::lua::modules::Physics2DModule HEADER haylen/lua/modules/Physics2DModule.hpp SOURCES
-  src/2d/physics/AssemblyBinding.cpp
-  src/2d/physics/BodyBinding.cpp
+  src/2d/physics/Assembly2DBinding.cpp
+  src/2d/physics/Body2DBinding.cpp
   src/2d/physics/BodyComponent2DBinding.cpp
   src/2d/physics/BodyEvents2DBinding.cpp
   src/2d/physics/BodyList2DBinding.cpp
   src/2d/physics/Character2DBinding.cpp
   src/2d/physics/CollisionShape2DBinding.cpp
   src/2d/physics/ContactRules2DBinding.cpp
-  src/2d/physics/DestructionBinding.cpp
-  src/2d/physics/FluidBinding.cpp
-  src/2d/physics/ForceFieldBinding.cpp
-  src/2d/physics/GrabberBinding.cpp
-  src/2d/physics/JointBinding.cpp
+  src/2d/physics/Destruction2DBinding.cpp
+  src/2d/physics/Fluid2DBinding.cpp
+  src/2d/physics/ForceField2DBinding.cpp
+  src/2d/physics/Grabber2DBinding.cpp
+  src/2d/physics/Joint2DBinding.cpp
   src/2d/physics/Physics2DBinding.cpp
   src/2d/physics/Senses2DBinding.cpp
   src/2d/physics/TileCollision2DBinding.cpp
-  src/2d/physics/VehicleBinding.cpp
-  src/2d/physics/WorldBinding.cpp
-  src/2d/physics/WorldRaycastBinding.cpp
+  src/2d/physics/Vehicle2DBinding.cpp
+  src/2d/physics/PhysicsWorld2DBinding.cpp
+  src/2d/physics/PhysicsWorldQuery2DBinding.cpp
   src/modules/Physics2DModule.cpp
 )
 haylen_add_plugin_module(haylen.particles2d PLUGIN haylen.particles2d CLASS haylen::lua::modules::Particles2DModule HEADER haylen/lua/modules/Particles2DModule.hpp SOURCES
@@ -411,19 +411,19 @@ haylen_add_plugin_module(haylen.particles2d PLUGIN haylen.particles2d CLASS hayl
   src/modules/Particles2DModule.cpp
 )
 haylen_add_plugin_module(haylen.navigation2d PLUGIN haylen.navigation2d CLASS haylen::lua::modules::Navigation2DModule HEADER haylen/lua/modules/Navigation2DModule.hpp SOURCES
-  src/2d/navigation/AgentBinding.cpp
-  src/2d/navigation/AvoidanceBinding.cpp
-  src/2d/navigation/CrowdBinding.cpp
-  src/2d/navigation/GeometryBinding.cpp
-  src/2d/navigation/NavGridBinding.cpp
-  src/2d/navigation/NavMeshBinding.cpp
+  src/2d/navigation/SteeringAgent2DBinding.cpp
+  src/2d/navigation/Avoidance2DBinding.cpp
+  src/2d/navigation/Crowd2DBinding.cpp
+  src/2d/navigation/SourceGeometry2DBinding.cpp
+  src/2d/navigation/NavGrid2DBinding.cpp
+  src/2d/navigation/NavMesh2DBinding.cpp
   src/2d/navigation/Navigation2DBinding.cpp
-  src/2d/navigation/NavigationOptions.cpp
-  src/2d/navigation/QueryFilterBinding.cpp
+  src/2d/navigation/NavigationOptions2D.cpp
+  src/2d/navigation/NavQueryFilter2DBinding.cpp
   src/modules/Navigation2DModule.cpp
 )
 haylen_add_plugin_module(haylen.gltf PLUGIN haylen.gltf CLASS haylen::lua::modules::GltfModule HEADER haylen/lua/modules/GltfModule.hpp SOURCES
-  src/3d/gltf/GltfBinding.cpp
+  src/3d/gltf/Gltf3DBinding.cpp
   src/modules/GltfModule.cpp
 )
 haylen_add_plugin_module(haylen.animation3d PLUGIN haylen.animation3d CLASS haylen::lua::modules::Animation3DModule HEADER haylen/lua/modules/Animation3DModule.hpp SOURCES
@@ -546,7 +546,7 @@ haylen_add_plugin_module(haylen.procedural3d PLUGIN haylen.procedural3d CLASS ha
 haylen_add_plugin_module(haylen.physics3d PLUGIN haylen.physics3d CLASS haylen::lua::modules::Physics3DModule HEADER haylen/lua/modules/Physics3DModule.hpp SOURCES
   src/3d/physics/Articulation3DBinding.cpp
   src/3d/physics/Boat3DBinding.cpp
-  src/3d/physics/BodyBinding.cpp
+  src/3d/physics/Body3DBinding.cpp
   src/3d/physics/BodyEvents3DBinding.cpp
   src/3d/physics/BodyList3DBinding.cpp
   src/3d/physics/Cast3DBinding.cpp
@@ -559,7 +559,7 @@ haylen_add_plugin_module(haylen.physics3d PLUGIN haylen.physics3d CLASS haylen::
   src/3d/physics/Fracture3DBinding.cpp
   src/3d/physics/GltfPhysics3DBinding.cpp
   src/3d/physics/Grabber3DBinding.cpp
-  src/3d/physics/JointBinding.cpp
+  src/3d/physics/Joint3DBinding.cpp
   src/3d/physics/Physics3DBinding.cpp
   src/3d/physics/Ragdoll3DBinding.cpp
   src/3d/physics/RigidCharacter3DBinding.cpp
@@ -570,35 +570,35 @@ haylen_add_plugin_module(haylen.physics3d PLUGIN haylen.physics3d CLASS haylen::
   src/3d/physics/Vehicle3DBinding.cpp
   src/3d/physics/VehicleParts3DBinding.cpp
   src/3d/physics/WheeledVehicle3DBinding.cpp
-  src/3d/physics/World3DQueryBinding.cpp
-  src/3d/physics/WorldBinding.cpp
+  src/3d/physics/PhysicsWorldQuery3DBinding.cpp
+  src/3d/physics/PhysicsWorld3DBinding.cpp
   src/modules/Physics3DModule.cpp
 )
 haylen_add_plugin_module(haylen.particles3d PLUGIN haylen.particles3d CLASS haylen::lua::modules::Particles3DModule HEADER haylen/lua/modules/Particles3DModule.hpp SOURCES
   src/3d/particles/Cloth3DBinding.cpp
-  src/3d/particles/Effect3DBinding.cpp
-  src/3d/particles/Emitter3DBinding.cpp
+  src/3d/particles/ParticleEffect3DBinding.cpp
+  src/3d/particles/ParticleEmitter3DBinding.cpp
   src/3d/particles/Fluid3DBinding.cpp
   src/3d/particles/HeightField3DBinding.cpp
   src/3d/particles/MeshShape3DBinding.cpp
   src/3d/particles/ParticleOptions3D.cpp
   src/3d/particles/Particles3DBinding.cpp
-  src/3d/particles/System3DBinding.cpp
+  src/3d/particles/ParticleSystem3DBinding.cpp
   src/3d/particles/Trail3DBinding.cpp
   src/3d/particles/VectorField3DBinding.cpp
   src/modules/Particles3DModule.cpp
 )
 haylen_add_plugin_module(haylen.navigation3d PLUGIN haylen.navigation3d CLASS haylen::lua::modules::Navigation3DModule HEADER haylen/lua/modules/Navigation3DModule.hpp SOURCES
   src/3d/navigation/Agent3DBinding.cpp
-  src/3d/navigation/AgentBinding.cpp
-  src/3d/navigation/CrowdBinding.cpp
-  src/3d/navigation/GeometryBinding.cpp
-  src/3d/navigation/NavMeshBinding.cpp
-  src/3d/navigation/NavVolumeBinding.cpp
+  src/3d/navigation/SteeringAgent3DBinding.cpp
+  src/3d/navigation/Crowd3DBinding.cpp
+  src/3d/navigation/SourceGeometry3DBinding.cpp
+  src/3d/navigation/NavMesh3DBinding.cpp
+  src/3d/navigation/NavVolume3DBinding.cpp
   src/3d/navigation/Navigation3DBinding.cpp
-  src/3d/navigation/NavigationOptions.cpp
-  src/3d/navigation/QueryFilterBinding.cpp
-  src/3d/navigation/TeleportArcBinding.cpp
+  src/3d/navigation/NavigationOptions3D.cpp
+  src/3d/navigation/NavQueryFilter3DBinding.cpp
+  src/3d/navigation/TeleportArc3DBinding.cpp
   src/modules/Navigation3DModule.cpp
 )
 haylen_add_plugin_module(haylen.terrain3d PLUGIN haylen.terrain3d CLASS haylen::lua::modules::Terrain3DModule HEADER haylen/lua/modules/Terrain3DModule.hpp SOURCES

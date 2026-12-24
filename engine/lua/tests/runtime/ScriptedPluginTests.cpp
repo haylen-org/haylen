@@ -335,7 +335,7 @@ TEST_F(ScriptedPluginTest, HandsTheSinksAndTheCallbacksItReceivesToTheProviderIn
 
     const auto generators = fixture.engine().getClient<procedural2d::Generators2DClient>();
     std::vector<procedural2d::Generators2DClient::Room> rooms;
-    static_cast<void>(generators.generateDungeon(HaylenSink{.write = &ScriptedPluginTest::collectRoom, .user = &rooms}, {.method = procedural2d::DungeonMethod::Bsp, .width = 60, .height = 40, .minimumRoomSize = 4, .maximumRoomSize = 8, .minimumLeafSize = 10, .maximumRooms = 8, .roomAttempts = 100, .padding = 1, .seed = 9, .next = nullptr}));
+    static_cast<void>(generators.generateDungeon(HaylenSink{.write = &ScriptedPluginTest::collectRoom, .user = &rooms}, {.method = procedural2d::DungeonMethod2D::Bsp, .width = 60, .height = 40, .minimumRoomSize = 4, .maximumRoomSize = 8, .minimumLeafSize = 10, .maximumRooms = 8, .roomAttempts = 100, .padding = 1, .seed = 9, .next = nullptr}));
     ASSERT_FALSE(rooms.empty());
     std::int32_t width = 0;
     for (const procedural2d::Generators2DClient::Room& room : rooms) {

@@ -9,7 +9,7 @@
 
 #include "3d/graphics/ModelAccessors3D.hpp"
 #include "3d/graphics/ModelPlan3D.hpp"
-#include "haylen/3d/gltf/Mesh.hpp"
+#include "haylen/3d/gltf/GltfMesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 
 namespace haylen::graphics3d {
@@ -30,7 +30,7 @@ class ModelMeshes3D final {
     struct Attribute {
         std::string name;
         MeshData3D::Semantic semantic = MeshData3D::Semantic::Position;
-        gltf::Accessor::Type type = gltf::Accessor::Type::Vec3;
+        gltf::GltfAccessor3D::Type type = gltf::GltfAccessor3D::Type::Vec3;
         ModelAccessors3D::Use use = ModelAccessors3D::Use::Vertices;
         bool bounds = false;
     };
@@ -39,10 +39,10 @@ class ModelMeshes3D final {
 
     void writeSubmesh(const MeshData3D::Submesh& submesh);
     void collectVertices(const MeshData3D::Submesh& submesh);
-    void addAttribute(gltf::Mesh::Primitive& primitive, const Attribute& attribute);
-    void addCoordinates(gltf::Mesh::Primitive& primitive, std::size_t material);
-    void addWeights(gltf::Mesh::Primitive& primitive);
-    void addTargets(gltf::Mesh::Primitive& primitive);
+    void addAttribute(gltf::GltfMesh3D::Primitive& primitive, const Attribute& attribute);
+    void addCoordinates(gltf::GltfMesh3D::Primitive& primitive, std::size_t material);
+    void addWeights(gltf::GltfMesh3D::Primitive& primitive);
+    void addTargets(gltf::GltfMesh3D::Primitive& primitive);
     void addTargetNames();
 
     // The values of a vertex as glTF takes them: unit normals and tangents, the side of a tangent as 1 or -1 and colors from 0 to 1.
@@ -67,7 +67,7 @@ class ModelMeshes3D final {
     ModelPlan3D& plan;
     const ModelPlan3D::Mesh& source;
     const MeshData3D& data;
-    gltf::Mesh& target;
+    gltf::GltfMesh3D& target;
     ModelAccessors3D& accessors;
 
     // The vertices of the mesh that the primitive draws, its triangles over them, and the place of each vertex of the mesh among them.

@@ -10,10 +10,10 @@
 
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/CollisionFilter.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -31,7 +31,7 @@ class SkeletonModifier3D;
 namespace haylen::physics3d {
 
 class RagdollModifier3D;
-class World;
+class PhysicsWorld3D;
 
 // A ragdoll of a 3D world built from a skeleton: a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone, whose cone and twist limits keep the limb within its natural reach. The bodies of a joint never collide with each other, while the other parts of a ragdoll do, so an arm rests on the chest. A ragdoll goes limp, follows an animated pose with the motors of its joints by a strength from 0 to 1, or moves as kinematic bodies along an animated pose, which it leaves with the velocities it had for a smooth fall, and it reads its pose back into the pose of the skeleton, so an animation blends from it, such as getting up. Its skeleton modifier joins it to an animator, which then drives the ragdoll by its animation and shows where its bodies are. It owns its bodies and joints and takes them out of the world when it is destroyed.
 class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
@@ -53,17 +53,17 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     struct Options {
         std::shared_ptr<const animation3d::Skeleton3D> skeleton{};
         std::vector<Part> parts{};
-        Body::Transform placement{};
+        Body3D::Transform placement{};
         float motorFrequency = 8.0F;
         float motorDamping = 1.0F;
         float maxMotorTorque = 500.0F;
         float linearDamping = 0.05F;
         float angularDamping = 0.2F;
-        CollisionFilter filter{};
+        CollisionFilter3D filter{};
     };
 
-    // Throws `std::invalid_argument` with a sentence that names the option for a missing skeleton, no parts, a bone that the skeleton lacks or that two parts name, more than one root part, motor values out of range and the values that `World::addBody` and `World::addJoint` refuse, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
-    Ragdoll3D(World& owner, Options settings);
+    // Throws `std::invalid_argument` with a sentence that names the option for a missing skeleton, no parts, a bone that the skeleton lacks or that two parts name, more than one root part, motor values out of range and the values that `PhysicsWorld3D::addBody` and `PhysicsWorld3D::addJoint` refuse, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
+    Ragdoll3D(PhysicsWorld3D& owner, Options settings);
     ~Ragdoll3D();
 
     Ragdoll3D(const Ragdoll3D&) = delete;
@@ -81,7 +81,7 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     }
 
     // The world of the ragdoll, which an ended ragdoll may have outlived.
-    [[nodiscard]] World& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld3D& getWorld() const noexcept {
         return world;
     }
 
@@ -98,14 +98,14 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     [[nodiscard]] std::optional<std::size_t> findPart(std::string_view bone) const;
 
     // The body of a part, and the joint to its parent part, which the root part lacks. Throws `std::out_of_range` for a part past the last one.
-    [[nodiscard]] Body getBody(std::size_t part) const;
-    [[nodiscard]] std::optional<Joint> getJoint(std::size_t part) const;
+    [[nodiscard]] Body3D getBody(std::size_t part) const;
+    [[nodiscard]] std::optional<Joint3D> getJoint(std::size_t part) const;
 
     // Places every part where the pose and the placement put its bone, at rest, such as when the ragdoll starts from the pose of an animation. Throws `std::invalid_argument` for a pose of another skeleton, and `std::logic_error` once the ragdoll is destroyed.
-    void setPose(const animation3d::Pose3D& pose, const Body::Transform& placement);
+    void setPose(const animation3d::Pose3D& pose, const Body3D::Transform& placement);
 
     // Moves every part as a kinematic body to where the pose and the placement put its bone by the end of the seconds, so an animated character pushes what it touches. A ragdoll that turns dynamic afterward keeps the velocities of these moves, so it falls on from the motion of the animation. Throws as `setPose` does, and `std::logic_error` for a ragdoll that is not kinematic.
-    void moveToPose(const animation3d::Pose3D& pose, const Body::Transform& placement, float seconds);
+    void moveToPose(const animation3d::Pose3D& pose, const Body3D::Transform& placement, float seconds);
 
     // Gives every joint the rotation of the pose as the target of its motors, which drive toward it by the strength. Throws as `setPose` does.
     void driveToPose(const animation3d::Pose3D& pose);
@@ -121,7 +121,7 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     void setMotorStrength(float value);
 
     // Writes the local transforms of the bones with parts into the pose, from where the bodies are, and returns the placement that keeps the local transform of the root bone of the pose, so an animation blends from the fallen ragdoll to a clip that gets up. The bones without parts keep their local transforms. Allocates nothing. Throws as `setPose` does.
-    [[nodiscard]] Body::Transform readPose(animation3d::Pose3D& pose) const;
+    [[nodiscard]] Body3D::Transform readPose(animation3d::Pose3D& pose) const;
 
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
@@ -137,8 +137,8 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     struct Built {
         std::size_t bone = 0;
         std::optional<std::size_t> parent{};
-        Body body;
-        std::optional<Joint> joint{};
+        Body3D body;
+        std::optional<Joint3D> joint{};
         math::Transform3D offset{};
         math::Quat frameInChild = math::Quat::identity();
         math::Quat frameInParent = math::Quat::identity();
@@ -147,8 +147,8 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     void check() const;
     void requireLive() const;
     void requirePose(const animation3d::Pose3D& pose) const;
-    [[nodiscard]] static Body::Transform toBody(const math::Transform3D& value) noexcept;
-    [[nodiscard]] static math::Transform3D toTransform(const Body::Transform& value) noexcept;
+    [[nodiscard]] static Body3D::Transform toBody(const math::Transform3D& value) noexcept;
+    [[nodiscard]] static math::Transform3D toTransform(const Body3D::Transform& value) noexcept;
 
     // Fills `worlds` with the transform of every bone in the world for the local transforms and the transform of the skeleton in the world.
     void computeWorlds(std::span<const math::Transform3D> local, const math::Transform3D& origin) const;
@@ -166,7 +166,7 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     void build();
     void applyMotors();
 
-    World& world;
+    PhysicsWorld3D& world;
     Options options;
     core::LifetimeSource lifetime;
     core::Connection ending;
@@ -181,7 +181,7 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     bool destroyed = false;
 
     // Where the modifier wants each part and the seconds left until then, or no goals while nothing moves the parts.
-    std::vector<Body::Transform> goals;
+    std::vector<Body3D::Transform> goals;
     float goalSeconds = 0.0F;
     mutable std::vector<math::Transform3D> worlds;
 };

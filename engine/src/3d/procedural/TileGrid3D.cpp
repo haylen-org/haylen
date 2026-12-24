@@ -20,15 +20,15 @@ TileGrid3D::TileGrid3D(int columns, int rows, int layers) : width(columns), heig
     tiles.resize(cells);
 }
 
-bool TileGrid3D::contains(const spatial3d::Cell& cell) const noexcept {
+bool TileGrid3D::contains(const spatial3d::Cell3D& cell) const noexcept {
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < width && cell.y < height && cell.z < depth;
 }
 
-TileGrid3D::Tile TileGrid3D::getTile(const spatial3d::Cell& cell) const noexcept {
+TileGrid3D::Tile TileGrid3D::getTile(const spatial3d::Cell3D& cell) const noexcept {
     return contains(cell) ? tiles[getIndex(cell)] : Tile{};
 }
 
-void TileGrid3D::setTile(const spatial3d::Cell& cell, Tile tile) {
+void TileGrid3D::setTile(const spatial3d::Cell3D& cell, Tile tile) {
     if (!contains(cell)) {
         throw std::out_of_range(std::format("The cell ({}, {}, {}) is outside the grid of tiles.", cell.x, cell.y, cell.z));
     }

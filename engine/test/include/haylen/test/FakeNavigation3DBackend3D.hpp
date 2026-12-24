@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `b4c093da0cdee147655cc06d1dca2e73a21f85057e2d6198066b2f2bfad1db4a`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `bc88b93af5a2ad99c2b2224adff229eba45b15b86edaeea84721d8bc5e70fd47`.
 #pragma once
 
 #include <functional>
@@ -14,7 +14,7 @@ class FakeNavigation3DBackend3D final : public haylen::navigation3d::Backend3DPr
   public:
     struct Answers {
         std::function<std::string_view()> getName;
-        std::function<haylen::navigation3d::NavMesh3DClient(const haylen::navigation3d::Geometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings)> bake;
+        std::function<haylen::navigation3d::NavMesh3DClient(const haylen::navigation3d::NavGeometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings)> bake;
         std::function<haylen::navigation3d::NavMesh3DClient(std::span<const std::byte> bytes, std::string_view file)> decode;
     };
 
@@ -29,7 +29,7 @@ class FakeNavigation3DBackend3D final : public haylen::navigation3d::Backend3DPr
         return {};
     }
 
-    [[nodiscard]] haylen::navigation3d::NavMesh3DClient bake(const haylen::navigation3d::Geometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings) override {
+    [[nodiscard]] haylen::navigation3d::NavMesh3DClient bake(const haylen::navigation3d::NavGeometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings) override {
         calls.emplace_back("bake");
         if (answers.bake) {
             return answers.bake(geometry, settings);

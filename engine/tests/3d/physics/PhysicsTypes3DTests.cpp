@@ -6,12 +6,12 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
-#include "haylen/3d/physics/World.hpp"
-#include "haylen/3d/physics/WorldSettings.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/WorldSettings3D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
@@ -34,10 +34,10 @@ namespace haylen::physics3d {
 class PhysicsTypes3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
-        WorldSettings settings = physics().getDefaultSettings();
+        WorldSettings3D settings = physics().getDefaultSettings();
         settings.gravity = {};
         world = physics().createWorld(*nodesWorld, settings);
-        crate = world->addBody({.type = Body::Type::Dynamic, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}})});
+        crate = world->addBody({.type = Body3D::Type::Dynamic, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}})});
     }
 
     [[nodiscard]] physics3d::Physics3DPlugin& physics() {
@@ -45,7 +45,7 @@ class PhysicsTypes3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] const core::TypeDescriptor& bodyType() {
-        return app.engine().getTypes().get<Body>();
+        return app.engine().getTypes().get<Body3D>();
     }
 
     [[nodiscard]] core::Variant read(std::string_view name) {
@@ -72,8 +72,8 @@ class PhysicsTypes3DTest : public ::testing::Test {
 
     test::EngineFixture app;
     std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
-    std::shared_ptr<World> world;
-    Body crate;
+    std::shared_ptr<PhysicsWorld3D> world;
+    Body3D crate;
     core::LifetimeSource lifetime;
     debug::Inspector::Listing listing;
 };
@@ -94,7 +94,7 @@ TEST_F(PhysicsTypes3DTest, NamesItsTypesAsLuaDoes) {
     ASSERT_NE(center, nullptr);
     EXPECT_TRUE(center->isReadOnly());
 
-    const core::TypeDescriptor::Property* breakForce = types.get<Joint>().findProperty("breakForce");
+    const core::TypeDescriptor::Property* breakForce = types.get<Joint3D>().findProperty("breakForce");
     ASSERT_NE(breakForce, nullptr);
     EXPECT_TRUE(breakForce->isNullable());
     EXPECT_EQ(breakForce->getUnit(), "newtons");
@@ -106,8 +106,8 @@ TEST_F(PhysicsTypes3DTest, ReadsAndWritesBodiesByTheirProperties) {
     write("type", core::Variant::fromString("kinematic"));
     EXPECT_EQ(crate.getPosition(), math::Vec3(1.0F, 2.0F, 3.0F));
     EXPECT_FLOAT_EQ(crate.getMass(), 2.0F);
-    EXPECT_EQ(crate.getType(), Body::Type::Kinematic);
-    EXPECT_EQ(read("type").getInteger(), static_cast<std::int64_t>(Body::Type::Kinematic));
+    EXPECT_EQ(crate.getType(), Body3D::Type::Kinematic);
+    EXPECT_EQ(read("type").getInteger(), static_cast<std::int64_t>(Body3D::Type::Kinematic));
     EXPECT_EQ(read("position").getVec3(), math::Vec3(1.0F, 2.0F, 3.0F));
 
     EXPECT_THROW(write("mass", core::Variant::fromNumber(-1.0)), std::invalid_argument);

@@ -12,8 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "3d/gltf/MeshoptEncoder.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "3d/gltf/MeshoptEncoder3D.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::tools::model {
@@ -32,8 +32,8 @@ class GltfRepacker final {
 
     // The elements of an accessor that a preparation adds, stored tightly in its component type.
     struct Data {
-        gltf::Accessor::ComponentType componentType = gltf::Accessor::ComponentType::Float;
-        gltf::Accessor::Type type = gltf::Accessor::Type::Scalar;
+        gltf::GltfAccessor3D::ComponentType componentType = gltf::GltfAccessor3D::ComponentType::Float;
+        gltf::GltfAccessor3D::Type type = gltf::GltfAccessor3D::Type::Scalar;
         bool normalized = false;
         std::uint64_t count = 0;
         std::vector<std::uint8_t> bytes;
@@ -49,7 +49,7 @@ class GltfRepacker final {
     };
 
     // Takes the document that the reader made of the file and the JSON of the file. An extension that the reader does not know stays with its data, unless a whole number in it may name an accessor or a buffer view, which the repacking moves without following it, so that extension goes out of the file.
-    GltfRepacker(const gltf::Document& document, core::Json json);
+    GltfRepacker(const gltf::GltfDocument3D& document, core::Json json);
 
     [[nodiscard]] core::Json& getJson() noexcept {
         return json;
@@ -100,7 +100,7 @@ class GltfRepacker final {
     static void markExtension(core::Json& json, std::string_view extension, bool required);
 
     // Gives a file without scenes the one that readers show of it, which holds every root node of the document, so a scene or a node that a bake adds never hides the model.
-    static void nameScene(core::Json& json, const gltf::Document& document);
+    static void nameScene(core::Json& json, const gltf::GltfDocument3D& document);
 
     // Takes an extension out of the extensions that the file uses and requires.
     static void unmarkExtension(core::Json& json, std::string_view extension);
@@ -145,15 +145,15 @@ class GltfRepacker final {
 
     // Describes an accessor without a buffer view.
     [[nodiscard]] static core::Json describe(const Data& data);
-    [[nodiscard]] static Data widen(Data data, gltf::Accessor::ComponentType componentType);
-    static void storeComponent(gltf::Accessor::ComponentType componentType, double value, std::uint8_t* out);
+    [[nodiscard]] static Data widen(Data data, gltf::GltfAccessor3D::ComponentType componentType);
+    static void storeComponent(gltf::GltfAccessor3D::ComponentType componentType, double value, std::uint8_t* out);
     template <typename T> static void storeAs(double value, std::uint8_t* out) {
         const auto stored = static_cast<T>(value);
         std::memcpy(out, &stored, sizeof(T));
     }
     [[nodiscard]] static std::vector<std::uint8_t> spread(const Data& data, std::uint32_t stride);
     [[nodiscard]] static std::uint32_t getStride(const Data& data);
-    [[nodiscard]] static gltf::MeshoptEncoder::Mode getMode(Use use) noexcept;
+    [[nodiscard]] static gltf::MeshoptEncoder3D::Mode getMode(Use use) noexcept;
     [[nodiscard]] static bool compresses(const View& view) noexcept;
     [[nodiscard]] core::Json writeViews(bool compress, std::vector<std::uint8_t>& binary, std::uint64_t& fallback) const;
     static void pad(std::vector<std::uint8_t>& bytes, std::uint8_t value);
@@ -165,7 +165,7 @@ class GltfRepacker final {
         std::size_t accessor = 0;
     };
 
-    const gltf::Document& document;
+    const gltf::GltfDocument3D& document;
     core::Json json;
     std::vector<std::string> droppedExtensions;
     std::vector<CopyAttribute> copyAttributes;

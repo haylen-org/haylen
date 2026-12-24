@@ -12,10 +12,10 @@
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
 #include "haylen/2d/graphics/AnimatedBatches2DClient.hpp"
 #include "haylen/2d/graphics/AnimatedBatches2DProvider.hpp"
-#include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/2d/graphics/DrawOrder2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/SpriteInstance.hpp"
-#include "haylen/2d/graphics/SpriteLayout.hpp"
+#include "haylen/2d/graphics/SpriteInstance2D.hpp"
+#include "haylen/2d/graphics/SpriteLayout2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/graphics/Texture.hpp"
 
@@ -74,9 +74,9 @@ class AnimatedBatches2DService final : public AnimatedBatches2DProvider {
     static void requireAnimation(const AnimatedBatch2D& batch, std::string_view name);
     static void requireFinite(std::span<const float> values, std::string_view what);
 
-    [[nodiscard]] static SpriteInstance toInstance(const AnimatedBatches2DClient::Sprite& sprite);
-    [[nodiscard]] static SpriteLayout toLayout(std::span<const std::uint32_t> fields);
-    [[nodiscard]] DrawOrder toOrder(const AnimatedBatches2DClient::Draw& options) const;
+    [[nodiscard]] static SpriteInstance2D toInstance(const AnimatedBatches2DClient::Sprite& sprite);
+    [[nodiscard]] static SpriteLayout2D toLayout(std::span<const std::uint32_t> fields);
+    [[nodiscard]] DrawOrder2D toOrder(const AnimatedBatches2DClient::Draw& options) const;
     [[nodiscard]] graphics::Texture findTexture(HaylenHandle texture) const;
 
     static void playAll(AnimatedBatch2D& batch, std::span<const std::uint32_t> sprites, std::string_view animation, bool restart);

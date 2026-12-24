@@ -14,7 +14,7 @@
 #include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/ModelPlan3D.hpp"
 #include "3d/graphics/ModelVoices3D.hpp"
-#include "haylen/3d/gltf/DracoEncoder.hpp"
+#include "haylen/3d/gltf/DracoEncoder3D.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -35,7 +35,7 @@ class ModelExporter3D final {
         const ModelVoices3D& voices;
         const ModelInstancer3D::Types& types;
         float aspect = 1.0F;
-        const gltf::DracoEncoder* draco = nullptr;
+        const gltf::DracoEncoder3D* draco = nullptr;
     };
 
     ModelExporter3D() = delete;
@@ -67,7 +67,7 @@ class ModelExporter3D final {
 
     // The parts that run on the task pool.
     [[nodiscard]] static std::vector<std::uint8_t> encodePixels(graphics::Image image, bool encodes, const ModelExport3D& options);
-    [[nodiscard]] static std::vector<std::uint8_t> write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options, const gltf::DracoEncoder* draco);
+    [[nodiscard]] static std::vector<std::uint8_t> write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options, const gltf::DracoEncoder3D* draco);
 
     // Encodes the light of the faces of a cube, four floats for each pixel as `graphics::Device::readTextureLight` reads them, whose colors stand in the curve of sRGB where a face is encoded.
     [[nodiscard]] static Faces encodeLight(const std::vector<graphics::Device::TargetLight>& faces, const std::array<bool, 6>& encoded);

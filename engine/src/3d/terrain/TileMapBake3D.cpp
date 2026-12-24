@@ -77,7 +77,7 @@ std::uint32_t TileMapBake3D::addMaterial(const graphics3d::Material3D& material)
 }
 
 // Dividing rounds down, so the pieces of negative cells line up with the others.
-TileMap3D::ChunkPlace TileMapBake3D::getPiecePlace(const spatial3d::Cell& cell) const noexcept {
+TileMap3D::ChunkPlace TileMapBake3D::getPiecePlace(const spatial3d::Cell3D& cell) const noexcept {
     const int side = options.pieceCells;
     if (side == 0) {
         return {};

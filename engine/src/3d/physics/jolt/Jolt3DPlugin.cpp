@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 
@@ -15,7 +15,7 @@ void Jolt3DPlugin::define(core::PluginDefinition& definition) {
 }
 
 void Jolt3DPlugin::start(core::Engine& engine) {
-    engine.getService<Physics3DPlugin>().getBackends().add(std::make_unique<Backend>());
+    engine.getService<Physics3DPlugin>().getBackends().add(std::make_unique<Backend3D>());
 }
 
 } // namespace haylen::physics3d::jolt

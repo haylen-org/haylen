@@ -24,7 +24,7 @@ namespace haylen::particles3d {
 // The samples of the surface as the walk of marching cubes reads them, two in each cell from half a cell before the box.
 class Fluid3D::Samples final {
   public:
-    Samples(const Fluid3D& source, const spatial3d::Cell& size) : values(source.samples), counts(size), spacing(source.options.radius * kCellRadii * 0.5F), corner(source.options.box.min - math::Vec3{spacing, spacing, spacing}) {}
+    Samples(const Fluid3D& source, const spatial3d::Cell3D& size) : values(source.samples), counts(size), spacing(source.options.radius * kCellRadii * 0.5F), corner(source.options.box.min - math::Vec3{spacing, spacing, spacing}) {}
 
     [[nodiscard]] float getSample(int x, int y, int z) const noexcept {
         return values[(static_cast<std::size_t>(z) * static_cast<std::size_t>(counts.y) + static_cast<std::size_t>(y)) * static_cast<std::size_t>(counts.x) + static_cast<std::size_t>(x)];
@@ -33,8 +33,8 @@ class Fluid3D::Samples final {
         return corner + math::Vec3{static_cast<float>(x), static_cast<float>(y), static_cast<float>(z)} * spacing;
     }
     [[nodiscard]] math::Vec3 getGradient(int x, int y, int z) const noexcept {
-        const spatial3d::Cell low{std::max(x - 1, 0), std::max(y - 1, 0), std::max(z - 1, 0)};
-        const spatial3d::Cell high{std::min(x + 1, counts.x - 1), std::min(y + 1, counts.y - 1), std::min(z + 1, counts.z - 1)};
+        const spatial3d::Cell3D low{std::max(x - 1, 0), std::max(y - 1, 0), std::max(z - 1, 0)};
+        const spatial3d::Cell3D high{std::min(x + 1, counts.x - 1), std::min(y + 1, counts.y - 1), std::min(z + 1, counts.z - 1)};
         return {(getSample(high.x, y, z) - getSample(low.x, y, z)) / static_cast<float>(high.x - low.x), (getSample(x, high.y, z) - getSample(x, low.y, z)) / static_cast<float>(high.y - low.y), (getSample(x, y, high.z) - getSample(x, y, low.z)) / static_cast<float>(high.z - low.z)};
     }
 
@@ -48,7 +48,7 @@ class Fluid3D::Samples final {
 
   private:
     std::span<const float> values;
-    spatial3d::Cell counts;
+    spatial3d::Cell3D counts;
     float spacing;
     math::Vec3 corner;
 };
@@ -103,7 +103,7 @@ void Fluid3D::check(const Options& settings) {
     }
 
     // The largest side is compared before the cells are counted, so a huge box overflows no count.
-    const spatial3d::Cell counted = std::max({size.x, size.y, size.z}) / cell <= static_cast<float>(kMaxCells) ? findCells(settings) : spatial3d::Cell{static_cast<int>(kMaxCells), 2, 1};
+    const spatial3d::Cell3D counted = std::max({size.x, size.y, size.z}) / cell <= static_cast<float>(kMaxCells) ? findCells(settings) : spatial3d::Cell3D{static_cast<int>(kMaxCells), 2, 1};
     if (static_cast<std::size_t>(counted.x) * static_cast<std::size_t>(counted.y) * static_cast<std::size_t>(counted.z) > kMaxCells) {
         throw std::invalid_argument(std::format("The box of a fluid holds at most {} cells, whose sides are four times as long as the radius of its particles. Give the particles a larger \"radius\" or the fluid a smaller \"box\".", kMaxCells));
     }
@@ -138,7 +138,7 @@ void Fluid3D::checkFinite(math::Vec3 value, std::string_view name) {
     }
 }
 
-spatial3d::Cell Fluid3D::findCells(const Options& settings) noexcept {
+spatial3d::Cell3D Fluid3D::findCells(const Options& settings) noexcept {
     const math::Vec3 size = (settings.box.max - settings.box.min) / (settings.radius * kCellRadii);
     const auto count = [](float side) { return std::max(static_cast<int>(std::ceil(side - kCellSlack)), 1); };
     return {count(size.x), count(size.y), count(size.z)};
@@ -146,7 +146,7 @@ spatial3d::Cell Fluid3D::findCells(const Options& settings) noexcept {
 
 // The cells of the surface are half as long as those of the grid and start half a cell before the box, so the surface closes at its walls.
 graphics3d::MarchingMesh3D::Options Fluid3D::describeSurface() const {
-    const spatial3d::Cell counts = FluidSolver3D::countSamples(cells);
+    const spatial3d::Cell3D counts = FluidSolver3D::countSamples(cells);
     const float spacing = options.radius * kCellRadii * 0.5F;
     return {.name = "fluid", .cells = {counts.x - 1, counts.y - 1, counts.z - 1}, .origin = options.box.min - math::Vec3{spacing, spacing, spacing}, .spacing = spacing, .bounds = options.box, .maxTriangles = options.maxTriangles, .compute = false};
 }
@@ -195,7 +195,7 @@ std::size_t Fluid3D::fill(const math::Box3D& area, math::Vec3 velocity) {
 
     // A rounding never leaves out the last particle of a side.
     const auto along = [distance](float side) { return side < -kCellSlack * distance ? 0 : static_cast<int>(side / distance + kCellSlack) + 1; };
-    const spatial3d::Cell counts{along(room.x), along(room.y), along(room.z)};
+    const spatial3d::Cell3D counts{along(room.x), along(room.y), along(room.z)};
     const std::size_t before = count;
     for (int y = 0; y < counts.y; ++y) {
         for (int z = 0; z < counts.z; ++z) {
@@ -314,7 +314,7 @@ void Fluid3D::showSurface(const FluidSettings3D& step, float lead) {
         return;
     }
 
-    const spatial3d::Cell counts = FluidSolver3D::countSamples(cells);
+    const spatial3d::Cell3D counts = FluidSolver3D::countSamples(cells);
     const graphics3d::MarchingMesh3D::Cells walked{.first = {}, .end = {counts.x - 1, counts.y - 1, counts.z - 1}};
     solver->sampleSurface(step, lead, jobs, samples);
     procedural3d::MarchingSlabs3D::build(Samples(*this, counts), walked, jobs, slabs, geometry, [](procedural3d::Geometry3D& slab) { slab.colors.assign(slab.positions.size(), math::Color::white()); });

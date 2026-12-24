@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/math/Mat4.hpp"
 
@@ -17,7 +17,7 @@ namespace haylen::tools::model {
 class StillNodes final {
   public:
     // Takes the names of the nodes that the app moves. Throws `std::invalid_argument` for a name that no node or several nodes have.
-    StillNodes(const gltf::Document& document, const graphics3d::ModelData3D& model, std::span<const std::string> moving);
+    StillNodes(const gltf::GltfDocument3D& document, const graphics3d::ModelData3D& model, std::span<const std::string> moving);
 
     [[nodiscard]] bool isStill(std::size_t node) const noexcept {
         return still[node];
@@ -34,7 +34,7 @@ class StillNodes final {
     }
 
   private:
-    void collectMoving(const gltf::Document& document);
+    void collectMoving(const gltf::GltfDocument3D& document);
     void visit(const graphics3d::ModelData3D& model, std::size_t node, const math::Mat4& parent);
 
     // The number that follows the prefix in a JSON pointer, or nothing for a pointer to something else.

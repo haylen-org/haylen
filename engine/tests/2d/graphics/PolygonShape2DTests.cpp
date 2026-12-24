@@ -10,10 +10,10 @@
 #include <stdexcept>
 #include <vector>
 
-#include "2d/graphics/GpuVertex.hpp"
-#include "2d/graphics/PathTessellation.hpp"
+#include "2d/graphics/GpuVertex2D.hpp"
+#include "2d/graphics/PathTessellation2D.hpp"
 #include "2d/graphics/PolygonTessellation2D.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -56,13 +56,13 @@ class PolygonShape2DTest : public ::testing::Test {
         return bands;
     }
 
-    [[nodiscard]] static Cover measure(const PathTessellation::Triangles& triangles) {
+    [[nodiscard]] static Cover measure(const PathTessellation2D::Triangles& triangles) {
         Cover cover;
         EXPECT_EQ(triangles.indices.size() % 3, 0U);
         for (std::size_t index = 0; index + 2 < triangles.indices.size(); index += 3) {
             std::array<math::Vec2, 3> corners;
             for (std::size_t corner = 0; corner < corners.size(); ++corner) {
-                const GpuVertex& vertex = triangles.vertices.at(triangles.indices[index + corner]);
+                const GpuVertex2D& vertex = triangles.vertices.at(triangles.indices[index + corner]);
                 corners[corner] = {vertex.position[0], vertex.position[1]};
             }
 
@@ -124,9 +124,9 @@ TEST_F(PolygonShape2DTest, StopsALineWhereThePolygonCloses) {
 // The glass reads from its triangles how deep each point lies inside the outline and which way the outline faces there.
 TEST_F(PolygonShape2DTest, TellsTheGlassItsDepthAndTheWayOfItsEdge) {
     const PolygonShape2D shape(math::RoundedPolygon2D({.kind = Kind::Rectangle}));
-    const PathTessellation::Triangles& triangles = shape.getTessellation().getGlass(shape, kSize, 1.0F, 2.0F, 12.0F);
+    const PathTessellation2D::Triangles& triangles = shape.getTessellation().getGlass(shape, kSize, 1.0F, 2.0F, 12.0F);
     ASSERT_FALSE(triangles.vertices.empty());
-    for (const GpuVertex& vertex : triangles.vertices) {
+    for (const GpuVertex2D& vertex : triangles.vertices) {
         const math::Vec2 position{vertex.position[0], vertex.position[1]};
         const float depth = std::min({position.x, position.y, kSize.x - position.x, kSize.y - position.y});
         EXPECT_NEAR(vertex.uv[0], depth, 0.01F);
@@ -188,12 +188,12 @@ TEST_F(PolygonShape2DTest, TellsShapesOfTheSameFormApartFromOthers) {
 // The outline joins a path as one closed outline of curves that lies in the area.
 TEST_F(PolygonShape2DTest, AddsItsOutlineToAPath) {
     const PolygonShape2D shape(math::RoundedPolygon2D({.kind = Kind::Pill}));
-    Path path;
+    Path2D path;
     shape.trace({10.0F, 20.0F, 100.0F, 40.0F}, path);
     const std::span<const math::Vec2> points = path.getPoints();
     ASSERT_GT(points.size(), 4U);
-    EXPECT_EQ(std::ranges::count(path.getVerbs(), Path::Verb::Move), 1);
-    EXPECT_EQ(std::ranges::count(path.getVerbs(), Path::Verb::Close), 1);
+    EXPECT_EQ(std::ranges::count(path.getVerbs(), Path2D::Verb::Move), 1);
+    EXPECT_EQ(std::ranges::count(path.getVerbs(), Path2D::Verb::Close), 1);
     const auto [left, right] = std::ranges::minmax(points, {}, &math::Vec2::x);
     const auto [top, bottom] = std::ranges::minmax(points, {}, &math::Vec2::y);
     EXPECT_NEAR(left.x, 10.0F, 0.01F);

@@ -4,11 +4,11 @@
 #include <memory>
 #include <stdexcept>
 
-#include "3d/gltf/GltfBinding.hpp"
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/gltf/Gltf3DBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -84,7 +84,7 @@ void Fracture3DBinding::pushPieces(lua_State* L, const std::vector<Piece>& piece
     }
 }
 
-void Fracture3DBinding::pushBodies(lua_State* L, int worldIndex, const std::vector<haylen::physics3d::Body>& bodies) {
+void Fracture3DBinding::pushBodies(lua_State* L, int worldIndex, const std::vector<haylen::physics3d::Body3D>& bodies) {
     const int world = lua_absindex(L, worldIndex);
     lua_createtable(L, static_cast<int>(bodies.size()), 0);
     for (std::size_t index = 0; index < bodies.size(); ++index) {
@@ -108,7 +108,7 @@ int Fracture3DBinding::cutShape(lua_State* L) {
         seed = readSeed(L, 3, seed);
     }
 
-    const haylen::physics3d::Backend& backend = Physics3DBinding::findBackend(L, shape->getBackendName());
+    const haylen::physics3d::Backend3D& backend = Physics3DBinding::findBackend(L, shape->getBackendName());
     pushPieces(L, Fracture3D::cut(backend, *shape, point, cuts, seed, minPieceSize));
     return 1;
 }
@@ -127,28 +127,28 @@ int Fracture3DBinding::splitVoronoi(lua_State* L) {
         seed = readSeed(L, 3, seed);
     }
 
-    const haylen::physics3d::Backend& backend = Physics3DBinding::findBackend(L, shape->getBackendName());
+    const haylen::physics3d::Backend3D& backend = Physics3DBinding::findBackend(L, shape->getBackendName());
     pushPieces(L, Fracture3D::splitVoronoi(backend, *shape, static_cast<std::size_t>(count), seed, minPieceSize));
     return 1;
 }
 
 // Reads the pieces that `haylen app bake fracture` wrote for a node with `piecesFromGltf(document, node[, {backend}])`, where the node is a node table of the document, as shapes of the selected backend unless `backend` names another.
 int Fracture3DBinding::piecesFromGltf(lua_State* L) {
-    const haylen::gltf::Document& document = lua::Userdata::check<haylen::gltf::Document>(L, 1);
-    const std::size_t node = lua::gltf::GltfBinding::checkObject(L, 2, "nodes", document.nodes.size());
+    const haylen::gltf::GltfDocument3D& document = lua::Userdata::check<haylen::gltf::GltfDocument3D>(L, 1);
+    const std::size_t node = lua::gltf::Gltf3DBinding::checkObject(L, 2, "nodes", document.nodes.size());
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         lua::Table::checkFields(L, 3, {Physics3DBinding::kBackendFields});
     }
 
-    const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, 3);
+    const haylen::physics3d::Backend3D& backend = Physics3DBinding::readBackend(L, 3);
     pushPieces(L, Fracture3D::piecesFromGltf(backend, document, node));
     return 1;
 }
 
 // Makes a fracture with `world:addFracture([{maxPieces, pieceLifetime, seed, minPieceSize}])`. Its user value is the world object.
 int Fracture3DBinding::addFracture(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
@@ -172,7 +172,7 @@ int Fracture3DBinding::addFracture(lua_State* L) {
 // Makes a body breakable with `add(body[, {energy, cuts, pieces}])`.
 int Fracture3DBinding::add(lua_State* L) {
     Fracture3D& fracture = check(L);
-    const haylen::physics3d::Body& body = BodyBinding::check(L, 2);
+    const haylen::physics3d::Body3D& body = Body3DBinding::check(L, 2);
     Fracture3D::Breakable breakable;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
@@ -191,18 +191,18 @@ int Fracture3DBinding::add(lua_State* L) {
 }
 
 int Fracture3DBinding::remove(lua_State* L) {
-    check(L).remove(BodyBinding::check(L, 2));
+    check(L).remove(Body3DBinding::check(L, 2));
     return 0;
 }
 
 int Fracture3DBinding::contains(lua_State* L) {
-    lua::Stack::push(L, check(L).contains(BodyBinding::check(L, 2)));
+    lua::Stack::push(L, check(L).contains(Body3DBinding::check(L, 2)));
     return 1;
 }
 
 // Breaks a body at once with `shatter(body, point)` and returns the list of its pieces.
 int Fracture3DBinding::shatter(lua_State* L) {
-    const std::vector<haylen::physics3d::Body> pieces = check(L).shatter(BodyBinding::check(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3));
+    const std::vector<haylen::physics3d::Body3D> pieces = check(L).shatter(Body3DBinding::check(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3));
     lua_getiuservalue(L, 1, 1);
     pushBodies(L, -1, pieces);
     return 1;

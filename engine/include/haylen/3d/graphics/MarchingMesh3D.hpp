@@ -13,7 +13,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
@@ -39,7 +39,7 @@ class MarchingMesh3D final {
         std::string name{};
 
         // The cells of the box, its smallest corner, the length of a cell in meters and the box that holds every vertex.
-        spatial3d::Cell cells{};
+        spatial3d::Cell3D cells{};
         math::Vec3 origin{};
         float spacing = 1.0F;
         math::Box3D bounds{};
@@ -134,8 +134,8 @@ class MarchingMesh3D final {
     static constexpr std::size_t kCellTriangles = 5;
 
     [[nodiscard]] static std::size_t chooseTriangles(const Options& options);
-    [[nodiscard]] static std::size_t countCells(const spatial3d::Cell& cells) noexcept;
-    [[nodiscard]] static std::size_t countSamples(const spatial3d::Cell& cells) noexcept;
+    [[nodiscard]] static std::size_t countCells(const spatial3d::Cell3D& cells) noexcept;
+    [[nodiscard]] static std::size_t countSamples(const spatial3d::Cell3D& cells) noexcept;
     [[nodiscard]] static std::vector<std::uint32_t> packCases();
     [[nodiscard]] Mesh3D makeMesh() const;
     void makeBuffers();

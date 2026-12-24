@@ -1,11 +1,11 @@
 #include "3d/physics/jolt/GroundReader3D.hpp"
 
-#include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
 CharacterGround3D::Found GroundReader3D::read(const JPH::CharacterBase& character) {
-    CharacterGround3D::Found ground{.position = Converter::fromJolt(character.GetGroundPosition()), .normal = Converter::fromJolt(character.GetGroundNormal()), .velocity = Converter::fromJolt(character.GetGroundVelocity())};
+    CharacterGround3D::Found ground{.position = Converter3D::fromJolt(character.GetGroundPosition()), .normal = Converter3D::fromJolt(character.GetGroundNormal()), .velocity = Converter3D::fromJolt(character.GetGroundVelocity())};
     switch (character.GetGroundState()) {
     case JPH::CharacterBase::EGroundState::OnGround:
         ground.state = CharacterGround3D::State::OnGround;
@@ -23,7 +23,7 @@ CharacterGround3D::Found GroundReader3D::read(const JPH::CharacterBase& characte
 
     const JPH::BodyID body = character.GetGroundBodyID();
     if (!body.IsInvalid()) {
-        ground.body = Converter::fromJoltBody(body);
+        ground.body = Converter3D::fromJoltBody(body);
     }
 
     return ground;

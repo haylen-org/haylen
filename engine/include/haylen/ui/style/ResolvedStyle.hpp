@@ -11,7 +11,7 @@
 
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/Glass2D.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/BlendMode.hpp"
@@ -77,7 +77,7 @@ class ResolvedStyle final {
         graphics::BlendMode::Type blendMode = graphics::BlendMode::Type::Alpha;
         std::optional<Mask> mask;
         Effects::Clip clip = Effects::Clip::None;
-        std::optional<graphics2d::Glass> backdrop;
+        std::optional<graphics2d::Glass2D> backdrop;
         std::string backdropBlurImage;
 
         // The values of the style properties of the kind, in the order the kind declares them, with the transition of each as a place in the transitions of the style counted from 1, where 0 changes the property at once.

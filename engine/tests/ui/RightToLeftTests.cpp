@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Utf8.hpp"
@@ -186,8 +186,8 @@ TEST_F(RightToLeftTest, PutsTheCountOfASlotInTheLeftCorner) {
     ui.frames(2);
     const DrawListPlayer::Drawn drawn = ui.getUi().getBackend().inspect();
     const Theme& theme = ui.getUi().getTheme();
-    const std::vector<graphics2d::Shape>& shapes = drawn.shapes;
-    const auto pill = std::ranges::find_if(shapes, [&theme](const graphics2d::Shape& shape) { return shape.color == theme.getColor(Theme::Color::Tooltip); });
+    const std::vector<graphics2d::Shape2D>& shapes = drawn.shapes;
+    const auto pill = std::ranges::find_if(shapes, [&theme](const graphics2d::Shape2D& shape) { return shape.color == theme.getColor(Theme::Color::Tooltip); });
     ASSERT_NE(pill, shapes.end());
     const math::Rect2D bag = ui.getBounds(*gui, "bag");
     const float inset = theme.getMetric(Theme::Metric::BorderWidth) * 2.0F;

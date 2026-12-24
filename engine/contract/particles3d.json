@@ -4,7 +4,7 @@
   "luaModules": ["haylen.particles3d"],
   "interfaces": [
     {
-      "name": "Module",
+      "name": "Module3D",
       "documentation": "A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`.",
       "lua": {"reason": "An emitter runs its modules in every update over the arrays of its particles, which a call across the Lua boundary would make the hottest path of the particles, so scripts name the modules of plugins in the `modules` of an emitter through `haylen.particles3d`."},
       "structs": [
@@ -53,7 +53,7 @@
   ],
   "enums": [
     {
-      "name": "Simulation3D",
+      "name": "SimulationMode3D",
       "documentation": "Where what a plugin simulates moves. The GPU moves many more points, and the CPU keeps their places in its memory, where `readPositions` reads them.",
       "values": [
         {"name": "gpu", "documentation": "The compute programs of the engine move it, where the device runs them."},
@@ -63,7 +63,7 @@
   ],
   "services": [
     {
-      "name": "Modules",
+      "name": "Modules3D",
       "kind": "registry",
       "documentation": "The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles3d` files of their effects.",
       "lua": {"module": "haylen.particles3d"},
@@ -75,10 +75,10 @@
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the module, which starts with the id of the plugin and a dot, such as `weather.wind`, and which no other module holds."},
-            {"name": "module", "type": "object<Module>", "documentation": "The module, which stays valid while it is added."},
+            {"name": "module", "type": "object<Module3D>", "documentation": "The module, which stays valid while it is added."},
             {"name": "owner", "type": "owner", "documentation": "The owner of the module, or 0 for a module that stays until it is removed."}
           ],
-          "returns": {"type": "handle<Module>", "documentation": "The handle of the module, which `remove` takes."}
+          "returns": {"type": "handle<Module3D>", "documentation": "The handle of the module, which `remove` takes."}
         },
         {
           "name": "remove",
@@ -86,7 +86,7 @@
           "thread": "frame",
           "errors": ["stale"],
           "parameters": [
-            {"name": "module", "type": "handle<Module>", "documentation": "The handle of the module."}
+            {"name": "module", "type": "handle<Module3D>", "documentation": "The handle of the module."}
           ]
         },
         {
@@ -97,7 +97,7 @@
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the module."}
           ],
-          "returns": {"type": "object<Module>", "documentation": "The module."}
+          "returns": {"type": "object<Module3D>", "documentation": "The module."}
         }
       ]
     },
@@ -117,7 +117,7 @@
             {"name": "pinnedBox", "type": "box3d", "documentation": "The box around more vertices to pin, where the mesh has them, such as the top of a curtain."},
             {"name": "position", "type": "vec3", "documentation": "Where the cloth starts."},
             {"name": "rotation", "type": "quat", "documentation": "How the cloth turns there."},
-            {"name": "simulation", "type": "enum<Simulation3D>", "documentation": "Where the cloth moves. A device without the compute programs moves it on the CPU, which `describe` tells."},
+            {"name": "simulation", "type": "enum<SimulationMode3D>", "documentation": "Where the cloth moves. A device without the compute programs moves it on the CPU, which `describe` tells."},
             {"name": "substeps", "type": "u32", "documentation": "The parts of a step, from 1 to 16. More of them stretch the cloth less and cost more."},
             {"name": "iterations", "type": "u32", "documentation": "The passes over the links between the points in each part, from 1 to 16."},
             {"name": "stiffness", "type": "f32", "documentation": "The share of its stretch that a step takes back, from 0 to 1."},
@@ -159,7 +159,7 @@
             {"name": "gravity", "type": "vec3", "documentation": "The acceleration of the cloth."},
             {"name": "wind", "type": "vec3", "documentation": "The speed of the air."},
             {"name": "gusts", "type": "f32", "documentation": "The share of the wind that its gusts sway to the sides."},
-            {"name": "simulation", "type": "enum<Simulation3D>", "documentation": "Where the cloth moves."}
+            {"name": "simulation", "type": "enum<SimulationMode3D>", "documentation": "Where the cloth moves."}
           ]
         }
       ],
@@ -369,7 +369,7 @@
             {"name": "box", "type": "box3d", "documentation": "The box that holds the liquid. Each side is at least four radii long, and the box holds at most 262144 cells whose sides are four radii long."},
             {"name": "radius", "type": "f32", "documentation": "The radius of a particle in meters. Particles at rest lie two radii apart, and the surface shows waves and drops from about that size on."},
             {"name": "method", "type": "enum<Method>", "documentation": "How the particles push each other."},
-            {"name": "simulation", "type": "enum<Simulation3D>", "documentation": "Where the particles move. A device without the compute programs moves them on the CPU, which `describe` tells."},
+            {"name": "simulation", "type": "enum<SimulationMode3D>", "documentation": "Where the particles move. A device without the compute programs moves them on the CPU, which `describe` tells."},
             {"name": "iterations", "type": "u32", "documentation": "The passes of a step, from 1 to 16. More of them compress the liquid less and cost more."},
             {"name": "viscosity", "type": "f32", "documentation": "The share of the difference between the speeds of neighbors that a step evens out, from 0 for water to 1 for honey."},
             {"name": "friction", "type": "f32", "documentation": "The share of its speed along a surface that a particle loses in a step that touches it, from 0 to 1."},
@@ -399,7 +399,7 @@
             {"name": "method", "type": "enum<Method>", "documentation": "How the particles push each other."},
             {"name": "gravity", "type": "vec3", "documentation": "The acceleration of every particle."},
             {"name": "viscosity", "type": "f32", "documentation": "The share of the difference between the speeds of neighbors that a step evens out."},
-            {"name": "simulation", "type": "enum<Simulation3D>", "documentation": "Where the particles move."}
+            {"name": "simulation", "type": "enum<SimulationMode3D>", "documentation": "Where the particles move."}
           ]
         }
       ],

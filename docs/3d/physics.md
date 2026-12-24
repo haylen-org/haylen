@@ -184,7 +184,7 @@ snapshots.save(step)
 world:step(1 / 60)
 ```
 
-In C++ the world joins through `core::StatePart<physics3d::World>`, as the [network architecture guide](../network/architecture.md#the-pieces-of-a-network-model) shows for a timer scheduler.
+In C++ the world joins through `core::StatePart<physics3d::PhysicsWorld3D>`, as the [network architecture guide](../network/architecture.md#the-pieces-of-a-network-model) shows for a timer scheduler.
 
 ### The portable state
 
@@ -232,7 +232,7 @@ local function joinMatch(message)
 end
 ```
 
-In C++, `World::encode` writes the bytes into a `std::vector<std::byte>` and `World::decode` reads a span of bytes, and a refusal throws `physics3d::PortableStateError3D`, whose `getProblem` tells whether the state is damaged, of another version, holds a value that no body or joint takes or belongs to another world.
+In C++, `PhysicsWorld3D::encode` writes the bytes into a `std::vector<std::byte>` and `PhysicsWorld3D::decode` reads a span of bytes, and a refusal throws `physics3d::PortableStateError3D`, whose `getProblem` tells whether the state is damaged, of another version, holds a value that no body or joint takes or belongs to another world.
 
 ```cpp
 std::vector<std::byte> bytes;
@@ -285,7 +285,7 @@ The edges of a box, a cylinder and a hull are rounded by a small convex radius i
 
 ### Meshes and terrain
 
-A triangle mesh takes its positions and triangles from a `FloatBuffer`, from lists or from a [`MeshBvh`](../lua-api/spatial3d.md) that the app already built for its ray casts. The corners of a triangle run counter-clockwise on its front. Triangles without area are left out, so a mesh exported with a few broken triangles still works.
+A triangle mesh takes its positions and triangles from a `FloatBuffer`, from lists or from a [`MeshBvh3D`](../lua-api/spatial3d.md) that the app already built for its ray casts. The corners of a triangle run counter-clockwise on its front. Triangles without area are left out, so a mesh exported with a few broken triangles still works.
 
 A model of a [glTF document](../lua-api/gltf.md) gives its shapes too: `physics3d.newMesh(document, node)` takes the triangles of the mesh of a node, and `physics3d.newConvexHull(document, node)` the hull of its positions. The shape keeps the space of the node, with the morph weights of the node applied and the size of the node in the world, so a body placed at the node lines up with what the model draws.
 
@@ -415,7 +415,7 @@ The 3D physics plugin registers its types in the [type registry](../core/types.m
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 
-const haylen::core::TypeDescriptor& bodyType = engine.getTypes().get<haylen::physics3d::Body>();
+const haylen::core::TypeDescriptor& bodyType = engine.getTypes().get<haylen::physics3d::Body3D>();
 auto tween = std::make_shared<haylen::core::PropertyTween>(1.0F);
 tween->addTrack(haylen::core::PropertyTrack::forProperty(bodyType, &door, "position", lifetime.getLifetime(), haylen::core::TweenProperty::to(haylen::core::Variant::fromVec3({2.0F, 0.0F, 0.0F}))));
 engine.getService<haylen::core::TweenManager>().add(tween);
@@ -914,12 +914,12 @@ A contact tells where the bodies touch, up to four points, the normal from the f
 
 The threads of a step find the contacts at once, so the world records them under a lock into lists that it reuses, and hands them to Lua on the thread of the frames once the step ends, sorted by their bodies. No listener of Lua ever runs on another thread, and two runs that step alike report the same events in the same order. Once the lists grew to the most events of a step, the steps that report events allocate nothing.
 
-A C++ plugin that must act inside a step, such as one that lets bodies pass through one-way platforms or makes some surfaces slippery for some bodies, adds a `physics3d::ContactListener3D` to the world with `World::addContactListener`. Its `validate` decides whether a pair whose filters collide may touch in a step, and its `adjust` changes the friction and the restitution of a contact that begins or continues. The world calls its listeners on the threads of its step, many at once, while the bodies move, so a listener only compares the handles it receives and reads data of its own that no step changes, and never calls a method of a body or of the world. The [rules for contacts](#rules-for-contacts) of a world decide before its listeners, which never hear a pair that the rules keep apart.
+A C++ plugin that must act inside a step, such as one that lets bodies pass through one-way platforms or makes some surfaces slippery for some bodies, adds a `physics3d::ContactListener3D` to the world with `PhysicsWorld3D::addContactListener`. Its `validate` decides whether a pair whose filters collide may touch in a step, and its `adjust` changes the friction and the restitution of a contact that begins or continues. The world calls its listeners on the threads of its step, many at once, while the bodies move, so a listener only compares the handles it receives and reads data of its own that no step changes, and never calls a method of a body or of the world. The [rules for contacts](#rules-for-contacts) of a world decide before its listeners, which never hear a pair that the rules keep apart.
 
 ```cpp
 class OneWayPlatforms final : public haylen::physics3d::ContactListener3D {
   public:
-    bool validate(const haylen::physics3d::Body& first, const haylen::physics3d::Body& second) override {
+    bool validate(const haylen::physics3d::Body3D& first, const haylen::physics3d::Body3D& second) override {
         return !dropping.contains(first.getId()) && !dropping.contains(second.getId());
     }
 
@@ -957,7 +957,7 @@ A query finds the bodies whose category shares a bit with its mask, skips sensor
 
 A character asks every step whether it stands on the ground, and a turret whether it sees its target. A `Raycast3D` or a `ShapeCast3D` does that in C++ after every step of its world, so the app reads the last hit as a property and makes no call of Lua for each step. A cast can move with a body, in the space of that body, and then never hits the body it moves with.
 
-The world owns its bodies and joints, so `World::addBody` and `World::addJoint` add them in C++ as `world:addBody` and `world:addJoint` do in Lua, while a helper that acts on the world every step, such as a `Raycast3D`, belongs to the code that made it, so C++ makes it with its world, as in `physics3d::Raycast3D cast(world, options)`, and ends it with `destroy` or its destructor, and Lua makes it with a method of the world, such as `world:addRaycast`, and the world keeps it until its `destroy`, until the body that it depends on ends or until the world ends.
+The world owns its bodies and joints, so `PhysicsWorld3D::addBody` and `PhysicsWorld3D::addJoint` add them in C++ as `world:addBody` and `world:addJoint` do in Lua, while a helper that acts on the world every step, such as a `Raycast3D`, belongs to the code that made it, so C++ makes it with its world, as in `physics3d::Raycast3D cast(world, options)`, and ends it with `destroy` or its destructor, and Lua makes it with a method of the world, such as `world:addRaycast`, and the world keeps it until its `destroy`, until the body that it depends on ends or until the world ends.
 
 ```lua
 local feet = world:addShapeCast({body = hero, shape = physics3d.newSphere(0.25), position = {0, -0.7, 0}, motion = {0, -0.15, 0}})
@@ -1021,11 +1021,11 @@ world:addStepHook('before', function(seconds)
 end, {owner = self})
 ```
 
-C++ code adds hooks with `World::addStepHook`, which also run when C++ steps the world. It returns a `core::Connection`, whose `disconnect` takes the function out again, and takes the `core::Lifetime` of an owner last, which ends the hook with it. The functions of `World::addOriginHook`, which hear every shift of the origin, and of `World::addDestroyHook`, which run once as the world ends, work the same way. A hook may add and remove hooks and destroy the world. Hooks are how the helpers of the engine and of plugins act on every body of an area in every step without a call of Lua for each one.
+C++ code adds hooks with `PhysicsWorld3D::addStepHook`, which also run when C++ steps the world. It returns a `core::Connection`, whose `disconnect` takes the function out again, and takes the `core::Lifetime` of an owner last, which ends the hook with it. The functions of `PhysicsWorld3D::addOriginHook`, which hear every shift of the origin, and of `PhysicsWorld3D::addDestroyHook`, which run once as the world ends, work the same way. A hook may add and remove hooks and destroy the world. Hooks are how the helpers of the engine and of plugins act on every body of an area in every step without a call of Lua for each one.
 
 ```cpp
 // The class of the ship keeps the `core::LifetimeSource`, so the wind ends with the ship.
-haylen::core::Connection wind = world.addStepHook(haylen::physics3d::World::StepPhase::Before, [&sail](float) {
+haylen::core::Connection wind = world.addStepHook(haylen::physics3d::PhysicsWorld3D::StepPhase::Before, [&sail](float) {
     sail.applyForce({4.0F, 0.0F, 0.0F});
 }, lifetime.getLifetime());
 
@@ -1144,7 +1144,7 @@ scene.push({
 })
 ```
 
-The drawing walks the bodies only while it is on, so a world costs nothing for it otherwise. A backend of a plugin draws its worlds through `Simulation::drawDebug`, and C++ draws one world into any debug drawing of a view with `World::drawDebug`. A shape draws its edges at full detail, so a large mesh or terrain draws many lines and can reach the most lines that a view draws in a frame, which the log says once.
+The drawing walks the bodies only while it is on, so a world costs nothing for it otherwise. A backend of a plugin draws its worlds through `Simulation3D::drawDebug`, and C++ draws one world into any debug drawing of a view with `PhysicsWorld3D::drawDebug`. A shape draws its edges at full detail, so a large mesh or terrain draws many lines and can reach the most lines that a view draws in a frame, which the log says once.
 
 ## Common problems and their solutions
 
@@ -1218,7 +1218,7 @@ local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0,
 
 A backend is the physics engine that simulates the worlds. The built-in backend is Jolt Physics, named `jolt`, which the [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) `haylen.physics3d.jolt` adds to the registry, so an app whose plugin brings another backend removes it in `engine.remove` and ships without Jolt. Jolt is a dependency that the engine pins, and the backend lives in `engine/src/3d/physics/jolt/`, the only place of the engine that includes the headers of Jolt, which a test of the repository checks. The headers of Jolt hold inline functions that use the SIMD instructions Jolt compiles with, so a source that included them with other flags would give one function two codes.
 
-The backends live in the `physics3d::BackendRegistry` of the `physics3d::Physics3DPlugin`. The plugin `haylen.physics3d.jolt` registers the built-in backend there the same way the backend of any plugin does, and new worlds take the backend that the registry selects. The app picks it by name with the key `backend` of the `physics3d` section of `haylen.json`, and without the key the registry selects the backend it got first, `jolt`, unless a plugin selects another. The key names a backend that a plugin adds later, since plugins add their backends once the plugin of 3D physics started, and a world made while the named backend is missing fails with a sentence that lists the registered backends instead of taking another one. A C++ plugin registers its own backend in its `start`, which runs after the one of the built-in plugins, and selects it.
+The backends live in the `physics3d::BackendRegistry3D` of the `physics3d::Physics3DPlugin`. The plugin `haylen.physics3d.jolt` registers the built-in backend there the same way the backend of any plugin does, and new worlds take the backend that the registry selects. The app picks it by name with the key `backend` of the `physics3d` section of `haylen.json`, and without the key the registry selects the backend it got first, `jolt`, unless a plugin selects another. The key names a backend that a plugin adds later, since plugins add their backends once the plugin of 3D physics started, and a world made while the named backend is missing fails with a sentence that lists the registered backends instead of taking another one. A C++ plugin registers its own backend in its `start`, which runs after the one of the built-in plugins, and selects it.
 
 ```json
 {
@@ -1230,13 +1230,13 @@ The backends live in the `physics3d::BackendRegistry` of the `physics3d::Physics
 
 ```cpp
 void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
-    haylen::physics3d::BackendRegistry& backends = engine.getService<haylen::physics3d::Physics3DPlugin>().getBackends();
+    haylen::physics3d::BackendRegistry3D& backends = engine.getService<haylen::physics3d::Physics3DPlugin>().getBackends();
     backends.add(std::make_unique<AcmeBackend>());
     backends.select("acme");
 }
 ```
 
-Each world picks its backend when it is made, so one app runs some worlds on one backend and others on another, such as a world of a plugin backend for a large crowd next to the worlds of `jolt`. A world takes the selected backend unless Lua names another with the option `backend` of `physics3d.world`, or C++ hands one of the registry to `Physics3DPlugin::createWorld`. Shapes belong to one backend, since each backend builds its own form of them, so the shapes of a world come from the same backend, through the option `backend` of the functions that make shapes in Lua, or through `Backend::createShape` in C++.
+Each world picks its backend when it is made, so one app runs some worlds on one backend and others on another, such as a world of a plugin backend for a large crowd next to the worlds of `jolt`. A world takes the selected backend unless Lua names another with the option `backend` of `physics3d.world`, or C++ hands one of the registry to `Physics3DPlugin::createWorld`. Shapes belong to one backend, since each backend builds its own form of them, so the shapes of a world come from the same backend, through the option `backend` of the functions that make shapes in Lua, or through `Backend3D::createShape` in C++.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -1250,12 +1250,12 @@ crowd:addBody({type = 'kinematic', shape = walker})
 
 ```cpp
 haylen::physics3d::Physics3DPlugin& physics3d = engine.getService<haylen::physics3d::Physics3DPlugin>();
-haylen::physics3d::Backend& acme = physics3d.getBackends().get("acme");
-const std::shared_ptr<haylen::physics3d::World> crowd = physics3d.createWorld(*scene.getWorld(), physics3d.getDefaultSettings(), acme);
+haylen::physics3d::Backend3D& acme = physics3d.getBackends().get("acme");
+const std::shared_ptr<haylen::physics3d::PhysicsWorld3D> crowd = physics3d.createWorld(*scene.getWorld(), physics3d.getDefaultSettings(), acme);
 const std::shared_ptr<const haylen::physics3d::CollisionShape3D> walker = acme.createShape({.geometry = haylen::physics3d::CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F}});
 ```
 
-A backend implements `physics3d::Backend`, which makes a `physics3d::Simulation` for each world. The world checks every value before it reaches the simulation, keeps the settings, reports the limits and ends the simulation when the world ends, so code that uses a world behaves the same with every backend.
+A backend implements `physics3d::Backend3D`, which makes a `physics3d::Simulation3D` for each world. The world checks every value before it reaches the simulation, keeps the settings, reports the limits and ends the simulation when the world ends, so code that uses a world behaves the same with every backend.
 
 The checks of the world keep every rule that Jolt holds its settings to, so a value that passes them never breaks one. A Debug build compiles the checks of Jolt in too, and a check that fails there is a bug of Haylen: the backend logs `Haylen hit an internal error in its 3D physics` with the expression, the file and the line of the check, and ends the app, so a debugger, a crash report and a fuzzer show where it broke.
 
@@ -1263,7 +1263,7 @@ The checks of the world keep every rule that Jolt holds its settings to, so a va
 
 A plugin of any language brings a backend through the [plugin contract](../reference/contract.md). The registry `haylen.physics3d.Backends3D` adds a backend under an owner, removes it and finds a backend by its name. A backend that `find` returns is the object of its plugin, or a loan of a backend of the engine, such as `jolt`, so a plugin wraps the built-in backend instead of writing a physics engine of its own. When a backend leaves, because the plugin removes it or its owner ends, the worlds that run on it are destroyed before it goes.
 
-A backend of the contract implements the interface `haylen.physics3d.Backend3D`. Its `createShape` and `createSoftBodyShape` make the objects `haylen.physics3d.Shape3D` and `haylen.physics3d.SoftBodyShape3D` from the settings of a shape or a template, which the engine checked first, and its `createSimulation` makes the `haylen.physics3d.Simulation3D` of one world with the settings of the world. The simulation offers what `physics3d::Simulation` offers in C++: bodies, joints and soft bodies as ids that are never 0, characters and vehicles as the objects `CharacterMotion3D`, `RigidCharacterMotion3D`, `WheeledVehicleMotion3D` and `TrackedVehicleMotion3D`, the contact rules of the world through the object `ContactFilter3D` that the world hands it, and the events of a step, which the world reads once the step ends. Every value crosses only after the world checked it, so the simulation of a plugin never sees a value that the engine refuses.
+A backend of the contract implements the interface `haylen.physics3d.Backend3D`. Its `createShape` and `createSoftBodyShape` make the objects `haylen.physics3d.Shape3D` and `haylen.physics3d.SoftBodyShape3D` from the settings of a shape or a template, which the engine checked first, and its `createSimulation` makes the `haylen.physics3d.Simulation3D` of one world with the settings of the world. The simulation offers what `physics3d::Simulation3D` offers in C++: bodies, joints and soft bodies as ids that are never 0, characters and vehicles as the objects `CharacterMotion3D`, `RigidCharacterMotion3D`, `WheeledVehicleMotion3D` and `TrackedVehicleMotion3D`, the contact rules of the world through the object `ContactFilter3D` that the world hands it, and the events of a step, which the world reads once the step ends. Every value crosses only after the world checked it, so the simulation of a plugin never sees a value that the engine refuses.
 
 A shape crosses as its object, which the holder releases. A call borrows the shapes that it takes, and the caller keeps them alive while the callee uses them, which for a body lasts while the body has the shape. The engine keeps the settings of every shape that it made through a backend of a plugin as its geometry, so the queries, the debug drawing and the compounds that change read the geometry without asking the backend.
 
@@ -1300,7 +1300,7 @@ void RelayPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
-A body takes the structs of the contract that its backend reads in `next` of `Body::Options`, such as the material of a solver of a plugin, which the backend finds in the chain of the options of `addBody`. A struct that the backend does not know is skipped, unless its writer marks it as required, which fails the call with the code `unsupported`, and `jolt` treats every struct that way.
+A body takes the structs of the contract that its backend reads in `next` of `Body3D::Options`, such as the material of a solver of a plugin, which the backend finds in the chain of the options of `addBody`. A struct that the backend does not know is skipped, unless its writer marks it as required, which fails the call with the code `unsupported`, and `jolt` treats every struct that way.
 
 Lua names a backend with the option `backend` of `physics3d.world` and of the functions that make shapes, while backends are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
 

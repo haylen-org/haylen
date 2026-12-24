@@ -10,7 +10,7 @@
 #include <tuple>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
@@ -49,7 +49,7 @@ class ModelSurfaces final {
     };
 
     // Takes the meshes at and under the node of the name, or the scene of the file for an empty name. The document and the data of its model outlive it. Throws as `graphics3d::ModelShape3D` does, and `std::invalid_argument` for a model without a triangle.
-    ModelSurfaces(const gltf::Document& source, const graphics3d::ModelData3D& model, std::string_view node);
+    ModelSurfaces(const gltf::GltfDocument3D& source, const graphics3d::ModelData3D& model, std::string_view node);
 
     ModelSurfaces(const ModelSurfaces&) = delete;
     ModelSurfaces& operator=(const ModelSurfaces&) = delete;
@@ -105,8 +105,8 @@ class ModelSurfaces final {
     // A texture of a material with the rows that turn the texture coordinates of the mesh into its own.
     struct Map {
         const TextureLevels* levels = nullptr;
-        gltf::Sampler::Wrap wrapU = gltf::Sampler::Wrap::Repeat;
-        gltf::Sampler::Wrap wrapV = gltf::Sampler::Wrap::Repeat;
+        gltf::GltfSampler3D::Wrap wrapU = gltf::GltfSampler3D::Wrap::Repeat;
+        gltf::GltfSampler3D::Wrap wrapV = gltf::GltfSampler3D::Wrap::Repeat;
         std::array<std::array<float, 4>, 2> rows{};
         std::size_t set = 0;
     };
@@ -126,20 +126,20 @@ class ModelSurfaces final {
 
     void collectTriangles();
     [[nodiscard]] Slot readSlot(const graphics3d::ModelData3D& model, std::optional<std::size_t> material);
-    [[nodiscard]] std::optional<Map> readMap(const std::optional<gltf::Material::TextureInfo>& info, const graphics3d::Material3D::TextureTransform& transform, Content content);
+    [[nodiscard]] std::optional<Map> readMap(const std::optional<gltf::GltfMaterial3D::TextureInfo>& info, const graphics3d::Material3D::TextureTransform& transform, Content content);
     [[nodiscard]] const TextureLevels& readImage(std::size_t image, Content content);
 
     // The value of a texture at a point, from the level whose texels fit the samples of the view.
     [[nodiscard]] std::array<float, 4> read(const Map& map, const Point& point) const;
     [[nodiscard]] std::array<float, 4> readTexel(const Map& map, const TextureLevels::Level& level, int column, int row) const;
-    [[nodiscard]] static int wrap(int place, int size, gltf::Sampler::Wrap wrap) noexcept;
+    [[nodiscard]] static int wrap(int place, int size, gltf::GltfSampler3D::Wrap wrap) noexcept;
     [[nodiscard]] math::Vec2 getCoordinates(const Map& map, std::size_t vertex) const;
 
     // The base color of a point with its alpha, which its vertex colors and its texture multiply.
     [[nodiscard]] std::array<float, 4> getBaseColor(const Slot& slot, const Point& point) const;
     [[nodiscard]] math::Vec3 getNormal(const Slot& slot, const Point& point) const;
 
-    const gltf::Document& document;
+    const gltf::GltfDocument3D& document;
     graphics3d::MeshData3D mesh;
     std::vector<Triangle> triangles;
     std::vector<Slot> slots;

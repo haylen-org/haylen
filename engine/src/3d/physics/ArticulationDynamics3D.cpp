@@ -10,7 +10,7 @@
 
 namespace haylen::physics3d {
 
-ArticulationDynamics3D::ArticulationDynamics3D(std::vector<Joint> built, const Body::Transform& root) : joints(std::move(built)) {
+ArticulationDynamics3D::ArticulationDynamics3D(std::vector<Joint> built, const Body3D::Transform& root) : joints(std::move(built)) {
     std::size_t positionCount = 0;
     for (const Joint& joint : joints) {
         positionOffsets.push_back(positionCount);
@@ -48,7 +48,7 @@ ArticulationDynamics3D::ArticulationDynamics3D(std::vector<Joint> built, const B
 }
 
 // The points and axes of a joint move into the spaces of the bodies, where they stay. A limit of a spherical joint keeps the sine and cosine of its half angle.
-ArticulationDynamics3D::Joint ArticulationDynamics3D::describe(const Articulation3D::Link& link, std::optional<Body::Transform> parent, const Body& body) {
+ArticulationDynamics3D::Joint ArticulationDynamics3D::describe(const Articulation3D::Link& link, std::optional<Body3D::Transform> parent, const Body3D& body) {
     const math::Quat rotation = link.rotation.getNormalized();
     const math::Quat parentRotation = parent ? parent->rotation.getNormalized() : math::Quat::identity();
     const math::Vec3 parentPosition = parent ? parent->position : math::Vec3{};
@@ -69,7 +69,7 @@ ArticulationDynamics3D::Joint ArticulationDynamics3D::describe(const Articulatio
     return joint;
 }
 
-ArticulationDynamics3D::Joint ArticulationDynamics3D::describeBase(const Body& body) {
+ArticulationDynamics3D::Joint ArticulationDynamics3D::describeBase(const Body3D& body) {
     return {.type = Articulation3D::JointType::Free, .mass = body.getMass(), .inertia = body.getInertia(), .centerOfMass = body.getCenterOfMass()};
 }
 
@@ -243,7 +243,7 @@ void ArticulationDynamics3D::update() {
     }
 }
 
-Body::Transform ArticulationDynamics3D::getTransform(std::size_t link) const {
+Body3D::Transform ArticulationDynamics3D::getTransform(std::size_t link) const {
     const Pose& pose = poses.at(link);
     return {.position = pose.origin, .rotation = pose.rotation};
 }
@@ -264,7 +264,7 @@ math::Vec3 ArticulationDynamics3D::getPointVelocity(std::size_t link, math::Vec3
     return motion.linear + math::Vec3::cross(motion.angular, point - reference);
 }
 
-void ArticulationDynamics3D::setFree(std::size_t link, const Body::Transform& transform, math::Vec3 angular, math::Vec3 linear) {
+void ArticulationDynamics3D::setFree(std::size_t link, const Body3D::Transform& transform, math::Vec3 angular, math::Vec3 linear) {
     const std::size_t position = positionOffsets.at(link);
     const std::size_t first = velocityOffsets.at(link);
     positions[position] = transform.position.x;

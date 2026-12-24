@@ -25,7 +25,7 @@ class FluidSolver3D final {
     };
 
     // The samples along each axis for a box of cells: two for each cell, one past each end of the box and the one that ends the last cell.
-    [[nodiscard]] static spatial3d::Cell countSamples(const spatial3d::Cell& cells) noexcept {
+    [[nodiscard]] static spatial3d::Cell3D countSamples(const spatial3d::Cell3D& cells) noexcept {
         return {cells.x * 2 + 3, cells.y * 2 + 3, cells.z * 2 + 3};
     }
 
@@ -127,7 +127,7 @@ class FluidSolver3D final {
     [[nodiscard]] static math::Vec3 turn(const Shear& shear, math::Vec3 offset) noexcept;
 
     void addSplats(const FluidSettings3D& settings, float lead, core::JobSystem& jobs);
-    [[nodiscard]] float getSoftLevel(const spatial3d::Cell& counts, const spatial3d::Cell& cell) const noexcept;
+    [[nodiscard]] float getSoftLevel(const spatial3d::Cell3D& counts, const spatial3d::Cell3D& cell) const noexcept;
 
     // Moves a particle by its speed for the seconds and keeps it out of what it touches.
     static void move(const FluidSettings3D& settings, float seconds, Particle& particle);

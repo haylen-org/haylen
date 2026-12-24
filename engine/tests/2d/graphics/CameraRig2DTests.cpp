@@ -4,9 +4,9 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/CameraRig2D.hpp"
-#include "haylen/2d/graphics/PixelCanvas.hpp"
+#include "haylen/2d/graphics/PixelCanvas2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -21,7 +21,7 @@ class CameraRig2DTest : public ::testing::Test {
 };
 
 TEST_F(CameraRig2DTest, FollowsThroughTheDeadZoneSmoothingAndLimits) {
-    Camera camera;
+    Camera2D camera;
     camera.limits = math::Rect2D{0.0F, 0.0F, 1000.0F, 1000.0F};
     CameraRig2D rig(CameraRig2D::Kind::Follow, camera);
     rig.deadZone = {20.0F, 20.0F};
@@ -42,7 +42,7 @@ TEST_F(CameraRig2DTest, FollowsThroughTheDeadZoneSmoothingAndLimits) {
     EXPECT_FLOAT_EQ(camera.position.x, 690.0F);
 
     // With the limits in its smoothing the view eases toward the limit instead of stopping at it.
-    Camera eased;
+    Camera2D eased;
     eased.limits = math::Rect2D{0.0F, 0.0F, 1000.0F, 1000.0F};
     CameraRig2D easing(CameraRig2D::Kind::Follow, eased);
     easing.smoothing = CameraRig2D::Smoothing::PositionAndLimits;
@@ -52,7 +52,7 @@ TEST_F(CameraRig2DTest, FollowsThroughTheDeadZoneSmoothingAndLimits) {
 }
 
 TEST_F(CameraRig2DTest, DragsInsideItsMarginsAndRestsAtTheDragOffset) {
-    Camera camera;
+    Camera2D camera;
     CameraRig2D rig(CameraRig2D::Kind::Follow, camera);
     rig.dragHorizontal = true;
     rig.dragMargins = {0.5F, 0.2F, 0.25F, 0.2F};
@@ -79,7 +79,7 @@ TEST_F(CameraRig2DTest, DragsInsideItsMarginsAndRestsAtTheDragOffset) {
     rig.update({30.0F, 10.0F}, 1.0F, kScreen);
     EXPECT_FLOAT_EQ(camera.position.x, 30.0F);
 
-    Camera still;
+    Camera2D still;
     still.position = {7.0F, 3.0F};
     CameraRig2D idle(CameraRig2D::Kind::Follow, still);
     idle.align(kScreen);
@@ -88,7 +88,7 @@ TEST_F(CameraRig2DTest, DragsInsideItsMarginsAndRestsAtTheDragOffset) {
 }
 
 TEST_F(CameraRig2DTest, LooksAheadOfAMovingTarget) {
-    Camera camera;
+    Camera2D camera;
     CameraRig2D rig(CameraRig2D::Kind::Follow, camera);
     rig.lookAheadTime = 0.5F;
     rig.lookAheadSmoothingSpeed = 1000.0F;
@@ -110,7 +110,7 @@ TEST_F(CameraRig2DTest, LooksAheadOfAMovingTarget) {
 
 TEST_F(CameraRig2DTest, FramesSeveralTargets) {
     // Padded by 10 units the points span 120 by 60 units, which fit the 200 by 100 view at a zoom of 5/3.
-    Camera camera;
+    Camera2D camera;
     CameraRig2D rig(CameraRig2D::Kind::Follow, camera);
     const std::array<math::Vec2, 3> points{math::Vec2{0.0F, 0.0F}, math::Vec2{100.0F, 0.0F}, math::Vec2{50.0F, 40.0F}};
     rig.frame(points, 10.0F, 1.0F, kScreen);
@@ -131,8 +131,8 @@ TEST_F(CameraRig2DTest, FramesSeveralTargets) {
     EXPECT_THROW(rig.frame(std::array<math::Vec2, 1>{math::Vec2{std::nanf(""), 0.0F}}, 0.0F, 1.0F, kScreen), std::invalid_argument);
     EXPECT_EQ(camera.getZoom(), zoom);
 
-    Camera topLeft;
-    topLeft.anchor = Camera::Anchor::TopLeft;
+    Camera2D topLeft;
+    topLeft.anchor = Camera2D::Anchor::TopLeft;
     CameraRig2D corner(CameraRig2D::Kind::Follow, topLeft);
     corner.frame(points, 10.0F, 1.0F, kScreen);
     EXPECT_NEAR(topLeft.worldToScreen({50.0F, 20.0F}, kScreen).x, 100.0F, 1e-3F);
@@ -143,7 +143,7 @@ TEST_F(CameraRig2DTest, FramesSeveralTargets) {
 }
 
 TEST_F(CameraRig2DTest, HoldsTheCameraInTheZoneOfTheTargetAndEasesBetweenZones) {
-    Camera camera;
+    Camera2D camera;
     CameraRig2D rig(CameraRig2D::Kind::Zones, camera);
     rig.setZoneDefaults({.limits = math::Rect2D{0.0F, 0.0F, 2000.0F, 1000.0F}, .blendTime = 1.0F});
     rig.addZone({.name = "hall", .area = {0.0F, 0.0F, 400.0F, 300.0F}});
@@ -192,7 +192,7 @@ TEST_F(CameraRig2DTest, HoldsTheCameraInTheZoneOfTheTargetAndEasesBetweenZones) 
 }
 
 TEST_F(CameraRig2DTest, FollowsTheTargetAlongTheRail) {
-    Camera camera;
+    Camera2D camera;
     CameraRig2D rig(CameraRig2D::Kind::Rail, camera);
     EXPECT_EQ(rig.project({5.0F, 6.0F}), math::Vec2(5.0F, 6.0F));
     rig.setRail({{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}});
@@ -212,7 +212,7 @@ TEST_F(CameraRig2DTest, FollowsTheTargetAlongTheRail) {
 TEST_F(CameraRig2DTest, DrawsTheBoxAndTheTargetItFollows) {
     test::EngineFixture fixture;
     const math::Rect2D screen = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
-    Camera camera;
+    Camera2D camera;
     CameraRig2D rig(CameraRig2D::Kind::Follow, camera);
     rig.deadZone = {40.0F, 40.0F};
 
@@ -229,15 +229,15 @@ TEST_F(CameraRig2DTest, DrawsTheBoxAndTheTargetItFollows) {
     EXPECT_EQ(vertices(), 20U);
     rig.update({10.0F, 10.0F}, 0.1F, screen);
     EXPECT_EQ(vertices(), 52U);
-    camera.anchor = Camera::Anchor::TopLeft;
+    camera.anchor = Camera2D::Anchor::TopLeft;
     EXPECT_EQ(vertices(), 0U);
 }
 
 TEST(PixelCanvas2DTest, RendersAtWholePixelsAndShiftsByThePartBetween) {
     test::EngineFixture fixture;
-    PixelCanvas canvas(fixture.engine().getGraphics(), 320, 180, {});
+    PixelCanvas2D canvas(fixture.engine().getGraphics(), 320, 180, {});
     EXPECT_EQ(canvas.getTarget().getSize(), haylen::math::Vec2(322.0F, 182.0F));
-    Camera camera;
+    Camera2D camera;
     camera.position = {10.25F, -3.75F};
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
@@ -252,10 +252,10 @@ TEST(PixelCanvas2DTest, RendersAtWholePixelsAndShiftsByThePartBetween) {
     EXPECT_NEAR(canvas.getFraction().x, 0.25F, 1e-5F);
     EXPECT_NEAR(canvas.getFraction().y, 0.25F, 1e-5F);
 
-    PixelCanvas blocky(fixture.engine().getGraphics(), 64, 64, {.smooth = false});
+    PixelCanvas2D blocky(fixture.engine().getGraphics(), 64, 64, {.smooth = false});
     test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) { blocky.begin(engine.getService<haylen::graphics2d::Renderer2D>(), camera, {}); });
     EXPECT_EQ(blocky.getFraction(), haylen::math::Vec2(0.0F, 0.0F));
-    EXPECT_THROW(PixelCanvas(fixture.engine().getGraphics(), 0, 10, {}), std::invalid_argument);
+    EXPECT_THROW(PixelCanvas2D(fixture.engine().getGraphics(), 0, 10, {}), std::invalid_argument);
 }
 
 } // namespace haylen::graphics2d

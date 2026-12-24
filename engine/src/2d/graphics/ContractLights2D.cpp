@@ -11,8 +11,8 @@
 
 namespace haylen::graphics2d {
 
-lighting2d::Light ContractLights2D::toLight(const core::Engine& engine, const Canvases2DClient::Light& light) {
-    using Light = lighting2d::Light;
+lighting2d::Light2D ContractLights2D::toLight(const core::Engine& engine, const Canvases2DClient::Light& light) {
+    using Light = lighting2d::Light2D;
     return {
         .type = core::ContractEnums::convert<Light::Type>(light.type, "type of a light"),
         .position = light.position,
@@ -37,8 +37,8 @@ lighting2d::Light ContractLights2D::toLight(const core::Engine& engine, const Ca
     };
 }
 
-void ContractLights2D::writeOccluder(const Canvases2DClient::Occluder& occluder, lighting2d::Occluder& written) {
-    written.cull = core::ContractEnums::convert<lighting2d::Occluder::Cull>(occluder.cull, "cull of an occluder");
+void ContractLights2D::writeOccluder(const Canvases2DClient::Occluder& occluder, lighting2d::Occluder2D& written) {
+    written.cull = core::ContractEnums::convert<lighting2d::Occluder2D::Cull>(occluder.cull, "cull of an occluder");
     written.points.clear();
     for (const HaylenVec2 point : occluder.points) {
         written.points.push_back(core::ContractValues::fromC(point));

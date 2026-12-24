@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
@@ -279,7 +279,7 @@ TEST_F(PaintTest, KeepsTheHeaderLineOfATableOutOfItsRows) {
     const DrawListPlayer::Drawn frame = inspect(getUi());
     int lines = 0;
     int highlights = 0;
-    for (const graphics2d::Shape& shape : frame.shapes) {
+    for (const graphics2d::Shape2D& shape : frame.shapes) {
         if (std::abs(shape.bounds.width - table.width) > 0.5F) {
             continue;
         }

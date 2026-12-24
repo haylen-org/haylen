@@ -8,8 +8,8 @@
 #include <utility>
 #include <vector>
 
-#include "2d/graphics/CameraBinding.hpp"
-#include "2d/graphics/StrokeBinding.hpp"
+#include "2d/graphics/Camera2DBinding.hpp"
+#include "2d/graphics/Stroke2DBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -112,7 +112,7 @@ void CameraRig2DBinding::readZones(lua_State* L, int index, const lua::Options& 
 
 void CameraRig2DBinding::readRail(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig) {
     std::vector<haylen::math::Vec2> points;
-    StrokeBinding::readPoints(L, index, points);
+    Stroke2DBinding::readPoints(L, index, points);
     rig.setRail(std::move(points));
 }
 
@@ -144,7 +144,7 @@ void CameraRig2DBinding::readOptions(lua_State* L, int index, haylen::graphics2d
 
 int CameraRig2DBinding::create(lua_State* L) {
     const auto kind = lua::Stack::read<haylen::graphics2d::CameraRig2D::Kind>(L, 1);
-    haylen::graphics2d::Camera& camera = lua::Userdata::check<haylen::graphics2d::Camera>(L, 2);
+    haylen::graphics2d::Camera2D& camera = lua::Userdata::check<haylen::graphics2d::Camera2D>(L, 2);
     const bool hasOptions = !lua_isnoneornil(L, 3);
     if (hasOptions) {
         luaL_checktype(L, 3, LUA_TTABLE);
@@ -261,7 +261,7 @@ void CameraRig2DBinding::pushRail(lua_State* L, const haylen::graphics2d::Camera
 
 // Moves the camera with `update(x, y, dt)`.
 int CameraRig2DBinding::update(lua_State* L) {
-    check(L).update(CameraBinding::readPoint(L, 2), CameraBinding::readSeconds(L, 4), CameraBinding::getScreen(L));
+    check(L).update(Camera2DBinding::readPoint(L, 2), Camera2DBinding::readSeconds(L, 4), Camera2DBinding::getScreen(L));
     return 0;
 }
 
@@ -269,27 +269,27 @@ int CameraRig2DBinding::update(lua_State* L) {
 int CameraRig2DBinding::frame(lua_State* L) {
     haylen::graphics2d::CameraRig2D& rig = check(L);
     lua::Stack::readInto(L, 2, framedPoints);
-    rig.frame(framedPoints, lua::Stack::read<float>(L, 3), CameraBinding::readSeconds(L, 4), CameraBinding::getScreen(L));
+    rig.frame(framedPoints, lua::Stack::read<float>(L, 3), Camera2DBinding::readSeconds(L, 4), Camera2DBinding::getScreen(L));
     return 0;
 }
 
 int CameraRig2DBinding::snapTo(lua_State* L) {
-    check(L).snapTo(CameraBinding::readPoint(L, 2), CameraBinding::getScreen(L));
+    check(L).snapTo(Camera2DBinding::readPoint(L, 2), Camera2DBinding::getScreen(L));
     return 0;
 }
 
 int CameraRig2DBinding::resetSmoothing(lua_State* L) {
-    check(L).resetSmoothing(CameraBinding::getScreen(L));
+    check(L).resetSmoothing(Camera2DBinding::getScreen(L));
     return 0;
 }
 
 int CameraRig2DBinding::align(lua_State* L) {
-    check(L).align(CameraBinding::getScreen(L));
+    check(L).align(Camera2DBinding::getScreen(L));
     return 0;
 }
 
 int CameraRig2DBinding::drawDebug(lua_State* L) {
-    check(L).drawDebug(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>(), CameraBinding::getScreen(L), lua::TypeConverter2D::readDrawOrder(L, 2));
+    check(L).drawDebug(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>(), Camera2DBinding::getScreen(L), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 
@@ -314,7 +314,7 @@ int CameraRig2DBinding::setRail(lua_State* L) {
 }
 
 int CameraRig2DBinding::project(lua_State* L) {
-    return CameraBinding::pushPoint(L, check(L).project(CameraBinding::readPoint(L, 2)));
+    return Camera2DBinding::pushPoint(L, check(L).project(Camera2DBinding::readPoint(L, 2)));
 }
 
 int CameraRig2DBinding::getCamera(lua_State* L) {

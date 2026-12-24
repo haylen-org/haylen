@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/math/Box3D.hpp"
 
@@ -32,20 +32,20 @@ class ImpostorFile final {
     };
 
     // The bytes of the GLB file.
-    [[nodiscard]] static std::vector<std::uint8_t> encode(const gltf::Document& source, const Content& content);
+    [[nodiscard]] static std::vector<std::uint8_t> encode(const gltf::GltfDocument3D& source, const Content& content);
 
   private:
-    explicit ImpostorFile(const gltf::Document& source);
+    explicit ImpostorFile(const gltf::GltfDocument3D& source);
 
     void addMesh(const Content& content);
     void addMaterial(const Content& content);
-    [[nodiscard]] std::size_t addAccessor(std::span<const float> values, gltf::Accessor::Type type);
-    [[nodiscard]] gltf::Material::TextureInfo addTexture(const std::string& name, const graphics::Image& image);
+    [[nodiscard]] std::size_t addAccessor(std::span<const float> values, gltf::GltfAccessor3D::Type type);
+    [[nodiscard]] gltf::GltfMaterial3D::TextureInfo addTexture(const std::string& name, const graphics::Image& image);
 
     // Adds the bytes to the binary chunk as a buffer view, on a boundary of four bytes.
     [[nodiscard]] std::size_t addView(std::span<const std::uint8_t> bytes);
 
-    gltf::Document document;
+    gltf::GltfDocument3D document;
 };
 
 } // namespace haylen::tools::model

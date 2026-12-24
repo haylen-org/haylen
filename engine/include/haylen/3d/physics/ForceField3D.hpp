@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -20,7 +20,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // An area of a 3D world that acts on the awake dynamic bodies inside it before every step, in C++ without a call for each body: radial fields pull toward their center, like a magnet or the gravity of a small planet, or push away with a negative strength, directional fields push one way, like an area of other gravity or a jet of air, vortex fields swirl around their axis, wind fields drag bodies toward the velocity of their air and push the faces of soft bodies by the area they show it, and buoyancy fields are water that floats bodies by the volume they have under its surface. A field never wakes a body, so bodies that rest in it fall asleep, and changing the field wakes the bodies inside it. The field acts every step of its world until it is destroyed, so it must go before its world.
 class ForceField3D final {
@@ -42,7 +42,7 @@ class ForceField3D final {
 
     // A box where water never reaches, such as the hold of a boat below the water line, so the bodies whose center of mass lies inside float on nothing. A box with a body moves with that body, in its space, and never takes the water away from that body itself.
     struct Exclusion {
-        std::optional<Body> body{};
+        std::optional<Body3D> body{};
         math::Vec3 position{};
         math::Quat rotation = math::Quat::identity();
         math::Vec3 size{1.0F, 1.0F, 1.0F};
@@ -82,7 +82,7 @@ class ForceField3D final {
     };
 
     // Throws `std::invalid_argument` with a sentence that names the option for an area without size, a direction of zero, values that are not finite, negative drags, density or minimum distance, a rotation that is not of length one, an inverse square falloff without a minimum distance, water that is not a box, a flow map whose velocities do not fill its rows or are not finite and an exclusion without a size, with a rotation that is not of length one or with a body that is not a live body of the world.
-    ForceField3D(World& owner, const Options& settings);
+    ForceField3D(PhysicsWorld3D& owner, const Options& settings);
     ~ForceField3D();
 
     ForceField3D(const ForceField3D&) = delete;
@@ -119,7 +119,7 @@ class ForceField3D final {
     }
     void setTime(float value);
 
-    [[nodiscard]] const World& getWorld() const noexcept {
+    [[nodiscard]] const PhysicsWorld3D& getWorld() const noexcept {
         return world;
     }
 
@@ -137,17 +137,17 @@ class ForceField3D final {
     [[nodiscard]] math::Vec3 sampleFlowMap(math::Vec3 local) const;
     [[nodiscard]] static math::Obb3D placeExclusion(const Exclusion& exclusion);
     [[nodiscard]] bool isGone(const Exclusion& exclusion) const;
-    [[nodiscard]] bool isExcluded(const Body& body, math::Vec3 center) const;
-    [[nodiscard]] Surface getSurfaceUnder(const Body& body, math::Vec3 center) const;
+    [[nodiscard]] bool isExcluded(const Body3D& body, math::Vec3 center) const;
+    [[nodiscard]] Surface getSurfaceUnder(const Body3D& body, math::Vec3 center) const;
     [[nodiscard]] float fade(float distance) const;
-    [[nodiscard]] math::Vec3 getPush(const Body& body, math::Vec3 center) const;
+    [[nodiscard]] math::Vec3 getPush(const Body3D& body, math::Vec3 center) const;
     void update(float deltaSeconds);
-    void actOn(Body& body, float deltaSeconds);
+    void actOn(Body3D& body, float deltaSeconds);
     void blow(float deltaSeconds);
     void wake();
     void shift(math::Vec3 offset);
 
-    World& world;
+    PhysicsWorld3D& world;
     Options options;
     core::Connection hook;
     core::Connection originHook;
@@ -156,7 +156,7 @@ class ForceField3D final {
     float time = 0.0F;
 
     // The bodies and soft bodies near the area, which every step reuses.
-    std::vector<Body> nearby;
+    std::vector<Body3D> nearby;
     std::vector<SoftBody3D> nearbySoft;
 };
 

@@ -66,7 +66,7 @@ TEST_F(SpriteAnimation2DTest, FindsALaterChangeAtTheRoundedEndOfAPass) {
     SpriteAnimation2D animation;
     animation.frames.resize(2);
 
-    for (SpriteFrame& frame : animation.frames) {
+    for (SpriteFrame2D& frame : animation.frames) {
         frame.duration = 1.0F / 5.0F;
     }
 

@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "3d/graphics/ImpostorMaterial3D.hpp"
-#include "haylen/3d/gltf/Material.hpp"
+#include "haylen/3d/gltf/GltfMaterial3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/Failure.hpp"
@@ -25,7 +25,7 @@ namespace haylen::graphics3d {
 ImpostorBakes3D::ImpostorBakes3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages) noexcept : device(graphics), composer(frames), shaders(packages) {}
 
 void ImpostorBakes3D::add(Subject subject, Callback done, core::Lifetime owner) {
-    using Limits = gltf::Material::Impostor;
+    using Limits = gltf::GltfMaterial3D::Impostor;
     const Impostor3D::Options& options = subject.options;
     if (options.views < static_cast<int>(Limits::kMinViews) || options.views > static_cast<int>(Limits::kMaxViews)) {
         throw std::invalid_argument(std::format("An impostor takes {} to {} views along each side of their grid, but {} were asked for.", Limits::kMinViews, Limits::kMaxViews, options.views));

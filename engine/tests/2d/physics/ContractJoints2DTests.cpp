@@ -13,8 +13,8 @@
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/Joints2DClient.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
@@ -71,7 +71,7 @@ class ContractJoints2DTest : public ::testing::Test {
 
     test::EngineFixture app;
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World2D> world;
+    std::shared_ptr<PhysicsWorld2D> world;
     nodes2d::Node2D crate;
     Worlds2DClient worlds{app.engine().getClient<Worlds2DClient>()};
     Joints2DClient joints{app.engine().getClient<Joints2DClient>()};

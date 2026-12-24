@@ -17,7 +17,8 @@
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/Joints2DClient.hpp"
 #include "haylen/2d/physics/Joints2DProvider.hpp"
-#include "haylen/2d/physics/QueryFilter2D.hpp"
+#include "haylen/2d/physics/PhysicsQueryFilter2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
@@ -27,7 +28,6 @@
 #include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/2d/physics/Vehicles2DClient.hpp"
 #include "haylen/2d/physics/Vehicles2DProvider.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/2d/physics/Worlds2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -47,14 +47,14 @@ struct ServiceTypes2D {
     using VehiclesClient = Vehicles2DClient;
     using SimulationClient = Simulation2DClient;
     using Convert = ContractTypes2D;
-    using World = World2D;
+    using World = PhysicsWorld2D;
     using Body = Body2D;
     using Joint = Joint2D;
     using Vehicle = std::variant<Vehicle2D*, TopDownVehicle2D*>;
     using Node = nodes2d::Node2D;
     using Shape = CollisionShape2D;
     using RayBatch = RayBatch2D;
-    using EngineFilter = QueryFilter2D;
+    using EngineFilter = PhysicsQueryFilter2D;
     using EngineHit = RaycastHit2D;
     using Vector = math::Vec2;
     using Turn = float;
@@ -68,11 +68,11 @@ struct ServiceTypes2D {
 
     static constexpr std::string_view kDimension = "2D";
 
-    [[nodiscard]] static Body2D toBody(World2D& world, HaylenHandle body) noexcept {
+    [[nodiscard]] static Body2D toBody(PhysicsWorld2D& world, HaylenHandle body) noexcept {
         return {&world, body};
     }
 
-    [[nodiscard]] static Joint2D toJoint(World2D& world, HaylenHandle joint) noexcept {
+    [[nodiscard]] static Joint2D toJoint(PhysicsWorld2D& world, HaylenHandle joint) noexcept {
         return {&world, joint};
     }
 

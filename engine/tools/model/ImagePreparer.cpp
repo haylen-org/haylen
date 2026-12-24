@@ -15,14 +15,14 @@ void ImagePreparer::Options::describe(core::TypeBuilder<Options>& type) {
     type.defaults();
 }
 
-std::vector<ImagePreparer::Image> ImagePreparer::prepare(GltfRepacker& repacker, const gltf::Document& document, const Options& options) {
+std::vector<ImagePreparer::Image> ImagePreparer::prepare(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Options& options) {
     ImagePreparer preparer(repacker, document);
     preparer.findUses();
     std::vector<Image> images;
     std::set<std::size_t> encoded;
     for (const auto& [index, uses] : preparer.uses) {
-        const gltf::Image& source = document.images[index];
-        if (source.storage == gltf::Buffer::Storage::File) {
+        const gltf::GltfImage3D& source = document.images[index];
+        if (source.storage == gltf::GltfBuffer3D::Storage::File) {
             continue;
         }
 
@@ -58,7 +58,7 @@ std::vector<ImagePreparer::Image> ImagePreparer::prepare(GltfRepacker& repacker,
 
 // The maps of the layers of a material, the lightmaps, the reflection probes and the image-based lights reach the GPU through their pixels, a procedural graph paints from the pixels of the images it reads, a video starts from the pixels of the image of its texture, and the other maps of a surface reach the GPU as the textures they are.
 void ImagePreparer::findUses() {
-    for (const gltf::Material& material : document.materials) {
+    for (const gltf::GltfMaterial3D& material : document.materials) {
         addUse(material.baseColorTexture, &Uses::colors);
         addUse(material.emissiveTexture, &Uses::colors);
         addUse(material.metallicRoughnessTexture, &Uses::values);
@@ -121,7 +121,7 @@ void ImagePreparer::findUses() {
         }
     }
 
-    for (const gltf::ImageLight& light : document.imageLights) {
+    for (const gltf::GltfImageLight3D& light : document.imageLights) {
         for (const std::array<std::size_t, 6>& level : light.specularImages) {
             for (const std::size_t image : level) {
                 uses[image].pixels = true;
@@ -129,7 +129,7 @@ void ImagePreparer::findUses() {
         }
     }
 
-    for (const gltf::Node& node : document.nodes) {
+    for (const gltf::GltfNode3D& node : document.nodes) {
         if (!node.reflectionProbe) {
             continue;
         }
@@ -152,7 +152,7 @@ void ImagePreparer::findUses() {
     }
 }
 
-void ImagePreparer::addUse(const std::optional<gltf::Material::TextureInfo>& map, bool Uses::* use) {
+void ImagePreparer::addUse(const std::optional<gltf::GltfMaterial3D::TextureInfo>& map, bool Uses::* use) {
     if (!map) {
         return;
     }

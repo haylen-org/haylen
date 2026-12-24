@@ -9,7 +9,7 @@
 #include "3d/physics/CharacterChecks3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
 #include "haylen/3d/physics/CharacterMotion3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
@@ -21,7 +21,7 @@ void Character3D::describe(core::TypeBuilder<Character3D>& type) {
     type.property<&Character3D::isOnGround>("onGround", {.flags = {.inspect = true}});
 }
 
-Character3D::Character3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+Character3D::Character3D(PhysicsWorld3D& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
@@ -39,7 +39,7 @@ Character3D::Character3D(World& owner, Options settings) : world(owner), options
         body = world.adoptBody(motion->getBodyId());
     }
 
-    hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     ending = world.addDestroyHook([this] { destroy(); });
     world.characters.push_back(this);
 }
@@ -109,7 +109,7 @@ void Character3D::setOptions(const Options& value) {
     options.rotation = rotation;
     motion->configure(options);
     if (body && masked) {
-        CollisionFilter filter = body->getFilter();
+        CollisionFilter3D filter = body->getFilter();
         filter.mask = options.mask;
         body->setFilter(filter);
     }
@@ -157,12 +157,12 @@ void Character3D::setVelocity(math::Vec3 value) {
     velocity = value;
 }
 
-Body::Transform Character3D::getTransform() const {
+Body3D::Transform Character3D::getTransform() const {
     requireLive();
     return motion->getTransform();
 }
 
-void Character3D::setTransform(const Body::Transform& value) {
+void Character3D::setTransform(const Body3D::Transform& value) {
     requireLive();
     QueryValidator3D::checkTransform(value);
     motion->setTransform({.position = value.position, .rotation = value.rotation.getNormalized()});
@@ -176,7 +176,7 @@ CharacterGround3D Character3D::getGround() const {
     return CharacterGround3D::resolve(world, motion->getGround());
 }
 
-std::optional<Body> Character3D::getBody() const {
+std::optional<Body3D> Character3D::getBody() const {
     requireLive();
     return body;
 }

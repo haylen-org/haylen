@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "core/VariantJson.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -412,7 +412,7 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] bool drewColor(math::Color color) {
         const DrawListPlayer::Drawn drawn = inspect(getUi());
-        return std::ranges::any_of(drawn.shapes, [&](const graphics2d::Shape& shape) { return shape.color == color; });
+        return std::ranges::any_of(drawn.shapes, [&](const graphics2d::Shape2D& shape) { return shape.color == color; });
     }
 
     [[nodiscard]] const platform::AccessibilityElement& getElement(std::string_view label) {

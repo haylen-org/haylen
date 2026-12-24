@@ -10,7 +10,7 @@
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
@@ -21,7 +21,7 @@ class JointRuntime2DTest : public ::testing::Test {
         run(world, seconds);
     }
 
-    static void run(World2D& space, float seconds) {
+    static void run(PhysicsWorld2D& space, float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
             space.step(1.0F / 60.0F);
         }
@@ -32,11 +32,11 @@ class JointRuntime2DTest : public ::testing::Test {
     }
 
     box2d::Backend2D backend;
-    World2D world{{}, backend};
+    PhysicsWorld2D world{{}, backend};
 };
 
 TEST_F(JointRuntime2DTest, HingesReportTheirAngleAndChangeWhileRunning) {
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     const Body2D pin = space.addBody({.type = Body2D::Type::Static});
     Body2D lever = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}}), .position = {50.0F, 0.0F}});
     const Joint2D::Motor spring{.state = Joint2D::MotorState::Position, .spring = {.frequency = 4.0F, .damping = 0.7F}};
@@ -139,7 +139,7 @@ TEST_F(JointRuntime2DTest, JointsBreakAboveTheirBreakForce) {
     std::size_t breaks = 0;
     for (int step = 0; step < 120 && breaks == 0; ++step) {
         world.step(1.0F / 60.0F);
-        for (const World2D::JointBreak& broken : world.getJointBreaks()) {
+        for (const PhysicsWorld2D::JointBreak& broken : world.getJointBreaks()) {
             EXPECT_EQ(broken.first, shelf);
             EXPECT_FALSE(broken.second.has_value());
             EXPECT_GT(broken.load.force, weight * 5.0F);
@@ -193,7 +193,7 @@ TEST_F(JointRuntime2DTest, MotorAndTargetJointsChangeWhileRunning) {
 
 TEST_F(JointRuntime2DTest, MotorsWithoutABoundStopAtTheLimits) {
     // A motor without a most force pushes with whatever it takes, and its joint still rests on the limit and leaves it at full speed once the motor turns around.
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     const std::array<std::tuple<Joint2D::Type, Joint2D::Options, std::function<float(const Joint2D&)>>, 3> cases{{
         {Joint2D::Type::Slider, {.lower = -40.0F, .upper = 40.0F}, &Joint2D::getPosition},
         {Joint2D::Type::Hinge, {.lower = -1.0F, .upper = 1.0F}, &Joint2D::getAngle},
@@ -224,7 +224,7 @@ TEST_F(JointRuntime2DTest, MotorsWithoutABoundStopAtTheLimits) {
 }
 
 TEST_F(JointRuntime2DTest, EqualLimitsHoldADistanceJointAtTheirLength) {
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     const Body2D body = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}})});
     const Joint2D joint = space.addJoint(Joint2D::Type::Distance, body, std::nullopt, {.secondPoint = math::Vec2{100.0F, 0.0F}, .lower = 60.0F, .upper = 60.0F});
     run(space, 1.0F);
@@ -255,7 +255,7 @@ TEST_F(JointRuntime2DTest, RodsThatLoseTheirHoldLetTheirBodiesFall) {
 
 TEST_F(JointRuntime2DTest, SpringsRestOnTheLimitBeforeTheirTarget) {
     // A stiff door told to open past its stop rests on the stop, keeps the angle it was told and opens on once the stop moves, and so do a piston and a spring.
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     const Joint2D::Spring stiff{.frequency = 30.0F, .damping = 1.0F};
     const auto shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}});
     Joint2D door = space.addJoint(Joint2D::Type::Hinge, space.addBody({.shape = shape}), std::nullopt, {.lower = 0.0F, .upper = 1.5F, .motor = {.state = Joint2D::MotorState::Position, .targetPosition = 2.0F, .spring = stiff}});
@@ -279,7 +279,7 @@ TEST_F(JointRuntime2DTest, SpringsRestOnTheLimitBeforeTheirTarget) {
 
 TEST_F(JointRuntime2DTest, HingesTakeTheShortWayToAnyAngle) {
     // An angle beyond half a turn stands for the pose it names, whether the options or the motor of a running hinge give it.
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     const Body2D needle = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}})});
     Joint2D hinge = space.addJoint(Joint2D::Type::Hinge, needle, std::nullopt, {.motor = {.state = Joint2D::MotorState::Position, .targetPosition = 4.0F}});
     run(space, 5.0F);

@@ -13,15 +13,15 @@
 #include "haylen/2d/graphics/MeshBuffer2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBuffer2D.hpp"
-#include "haylen/2d/particles/ImageShape.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/particles/ImageShape2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "math/NoiseHelper.hpp"
 
 namespace haylen::particles2d {
 
-GpuEmitter2D::GpuEmitter2D(GpuSimulation2D& simulation, const EmitterConfig& config, const Derived& derived) : gpu(simulation), programs(simulation.getPrograms()) {
+GpuEmitter2D::GpuEmitter2D(GpuSimulation2D& simulation, const EmitterConfig2D& config, const Derived& derived) : gpu(simulation), programs(simulation.getPrograms()) {
     configure(config, derived);
     programs.getDevice().follow({.refill = [this] { refill(); }}, reads.getLifetime());
 }
@@ -29,7 +29,7 @@ GpuEmitter2D::GpuEmitter2D(GpuSimulation2D& simulation, const EmitterConfig& con
 GpuEmitter2D::~GpuEmitter2D() = default;
 
 // The state holds its header, the sums of the workgroups of the scan for the particles and for each sub-emitter, the records of every sub-emitter one after the other and the two regions of the trails. The records share what the largest buffer of the device leaves them.
-GpuEmitter2D::Layout GpuEmitter2D::plan(const EmitterConfig& config) const {
+GpuEmitter2D::Layout GpuEmitter2D::plan(const EmitterConfig2D& config) const {
     const std::size_t subs = config.subEmitters.size();
     Layout planned;
     planned.capacity = config.maxParticles;
@@ -42,7 +42,7 @@ GpuEmitter2D::Layout GpuEmitter2D::plan(const EmitterConfig& config) const {
 
     const std::size_t trailWords = 2 * planned.capacity * planned.trailLength * 2;
     const std::size_t room = programs.getDevice().getGpu().getCapabilities().maxStorageBufferSize / sizeof(std::uint32_t) - planned.records - trailWords;
-    for (const EmitterConfig::SubEmitter& sub : config.subEmitters) {
+    for (const EmitterConfig2D::SubEmitter& sub : config.subEmitters) {
         planned.subCapacities.push_back(std::min({sub.config->maxParticles, gpu.getMaxParticles(sub.config->trail.length), room / (subs * kRecordWords)}));
         planned.trails += planned.subCapacities.back() * kRecordWords;
     }
@@ -51,7 +51,7 @@ GpuEmitter2D::Layout GpuEmitter2D::plan(const EmitterConfig& config) const {
     return planned;
 }
 
-void GpuEmitter2D::configure(const EmitterConfig& config, const Derived& derived) {
+void GpuEmitter2D::configure(const EmitterConfig2D& config, const Derived& derived) {
     const Layout planned = plan(config);
     prepareModules(config);
     if (planned != layout) {
@@ -59,14 +59,14 @@ void GpuEmitter2D::configure(const EmitterConfig& config, const Derived& derived
     }
 
     // clang-format off
-    hasBirthSubs = std::ranges::any_of(config.subEmitters, [](const EmitterConfig::SubEmitter& sub) {
-        return sub.trigger == EmitterConfig::SubEmitter::Trigger::Birth || sub.trigger == EmitterConfig::SubEmitter::Trigger::Collision;
+    hasBirthSubs = std::ranges::any_of(config.subEmitters, [](const EmitterConfig2D::SubEmitter& sub) {
+        return sub.trigger == EmitterConfig2D::SubEmitter::Trigger::Birth || sub.trigger == EmitterConfig2D::SubEmitter::Trigger::Collision;
     });
     // clang-format on
-    usesWorld = config.collision.type == EmitterConfig::Collision::Type::World;
-    usesField = config.collision.type == EmitterConfig::Collision::Type::Field;
+    usesWorld = config.collision.type == EmitterConfig2D::Collision::Type::World;
+    usesField = config.collision.type == EmitterConfig2D::Collision::Type::Field;
     if (config.particleLights) {
-        lightTemplate = lighting2d::Light{.radius = config.particleLights->radius, .intensity = config.particleLights->intensity};
+        lightTemplate = lighting2d::Light2D{.radius = config.particleLights->radius, .intensity = config.particleLights->intensity};
     }
 
     writeInputs(config, derived);
@@ -138,9 +138,9 @@ std::vector<std::uint32_t> GpuEmitter2D::makeTrailIndices(std::size_t capacity, 
 }
 
 // A module of a plugin moves the particles of a GPU emitter through the compute program that it gives, which the simulation keeps for every emitter that names the module.
-void GpuEmitter2D::prepareModules(const EmitterConfig& config) {
+void GpuEmitter2D::prepareModules(const EmitterConfig2D& config) {
     std::vector<graphics::ComputeProgram> made;
-    for (const EmitterConfig::Module& module : config.modules) {
+    for (const EmitterConfig2D::Module& module : config.modules) {
         made.push_back(gpu.getModuleKernels().get({.module = module.name, .package = module.client.getKernel(), .program = module.client.getKernelProgram()}));
     }
 
@@ -203,28 +203,28 @@ std::uint32_t GpuEmitter2D::appendColors(std::vector<std::uint32_t>& words, std:
     return first;
 }
 
-void GpuEmitter2D::writeInputs(const EmitterConfig& config, const Derived& derived) {
+void GpuEmitter2D::writeInputs(const EmitterConfig2D& config, const Derived& derived) {
     inputWords = makeInputs(config, derived, layout);
     programs.writeWords(inputs, inputWords, "haylen-particles2d-settings");
 }
 
 // The settings lie where `particles2d_settings` names them, and the lists that a configuration sizes follow them, each named by its count and its first word.
-std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig& config, const Derived& derived, const Layout& planned) {
-    using Collision = EmitterConfig::Collision;
+std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig2D& config, const Derived& derived, const Layout& planned) {
+    using Collision = EmitterConfig2D::Collision;
     std::vector<std::uint32_t> words(kFixedInputs, 0U);
-    const bool fromImage = config.colorFromImage && config.shape == EmitterConfig::Shape::Image;
+    const bool fromImage = config.colorFromImage && config.shape == EmitterConfig2D::Shape::Image;
     std::uint32_t flags = 0;
     flags |= config.localSpace ? 1U : 0U;
     flags |= config.alignToVelocity ? 2U : 0U;
     flags |= config.speedCurve ? 4U : 0U;
     flags |= config.spinCurve ? 8U : 0U;
     flags |= config.sizeCurve.isLinear() ? 16U : 0U;
-    flags |= config.colorBlend == EmitterConfig::ColorBlend::Steps ? 32U : 0U;
+    flags |= config.colorBlend == EmitterConfig2D::ColorBlend::Steps ? 32U : 0U;
     flags |= config.bounds ? 64U : 0U;
-    flags |= config.boundsMode == EmitterConfig::BoundsMode::Wrap ? 128U : 0U;
+    flags |= config.boundsMode == EmitterConfig2D::BoundsMode::Wrap ? 128U : 0U;
     flags |= fromImage ? 256U : 0U;
     flags |= config.endSizeScale ? 512U : 0U;
-    flags |= config.particleOrder == EmitterConfig::ParticleOrder::NewestFirst ? 1024U : 0U;
+    flags |= config.particleOrder == EmitterConfig2D::ParticleOrder::NewestFirst ? 1024U : 0U;
     words[0] = flags;
     words[1] = static_cast<std::uint32_t>(config.shape);
     words[2] = static_cast<std::uint32_t>(config.directionMode);
@@ -295,10 +295,10 @@ std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig& config,
 
     words[69] = static_cast<std::uint32_t>(config.attractors.size());
     words[70] = static_cast<std::uint32_t>(words.size());
-    for (const EmitterConfig::Attractor& attractor : config.attractors) {
+    for (const EmitterConfig2D::Attractor& attractor : config.attractors) {
         const std::array<float, 5> values{attractor.position.x, attractor.position.y, attractor.strength, attractor.radius, attractor.killRadius};
         static_cast<void>(append(words, values));
-        words.push_back(attractor.space == EmitterConfig::Attractor::Space::World ? 1U : 0U);
+        words.push_back(attractor.space == EmitterConfig2D::Attractor::Space::World ? 1U : 0U);
     }
 
     words[71] = static_cast<std::uint32_t>(derived.shapeWeights.size());
@@ -309,8 +309,8 @@ std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig& config,
         words.insert(words.end(), {std::bit_cast<std::uint32_t>(point.x), std::bit_cast<std::uint32_t>(point.y)});
     }
 
-    if (config.shape == EmitterConfig::Shape::Image) {
-        const ImageShape& image = *config.shapeImage;
+    if (config.shape == EmitterConfig2D::Shape::Image) {
+        const ImageShape2D& image = *config.shapeImage;
         words[75] = static_cast<std::uint32_t>(image.getPoints().size());
         words[76] = static_cast<std::uint32_t>(words.size());
         for (const math::Vec2 point : image.getPoints()) {
@@ -344,7 +344,7 @@ std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig& config,
     words[84] = static_cast<std::uint32_t>(words.size());
     std::size_t firstRecord = 0;
     for (std::size_t index = 0; index < config.subEmitters.size(); ++index) {
-        const EmitterConfig::SubEmitter& sub = config.subEmitters[index];
+        const EmitterConfig2D::SubEmitter& sub = config.subEmitters[index];
         const std::size_t room = planned.subCapacities[index];
         words.insert(words.end(), {static_cast<std::uint32_t>(sub.trigger), static_cast<std::uint32_t>(std::min<std::size_t>(sub.count.min, room)), static_cast<std::uint32_t>(std::min<std::size_t>(sub.count.max, room))});
         const std::array<float, 3> values{sub.rate, sub.probability, sub.inheritVelocity};
@@ -353,7 +353,7 @@ std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig& config,
         firstRecord += room;
     }
 
-    const EmitterConfig::ParticleTrail& trail = config.trail;
+    const EmitterConfig2D::ParticleTrail& trail = config.trail;
     words[85] = static_cast<std::uint32_t>(trail.length);
     setFloat(words, 87, trail.widthStart);
     setFloat(words, 88, trail.widthEnd);
@@ -373,7 +373,7 @@ std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig& config,
     return words;
 }
 
-void GpuEmitter2D::setCollisionWorld(const physics2d::World2D* world, std::uint32_t mask) noexcept {
+void GpuEmitter2D::setCollisionWorld(const physics2d::PhysicsWorld2D* world, std::uint32_t mask) noexcept {
     collisionWorld = world;
     collisionMask = mask;
 }
@@ -735,7 +735,7 @@ void GpuEmitter2D::writeDraws(graphics2d::Renderer2D& renderer) {
     }
 }
 
-void GpuEmitter2D::draw(graphics2d::Renderer2D& renderer, const EmitterConfig& config) {
+void GpuEmitter2D::draw(graphics2d::Renderer2D& renderer, const EmitterConfig2D& config) {
     runClear();
     if (drawnFrame != programs.getFrame()) {
         drawnFrame = programs.getFrame();

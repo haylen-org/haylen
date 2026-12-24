@@ -2,28 +2,28 @@
 set(HAYLEN_LUA_TEST_SOURCES
   2d/animation/AnimatedBatchTests.cpp
   2d/animation/Animator2DTests.cpp
-  2d/animation/ChainTests.cpp
+  2d/animation/Chain2DTests.cpp
   2d/animation/FrameDataTests.cpp
   2d/animation/SkeletonModifier2DTests.cpp
   2d/animation/SkeletonTests.cpp
-  2d/animation/SpriteAtlasTests.cpp
+  2d/animation/SpriteAtlas2DTests.cpp
   2d/graphics/BoxTests.cpp
   2d/graphics/CameraRig2DTests.cpp
   2d/graphics/DistanceField2DTests.cpp
   2d/graphics/Graphics2DTests.cpp
-  2d/graphics/MaterialTests.cpp
-  2d/graphics/MeshFringeTests.cpp
+  2d/graphics/Material2DTests.cpp
+  2d/graphics/MeshFringe2DTests.cpp
   2d/graphics/PartMaskTests.cpp
-  2d/graphics/PathTests.cpp
+  2d/graphics/Path2DTests.cpp
   2d/graphics/PolygonShape2DTests.cpp
-  2d/graphics/PostProcessTests.cpp
+  2d/graphics/PostProcess2DTests.cpp
   2d/graphics/ScreenEffectsTests.cpp
-  2d/graphics/ShapeTests.cpp
-  2d/graphics/SpriteDataTests.cpp
-  2d/graphics/SpriteLayoutTests.cpp
-  2d/graphics/TileLayerTests.cpp
+  2d/graphics/Shape2DTests.cpp
+  2d/graphics/SpriteData2DTests.cpp
+  2d/graphics/SpriteLayout2DTests.cpp
+  2d/graphics/TileLayer2DTests.cpp
   2d/graphics/TileMapRenderer2DTests.cpp
-  2d/graphics/VectorAtlasTests.cpp
+  2d/graphics/VectorAtlas2DTests.cpp
   2d/lighting/Lighting2DTests.cpp
   2d/navigation/Navigation2DTests.cpp
   2d/nodes/NodeTree2DTests.cpp
@@ -34,12 +34,12 @@ set(HAYLEN_LUA_TEST_SOURCES
   2d/physics/PhysicsFeaturesTests.cpp
   2d/physics/QueryTests.cpp
   2d/physics/SensesTests.cpp
-  2d/procedural/PlacementTests.cpp
+  2d/procedural/Placement2DTests.cpp
   2d/procedural/Procedural2DTests.cpp
   2d/spatial/GridAlgorithmTests.cpp
-  2d/spatial/OverlapWorldTests.cpp
+  2d/spatial/OverlapWorld2DTests.cpp
   2d/spatial/Spatial2DTests.cpp
-  2d/tiled/MapQueryTests.cpp
+  2d/tiled/MapQuery2DTests.cpp
   2d/tiled/TiledTests.cpp
   3d/animation/Animation3DRedrawTests.cpp
   3d/animation/Animation3DTests.cpp
@@ -50,7 +50,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/animation/Skeleton3DTests.cpp
   3d/animation/SkeletonModifier3DTests.cpp
   3d/animation/Timeline3DTests.cpp
-  3d/gltf/GltfTests.cpp
+  3d/gltf/Gltf3DTests.cpp
   3d/graphics/Anchor3DTests.cpp
   3d/graphics/AntialiasingMaterial3DTests.cpp
   3d/graphics/Behavior3DTests.cpp

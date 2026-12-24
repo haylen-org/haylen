@@ -10,10 +10,10 @@
 #include <string>
 #include <vector>
 
-#include "2d/graphics/RendererState.hpp"
+#include "2d/graphics/RendererState2D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/BlurMap2D.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -70,7 +70,7 @@ class Group2DTest : public ::testing::Test {
     }
 
     test::EngineFixture fixture;
-    Camera camera;
+    Camera2D camera;
 };
 
 TEST_F(Group2DTest, RendersGroupsApartAndDrawsThemAsOneImage) {
@@ -174,7 +174,7 @@ TEST_F(Group2DTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     static_cast<void>(test::FrameRenderer::renderOnce(fixture, drawPlain));
-    fixture.frames(static_cast<int>(RendererState::kSpareGroupFrames) + 2);
+    fixture.frames(static_cast<int>(RendererState2D::kSpareGroupFrames) + 2);
     EXPECT_LT(gpu.getImageCount(), withGroup);
 }
 

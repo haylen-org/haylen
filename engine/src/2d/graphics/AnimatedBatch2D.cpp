@@ -36,7 +36,7 @@ void AnimatedBatch2D::check(std::size_t index) const {
     }
 }
 
-std::size_t AnimatedBatch2D::add(const SpriteInstance& sprite, std::string_view animation, float speed) {
+std::size_t AnimatedBatch2D::add(const SpriteInstance2D& sprite, std::string_view animation, float speed) {
     const std::size_t index = animator.add(animation, speed);
 
     // A batch that cannot take the sprite leaves the animator as it was.
@@ -88,29 +88,29 @@ void AnimatedBatch2D::setScale(std::size_t index, math::Vec2 value) {
     show(index);
 }
 
-const SpriteInstance& AnimatedBatch2D::get(std::size_t index) const {
+const SpriteInstance2D& AnimatedBatch2D::get(std::size_t index) const {
     return batch.get(index);
 }
 
-void AnimatedBatch2D::set(std::size_t index, const SpriteInstance& sprite) {
+void AnimatedBatch2D::set(std::size_t index, const SpriteInstance2D& sprite) {
     check(index);
     batch.set(index, sprite);
     show(index);
 }
 
-void AnimatedBatch2D::setPartColors(std::size_t index, const PartColors& colors) {
+void AnimatedBatch2D::setPartColors(std::size_t index, const PartColors2D& colors) {
     batch.setPartColors(index, colors);
 }
 
-PartColors AnimatedBatch2D::getPartColors(std::size_t index) const {
+PartColors2D AnimatedBatch2D::getPartColors(std::size_t index) const {
     return batch.getPartColors(index);
 }
 
-SpriteData AnimatedBatch2D::getData(std::size_t index) const {
+SpriteData2D AnimatedBatch2D::getData(std::size_t index) const {
     return batch.getData(index);
 }
 
-void AnimatedBatch2D::writeFields(std::span<const float> values, const SpriteLayout& layout, std::size_t first) {
+void AnimatedBatch2D::writeFields(std::span<const float> values, const SpriteLayout2D& layout, std::size_t first) {
     batch.writeFields(values, layout, first);
     const std::size_t end = std::min(scales.size(), first + layout.getCount(values));
     for (std::size_t index = first; index < end; ++index) {
@@ -118,21 +118,21 @@ void AnimatedBatch2D::writeFields(std::span<const float> values, const SpriteLay
     }
 }
 
-void AnimatedBatch2D::readFields(std::span<float> values, const SpriteLayout& layout, std::size_t first) const {
+void AnimatedBatch2D::readFields(std::span<float> values, const SpriteLayout2D& layout, std::size_t first) const {
     batch.readFields(values, layout, first);
 }
 
 // The pivot of the frame, or the middle of its untrimmed frame, lands where the sprite stands, mirrored in the quad where the sprite flips.
 void AnimatedBatch2D::show(std::size_t index) {
-    const animation2d::SpriteFrame& frame = animator.getShownFrame(index);
-    SpriteInstance sprite = batch.get(index);
+    const animation2d::SpriteFrame2D& frame = animator.getShownFrame(index);
+    SpriteInstance2D sprite = batch.get(index);
     sprite.source = frame.source;
     sprite.size = frame.source.getSize() * scales[index];
     sprite.pivot = AtlasRegion2D(frame).getPivot({0.5F, 0.5F}, sprite.flip);
     batch.set(index, sprite);
 }
 
-void AnimatedBatch2D::draw(Renderer2D& renderer, const DrawOrder& order) const {
+void AnimatedBatch2D::draw(Renderer2D& renderer, const DrawOrder2D& order) const {
     batch.draw(renderer, order);
 }
 

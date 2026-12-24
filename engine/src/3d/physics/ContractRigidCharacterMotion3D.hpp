@@ -23,8 +23,8 @@ class ContractRigidCharacterMotion3D final : public RigidCharacterMotion3D {
     void findGround() override;
     [[nodiscard]] math::Vec3 getVelocity() const override;
     void setVelocity(math::Vec3 value) override;
-    [[nodiscard]] Body::Transform getTransform() const override;
-    void setTransform(const Body::Transform& value) override;
+    [[nodiscard]] Body3D::Transform getTransform() const override;
+    void setTransform(const Body3D::Transform& value) override;
     [[nodiscard]] CharacterGround3D::Found getGround() const override;
     [[nodiscard]] bool setShape(const std::shared_ptr<const CollisionShape3D>& value) override;
     void configure(const RigidCharacter3D::Options& value) override;

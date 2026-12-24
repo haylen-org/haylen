@@ -11,7 +11,7 @@ The module `haylen.tiled` works with a few kinds of values:
 - **A renderer**, a [`TileMapRenderer2D`](../lua-api/graphics2d.md#tilemaprenderer2d) of `haylen.graphics2d`, draws a map and animates its tiles.
 - **A tile collision**, a [`TileCollision2D`](../lua-api/physics2d.md#tilecollision2d) of `haylen.physics2d`, holds the static bodies of a map in a physics world.
 - **A world** is the list of the maps of a `.world` file, with their places.
-- **Automapping rules**, an `AutoMapper`, add borders, corners and decorations to a map the way the editor does.
+- **Automapping rules**, an `AutoMapper2D`, add borders, corners and decorations to a map the way the editor does.
 
 Each map owns its own copy of the data. So `map:setTile` never changes the cached asset, and two maps made from the same asset are independent. The renderers and the collision of a map follow its revisions, so an edit of the map reaches what draws it and what collides with it, and only what the edit touched is built again.
 
@@ -268,11 +268,11 @@ A game can build a map in code, such as a generated dungeon or the map of a leve
 1. [`tiled.newMap`](../lua-api/tiled.md#tilednewmapoptions) creates an empty map.
 2. [`map:addTileset`](../lua-api/tiled.md#mapaddtilesetoptions) adds a tileset cut from an image, with optional Wang sets.
 3. [`map:addLayer`](../lua-api/tiled.md#mapaddlayeroptions) adds a tile or object layer.
-4. [`map:fill`](../lua-api/tiled.md#mapfilllayer-grid-firstgid-column-row) writes a whole grid of cells at once, from a `CellGrid` of [`haylen.spatial2d`](../lua-api/spatial2d.md). On infinite maps, `map:setChunk` and `map:removeChunk` stream chunks in and out.
+4. [`map:fill`](../lua-api/tiled.md#mapfilllayer-grid-firstgid-column-row) writes a whole grid of cells at once, from a `CellGrid2D` of [`haylen.spatial2d`](../lua-api/spatial2d.md). On infinite maps, `map:setChunk` and `map:removeChunk` stream chunks in and out.
 5. [`map:paintTerrain`](../lua-api/tiled.md#mappaintterrainlayer-wangset-column-row-color) paints with a Wang set, like the terrain brush of the editor.
 6. [`map:toJson`](../lua-api/tiled.md#maptojsonpath) returns the map as a table of Tiled JSON, which the `json` module of Varn turns into text.
 
-Every change makes a revision, so the renderers of the map bake the regions it changed again on their next draw, and its collision traces them again before the next step. For a grid that changes every frame and needs none of the features of Tiled, a [`TileLayer`](../lua-api/graphics2d.md#tilelayer) of `haylen.graphics2d` is lighter, because it bakes only the chunks that change.
+Every change makes a revision, so the renderers of the map bake the regions it changed again on their next draw, and its collision traces them again before the next step. For a grid that changes every frame and needs none of the features of Tiled, a [`TileLayer2D`](../lua-api/graphics2d.md#tilelayer2d) of `haylen.graphics2d` is lighter, because it bakes only the chunks that change.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -531,10 +531,10 @@ The `position` of a draw places the origin of the map, its `layer` and `depth` o
 
 The runtime is plain C++ under `haylen/2d/tiled/`, in the namespace `haylen::tiled`:
 
-- The class `tiled::Map2D`, in `Map2D.hpp`, holds the parsed data, which its methods edit, such as `setTile`, `fill`, `addLayer` and `paintTerrain`. Every edit makes a revision with a `Map2D::Change`, and `Map2D::getChangesSince` hands the changes since a revision to whatever follows the map. Each part of the model has a header of its own, such as `Layer`, `Object`, `Tileset`, `Tile`, `WangSet` and `Properties`.
-- The class `tiled::World`, in `World.hpp`, reads `.world` files.
+- The class `tiled::Map2D`, in `Map2D.hpp`, holds the parsed data, which its methods edit, such as `setTile`, `fill`, `addLayer` and `paintTerrain`. Every edit makes a revision with a `Map2D::Change`, and `Map2D::getChangesSince` hands the changes since a revision to whatever follows the map. Each part of the model has a header of its own, such as `Layer2D`, `Object2D`, `Tileset2D`, `Tile2D`, `WangSet2D` and `Properties2D`.
+- The class `tiled::TiledWorld2D`, in `TiledWorld2D.hpp`, reads `.world` files.
 - The class `graphics2d::TileMapRenderer2D`, in `haylen/2d/graphics/TileMapRenderer2D.hpp`, draws a map through a `graphics2d::Renderer2D` and bakes again the regions of the cells that the revisions of its map changed.
-- The class `physics2d::TileCollision2D`, in `haylen/2d/physics/TileCollision2D.hpp`, holds the bodies of the collision of a map in a `physics2d::World2D`. It merges the solid shapes of touching cells into chain loops, and before each step of its world traces the regions around the cells that the revisions of its map changed again.
-- The class `tiled::ObjectFactories`, in `ObjectFactories.hpp`, registers one factory per object class and spawns them, like `map:spawn` does in Lua.
-- The class `tiled::AutoMapper`, in `AutoMapper.hpp`, applies automapping rules with `AutoMapper::apply`, like `map:automap` does in Lua.
-- With a `.tiled-project` file, `tiled::PropertyTypes` and `Map2D::applyPropertyTypes` fill in the members of classes that a map leaves at their defaults.
+- The class `physics2d::TileCollision2D`, in `haylen/2d/physics/TileCollision2D.hpp`, holds the bodies of the collision of a map in a `physics2d::PhysicsWorld2D`. It merges the solid shapes of touching cells into chain loops, and before each step of its world traces the regions around the cells that the revisions of its map changed again.
+- The class `tiled::ObjectFactories2D`, in `ObjectFactories2D.hpp`, registers one factory per object class and spawns them, like `map:spawn` does in Lua.
+- The class `tiled::AutoMapper2D`, in `AutoMapper2D.hpp`, applies automapping rules with `AutoMapper2D::apply`, like `map:automap` does in Lua.
+- With a `.tiled-project` file, `tiled::PropertyTypes2D` and `Map2D::applyPropertyTypes` fill in the members of classes that a map leaves at their defaults.

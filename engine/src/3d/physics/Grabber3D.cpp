@@ -5,19 +5,19 @@
 #include <cstddef>
 #include <stdexcept>
 
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
 
-Grabber3D::Grabber3D(World& owner, const Options& settings) : world(owner), options(settings) {
+Grabber3D::Grabber3D(PhysicsWorld3D& owner, const Options& settings) : world(owner), options(settings) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
 
     check(options);
-    hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
@@ -46,7 +46,7 @@ void Grabber3D::setOptions(const Options& value) {
 
 bool Grabber3D::grab(const math::Ray3D& ray) {
     const std::optional<RaycastHit3D> hit = world.raycast(ray, {.mask = options.mask});
-    if (!hit || hit->body.getType() != Body::Type::Dynamic) {
+    if (!hit || hit->body.getType() != Body3D::Type::Dynamic) {
         return false;
     }
 
@@ -54,8 +54,8 @@ bool Grabber3D::grab(const math::Ray3D& ray) {
     return true;
 }
 
-void Grabber3D::grab(const Body& body, math::Vec3 point) {
-    if (body.getWorldKey() != world.getKey() || !body.isValid() || body.getType() != Body::Type::Dynamic) {
+void Grabber3D::grab(const Body3D& body, math::Vec3 point) {
+    if (body.getWorldKey() != world.getKey() || !body.isValid() || body.getType() != Body3D::Type::Dynamic) {
         throw std::invalid_argument("A 3D grabber takes a live dynamic body of its world.");
     }
 
@@ -63,7 +63,7 @@ void Grabber3D::grab(const Body& body, math::Vec3 point) {
         throw std::invalid_argument("A 3D grabber takes a body by a point of finite numbers.");
     }
 
-    const Body::Transform transform = body.getTransform();
+    const Body3D::Transform transform = body.getTransform();
     anchor = transform.rotation.getInverse().rotate(point - transform.position);
     target = point;
     held = body;
@@ -86,7 +86,7 @@ math::Vec3 Grabber3D::getHandle() const {
         return target;
     }
 
-    const Body::Transform transform = held->getTransform();
+    const Body3D::Transform transform = held->getTransform();
     return transform.position + transform.rotation.rotate(anchor);
 }
 
@@ -96,7 +96,7 @@ void Grabber3D::update(float deltaSeconds) {
         return;
     }
 
-    if (!held->isValid() || held->getType() != Body::Type::Dynamic) {
+    if (!held->isValid() || held->getType() != Body3D::Type::Dynamic) {
         held.reset();
         return;
     }
@@ -127,7 +127,7 @@ void Grabber3D::update(float deltaSeconds) {
 }
 
 // The mass that a point of the body at the arm from its center of mass has against a push, the inverse of how much a unit impulse there changes the velocity of that point through the mass and the inverse inertia of the body.
-math::Mat3 Grabber3D::getEffectiveMass(const Body& body, math::Vec3 arm) {
+math::Mat3 Grabber3D::getEffectiveMass(const Body3D& body, math::Vec3 arm) {
     const float inverseMass = 1.0F / body.getMass();
     const math::Mat3 inverseInertia = body.getInverseInertia();
     static constexpr std::array<math::Vec3, 3> kAxes{math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}};

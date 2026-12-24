@@ -9,9 +9,9 @@
 #include <tuple>
 #include <utility>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SceneView.hpp"
@@ -295,7 +295,7 @@ void GuiHost::drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, cons
     const math::Vec2 span = leader.point - pivot;
     const float half = leader.width * 0.5F;
     const float dot = leader.width * kLeaderDotScale;
-    const graphics2d::Shape line{
+    const graphics2d::Shape2D line{
         .bounds = math::Rect2D::fromCenter((pivot + leader.point) * 0.5F, {span.getLength() + leader.width, leader.width}),
         .radii = {half, half, half, half},
         .rotation = span.getAngle(),
@@ -309,7 +309,7 @@ void GuiHost::drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, cons
     }
 
     painter.drawShape(line);
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(leader.point, {dot * 2.0F, dot * 2.0F}), .color = color});
+    painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(leader.point, {dot * 2.0F, dot * 2.0F}), .color = color});
     if (clip) {
         painter.popClip();
     }

@@ -478,7 +478,7 @@ Effects::Backdrop StyleReader::readBackdrop(const PropertyReader& reader, const 
     }
 
     requireKeys(reader, "backdrop", value, {"blur", "saturation", "brightness", "tint", "rim", "rimWidth", "refraction"});
-    graphics2d::Glass& glass = backdrop.glass.emplace();
+    graphics2d::Glass2D& glass = backdrop.glass.emplace();
     const bool mapped = value.contains("blur") && value.at("blur").is_object();
     if (mapped) {
         glass.blurMap = readBlurMap(reader, "backdrop", value.at("blur"), backdrop.blurImage);

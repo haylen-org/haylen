@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "3d/procedural/Procedural3DBinding.hpp"
-#include "3d/spatial/MeshBvhBinding.hpp"
+#include "3d/spatial/MeshBvh3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/AsyncJob.hpp"
@@ -100,7 +100,7 @@ DistanceField3DBinding::Recipe DistanceField3DBinding::readRecipe(lua_State* L, 
     fields->read("origin", recipe.options.origin);
     fields->read("band", recipe.options.band);
     if (fields->push("mesh")) {
-        recipe.mesh = lua::Userdata::checkShared<lua::spatial3d::ScriptedMesh3D>(L, lua_gettop(L));
+        recipe.mesh = lua::Userdata::checkShared<lua::spatial3d::ScriptedMeshBvh3D>(L, lua_gettop(L));
         lua_pop(L, 1);
     }
 
@@ -166,7 +166,7 @@ int DistanceField3DBinding::apply(lua_State* L) {
 }
 
 int DistanceField3DBinding::addMesh(lua_State* L) {
-    return pushChange(L, lua::Userdata::check<DistanceField3D>(L, 1).addMesh(lua::Userdata::check<lua::spatial3d::ScriptedMesh3D>(L, 2).mesh));
+    return pushChange(L, lua::Userdata::check<DistanceField3D>(L, 1).addMesh(lua::Userdata::check<lua::spatial3d::ScriptedMeshBvh3D>(L, 2).mesh));
 }
 
 int DistanceField3DBinding::fill(lua_State* L) {

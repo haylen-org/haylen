@@ -9,7 +9,7 @@
 #include <stdexcept>
 
 #include "3d/physics/GltfGeometry3D.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/io/Package.hpp"
 
@@ -26,7 +26,7 @@ void CollisionBaker::Options::describe(core::TypeBuilder<Options>& type) {
 
 std::vector<CollisionBaker::Split> CollisionBaker::bake(const std::filesystem::path& app, std::string_view model, std::string_view output, const Options& options) {
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app);
-    const gltf::Document document = gltf::Reader::read(*package, model);
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, model);
     const Parser::Description description = Parser(document).parse();
     const std::vector<std::size_t> targets = findTargets(document, description);
     if (targets.empty()) {
@@ -47,7 +47,7 @@ std::vector<CollisionBaker::Split> CollisionBaker::bake(const std::filesystem::p
 }
 
 // A collider bakes when its geometry is the triangle mesh of a mesh and its node moves with a body of a motion that is not kinematic, itself or its nearest parent with a motion.
-std::vector<std::size_t> CollisionBaker::findTargets(const gltf::Document& document, const Parser::Description& description) {
+std::vector<std::size_t> CollisionBaker::findTargets(const gltf::GltfDocument3D& document, const Parser::Description& description) {
     std::vector<std::size_t> targets;
     for (std::size_t node = 0; node < document.nodes.size(); ++node) {
         const std::optional<Parser::NodePhysics>& physics = description.nodes[node];
@@ -69,8 +69,8 @@ std::vector<std::size_t> CollisionBaker::findTargets(const gltf::Document& docum
 }
 
 // The hulls keep the space of the mesh, which the node scales as it scaled the mesh, and each hull passes the checks that the physics makes of a hull.
-std::vector<CollisionBaker::Hull> CollisionBaker::decompose(const gltf::Document& document, std::size_t node, std::size_t mesh, const Options& options) {
-    const gltf::Node& owner = document.nodes[node];
+std::vector<CollisionBaker::Hull> CollisionBaker::decompose(const gltf::GltfDocument3D& document, std::size_t node, std::size_t mesh, const Options& options) {
+    const gltf::GltfNode3D& owner = document.nodes[node];
     const std::vector<float>& own = owner.weights.empty() ? document.meshes[mesh].weights : owner.weights;
     const physics3d::GltfGeometry3D::Source source{.mesh = mesh, .weights = owner.mesh == mesh ? own : document.meshes[mesh].weights, .scale = {1.0F, 1.0F, 1.0F}, .subject = std::format("mesh {}", mesh)};
     const physics3d::GltfGeometry3D::Surface surface = physics3d::GltfGeometry3D::readTriangles(document, source);

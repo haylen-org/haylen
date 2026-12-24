@@ -1,6 +1,6 @@
 # 📖 `haylen.spatial2d`
 
-The module `haylen.spatial2d` finds things in space without testing every entity. It has four spatial structures that store Lua values by their bounds or positions and answer area, circle, point, ray and nearest queries. It has the grid algorithms of 2D games on a `CellGrid`: ray casts, Bresenham lines and circles, field of view, visibility polygons, flood fills, connected regions and union-find. It turns the cursor into world rays for screen picking, and its overlap worlds find the boxes that reach each other for games that resolve their own hits. The [spatial guide](../2d/spatial.md) explains which structure to choose, how the grid algorithms fit with maps, and when an overlap world replaces physics.
+The module `haylen.spatial2d` finds things in space without testing every entity. It has four spatial structures that store Lua values by their bounds or positions and answer area, circle, point, ray and nearest queries. It has the grid algorithms of 2D games on a `CellGrid2D`: ray casts, Bresenham lines and circles, field of view, visibility polygons, flood fills, connected regions and union-find. It turns the cursor into world rays for screen picking, and its overlap worlds find the boxes that reach each other for games that resolve their own hits. The [spatial guide](../2d/spatial.md) explains which structure to choose, how the grid algorithms fit with maps, and when an overlap world replaces physics.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -13,7 +13,7 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`spatial2d.newHashGrid(cellSize)`](#spatial2dnewhashgridcellsize) | A spatial hash | [HashGrid2D](#hashgrid2d) |
-| [`spatial2d.newQuadTree(bounds, options)`](#spatial2dnewquadtreebounds-options) | A quadtree | [QuadTree](#quadtree) |
+| [`spatial2d.newQuadTree(bounds, options)`](#spatial2dnewquadtreebounds-options) | A quadtree | [QuadTree](#quadtree2d) |
 | [`spatial2d.newAabbTree(margin)`](#spatial2dnewaabbtreemargin) | A dynamic tree of boxes | [AabbTree2D](#aabbtree2d) |
 | [`spatial2d.newKdTree()`](#spatial2dnewkdtree) | An empty tree of points | [KdTree2D](#kdtree2d) |
 | [`spatial2d.raycastGrid(grid, from, to, cellSize)`](#spatial2draycastgridgrid-from-to-cellsize) | The hit on the first solid cell of a ray, or `nil` | [Grid algorithms](#grid-algorithms) |
@@ -24,13 +24,13 @@ The module has these functions. Each one is described in the section of what it 
 | [`spatial2d.visibilityPolygon(origin, walls, bounds)`](#spatial2dvisibilitypolygonorigin-walls-bounds) | The area in sight among walls | [Grid algorithms](#grid-algorithms) |
 | [`spatial2d.floodFill(grid, x, y, options)`](#spatial2dfloodfillgrid-x-y-options) | The connected cells of one value | [Grid algorithms](#grid-algorithms) |
 | [`spatial2d.components(grid, options)`](#spatial2dcomponentsgrid-options) | A grid of regions and their count | [Grid algorithms](#grid-algorithms) |
-| [`spatial2d.newCellGrid(width, height, value)`](#spatial2dnewcellgridwidth-height-value) | A grid of integer cells | [CellGrid](#cellgrid) |
-| [`spatial2d.newUnionFind(count)`](#spatial2dnewunionfindcount) | A union-find of elements | [UnionFind](#unionfind) |
-| [`spatial2d.newOverlapWorld(options)`](#spatial2dnewoverlapworldoptions) | An overlap world | [OverlapWorld](#overlapworld) |
+| [`spatial2d.newCellGrid(width, height, value)`](#spatial2dnewcellgridwidth-height-value) | A grid of integer cells | [CellGrid](#cellgrid2d) |
+| [`spatial2d.newUnionFind(count)`](#spatial2dnewunionfindcount) | A union-find of elements | [UnionFind](#unionfind2d) |
+| [`spatial2d.newOverlapWorld(options)`](#spatial2dnewoverlapworldoptions) | An overlap world | [OverlapWorld](#overlapworld2d) |
 
 ### Structures
 
-The four structures are [`HashGrid2D`](#hashgrid2d), [`QuadTree`](#quadtree), [`AabbTree2D`](#aabbtree2d) and [`KdTree2D`](#kdtree2d). They work the same way:
+The four structures are [`HashGrid2D`](#hashgrid2d), [`QuadTree2D`](#quadtree2d), [`AabbTree2D`](#aabbtree2d) and [`KdTree2D`](#kdtree2d). They work the same way:
 
 - A structure stores any Lua value except `nil`, usually the table of an entity. Queries return the values themselves.
 - Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
@@ -38,7 +38,7 @@ The four structures are [`HashGrid2D`](#hashgrid2d), [`QuadTree`](#quadtree), [`
 - Bounds that touch count as overlapping, so a rectangle of size zero works as a point.
 - A query takes an optional table `results` as its last argument, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
 
-The structures `HashGrid2D`, `QuadTree` and `AabbTree2D` store rectangles. A rectangle is a `Rect2D`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle. A point is a `Vec2` or a table `{x, y}`, and a circle is a table `{center = point, radius = 0}`.
+The structures `HashGrid2D`, `QuadTree2D` and `AabbTree2D` store rectangles. A rectangle is a `Rect2D`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle. A point is a `Vec2` or a table `{x, y}`, and a circle is a table `{center = point, radius = 0}`.
 
 ### Structure methods
 
@@ -46,7 +46,7 @@ These methods work on every structure, except where a section says otherwise.
 
 #### structure:set(value, rect)
 
-Stores `value` with the rectangle `rect` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`. When the value is already stored, it moves to the new rectangle. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a rectangle that the structure refuses leaves the structure as it was. A `KdTree2D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-point-radius) describes.
+Stores `value` with the rectangle `rect` in a `HashGrid2D`, a `QuadTree2D` or an `AabbTree2D`. When the value is already stored, it moves to the new rectangle. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a rectangle that the structure refuses leaves the structure as it was. A `KdTree2D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-point-radius) describes.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -107,7 +107,7 @@ print(tree:has(chest), tree:has({name = 'chest'})) -- true false
 
 #### structure:boundsOf(value)
 
-Returns the `Rect2D` stored for `value` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`, or `nil` when the value is not stored. A `KdTree2D` has [`kdTree:circleOf`](#kdtreecircleofvalue) instead.
+Returns the `Rect2D` stored for `value` in a `HashGrid2D`, a `QuadTree2D` or an `AabbTree2D`, or `nil` when the value is not stored. A `KdTree2D` has [`kdTree:circleOf`](#kdtreecircleofvalue) instead.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -270,11 +270,11 @@ print(spatial2d.newQuadTree({0, 0, 100, 100}).size) -- 0
 
 ### Grid algorithms
 
-The grid algorithms work on a [`CellGrid`](#cellgrid), a grid of integer cells such as a tile map or the map of a generator of [`haylen.procedural2d`](procedural2d.md). Cells count from 0 by column and row. Unless an algorithm compares values, `0` is open ground and any other value is solid.
+The grid algorithms work on a [`CellGrid2D`](#cellgrid2d), a grid of integer cells such as a tile map or the map of a generator of [`haylen.procedural2d`](procedural2d.md). Cells count from 0 by column and row. Unless an algorithm compares values, `0` is open ground and any other value is solid.
 
 #### spatial2d.raycastGrid(grid, from, to, cellSize)
 
-Casts a ray from the point `from` to the point `to` over the cells of a `CellGrid`, where each cell is `cellSize` units wide and the first cell sits at the origin. The cell size is a number, or a `{width, height}` pair for cells that are not square. It returns the hit on the first solid cell, or `nil`. The hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the fields `column` and `row` of the cell. The ray only travels over the grid, and a ray that starts in a solid cell hits it at distance 0. A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`
+Casts a ray from the point `from` to the point `to` over the cells of a `CellGrid2D`, where each cell is `cellSize` units wide and the first cell sits at the origin. The cell size is a number, or a `{width, height}` pair for cells that are not square. It returns the hit on the first solid cell, or `nil`. The hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the fields `column` and `row` of the cell. The ray only travels over the grid, and a ray that starts in a solid cell hits it at distance 0. A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -381,7 +381,7 @@ print(#left, canvas:get(3, 3), canvas:get(12, 3)) -- 128 2 0
 
 #### spatial2d.components(grid, options)
 
-Splits the grid into regions of connected cells that share a value, such as the islands of a map or the rooms of a dungeon. It returns two values: a new `CellGrid` with the region number of every cell, and the number of regions. Regions count from 1, in the order their first cell appears row by row. The table `options` is optional.
+Splits the grid into regions of connected cells that share a value, such as the islands of a map or the rooms of a dungeon. It returns two values: a new `CellGrid2D` with the region number of every cell, and the number of regions. Regions count from 1, in the order their first cell appears row by row. The table `options` is optional.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -434,9 +434,9 @@ local hash = spatial2d.newHashGrid(64)
 print(hash.cellSize) -- 64.0
 ```
 
-## QuadTree
+## QuadTree2D
 
-A `QuadTree` is a quadtree over an area that [`spatial2d.newQuadTree`](#spatial2dnewquadtreebounds-options) returns. It suits entries of varied sizes spread over a known area, such as the objects of a level. It has every [structure method](#structure-methods), the property `quadTree.bounds`, the `Rect2D` it covers, and the property `quadTree.nodeCount`, the number of quadrants in use, the root included.
+A `QuadTree2D` is a quadtree over an area that [`spatial2d.newQuadTree`](#spatial2dnewquadtreebounds-options) returns. It suits entries of varied sizes spread over a known area, such as the objects of a level. It has every [structure method](#structure-methods), the property `quadTree.bounds`, the `Rect2D` it covers, and the property `quadTree.nodeCount`, the number of quadrants in use, the root included.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -450,7 +450,7 @@ print(level.size, level.nodeCount > 1) -- 10 true
 
 ### spatial2d.newQuadTree(bounds, options)
 
-Returns a [`QuadTree`](#quadtree) over the rectangle `bounds`. A quadtree splits a crowded quadrant of its area into four smaller quadrants, again and again. Entries outside the area still work, and they stay in the root quadrant. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Returns a [`QuadTree2D`](#quadtree2d) over the rectangle `bounds`. A quadtree splits a crowded quadrant of its area into four smaller quadrants, again and again. Entries outside the area still work, and they stay in the root quadrant. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -560,9 +560,9 @@ stars:set('sun', {0, 0})
 print(stars.built) -- false
 ```
 
-## CellGrid
+## CellGrid2D
 
-A `CellGrid` holds one integer per cell, which [`spatial2d.newCellGrid`](#spatial2dnewcellgridwidth-height-value) and the generators of [`haylen.procedural2d`](procedural2d.md) return. Cells are addressed by column and row, counting from 0 like the cells of Tiled. The methods `grid:get` and `grid:set` raise an error such as `Cell 9,9 is outside the cell grid.` for a cell outside the grid.
+A `CellGrid2D` holds one integer per cell, which [`spatial2d.newCellGrid`](#spatial2dnewcellgridwidth-height-value) and the generators of [`haylen.procedural2d`](procedural2d.md) return. Cells are addressed by column and row, counting from 0 like the cells of Tiled. The methods `grid:get` and `grid:set` raise an error such as `Cell 9,9 is outside the cell grid.` for a cell outside the grid.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -571,7 +571,7 @@ A `CellGrid` holds one integer per cell, which [`spatial2d.newCellGrid`](#spatia
 
 ### spatial2d.newCellGrid(width, height, value)
 
-Returns a [`CellGrid`](#cellgrid) of `width` columns and `height` rows whose cells all hold the integer `value`, `0` by default. A size that is not positive, or a grid of more than 16777216 cells, raises `A cell grid needs a positive size of at most 16777216 cells.`
+Returns a [`CellGrid2D`](#cellgrid2d) of `width` columns and `height` rows whose cells all hold the integer `value`, `0` by default. A size that is not positive, or a grid of more than 16777216 cells, raises `A cell grid needs a positive size of at most 16777216 cells.`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -628,9 +628,9 @@ local grid = spatial2d.newCellGrid(10, 8)
 print(grid.width, grid.height, grid:contains(9, 7), grid:contains(10, 0)) -- 10 8 true false
 ```
 
-## UnionFind
+## UnionFind2D
 
-A `UnionFind` keeps the elements 1 to `size` in sets that never share an element, which [`spatial2d.newUnionFind`](#spatial2dnewunionfindcount) returns. It merges sets by size and halves paths as it finds them, so every call takes nearly constant time. Use it to join regions, such as rooms that a door connects. An element below 1 raises `bad argument #1 to 'find' (union-find elements count from 1)`, with the position and the name of the method. An element above `size` raises `Element <element> is outside the union-find of <size> elements.`, which names the element as you passed it, such as `Element 11 is outside the union-find of 10 elements.` for `sets:find(11)` on 10 elements.
+A `UnionFind2D` keeps the elements 1 to `size` in sets that never share an element, which [`spatial2d.newUnionFind`](#spatial2dnewunionfindcount) returns. It merges sets by size and halves paths as it finds them, so every call takes nearly constant time. Use it to join regions, such as rooms that a door connects. An element below 1 raises `bad argument #1 to 'find' (union-find elements count from 1)`, with the position and the name of the method. An element above `size` raises `Element <element> is outside the union-find of <size> elements.`, which names the element as you passed it, such as `Element 11 is outside the union-find of 10 elements.` for `sets:find(11)` on 10 elements.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -639,7 +639,7 @@ A `UnionFind` keeps the elements 1 to `size` in sets that never share an element
 
 ### spatial2d.newUnionFind(count)
 
-Returns a [`UnionFind`](#unionfind) of `count` elements, `0` by default, numbered from 1, each in a set of its own. More than 16777216 elements raise `A union-find holds at most 16777216 elements.`
+Returns a [`UnionFind2D`](#unionfind2d) of `count` elements, `0` by default, numbered from 1, each in a set of its own. More than 16777216 elements raise `A union-find holds at most 16777216 elements.`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -722,9 +722,9 @@ islands:reset(50)
 print(islands.size, islands.setCount, islands:connected(1, 2)) -- 50 50 false
 ```
 
-## OverlapWorld
+## OverlapWorld2D
 
-An `OverlapWorld` is the world that [`spatial2d.newOverlapWorld`](#spatial2dnewoverlapworldoptions) returns.
+An `OverlapWorld2D` is the world that [`spatial2d.newOverlapWorld`](#spatial2dnewoverlapworldoptions) returns.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -732,7 +732,7 @@ An `OverlapWorld` is the world that [`spatial2d.newOverlapWorld`](#spatial2dnewo
 
 ### spatial2d.newOverlapWorld(options)
 
-Returns an [`OverlapWorld`](#overlapworld). The table `options` is optional.
+Returns an [`OverlapWorld2D`](#overlapworld2d). The table `options` is optional.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -949,17 +949,17 @@ These messages come from the functions and methods of the module. Messages that 
 | `Unknown option "<key>".` | An options table or a box has a key that it does not take. |
 | `The item <n> of "boxes" of "defineSet" is invalid: <reason>.` | A box of the list of `world:defineSet` is not a table. |
 | `The option "<option>" of "<function>" is invalid: <reason>.` | An option has the wrong type, such as `The option "maxDepth" of "newQuadTree" is invalid: number has no integer representation.`. |
-| `bad argument #1 to 'find' (union-find elements count from 1)` | A method of a `UnionFind` got an element below 1. |
-| `Element <element> is outside the union-find of <size> elements.` | A method of a `UnionFind` got an element above its size. |
+| `bad argument #1 to 'find' (union-find elements count from 1)` | A method of a `UnionFind2D` got an element below 1. |
+| `Element <element> is outside the union-find of <size> elements.` | A method of a `UnionFind2D` got an element above its size. |
 | `An overlap world has at most 256 kinds of boxes.` | The `kinds` of `spatial2d.newOverlapWorld` name too many kinds. |
 | `The cell size of an overlap world must be 0 or positive.` | The `cellSize` of `spatial2d.newOverlapWorld` is negative or not finite. |
 | `A box needs a positive width and height.` | A box of `world:defineSet` has no area. |
 | `A box needs a finite position, size and depth.` | A number of a box of `world:defineSet` is not finite. |
 | `The box kind "<kind>" is not one of the kinds of the overlap world.` | A box of `world:defineSet` names an unknown kind. |
 | `The "<field>" of a box is an integer of 32 bits.` | The `layers` or `mask` of a box is out of range. |
-| `The overlap world has no entity <id>.` | A method of an `OverlapWorld` got an unknown entity. |
+| `The overlap world has no entity <id>.` | A method of an `OverlapWorld2D` got an unknown entity. |
 | `An overlap world places an entity at a finite position and depth.` | The position or the depth of `world:place` or `world:placeAll` is not finite. |
 | `The overlap world has no box set <id>.` | The method `world:place` got an unknown set. |
-| `bad argument #1 to 'place' (an id is an integer of 32 bits)` | An id of an `OverlapWorld` method is negative or too large. |
+| `bad argument #1 to 'place' (an id is an integer of 32 bits)` | An id of an `OverlapWorld2D` method is negative or too large. |
 | `bad argument #2 to 'placeAll' (the first value of a buffer is at position 1)` | The `first` of `world:placeAll` is below 1. |
 | `The entity and the set of a placement in a buffer are whole numbers of 32 bits.` | An entity or a set that `world:placeAll` reads is negative, fractional, too large or not a number. |

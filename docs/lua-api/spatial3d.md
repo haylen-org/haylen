@@ -13,16 +13,16 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`spatial3d.newHashGrid(cellSize)`](#spatial3dnewhashgridcellsize) | A spatial hash | [HashGrid3D](#hashgrid3d) |
-| [`spatial3d.newOctree(bounds, options)`](#spatial3dnewoctreebounds-options) | A loose octree | [Octree](#octree) |
+| [`spatial3d.newOctree(bounds, options)`](#spatial3dnewoctreebounds-options) | A loose octree | [Octree](#octree3d) |
 | [`spatial3d.newAabbTree(margin)`](#spatial3dnewaabbtreemargin) | A dynamic tree of boxes | [AabbTree3D](#aabbtree3d) |
-| [`spatial3d.newBvh()`](#spatial3dnewbvh) | An empty bounding volume hierarchy | [Bvh](#bvh) |
+| [`spatial3d.newBvh()`](#spatial3dnewbvh) | An empty bounding volume hierarchy | [Bvh](#bvh3d) |
 | [`spatial3d.newKdTree()`](#spatial3dnewkdtree) | An empty tree of points | [KdTree3D](#kdtree3d) |
-| [`spatial3d.newMeshBvh(positions, indices)`](#spatial3dnewmeshbvhpositions-indices) | A hierarchy over the triangles of a mesh | [MeshBvh](#meshbvh) |
+| [`spatial3d.newMeshBvh(positions, indices)`](#spatial3dnewmeshbvhpositions-indices) | A hierarchy over the triangles of a mesh | [MeshBvh](#meshbvh3d) |
 | [`spatial3d.traverseGrid(from, to, cellSize)`](#spatial3dtraversegridfrom-to-cellsize) | The cells a segment crosses | [Grid algorithms](#grid-algorithms) |
 
 ### Structures
 
-The five structures are [`HashGrid3D`](#hashgrid3d), [`Octree`](#octree), [`AabbTree3D`](#aabbtree3d), [`Bvh`](#bvh) and [`KdTree3D`](#kdtree3d). They work the same way:
+The five structures are [`HashGrid3D`](#hashgrid3d), [`Octree3D`](#octree3d), [`AabbTree3D`](#aabbtree3d), [`Bvh3D`](#bvh3d) and [`KdTree3D`](#kdtree3d). They work the same way:
 
 - A structure stores any Lua value except `nil`, usually the table of an object. Queries return the values themselves.
 - Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
@@ -30,7 +30,7 @@ The five structures are [`HashGrid3D`](#hashgrid3d), [`Octree`](#octree), [`Aabb
 - Boxes that touch count as overlapping, so a box of size zero works as a point.
 - A query takes an optional table `results` as its last argument, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
 
-The structures `HashGrid3D`, `Octree`, `AabbTree3D` and `Bvh` store boxes, which are `Box3D` values of [`haylen.math`](math.md#box3d). A box that is not finite or whose largest corner lies below its smallest corner on an axis raises `Spatial bounds must be finite, and no coordinate of their largest corner may lie below the one of their smallest corner.` A `KdTree3D` stores points with an optional radius instead, and its queries treat each point as a sphere.
+The structures `HashGrid3D`, `Octree3D`, `AabbTree3D` and `Bvh3D` store boxes, which are `Box3D` values of [`haylen.math`](math.md#box3d). A box that is not finite or whose largest corner lies below its smallest corner on an axis raises `Spatial bounds must be finite, and no coordinate of their largest corner may lie below the one of their smallest corner.` A `KdTree3D` stores points with an optional radius instead, and its queries treat each point as a sphere.
 
 ### Structure methods
 
@@ -38,7 +38,7 @@ These methods work on every structure, except where a section says otherwise.
 
 #### structure:set(value, box)
 
-Stores `value` with the `Box3D` `box` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`. When the value is already stored, it moves to the new box. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a box that the structure refuses leaves the structure as it was. A `KdTree3D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-point-radius) describes.
+Stores `value` with the `Box3D` `box` in a `HashGrid3D`, an `Octree3D`, an `AabbTree3D` or a `Bvh3D`. When the value is already stored, it moves to the new box. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a box that the structure refuses leaves the structure as it was. A `KdTree3D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-point-radius) describes.
 
 ```lua
 local m = require('haylen.math')
@@ -96,7 +96,7 @@ print(spatial3d.newHashGrid(1):has({})) -- false
 
 #### structure:boundsOf(value)
 
-Returns the `Box3D` stored for `value` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`, or `nil` when the value is not stored. A `KdTree3D` has [`kdTree:sphereOf`](#kdtreesphereofvalue) instead.
+Returns the `Box3D` stored for `value` in a `HashGrid3D`, an `Octree3D`, an `AabbTree3D` or a `Bvh3D`, or `nil` when the value is not stored. A `KdTree3D` has [`kdTree:sphereOf`](#kdtreesphereofvalue) instead.
 
 ```lua
 local m = require('haylen.math')
@@ -283,9 +283,9 @@ local hash = spatial3d.newHashGrid(2)
 print(hash.cellSize) -- 2.0
 ```
 
-## Octree
+## Octree3D
 
-An `Octree` is a loose octree over a region that [`spatial3d.newOctree`](#spatial3dnewoctreebounds-options) returns. It suits entries of varied sizes spread over a known region, such as the objects of a level. It has every [structure method](#structure-methods), the property `octree.bounds`, the `Box3D` it covers, and the property `octree.nodeCount`, the number of cells in use.
+An `Octree3D` is a loose octree over a region that [`spatial3d.newOctree`](#spatial3dnewoctreebounds-options) returns. It suits entries of varied sizes spread over a known region, such as the objects of a level. It has every [structure method](#structure-methods), the property `octree.bounds`, the `Box3D` it covers, and the property `octree.nodeCount`, the number of cells in use.
 
 ```lua
 local m = require('haylen.math')
@@ -297,7 +297,7 @@ print(level.nodeCount) -- 1
 
 ### spatial3d.newOctree(bounds, options)
 
-Returns an [`Octree`](#octree) over the `Box3D` `bounds`. An octree splits a crowded cell of its region into eight smaller cells, again and again. Each cell reaches past its own edges by `looseness` times half its size, so an entry goes down to the deepest cell that holds it whole and moves less often. Entries outside the region still work, and they stay in the root cell. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Returns an [`Octree3D`](#octree3d) over the `Box3D` `bounds`. An octree splits a crowded cell of its region into eight smaller cells, again and again. Each cell reaches past its own edges by `looseness` times half its size, so an entry goes down to the deepest cell that holds it whole and moves less often. Entries outside the region still work, and they stay in the root cell. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -342,13 +342,13 @@ local bodies = spatial3d.newAabbTree(0.2)
 print(bodies.margin) -- 0.2
 ```
 
-## Bvh
+## Bvh3D
 
-A `Bvh` is a bounding volume hierarchy that [`spatial3d.newBvh`](#spatial3dnewbvh) returns, built by the surface area heuristic. It answers queries fastest of the box structures, so it suits content that rarely changes, such as the props of a level. It has every [structure method](#structure-methods) and the methods below. A query on a tree that changed since its last build or refit raises `The BVH changed since its last build. Call "build", or "refit" when its entries only moved, before a query.`
+A `Bvh3D` is a bounding volume hierarchy that [`spatial3d.newBvh`](#spatial3dnewbvh) returns, built by the surface area heuristic. It answers queries fastest of the box structures, so it suits content that rarely changes, such as the props of a level. It has every [structure method](#structure-methods) and the methods below. A query on a tree that changed since its last build or refit raises `The BVH changed since its last build. Call "build", or "refit" when its entries only moved, before a query.`
 
 ### spatial3d.newBvh()
 
-Returns an empty [`Bvh`](#bvh), a bounding volume hierarchy that a query needs built with `bvh:build` after entries come or go, and fitted with `bvh:refit` after they only move.
+Returns an empty [`Bvh3D`](#bvh3d), a bounding volume hierarchy that a query needs built with `bvh:build` after entries come or go, and fitted with `bvh:refit` after they only move.
 
 ```lua
 local spatial3d = require('haylen.spatial3d')
@@ -488,13 +488,13 @@ probes:set({}, {0, 0, 0})
 print(probes.built) -- false
 ```
 
-## MeshBvh
+## MeshBvh3D
 
-A `MeshBvh` is a bounding volume hierarchy over the triangles of a mesh that [`spatial3d.newMeshBvh`](#spatial3dnewmeshbvhpositions-indices) returns. It casts rays against the exact surface, and a ray never slips between two triangles that share an edge. Triangles count from 1 in the order of the mesh.
+A `MeshBvh3D` is a bounding volume hierarchy over the triangles of a mesh that [`spatial3d.newMeshBvh`](#spatial3dnewmeshbvhpositions-indices) returns. It casts rays against the exact surface, and a ray never slips between two triangles that share an edge. Triangles count from 1 in the order of the mesh.
 
 ### spatial3d.newMeshBvh(positions, indices)
 
-Returns a [`MeshBvh`](#meshbvh) over the triangles of a mesh. The positions are a [float buffer](collections.md#collectionsnewfloatbuffersize-value) with three numbers for each vertex or a list of `Vec3` values, and the optional list `indices` names three vertices for each triangle, counted from 1. Without indices, the positions list every triangle in turn. A position that is not finite raises `Every position of a mesh must be a finite number.`, counts that do not make whole vertices or triangles raise `The positions of a mesh need three numbers for each vertex.`, `A mesh without indices needs three vertices for each triangle.` or `The indices of a mesh need three vertices for each triangle.`, and an index outside the vertices raises `Item <item> of the indices of a mesh names vertex <vertex>, but the vertex count of the mesh is <count>.` or `Item <item> of the indices of a mesh must name a vertex as a whole number from 1 on.`
+Returns a [`MeshBvh3D`](#meshbvh3d) over the triangles of a mesh. The positions are a [float buffer](collections.md#collectionsnewfloatbuffersize-value) with three numbers for each vertex or a list of `Vec3` values, and the optional list `indices` names three vertices for each triangle, counted from 1. Without indices, the positions list every triangle in turn. A position that is not finite raises `Every position of a mesh must be a finite number.`, counts that do not make whole vertices or triangles raise `The positions of a mesh need three numbers for each vertex.`, `A mesh without indices needs three vertices for each triangle.` or `The indices of a mesh need three vertices for each triangle.`, and an index outside the vertices raises `Item <item> of the indices of a mesh names vertex <vertex>, but the vertex count of the mesh is <count>.` or `Item <item> of the indices of a mesh must name a vertex as a whole number from 1 on.`
 
 ```lua
 local spatial3d = require('haylen.spatial3d')
@@ -613,8 +613,8 @@ print(floor.vertexCount, floor.triangleCount, floor.bounds.min) -- 4 2 Vec3(0.0,
 | `A spatial hash entry must lie within 1048575 cells of the origin.` | A box of a `HashGrid3D` lies too far away. |
 | `An octree needs a box with volume, room for an entry per node, a depth from 0 to 16 and a looseness from 0 to 4.` | The bounds or a setting of `spatial3d.newOctree` are out of range. |
 | `An AABB tree needs a finite margin of zero or more.` | The margin of `spatial3d.newAabbTree` is negative or not finite. |
-| `The BVH changed since its last build. Call "build", or "refit" when its entries only moved, before a query.` | A `Bvh` was queried after a change and before `bvh:build` or `bvh:refit`. |
-| `Entries came or went since the last build of the BVH, so it needs "build" instead of "refit".` | A `Bvh` gained or lost values since its last build. |
+| `The BVH changed since its last build. Call "build", or "refit" when its entries only moved, before a query.` | A `Bvh3D` was queried after a change and before `bvh:build` or `bvh:refit`. |
+| `Entries came or went since the last build of the BVH, so it needs "build" instead of "refit".` | A `Bvh3D` gained or lost values since its last build. |
 | `The k-d tree changed since it was last built, so it needs "build" before a query.` | A `KdTree3D` was queried after a change and before `kdTree:build`. |
 | `A k-d tree entry needs a finite point and a finite radius of zero or more.` | The point or the radius of `kdTree:set` is out of range. |
 | `A batch of spatial entries needs as many bounds as ids.` | The bounds of a batch do not match its values. |
@@ -623,4 +623,4 @@ print(floor.vertexCount, floor.triangleCount, floor.bounds.min) -- 4 2 Vec3(0.0,
 | `Grid cells need a positive and finite size.` | The cell size of `spatial3d.traverseGrid` is not positive and finite. |
 | `A grid traversal lists at most 65536 cells.` | The segment of `spatial3d.traverseGrid` crosses too many cells. |
 | `Unknown option "<key>".` | An options table has a key that it does not take. |
-| `Index <place> of the mesh names vertex <vertex>, but the vertex count of the mesh is <count>.` | The indices of a `MeshBvh` pass its vertices. |
+| `Index <place> of the mesh names vertex <vertex>, but the vertex count of the mesh is <count>.` | The indices of a `MeshBvh3D` pass its vertices. |

@@ -4,8 +4,8 @@
 #include <optional>
 #include <stdexcept>
 
-#include "3d/gltf/GltfBinding.hpp"
-#include "3d/physics/JointBinding.hpp"
+#include "3d/gltf/Gltf3DBinding.hpp"
+#include "3d/physics/Joint3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
@@ -46,8 +46,8 @@ std::size_t GltfPhysics3DBinding::readIndex(lua_State* L, int index, const char*
 
 // Makes the physics of a document with `world:addGltf(document[, {scene, position, rotation}])`, whose collision systems are the categories of the app. Its user value is the table of the world object and the document object.
 int GltfPhysics3DBinding::addGltf(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
-    const haylen::gltf::Document& document = *lua::Userdata::checkShared<haylen::gltf::Document>(L, 2);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
+    const haylen::gltf::GltfDocument3D& document = *lua::Userdata::checkShared<haylen::gltf::GltfDocument3D>(L, 2);
     Physics::Options options;
     options.categories = &lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getCategories();
     if (!lua_isnoneornil(L, 3)) {
@@ -84,7 +84,7 @@ void GltfPhysics3DBinding::pushNode(lua_State* L, std::size_t node) {
 
 // Returns the body of the node table at index 2 with `physics:body(node)`, or nil.
 int GltfPhysics3DBinding::body(lua_State* L) {
-    const std::optional<haylen::physics3d::Body> found = check(L).findBody(readIndex(L, 2, "a node table of the glTF document expected"));
+    const std::optional<haylen::physics3d::Body3D> found = check(L).findBody(readIndex(L, 2, "a node table of the glTF document expected"));
     if (!found) {
         lua_pushnil(L);
         return 1;
@@ -97,7 +97,7 @@ int GltfPhysics3DBinding::body(lua_State* L) {
 }
 
 int GltfPhysics3DBinding::joint(lua_State* L) {
-    const std::optional<haylen::physics3d::Joint> found = check(L).findJoint(readIndex(L, 2, "a node table of the glTF document expected"));
+    const std::optional<haylen::physics3d::Joint3D> found = check(L).findJoint(readIndex(L, 2, "a node table of the glTF document expected"));
     if (!found) {
         lua_pushnil(L);
         return 1;
@@ -105,7 +105,7 @@ int GltfPhysics3DBinding::joint(lua_State* L) {
 
     lua_getiuservalue(L, 1, 1);
     lua_rawgeti(L, -1, kWorldSlot);
-    JointBinding::push(L, -1, *found);
+    Joint3DBinding::push(L, -1, *found);
     return 1;
 }
 
@@ -141,7 +141,7 @@ int GltfPhysics3DBinding::getJoints(lua_State* L) {
         lua_createtable(L, 0, 2);
         pushNode(L, entry.node);
         lua_setfield(L, -2, "node");
-        JointBinding::push(L, world, entry.joint);
+        Joint3DBinding::push(L, world, entry.joint);
         lua_setfield(L, -2, "joint");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }

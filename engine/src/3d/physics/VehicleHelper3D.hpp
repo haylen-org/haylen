@@ -6,7 +6,7 @@
 #include <stdexcept>
 
 #include "3d/physics/QueryValidator3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
@@ -17,13 +17,13 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // What the vehicles share: the checks of their options, which throw `std::invalid_argument` with a sentence that names the option, the body of the chassis of the wheeled and the tracked vehicles and the ground under their wheels.
 class VehicleHelper3D final {
   public:
     // Checks the chassis and the wheels of the options of a vehicle, whose wheels have the fields that every wheel has, and returns the options of the chassis, a dynamic body at the position and the normalized rotation.
-    template <typename Options> [[nodiscard]] static Body::Options describeChassis(const Options& options) {
+    template <typename Options> [[nodiscard]] static Body3D::Options describeChassis(const Options& options) {
         checkChassis(options.shape, options.up, options.forward, options.maxPitchRollAngle);
         if (options.wheels.empty()) {
             throw std::invalid_argument("A 3D vehicle needs at least one wheel.");
@@ -36,7 +36,7 @@ class VehicleHelper3D final {
         }
 
         QueryValidator3D::checkTransform({.position = options.position, .rotation = options.rotation});
-        Body::Options chassis;
+        Body3D::Options chassis;
         chassis.shape = options.shape;
         chassis.position = options.position;
         chassis.rotation = options.rotation.getNormalized();
@@ -60,7 +60,7 @@ class VehicleHelper3D final {
     [[nodiscard]] static bool isNonNegative(std::span<const float> values);
 
     // Fills the ground of the state from the id of the body that the backend reported, while that body lives.
-    static void findGround(World& world, VehicleWheelState3D& state);
+    static void findGround(PhysicsWorld3D& world, VehicleWheelState3D& state);
 
     // Whether the direction is a finite vector of length one.
     [[nodiscard]] static bool isUnit(math::Vec3 direction);

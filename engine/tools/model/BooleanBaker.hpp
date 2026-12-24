@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/MeshBooleans3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/core/Json.hpp"
@@ -47,12 +47,12 @@ class BooleanBaker final {
     [[nodiscard]] static Result bake(const Request& request);
 
   private:
-    [[nodiscard]] static std::size_t findNode(const gltf::Document& document, std::string_view name);
+    [[nodiscard]] static std::size_t findNode(const gltf::GltfDocument3D& document, std::string_view name);
 
     // Returns why the mesh of a node cannot combine with another, as the end of a sentence, or nothing for one that can.
-    [[nodiscard]] static std::string findReason(const gltf::Document& document, std::size_t node);
-    [[nodiscard]] static math::Mat4 getPlace(const gltf::Document& document, std::size_t node);
-    [[nodiscard]] static graphics3d::MeshData3D combine(const gltf::Document& document, const Request& request, const graphics3d::MeshData3D& first, const graphics3d::MeshData3D& second, const math::Mat4& transform);
+    [[nodiscard]] static std::string findReason(const gltf::GltfDocument3D& document, std::size_t node);
+    [[nodiscard]] static math::Mat4 getPlace(const gltf::GltfDocument3D& document, std::size_t node);
+    [[nodiscard]] static graphics3d::MeshData3D combine(const gltf::GltfDocument3D& document, const Request& request, const graphics3d::MeshData3D& first, const graphics3d::MeshData3D& second, const math::Mat4& transform);
 
     // The primitives of both meshes in the order of the material slots of the result.
     [[nodiscard]] static core::Json joinPrimitives(const core::Json& first, const graphics3d::MeshData3D& data, const core::Json& second);

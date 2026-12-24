@@ -13,15 +13,15 @@
 #include <utility>
 #include <vector>
 
-#include "2d/graphics/BoxInstance.hpp"
-#include "2d/graphics/Canvas.hpp"
-#include "2d/graphics/GpuInstance.hpp"
-#include "2d/graphics/GradientRamps.hpp"
-#include "2d/graphics/RendererState.hpp"
+#include "2d/graphics/BoxInstance2D.hpp"
+#include "2d/graphics/Canvas2D.hpp"
+#include "2d/graphics/GpuInstance2D.hpp"
+#include "2d/graphics/GradientRamps2D.hpp"
+#include "2d/graphics/RendererState2D.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Gradient.hpp"
@@ -42,7 +42,7 @@ class Box2DTest : public ::testing::Test {
     void SetUp() override {
         state.pixelRect = {0.0F, 0.0F, 400.0F, 300.0F};
         state.visibleRect = {0.0F, 0.0F, 400.0F, 300.0F};
-        state.openCanvas({.kind = Canvas::Kind::World, .viewSize = {400.0F, 300.0F}, .view = math::Transform2D{}});
+        state.openCanvas({.kind = Canvas2D::Kind::World, .viewSize = {400.0F, 300.0F}, .view = math::Transform2D{}});
     }
 
     void TearDown() override {
@@ -50,19 +50,19 @@ class Box2DTest : public ::testing::Test {
         state.resetFrame();
     }
 
-    template <typename T> [[nodiscard]] static T at(const GpuInstance& packed, std::size_t offset) {
-        const auto bytes = std::bit_cast<std::array<std::uint8_t, sizeof(GpuInstance)>>(packed);
+    template <typename T> [[nodiscard]] static T at(const GpuInstance2D& packed, std::size_t offset) {
+        const auto bytes = std::bit_cast<std::array<std::uint8_t, sizeof(GpuInstance2D)>>(packed);
         T value{};
         std::memcpy(&value, bytes.data() + offset, sizeof(T));
         return value;
     }
 
-    [[nodiscard]] static float share(const GpuInstance& packed, std::size_t offset) {
+    [[nodiscard]] static float share(const GpuInstance2D& packed, std::size_t offset) {
         return static_cast<float>(at<std::uint16_t>(packed, offset)) / 65535.0F;
     }
 
     // Reads a half float of zero or more, which the vertex layout reads as a float.
-    [[nodiscard]] static float half(const GpuInstance& packed, std::size_t offset) {
+    [[nodiscard]] static float half(const GpuInstance2D& packed, std::size_t offset) {
         const std::uint16_t bits = at<std::uint16_t>(packed, offset);
         const int exponent = (bits >> 10U) & 0x1F;
         const float mantissa = static_cast<float>(bits & 0x3FFU);
@@ -86,7 +86,7 @@ class Box2DTest : public ::testing::Test {
     }
 
     // Records the box alone and returns the draw it made.
-    [[nodiscard]] const DrawItem& drawAlone(const math::Rect2D& rect, const Box2D& box) {
+    [[nodiscard]] const DrawItem2D& drawAlone(const math::Rect2D& rect, const Box2D& box) {
         state.items.clear();
         state.instances.clear();
         state.addBox(rect, box, {});
@@ -94,7 +94,7 @@ class Box2DTest : public ::testing::Test {
     }
 
     test::EngineFixture fixture;
-    RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Renderer2D>()};
+    RendererState2D state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Renderer2D>()};
 };
 
 // A box that only rounds its corners alike and draws one solid border records the very instance that the same shape records, in the call of the shapes.
@@ -106,18 +106,18 @@ TEST_F(Box2DTest, DrawsAPlainRoundedBoxAsTheShapeItIs) {
     state.addBox({10.0F, 20.0F, 120.0F, 40.0F}, box, {});
     ASSERT_EQ(state.items.size(), 1U);
     ASSERT_EQ(state.instances.size(), 1U);
-    EXPECT_EQ(state.items[0].program, Program::Shape);
+    EXPECT_EQ(state.items[0].program, Program2D::Shape);
     EXPECT_EQ(state.items[0].features, 0U);
 
     state.addShape({.bounds = {10.0F, 20.0F, 120.0F, 40.0F}, .radii = {12.0F, 12.0F, 12.0F, 12.0F}, .color = box.background.color, .borderWidth = 2.0F, .borderColor = math::Color::fromHex(0xF2F2F2FFU)}, {});
     ASSERT_EQ(state.instances.size(), 2U);
-    using Bytes = std::array<std::uint8_t, sizeof(GpuInstance)>;
+    using Bytes = std::array<std::uint8_t, sizeof(GpuInstance2D)>;
     EXPECT_EQ(std::bit_cast<Bytes>(state.instances[0]), std::bit_cast<Bytes>(state.instances[1]));
 
     // A plain outline is a shape too, and a box with no fill and no border draws only what shows.
     Box2D outlined;
     outlined.outline = {.width = 2.0F, .color = math::Color::white(), .offset = 2.0F};
-    EXPECT_EQ(drawAlone({0.0F, 0.0F, 40.0F, 40.0F}, outlined).program, Program::Shape);
+    EXPECT_EQ(drawAlone({0.0F, 0.0F, 40.0F, 40.0F}, outlined).program, Program2D::Shape);
     EXPECT_EQ(state.items.size(), 1U);
 }
 
@@ -129,8 +129,8 @@ TEST_F(Box2DTest, PicksTheVariantOfEveryFeature) {
         corner.radius = {20.0F, 8.0F};
     }
 
-    const DrawItem& plain = drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, elliptical);
-    EXPECT_EQ(plain.program, Program::Box);
+    const DrawItem2D& plain = drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, elliptical);
+    EXPECT_EQ(plain.program, Program2D::Box);
     EXPECT_EQ(plain.features, 0U);
     EXPECT_EQ(state.instances.size(), 2U);
 
@@ -144,22 +144,22 @@ TEST_F(Box2DTest, PicksTheVariantOfEveryFeature) {
         corner = {.radius = {8.0F, 8.0F}, .shape = Box2D::CornerShape::Cut};
     }
 
-    EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, cut).features, BoxInstance::kShapeFeature);
+    EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, cut).features, BoxInstance2D::kShapeFeature);
 
     Box2D sides;
     sides.setBorder(2.0F, math::Color::white());
     sides.border.sides[2].color = math::Color::black();
-    EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, sides).features, BoxInstance::kSidesFeature);
+    EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, sides).features, BoxInstance2D::kSidesFeature);
 
     Box2D dashed;
     dashed.setBorder(2.0F, math::Color::white());
     dashed.border.style = Box2D::BorderStyle::Dotted;
-    EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, dashed).features, BoxInstance::kDashedFeature);
+    EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, dashed).features, BoxInstance2D::kDashedFeature);
 
     Box2D gradient;
     gradient.background.gradient = seeded(1);
-    const DrawItem& painted = drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, gradient);
-    EXPECT_EQ(painted.features, BoxInstance::kGradientFeature);
+    const DrawItem2D& painted = drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, gradient);
+    EXPECT_EQ(painted.features, BoxInstance2D::kGradientFeature);
     EXPECT_EQ(state.instances.size(), 3U);
     EXPECT_EQ(painted.texture, state.ramps.getTexture().getResource().get());
 
@@ -169,21 +169,21 @@ TEST_F(Box2DTest, PicksTheVariantOfEveryFeature) {
     everything.border.sides[0].color = math::Color::black();
     everything.border.style = Box2D::BorderStyle::Dashed;
     everything.background.gradient = seeded(2);
-    const auto all = static_cast<std::uint8_t>(BoxInstance::kShapeFeature | BoxInstance::kSidesFeature | BoxInstance::kDashedFeature | BoxInstance::kGradientFeature);
+    const auto all = static_cast<std::uint8_t>(BoxInstance2D::kShapeFeature | BoxInstance2D::kSidesFeature | BoxInstance2D::kDashedFeature | BoxInstance2D::kGradientFeature);
     EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, everything).features, all);
     everything.border.gradient = seeded(3);
-    EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, everything).features, all & ~BoxInstance::kSidesFeature);
+    EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, everything).features, all & ~BoxInstance2D::kSidesFeature);
 
-    EXPECT_EQ(RendererState::getProgramName(Program::Box, false, 0), "box");
-    EXPECT_EQ(RendererState::getProgramName(Program::Box, false, BoxInstance::kShapeFeature), "box_shape");
-    EXPECT_EQ(RendererState::getProgramName(Program::Box, false, BoxInstance::kSidesFeature), "box_sides");
-    EXPECT_EQ(RendererState::getProgramName(Program::Box, false, BoxInstance::kDashedFeature), "box_dashed");
-    EXPECT_EQ(RendererState::getProgramName(Program::Box, false, BoxInstance::kGradientFeature), "box_gradient");
-    EXPECT_EQ(RendererState::getProgramName(Program::Box, false, all), "box_shape_sides_dashed_gradient");
-    EXPECT_EQ(RendererState::getProgramName(Program::Box, true, all), "box_shape_sides_dashed_gradient_lit");
-    EXPECT_EQ(RendererState::getProgramName(Program::BoxShadow, false, 0), "box_shadow");
-    EXPECT_EQ(RendererState::getProgramName(Program::BoxShadow, false, BoxInstance::kShapeFeature), "box_shape_shadow");
-    EXPECT_EQ(RendererState::getProgramName(Program::BoxShadow, true, BoxInstance::kShapeFeature), "box_shape_shadow_lit");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, 0), "box");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, BoxInstance2D::kShapeFeature), "box_shape");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, BoxInstance2D::kSidesFeature), "box_sides");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, BoxInstance2D::kDashedFeature), "box_dashed");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, BoxInstance2D::kGradientFeature), "box_gradient");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, all), "box_shape_sides_dashed_gradient");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, true, all), "box_shape_sides_dashed_gradient_lit");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, false, 0), "box_shadow");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, false, BoxInstance2D::kShapeFeature), "box_shape_shadow");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, true, BoxInstance2D::kShapeFeature), "box_shape_shadow_lit");
 }
 
 // Outer shadows draw below the body from the last to the first, inner shadows over the background inside the border, and the outline last, every part standing where the body stands.
@@ -197,19 +197,19 @@ TEST_F(Box2DTest, DrawsShadowsBodyAndOutlineInOrder) {
     state.addBox({20.0F, 20.0F, 100.0F, 60.0F}, box, {});
 
     ASSERT_EQ(state.items.size(), 5U);
-    EXPECT_EQ(state.items[0].program, Program::BoxShadow);
-    EXPECT_EQ(state.items[1].program, Program::BoxShadow);
-    EXPECT_EQ(state.items[2].program, Program::Shape);
-    EXPECT_EQ(state.items[3].program, Program::BoxShadow);
-    EXPECT_EQ(state.items[4].program, Program::Box);
-    EXPECT_EQ(state.items[4].features, BoxInstance::kDashedFeature);
-    for (const DrawItem& item : state.items) {
+    EXPECT_EQ(state.items[0].program, Program2D::BoxShadow);
+    EXPECT_EQ(state.items[1].program, Program2D::BoxShadow);
+    EXPECT_EQ(state.items[2].program, Program2D::Shape);
+    EXPECT_EQ(state.items[3].program, Program2D::BoxShadow);
+    EXPECT_EQ(state.items[4].program, Program2D::Box);
+    EXPECT_EQ(state.items[4].features, BoxInstance2D::kDashedFeature);
+    for (const DrawItem2D& item : state.items) {
         EXPECT_EQ(item.key, state.items[0].key);
     }
 
     // The last outer shadow draws first, and the inner shadow falls on the box inside the border, which its flag marks.
     EXPECT_FLOAT_EQ(at<float>(state.instances[state.items[0].first + 1], 20), 8.0F);
-    const GpuInstance& inner = state.instances[state.items[3].first];
+    const GpuInstance2D& inner = state.instances[state.items[3].first];
     EXPECT_FLOAT_EQ(at<float>(inner, 8), 48.0F);
     EXPECT_FLOAT_EQ(at<float>(inner, 12), 28.0F);
     EXPECT_FLOAT_EQ(at<float>(inner, 20), 1.0F);
@@ -222,17 +222,17 @@ TEST_F(Box2DTest, LaysTheBorderOutByItsAlignment) {
     box.setRadius(10.0F);
     const math::Rect2D rect{10.0F, 10.0F, 100.0F, 50.0F};
 
-    const BoxInstance::Part inside = BoxInstance::layOut(rect, box);
+    const BoxInstance2D::Part inside = BoxInstance2D::layOut(rect, box);
     EXPECT_EQ(inside.frame, rect);
     EXPECT_FLOAT_EQ(inside.radii[0].x, 10.0F);
 
     box.border.align = Box2D::BorderAlign::Center;
-    const BoxInstance::Part center = BoxInstance::layOut(rect, box);
+    const BoxInstance2D::Part center = BoxInstance2D::layOut(rect, box);
     EXPECT_EQ(center.frame, (math::Rect2D{8.0F, 8.0F, 104.0F, 54.0F}));
     EXPECT_FLOAT_EQ(center.radii[2].y, 12.0F);
 
     box.border.align = Box2D::BorderAlign::Outside;
-    const BoxInstance::Part outside = BoxInstance::layOut(rect, box);
+    const BoxInstance2D::Part outside = BoxInstance2D::layOut(rect, box);
     EXPECT_EQ(outside.frame, (math::Rect2D{6.0F, 6.0F, 108.0F, 58.0F}));
     EXPECT_FLOAT_EQ(outside.radii[1].x, 14.0F);
     EXPECT_EQ(outside.area, rect);
@@ -241,7 +241,7 @@ TEST_F(Box2DTest, LaysTheBorderOutByItsAlignment) {
     Box2D crowded;
     crowded.setRadius(40.0F);
     crowded.corners[3].radius = {10.0F, 0.0F};
-    const BoxInstance::Part fitted = BoxInstance::layOut(rect, crowded);
+    const BoxInstance2D::Part fitted = BoxInstance2D::layOut(rect, crowded);
     EXPECT_FLOAT_EQ(fitted.radii[0].x, 40.0F * 50.0F / 80.0F);
     EXPECT_FLOAT_EQ(fitted.radii[1].y, 40.0F * 50.0F / 80.0F);
     EXPECT_EQ(fitted.radii[3], (math::Vec2{}));
@@ -251,13 +251,13 @@ TEST_F(Box2DTest, LaysTheBorderOutByItsAlignment) {
     smooth.corners[0] = {.radius = {10.0F, 10.0F}, .shape = Box2D::CornerShape::Continuous};
     smooth.setBorder(2.0F, math::Color::white());
     smooth.border.sides[1].width = 5.0F;
-    const BoxInstance::Part continuous = BoxInstance::layOut(rect, smooth);
-    EXPECT_FLOAT_EQ(continuous.radii[0].x, 10.0F * BoxInstance::kContinuousExtent);
-    EXPECT_FLOAT_EQ(continuous.exponents[0], BoxInstance::kContinuousExponent);
+    const BoxInstance2D::Part continuous = BoxInstance2D::layOut(rect, smooth);
+    EXPECT_FLOAT_EQ(continuous.radii[0].x, 10.0F * BoxInstance2D::kContinuousExtent);
+    EXPECT_FLOAT_EQ(continuous.exponents[0], BoxInstance2D::kContinuousExponent);
     EXPECT_FLOAT_EQ(continuous.dash, 15.0F);
     EXPECT_FLOAT_EQ(continuous.gap, 10.0F);
     smooth.border.style = Box2D::BorderStyle::Dotted;
-    EXPECT_FLOAT_EQ(BoxInstance::layOut(rect, smooth).gap, 5.0F);
+    EXPECT_FLOAT_EQ(BoxInstance2D::layOut(rect, smooth).gap, 5.0F);
 }
 
 // The outline runs at its offset around the body with corners that keep their center, and the padding that inner shadows fall into lies inside every side.
@@ -265,17 +265,17 @@ TEST_F(Box2DTest, LaysTheOutlineAndThePaddingAroundTheBody) {
     Box2D box;
     box.setRadius(8.0F);
     box.border.sides = {{{.width = 2.0F}, {.width = 4.0F}, {.width = 6.0F}, {.width = 8.0F}}};
-    const BoxInstance::Part body = BoxInstance::layOut({0.0F, 0.0F, 100.0F, 60.0F}, box);
+    const BoxInstance2D::Part body = BoxInstance2D::layOut({0.0F, 0.0F, 100.0F, 60.0F}, box);
 
-    EXPECT_FALSE(BoxInstance::layOutOutline(body, {}).has_value());
-    const std::optional<BoxInstance::Part> outline = BoxInstance::layOutOutline(body, {.width = 2.0F, .offset = 3.0F});
+    EXPECT_FALSE(BoxInstance2D::layOutOutline(body, {}).has_value());
+    const std::optional<BoxInstance2D::Part> outline = BoxInstance2D::layOutOutline(body, {.width = 2.0F, .offset = 3.0F});
     ASSERT_TRUE(outline.has_value());
     EXPECT_EQ(outline->frame, (math::Rect2D{-5.0F, -5.0F, 110.0F, 70.0F}));
     EXPECT_FLOAT_EQ(outline->radii[0].x, 13.0F);
     EXPECT_FLOAT_EQ(outline->widths[3], 2.0F);
-    EXPECT_FALSE(BoxInstance::layOutOutline(body, {.width = 2.0F, .offset = -40.0F}).has_value());
+    EXPECT_FALSE(BoxInstance2D::layOutOutline(body, {.width = 2.0F, .offset = -40.0F}).has_value());
 
-    const BoxInstance::Part padding = BoxInstance::getPadding(body);
+    const BoxInstance2D::Part padding = BoxInstance2D::getPadding(body);
     EXPECT_EQ(padding.frame, (math::Rect2D{8.0F, 2.0F, 88.0F, 52.0F}));
     EXPECT_EQ(padding.radii[0], (math::Vec2{}));
     EXPECT_EQ(padding.radii[1], (math::Vec2{4.0F, 6.0F}));
@@ -294,12 +294,12 @@ TEST_F(Box2DTest, PacksTheRecordsTheBoxProgramReads) {
     }};
     box.border.style = Box2D::BorderStyle::Dotted;
     box.corners = {{{.radius = {20.0F, 10.0F}}, {.radius = {8.0F, 8.0F}, .shape = Box2D::CornerShape::Superellipse, .exponent = 6.0F}, {}, {.radius = {4.0F, 4.0F}, .shape = Box2D::CornerShape::Cut}}};
-    const BoxInstance::Part part = BoxInstance::layOut({10.0F, 20.0F, 80.0F, 40.0F}, box);
-    const std::uint8_t features = BoxInstance::getFeatures(part);
-    EXPECT_EQ(features, BoxInstance::kShapeFeature | BoxInstance::kSidesFeature | BoxInstance::kDashedFeature);
+    const BoxInstance2D::Part part = BoxInstance2D::layOut({10.0F, 20.0F, 80.0F, 40.0F}, box);
+    const std::uint8_t features = BoxInstance2D::getFeatures(part);
+    EXPECT_EQ(features, BoxInstance2D::kShapeFeature | BoxInstance2D::kSidesFeature | BoxInstance2D::kDashedFeature);
 
-    std::array<GpuInstance, 2> records{};
-    BoxInstance::pack(records, part, features, 1.5F, {});
+    std::array<GpuInstance2D, 2> records{};
+    BoxInstance2D::pack(records, part, features, 1.5F, {});
     EXPECT_FLOAT_EQ(at<float>(records[0], 0), 50.0F);
     EXPECT_FLOAT_EQ(at<float>(records[0], 4), 40.0F);
     EXPECT_FLOAT_EQ(at<float>(records[0], 8), 40.0F);
@@ -326,7 +326,7 @@ TEST_F(Box2DTest, PacksTheRecordsTheBoxProgramReads) {
     EXPECT_FLOAT_EQ(at<float>(records[1], 32), 12.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 36), 4.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 40), 1.0F);
-    EXPECT_EQ(BoxInstance::getBounds(records, false), (math::Rect2D{8.5F, 18.5F, 83.0F, 43.0F}));
+    EXPECT_EQ(BoxInstance2D::getBounds(records, false), (math::Rect2D{8.5F, 18.5F, 83.0F, 43.0F}));
 }
 
 // A gradient lies over the rectangle of the box and reads the row of its ramp, and a box of the same gradient in the next frame reads the same row.
@@ -337,12 +337,12 @@ TEST_F(Box2DTest, PacksTheGradientsOnTheirRows) {
     box.setBorder(2.0F, math::Color::white());
     box.border.gradient = graphics::Gradient::fromColors(std::array{math::Color::black(), math::Color::white()}, graphics::Gradient::Kind::Radial);
     box.border.align = Box2D::BorderAlign::Outside;
-    const BoxInstance::Part part = BoxInstance::layOut({0.0F, 0.0F, 100.0F, 50.0F}, box);
-    const std::uint8_t features = BoxInstance::getFeatures(part);
-    ASSERT_EQ(BoxInstance::getRecordCount(features), 3U);
+    const BoxInstance2D::Part part = BoxInstance2D::layOut({0.0F, 0.0F, 100.0F, 50.0F}, box);
+    const std::uint8_t features = BoxInstance2D::getFeatures(part);
+    ASSERT_EQ(BoxInstance2D::getRecordCount(features), 3U);
 
-    std::array<GpuInstance, 3> records{};
-    BoxInstance::pack(records, part, features, 1.0F, {.fill = 0.25F, .border = 0.75F});
+    std::array<GpuInstance2D, 3> records{};
+    BoxInstance2D::pack(records, part, features, 1.0F, {.fill = 0.25F, .border = 0.75F});
     EXPECT_FLOAT_EQ(at<float>(records[2], 0), 1.0F / 100.0F);
     EXPECT_FLOAT_EQ(at<float>(records[2], 4), 0.0F);
     EXPECT_FLOAT_EQ(at<float>(records[2], 8), 0.5F);
@@ -361,23 +361,23 @@ TEST_F(Box2DTest, PacksTheGradientsOnTheirRows) {
 // An outer shadow reaches three deviations of its blur past the box that its offset moves and its spread grows, and an inner one covers the box it falls into.
 TEST_F(Box2DTest, BoundsTheQuadOfEveryShadow) {
     Box2D box;
-    const BoxInstance::Part body = BoxInstance::layOut({0.0F, 0.0F, 40.0F, 20.0F}, box);
-    std::array<GpuInstance, BoxInstance::kShadowRecords> records{};
+    const BoxInstance2D::Part body = BoxInstance2D::layOut({0.0F, 0.0F, 40.0F, 20.0F}, box);
+    std::array<GpuInstance2D, BoxInstance2D::kShadowRecords> records{};
 
-    BoxInstance::packShadow(records, body, {.offset = {4.0F, 6.0F}, .blur = 8.0F, .spread = 2.0F, .color = math::Color::fromHex(0x00000080U)}, 1.0F);
+    BoxInstance2D::packShadow(records, body, {.offset = {4.0F, 6.0F}, .blur = 8.0F, .spread = 2.0F, .color = math::Color::fromHex(0x00000080U)}, 1.0F);
     EXPECT_EQ(at<std::uint32_t>(records[0], 24), math::Color::fromHex(0x00000080U).toRgba8());
     EXPECT_FLOAT_EQ(at<float>(records[1], 16), 4.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 20), 6.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 24), 4.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 28), 2.0F);
-    EXPECT_EQ(BoxInstance::getBounds(records, true), (math::Rect2D{-2.0F - 13.0F + 4.0F, -2.0F - 13.0F + 6.0F, 44.0F + 26.0F, 24.0F + 26.0F}));
+    EXPECT_EQ(BoxInstance2D::getBounds(records, true), (math::Rect2D{-2.0F - 13.0F + 4.0F, -2.0F - 13.0F + 6.0F, 44.0F + 26.0F, 24.0F + 26.0F}));
 
     // A sharp shadow still fades over one pixel, and an inner shadow takes its spread inward.
-    BoxInstance::packShadow(records, body, {.spread = 3.0F, .inset = true}, 2.0F);
+    BoxInstance2D::packShadow(records, body, {.spread = 3.0F, .inset = true}, 2.0F);
     EXPECT_FLOAT_EQ(at<float>(records[0], 20), 1.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 24), 1.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 28), -3.0F);
-    EXPECT_EQ(BoxInstance::getBounds(records, true), (math::Rect2D{-2.0F, -2.0F, 44.0F, 24.0F}));
+    EXPECT_EQ(BoxInstance2D::getBounds(records, true), (math::Rect2D{-2.0F, -2.0F, 44.0F, 24.0F}));
 }
 
 TEST_F(Box2DTest, RejectsWhatABoxCannotDraw) {
@@ -442,7 +442,7 @@ TEST_F(Box2DTest, DrawsEveryVariantOnPlainAndLitCanvases) {
         boxes.push_back(std::move(box));
     }
 
-    Camera camera;
+    Camera2D camera;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&boxes, &camera](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
@@ -520,14 +520,14 @@ TEST_F(Box2DTest, DrawsTheSameBoxesEveryFrameWithoutAllocating) {
 
 // A gradient keeps its row while it draws, a frame that takes more gradients than the rows fails with a sentence, and a row that no draw of the frame took goes to the next new gradient.
 TEST_F(Box2DTest, KeepsARowForEveryGradientOfTheFrame) {
-    GradientRamps ramps(fixture.engine().getGraphics());
+    GradientRamps2D ramps(fixture.engine().getGraphics());
     const int first = ramps.find(seeded(0), 1);
     EXPECT_EQ(ramps.find(seeded(0), 1), first);
     EXPECT_NE(ramps.find(seeded(1), 1), first);
     EXPECT_TRUE(ramps.getTexture().isValid());
-    EXPECT_FLOAT_EQ(GradientRamps::getRowCenter(0), 0.5F / static_cast<float>(GradientRamps::kRows));
+    EXPECT_FLOAT_EQ(GradientRamps2D::getRowCenter(0), 0.5F / static_cast<float>(GradientRamps2D::kRows));
 
-    for (int seed = 2; seed < GradientRamps::kRows; ++seed) {
+    for (int seed = 2; seed < GradientRamps2D::kRows; ++seed) {
         static_cast<void>(ramps.find(seeded(seed), 1));
     }
 

@@ -4,11 +4,11 @@
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
-#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/2d/lighting/Occluder2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/BodyOccluders2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -16,7 +16,7 @@ namespace haylen::physics2d {
 TEST(BodyOccluders2DTest, BuildsOneOccluderPerPartAndJoinsChains) {
     box2d::Backend2D backend;
     // A body gives one occluder per part of its shape in its own space, and the segments of a chain join into one outline, closed for loops.
-    World2D world({.gravity = {}}, backend);
+    PhysicsWorld2D world({.gravity = {}}, backend);
     const CollisionShape2D::Compound parts{{
         {.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 10.0F}})},
         {.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .position = {30.0F, 0.0F}},
@@ -29,21 +29,21 @@ TEST(BodyOccluders2DTest, BuildsOneOccluderPerPartAndJoinsChains) {
     const CollisionShape2D::Chain square{{{0.0F, 0.0F}, {0.0F, 50.0F}, {50.0F, 50.0F}, {50.0F, 0.0F}}, true};
     const Body2D pit = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(square)});
 
-    const std::vector<lighting2d::Occluder> shapes = BodyOccluders2D::build(world, body);
+    const std::vector<lighting2d::Occluder2D> shapes = BodyOccluders2D::build(world, body);
     ASSERT_EQ(shapes.size(), 4U);
-    EXPECT_EQ(std::count_if(shapes.begin(), shapes.end(), [](const lighting2d::Occluder& occluder) { return occluder.closed; }), 3);
+    EXPECT_EQ(std::count_if(shapes.begin(), shapes.end(), [](const lighting2d::Occluder2D& occluder) { return occluder.closed; }), 3);
 
-    for (const lighting2d::Occluder& occluder : shapes) {
+    for (const lighting2d::Occluder2D& occluder : shapes) {
         EXPECT_NEAR(occluder.position.x, 50.0F, 1e-3F);
         EXPECT_NEAR(occluder.rotation, 0.5F, 1e-3F);
         EXPECT_NO_THROW(occluder.validate());
     }
 
-    const std::vector<lighting2d::Occluder> outline = BodyOccluders2D::build(world, ground);
+    const std::vector<lighting2d::Occluder2D> outline = BodyOccluders2D::build(world, ground);
     ASSERT_EQ(outline.size(), 1U);
     EXPECT_FALSE(outline[0].closed);
     EXPECT_EQ(outline[0].points.size(), chain.size());
-    const std::vector<lighting2d::Occluder> loop = BodyOccluders2D::build(world, pit);
+    const std::vector<lighting2d::Occluder2D> loop = BodyOccluders2D::build(world, pit);
     ASSERT_EQ(loop.size(), 1U);
     EXPECT_TRUE(loop[0].closed);
     EXPECT_EQ(loop[0].points.size(), 4U);

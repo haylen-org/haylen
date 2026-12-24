@@ -530,7 +530,7 @@ CPMAddPackage(
 )
 haylen_license(mikktspace NAME "MikkTSpace" SPDX Zlib SECTION "${mikktspace_SOURCE_DIR}/mikktspace.h" "Copyright (C) 2011" "This notice may not be removed or altered from any source distribution." TARGETS haylen-mikktspace PACKAGES mikktspace)
 
-# The library `meshoptimizer` simplifies the meshes of 3D into levels of detail, orders their triangles and vertices for the GPU and splits them into meshlets for `graphics3d::MeshTools3D`, and decodes the buffer views of glTF files that the extensions `EXT_meshopt_compression` and `KHR_meshopt_compression` compress for `gltf::Reader`.
+# The library `meshoptimizer` simplifies the meshes of 3D into levels of detail, orders their triangles and vertices for the GPU and splits them into meshlets for `graphics3d::MeshTools3D`, and decodes the buffer views of glTF files that the extensions `EXT_meshopt_compression` and `KHR_meshopt_compression` compress for `gltf::GltfReader3D`.
 CPMAddPackage(
   NAME meshoptimizer
   URL "https://github.com/zeux/meshoptimizer/archive/refs/tags/v1.3.tar.gz"
@@ -539,7 +539,7 @@ CPMAddPackage(
 )
 haylen_license(meshoptimizer NAME "meshoptimizer" SPDX MIT FILES "${meshoptimizer_SOURCE_DIR}/LICENSE.md" TARGETS haylen-meshoptimizer PACKAGES meshoptimizer)
 
-# The decoder of Draco decodes the meshes of glTF files that the extension `KHR_draco_mesh_compression` compresses, for `gltf::Reader`, and its encoder writes them for the plugin `haylen.gltf.draco`. The engine compiles only the sources of meshes, with the features of the default build of Draco, and only an app that adds the plugin carries the encoder.
+# The decoder of Draco decodes the meshes of glTF files that the extension `KHR_draco_mesh_compression` compresses, for `gltf::GltfReader3D`, and its encoder writes them for the plugin `haylen.gltf.draco`. The engine compiles only the sources of meshes, with the features of the default build of Draco, and only an app that adds the plugin carries the encoder.
 CPMAddPackage(
   NAME draco
   URL "https://github.com/google/draco/archive/refs/tags/1.5.9.tar.gz"

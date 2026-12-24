@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "haylen/3d/animation/MorphTargets3D.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/GltfFiles.hpp"
@@ -21,16 +21,16 @@ namespace haylen::animation3d {
 // Reads the morph targets of the glTF test files, blends them by weights on the CPU and checks the rules and limits of targets made in code.
 class MorphTargets3DTest : public ::testing::Test {
   protected:
-    [[nodiscard]] static gltf::Document quad() {
+    [[nodiscard]] static gltf::GltfDocument3D quad() {
         static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-        return gltf::Reader::read(*files, "morph.glb");
+        return gltf::GltfReader3D::read(*files, "morph.glb");
     }
 
     // The problem of the read error that the targets of the first primitive of a document throw, or nothing for a document that makes them.
-    [[nodiscard]] static std::optional<gltf::ReadError::Problem> problemOf(const gltf::Document& document) {
+    [[nodiscard]] static std::optional<gltf::GltfReadError3D::Problem> problemOf(const gltf::GltfDocument3D& document) {
         try {
             static_cast<void>(MorphTargets3D::fromGltf(document, 0, 0));
-        } catch (const gltf::ReadError& error) {
+        } catch (const gltf::GltfReadError3D& error) {
             return error.getProblem();
         }
 
@@ -93,7 +93,7 @@ TEST_F(MorphTargets3DTest, RefusesWeightsAndTargetsPastTheirLimits) {
 // The names of the targets are extras of a file, so a file may give two of them one name, which finds the first.
 TEST_F(MorphTargets3DTest, FindsTheFirstOfTwoTargetsOfAFileWithOneName) {
     static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-    const MorphTargets3D targets = MorphTargets3D::fromGltf(gltf::Reader::read(*files, "morph-duplicate-names.glb"), 0, 0);
+    const MorphTargets3D targets = MorphTargets3D::fromGltf(gltf::GltfReader3D::read(*files, "morph-duplicate-names.glb"), 0, 0);
     ASSERT_EQ(targets.getTargetCount(), 2U);
     EXPECT_EQ(targets.getTargets()[1].name, "Smile");
     EXPECT_EQ(targets.findTarget("Smile"), 0U);
@@ -101,13 +101,13 @@ TEST_F(MorphTargets3DTest, FindsTheFirstOfTwoTargetsOfAFileWithOneName) {
 
 // Targets of a file that break the rules are refused as a read error of the file.
 TEST_F(MorphTargets3DTest, RefusesHostileGltfTargetsAsReadErrors) {
-    gltf::Document flat = quad();
+    gltf::GltfDocument3D flat = quad();
     flat.meshes[0].primitives[0].targets[1][0].accessor = flat.meshes[0].primitives[0].findAttribute("TANGENT").value();
-    EXPECT_EQ(problemOf(flat), gltf::ReadError::Problem::AccessorFormat);
+    EXPECT_EQ(problemOf(flat), gltf::GltfReadError3D::Problem::AccessorFormat);
 
-    gltf::Document missing = quad();
+    gltf::GltfDocument3D missing = quad();
     missing.meshes[0].primitives[0].targets[1][0].accessor = 99;
-    EXPECT_EQ(problemOf(missing), gltf::ReadError::Problem::InvalidIndex);
+    EXPECT_EQ(problemOf(missing), gltf::GltfReadError3D::Problem::InvalidIndex);
 }
 
 // Many targets that each move a few vertices of a large mesh take the memory of those vertices alone, and a blend of them allocates nothing.

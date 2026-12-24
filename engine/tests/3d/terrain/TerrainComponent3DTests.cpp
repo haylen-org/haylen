@@ -18,11 +18,11 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
 #include "haylen/3d/terrain/TerrainTiles3D.hpp"
@@ -151,7 +151,7 @@ class TerrainComponent3DTest : public ::testing::Test {
     // clang-format on
     std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<graphics3d::RenderWorld3D> world = app.engine().getService<graphics3d::Graphics3DPlugin>().getRenderWorld(*nodesWorld);
-    std::shared_ptr<physics3d::World> physics = app.engine().getService<physics3d::Physics3DPlugin>().getWorld(*nodesWorld);
+    std::shared_ptr<physics3d::PhysicsWorld3D> physics = app.engine().getService<physics3d::Physics3DPlugin>().getWorld(*nodesWorld);
     std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
     graphics3d::Camera3D camera;
 };
@@ -245,8 +245,8 @@ TEST_F(TerrainComponent3DTest, WakesWhatRestsOnTheGroundThatChanges) {
     terrains().setTerrain(add({}, {{"collider", true}}), terrain);
     const std::shared_ptr<const physics3d::CollisionShape3D> shape = physics->getBackend().createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.5F, 0.5F, 0.5F}}});
     app.frames(1, kStep);
-    const physics3d::Body crate = physics->addBody({.shape = shape, .position = {20.5F, 3.3F, 20.5F}});
-    const physics3d::Body other = physics->addBody({.shape = shape, .position = {55.5F, 3.3F, 55.5F}});
+    const physics3d::Body3D crate = physics->addBody({.shape = shape, .position = {20.5F, 3.3F, 20.5F}});
+    const physics3d::Body3D other = physics->addBody({.shape = shape, .position = {55.5F, 3.3F, 55.5F}});
     ASSERT_TRUE(stepUntil([&] { return !crate.isAwake() && !other.isAwake(); }));
 
     for (int row = 17; row <= 24; ++row) {

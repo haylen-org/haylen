@@ -7,7 +7,7 @@
 #include <memory>
 #include <string_view>
 
-#include "haylen/3d/particles/Effect3D.hpp"
+#include "haylen/3d/particles/ParticleEffect3D.hpp"
 
 namespace haylen::particles3d {
 class Particles3DPlugin;
@@ -21,7 +21,7 @@ class Particles3DBinding final {
     static void install(lua_State* L);
 
     // Pushes a loaded effect, which the asset loader of particle effects hands to Lua.
-    static void pushEffect(lua_State* L, std::shared_ptr<haylen::particles3d::Effect3D> effect);
+    static void pushEffect(lua_State* L, std::shared_ptr<haylen::particles3d::ParticleEffect3D> effect);
 
   private:
     static constexpr std::array<std::string_view, 1> kSeedFields{"seed"};

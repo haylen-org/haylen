@@ -88,7 +88,7 @@ Maps, worlds and automapping rules are assets of [`haylen.assets`](assets.md):
 | --- | --- | --- |
 | `tiled` | `.tmj` | A [`MapAsset2D`](#mapasset2d), the data of one map with its tilesets, templates and images. |
 | `tiledWorld` | `.world` | A plain list of the maps of a world. |
-| `tiledRules` | None, so pass the type by name | An [`AutoMapper`](#automapper), the rules of [automapping](#automapping). |
+| `tiledRules` | None, so pass the type by name | An [`AutoMapper2D`](#automapper2d), the rules of [automapping](#automapping). |
 
 The functions `assets.load(path, nil, options)` and `assets.loadAsync(path, nil, options)` take these options for a map. An unknown key raises `Unknown option "<key>".`.
 
@@ -591,7 +591,7 @@ seen = map.revision
 
 ### Building maps at run time
 
-A map made with `tiled.newMap`, or loaded from a file, changes through these methods. So a generator or a level editor builds a map in code and saves it as Tiled JSON, which the loader and the Tiled editor read back. Every method that changes the map makes a [revision](#revisions), which its renderers and its collision follow. The [guide](../2d/tiled.md#building-maps-in-code) explains when to build a map and when a `TileLayer` suits better.
+A map made with `tiled.newMap`, or loaded from a file, changes through these methods. So a generator or a level editor builds a map in code and saves it as Tiled JSON, which the loader and the Tiled editor read back. Every method that changes the map makes a [revision](#revisions), which its renderers and its collision follow. The [guide](../2d/tiled.md#building-maps-in-code) explains when to build a map and when a `TileLayer2D` suits better.
 
 #### map:addTileset(options)
 
@@ -681,7 +681,7 @@ print(#map:layers()) -- 0
 
 #### map:fill(layer, grid, firstGid, column, row)
 
-Sets the cells of a rectangle of a tile layer from a [`CellGrid`](spatial2d.md) of `haylen.spatial2d`. The top-left cell of the grid goes to `column`, `row`, which are 0 by default. Each value plus `firstGid`, which is 1 by default, becomes the global tile id of its cell. Negative values empty their cells. So a generator writes local tile ids into a grid and fills the layer in one call. On an infinite map, the cells must lie in its chunks. A gid that no tileset holds raises `The tile "<gid>" belongs to no tileset of the map.`.
+Sets the cells of a rectangle of a tile layer from a [`CellGrid2D`](spatial2d.md) of `haylen.spatial2d`. The top-left cell of the grid goes to `column`, `row`, which are 0 by default. Each value plus `firstGid`, which is 1 by default, becomes the global tile id of its cell. Negative values empty their cells. So a generator writes local tile ids into a grid and fills the layer in one call. On an infinite map, the cells must lie in its chunks. A gid that no tileset holds raises `The tile "<gid>" belongs to no tileset of the map.`.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -765,7 +765,7 @@ print(json.encode(map:toJson('maps/cave.tmj')))
 
 ### Automapping
 
-Automapping applies the rules of Tiled to a map at run time, the way the editor does when it automaps. Load the rules as an [`AutoMapper`](#automapper), an asset of the type `tiledRules`. The [guide](../2d/tiled.md#automapping) explains rules files, rule maps, their layers and their special tiles.
+Automapping applies the rules of Tiled to a map at run time, the way the editor does when it automaps. Load the rules as an [`AutoMapper2D`](#automapper2d), an asset of the type `tiledRules`. The [guide](../2d/tiled.md#automapping) explains rules files, rule maps, their layers and their special tiles.
 
 #### map:automap(rules, options)
 
@@ -811,9 +811,9 @@ local data = assets.load('maps/island.tmj')
 print(data.path, data == assets.load('maps/island.tmj')) -- maps/island.tmj true
 ```
 
-## AutoMapper
+## AutoMapper2D
 
-An `AutoMapper`, named `haylen.AutoMapper` in messages, holds loaded automapping rules. Load one as an asset of the type `tiledRules`, from a rules file or from one rule map, and apply it with [`map:automap`](#mapautomaprules-options). The [guide](../2d/tiled.md#automapping) explains rules files and rule maps. The tileset images of its rule maps load with the texture options `filter`, `wrap` and `mipmaps`.
+An `AutoMapper2D`, named `haylen.AutoMapper2D` in messages, holds loaded automapping rules. Load one as an asset of the type `tiledRules`, from a rules file or from one rule map, and apply it with [`map:automap`](#mapautomaprules-options). The [guide](../2d/tiled.md#automapping) explains rules files and rule maps. The tileset images of its rule maps load with the texture options `filter`, `wrap` and `mipmaps`.
 
 ### AutoMapper properties
 

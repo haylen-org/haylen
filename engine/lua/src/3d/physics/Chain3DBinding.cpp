@@ -5,9 +5,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
-#include "3d/physics/JointBinding.hpp"
+#include "3d/physics/Joint3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -34,7 +34,7 @@ Chain3DBinding::Chain& Chain3DBinding::check(lua_State* L) {
 
 // Makes a chain with `world:addChain(options)`, which keeps its world alive.
 int Chain3DBinding::addChain(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kOptionFields});
     Chain::Options options;
@@ -48,7 +48,7 @@ int Chain3DBinding::addChain(lua_State* L) {
     lua_pop(L, 1);
     for (const auto& [field, target] : {std::pair{"startBody", &options.startBody}, std::pair{"endBody", &options.endBody}}) {
         if (lua_getfield(L, 2, field) != LUA_TNIL) {
-            *target = BodyBinding::check(L, -1);
+            *target = Body3DBinding::check(L, -1);
         }
 
         lua_pop(L, 1);
@@ -63,12 +63,12 @@ int Chain3DBinding::addChain(lua_State* L) {
     fields.read("tethers", options.tethers);
     fields.read("breakForce", options.breakForce);
     if (lua_getfield(L, 2, "category") != LUA_TNIL) {
-        options.filter.category = BodyBinding::readCategories(L, -1, "a 3D chain", "category");
+        options.filter.category = Body3DBinding::readCategories(L, -1, "a 3D chain", "category");
     }
 
     lua_pop(L, 1);
     if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-        options.filter.mask = BodyBinding::readCategories(L, -1, "a 3D chain", "mask");
+        options.filter.mask = Body3DBinding::readCategories(L, -1, "a 3D chain", "mask");
     }
 
     lua_pop(L, 1);
@@ -85,7 +85,7 @@ int Chain3DBinding::getLink(lua_State* L) {
     const Chain& chain = check(L);
     const auto index = lua::Stack::read<lua_Integer>(L, 2);
     luaL_argcheck(L, index >= 1 && static_cast<std::size_t>(index) <= chain.getLinkCount(), 2, "the link is outside the chain");
-    const haylen::physics3d::Body body = chain.getLink(static_cast<std::size_t>(index - 1));
+    const haylen::physics3d::Body3D body = chain.getLink(static_cast<std::size_t>(index - 1));
     lua_getiuservalue(L, 1, 1);
     Physics3DBinding::pushBody(L, -1, body);
     return 1;
@@ -96,14 +96,14 @@ int Chain3DBinding::getJoint(lua_State* L) {
     const Chain& chain = check(L);
     const auto index = lua::Stack::read<lua_Integer>(L, 2);
     luaL_argcheck(L, index >= 1 && static_cast<std::size_t>(index) <= chain.getLinkCount() + 1, 2, "the joint is outside the chain");
-    const std::optional<haylen::physics3d::Joint> joint = chain.getJoint(static_cast<std::size_t>(index - 1));
+    const std::optional<haylen::physics3d::Joint3D> joint = chain.getJoint(static_cast<std::size_t>(index - 1));
     if (!joint) {
         lua_pushnil(L);
         return 1;
     }
 
     lua_getiuservalue(L, 1, 1);
-    JointBinding::push(L, -1, *joint);
+    Joint3DBinding::push(L, -1, *joint);
     return 1;
 }
 

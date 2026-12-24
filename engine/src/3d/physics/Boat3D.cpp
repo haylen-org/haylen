@@ -6,19 +6,19 @@
 
 #include "3d/physics/VehicleHelper3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::physics3d {
 
-Boat3D::Boat3D(World& owner, const ForceField3D& field, const Options& settings) : world(owner), water(field), options(settings) {
+Boat3D::Boat3D(PhysicsWorld3D& owner, const ForceField3D& field, const Options& settings) : world(owner), water(field), options(settings) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
 
     check();
-    hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
 }
 
 Boat3D::~Boat3D() {
@@ -32,8 +32,8 @@ void Boat3D::destroy() noexcept {
 }
 
 void Boat3D::check() const {
-    const Body& body = options.body;
-    if (body.getWorldKey() != world.getKey() || !body.isValid() || body.getType() != Body::Type::Dynamic) {
+    const Body3D& body = options.body;
+    if (body.getWorldKey() != world.getKey() || !body.isValid() || body.getType() != Body3D::Type::Dynamic) {
         throw std::invalid_argument("A 3D boat needs the option \"body\", a live dynamic body of its world.");
     }
 
@@ -85,7 +85,7 @@ bool Boat3D::touchesWater(math::Vec3 surfaceUp) const {
 
 // The water takes away a share of the speed of the hull through it, more across the hull than along it, and a share of its turn.
 void Boat3D::drag(math::Vec3 forward, math::Vec3 up, float deltaSeconds) {
-    Body& body = options.body;
+    Body3D& body = options.body;
     const math::Vec3 flow = water.getCurrent(body.getWorldCenter());
     const math::Vec3 side = math::Vec3::cross(forward, up);
     const math::Vec3 through = body.getLinearVelocity() - flow;
@@ -100,7 +100,7 @@ void Boat3D::drag(math::Vec3 forward, math::Vec3 up, float deltaSeconds) {
 
 // The rudder turns the push of the propeller away from the side it steers to, so a propeller behind the center of mass turns the bow toward that side.
 void Boat3D::push(math::Vec3 forward, math::Vec3 up) {
-    Body& body = options.body;
+    Body3D& body = options.body;
     const math::Vec3 propeller = body.getTransform().position + body.getRotation().rotate(options.thrustPoint);
     if (input.forward == 0.0F || !water.contains(propeller)) {
         return;
@@ -114,9 +114,9 @@ void Boat3D::push(math::Vec3 forward, math::Vec3 up) {
 // A boat that sleeps in still water stays asleep, so only its contact with the water is read.
 void Boat3D::update(float deltaSeconds) {
     inWater = false;
-    Body& body = options.body;
+    Body3D& body = options.body;
     const bool floats = water.isValid() && water.getOptions().kind == ForceField3D::Kind::Buoyancy && water.getOptions().enabled;
-    if (deltaSeconds <= 0.0F || !floats || !body.isValid() || !body.isEnabled() || body.getType() != Body::Type::Dynamic) {
+    if (deltaSeconds <= 0.0F || !floats || !body.isValid() || !body.isEnabled() || body.getType() != Body3D::Type::Dynamic) {
         return;
     }
 

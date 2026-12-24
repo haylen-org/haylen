@@ -11,7 +11,7 @@
 
 #include "3d/animation/Skeleton3DBinding.hpp"
 #include "3d/animation/VertexBuffers3D.hpp"
-#include "3d/gltf/GltfBinding.hpp"
+#include "3d/gltf/Gltf3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -64,15 +64,15 @@ int Skin3DBinding::create(lua_State* L) {
 }
 
 int Skin3DBinding::fromGltf(lua_State* L) {
-    const haylen::gltf::Document& document = lua::Userdata::check<haylen::gltf::Document>(L, 1);
-    const std::size_t skin = lua::gltf::GltfBinding::checkObject(L, 2, "skins", document.skins.size());
+    const haylen::gltf::GltfDocument3D& document = lua::Userdata::check<haylen::gltf::GltfDocument3D>(L, 1);
+    const std::size_t skin = lua::gltf::Gltf3DBinding::checkObject(L, 2, "skins", document.skins.size());
     lua::Userdata::emplace<Skin3D>(L, std::make_shared<Skin3D>(Skin3D::fromGltf(document, skin, Skeleton3DBinding::checkSkeleton(L, 3))));
     return 1;
 }
 
 int Skin3DBinding::weightsFromGltf(lua_State* L) {
-    const haylen::gltf::Document& document = lua::Userdata::check<haylen::gltf::Document>(L, 1);
-    const std::size_t mesh = lua::gltf::GltfBinding::checkObject(L, 2, "meshes", document.meshes.size());
+    const haylen::gltf::GltfDocument3D& document = lua::Userdata::check<haylen::gltf::GltfDocument3D>(L, 1);
+    const std::size_t mesh = lua::gltf::Gltf3DBinding::checkObject(L, 2, "meshes", document.meshes.size());
     const std::shared_ptr<const Skin3D> skin = checkSkin(L, 3);
     lua_Integer primitive = 1;
     lua_Integer influences = 4;

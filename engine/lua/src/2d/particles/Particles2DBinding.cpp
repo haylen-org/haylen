@@ -10,17 +10,17 @@
 #include <utility>
 
 #include "2d/graphics/DistanceField2DBinding.hpp"
-#include "2d/lighting/LightBinding.hpp"
+#include "2d/lighting/Light2DBinding.hpp"
 #include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/particles/Effect.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
-#include "haylen/2d/particles/ImageShape.hpp"
+#include "haylen/2d/particles/ImageShape2D.hpp"
+#include "haylen/2d/particles/ParticleEffect2D.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
+#include "haylen/2d/particles/ParticleSystem2D.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
-#include "haylen/2d/particles/System.hpp"
-#include "haylen/2d/particles/Trail.hpp"
+#include "haylen/2d/particles/Trail2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Snapshots.hpp"
@@ -38,24 +38,24 @@
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::particles2d::Effect> {
-    static constexpr const char* kName = "haylen.ParticleEffect";
-    using Storage = std::shared_ptr<haylen::particles2d::Effect>;
+template <> struct Type<haylen::particles2d::ParticleEffect2D> {
+    static constexpr const char* kName = "haylen.ParticleEffect2D";
+    using Storage = std::shared_ptr<haylen::particles2d::ParticleEffect2D>;
 };
 
-template <> struct Type<haylen::particles2d::Trail> {
-    static constexpr const char* kName = "haylen.Trail";
-    using Storage = std::shared_ptr<haylen::particles2d::Trail>;
+template <> struct Type<haylen::particles2d::Trail2D> {
+    static constexpr const char* kName = "haylen.Trail2D";
+    using Storage = std::shared_ptr<haylen::particles2d::Trail2D>;
 };
 
-template <> struct Type<haylen::particles2d::ImageShape> {
-    static constexpr const char* kName = "haylen.ImageShape";
-    using Storage = std::shared_ptr<haylen::particles2d::ImageShape>;
+template <> struct Type<haylen::particles2d::ImageShape2D> {
+    static constexpr const char* kName = "haylen.ImageShape2D";
+    using Storage = std::shared_ptr<haylen::particles2d::ImageShape2D>;
 };
 
 // Counts accept one integer or a `{min, max}` pair, and push as a pair.
-template <> struct Converter<haylen::particles2d::EmitterConfig::CountRange> {
-    static void push(lua_State* L, haylen::particles2d::EmitterConfig::CountRange value) {
+template <> struct Converter<haylen::particles2d::EmitterConfig2D::CountRange> {
+    static void push(lua_State* L, haylen::particles2d::EmitterConfig2D::CountRange value) {
         lua_createtable(L, 2, 0);
         Stack::push(L, value.min);
         lua_rawseti(L, -2, 1);
@@ -63,7 +63,7 @@ template <> struct Converter<haylen::particles2d::EmitterConfig::CountRange> {
         lua_rawseti(L, -2, 2);
     }
 
-    static haylen::particles2d::EmitterConfig::CountRange read(lua_State* L, int index) {
+    static haylen::particles2d::EmitterConfig2D::CountRange read(lua_State* L, int index) {
         if (lua_istable(L, index)) {
             const std::vector<std::size_t> pair = Stack::read<std::vector<std::size_t>>(L, index);
             if (pair.size() != 2) {
@@ -83,15 +83,15 @@ template <> struct Converter<haylen::particles2d::EmitterConfig::CountRange> {
 namespace haylen::lua::particles2d {
 
 // Applies the keys present in the table on top of the given configuration, in one pass over the table.
-haylen::particles2d::EmitterConfig Particles2DBinding::readConfig(lua_State* L, int index, haylen::particles2d::EmitterConfig config, lua::Table::FieldNames extraFields, const lua::OpenTable* outer) {
+haylen::particles2d::EmitterConfig2D Particles2DBinding::readConfig(lua_State* L, int index, haylen::particles2d::EmitterConfig2D config, lua::Table::FieldNames extraFields, const lua::OpenTable* outer) {
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::OpenTable open{.table = lua_topointer(L, index), .outer = outer};
     lua::Table::readFields(L, index, kConfigFields, {extraFields}, [L, &config, &open](std::string_view key) { readKey(L, key, config, open); });
     return config;
 }
 
-void Particles2DBinding::readKey(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config, const lua::OpenTable& open) {
-    haylen::graphics2d::DrawOrder& order = config.order;
+void Particles2DBinding::readKey(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig2D& config, const lua::OpenTable& open) {
+    haylen::graphics2d::DrawOrder2D& order = config.order;
     if (key == "layer") {
         lua::Table::readValue(L, key, order.layer);
     } else if (key == "depth") {
@@ -127,7 +127,7 @@ void Particles2DBinding::readKey(lua_State* L, std::string_view key, haylen::par
     }
 }
 
-void Particles2DBinding::readSimulation(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config) {
+void Particles2DBinding::readSimulation(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig2D& config) {
     if (key == "rate") {
         lua::Table::readValue(L, key, config.rate);
     } else if (key == "rateOverDistance") {
@@ -199,7 +199,7 @@ void Particles2DBinding::readSimulation(lua_State* L, std::string_view key, hayl
     }
 }
 
-void Particles2DBinding::readLook(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig& config) {
+void Particles2DBinding::readLook(lua_State* L, std::string_view key, haylen::particles2d::EmitterConfig2D& config) {
     if (key == "texture") {
         lua::Table::readValue(L, key, config.texture);
     } else if (key == "frames") {
@@ -294,7 +294,7 @@ void Particles2DBinding::readCurve(lua_State* L, std::string_view key, std::opti
 }
 
 // Bursts are a list of `{time = seconds, count = particles or {min, max}, cycles, interval, probability}`.
-void Particles2DBinding::readBursts(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Burst>& bursts) {
+void Particles2DBinding::readBursts(lua_State* L, std::vector<haylen::particles2d::EmitterConfig2D::Burst>& bursts) {
     lua::Table::requireType(L, "bursts", LUA_TTABLE);
     const int list = lua_gettop(L);
     bursts.clear();
@@ -303,7 +303,7 @@ void Particles2DBinding::readBursts(lua_State* L, std::vector<haylen::particles2
         lua::Table::requireItemType(L, "bursts", entry, LUA_TTABLE);
         const int burst = lua_gettop(L);
         const lua::Options fields(L, burst, {kBurstFields});
-        haylen::particles2d::EmitterConfig::Burst parsed;
+        haylen::particles2d::EmitterConfig2D::Burst parsed;
         fields.read("time", parsed.time);
         fields.read("count", parsed.count);
         fields.read("cycles", parsed.cycles);
@@ -314,7 +314,7 @@ void Particles2DBinding::readBursts(lua_State* L, std::vector<haylen::particles2
     }
 }
 
-void Particles2DBinding::readAttractors(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Attractor>& attractors) {
+void Particles2DBinding::readAttractors(lua_State* L, std::vector<haylen::particles2d::EmitterConfig2D::Attractor>& attractors) {
     lua::Table::requireType(L, "attractors", LUA_TTABLE);
     const int list = lua_gettop(L);
     attractors.clear();
@@ -323,7 +323,7 @@ void Particles2DBinding::readAttractors(lua_State* L, std::vector<haylen::partic
         lua::Table::requireItemType(L, "attractors", entry, LUA_TTABLE);
         const int table = lua_gettop(L);
         const lua::Options fields(L, table, {kAttractorFields});
-        haylen::particles2d::EmitterConfig::Attractor attractor;
+        haylen::particles2d::EmitterConfig2D::Attractor attractor;
         fields.read("x", attractor.position.x);
         fields.read("y", attractor.position.y);
         fields.read("strength", attractor.strength);
@@ -335,7 +335,7 @@ void Particles2DBinding::readAttractors(lua_State* L, std::vector<haylen::partic
     }
 }
 
-void Particles2DBinding::readCollision(lua_State* L, haylen::particles2d::EmitterConfig::Collision& collision) {
+void Particles2DBinding::readCollision(lua_State* L, haylen::particles2d::EmitterConfig2D::Collision& collision) {
     lua::Table::requireType(L, "collision", LUA_TTABLE);
     const int table = lua_gettop(L);
     const lua::Options fields(L, table, {kCollisionFields});
@@ -349,7 +349,7 @@ void Particles2DBinding::readCollision(lua_State* L, haylen::particles2d::Emitte
     fields.read("sizeScale", collision.sizeScale);
 }
 
-void Particles2DBinding::readModules(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::Module>& modules) {
+void Particles2DBinding::readModules(lua_State* L, std::vector<haylen::particles2d::EmitterConfig2D::Module>& modules) {
     lua::Table::requireType(L, "modules", LUA_TTABLE);
     const haylen::particles2d::Particles2DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>();
     modules.clear();
@@ -359,7 +359,7 @@ void Particles2DBinding::readModules(lua_State* L, std::vector<haylen::particles
 }
 
 // Each sub-emitter takes a `ParticleEffect` or an options table as its effect, with overrides on top of an effect.
-void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig::SubEmitter>& subEmitters, const lua::OpenTable& open) {
+void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig2D::SubEmitter>& subEmitters, const lua::OpenTable& open) {
     lua::Table::requireType(L, "subEmitters", LUA_TTABLE);
     const int list = lua_gettop(L);
     subEmitters.clear();
@@ -368,20 +368,20 @@ void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::parti
         lua::Table::requireItemType(L, "subEmitters", entry, LUA_TTABLE);
         const int table = lua_gettop(L);
         const lua::Options fields(L, table, {kSubEmitterFields});
-        haylen::particles2d::EmitterConfig::SubEmitter sub;
+        haylen::particles2d::EmitterConfig2D::SubEmitter sub;
         lua_getfield(L, table, "effect");
-        if (const auto* effect = lua::Userdata::test<haylen::particles2d::Effect>(L, -1)) {
+        if (const auto* effect = lua::Userdata::test<haylen::particles2d::ParticleEffect2D>(L, -1)) {
             if ((*effect).isComposite()) {
                 throw std::runtime_error("A sub-emitter needs an effect of one emitter, not a composite effect.");
             }
 
-            sub.config = std::make_shared<haylen::particles2d::EmitterConfig>((*effect).config);
+            sub.config = std::make_shared<haylen::particles2d::EmitterConfig2D>((*effect).config);
         } else if (lua_istable(L, -1)) {
             if (open.holds(L, -1)) {
                 throw std::runtime_error("A sub-emitter cannot take as its effect an options table that holds it.");
             }
 
-            sub.config = std::make_shared<haylen::particles2d::EmitterConfig>(readConfig(L, lua_gettop(L), {}, {}, &open));
+            sub.config = std::make_shared<haylen::particles2d::EmitterConfig2D>(readConfig(L, lua_gettop(L), {}, {}, &open));
         } else {
             throw std::runtime_error("A sub-emitter needs a \"ParticleEffect\" or an options table in \"effect\".");
         }
@@ -409,7 +409,7 @@ void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::parti
 }
 
 // The value `false` removes the light.
-void Particles2DBinding::readLight(lua_State* L, haylen::particles2d::EmitterConfig& config) {
+void Particles2DBinding::readLight(lua_State* L, haylen::particles2d::EmitterConfig2D& config) {
     if (lua_isboolean(L, -1) && lua_toboolean(L, -1) == 0) {
         config.light.reset();
         return;
@@ -418,7 +418,7 @@ void Particles2DBinding::readLight(lua_State* L, haylen::particles2d::EmitterCon
     lua::Table::requireType(L, "light", LUA_TTABLE);
     const int table = lua_gettop(L);
     const lua::Options tableFields(L, table, {kLightFields});
-    haylen::particles2d::EmitterConfig::Light light = config.light.value_or(haylen::particles2d::EmitterConfig::Light{});
+    haylen::particles2d::EmitterConfig2D::Light light = config.light.value_or(haylen::particles2d::EmitterConfig2D::Light{});
     tableFields.read("type", light.type);
     tableFields.read("offset", light.offset);
     tableFields.read("radius", light.radius);
@@ -438,7 +438,7 @@ void Particles2DBinding::readLight(lua_State* L, haylen::particles2d::EmitterCon
     config.light = light;
 }
 
-void Particles2DBinding::readParticleLights(lua_State* L, haylen::particles2d::EmitterConfig& config) {
+void Particles2DBinding::readParticleLights(lua_State* L, haylen::particles2d::EmitterConfig2D& config) {
     if (lua_isboolean(L, -1) && lua_toboolean(L, -1) == 0) {
         config.particleLights.reset();
         return;
@@ -447,14 +447,14 @@ void Particles2DBinding::readParticleLights(lua_State* L, haylen::particles2d::E
     lua::Table::requireType(L, "particleLights", LUA_TTABLE);
     const int table = lua_gettop(L);
     const lua::Options fields(L, table, {kParticleLightFields});
-    haylen::particles2d::EmitterConfig::ParticleLights lights = config.particleLights.value_or(haylen::particles2d::EmitterConfig::ParticleLights{});
+    haylen::particles2d::EmitterConfig2D::ParticleLights lights = config.particleLights.value_or(haylen::particles2d::EmitterConfig2D::ParticleLights{});
     fields.read("radius", lights.radius);
     fields.read("intensity", lights.intensity);
     fields.read("max", lights.max);
     config.particleLights = lights;
 }
 
-void Particles2DBinding::readTrail(lua_State* L, haylen::particles2d::EmitterConfig::ParticleTrail& trail) {
+void Particles2DBinding::readTrail(lua_State* L, haylen::particles2d::EmitterConfig2D::ParticleTrail& trail) {
     lua::Table::requireType(L, "trail", LUA_TTABLE);
     const int table = lua_gettop(L);
     const lua::Options fields(L, table, {kTrailFields});
@@ -472,7 +472,7 @@ template <typename T> void Particles2DBinding::setValue(lua_State* L, const char
 }
 
 // Pushes a configuration as the options table that `newEmitter` and `configure` accept, with every range as a `{min, max}` pair.
-void Particles2DBinding::pushConfig(lua_State* L, const haylen::particles2d::EmitterConfig& config) {
+void Particles2DBinding::pushConfig(lua_State* L, const haylen::particles2d::EmitterConfig2D& config) {
     lua_createtable(L, 0, 72);
     setValue(L, "texture", config.texture);
     setValue(L, "frames", config.frames);
@@ -489,7 +489,7 @@ void Particles2DBinding::pushConfig(lua_State* L, const haylen::particles2d::Emi
     pushMotion(L, config);
     pushLook(L, config);
 
-    const haylen::graphics2d::DrawOrder& order = config.order;
+    const haylen::graphics2d::DrawOrder2D& order = config.order;
     setValue(L, "layer", order.layer);
     setValue(L, "depth", order.depth);
     setValue(L, "sortOffset", order.sortOffset);
@@ -506,12 +506,12 @@ void Particles2DBinding::pushConfig(lua_State* L, const haylen::particles2d::Emi
     setValue(L, "distortion", order.distortion);
 }
 
-void Particles2DBinding::pushMotion(lua_State* L, const haylen::particles2d::EmitterConfig& config) {
+void Particles2DBinding::pushMotion(lua_State* L, const haylen::particles2d::EmitterConfig2D& config) {
     setValue(L, "rate", config.rate);
     setValue(L, "rateOverDistance", config.rateOverDistance);
     lua_createtable(L, static_cast<int>(config.bursts.size()), 0);
     for (std::size_t index = 0; index < config.bursts.size(); ++index) {
-        const haylen::particles2d::EmitterConfig::Burst& burst = config.bursts[index];
+        const haylen::particles2d::EmitterConfig2D::Burst& burst = config.bursts[index];
         lua_createtable(L, 0, 5);
         setValue(L, "time", burst.time);
         setValue(L, "count", burst.count);
@@ -550,7 +550,7 @@ void Particles2DBinding::pushMotion(lua_State* L, const haylen::particles2d::Emi
     lua_setfield(L, -2, "turbulence");
     lua_createtable(L, static_cast<int>(config.attractors.size()), 0);
     for (std::size_t index = 0; index < config.attractors.size(); ++index) {
-        const haylen::particles2d::EmitterConfig::Attractor& attractor = config.attractors[index];
+        const haylen::particles2d::EmitterConfig2D::Attractor& attractor = config.attractors[index];
         lua_createtable(L, 0, 6);
         setValue(L, "x", attractor.position.x);
         setValue(L, "y", attractor.position.y);
@@ -562,7 +562,7 @@ void Particles2DBinding::pushMotion(lua_State* L, const haylen::particles2d::Emi
     }
 
     lua_setfield(L, -2, "attractors");
-    const haylen::particles2d::EmitterConfig::Collision& collision = config.collision;
+    const haylen::particles2d::EmitterConfig2D::Collision& collision = config.collision;
     lua_createtable(L, 0, 8);
     setValue(L, "type", collision.type);
     setValue(L, "y", collision.y);
@@ -585,7 +585,7 @@ void Particles2DBinding::pushMotion(lua_State* L, const haylen::particles2d::Emi
     setValue(L, "simulation", config.simulation);
 }
 
-void Particles2DBinding::pushLook(lua_State* L, const haylen::particles2d::EmitterConfig& config) {
+void Particles2DBinding::pushLook(lua_State* L, const haylen::particles2d::EmitterConfig2D& config) {
     setValue(L, "startSize", config.startSize);
     setValue(L, "endSize", config.endSize);
 
@@ -622,7 +622,7 @@ void Particles2DBinding::pushLook(lua_State* L, const haylen::particles2d::Emitt
 
     lua_createtable(L, static_cast<int>(config.subEmitters.size()), 0);
     for (std::size_t index = 0; index < config.subEmitters.size(); ++index) {
-        const haylen::particles2d::EmitterConfig::SubEmitter& sub = config.subEmitters[index];
+        const haylen::particles2d::EmitterConfig2D::SubEmitter& sub = config.subEmitters[index];
         lua_createtable(L, 0, 7);
         pushConfig(L, *sub.config);
         lua_setfield(L, -2, "effect");
@@ -645,7 +645,7 @@ void Particles2DBinding::pushLook(lua_State* L, const haylen::particles2d::Emitt
 
     lua_setfield(L, -2, "modules");
 
-    const haylen::particles2d::EmitterConfig::ParticleTrail& trail = config.trail;
+    const haylen::particles2d::EmitterConfig2D::ParticleTrail& trail = config.trail;
     lua_createtable(L, 0, 6);
     setValue(L, "length", trail.length);
     setValue(L, "lifetime", trail.lifetime);
@@ -659,7 +659,7 @@ void Particles2DBinding::pushLook(lua_State* L, const haylen::particles2d::Emitt
 
     lua_setfield(L, -2, "trail");
     if (config.light) {
-        const haylen::particles2d::EmitterConfig::Light& light = *config.light;
+        const haylen::particles2d::EmitterConfig2D::Light& light = *config.light;
         lua_createtable(L, 0, 7);
         setValue(L, "type", light.type);
         setValue(L, "offset", light.offset);
@@ -685,13 +685,13 @@ void Particles2DBinding::pushLook(lua_State* L, const haylen::particles2d::Emitt
 
 // Creates an emitter from an options table with `newEmitter({texture, rate, lifetime, speed, ...})`, or from a loaded effect with `newEmitter(effect, overrides)`.
 int Particles2DBinding::newEmitter(lua_State* L) {
-    const haylen::particles2d::Effect* effect = lua::Userdata::test<haylen::particles2d::Effect>(L, 1);
+    const haylen::particles2d::ParticleEffect2D* effect = lua::Userdata::test<haylen::particles2d::ParticleEffect2D>(L, 1);
     if (effect != nullptr && effect->isComposite()) {
         throw std::runtime_error("The particle effect holds several emitters, so create it with \"particles2d.newSystem\".");
     }
 
     const int options = effect != nullptr ? 2 : 1;
-    haylen::particles2d::EmitterConfig config = effect != nullptr ? effect->config : haylen::particles2d::EmitterConfig{};
+    haylen::particles2d::EmitterConfig2D config = effect != nullptr ? effect->config : haylen::particles2d::EmitterConfig2D{};
     lua_Integer seed = 0;
     if (options == 1 || !lua_isnoneornil(L, options)) {
         config = readConfig(L, options, std::move(config), kSeedFields);
@@ -699,15 +699,15 @@ int Particles2DBinding::newEmitter(lua_State* L) {
     }
 
     haylen::particles2d::Particles2DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>();
-    const auto emitter = std::make_shared<haylen::particles2d::Emitter>(std::move(config), static_cast<std::uint64_t>(seed), plugin.getGpuSimulation());
+    const auto emitter = std::make_shared<haylen::particles2d::ParticleEmitter2D>(std::move(config), static_cast<std::uint64_t>(seed), plugin.getGpuSimulation());
     plugin.track(emitter);
-    lua::Userdata::emplace<haylen::particles2d::Emitter>(L, emitter);
+    lua::Userdata::emplace<haylen::particles2d::ParticleEmitter2D>(L, emitter);
     return 1;
 }
 
 // Creates a system from a loaded effect, composite or not, with `newSystem(effect, {seed = n})`.
 int Particles2DBinding::newSystem(lua_State* L) {
-    const haylen::particles2d::Effect& effect = lua::Userdata::check<haylen::particles2d::Effect>(L, 1);
+    const haylen::particles2d::ParticleEffect2D& effect = lua::Userdata::check<haylen::particles2d::ParticleEffect2D>(L, 1);
     lua_Integer seed = 0;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
@@ -716,17 +716,17 @@ int Particles2DBinding::newSystem(lua_State* L) {
     }
 
     haylen::particles2d::Particles2DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>();
-    const auto system = std::make_shared<haylen::particles2d::System>(effect, static_cast<std::uint64_t>(seed), plugin.getGpuSimulation());
+    const auto system = std::make_shared<haylen::particles2d::ParticleSystem2D>(effect, static_cast<std::uint64_t>(seed), plugin.getGpuSimulation());
     plugin.track(system);
-    lua::Userdata::emplace<haylen::particles2d::System>(L, system);
+    lua::Userdata::emplace<haylen::particles2d::ParticleSystem2D>(L, system);
     return 1;
 }
 
 // Reads the trail options and the draw order keys on top of the given options, so `configure` keeps whatever the table leaves out.
-haylen::particles2d::Trail::Options Particles2DBinding::readTrailOptions(lua_State* L, int index, haylen::particles2d::Trail::Options options) {
+haylen::particles2d::Trail2D::Options Particles2DBinding::readTrailOptions(lua_State* L, int index, haylen::particles2d::Trail2D::Options options) {
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kTrailOptionFields, kTrailOrderFields});
-    haylen::graphics2d::DrawOrder& order = options.order;
+    haylen::graphics2d::DrawOrder2D& order = options.order;
     fields.read("layer", order.layer);
     fields.read("depth", order.depth);
     fields.read("sortOffset", order.sortOffset);
@@ -747,32 +747,32 @@ haylen::particles2d::Trail::Options Particles2DBinding::readTrailOptions(lua_Sta
 }
 
 int Particles2DBinding::newTrail(lua_State* L) {
-    const auto trail = std::make_shared<haylen::particles2d::Trail>(readTrailOptions(L, 1, {}));
+    const auto trail = std::make_shared<haylen::particles2d::Trail2D>(readTrailOptions(L, 1, {}));
     lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().track(trail);
-    lua::Userdata::emplace<haylen::particles2d::Trail>(L, trail);
+    lua::Userdata::emplace<haylen::particles2d::Trail2D>(L, trail);
     return 1;
 }
 
 int Particles2DBinding::emitterConfigure(lua_State* L) {
-    haylen::particles2d::Emitter& emitter = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1);
+    haylen::particles2d::ParticleEmitter2D& emitter = lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1);
     emitter.setConfig(readConfig(L, 2, emitter.getConfig(), {}));
     return 0;
 }
 
 int Particles2DBinding::emitterConfig(lua_State* L) {
-    pushConfig(L, lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).getConfig());
+    pushConfig(L, lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).getConfig());
     return 1;
 }
 
 int Particles2DBinding::emitterPositions(lua_State* L) {
-    const std::span<const haylen::math::Vec2> positions = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).getPositions();
+    const std::span<const haylen::math::Vec2> positions = lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).getPositions();
     lua::Stack::push(L, std::vector<haylen::math::Vec2>(positions.begin(), positions.end()));
     return 1;
 }
 
 // Copies `x` and `y` of every live particle into a float buffer with `readPositions(buffer[, first])` and returns how many particles fit.
 int Particles2DBinding::emitterReadPositions(lua_State* L) {
-    const std::span<const haylen::math::Vec2> positions = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).getPositions();
+    const std::span<const haylen::math::Vec2> positions = lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).getPositions();
     const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues();
     const lua_Integer first = luaL_optinteger(L, 3, 1);
     luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 3, "the first position is outside the buffer");
@@ -788,28 +788,28 @@ int Particles2DBinding::emitterReadPositions(lua_State* L) {
 }
 
 int Particles2DBinding::emitterUpdate(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).update(lua::Stack::read<float>(L, 2), lua::Runtime::getEngine(L).getJobs());
+    lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).update(lua::Stack::read<float>(L, 2), lua::Runtime::getEngine(L).getJobs());
     return 0;
 }
 
 int Particles2DBinding::emitterRestart(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).restart();
+    lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).restart();
     return 0;
 }
 
 int Particles2DBinding::emitterCycleTime(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).getCycleTime());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).getCycleTime());
     return 1;
 }
 
 int Particles2DBinding::emitterDraw(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>());
+    lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>());
     return 0;
 }
 
 // A burst is an effect that a rollback cannot take back, so the steps that the snapshots play again hold it, as the audio holds the sounds that start in them.
 int Particles2DBinding::emitterBurst(lua_State* L) {
-    haylen::particles2d::Emitter& emitter = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1);
+    haylen::particles2d::ParticleEmitter2D& emitter = lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1);
     const std::size_t count = lua::Stack::read<std::size_t>(L, 2);
     if (lua::Runtime::getEngine(L).getSnapshots().isResimulating()) {
         return 0;
@@ -820,31 +820,31 @@ int Particles2DBinding::emitterBurst(lua_State* L) {
 }
 
 int Particles2DBinding::emitterClear(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).clear();
+    lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).clear();
     return 0;
 }
 
 int Particles2DBinding::emitterCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).getCount());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).getCount());
     return 1;
 }
 
 int Particles2DBinding::emitterSimulation(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).getSimulation());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).getSimulation());
     return 1;
 }
 
 int Particles2DBinding::emitterAlive(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).isAlive());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).isAlive());
     return 1;
 }
 
 // Describes the live particle at an index from 1 to the count as `{x, y, vx, vy, age, lifetime, width, height, rotation, flipHorizontal, flipVertical, color, source}`.
 int Particles2DBinding::emitterParticle(lua_State* L) {
-    const haylen::particles2d::Emitter& emitter = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1);
+    const haylen::particles2d::ParticleEmitter2D& emitter = lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1);
     const lua_Integer index = luaL_checkinteger(L, 2);
     luaL_argcheck(L, index >= 1 && static_cast<std::size_t>(index) <= emitter.getCount(), 2, "the emitter has no live particle at this index");
-    const haylen::particles2d::Emitter::Particle particle = emitter.getParticle(static_cast<std::size_t>(index - 1));
+    const haylen::particles2d::ParticleEmitter2D::Particle particle = emitter.getParticle(static_cast<std::size_t>(index - 1));
     lua_createtable(L, 0, 13);
     setValue(L, "x", particle.position.x);
     setValue(L, "y", particle.position.y);
@@ -864,7 +864,7 @@ int Particles2DBinding::emitterParticle(lua_State* L) {
 
 // Attractors count from 1 like the list of the options.
 int Particles2DBinding::emitterSetAttractor(lua_State* L) {
-    haylen::particles2d::Emitter& emitter = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1);
+    haylen::particles2d::ParticleEmitter2D& emitter = lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1);
     const lua_Integer index = luaL_checkinteger(L, 2);
     luaL_argcheck(L, index >= 1 && static_cast<std::size_t>(index) <= emitter.getConfig().attractors.size(), 2, "the emitter has no attractor at this index");
     emitter.setAttractor(static_cast<std::size_t>(index - 1), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)});
@@ -872,19 +872,19 @@ int Particles2DBinding::emitterSetAttractor(lua_State* L) {
 }
 
 int Particles2DBinding::emitterSetShapePoints(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).setShapePoints(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2));
+    lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1).setShapePoints(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2));
     return 0;
 }
 
 // The emitter keeps the world in its user value, so the world lives as long as the emitter collides with it.
 int Particles2DBinding::emitterSetCollisionWorld(lua_State* L) {
-    haylen::particles2d::Emitter& emitter = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1);
+    haylen::particles2d::ParticleEmitter2D& emitter = lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1);
     if (lua_isnoneornil(L, 2)) {
         emitter.setCollisionWorld(nullptr);
         return 0;
     }
 
-    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 2);
+    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 2);
     std::uint32_t mask = ~std::uint32_t{0};
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
@@ -902,7 +902,7 @@ int Particles2DBinding::emitterSetCollisionWorld(lua_State* L) {
 
 // Sets the distance field that a collision of the type `field` reads with `emitter:setCollisionField(field)`, or none with `nil`.
 int Particles2DBinding::emitterSetCollisionField(lua_State* L) {
-    haylen::particles2d::Emitter& emitter = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1);
+    haylen::particles2d::ParticleEmitter2D& emitter = lua::Userdata::check<haylen::particles2d::ParticleEmitter2D>(L, 1);
     if (lua_isnoneornil(L, 2)) {
         emitter.setCollisionField(nullptr);
         return 0;
@@ -913,7 +913,7 @@ int Particles2DBinding::emitterSetCollisionField(lua_State* L) {
 }
 
 int Particles2DBinding::effectTexturePath(lua_State* L) {
-    const haylen::particles2d::Effect& effect = lua::Userdata::check<haylen::particles2d::Effect>(L, 1);
+    const haylen::particles2d::ParticleEffect2D& effect = lua::Userdata::check<haylen::particles2d::ParticleEffect2D>(L, 1);
     if (effect.isComposite()) {
         lua_pushnil(L);
     } else {
@@ -924,7 +924,7 @@ int Particles2DBinding::effectTexturePath(lua_State* L) {
 }
 
 int Particles2DBinding::effectConfig(lua_State* L) {
-    const haylen::particles2d::Effect& effect = lua::Userdata::check<haylen::particles2d::Effect>(L, 1);
+    const haylen::particles2d::ParticleEffect2D& effect = lua::Userdata::check<haylen::particles2d::ParticleEffect2D>(L, 1);
     if (effect.isComposite()) {
         lua_pushnil(L);
     } else {
@@ -935,16 +935,16 @@ int Particles2DBinding::effectConfig(lua_State* L) {
 }
 
 int Particles2DBinding::effectComposite(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::Effect>(L, 1).isComposite());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ParticleEffect2D>(L, 1).isComposite());
     return 1;
 }
 
 // Lists the emitters of a composite effect as `{name, offset, scale, texturePath, config}`.
 int Particles2DBinding::effectParts(lua_State* L) {
-    const haylen::particles2d::Effect& effect = lua::Userdata::check<haylen::particles2d::Effect>(L, 1);
+    const haylen::particles2d::ParticleEffect2D& effect = lua::Userdata::check<haylen::particles2d::ParticleEffect2D>(L, 1);
     lua_createtable(L, static_cast<int>(effect.parts.size()), 0);
     for (std::size_t index = 0; index < effect.parts.size(); ++index) {
-        const haylen::particles2d::Effect::Part& part = effect.parts[index];
+        const haylen::particles2d::ParticleEffect2D::Part& part = effect.parts[index];
         lua_createtable(L, 0, 5);
         setValue(L, "name", part.name);
         setValue(L, "offset", part.offset);
@@ -959,41 +959,41 @@ int Particles2DBinding::effectParts(lua_State* L) {
 }
 
 int Particles2DBinding::systemUpdate(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::System>(L, 1).update(lua::Stack::read<float>(L, 2), lua::Runtime::getEngine(L).getJobs());
+    lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1).update(lua::Stack::read<float>(L, 2), lua::Runtime::getEngine(L).getJobs());
     return 0;
 }
 
 int Particles2DBinding::systemDraw(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::System>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>());
+    lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>());
     return 0;
 }
 
 int Particles2DBinding::systemRestart(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::System>(L, 1).restart();
+    lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1).restart();
     return 0;
 }
 
 int Particles2DBinding::systemClear(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::System>(L, 1).clear();
+    lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1).clear();
     return 0;
 }
 
 int Particles2DBinding::systemEmitter(lua_State* L) {
-    const std::shared_ptr<haylen::particles2d::Emitter> emitter = lua::Userdata::check<haylen::particles2d::System>(L, 1).findEmitter(lua::Stack::read<std::string_view>(L, 2));
+    const std::shared_ptr<haylen::particles2d::ParticleEmitter2D> emitter = lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1).findEmitter(lua::Stack::read<std::string_view>(L, 2));
     if (!emitter) {
         lua_pushnil(L);
         return 1;
     }
 
-    lua::Userdata::emplace<haylen::particles2d::Emitter>(L, emitter);
+    lua::Userdata::emplace<haylen::particles2d::ParticleEmitter2D>(L, emitter);
     return 1;
 }
 
 int Particles2DBinding::systemEmitters(lua_State* L) {
-    const haylen::particles2d::System& system = lua::Userdata::check<haylen::particles2d::System>(L, 1);
+    const haylen::particles2d::ParticleSystem2D& system = lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1);
     lua_createtable(L, static_cast<int>(system.getEmitterCount()), 0);
     for (std::size_t index = 0; index < system.getEmitterCount(); ++index) {
-        lua::Userdata::emplace<haylen::particles2d::Emitter>(L, system.getEmitter(index));
+        lua::Userdata::emplace<haylen::particles2d::ParticleEmitter2D>(L, system.getEmitter(index));
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
@@ -1001,47 +1001,47 @@ int Particles2DBinding::systemEmitters(lua_State* L) {
 }
 
 int Particles2DBinding::systemCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::System>(L, 1).getCount());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1).getCount());
     return 1;
 }
 
 int Particles2DBinding::systemAlive(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::System>(L, 1).isAlive());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1).isAlive());
     return 1;
 }
 
 int Particles2DBinding::systemEmitting(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::System>(L, 1).isEmitting());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1).isEmitting());
     return 1;
 }
 
 int Particles2DBinding::systemSetEmitting(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::System>(L, 1).setEmitting(lua::Stack::read<bool>(L, 3));
+    lua::Userdata::check<haylen::particles2d::ParticleSystem2D>(L, 1).setEmitting(lua::Stack::read<bool>(L, 3));
     return 0;
 }
 
 int Particles2DBinding::trailUpdate(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Trail>(L, 1).update(lua::Stack::read<float>(L, 2));
+    lua::Userdata::check<haylen::particles2d::Trail2D>(L, 1).update(lua::Stack::read<float>(L, 2));
     return 0;
 }
 
 int Particles2DBinding::trailDraw(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Trail>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>());
+    lua::Userdata::check<haylen::particles2d::Trail2D>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>());
     return 0;
 }
 
 int Particles2DBinding::trailClear(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Trail>(L, 1).clear();
+    lua::Userdata::check<haylen::particles2d::Trail2D>(L, 1).clear();
     return 0;
 }
 
 int Particles2DBinding::trailConfigure(lua_State* L) {
-    haylen::particles2d::Trail& trail = lua::Userdata::check<haylen::particles2d::Trail>(L, 1);
+    haylen::particles2d::Trail2D& trail = lua::Userdata::check<haylen::particles2d::Trail2D>(L, 1);
     trail.setOptions(readTrailOptions(L, 2, trail.getOptions()));
     return 0;
 }
 
-void Particles2DBinding::pushTrailOptions(lua_State* L, const haylen::particles2d::Trail::Options& options) {
+void Particles2DBinding::pushTrailOptions(lua_State* L, const haylen::particles2d::Trail2D::Options& options) {
     lua_createtable(L, 0, 10);
     setValue(L, "lifetime", options.lifetime);
     setValue(L, "minDistance", options.minDistance);
@@ -1070,68 +1070,68 @@ void Particles2DBinding::pushTrailOptions(lua_State* L, const haylen::particles2
 }
 
 int Particles2DBinding::trailConfig(lua_State* L) {
-    pushTrailOptions(L, lua::Userdata::check<haylen::particles2d::Trail>(L, 1).getOptions());
+    pushTrailOptions(L, lua::Userdata::check<haylen::particles2d::Trail2D>(L, 1).getOptions());
     return 1;
 }
 
 int Particles2DBinding::trailCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::Trail>(L, 1).getCount());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::Trail2D>(L, 1).getCount());
     return 1;
 }
 
 int Particles2DBinding::trailAlive(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::Trail>(L, 1).isAlive());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::Trail2D>(L, 1).isAlive());
     return 1;
 }
 
 int Particles2DBinding::shapeCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ImageShape>(L, 1).getPoints().size());
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ImageShape2D>(L, 1).getPoints().size());
     return 1;
 }
 
 int Particles2DBinding::shapeWidth(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ImageShape>(L, 1).getSize().x);
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ImageShape2D>(L, 1).getSize().x);
     return 1;
 }
 
 int Particles2DBinding::shapeHeight(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ImageShape>(L, 1).getSize().y);
+    lua::Stack::push(L, lua::Userdata::check<haylen::particles2d::ImageShape2D>(L, 1).getSize().y);
     return 1;
 }
 
 int Particles2DBinding::setComponentEffect(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
-    lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().setEffect(component, lua::Userdata::checkShared<haylen::particles2d::Effect>(L, 2));
+    lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().setEffect(component, lua::Userdata::checkShared<haylen::particles2d::ParticleEffect2D>(L, 2));
     return 0;
 }
 
 // Plays the particles of one emitter with `setEmitter(component, options)`, which take the options of `newEmitter`.
 int Particles2DBinding::setComponentEmitter(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
-    const haylen::particles2d::EmitterConfig config = readConfig(L, 2, {}, {});
+    const haylen::particles2d::EmitterConfig2D config = readConfig(L, 2, {}, {});
     lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().setEmitter(component, config);
     return 0;
 }
 
 int Particles2DBinding::componentSystem(lua_State* L) {
-    std::shared_ptr<haylen::particles2d::System> system = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().getSystem(lua::Userdata::check<haylen::nodes::Component>(L, 1));
+    std::shared_ptr<haylen::particles2d::ParticleSystem2D> system = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().getSystem(lua::Userdata::check<haylen::nodes::Component>(L, 1));
     if (!system) {
         lua_pushnil(L);
         return 1;
     }
 
-    lua::Userdata::emplace<haylen::particles2d::System>(L, std::move(system));
+    lua::Userdata::emplace<haylen::particles2d::ParticleSystem2D>(L, std::move(system));
     return 1;
 }
 
 int Particles2DBinding::componentEmitter(lua_State* L) {
-    std::shared_ptr<haylen::particles2d::Emitter> emitter = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().getEmitter(lua::Userdata::check<haylen::nodes::Component>(L, 1));
+    std::shared_ptr<haylen::particles2d::ParticleEmitter2D> emitter = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().getEmitter(lua::Userdata::check<haylen::nodes::Component>(L, 1));
     if (!emitter) {
         lua_pushnil(L);
         return 1;
     }
 
-    lua::Userdata::emplace<haylen::particles2d::Emitter>(L, std::move(emitter));
+    lua::Userdata::emplace<haylen::particles2d::ParticleEmitter2D>(L, std::move(emitter));
     return 1;
 }
 
@@ -1161,21 +1161,21 @@ int Particles2DBinding::open(lua_State* L) {
     return 1;
 }
 
-void Particles2DBinding::pushEffect(lua_State* L, std::shared_ptr<haylen::particles2d::Effect> effect) {
-    lua::Userdata::emplace<haylen::particles2d::Effect>(L, std::move(effect));
+void Particles2DBinding::pushEffect(lua_State* L, std::shared_ptr<haylen::particles2d::ParticleEffect2D> effect) {
+    lua::Userdata::emplace<haylen::particles2d::ParticleEffect2D>(L, std::move(effect));
 }
 
-void Particles2DBinding::pushImageShape(lua_State* L, std::shared_ptr<haylen::particles2d::ImageShape> shape) {
-    lua::Userdata::emplace<haylen::particles2d::ImageShape>(L, std::move(shape));
+void Particles2DBinding::pushImageShape(lua_State* L, std::shared_ptr<haylen::particles2d::ImageShape2D> shape) {
+    lua::Userdata::emplace<haylen::particles2d::ImageShape2D>(L, std::move(shape));
 }
 
 void Particles2DBinding::install(lua_State* L) {
-    lua::RegisteredObjects::add<haylen::particles2d::Effect>(L);
-    lua::ClassBuilder<haylen::particles2d::Effect>(L).property("texturePath", &lua::Binding::native<&effectTexturePath>).property("config", &lua::Binding::native<&effectConfig>).property("composite", &lua::Binding::native<&effectComposite>).property("parts", &lua::Binding::native<&effectParts>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::particles2d::Effect>>).install();
-    lua::ClassBuilder<haylen::particles2d::ImageShape>(L).property("count", &lua::Binding::native<&shapeCount>).property("width", &lua::Binding::native<&shapeWidth>).property("height", &lua::Binding::native<&shapeHeight>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::particles2d::ImageShape>>).install();
-    lua::ClassBuilder<haylen::particles2d::Emitter>(L).function("configure", &lua::Binding::native<&emitterConfigure>).function("positions", &lua::Binding::native<&emitterPositions>).function("readPositions", &lua::Binding::native<&emitterReadPositions>).function("update", &lua::Binding::native<&emitterUpdate>).function("draw", &lua::Binding::native<&emitterDraw>).function("burst", &lua::Binding::native<&emitterBurst>).function("clear", &lua::Binding::native<&emitterClear>).function("restart", &lua::Binding::native<&emitterRestart>).function("particle", &lua::Binding::native<&emitterParticle>).function("setAttractor", &lua::Binding::native<&emitterSetAttractor>).function("setShapePoints", &lua::Binding::native<&emitterSetShapePoints>).function("setCollisionWorld", &lua::Binding::native<&emitterSetCollisionWorld>).function("setCollisionField", &lua::Binding::native<&emitterSetCollisionField>).nestedField<&haylen::particles2d::Emitter::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::particles2d::Emitter::position, &haylen::math::Vec2::y>("y").field<&haylen::particles2d::Emitter::position>("position").field<&haylen::particles2d::Emitter::scale>("scale").field<&haylen::particles2d::Emitter::rotation>("rotation").field<&haylen::particles2d::Emitter::mirrored>("mirrored").field<&haylen::particles2d::Emitter::emitting>("emitting").property("count", &lua::Binding::native<&emitterCount>).property("alive", &lua::Binding::native<&emitterAlive>).property("simulation", &lua::Binding::native<&emitterSimulation>).property("cycleTime", &lua::Binding::native<&emitterCycleTime>).property("config", &lua::Binding::native<&emitterConfig>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::particles2d::Emitter>>).install();
-    lua::ClassBuilder<haylen::particles2d::System>(L).function("update", &lua::Binding::native<&systemUpdate>).function("draw", &lua::Binding::native<&systemDraw>).function("restart", &lua::Binding::native<&systemRestart>).function("clear", &lua::Binding::native<&systemClear>).function("emitter", &lua::Binding::native<&systemEmitter>).function("emitters", &lua::Binding::native<&systemEmitters>).accessor<&haylen::particles2d::System::getX, &haylen::particles2d::System::setX>("x").accessor<&haylen::particles2d::System::getY, &haylen::particles2d::System::setY>("y").accessor<&haylen::particles2d::System::getPosition, &haylen::particles2d::System::setPosition>("position").accessor<&haylen::particles2d::System::getScale, &haylen::particles2d::System::setScale>("scale").accessor<&haylen::particles2d::System::getRotation, &haylen::particles2d::System::setRotation>("rotation").accessor<&haylen::particles2d::System::isMirrored, &haylen::particles2d::System::setMirrored>("mirrored").property("emitting", &lua::Binding::native<&systemEmitting>, &lua::Binding::native<&systemSetEmitting>).property("count", &lua::Binding::native<&systemCount>).property("alive", &lua::Binding::native<&systemAlive>).install();
-    lua::ClassBuilder<haylen::particles2d::Trail>(L).function("update", &lua::Binding::native<&trailUpdate>).function("draw", &lua::Binding::native<&trailDraw>).function("clear", &lua::Binding::native<&trailClear>).function("configure", &lua::Binding::native<&trailConfigure>).nestedField<&haylen::particles2d::Trail::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::particles2d::Trail::position, &haylen::math::Vec2::y>("y").field<&haylen::particles2d::Trail::position>("position").method<&haylen::particles2d::Trail::teleport>("teleport").accessor<&haylen::particles2d::Trail::isEmitting, &haylen::particles2d::Trail::setEmitting>("emitting").property("count", &lua::Binding::native<&trailCount>).property("alive", &lua::Binding::native<&trailAlive>).property("config", &lua::Binding::native<&trailConfig>).install();
+    lua::RegisteredObjects::add<haylen::particles2d::ParticleEffect2D>(L);
+    lua::ClassBuilder<haylen::particles2d::ParticleEffect2D>(L).property("texturePath", &lua::Binding::native<&effectTexturePath>).property("config", &lua::Binding::native<&effectConfig>).property("composite", &lua::Binding::native<&effectComposite>).property("parts", &lua::Binding::native<&effectParts>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::particles2d::ParticleEffect2D>>).install();
+    lua::ClassBuilder<haylen::particles2d::ImageShape2D>(L).property("count", &lua::Binding::native<&shapeCount>).property("width", &lua::Binding::native<&shapeWidth>).property("height", &lua::Binding::native<&shapeHeight>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::particles2d::ImageShape2D>>).install();
+    lua::ClassBuilder<haylen::particles2d::ParticleEmitter2D>(L).function("configure", &lua::Binding::native<&emitterConfigure>).function("positions", &lua::Binding::native<&emitterPositions>).function("readPositions", &lua::Binding::native<&emitterReadPositions>).function("update", &lua::Binding::native<&emitterUpdate>).function("draw", &lua::Binding::native<&emitterDraw>).function("burst", &lua::Binding::native<&emitterBurst>).function("clear", &lua::Binding::native<&emitterClear>).function("restart", &lua::Binding::native<&emitterRestart>).function("particle", &lua::Binding::native<&emitterParticle>).function("setAttractor", &lua::Binding::native<&emitterSetAttractor>).function("setShapePoints", &lua::Binding::native<&emitterSetShapePoints>).function("setCollisionWorld", &lua::Binding::native<&emitterSetCollisionWorld>).function("setCollisionField", &lua::Binding::native<&emitterSetCollisionField>).nestedField<&haylen::particles2d::ParticleEmitter2D::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::particles2d::ParticleEmitter2D::position, &haylen::math::Vec2::y>("y").field<&haylen::particles2d::ParticleEmitter2D::position>("position").field<&haylen::particles2d::ParticleEmitter2D::scale>("scale").field<&haylen::particles2d::ParticleEmitter2D::rotation>("rotation").field<&haylen::particles2d::ParticleEmitter2D::mirrored>("mirrored").field<&haylen::particles2d::ParticleEmitter2D::emitting>("emitting").property("count", &lua::Binding::native<&emitterCount>).property("alive", &lua::Binding::native<&emitterAlive>).property("simulation", &lua::Binding::native<&emitterSimulation>).property("cycleTime", &lua::Binding::native<&emitterCycleTime>).property("config", &lua::Binding::native<&emitterConfig>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::particles2d::ParticleEmitter2D>>).install();
+    lua::ClassBuilder<haylen::particles2d::ParticleSystem2D>(L).function("update", &lua::Binding::native<&systemUpdate>).function("draw", &lua::Binding::native<&systemDraw>).function("restart", &lua::Binding::native<&systemRestart>).function("clear", &lua::Binding::native<&systemClear>).function("emitter", &lua::Binding::native<&systemEmitter>).function("emitters", &lua::Binding::native<&systemEmitters>).accessor<&haylen::particles2d::ParticleSystem2D::getX, &haylen::particles2d::ParticleSystem2D::setX>("x").accessor<&haylen::particles2d::ParticleSystem2D::getY, &haylen::particles2d::ParticleSystem2D::setY>("y").accessor<&haylen::particles2d::ParticleSystem2D::getPosition, &haylen::particles2d::ParticleSystem2D::setPosition>("position").accessor<&haylen::particles2d::ParticleSystem2D::getScale, &haylen::particles2d::ParticleSystem2D::setScale>("scale").accessor<&haylen::particles2d::ParticleSystem2D::getRotation, &haylen::particles2d::ParticleSystem2D::setRotation>("rotation").accessor<&haylen::particles2d::ParticleSystem2D::isMirrored, &haylen::particles2d::ParticleSystem2D::setMirrored>("mirrored").property("emitting", &lua::Binding::native<&systemEmitting>, &lua::Binding::native<&systemSetEmitting>).property("count", &lua::Binding::native<&systemCount>).property("alive", &lua::Binding::native<&systemAlive>).install();
+    lua::ClassBuilder<haylen::particles2d::Trail2D>(L).function("update", &lua::Binding::native<&trailUpdate>).function("draw", &lua::Binding::native<&trailDraw>).function("clear", &lua::Binding::native<&trailClear>).function("configure", &lua::Binding::native<&trailConfigure>).nestedField<&haylen::particles2d::Trail2D::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::particles2d::Trail2D::position, &haylen::math::Vec2::y>("y").field<&haylen::particles2d::Trail2D::position>("position").method<&haylen::particles2d::Trail2D::teleport>("teleport").accessor<&haylen::particles2d::Trail2D::isEmitting, &haylen::particles2d::Trail2D::setEmitting>("emitting").property("count", &lua::Binding::native<&trailCount>).property("alive", &lua::Binding::native<&trailAlive>).property("config", &lua::Binding::native<&trailConfig>).install();
     lua::Binding::preload(L, "haylen.particles2d", &lua::Binding::native<&open>);
 }
 

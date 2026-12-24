@@ -19,13 +19,13 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
-#include "haylen/3d/particles/Effect3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
-#include "haylen/3d/particles/ModulesClient.hpp"
+#include "haylen/3d/particles/Modules3DClient.hpp"
+#include "haylen/3d/particles/ParticleEffect3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
+#include "haylen/3d/particles/ParticleSystem3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
-#include "haylen/3d/particles/System3D.hpp"
 #include "haylen/3d/particles/VectorField3D.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -89,7 +89,7 @@ TEST_F(GpuSimulation3DTest, DispatchesTheStepsOfAnEmitterAndNothingOnceItRests) 
     start();
     EXPECT_EQ(plugin().getSupport().state, graphics3d::ViewEffect3D::Support::State::Supported);
     const auto world = std::make_shared<graphics3d::RenderWorld3D>();
-    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter({.rate = 100.0F, .simulation = Simulation::Gpu, .lifetime = {0.2F, 0.2F}, .particleOrder = EmitterConfig3D::ParticleOrder::OldestFirst});
+    const std::shared_ptr<ParticleEmitter3D> emitter = plugin().makeEmitter({.rate = 100.0F, .simulation = Simulation::Gpu, .lifetime = {0.2F, 0.2F}, .particleOrder = EmitterConfig3D::ParticleOrder::OldestFirst});
     world->addPart(emitter);
     EXPECT_EQ(emitter->getSimulation(), Simulation::Gpu);
     EXPECT_EQ(show(*world), 0);
@@ -120,7 +120,7 @@ TEST_F(GpuSimulation3DTest, DispatchesTheStepsOfAnEmitterAndNothingOnceItRests) 
 TEST_F(GpuSimulation3DTest, DrawsTheTrailsOfTheParticlesInsideTheWayTheyCame) {
     start();
     const auto world = std::make_shared<graphics3d::RenderWorld3D>();
-    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter({.rate = 0.0F, .maxParticles = 16, .simulation = Simulation::Gpu, .lifetime = {4.0F, 4.0F}, .speed = {0.0F, 0.0F}, .gravity = {0.0F, -8.0F, 0.0F}, .trail = {.length = 8, .lifetime = 8.0F * kStep, .widthStart = 0.2F}});
+    const std::shared_ptr<ParticleEmitter3D> emitter = plugin().makeEmitter({.rate = 0.0F, .maxParticles = 16, .simulation = Simulation::Gpu, .lifetime = {4.0F, 4.0F}, .speed = {0.0F, 0.0F}, .gravity = {0.0F, -8.0F, 0.0F}, .trail = {.length = 8, .lifetime = 8.0F * kStep, .widthStart = 0.2F}});
     world->addPart(emitter);
     emitter->burst(1);
     for (int step = 0; step < 32; ++step) {
@@ -162,7 +162,7 @@ TEST_F(GpuSimulation3DTest, SimulatesOnTheCpuWhereTheDeviceRunsNoComputePrograms
     EXPECT_EQ(support.maxParticles, graphics3d::Copies3D::kMaxCount);
     EXPECT_NE(support.reason.find("simulate on the CPU, since"), std::string::npos) << support.reason;
 
-    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter({.rate = 64.0F, .maxParticles = 1000000, .simulation = Simulation::Gpu});
+    const std::shared_ptr<ParticleEmitter3D> emitter = plugin().makeEmitter({.rate = 64.0F, .maxParticles = 1000000, .simulation = Simulation::Gpu});
     emitter->update(0.25F);
     EXPECT_EQ(emitter->getSimulation(), Simulation::Cpu);
     EXPECT_EQ(emitter->getConfig().maxParticles, graphics3d::Copies3D::kMaxCount);
@@ -185,7 +185,7 @@ TEST_F(GpuSimulation3DTest, HoldsTheParticlesThatTheBuffersOfTheDeviceTake) {
     const auto world = std::make_shared<graphics3d::RenderWorld3D>();
     const auto smoke = std::make_shared<EmitterConfig3D>(EmitterConfig3D{.maxParticles = 1000000});
     const EmitterConfig3D::SubEmitter death{.config = smoke};
-    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter({.rate = 100.0F, .maxParticles = 1000000, .simulation = Simulation::Gpu, .subEmitters = {death, death, death, death, death}});
+    const std::shared_ptr<ParticleEmitter3D> emitter = plugin().makeEmitter({.rate = 100.0F, .maxParticles = 1000000, .simulation = Simulation::Gpu, .subEmitters = {death, death, death, death, death}});
     EXPECT_EQ(emitter->getSimulation(), Simulation::Gpu);
     EXPECT_EQ(emitter->getConfig().maxParticles, most);
     world->addPart(emitter);
@@ -213,14 +213,14 @@ TEST_F(GpuSimulation3DTest, RefusesWhatOnlyTheCpuSimulates) {
         }
     }
 
-    EXPECT_THROW(Emitter3D({.simulation = Simulation::Gpu}), std::invalid_argument);
+    EXPECT_THROW(ParticleEmitter3D({.simulation = Simulation::Gpu}), std::invalid_argument);
 }
 
 // An emitter runs the compute program of each module between the motion of its particles and the marks of the ones that live, in place of the module of the CPU, and refuses a module without one and a module that left.
 TEST_F(GpuSimulation3DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
     start();
     const HaylenOwner owner = fixture->engine().getClient<core::LifetimesClient>().create({.parent = 0, .next = nullptr});
-    static_cast<void>(fixture->engine().getClient<ModulesClient>().add("test.drift", drift.getClient(), owner));
+    static_cast<void>(fixture->engine().getClient<Modules3DClient>().add("test.drift", drift.getClient(), owner));
     const EmitterConfig3D config{.rate = 100.0F, .simulation = Simulation::Gpu, .particleOrder = EmitterConfig3D::ParticleOrder::OldestFirst, .modules = {plugin().findModule("test.drift")}};
     try {
         static_cast<void>(plugin().makeEmitter(config));
@@ -231,7 +231,7 @@ TEST_F(GpuSimulation3DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
 
     drift.package = test::MaterialShaders::read("particles-drift3d");
     const auto world = std::make_shared<graphics3d::RenderWorld3D>();
-    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter(config);
+    const std::shared_ptr<ParticleEmitter3D> emitter = plugin().makeEmitter(config);
     world->addPart(emitter);
 
     // The emitter holds its time until the program of the module compiled, and its first step then takes one dispatch more than a step without modules.
@@ -263,17 +263,17 @@ TEST_F(GpuSimulation3DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {
     ASSERT_TRUE(fixture->readShaders3D());
     fixture->device().getGpu().holdPipelines(true);
     const auto world = std::make_shared<graphics3d::RenderWorld3D>();
-    Effect3D effect;
+    ParticleEffect3D effect;
     effect.config = {.rate = 100.0F, .simulation = Simulation::Gpu, .lifetime = {1.0F, 1.0F}};
     // clang-format off
     const auto play = [this, &effect] {
-        const std::shared_ptr<System3D> system = plugin().makeSystem(effect, 1);
+        const std::shared_ptr<ParticleSystem3D> system = plugin().makeSystem(effect, 1);
         system->setEmitting(false);
         system->getEmitter(0)->burst(12);
         return system;
     };
     // clang-format on
-    const std::shared_ptr<System3D> waiting = play();
+    const std::shared_ptr<ParticleSystem3D> waiting = play();
     world->addPart(waiting);
     for (int frame = 0; frame < 3; ++frame) {
         waiting->update(kStep);
@@ -294,7 +294,7 @@ TEST_F(GpuSimulation3DTest, HoldsItsTimeAndItsBurstsWhileItsProgramsCompile) {
     fixture->device().getGpu().holdPipelines(false);
     ASSERT_TRUE(compile());
     world->removePart(*waiting);
-    const std::shared_ptr<System3D> direct = play();
+    const std::shared_ptr<ParticleSystem3D> direct = play();
     world->addPart(direct);
     direct->update(kStep);
     const int dispatches = show(*world);
@@ -329,7 +329,7 @@ TEST_F(GpuSimulation3DTest, HoldsEveryPlaceThatAParticleMayReachInItsBox) {
     for (auto [name, config] : cases) {
         config.rate = 60.0F;
         config.lifetime = {0.5F, 1.0F};
-        const std::shared_ptr<Emitter3D> onCpu = plugin().makeEmitter(config, 5);
+        const std::shared_ptr<ParticleEmitter3D> onCpu = plugin().makeEmitter(config, 5);
         config.simulation = Simulation::Gpu;
         EmitterSimulation3D onGpu(config, 5, shared);
         onCpu->setScale(1.5F);
@@ -357,7 +357,7 @@ TEST_F(GpuSimulation3DTest, HoldsEveryPlaceThatAParticleMayReachInItsBox) {
             const std::optional<graphics3d::WrittenCopies3D> copies = onGpu.getGpu()->writeCopies(onGpu.place, std::nullopt);
             ASSERT_TRUE(copies.has_value() || onCpu->getCount() == 0) << name << " at step " << step;
             for (std::size_t index = 0; index < onCpu->getCount(); ++index) {
-                const Emitter3D::Particle particle = onCpu->getParticle(index);
+                const ParticleEmitter3D::Particle particle = onCpu->getParticle(index);
                 const float reach = std::hypot(particle.size.x, particle.size.y) * 0.5F;
                 ASSERT_TRUE(copies->bounds.expanded(1e-3F - reach).contains(particle.position)) << name << " at step " << step << " with the particle at " << particle.position.x << ", " << particle.position.y << ", " << particle.position.z;
             }

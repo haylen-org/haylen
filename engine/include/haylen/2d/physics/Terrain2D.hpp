@@ -8,14 +8,14 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Explosion2D.hpp"
-#include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/2d/physics/PhysicsMaterial2D.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
 
-class World2D;
+class PhysicsWorld2D;
 
 // Destructible ground stored as a grid of samples from 0 (empty) to 255 (solid), which bitmaps and polygons fill and which shapes and explosions carve. The solid areas become chain loops on one static body per chunk, traced with marching squares, and the points between hard samples relax within half a cell, so ground of hard samples follows its slopes instead of the steps of its cells, and `update` rebuilds only the chunks that changed. The terrain owns its bodies and must go before its world.
 class Terrain2D final {
@@ -30,12 +30,12 @@ class Terrain2D final {
         math::Vec2 origin{};
         int chunkSize = 32;
         float simplifyTolerance = 1.0F;
-        Material2D material{};
+        PhysicsMaterial2D material{};
         CollisionFilter2D filter{};
     };
 
-    // Starts empty. Throws `std::invalid_argument` for fewer than 2 samples on a side, a cell size or chunk size that is not positive, a negative tolerance, a number that is not finite or a material that `Material2D::validate` refuses.
-    Terrain2D(World2D& owner, const Options& settings);
+    // Starts empty. Throws `std::invalid_argument` for fewer than 2 samples on a side, a cell size or chunk size that is not positive, a negative tolerance, a number that is not finite or a material that `PhysicsMaterial2D::validate` refuses.
+    Terrain2D(PhysicsWorld2D& owner, const Options& settings);
     ~Terrain2D();
 
     Terrain2D(const Terrain2D&) = delete;
@@ -119,7 +119,7 @@ class Terrain2D final {
     [[nodiscard]] std::vector<math::Vec2> smooth(const std::vector<math::Vec2>& outline, const math::Rect2D& area, std::span<const float> field, int width) const;
     [[nodiscard]] float getFreedom(math::Vec2 point, const math::Rect2D& area, std::span<const float> field, int width) const noexcept;
 
-    World2D& world;
+    PhysicsWorld2D& world;
     Options options;
     int chunkColumns = 1;
     int chunkRows = 1;

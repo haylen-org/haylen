@@ -5,7 +5,7 @@
 #include <numbers>
 #include <optional>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -81,7 +81,7 @@ void TextHandlesView::paintHandle(Painter& painter, const TextHandles::Shape& sh
     const float radius = shape.radius;
     if (session.getHandles().getStyle() == TextHandles::Style::Apple) {
         painter.drawShape({.bounds = shape.stem, .color = color});
-        painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = {shape.center.x - radius, shape.center.y - radius, radius * 2.0F, radius * 2.0F}, .color = color});
+        painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = {shape.center.x - radius, shape.center.y - radius, radius * 2.0F, radius * 2.0F}, .color = color});
         return;
     }
 

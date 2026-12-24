@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `59457cf9f2c3b364bdebe767d986bce1163922ed42ead9e6593236feaa207cb7`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `687e55dcced89a543af6e200c5a733b894be4b1c367d277edbe62b52e77579c8`.
 #pragma once
 
 #include <array>
@@ -6,7 +6,7 @@
 #include <span>
 #include <string_view>
 
-#include "haylen/3d/particles/Simulation3D.hpp"
+#include "haylen/3d/particles/SimulationMode3D.hpp"
 #include "haylen/3d/procedural/Generators3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenParticles3D.h"
@@ -32,7 +32,7 @@ class Fluids3DClient final {
         haylen::math::Box3D box{};
         float radius{};
         Fluids3DClient::Method method{};
-        Simulation3D simulation{};
+        SimulationMode3D simulation{};
         std::uint32_t iterations{};
         float viscosity{};
         float friction{};
@@ -66,7 +66,7 @@ class Fluids3DClient final {
             result.box = haylen::core::ContractValues::fromC(value.box);
             result.radius = value.radius;
             result.method = static_cast<Fluids3DClient::Method>(value.method);
-            result.simulation = static_cast<Simulation3D>(value.simulation);
+            result.simulation = static_cast<SimulationMode3D>(value.simulation);
             result.iterations = value.iterations;
             result.viscosity = value.viscosity;
             result.friction = value.friction;
@@ -114,7 +114,7 @@ class Fluids3DClient final {
         Fluids3DClient::Method method{};
         haylen::math::Vec3 gravity{};
         float viscosity{};
-        Simulation3D simulation{};
+        SimulationMode3D simulation{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenParticles3DFluids3DDescription toC(const Description& value) noexcept {
@@ -138,7 +138,7 @@ class Fluids3DClient final {
             result.method = static_cast<Fluids3DClient::Method>(value.method);
             result.gravity = haylen::core::ContractValues::fromC(value.gravity);
             result.viscosity = value.viscosity;
-            result.simulation = static_cast<Simulation3D>(value.simulation);
+            result.simulation = static_cast<SimulationMode3D>(value.simulation);
             result.next = value.header.next;
             return result;
         }

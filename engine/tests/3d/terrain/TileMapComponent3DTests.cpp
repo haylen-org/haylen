@@ -20,12 +20,12 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
-#include "haylen/3d/physics/World.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
 #include "haylen/3d/terrain/TileOrientation3D.hpp"
@@ -128,7 +128,7 @@ class TileMapComponent3DTest : public ::testing::Test {
     // clang-format on
     std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<graphics3d::RenderWorld3D> world = app.engine().getService<graphics3d::Graphics3DPlugin>().getRenderWorld(*nodesWorld);
-    std::shared_ptr<physics3d::World> physics = app.engine().getService<physics3d::Physics3DPlugin>().getWorld(*nodesWorld);
+    std::shared_ptr<physics3d::PhysicsWorld3D> physics = app.engine().getService<physics3d::Physics3DPlugin>().getWorld(*nodesWorld);
     std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
     graphics3d::Camera3D camera;
 };
@@ -162,7 +162,7 @@ TEST_F(TileMapComponent3DTest, DrawsTheCopiesOfATileInAChunkAtOnce) {
     node.setPosition({0.0F, 5.0F, 0.0F});
     look();
     EXPECT_EQ(world->getInstances().transforms[0].getTranslation(), (math::Vec3{0.0F, 5.0F, 0.0F}));
-    EXPECT_EQ(map->getCell({0.5F, 5.5F, 0.5F}), (spatial3d::Cell{0, 0, 0}));
+    EXPECT_EQ(map->getCell({0.5F, 5.5F, 0.5F}), (spatial3d::Cell3D{0, 0, 0}));
 
     node.destroy();
     look();
@@ -198,8 +198,8 @@ TEST_F(TileMapComponent3DTest, WakesWhatRestsOnATileThatLeaves) {
     nodes::Component component = add({});
     plugin().setTileMap(component, map);
     const std::shared_ptr<const physics3d::CollisionShape3D> shape = physics->getBackend().createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.5F, 0.5F, 0.5F}}});
-    const physics3d::Body crate = physics->addBody({.shape = shape, .position = {1.5F, 0.6F, 1.5F}});
-    const physics3d::Body other = physics->addBody({.shape = shape, .position = {0.4F, 0.6F, 0.4F}});
+    const physics3d::Body3D crate = physics->addBody({.shape = shape, .position = {1.5F, 0.6F, 1.5F}});
+    const physics3d::Body3D other = physics->addBody({.shape = shape, .position = {0.4F, 0.6F, 0.4F}});
     app.frames(1, kStep);
     ASSERT_TRUE(stepUntil([&] { return !crate.isAwake() && !other.isAwake(); }));
     EXPECT_NEAR(crate.getPosition().y, 0.5F, 0.03F);

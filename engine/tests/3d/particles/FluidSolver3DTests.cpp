@@ -92,7 +92,7 @@ TEST_P(FluidSolver3DTest, ComesToRestLevelWithItsWholeVolume) {
 
     std::vector<float> samples;
     solver.sampleSurface(settings, 0.0F, jobs(), samples);
-    const spatial3d::Cell counts = FluidSolver3D::countSamples(settings.cells);
+    const spatial3d::Cell3D counts = FluidSolver3D::countSamples(settings.cells);
     const auto sampleAt = [&samples, &counts](int x, int y, int z) { return samples[static_cast<std::size_t>((z * counts.y + y) * counts.x + x)]; };
     EXPECT_LT(sampleAt(13, 2, 5), 0.0F);
     EXPECT_GT(sampleAt(13, 7, 5), 0.0F);

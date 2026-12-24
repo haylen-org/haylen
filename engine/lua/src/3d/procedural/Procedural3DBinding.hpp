@@ -8,7 +8,7 @@
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Table.hpp"
@@ -27,7 +27,7 @@ class Procedural3DBinding final {
     // Pushes the data as a `MeshData3D`, or `nil` for nothing.
     static void pushMesh(lua_State* L, const std::shared_ptr<haylen::graphics3d::MeshData3D>& mesh);
 
-    static void pushCells(lua_State* L, std::span<const haylen::spatial3d::Cell> cells);
+    static void pushCells(lua_State* L, std::span<const haylen::spatial3d::Cell3D> cells);
 
     // Writes matrices as the copies of a mesh instance take them, 16 floats by columns for each. Throws `std::invalid_argument` for more than a float buffer holds.
     [[nodiscard]] static std::shared_ptr<haylen::core::FloatBuffer> toBuffer(std::span<const haylen::math::Mat4> transforms);

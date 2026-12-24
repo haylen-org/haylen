@@ -12,7 +12,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // Rays that a 3D world casts together, with the closest hit of each one, which line up with the rays by index. The batch keeps its storage, so casting the same number of rays again allocates nothing, and the rays and hits move through float buffers in one call each, so thousands of rays need no call for each one. A batch that a world casts in the background takes no change and gives no hit until the cast ends, since the threads of the cast write its hits.
 class RayBatch3D final {
@@ -49,7 +49,7 @@ class RayBatch3D final {
     }
 
   private:
-    friend class World;
+    friend class PhysicsWorld3D;
 
     void requireIndex(std::size_t index) const;
     void requireIdle() const;

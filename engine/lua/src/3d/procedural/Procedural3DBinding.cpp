@@ -15,7 +15,7 @@
 #include "3d/procedural/TreeSkeleton3DBinding.hpp"
 #include "3d/procedural/VoxelVolume3DBinding.hpp"
 #include "3d/procedural/WaveFunctionCollapse3DBinding.hpp"
-#include "3d/spatial/CellBinding.hpp"
+#include "3d/spatial/Cell3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -26,7 +26,7 @@ namespace haylen::lua::procedural3d {
 using haylen::core::FloatBuffer;
 using haylen::graphics3d::MeshData3D;
 using haylen::procedural3d::Geometry3D;
-using haylen::spatial3d::Cell;
+using haylen::spatial3d::Cell3D;
 
 std::shared_ptr<MeshData3D> Procedural3DBinding::makeMesh(Geometry3D geometry) {
     return geometry.isEmpty() ? nullptr : std::make_shared<MeshData3D>(MeshData3D::fromGeometry(std::move(geometry)));
@@ -41,11 +41,11 @@ void Procedural3DBinding::pushMesh(lua_State* L, const std::shared_ptr<MeshData3
     lua::Userdata::emplace<MeshData3D>(L, mesh);
 }
 
-void Procedural3DBinding::pushCells(lua_State* L, std::span<const Cell> cells) {
+void Procedural3DBinding::pushCells(lua_State* L, std::span<const Cell3D> cells) {
     lua_createtable(L, static_cast<int>(cells.size()), 0);
     lua_Integer count = 0;
-    for (const Cell& cell : cells) {
-        lua::spatial3d::CellBinding::push(L, cell);
+    for (const Cell3D& cell : cells) {
+        lua::spatial3d::Cell3DBinding::push(L, cell);
         lua_rawseti(L, -2, ++count);
     }
 }

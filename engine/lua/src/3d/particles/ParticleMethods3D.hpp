@@ -10,7 +10,7 @@
 #include "3d/graphics/ClipGroup3DBinding.hpp"
 #include "3d/particles/HeightField3DBinding.hpp"
 #include "3d/particles/VectorField3DBinding.hpp"
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/procedural/DistanceField3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
@@ -105,11 +105,11 @@ template <typename T> class ParticleMethods3D final {
         std::uint32_t mask = ~std::uint32_t{0};
         const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kFilterFields});
         if (fields && fields->push("mask")) {
-            mask = lua::physics3d::BodyBinding::readCategories(L, -1, "the world collision of particles", "mask");
+            mask = lua::physics3d::Body3DBinding::readCategories(L, -1, "the world collision of particles", "mask");
             lua_pop(L, 1);
         }
 
-        particles.setCollisionWorld(lua::Userdata::checkShared<haylen::physics3d::World>(L, 2), mask);
+        particles.setCollisionWorld(lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 2), mask);
         return 0;
     }
 

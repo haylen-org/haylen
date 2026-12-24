@@ -13,7 +13,7 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/box2d/Box2DPlugin.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
@@ -87,7 +87,7 @@ class PluginsApp final : public haylen::core::Application {
         void dropTheBall(haylen::core::Engine& engine) {
             using haylen::physics2d::Body2D;
             using haylen::physics2d::CollisionShape2D;
-            const std::shared_ptr<haylen::physics2d::World2D> world = engine.getService<haylen::physics2d::Physics2DPlugin>().getWorld(*getWorld());
+            const std::shared_ptr<haylen::physics2d::PhysicsWorld2D> world = engine.getService<haylen::physics2d::Physics2DPlugin>().getWorld(*getWorld());
             static_cast<void>(world->addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{kFloorSize}), .position = kFloor}));
             ball = world->addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{kRadius})});
         }

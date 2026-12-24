@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "model/GltfRepacker.hpp"
 
@@ -25,15 +25,15 @@ class PointPreparer final {
     PointPreparer() = delete;
 
     // Splits every cloud of more than `fewest` points, and returns what became of each one.
-    [[nodiscard]] static std::vector<Cloud> prepare(GltfRepacker& repacker, const gltf::Document& document, std::uint64_t fewest);
+    [[nodiscard]] static std::vector<Cloud> prepare(GltfRepacker& repacker, const gltf::GltfDocument3D& document, std::uint64_t fewest);
 
   private:
-    [[nodiscard]] static bool splits(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::uint64_t fewest);
-    [[nodiscard]] static Cloud split(GltfRepacker& repacker, const gltf::Document& document, const gltf::Mesh::Primitive& primitive, core::Json& written);
+    [[nodiscard]] static bool splits(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, std::uint64_t fewest);
+    [[nodiscard]] static Cloud split(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, core::Json& written);
 
     // The elements of an attribute for the vertices of the points in their new order.
     [[nodiscard]] static GltfRepacker::Data reorder(GltfRepacker::Data data, std::span<const std::uint32_t> vertices);
-    [[nodiscard]] static GltfRepacker::Data shrink(const gltf::Mesh::Attribute& attribute, GltfRepacker::Data data);
+    [[nodiscard]] static GltfRepacker::Data shrink(const gltf::GltfMesh3D::Attribute& attribute, GltfRepacker::Data data);
 };
 
 } // namespace haylen::tools::model

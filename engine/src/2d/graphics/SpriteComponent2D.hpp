@@ -9,10 +9,10 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/2d/graphics/DrawOrder2D.hpp"
 #include "haylen/2d/graphics/DrawablePool2D.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
-#include "haylen/2d/graphics/SpriteInstance.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
+#include "haylen/2d/graphics/SpriteInstance2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -57,7 +57,7 @@ class SpriteComponent2D final : public nodes::ComponentType {
     // One sprite: its settings and the sprite that draws, which keeps what the settings do not describe, such as an effect.
     struct Entry {
         Settings settings{};
-        Sprite sprite{};
+        Sprite2D sprite{};
     };
 
     class Pool final : public DrawablePool2D {
@@ -84,15 +84,15 @@ class SpriteComponent2D final : public nodes::ComponentType {
         void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
         void flush(Renderer2D& renderer) override;
 
-        [[nodiscard]] const Sprite& getSprite(std::size_t index) const noexcept {
+        [[nodiscard]] const Sprite2D& getSprite(std::size_t index) const noexcept {
             return entries[index].sprite;
         }
 
         // Shows the sprite, whose texture and placement the settings take, so saving writes them.
-        void setSprite(std::size_t index, const Sprite& value);
+        void setSprite(std::size_t index, const Sprite2D& value);
 
       private:
-        static void describeSprite(const Sprite& sprite, Settings& settings);
+        static void describeSprite(const Sprite2D& sprite, Settings& settings);
 
         // The area around the corners of an area that a transform places.
         [[nodiscard]] static math::Rect2D getArea(const math::Transform2D& placed, const math::Rect2D& area) noexcept;
@@ -101,17 +101,17 @@ class SpriteComponent2D final : public nodes::ComponentType {
         std::vector<Entry> entries;
 
         // The run of neighbouring sprites of one texture and order that draws as one batch.
-        std::vector<SpriteInstance> runSprites;
+        std::vector<SpriteInstance2D> runSprites;
         graphics::Texture runTexture;
-        DrawOrder runOrder;
+        DrawOrder2D runOrder;
     };
 
     // Registers the values of a sprite in the types of the engine, and loads textures through the assets of the engine.
     SpriteComponent2D(core::TypeRegistry& types, assets::Manager& manager);
 
     // The sprite of a component of this type, and showing a sprite in it, as the pool does. Throws as `nodes::ComponentStore::locate` does.
-    [[nodiscard]] static const Sprite& getSprite(const nodes::Component& component);
-    static void setSprite(const nodes::Component& component, const Sprite& value);
+    [[nodiscard]] static const Sprite2D& getSprite(const nodes::Component& component);
+    static void setSprite(const nodes::Component& component, const Sprite2D& value);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "sprite2d";

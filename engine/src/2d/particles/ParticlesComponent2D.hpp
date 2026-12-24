@@ -13,11 +13,11 @@
 #include "haylen/2d/graphics/DrawablePool2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
-#include "haylen/2d/particles/Effect.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
-#include "haylen/2d/particles/EmitterConfig.hpp"
+#include "haylen/2d/particles/EmitterConfig2D.hpp"
 #include "haylen/2d/particles/GpuSimulation2D.hpp"
-#include "haylen/2d/particles/System.hpp"
+#include "haylen/2d/particles/ParticleEffect2D.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
+#include "haylen/2d/particles/ParticleSystem2D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -49,9 +49,9 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         nodes2d::Node2D node{};
         Settings settings{};
         std::string loaded{};
-        std::shared_ptr<const Effect> effect{};
-        std::shared_ptr<System> system{};
-        std::shared_ptr<Emitter> emitter{};
+        std::shared_ptr<const ParticleEffect2D> effect{};
+        std::shared_ptr<ParticleSystem2D> system{};
+        std::shared_ptr<ParticleEmitter2D> emitter{};
         bool rested = false;
     };
 
@@ -81,8 +81,8 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         [[nodiscard]] std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const override;
         void draw(graphics2d::Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
 
-        void setEffect(std::size_t index, std::shared_ptr<const Effect> value);
-        void setEmitter(std::size_t index, const EmitterConfig& value);
+        void setEffect(std::size_t index, std::shared_ptr<const ParticleEffect2D> value);
+        void setEmitter(std::size_t index, const EmitterConfig2D& value);
 
         // Places what the entry plays at its node as it stands now, so a burst that comes before the next run leaves from there, and returns the entry.
         const Entry& placeAtNode(std::size_t index);
@@ -90,8 +90,8 @@ class ParticlesComponent2D final : public nodes::ComponentType {
       private:
         // What one entry plays, which a run keeps alive while it advances.
         struct Playing {
-            std::shared_ptr<System> system{};
-            std::shared_ptr<Emitter> emitter{};
+            std::shared_ptr<ParticleSystem2D> system{};
+            std::shared_ptr<ParticleEmitter2D> emitter{};
         };
 
         // Places what the entry plays by the world transform of its node, and after a rest without the way that the node went meanwhile.
@@ -112,8 +112,8 @@ class ParticlesComponent2D final : public nodes::ComponentType {
     ParticlesComponent2D(core::TypeRegistry& types, assets::Manager& manager, core::JobSystem& workers, std::shared_ptr<GpuSimulation2D> simulation);
 
     // Plays the particles of an effect or of one emitter in a component of this type, which saving leaves out, and the entry of a component with what plays in it. Throws as `nodes::ComponentStore::locate` does, and `std::invalid_argument` for no effect.
-    static void setEffect(const nodes::Component& component, std::shared_ptr<const Effect> value);
-    static void setEmitter(const nodes::Component& component, const EmitterConfig& value);
+    static void setEffect(const nodes::Component& component, std::shared_ptr<const ParticleEffect2D> value);
+    static void setEmitter(const nodes::Component& component, const EmitterConfig2D& value);
     [[nodiscard]] static const Entry& getEntry(const nodes::Component& component);
 
     [[nodiscard]] std::string_view getName() const noexcept override {

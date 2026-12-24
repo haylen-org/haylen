@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
@@ -849,7 +849,7 @@ TEST_F(EngineTest, StopsTheAppWhenARejectionOfNativeCodeIsNotObserved) {
 TEST_F(EngineTest, ReportsRenderSubmissionFailures) {
     test::LuaFixture fixture;
     fixture.device().resize({20000.0F, 20000.0F});
-    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) { engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::black()}); }));
+    fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) { engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(haylen::graphics2d::Camera2D{}, {.ambientLight = haylen::math::Color::black()}); }));
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("Texture dimensions exceed the device limit"), std::string::npos);

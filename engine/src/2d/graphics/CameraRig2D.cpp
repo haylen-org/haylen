@@ -46,7 +46,7 @@ math::Vec2 CameraRig2D::getRestingPoint(math::Vec2 target, math::Vec2 worldView)
 
 // The goal stays put while the target moves inside the slack around its resting point.
 void CameraRig2D::moveGoal(math::Vec2 target, math::Vec2 worldView) noexcept {
-    if (camera->anchor == Camera::Anchor::TopLeft) {
+    if (camera->anchor == Camera2D::Anchor::TopLeft) {
         goal = target;
         return;
     }
@@ -108,7 +108,7 @@ void CameraRig2D::frame(std::span<const math::Vec2> points, float padding, float
     camera->setZoom(smoothing == Smoothing::Off ? wanted : zoom + (wanted - zoom) * math::Math::dampFactor(smoothingSpeed, deltaSeconds));
 
     const math::Vec2 center = bounds.getCenter();
-    follow(camera->anchor == Camera::Anchor::TopLeft ? center - camera->getWorldViewSize(screen) * 0.5F : center, deltaSeconds, screen);
+    follow(camera->anchor == Camera2D::Anchor::TopLeft ? center - camera->getWorldViewSize(screen) * 0.5F : center, deltaSeconds, screen);
 }
 
 void CameraRig2D::snapTo(math::Vec2 point, const math::Rect2D& screen) noexcept {
@@ -134,11 +134,11 @@ void CameraRig2D::align(const math::Rect2D& screen) noexcept {
         lead = {};
     }
 
-    goal = camera->anchor == Camera::Anchor::TopLeft ? lastTarget + lead : getRestingPoint(lastTarget + lead, camera->getWorldViewSize(screen));
+    goal = camera->anchor == Camera2D::Anchor::TopLeft ? lastTarget + lead : getRestingPoint(lastTarget + lead, camera->getWorldViewSize(screen));
 }
 
-void CameraRig2D::drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder& order) const {
-    if (camera->anchor == Camera::Anchor::TopLeft) {
+void CameraRig2D::drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order) const {
+    if (camera->anchor == Camera2D::Anchor::TopLeft) {
         return;
     }
 

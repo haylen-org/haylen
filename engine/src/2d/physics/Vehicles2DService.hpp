@@ -28,7 +28,7 @@ class Vehicles2DService final : public physics::VehiclesService<ServiceTypes2D> 
     [[nodiscard]] Vehicles2DClient::Wheels getWheels(HaylenHandle world, HaylenHandle vehicle) override;
 
   private:
-    void collect(const World2D& world, std::vector<Vehicle>& vehicles) const override;
+    void collect(const PhysicsWorld2D& world, std::vector<Vehicle>& vehicles) const override;
 
     static Vehicles2DClient::Input readInput(const Vehicle2D& vehicle) noexcept;
     static Vehicles2DClient::Input readInput(const TopDownVehicle2D& vehicle) noexcept;

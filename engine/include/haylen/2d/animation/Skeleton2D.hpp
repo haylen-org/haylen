@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/2d/animation/Clip2D.hpp"
-#include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/animation/SpriteAtlas2D.hpp"
 #include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
@@ -122,7 +122,7 @@ class Skeleton2D final : public assets::SharedAsset<Skeleton2D> {
     };
 
     // Reads the JSON of a `.skeleton` file over the atlas its attachments show, and throws `std::invalid_argument` with a sentence that names the file and what is wrong, such as an unknown bone or a malformed track. The file is how people know the document, such as its path in the package.
-    [[nodiscard]] static Skeleton2D parse(const core::Json& document, std::string_view file, std::shared_ptr<const SpriteAtlas> frames);
+    [[nodiscard]] static Skeleton2D parse(const core::Json& document, std::string_view file, std::shared_ptr<const SpriteAtlas2D> frames);
 
     // Returns the path of the atlas a `.skeleton` file names, relative to the file.
     [[nodiscard]] static std::string atlasPath(const core::Json& document, std::string_view file);
@@ -153,7 +153,7 @@ class Skeleton2D final : public assets::SharedAsset<Skeleton2D> {
     [[nodiscard]] const std::vector<Channel>& getChannels() const noexcept {
         return channels;
     }
-    [[nodiscard]] const SpriteAtlas& getAtlas() const noexcept {
+    [[nodiscard]] const SpriteAtlas2D& getAtlas() const noexcept {
         return *atlas;
     }
 
@@ -171,7 +171,7 @@ class Skeleton2D final : public assets::SharedAsset<Skeleton2D> {
     // Reads the parts of the document in the order their references need.
     class Reader;
 
-    std::shared_ptr<const SpriteAtlas> atlas;
+    std::shared_ptr<const SpriteAtlas2D> atlas;
     std::vector<Bone> bones;
     std::vector<Slot> slots;
     std::vector<Skin> skins;

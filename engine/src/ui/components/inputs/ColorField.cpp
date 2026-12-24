@@ -380,8 +380,8 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
 
     const float ring = context.getMetric(Theme::Metric::SliderKnobSize) * 0.5F;
     const math::Vec2 spot{parts.square.x + picked.saturation * parts.square.width, parts.square.y + (1.0F - picked.value) * parts.square.height};
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(spot, {ring * 2.0F, ring * 2.0F}), .color = opaque, .borderWidth = 2.0F, .borderColor = math::Color::white()});
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(spot, {ring * 2.0F + 2.0F, ring * 2.0F + 2.0F}), .color = math::Color::transparent(), .borderWidth = 1.0F, .borderColor = math::Color::black().withAlpha(0.5F)});
+    painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(spot, {ring * 2.0F, ring * 2.0F}), .color = opaque, .borderWidth = 2.0F, .borderColor = math::Color::white()});
+    painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(spot, {ring * 2.0F + 2.0F, ring * 2.0F + 2.0F}), .color = math::Color::transparent(), .borderWidth = 1.0F, .borderColor = math::Color::black().withAlpha(0.5F)});
     paintMarker(painter, parts.hue, picked.hue);
     if (parts.opacity) {
         paintMarker(painter, *parts.opacity, 1.0F - picked.alpha);

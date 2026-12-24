@@ -15,11 +15,11 @@
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/QueryFilter2D.hpp"
+#include "haylen/2d/physics/PhysicsQueryFilter2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/RayDebugDraw2D.hpp"
 #include "haylen/2d/physics/RaycastHit2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -40,7 +40,7 @@ class WorldQueries2DTest : public ::testing::Test {
     // Three thin posts along x at 100, 200 and 300, whose categories are 1, 2 and 1, and two mirrors of the category 4 at x = -400 and x = 400.
     struct Range {
         box2d::Backend2D backend;
-        World2D world;
+        PhysicsWorld2D world;
         std::vector<Body2D> posts;
         Body2D leftMirror;
         Body2D rightMirror;
@@ -171,7 +171,7 @@ TEST_F(WorldQueries2DTest, AcceptsHitsInOrderFromTheStart) {
 
     std::vector<float> offered;
     // clang-format off
-    const QueryFilter2D mirrors{.accept = [&offered](const RaycastHit2D& hit) {
+    const PhysicsQueryFilter2D mirrors{.accept = [&offered](const RaycastHit2D& hit) {
         offered.push_back(hit.hit.point.x);
         return hit.body.getFilter().category == 4;
     }};
@@ -191,7 +191,7 @@ TEST_F(WorldQueries2DTest, AcceptsHitsInOrderFromTheStart) {
     // Each hit counts the bodies behind it with a cast of its own, and only hits with two bodies behind pass.
     std::vector<RaycastHit2D> behind;
     // clang-format off
-    const QueryFilter2D crowded{.accept = [&range, &behind](const RaycastHit2D& hit) {
+    const PhysicsQueryFilter2D crowded{.accept = [&range, &behind](const RaycastHit2D& hit) {
         range.world.raycastAll(math::Ray2D::between(hit.hit.point + math::Vec2{20.0F, 0.0F}, {1000.0F, 0.0F}), behind);
         return behind.size() >= 2;
     }};
@@ -266,7 +266,7 @@ TEST_F(WorldQueries2DTest, FindsTheBodiesThatShapesPointsAndAreasTouch) {
 // The bounces and fans of `math::Raycast2D` cast through a world, which reflects a laser between its mirrors.
 TEST_F(WorldQueries2DTest, BouncesAndFansRaysThroughTheWorld) {
     Range range;
-    const QueryFilter2D mirrors{.mask = 4};
+    const PhysicsQueryFilter2D mirrors{.mask = 4};
     std::vector<Body2D> struck;
     // clang-format off
     const auto cast = [&range, &mirrors, &struck](const math::Ray2D& ray) -> std::optional<math::RayHit2D> {
@@ -383,7 +383,7 @@ TEST_F(WorldQueries2DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsF
 
 TEST_F(WorldQueries2DTest, RefusesValuesOutOfTheirRange) {
     Range range;
-    World2D other({.gravity = {}}, range.backend);
+    PhysicsWorld2D other({.gravity = {}}, range.backend);
     const std::array<Body2D, 1> strangers{other.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Circle{1.0F})})};
     const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{10.0F});
     std::vector<Body2D> bodies;
@@ -398,7 +398,7 @@ TEST_F(WorldQueries2DTest, RefusesValuesOutOfTheirRange) {
 
     RayBatch2D batch;
     batch.resize(1);
-    const QueryFilter2D accepting{.accept = [](const RaycastHit2D&) { return true; }};
+    const PhysicsQueryFilter2D accepting{.accept = [](const RaycastHit2D&) { return true; }};
     EXPECT_EQ(refusal<std::invalid_argument>([&] { range.world.raycastBatch(batch, accepting); }), "A ray batch of a 2D world takes no \"accept\" function, since its rays run on the threads of the job system.");
     batch.setRay(0, {.origin = {}, .direction = {0.0F, 0.5F}, .length = 10.0F});
     EXPECT_EQ(refusal<std::invalid_argument>([&] { range.world.raycastBatch(batch); }), "The direction of the ray of a 2D physics query must have a length of one. Make the ray with \"ray2d\" of \"haylen.math\", which scales its direction.");
@@ -409,7 +409,7 @@ TEST_F(WorldQueries2DTest, AnswersQueriesAgainWithoutAllocating) {
     const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{10.0F});
     const std::shared_ptr<const CollisionShape2D> swing = CollisionShape2D::make(CollisionShape2D::Box{{220.0F, 20.0F}});
     const std::vector<Body2D> ignored{range.posts[1]};
-    const QueryFilter2D mirrors{.accept = [](const RaycastHit2D& hit) { return hit.body.getFilter().category == 4; }};
+    const PhysicsQueryFilter2D mirrors{.accept = [](const RaycastHit2D& hit) { return hit.body.getFilter().category == 4; }};
     std::vector<RaycastHit2D> hits;
     std::vector<Body2D> bodies;
     RayBatch2D batch;
@@ -455,7 +455,7 @@ TEST_F(WorldQueries2DTest, DrawsRaysHitsAndNormalsForDebugging) {
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&rays, &mark](haylen::core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginWorld(haylen::graphics2d::Camera{});
+        renderer.beginWorld(haylen::graphics2d::Camera2D{});
         graphics2d::DebugDraw2D drawing(renderer, *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
         rays.draw(drawing.getClient());
         RayDebugDraw2D::drawRay(drawing.getClient(), {0.0F, 20.0F}, {100.0F, 20.0F}, mark);

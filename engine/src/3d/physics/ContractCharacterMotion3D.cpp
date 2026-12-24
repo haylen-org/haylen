@@ -25,11 +25,11 @@ void ContractCharacterMotion3D::refreshGround() {
     client.refreshGround();
 }
 
-Body::Transform ContractCharacterMotion3D::getTransform() const {
+Body3D::Transform ContractCharacterMotion3D::getTransform() const {
     return ContractTypes3D::fromContract(client.getTransform());
 }
 
-void ContractCharacterMotion3D::setTransform(const Body::Transform& value) {
+void ContractCharacterMotion3D::setTransform(const Body3D::Transform& value) {
     client.setTransform(ContractTypes3D::toContract(value));
 }
 

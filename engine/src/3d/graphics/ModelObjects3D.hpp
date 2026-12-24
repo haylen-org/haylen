@@ -10,7 +10,7 @@
 #include "haylen/3d/nodes/BehaviorValue3D.hpp"
 
 namespace haylen::gltf {
-struct Document;
+struct GltfDocument3D;
 }
 
 namespace haylen::graphics3d {
@@ -22,7 +22,7 @@ class ModelObjects3D final {
     using Indices = std::array<std::size_t, 2>;
 
     // The value of the pointer, or none for a pointer that names no such property and for one that the file leaves out, such as the parent of a root.
-    [[nodiscard]] static std::optional<nodes3d::BehaviorValue3D> find(const gltf::Document& document, std::string_view pointer);
+    [[nodiscard]] static std::optional<nodes3d::BehaviorValue3D> find(const gltf::GltfDocument3D& document, std::string_view pointer);
 
     // Whether a pointer follows a pattern whose `#` stands for an index, such as `/nodes/#/translation`, with the indices that it holds, each written without leading zeros.
     [[nodiscard]] static bool matches(std::string_view pointer, std::string_view pattern, Indices& indices) noexcept;
@@ -38,12 +38,12 @@ class ModelObjects3D final {
         std::size_t length = 0;
     };
 
-    [[nodiscard]] static std::optional<Value> findInLists(const gltf::Document& document, std::string_view pointer);
-    [[nodiscard]] static std::optional<Value> findInNode(const gltf::Document& document, std::string_view pointer);
-    [[nodiscard]] static std::optional<Value> findInMesh(const gltf::Document& document, std::string_view pointer);
-    [[nodiscard]] static std::optional<Value> findInScene(const gltf::Document& document, std::string_view pointer);
-    [[nodiscard]] static std::optional<Value> findInSkin(const gltf::Document& document, std::string_view pointer);
-    [[nodiscard]] static std::optional<Value> findInAsset(const gltf::Document& document, std::string_view pointer);
+    [[nodiscard]] static std::optional<Value> findInLists(const gltf::GltfDocument3D& document, std::string_view pointer);
+    [[nodiscard]] static std::optional<Value> findInNode(const gltf::GltfDocument3D& document, std::string_view pointer);
+    [[nodiscard]] static std::optional<Value> findInMesh(const gltf::GltfDocument3D& document, std::string_view pointer);
+    [[nodiscard]] static std::optional<Value> findInScene(const gltf::GltfDocument3D& document, std::string_view pointer);
+    [[nodiscard]] static std::optional<Value> findInSkin(const gltf::GltfDocument3D& document, std::string_view pointer);
+    [[nodiscard]] static std::optional<Value> findInAsset(const gltf::GltfDocument3D& document, std::string_view pointer);
 
     [[nodiscard]] static Value count(std::size_t length) noexcept;
 

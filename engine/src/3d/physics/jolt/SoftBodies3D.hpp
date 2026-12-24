@@ -13,17 +13,17 @@
 #include <span>
 #include <vector>
 
-#include "3d/physics/jolt/Layers.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
+#include "3d/physics/jolt/Layers3D.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
 // The soft bodies of a simulation, which are bodies of Jolt in the soft part of the broad phase, so the queries, the events and the contact listeners of the world never meet them. Each keeps its template, its filter and the storage that its wind and its skin reuse, so a step allocates nothing for them once they grew.
 class SoftBodies3D final {
   public:
-    using SoftBodyId = physics3d::Simulation::SoftBodyId;
+    using SoftBodyId = physics3d::Simulation3D::SoftBodyId;
 
-    SoftBodies3D(JPH::PhysicsSystem& physics, Layers& bodyLayers, JPH::TempAllocator& temporary) noexcept : system(physics), layers(bodyLayers), allocator(temporary) {}
+    SoftBodies3D(JPH::PhysicsSystem& physics, Layers3D& bodyLayers, JPH::TempAllocator& temporary) noexcept : system(physics), layers(bodyLayers), allocator(temporary) {}
 
     SoftBodies3D(const SoftBodies3D&) = delete;
     SoftBodies3D& operator=(const SoftBodies3D&) = delete;
@@ -46,8 +46,8 @@ class SoftBodies3D final {
     void setIterations(SoftBodyId id, int value);
     [[nodiscard]] float getValue(SoftBodyId id, SoftBody3D::Value which) const;
     void setValue(SoftBodyId id, SoftBody3D::Value which, float value);
-    [[nodiscard]] CollisionFilter getFilter(SoftBodyId id) const;
-    void setFilter(SoftBodyId id, const CollisionFilter& value);
+    [[nodiscard]] CollisionFilter3D getFilter(SoftBodyId id) const;
+    void setFilter(SoftBodyId id, const CollisionFilter3D& value);
     void readVertices(SoftBodyId id, SoftBody3D::VertexData which, std::span<float> values) const;
     void writeVelocities(SoftBodyId id, std::span<const float> values);
     [[nodiscard]] bool isPinned(SoftBodyId id, std::uint32_t vertex) const;
@@ -65,7 +65,7 @@ class SoftBodies3D final {
     struct Record {
         SoftBodyId id = 0;
         std::shared_ptr<const physics3d::SoftBodyShape3D> shape;
-        CollisionFilter filter;
+        CollisionFilter3D filter;
         JPH::Array<JPH::Vec3> pushes;
         std::vector<float> areas;
         JPH::Array<JPH::Mat44> joints;
@@ -82,7 +82,7 @@ class SoftBodies3D final {
     void readNormals(SoftBodyId id, std::span<float> values) const;
 
     JPH::PhysicsSystem& system;
-    Layers& layers;
+    Layers3D& layers;
     JPH::TempAllocator& allocator;
     std::vector<Record> records;
     std::size_t count = 0;

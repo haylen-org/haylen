@@ -6,11 +6,11 @@
 
 #include "3d/physics/CastBodies3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
-Raycast3D::Raycast3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+Raycast3D::Raycast3D(PhysicsWorld3D& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
@@ -21,7 +21,7 @@ Raycast3D::Raycast3D(World& owner, Options settings) : world(owner), options(std
     options.direction = options.direction.getNormalized();
     CastBodies3D::check(world, "ray cast", options.body, options.ignore);
     CastBodies3D::collect(options.body, options.ignore, skipped);
-    hook = world.addStepHook(World::StepPhase::After, [this](float) { step(); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float) { step(); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
@@ -57,7 +57,7 @@ math::Ray3D Raycast3D::getRay() const {
         throw std::logic_error("The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.");
     }
 
-    const Body::Transform transform = options.body->getTransform();
+    const Body3D::Transform transform = options.body->getTransform();
     return {.origin = transform.position + transform.rotation.rotate(options.origin), .direction = transform.rotation.rotate(options.direction), .length = options.length};
 }
 
@@ -116,7 +116,7 @@ void Raycast3D::setSensors(bool value) {
     options.sensors = value;
 }
 
-void Raycast3D::setIgnore(std::vector<Body> value) {
+void Raycast3D::setIgnore(std::vector<Body3D> value) {
     CastBodies3D::check(world, "ray cast", options.body, value);
     options.ignore = std::move(value);
     CastBodies3D::collect(options.body, options.ignore, skipped);

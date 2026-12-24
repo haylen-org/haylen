@@ -27,13 +27,13 @@
 #include "haylen/2d/physics/Characters2DClient.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/Joints2DClient.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Ragdoll2D.hpp"
 #include "haylen/2d/physics/Ragdolls2DClient.hpp"
 #include "haylen/2d/physics/Shapes2DClient.hpp"
 #include "haylen/2d/physics/TopDownVehicle2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/2d/physics/Vehicles2DClient.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
@@ -140,22 +140,22 @@ void Physics2DPlugin::stop(core::Engine&) {
     jobs = nullptr;
 }
 
-std::shared_ptr<World2D> Physics2DPlugin::getWorld(nodes::World& world) {
-    if (std::shared_ptr<World2D> found = findWorld(world)) {
+std::shared_ptr<PhysicsWorld2D> Physics2DPlugin::getWorld(nodes::World& world) {
+    if (std::shared_ptr<PhysicsWorld2D> found = findWorld(world)) {
         return found;
     }
 
     return createWorld(world, defaults);
 }
 
-std::shared_ptr<World2D> Physics2DPlugin::createWorld(nodes::World& world, const WorldSettings2D& settings) {
+std::shared_ptr<PhysicsWorld2D> Physics2DPlugin::createWorld(nodes::World& world, const WorldSettings2D& settings) {
     return createWorld(world, settings, backends.getSelected());
 }
 
-std::shared_ptr<World2D> Physics2DPlugin::createWorld(nodes::World& world, const WorldSettings2D& settings, Backend2D& backend) {
+std::shared_ptr<PhysicsWorld2D> Physics2DPlugin::createWorld(nodes::World& world, const WorldSettings2D& settings, Backend2D& backend) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world.getTree<nodes2d::NodeTree2D>();
     pruneWorlds();
-    auto made = std::make_shared<World2D>(settings, backend, jobs);
+    auto made = std::make_shared<PhysicsWorld2D>(settings, backend, jobs);
     world.setPart(kWorldPart, std::make_unique<WorldPart2D>(made));
     worlds.emplace_back(made);
     worldsService->add(made);
@@ -163,7 +163,7 @@ std::shared_ptr<World2D> Physics2DPlugin::createWorld(nodes::World& world, const
     return made;
 }
 
-std::shared_ptr<World2D> Physics2DPlugin::findWorld(const nodes::World& world) const {
+std::shared_ptr<PhysicsWorld2D> Physics2DPlugin::findWorld(const nodes::World& world) const {
     const auto* part = static_cast<const WorldPart2D*>(world.findPart(kWorldPart));
     if (part == nullptr || part->getWorld()->isDestroyed()) {
         return nullptr;
@@ -195,8 +195,8 @@ nodes2d::Node2D Physics2DPlugin::findNode(const Body2D& value) const {
 
 void Physics2DPlugin::pruneWorlds() {
     // clang-format off
-    std::erase_if(worlds, [](const std::weak_ptr<World2D>& known) {
-        const std::shared_ptr<World2D> world = known.lock();
+    std::erase_if(worlds, [](const std::weak_ptr<PhysicsWorld2D>& known) {
+        const std::shared_ptr<PhysicsWorld2D> world = known.lock();
         return world == nullptr || world->isDestroyed();
     });
     // clang-format on
@@ -209,8 +209,8 @@ void Physics2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::St
 }
 
 bool Physics2DPlugin::isMoving() const {
-    for (const std::weak_ptr<World2D>& known : worlds) {
-        if (const std::shared_ptr<World2D> world = known.lock(); world && !world->isDestroyed() && world->getActiveBodyCount() > 0) {
+    for (const std::weak_ptr<PhysicsWorld2D>& known : worlds) {
+        if (const std::shared_ptr<PhysicsWorld2D> world = known.lock(); world && !world->isDestroyed() && world->getActiveBodyCount() > 0) {
             return true;
         }
     }
@@ -224,8 +224,8 @@ void Physics2DPlugin::draw(debug::DebugDrawClient target) {
         return;
     }
 
-    for (const std::weak_ptr<World2D>& known : worlds) {
-        if (const std::shared_ptr<World2D> world = known.lock(); world && !world->isDestroyed()) {
+    for (const std::weak_ptr<PhysicsWorld2D>& known : worlds) {
+        if (const std::shared_ptr<PhysicsWorld2D> world = known.lock(); world && !world->isDestroyed()) {
             world->debugDraw(target);
         }
     }

@@ -31,11 +31,11 @@ void ContractRigidCharacterMotion3D::setVelocity(math::Vec3 value) {
     client.setVelocity(value);
 }
 
-Body::Transform ContractRigidCharacterMotion3D::getTransform() const {
+Body3D::Transform ContractRigidCharacterMotion3D::getTransform() const {
     return ContractTypes3D::fromContract(client.getTransform());
 }
 
-void ContractRigidCharacterMotion3D::setTransform(const Body::Transform& value) {
+void ContractRigidCharacterMotion3D::setTransform(const Body3D::Transform& value) {
     client.setTransform(ContractTypes3D::toContract(value));
 }
 

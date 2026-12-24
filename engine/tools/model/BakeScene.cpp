@@ -25,7 +25,7 @@ BakeScene::BakeScene(const ModelSurfaces& model, std::vector<Light> placed, Bake
     collectGlow();
 }
 
-spatial3d::MeshBvh BakeScene::makeTree(const ModelSurfaces& model) {
+spatial3d::MeshBvh3D BakeScene::makeTree(const ModelSurfaces& model) {
     std::vector<float> positions;
     positions.reserve(model.getPositions().size() * 3);
     for (const math::Vec3& position : model.getPositions()) {
@@ -38,7 +38,7 @@ spatial3d::MeshBvh BakeScene::makeTree(const ModelSurfaces& model) {
         indices.insert(indices.end(), triangle.vertices.begin(), triangle.vertices.end());
     }
 
-    return spatial3d::MeshBvh(std::move(positions), std::move(indices));
+    return spatial3d::MeshBvh3D(std::move(positions), std::move(indices));
 }
 
 bool BakeScene::isSolid(const ModelSurfaces::Triangle& triangle) const noexcept {
@@ -105,7 +105,7 @@ float BakeScene::getGlowDensity(std::size_t triangle) const noexcept {
 std::optional<BakeScene::Hit> BakeScene::trace(math::Ray3D ray, std::uint32_t seed, math::Vec3& tint) const {
     float travelled = 0.0F;
     for (int layer = 0; layer < kMaxLayers; ++layer) {
-        const std::optional<spatial3d::MeshBvh::Hit> found = tree.raycast(ray);
+        const std::optional<spatial3d::MeshBvh3D::Hit> found = tree.raycast(ray);
         if (!found) {
             return std::nullopt;
         }

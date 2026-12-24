@@ -16,10 +16,10 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Mesh.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfMesh3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -30,10 +30,10 @@
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -100,8 +100,8 @@ class Frame3DTest : public ::testing::Test {
         nodesWorld = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
         tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
         addBoxes();
-        addCharacter(gltf::Reader::read(*files, "character.glb"));
-        addFace(gltf::Reader::read(*files, "morph.glb"));
+        addCharacter(gltf::GltfReader3D::read(*files, "character.glb"));
+        addFace(gltf::GltfReader3D::read(*files, "morph.glb"));
 
         static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
         static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 4.0F, 3.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
@@ -119,7 +119,7 @@ class Frame3DTest : public ::testing::Test {
         physicsWorld = physics.createWorld(*nodesWorld, physics.getDefaultSettings());
         const math::Vec3 floorSize{20.0F, 1.0F, 20.0F};
         const std::shared_ptr<const physics3d::CollisionShape3D> floorShape = physics.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = floorSize}});
-        static_cast<void>(physicsWorld->addBody({.type = physics3d::Body::Type::Static, .shape = floorShape, .position = {0.0F, -0.5F, 0.0F}, .friction = 0.0F}));
+        static_cast<void>(physicsWorld->addBody({.type = physics3d::Body3D::Type::Static, .shape = floorShape, .position = {0.0F, -0.5F, 0.0F}, .friction = 0.0F}));
         const Mesh3D floorMesh = Mesh3D::create(fixture.engine().getGraphics(), cube(floorSize));
         static_cast<void>(world->add({.mesh = floorMesh, .materials = {material}, .transform = math::Mat4::compose({0.0F, -0.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
 
@@ -129,16 +129,16 @@ class Frame3DTest : public ::testing::Test {
         for (int index = 0; index < kBoxes; ++index) {
             const math::Vec3 position{static_cast<float>(index) - 3.5F, boxSize.y * 0.5F, -2.0F};
             const math::Vec3 spin{0.0F, 1.0F + static_cast<float>(index) * 0.25F, 0.0F};
-            bodies.push_back(physicsWorld->addBody({.shape = boxShape, .position = position, .angularVelocity = spin, .linearDamping = 0.0F, .angularDamping = 0.0F, .friction = 0.0F, .frictionCombine = physics3d::Body::CombineRule::Minimum, .sleepEnabled = false}));
+            bodies.push_back(physicsWorld->addBody({.shape = boxShape, .position = position, .angularVelocity = spin, .linearDamping = 0.0F, .angularDamping = 0.0F, .friction = 0.0F, .frictionCombine = physics3d::Body3D::CombineRule::Minimum, .sleepEnabled = false}));
             boxNodes.push_back(tree->add({.name = "Box", .position = position}));
             place(boxNodes.back(), boxMesh);
         }
 
-        bodyTransforms.resize(bodies.size() * physics3d::World::kTransformFloats);
+        bodyTransforms.resize(bodies.size() * physics3d::PhysicsWorld3D::kTransformFloats);
     }
 
     // The skinned column of the test files, whose animator plays the clip of the file on its skeleton.
-    void addCharacter(const gltf::Document& document) {
+    void addCharacter(const gltf::GltfDocument3D& document) {
         const auto skeleton = std::make_shared<const animation3d::Skeleton3D>(animation3d::Skeleton3D::fromGltf(document, 0));
         skin.emplace(animation3d::Skin3D::fromGltf(document, 0, skeleton));
         skinWeights.emplace(animation3d::SkinWeights3D::fromGltf(document, 0, 0, skin->getJointCount(), 4));
@@ -160,7 +160,7 @@ class Frame3DTest : public ::testing::Test {
     }
 
     // The quad of morph targets of the test files, whose animator plays the weights of its unnamed clip under a name of its own.
-    void addFace(const gltf::Document& document) {
+    void addFace(const gltf::GltfDocument3D& document) {
         const auto clip = std::make_shared<const animation3d::Clip3D>(animation3d::Clip3D::fromGltf(document, 0).renamed("blink"));
         weightsOffset = clip->getValueOffset(clip->findTrack("Quad", "weights").value());
         morph.emplace(animation3d::MorphTargets3D::fromGltf(document, 0, 0));
@@ -233,15 +233,15 @@ class Frame3DTest : public ::testing::Test {
     }
 
     // The vertices and triangles of the first primitive of the first mesh of a file, with its normals when it has them.
-    [[nodiscard]] static MeshData3D meshOf(const gltf::Document& document) {
-        const gltf::Mesh::Primitive& primitive = document.meshes.at(0).primitives.at(0);
+    [[nodiscard]] static MeshData3D meshOf(const gltf::GltfDocument3D& document) {
+        const gltf::GltfMesh3D::Primitive& primitive = document.meshes.at(0).primitives.at(0);
         MeshData3D data;
-        data.positions = vectorsOf(gltf::AccessorReader::readFloats(document, primitive.findAttribute("POSITION").value()));
+        data.positions = vectorsOf(gltf::AccessorReader3D::readFloats(document, primitive.findAttribute("POSITION").value()));
         if (const std::optional<std::size_t> normals = primitive.findAttribute("NORMAL")) {
-            data.normals = vectorsOf(gltf::AccessorReader::readFloats(document, *normals));
+            data.normals = vectorsOf(gltf::AccessorReader3D::readFloats(document, *normals));
         }
 
-        data.indices = gltf::AccessorReader::readUnsigned(document, primitive.indices.value());
+        data.indices = gltf::AccessorReader3D::readUnsigned(document, primitive.indices.value());
         return data;
     }
 
@@ -266,8 +266,8 @@ class Frame3DTest : public ::testing::Test {
     std::vector<MeshInstance3D> placedInstances;
     std::vector<math::Mat4> placedMatrices;
 
-    std::shared_ptr<physics3d::World> physicsWorld;
-    std::vector<physics3d::Body> bodies;
+    std::shared_ptr<physics3d::PhysicsWorld3D> physicsWorld;
+    std::vector<physics3d::Body3D> bodies;
     std::vector<nodes3d::Node3D> boxNodes;
     std::vector<float> bodyTransforms;
 

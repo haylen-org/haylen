@@ -9,7 +9,7 @@
 
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/2d/physics/PhysicsMaterial2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -18,7 +18,7 @@
 
 namespace haylen::physics2d {
 
-class World2D;
+class PhysicsWorld2D;
 struct ContactEvent2D;
 
 // Handle to a rigid body. Every length is in world units and every mass in kilograms, so forces and impulses scale with world units and torques, inertias and angular impulses with squared world units, and the world converts them all to meters for the solver.
@@ -62,7 +62,7 @@ class Body2D final {
     struct Options {
         Type type = Type::Dynamic;
         std::shared_ptr<const CollisionShape2D> shape{};
-        Material2D material{};
+        PhysicsMaterial2D material{};
         CollisionFilter2D filter{};
         bool sensor = false;
         Events events{};
@@ -92,7 +92,7 @@ class Body2D final {
 
     Body2D() = default;
     // A handle remembers the key of its world, so it turns invalid once that world is destroyed, even after a new world takes its slot.
-    Body2D(World2D* owner, std::uint64_t handle) noexcept;
+    Body2D(PhysicsWorld2D* owner, std::uint64_t handle) noexcept;
 
     // Registers the properties of a body, which the inspector shows and plugins reach through `haylen.core.Types`.
     static void describe(core::TypeBuilder<Body2D>& type);
@@ -171,9 +171,9 @@ class Body2D final {
     std::size_t addChild(const CollisionShape2D::Child& child);
     void removeChild(std::size_t index);
 
-    // The material, filter and sensor flag belong to every part of the shape that takes no value of its own. Throws `std::invalid_argument` for a material that `Material2D::validate` refuses and for a sensor with a chain.
-    [[nodiscard]] Material2D getMaterial() const;
-    void setMaterial(const Material2D& value);
+    // The material, filter and sensor flag belong to every part of the shape that takes no value of its own. Throws `std::invalid_argument` for a material that `PhysicsMaterial2D::validate` refuses and for a sensor with a chain.
+    [[nodiscard]] PhysicsMaterial2D getMaterial() const;
+    void setMaterial(const PhysicsMaterial2D& value);
     [[nodiscard]] CollisionFilter2D getFilter() const;
     void setFilter(const CollisionFilter2D& value);
     [[nodiscard]] bool isSensor() const;
@@ -195,7 +195,7 @@ class Body2D final {
     void destroy();
 
     // Moves the body to another world, where it obeys that world from then on. It keeps its type, place, velocities, damping, gravity scale, flags, mass, shape, material, filter, sensor flag and events, in world units, so worlds of different scales keep its size and speed. The body of this world is destroyed with its joints, which cannot cross worlds. Returns the body in the other world. Throws `std::invalid_argument` when the world is the one the body is in.
-    Body2D moveToWorld(World2D& target);
+    Body2D moveToWorld(PhysicsWorld2D& target);
 
     [[nodiscard]] std::uint64_t getId() const noexcept {
         return id;
@@ -203,7 +203,7 @@ class Body2D final {
     [[nodiscard]] std::uint64_t getWorldKey() const noexcept {
         return worldKey;
     }
-    [[nodiscard]] World2D* getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld2D* getWorld() const noexcept {
         return world;
     }
     [[nodiscard]] bool operator==(const Body2D& other) const noexcept {
@@ -212,11 +212,11 @@ class Body2D final {
 
   private:
     // Returns the world of a live body. Throws `std::logic_error` once the world or the body was destroyed.
-    [[nodiscard]] World2D& checkedWorld() const;
+    [[nodiscard]] PhysicsWorld2D& checkedWorld() const;
     // Returns the children of the compound of the body, which a body without a shape has none of. Throws `std::logic_error` for a shape of another kind.
     [[nodiscard]] CollisionShape2D::Compound readCompound() const;
 
-    World2D* world = nullptr;
+    PhysicsWorld2D* world = nullptr;
     std::uint64_t worldKey = 0;
     std::uint64_t id = 0;
 };

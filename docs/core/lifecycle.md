@@ -657,7 +657,7 @@ end)
 
 debugging.setObjectEvents(true)
 events.on('objectCreated', function(object)
-    if object.type == 'haylen.Sprite' then
+    if object.type == 'haylen.Sprite2D' then
         print('A sprite was created.')
     end
 end)
@@ -1147,7 +1147,7 @@ Its `load(engine, context)` receives a `core::SceneLoad`:
 #include <optional>
 #include <utility>
 
-#include "haylen/2d/graphics/SceneTransition.hpp"
+#include "haylen/2d/graphics/SceneTransition2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -1184,7 +1184,7 @@ class Level final : public haylen::core::Scene {
 
 // Opens the level for a menu, whose lifetime owns the completion, so a menu that closed first hears nothing.
 void openLevel(haylen::core::Engine& engine, const haylen::core::Lifetime& menu) {
-    haylen::core::SceneManager::Options options{.transition = haylen::graphics2d::SceneTransition::fade(0.8F), .parameters = haylen::core::Variant::fromInteger(2)};
+    haylen::core::SceneManager::Options options{.transition = haylen::graphics2d::SceneTransition2D::fade(0.8F), .parameters = haylen::core::Variant::fromInteger(2)};
     options.completion = [](const haylen::core::SceneManager::Result& result) { haylen::core::Log::info("The level opened: {}.", result.outcome == haylen::scenes::Outcome::Completed); };
     options.owner = menu;
     engine.getService<haylen::core::SceneManager>().replace(std::make_shared<Level>(), std::move(options));

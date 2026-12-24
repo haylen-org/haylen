@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `6ecfec4e991844cc7da11f4a50c444327db97e9e0ed1ffddfb7250de106f7538`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `ac84a6b6f515802f76a02b916b31cc0ab9f69faa9ce8ef7823e76dffb837618b`.
 #pragma once
 
 #include <cstddef>
@@ -8,7 +8,7 @@
 
 #include "haylen/3d/navigation/Backend3DClient.hpp"
 #include "haylen/3d/navigation/BakeSettings3D.hpp"
-#include "haylen/3d/navigation/Geometry3D.hpp"
+#include "haylen/3d/navigation/NavGeometry3D.hpp"
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractArguments.hpp"
@@ -47,7 +47,7 @@ class Backend3DProvider {
     }
 
     [[nodiscard]] virtual std::string_view getName() noexcept = 0;
-    [[nodiscard]] virtual NavMesh3DClient bake(const Geometry3D& geometry, const BakeSettings3D& settings) = 0;
+    [[nodiscard]] virtual NavMesh3DClient bake(const NavGeometry3D& geometry, const BakeSettings3D& settings) = 0;
     [[nodiscard]] virtual NavMesh3DClient decode(std::span<const std::byte> bytes, std::string_view file) = 0;
 
   protected:
@@ -58,12 +58,12 @@ class Backend3DProvider {
         return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<Backend3DProvider*>(self)->getName()); });
     }
 
-    static HaylenResult bakeEntry(void* self, const HaylenNavigation3DGeometry3D* geometry, const HaylenNavigation3DBakeSettings3D* settings, HaylenObject* result, HaylenError* error) noexcept {
+    static HaylenResult bakeEntry(void* self, const HaylenNavigation3DNavGeometry3D* geometry, const HaylenNavigation3DBakeSettings3D* settings, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Backend3DClient::kName, "bake", {{geometry == nullptr ? nullptr : &geometry->header, HAYLEN_NAVIGATION3D_GEOMETRY3D_TYPE, "haylen.navigation3d.Geometry3D"}, {settings == nullptr ? nullptr : &settings->header, HAYLEN_NAVIGATION3D_BAKE_SETTINGS3D_TYPE, "haylen.navigation3d.BakeSettings3D"}}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, Backend3DClient::kName, "bake", {{geometry == nullptr ? nullptr : &geometry->header, HAYLEN_NAVIGATION3D_NAV_GEOMETRY3D_TYPE, "haylen.navigation3d.NavGeometry3D"}, {settings == nullptr ? nullptr : &settings->header, HAYLEN_NAVIGATION3D_BAKE_SETTINGS3D_TYPE, "haylen.navigation3d.BakeSettings3D"}}}, [&] {
             haylen::core::ContractChain::requireKnown(geometry->header.next, static_cast<Backend3DProvider*>(self)->getKnownChains(), Backend3DClient::kName, "bake");
             haylen::core::ContractChain::requireKnown(settings->header.next, static_cast<Backend3DProvider*>(self)->getKnownChains(), Backend3DClient::kName, "bake");
-            *result = static_cast<Backend3DProvider*>(self)->bake(Geometry3D::fromC(*geometry), BakeSettings3D::fromC(*settings)).getObject();
+            *result = static_cast<Backend3DProvider*>(self)->bake(NavGeometry3D::fromC(*geometry), BakeSettings3D::fromC(*settings)).getObject();
         });
         // clang-format on
     }

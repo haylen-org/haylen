@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/Input.hpp"
@@ -212,9 +212,9 @@ TEST_F(GameComponentTest, DrawsTheArrowsOfAStepperAsChevrons) {
     mount(R"({"kind": "column", "children": [{"kind": "stepper", "value": 2, "min": 1, "max": 4}]})");
     frames(2);
     const math::Color muted = getUi().getTheme().getColor(Theme::Color::TextMuted);
-    std::vector<graphics2d::Shape> arms;
+    std::vector<graphics2d::Shape2D> arms;
     const DrawListPlayer::Drawn painted = inspect(getUi());
-    for (const graphics2d::Shape& shape : painted.shapes) {
+    for (const graphics2d::Shape2D& shape : painted.shapes) {
         if (shape.color == muted) {
             arms.push_back(shape);
         }
@@ -222,7 +222,7 @@ TEST_F(GameComponentTest, DrawsTheArrowsOfAStepperAsChevrons) {
 
     ASSERT_EQ(arms.size(), 4U);
 
-    for (const graphics2d::Shape& arm : arms) {
+    for (const graphics2d::Shape2D& arm : arms) {
         EXPECT_FLOAT_EQ(arm.radii[0], arm.bounds.height * 0.5F);
         EXPECT_GT(arm.bounds.width, arm.bounds.height * 2.0F);
     }
@@ -243,7 +243,7 @@ TEST_F(GameComponentTest, LinesUpTheTrackOfARangeWithTheTrackOfASlider) {
     const math::Color groove = getUi().getTheme().getColor(Theme::Color::BorderStrong);
     std::vector<math::Rect2D> tracks;
     const DrawListPlayer::Drawn painted = inspect(getUi());
-    for (const graphics2d::Shape& shape : painted.shapes) {
+    for (const graphics2d::Shape2D& shape : painted.shapes) {
         if (shape.color == groove && shape.bounds.height == getMetric(Theme::Metric::SliderTrackHeight)) {
             tracks.push_back(shape.bounds);
         }
@@ -458,7 +458,7 @@ TEST_F(GameComponentTest, LightsTheDotOfTheShownPage) {
     const auto litDot = [&]() -> std::optional<std::size_t> {
         std::vector<std::pair<float, bool>> dots;
         const DrawListPlayer::Drawn painted = inspect(getUi());
-        for (const graphics2d::Shape& shape : painted.shapes) {
+        for (const graphics2d::Shape2D& shape : painted.shapes) {
             if (shape.bounds.width == size && shape.bounds.height == size) {
                 dots.emplace_back(shape.bounds.x, shape.color == accent);
             }
@@ -985,7 +985,7 @@ TEST_F(GameComponentTest, KeepsAPaddingAroundTheLabelsOfSegments) {
     const Theme& theme = getUi().getTheme();
     const float border = theme.getMetric(Theme::Metric::BorderWidth);
     bool picked = false;
-    for (const graphics2d::Shape& shape : painted.shapes) {
+    for (const graphics2d::Shape2D& shape : painted.shapes) {
         if (shape.color == theme.getColor(Theme::Color::Accent)) {
             picked = true;
             EXPECT_GE(shape.bounds.y, control.y + border);
@@ -1065,7 +1065,7 @@ TEST_F(GameComponentTest, RoundsChipsWithTheChipRadius) {
     const math::Rect2D tag = getBounds(*gui, "tag");
     std::vector<float> radii;
     const DrawListPlayer::Drawn painted = inspect(getUi());
-    for (const graphics2d::Shape& shape : painted.shapes) {
+    for (const graphics2d::Shape2D& shape : painted.shapes) {
         if (shape.bounds == pill || shape.bounds == tag) {
             radii.push_back(shape.radii[0]);
         }
@@ -1084,7 +1084,7 @@ TEST_F(GameComponentTest, ShowsTheHoverOfAChip) {
     // clang-format off
     const auto fillOf = [this, pill] {
         const DrawListPlayer::Drawn painted = inspect(getUi());
-        for (const graphics2d::Shape& shape : painted.shapes) {
+        for (const graphics2d::Shape2D& shape : painted.shapes) {
             if (shape.bounds == pill) {
                 return shape.color;
             }
@@ -1132,7 +1132,7 @@ TEST_F(GameComponentTest, DrawsTheArrowsOfACarouselAsButtonsOfTheTheme) {
     const float side = theme.getMetric(Theme::Metric::ControlHeight) * 0.8F;
     std::size_t arrows = 0;
     const DrawListPlayer::Drawn painted = inspect(getUi());
-    for (const graphics2d::Shape& shape : painted.shapes) {
+    for (const graphics2d::Shape2D& shape : painted.shapes) {
         const bool button = std::fabs(shape.bounds.width - side) < 0.01F && std::fabs(shape.bounds.height - side) < 0.01F && pages.contains(shape.bounds);
         if (button && shape.color == theme.getColor(Theme::Color::Raised) && shape.borderColor == theme.getColor(Theme::Color::Border)) {
             ++arrows;
@@ -1239,7 +1239,7 @@ TEST_F(GameComponentTest, PicksAColorWithThePointerThatHoldsTheSquareOfThePicker
 
     // The ring of the picker marks the color, which a full red puts on the top right corner of the square.
     const DrawListPlayer::Drawn painted = inspect(getUi());
-    const auto ring = std::ranges::find_if(painted.shapes, [](const graphics2d::Shape& shape) { return shape.kind == graphics2d::Shape::Kind::Ellipse && shape.borderColor == math::Color::white(); });
+    const auto ring = std::ranges::find_if(painted.shapes, [](const graphics2d::Shape2D& shape) { return shape.kind == graphics2d::Shape2D::Kind::Ellipse && shape.borderColor == math::Color::white(); });
     ASSERT_NE(ring, painted.shapes.end());
     const math::Vec2 corner = ring->bounds.getCenter();
 
@@ -1263,7 +1263,7 @@ TEST_F(GameComponentTest, MovesTheFocusIntoThePickerThatTheKeyboardOpens) {
 
     const math::Color focus = getUi().getTheme().getColor(Theme::Color::Focus);
     const DrawListPlayer::Drawn opened = inspect(getUi());
-    EXPECT_TRUE(std::ranges::any_of(opened.shapes, [&](const graphics2d::Shape& shape) { return shape.borderColor == focus && shape.color == math::Color::transparent() && shape.bounds.y > field.getBottom(); }));
+    EXPECT_TRUE(std::ranges::any_of(opened.shapes, [&](const graphics2d::Shape2D& shape) { return shape.borderColor == focus && shape.color == math::Color::transparent() && shape.bounds.y > field.getBottom(); }));
     EXPECT_TRUE(getComponent(*gui, "tint").getLayer(PaintLayer::Focus).empty());
 
     key(input::Key::Left);

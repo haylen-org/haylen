@@ -8,31 +8,31 @@
 #include <string_view>
 #include <utility>
 
-#include "3d/gltf/Quantizer.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
+#include "3d/gltf/Quantizer3D.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
 #include "model/AccessorWriter.hpp"
 
 namespace haylen::tools::model {
 
 // A mesh stays as it is when a part of it would not survive the meshes of Haylen, which draw triangles and keep one set of joints and two sets of texture coordinates.
-std::string MeshRepacker::findReason(const gltf::Document& document, std::size_t mesh) {
-    using Mode = gltf::Mesh::Primitive::Mode;
-    const std::vector<gltf::Mesh::Primitive>& primitives = document.meshes[mesh].primitives;
-    for (const gltf::Mesh::Primitive& primitive : primitives) {
-        const bool same = std::ranges::equal(primitive.attributes, primitives.front().attributes, {}, &gltf::Mesh::Attribute::name, &gltf::Mesh::Attribute::name);
+std::string MeshRepacker::findReason(const gltf::GltfDocument3D& document, std::size_t mesh) {
+    using Mode = gltf::GltfMesh3D::Primitive::Mode;
+    const std::vector<gltf::GltfMesh3D::Primitive>& primitives = document.meshes[mesh].primitives;
+    for (const gltf::GltfMesh3D::Primitive& primitive : primitives) {
+        const bool same = std::ranges::equal(primitive.attributes, primitives.front().attributes, {}, &gltf::GltfMesh3D::Attribute::name, &gltf::GltfMesh3D::Attribute::name);
         if (!same) {
             return "its primitives hold different attributes, which one mesh of Haylen would give them all";
         }
         if (primitive.mode != Mode::Triangles && primitive.mode != Mode::TriangleStrip && primitive.mode != Mode::TriangleFan) {
             return "it draws points or lines";
         }
-        for (const gltf::Mesh::Attribute& attribute : primitive.attributes) {
+        for (const gltf::GltfMesh3D::Attribute& attribute : primitive.attributes) {
             if (std::ranges::find(kAttributes, attribute.name) == kAttributes.end()) {
                 return std::format("it holds the attribute \"{}\", which the meshes of Haylen do not keep", attribute.name);
             }
         }
-        for (const std::vector<gltf::Mesh::Attribute>& target : primitive.targets) {
-            for (const gltf::Mesh::Attribute& attribute : target) {
+        for (const std::vector<gltf::GltfMesh3D::Attribute>& target : primitive.targets) {
+            for (const gltf::GltfMesh3D::Attribute& attribute : target) {
                 if (attribute.name != "POSITION" && attribute.name != "NORMAL" && attribute.name != "TANGENT") {
                     return std::format("a morph target of it moves the attribute \"{}\", which the meshes of Haylen do not keep", attribute.name);
                 }
@@ -41,7 +41,7 @@ std::string MeshRepacker::findReason(const gltf::Document& document, std::size_t
         if (primitive.material && document.materials[*primitive.material].impostor) {
             return "it holds the views of an impostor, whose flat mesh keeps the box of the model";
         }
-        if (gltf::Mesh::Attribute::find(primitive.attributes, "JOINTS_0") && findJointCount(document, mesh) == 0) {
+        if (gltf::GltfMesh3D::Attribute::find(primitive.attributes, "JOINTS_0") && findJointCount(document, mesh) == 0) {
             return "its joints belong to no skin of a node";
         }
     }
@@ -51,21 +51,21 @@ std::string MeshRepacker::findReason(const gltf::Document& document, std::size_t
     return {};
 }
 
-std::string MeshRepacker::findNodeReason(const gltf::Document& document, std::size_t node) {
-    const gltf::Node& source = document.nodes[node];
+std::string MeshRepacker::findNodeReason(const gltf::GltfDocument3D& document, std::size_t node) {
+    const gltf::GltfNode3D& source = document.nodes[node];
     if (source.skin) {
         return "a skin bends its mesh";
     }
 
     // clang-format off
-    const bool level = std::ranges::any_of(document.nodes, [node](const gltf::Node& owner) {
+    const bool level = std::ranges::any_of(document.nodes, [node](const gltf::GltfNode3D& owner) {
         return std::ranges::find(owner.lods, node) != owner.lods.end();
     });
     // clang-format on
     if (level || !source.lods.empty()) {
         return "it has levels of detail, which the profiles of \"models\" of \"haylen.json\" make after the bake";
     }
-    if (std::ranges::any_of(document.meshes[*source.mesh].primitives, [](const gltf::Mesh::Primitive& primitive) { return !primitive.targets.empty(); })) {
+    if (std::ranges::any_of(document.meshes[*source.mesh].primitives, [](const gltf::GltfMesh3D::Primitive& primitive) { return !primitive.targets.empty(); })) {
         return "its mesh has morph targets";
     }
 
@@ -74,15 +74,15 @@ std::string MeshRepacker::findNodeReason(const gltf::Document& document, std::si
 }
 
 // The manifold of a mesh joins its vertices by their positions when every vertex of one position becomes one vertex of the manifold, so a manifold that the prepared positions join again is the same solid.
-bool MeshRepacker::joinsByPosition(const gltf::Document& document, const gltf::Mesh& mesh) {
+bool MeshRepacker::joinsByPosition(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D& mesh) {
     std::vector<std::uint32_t> corners;
-    for (const gltf::Mesh::Primitive& primitive : mesh.primitives) {
-        const std::vector<std::uint32_t> part = gltf::AccessorReader::readUnsigned(document, *primitive.indices);
+    for (const gltf::GltfMesh3D::Primitive& primitive : mesh.primitives) {
+        const std::vector<std::uint32_t> part = gltf::AccessorReader3D::readUnsigned(document, *primitive.indices);
         corners.insert(corners.end(), part.begin(), part.end());
     }
 
-    const std::vector<std::uint32_t> solid = gltf::AccessorReader::readUnsigned(document, *mesh.manifold->primitive.indices);
-    const std::vector<double> positions = gltf::AccessorReader::readDoubles(document, *mesh.manifold->primitive.findAttribute("POSITION"));
+    const std::vector<std::uint32_t> solid = gltf::AccessorReader3D::readUnsigned(document, *mesh.manifold->primitive.indices);
+    const std::vector<double> positions = gltf::AccessorReader3D::readDoubles(document, *mesh.manifold->primitive.findAttribute("POSITION"));
     std::map<std::array<double, 3>, std::uint32_t> joined;
     for (std::size_t corner = 0; corner < corners.size(); ++corner) {
         const std::size_t vertex = corners[corner] * std::size_t{3};
@@ -95,8 +95,8 @@ bool MeshRepacker::joinsByPosition(const gltf::Document& document, const gltf::M
     return true;
 }
 
-std::size_t MeshRepacker::findJointCount(const gltf::Document& document, std::size_t mesh) {
-    for (const gltf::Node& node : document.nodes) {
+std::size_t MeshRepacker::findJointCount(const gltf::GltfDocument3D& document, std::size_t mesh) {
+    for (const gltf::GltfNode3D& node : document.nodes) {
         if (node.mesh == mesh && node.skin) {
             return document.skins[*node.skin].joints.size();
         }
@@ -186,8 +186,8 @@ core::Json MeshRepacker::writePrimitive(const core::Json& original, const core::
 
 // Positions keep their floats with their bounds, which the format asks of them, and quantization keeps normals and tangents in bytes, texture coordinates that lie in 0 to 1 and colors in 16 bits, and weights in bytes that add up to one.
 core::Json MeshRepacker::writeAttributes(GltfRepacker& repacker, const graphics3d::MeshData3D& data, bool quantize) {
-    using Type = gltf::Accessor::Type;
-    using Component = gltf::Accessor::ComponentType;
+    using Type = gltf::GltfAccessor3D::Type;
+    using Component = gltf::GltfAccessor3D::ComponentType;
     const std::size_t count = data.getVertexCount();
     core::Json attributes{{"POSITION", repacker.add(AccessorWriter::writeFloats(AccessorWriter::asFloats(data.positions), Type::Vec3, count, true))}};
     if (!data.normals.empty()) {
@@ -207,12 +207,12 @@ core::Json MeshRepacker::writeAttributes(GltfRepacker& repacker, const graphics3
             continue;
         }
         const std::span<const float> values = AccessorWriter::asFloats(*set);
-        attributes[name] = repacker.add(quantize && gltf::Quantizer::isUnitRange(values) ? AccessorWriter::writeNormalized(values, Type::Vec2, count, Component::UnsignedShort) : AccessorWriter::writeFloats(values, Type::Vec2, count, false));
+        attributes[name] = repacker.add(quantize && gltf::Quantizer3D::isUnitRange(values) ? AccessorWriter::writeNormalized(values, Type::Vec2, count, Component::UnsignedShort) : AccessorWriter::writeFloats(values, Type::Vec2, count, false));
     }
 
     if (!data.colors.empty()) {
         const std::span<const float> values = AccessorWriter::asFloats(data.colors);
-        attributes["COLOR_0"] = repacker.add(quantize && gltf::Quantizer::isUnitRange(values) ? AccessorWriter::writeNormalized(values, Type::Vec4, count, Component::UnsignedShort) : AccessorWriter::writeFloats(values, Type::Vec4, count, false));
+        attributes["COLOR_0"] = repacker.add(quantize && gltf::Quantizer3D::isUnitRange(values) ? AccessorWriter::writeNormalized(values, Type::Vec4, count, Component::UnsignedShort) : AccessorWriter::writeFloats(values, Type::Vec4, count, false));
     }
     if (!data.joints.empty()) {
         attributes["JOINTS_0"] = repacker.add(writeJoints(data.joints));
@@ -229,7 +229,7 @@ core::Json MeshRepacker::writeTargets(GltfRepacker& repacker, const graphics3d::
         const std::array<std::pair<const char*, const std::vector<math::Vec3>*>, 3> moved{{{"POSITION", &morph.positions}, {"NORMAL", &morph.normals}, {"TANGENT", &morph.tangents}}};
         for (const auto& [name, values] : moved) {
             if (!values->empty()) {
-                target[name] = repacker.add(AccessorWriter::writeFloats(AccessorWriter::asFloats(*values), gltf::Accessor::Type::Vec3, count, std::string_view(name) == "POSITION"));
+                target[name] = repacker.add(AccessorWriter::writeFloats(AccessorWriter::asFloats(*values), gltf::GltfAccessor3D::Type::Vec3, count, std::string_view(name) == "POSITION"));
             }
         }
         targets.push_back(std::move(target));
@@ -241,7 +241,7 @@ core::Json MeshRepacker::writeTargets(GltfRepacker& repacker, const graphics3d::
 GltfRepacker::Data MeshRepacker::writeIntegers(std::span<const std::uint32_t> values, std::uint32_t highest, GltfRepacker::Use use) {
     const bool small = highest <= std::numeric_limits<std::uint16_t>::max();
     const std::size_t width = small ? 2 : 4;
-    GltfRepacker::Data data{.componentType = small ? gltf::Accessor::ComponentType::UnsignedShort : gltf::Accessor::ComponentType::UnsignedInt, .type = gltf::Accessor::Type::Scalar, .normalized = false, .count = values.size(), .bytes = {}, .min = {}, .max = {}, .use = use};
+    GltfRepacker::Data data{.componentType = small ? gltf::GltfAccessor3D::ComponentType::UnsignedShort : gltf::GltfAccessor3D::ComponentType::UnsignedInt, .type = gltf::GltfAccessor3D::Type::Scalar, .normalized = false, .count = values.size(), .bytes = {}, .min = {}, .max = {}, .use = use};
     data.bytes.reserve(values.size() * width);
     for (const std::uint32_t value : values) {
         for (std::size_t byte = 0; byte < width; ++byte) {
@@ -253,15 +253,15 @@ GltfRepacker::Data MeshRepacker::writeIntegers(std::span<const std::uint32_t> va
 
 GltfRepacker::Data MeshRepacker::writeWeights(std::span<const math::Vec4> weights) {
     const std::span<const float> values(reinterpret_cast<const float*>(weights.data()), weights.size() * 4);
-    return {.componentType = gltf::Accessor::ComponentType::UnsignedByte, .type = gltf::Accessor::Type::Vec4, .normalized = true, .count = weights.size(), .bytes = gltf::Quantizer::toWeightBytes(values, 4), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
+    return {.componentType = gltf::GltfAccessor3D::ComponentType::UnsignedByte, .type = gltf::GltfAccessor3D::Type::Vec4, .normalized = true, .count = weights.size(), .bytes = gltf::Quantizer3D::toWeightBytes(values, 4), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
 }
 
 // Joints take bytes when every joint fits in one, and 16 bits otherwise, as the format allows both.
 GltfRepacker::Data MeshRepacker::writeJoints(std::span<const std::array<std::uint16_t, 4>> joints) {
     const std::span<const std::uint16_t> values(reinterpret_cast<const std::uint16_t*>(joints.data()), joints.size() * 4);
-    std::optional<std::vector<std::uint8_t>> small = gltf::Quantizer::toJointBytes(values);
-    const gltf::Accessor::ComponentType componentType = small ? gltf::Accessor::ComponentType::UnsignedByte : gltf::Accessor::ComponentType::UnsignedShort;
-    return {.componentType = componentType, .type = gltf::Accessor::Type::Vec4, .normalized = false, .count = joints.size(), .bytes = small ? std::move(*small) : AccessorWriter::asBytes(values), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
+    std::optional<std::vector<std::uint8_t>> small = gltf::Quantizer3D::toJointBytes(values);
+    const gltf::GltfAccessor3D::ComponentType componentType = small ? gltf::GltfAccessor3D::ComponentType::UnsignedByte : gltf::GltfAccessor3D::ComponentType::UnsignedShort;
+    return {.componentType = componentType, .type = gltf::GltfAccessor3D::Type::Vec4, .normalized = false, .count = joints.size(), .bytes = small ? std::move(*small) : AccessorWriter::asBytes(values), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
 }
 
 } // namespace haylen::tools::model

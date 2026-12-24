@@ -49,11 +49,11 @@ Clip3D::Clip3D(Description description) : name(std::move(description.name)), tra
     }
 }
 
-Clip3D Clip3D::fromGltf(const gltf::Document& document, std::size_t animation) {
+Clip3D Clip3D::fromGltf(const gltf::GltfDocument3D& document, std::size_t animation) {
     return GltfClip3DReader::read(document, animation);
 }
 
-bool Clip3D::keysGltfChannel(const gltf::Document& document, std::size_t animation, std::size_t channel) {
+bool Clip3D::keysGltfChannel(const gltf::GltfDocument3D& document, std::size_t animation, std::size_t channel) {
     return GltfClip3DReader::keys(document.animations.at(animation).channels.at(channel));
 }
 

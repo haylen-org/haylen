@@ -7,7 +7,7 @@
 #include "haylen/2d/graphics/NodeDrawer2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/ScreenCanvas2D.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -35,7 +35,7 @@ class PolygonShapes2DService;
 class SpriteAnimators2DService;
 class TileMaps2DService;
 
-// Runs the 2D renderer of the engine, which every 2D module and the UI draw through, provides it as the source-only service `haylen.graphics2d.Renderer2D`, which C++ code and plugins find with `engine.getService<graphics2d::Renderer2D>()`, provides `haylen.graphics2d.Canvases2D`, `haylen.graphics2d.DrawLists2D`, `haylen.graphics2d.TileMaps2D` and `haylen.graphics2d.AnimatedBatches2D`, through which plugins of every language begin canvases and draw lists of their own, Tiled maps and crowds, `haylen.lighting2d.Lighting2D`, which tells them the light at a point, and `haylen.animation2d.SpriteAnimators2D`, which shows the frames of their sprite animators in nodes, adds it to the frame composer as a source of the frame, gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition` by its name. It registers the component types `sprite2d`, `text2d`, `frame2d`, `skeleton2d`, `light2d` and `occluder2d` of 2D nodes in the nodes plugin and draws trees of 2D nodes through `drawTree`.
+// Runs the 2D renderer of the engine, which every 2D module and the UI draw through, provides it as the source-only service `haylen.graphics2d.Renderer2D`, which C++ code and plugins find with `engine.getService<graphics2d::Renderer2D>()`, provides `haylen.graphics2d.Canvases2D`, `haylen.graphics2d.DrawLists2D`, `haylen.graphics2d.TileMaps2D` and `haylen.graphics2d.AnimatedBatches2D`, through which plugins of every language begin canvases and draw lists of their own, Tiled maps and crowds, `haylen.lighting2d.Lighting2D`, which tells them the light at a point, and `haylen.animation2d.SpriteAnimators2D`, which shows the frames of their sprite animators in nodes, adds it to the frame composer as a source of the frame, gives the composer the canvas of the screen that the parts of the engine without a dimension draw on, and offers the scene manager every kind of `graphics2d::SceneTransition2D` by its name. It registers the component types `sprite2d`, `text2d`, `frame2d`, `skeleton2d`, `light2d` and `occluder2d` of 2D nodes in the nodes plugin and draws trees of 2D nodes through `drawTree`.
 class Graphics2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics2d.Graphics2D";
@@ -60,7 +60,7 @@ class Graphics2DPlugin final : public core::Plugin {
     // Draws the drawables of a tree of 2D nodes into the open canvas, as `NodeDrawer2D` does.
     NodeDrawer2D::Result drawTree(nodes2d::NodeTree2D& tree);
 
-    // Returns the light map value that the ambient color and the `light2d` components of the nodes of a tree that show leave at a point of the world, in the order of the tree, as `lighting2d::Light::illuminate` returns it for the lights that an app draws itself.
+    // Returns the light map value that the ambient color and the `light2d` components of the nodes of a tree that show leave at a point of the world, in the order of the tree, as `lighting2d::Light2D::illuminate` returns it for the lights that an app draws itself.
     [[nodiscard]] math::Color illuminate(nodes2d::NodeTree2D& tree, math::Color ambient, math::Vec2 point, const LightQuery& query);
 
     // Shows a texture in a `sprite2d` or `frame2d` component, or shines a `light2d` component through it, which saving names by the package path it loaded from, and throws `std::invalid_argument` for a component of another type.
@@ -75,8 +75,8 @@ class Graphics2DPlugin final : public core::Plugin {
     }
 
     // The sprite of a `sprite2d` component, and showing a sprite in it, such as a frame of an animation, whose texture and placement saving writes. Both throw `std::invalid_argument` for a component of another type.
-    [[nodiscard]] const Sprite& getSprite(const nodes::Component& component) const;
-    void setSprite(const nodes::Component& component, const Sprite& sprite) const;
+    [[nodiscard]] const Sprite2D& getSprite(const nodes::Component& component) const;
+    void setSprite(const nodes::Component& component, const Sprite2D& sprite) const;
 
   private:
     void offerEffects(core::Engine& engine);

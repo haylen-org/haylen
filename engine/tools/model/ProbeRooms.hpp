@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
@@ -32,7 +32,7 @@ class ProbeRooms final {
     };
 
     // Throws `std::invalid_argument` with a sentence that names the node for a name that no node or several nodes have, and for a node that moves, that holds no mesh or whose scale is 0 along an axis.
-    [[nodiscard]] static std::vector<Room> find(const gltf::Document& document, const graphics3d::ModelData3D& model, const StillNodes& still, const BakeScene& scene, std::span<const std::string> names);
+    [[nodiscard]] static std::vector<Room> find(const gltf::GltfDocument3D& document, const graphics3d::ModelData3D& model, const StillNodes& still, const BakeScene& scene, std::span<const std::string> names);
 
   private:
     // The least height of a box in meters, so a person who stands on a floor without a ceiling stands inside it, and the least size along any axis.
@@ -62,7 +62,7 @@ class ProbeRooms final {
         std::array<float, 3> high{};
     };
 
-    [[nodiscard]] static Frame frameNode(const gltf::Document& document, const graphics3d::ModelData3D& model, const StillNodes& still, const std::string& name);
+    [[nodiscard]] static Frame frameNode(const gltf::GltfDocument3D& document, const graphics3d::ModelData3D& model, const StillNodes& still, const std::string& name);
 
     // Grows a box around the meshes that stand still at a node and under it, whose space the matrix leads into.
     static void collect(const graphics3d::ModelData3D& model, const StillNodes& still, std::size_t node, const math::Mat4& toFrame, std::optional<Frame>& frame);

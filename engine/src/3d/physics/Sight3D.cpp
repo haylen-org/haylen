@@ -7,8 +7,8 @@
 #include <utility>
 
 #include "3d/physics/QueryValidator3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Senses3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
@@ -126,7 +126,7 @@ void Sight3D::getDebugLines(std::vector<math::Segment3D>& lines, std::size_t rim
         throw std::logic_error("The body of the 3D sight was destroyed.");
     }
 
-    const Body::Transform transform = options.body.getTransform();
+    const Body3D::Transform transform = options.body.getTransform();
     const math::Vec3 eye = transform.position + transform.rotation.rotate(options.eye);
     const math::Vec3 forward = transform.rotation.rotate(options.forward);
     const math::Vec3 helper = std::fabs(forward.y) < 0.99F ? math::Vec3::up() : math::Vec3::right();
@@ -149,7 +149,7 @@ void Sight3D::getDebugLines(std::vector<math::Segment3D>& lines, std::size_t rim
     for (std::size_t index = 0; index < 4; ++index) {
         lines.push_back({eye, rimAt(index * segments / 4)});
     }
-    for (const Body& body : visible) {
+    for (const Body3D& body : visible) {
         if (body.isValid()) {
             lines.push_back({eye, body.getBounds().getCenter()});
         }

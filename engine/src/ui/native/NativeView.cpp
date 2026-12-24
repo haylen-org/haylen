@@ -7,7 +7,7 @@
 #include <optional>
 #include <utility>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -179,7 +179,7 @@ void NativeView::render(Context& context, const math::Rect2D&) {
 // A picture of a view fills the node, inside the corners of its style, and lies under the children that the style places over it. A view that the platform places under the canvas of the window takes its shape out of what the GUI drew under it, so the view shows there.
 void NativeView::paint(PaintContext& paintContext, Painter& painter) {
     const math::Rect2D& bounds = paintContext.getBounds();
-    graphics2d::Shape shape;
+    graphics2d::Shape2D shape;
     shape.bounds = bounds;
     shape.radii = getCornerRadii(bounds, paintContext.getContext().isRightToLeft());
     if (showsPicture()) {

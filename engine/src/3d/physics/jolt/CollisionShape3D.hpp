@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -23,14 +23,14 @@ class CollisionShape3D final : public physics3d::CollisionShape3D {
     // Whether a shape of the kind keeps the geometry it was made from, which the constructor then takes.
     [[nodiscard]] static bool keepsSource(Kind shapeKind) noexcept;
 
-    // Returns the shape of Jolt behind a shape that this backend made, which `CollisionShape3D::Settings::validate` and `World` check before.
+    // Returns the shape of Jolt behind a shape that this backend made, which `CollisionShape3D::Settings::validate` and `PhysicsWorld3D` check before.
     [[nodiscard]] static const JPH::Shape& of(const physics3d::CollisionShape3D& value);
 
     // A shape of Jolt is solid when it has a volume: a convex shape, a compound of solid shapes that holds one at least, or a solid shape that another moves, turns or scales.
     [[nodiscard]] static bool isSolid(const JPH::Shape& shape) noexcept;
 
     [[nodiscard]] std::string_view getBackendName() const noexcept override {
-        return Backend::kName;
+        return Backend3D::kName;
     }
     [[nodiscard]] math::Box3D getBounds() const override;
     [[nodiscard]] math::Vec3 getCenterOfMass() const override;

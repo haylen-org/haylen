@@ -11,7 +11,7 @@
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/ContactListener2D.hpp"
 #include "haylen/2d/physics/ContactRules2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -55,7 +55,7 @@ class Contact2DTest : public ::testing::Test {
     };
 
     box2d::Backend2D backend;
-    World2D world{{.gravity = {}, .pixelsPerMeter = 64.0F}, backend};
+    PhysicsWorld2D world{{.gravity = {}, .pixelsPerMeter = 64.0F}, backend};
     Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .position = {0.0F, 0.0F}, .linearVelocity = {0.0F, kSpeed}});
 };
 
@@ -100,7 +100,7 @@ TEST_F(Contact2DTest, LetsAContactListenerChangeTheMaterialOfAContact) {
 
 // A listener that refuses a pair lets its bodies pass through each other, and a crate already at rest falls through the floor once a listener that refuses it joins the world, until the listener leaves.
 TEST_F(Contact2DTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
-    World2D resting({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
+    PhysicsWorld2D resting({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
     static_cast<void>(resting.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 100.0F}}));
     const Body2D box = resting.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .position = {0.0F, 70.0F}, .sleepEnabled = false});
     for (int step = 0; step < 60; ++step) {
@@ -123,7 +123,7 @@ TEST_F(Contact2DTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
 // A crate at rest on the floor pushes it with its weight, so the impulses of its contact over a sub-step stand for its mass times the gravity, and it closes in on nothing.
 TEST(ContactRest2DTest, ReportsTheWeightOfABodyAtRest) {
     box2d::Backend2D backend;
-    World2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
+    PhysicsWorld2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
     const Body2D floor = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 100.0F}});
     const Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .position = {0.0F, 70.0F}});
 

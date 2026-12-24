@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `0a73b48828c2afaafa41190c69c065da909978821308967f07a723258c8e8bdf`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `a3520a98a5a05dfe3b75da1fe7bf579c562e1061fd3ed18d39698df5afb077cc`.
 #pragma once
 
 #include <functional>
@@ -32,7 +32,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         std::function<std::uint32_t(const haylen::navigation3d::Link3D& link)> addLink;
         std::function<bool(std::uint32_t id)> removeLink;
         std::function<haylen::navigation3d::NavMesh3DClient::FoundLink(std::uint32_t id)> getLink;
-        std::function<void(const haylen::navigation3d::Geometry3D& geometry, haylen::math::Box3D area)> rebuild;
+        std::function<void(const haylen::navigation3d::NavGeometry3D& geometry, haylen::math::Box3D area)> rebuild;
         std::function<void()> update;
         std::function<void(HaylenCallback done)> whenUpToDate;
         std::function<void(HaylenSink triangles)> readTriangles;
@@ -185,7 +185,7 @@ class FakeNavigation3DNavMesh3D final : public haylen::navigation3d::NavMesh3DPr
         return {};
     }
 
-    void rebuild(const haylen::navigation3d::Geometry3D& geometry, haylen::math::Box3D area) override {
+    void rebuild(const haylen::navigation3d::NavGeometry3D& geometry, haylen::math::Box3D area) override {
         calls.emplace_back("rebuild");
         if (answers.rebuild) {
             answers.rebuild(geometry, area);

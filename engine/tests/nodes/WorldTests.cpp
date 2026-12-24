@@ -7,9 +7,9 @@
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneLoad.hpp"
@@ -39,8 +39,8 @@ class WorldTest : public ::testing::Test {
             body = node->addComponent(physics.getBodyType());
         }
 
-        std::shared_ptr<physics2d::World2D> world2d;
-        std::shared_ptr<physics3d::World> world3d;
+        std::shared_ptr<physics2d::PhysicsWorld2D> world2d;
+        std::shared_ptr<physics3d::PhysicsWorld3D> world3d;
         std::optional<nodes2d::Node2D> node;
         std::optional<Component> body;
     };
@@ -124,10 +124,10 @@ TEST_F(WorldTest, KeepsTheWorldsOfStackedScenesApart) {
 // A world that its owner makes holds its trees and its parts until it is destroyed, and a part that another part replaces ends at once.
 TEST_F(WorldTest, EndsItsPartsAndTreesWhenDestroyed) {
     const std::shared_ptr<World> world = fixture.engine().getService<NodesPlugin>().createWorld();
-    const std::shared_ptr<physics2d::World2D> first = physics().getWorld(*world);
+    const std::shared_ptr<physics2d::PhysicsWorld2D> first = physics().getWorld(*world);
     EXPECT_EQ(physics().getWorld(*world), first);
 
-    const std::shared_ptr<physics2d::World2D> second = physics().createWorld(*world, physics().getDefaultSettings());
+    const std::shared_ptr<physics2d::PhysicsWorld2D> second = physics().createWorld(*world, physics().getDefaultSettings());
     EXPECT_TRUE(first->isDestroyed());
     EXPECT_EQ(physics().findWorld(*world), second);
 

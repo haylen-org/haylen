@@ -236,7 +236,7 @@ TEST_F(GuiAnchorTest, DrawsTheLeaderToItsPointWhileTheGuiScales) {
     frames();
 
     const DrawListPlayer::Drawn drawn = inspect(getUi());
-    const auto dot = std::ranges::find_if(drawn.shapes, [](const graphics2d::Shape& shape) { return shape.kind == graphics2d::Shape::Kind::Ellipse; });
+    const auto dot = std::ranges::find_if(drawn.shapes, [](const graphics2d::Shape2D& shape) { return shape.kind == graphics2d::Shape2D::Kind::Ellipse; });
     ASSERT_NE(dot, drawn.shapes.end());
     EXPECT_NEAR(dot->bounds.getCenter().x, 520.0F, 0.01F);
     EXPECT_NEAR(dot->bounds.getCenter().y, 460.0F, 0.01F);

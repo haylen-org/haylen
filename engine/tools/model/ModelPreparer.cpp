@@ -8,9 +8,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/gltf/Quantizer.hpp"
-#include "3d/graphics/GltfMesh3D.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "3d/gltf/Quantizer3D.hpp"
+#include "3d/graphics/GltfMeshReader3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "model/GltfFileWriter.hpp"
@@ -43,12 +43,12 @@ ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
     checkLevels(request.levels);
 
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
-    const gltf::Document document = gltf::Reader::read(*package, request.model);
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, request.model);
     GltfFileWriter original(*package, request.model);
     GltfRepacker repacker(document, original.getJson());
     Result result{.meshes = {}, .clouds = {}, .images = {}, .materials = {}, .droppedExtensions = repacker.getDroppedExtensions(), .animations = 0, .bytesBefore = original.getSize(), .bytes = 0};
-    for (const gltf::Buffer& buffer : document.buffers) {
-        result.bytesBefore += buffer.storage == gltf::Buffer::Storage::File ? buffer.data.size() : 0;
+    for (const gltf::GltfBuffer3D& buffer : document.buffers) {
+        result.bytesBefore += buffer.storage == gltf::GltfBuffer3D::Storage::File ? buffer.data.size() : 0;
     }
 
     if (request.octreeAbove) {
@@ -88,13 +88,13 @@ bool ModelPreparer::changesMeshes(const Request& request) noexcept {
     return options.weld || options.optimize || options.quantize || options.tangents || options.lightmapUvs || !request.levels.empty();
 }
 
-std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const gltf::Document& document, const Request& request, Result& result) {
+std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Request& request, Result& result) {
     std::set<std::size_t> written;
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
         // The clouds with an octree, those that gained one here and those that the file brings with one, are prepared, and a mesh that holds something else beside them says why that stays as it is.
-        const std::vector<gltf::Mesh::Primitive>& primitives = document.meshes[mesh].primitives;
+        const std::vector<gltf::GltfMesh3D::Primitive>& primitives = document.meshes[mesh].primitives;
         const std::ptrdiff_t split = std::ranges::count(result.clouds, mesh, &PointPreparer::Cloud::mesh);
-        const std::ptrdiff_t brought = std::ranges::count_if(primitives, [](const gltf::Mesh::Primitive& primitive) { return primitive.octree.has_value(); });
+        const std::ptrdiff_t brought = std::ranges::count_if(primitives, [](const gltf::GltfMesh3D::Primitive& primitive) { return primitive.octree.has_value(); });
         if (!primitives.empty() && static_cast<std::size_t>(split + brought) == primitives.size()) {
             continue;
         }
@@ -105,7 +105,7 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
             continue;
         }
 
-        const graphics3d::MeshData3D before = graphics3d::GltfMesh3D::read(document, mesh, MeshRepacker::findJointCount(document, mesh), {}).mesh.data;
+        const graphics3d::MeshData3D before = graphics3d::GltfMeshReader3D::read(document, mesh, MeshRepacker::findJointCount(document, mesh), {}).mesh.data;
         const std::string label = std::format("mesh \"{}\" of the model \"{}\"", document.meshes[mesh].name.empty() ? std::to_string(mesh) : document.meshes[mesh].name, request.source.empty() ? request.model : request.source);
         const Prepared prepared = transform(mesh, before, request.options, request.levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value(), label);
         if (prepared.data.positions.empty()) {
@@ -124,15 +124,15 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
     }
 
     if (request.options.quantize && !written.empty()) {
-        GltfRepacker::markExtension(repacker.getJson(), gltf::Quantizer::kExtension, true);
+        GltfRepacker::markExtension(repacker.getJson(), gltf::Quantizer3D::kExtension, true);
     }
     return written;
 }
 
 // A mesh of a node that already has levels of detail, or of a node that is a level of another, keeps the levels of the file.
-bool ModelPreparer::hasLevels(const gltf::Document& document, std::size_t mesh) {
+bool ModelPreparer::hasLevels(const gltf::GltfDocument3D& document, std::size_t mesh) {
     std::set<std::size_t> levels;
-    for (const gltf::Node& node : document.nodes) {
+    for (const gltf::GltfNode3D& node : document.nodes) {
         levels.insert(node.lods.begin(), node.lods.end());
     }
 
@@ -244,7 +244,7 @@ graphics3d::MeshData3D ModelPreparer::extractLevel(const graphics3d::MeshData3D&
 }
 
 // The submeshes keep the primitives of the mesh at the places of their material slots, which share the accessors of the vertices, and each level of detail becomes a mesh of its own over the same vertices, or over its own for a model that streams, on a node of its own, which every node of the mesh names through `MSFT_lod` with the share of the screen of the level, the square of its share of the side of the view. Returns the mesh and the meshes of its levels.
-std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options) {
+std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Prepared& prepared, const Options& options) {
     core::Json& json = repacker.getJson();
     const core::Json original = json["meshes"][prepared.mesh];
     const core::Json attributes = MeshRepacker::writeAttributes(repacker, prepared.data, options.quantize);

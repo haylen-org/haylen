@@ -13,10 +13,10 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/tiled/Layer.hpp"
-#include "haylen/2d/tiled/Properties.hpp"
-#include "haylen/2d/tiled/PropertyTypes.hpp"
-#include "haylen/2d/tiled/Tileset.hpp"
+#include "haylen/2d/tiled/Layer2D.hpp"
+#include "haylen/2d/tiled/Properties2D.hpp"
+#include "haylen/2d/tiled/PropertyTypes2D.hpp"
+#include "haylen/2d/tiled/Tileset2D.hpp"
 #include "haylen/assets/SharedAsset.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
@@ -30,7 +30,7 @@ template <typename T> class TypeBuilder;
 }
 
 namespace haylen::spatial2d {
-class CellGrid;
+class CellGrid2D;
 }
 
 namespace haylen::tiled {
@@ -64,7 +64,7 @@ class Map2D final : public assets::SharedAsset<Map2D> {
 
     struct TilesetReference {
         std::uint32_t firstGid = 0;
-        std::shared_ptr<Tileset> tileset;
+        std::shared_ptr<Tileset2D> tileset;
     };
 
     // An image the map needs, with the color that Tiled treats as transparent in it.
@@ -106,7 +106,7 @@ class Map2D final : public assets::SharedAsset<Map2D> {
 
     using FileReader = std::function<core::Json(const std::string& path)>;
     using TextureLoader = std::function<graphics::Texture(const std::string& path)>;
-    using ObjectVisitor = std::function<void(const Object& object, math::Vec2 position)>;
+    using ObjectVisitor = std::function<void(const Object2D& object, math::Vec2 position)>;
 
     // The most changes a map keeps, so what falls further behind builds everything again.
     static constexpr std::size_t kMaxChanges = 256;
@@ -135,17 +135,17 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     void attachTextures(const TextureLoader& load);
 
     // Fills in the members of the classes of the project that the map, its layers, objects, tilesets, tiles and Wang sets and their class values leave at their defaults.
-    void applyPropertyTypes(const PropertyTypes& types);
+    void applyPropertyTypes(const PropertyTypes2D& types);
 
     // Finds the tileset that holds a global tile id, ignoring its flip flags, or returns null when no tileset holds it.
     [[nodiscard]] const TilesetReference* findTileset(std::uint32_t gid) const noexcept;
 
     // Finds the first layer of a name, groups depth first, or the first one of a kind, since layers of different kinds may share a name. Returns null when the map has none.
-    [[nodiscard]] const Layer* findLayer(std::string_view name) const noexcept;
-    [[nodiscard]] Layer* findLayer(std::string_view name) noexcept;
-    [[nodiscard]] const Layer* findLayer(std::string_view name, Layer::Kind kind) const noexcept;
-    [[nodiscard]] Layer* findLayer(std::string_view name, Layer::Kind kind) noexcept;
-    [[nodiscard]] const Layer* findLayerById(std::uint32_t id) const noexcept;
+    [[nodiscard]] const Layer2D* findLayer(std::string_view name) const noexcept;
+    [[nodiscard]] Layer2D* findLayer(std::string_view name) noexcept;
+    [[nodiscard]] const Layer2D* findLayer(std::string_view name, Layer2D::Kind kind) const noexcept;
+    [[nodiscard]] Layer2D* findLayer(std::string_view name, Layer2D::Kind kind) noexcept;
+    [[nodiscard]] const Layer2D* findLayerById(std::uint32_t id) const noexcept;
 
     // Reads and writes the global tile id of a cell of a tile layer, where 0 is an empty cell. Throws `std::invalid_argument` for a layer that is no tile layer of the map and for a tile that no tileset of the map holds.
     [[nodiscard]] std::uint32_t getTile(std::string_view layer, int column, int row) const;
@@ -156,13 +156,13 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     [[nodiscard]] std::uint32_t getNextFirstGid() const noexcept;
 
     // Builds the map at run time: a tileset joins after the tilesets the map has and returns its first global tile id, a layer joins on top with a new id and, for tile layers of finite maps, the size of the map, and a layer of the top level leaves with the layers it groups.
-    std::uint32_t addTileset(std::shared_ptr<Tileset> tileset);
-    Layer& addLayer(Layer layer);
+    std::uint32_t addTileset(std::shared_ptr<Tileset2D> tileset);
+    Layer2D& addLayer(Layer2D layer);
     void removeLayer(std::string_view name);
 
     // Sets the cells of a rectangle of a tile layer from a grid, where each value plus `firstGid` becomes the global tile id of its cell and negative values leave cells empty. A tile that no tileset holds or a cell outside the layer throws before any cell changes. A chunk of an infinite map replaces the chunk that starts at the same cell and takes the cells it covers from the others, and removing a chunk where none starts changes nothing.
-    void fill(std::string_view layer, const spatial2d::CellGrid& grid, std::uint32_t firstGid, int column = 0, int row = 0);
-    void setChunk(std::string_view layer, int column, int row, const spatial2d::CellGrid& grid, std::uint32_t firstGid);
+    void fill(std::string_view layer, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid, int column = 0, int row = 0);
+    void setChunk(std::string_view layer, int column, int row, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid);
     void removeChunk(std::string_view layer, int column, int row);
 
     // Paints the terrain color of a Wang set, counted from 1 or 0 to erase, on a cell, and gives the cell and its eight neighbours the tiles of the set whose corners and edges match their new colors best. A cell whose colors stay the same keeps its tile. The painted cell alone also loses a tile outside the set, even when it is erased.
@@ -175,13 +175,13 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     void forEachObject(std::string_view layer, const ObjectVisitor& visit) const;
 
     // Visits the cells of a tile layer that hold a tile in the order the map renders them, calling `visit(column, row, gid)`.
-    template <typename Visit> void forEachCell(const Layer& layer, Visit&& visit) const;
+    template <typename Visit> void forEachCell(const Layer2D& layer, Visit&& visit) const;
 
     // Returns the bottom-left corner where a cell places its tile image.
     [[nodiscard]] math::Vec2 getCellAnchor(int column, int row) const noexcept;
 
     // Places a tile of a tileset with its global tile id, flip flags included, on the corner that `getCellAnchor` gives.
-    [[nodiscard]] PlacedTile placeTile(const Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const;
+    [[nodiscard]] PlacedTile placeTile(const Tileset2D& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const;
 
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
         return revision;
@@ -217,36 +217,36 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     math::Vec2 skew{};
     math::Vec2 parallaxOrigin{};
     std::optional<math::Color> backgroundColor;
-    Properties properties;
+    Properties2D properties;
     std::vector<TilesetReference> tilesets;
-    std::vector<Layer> layers;
+    std::vector<Layer2D> layers;
 
   private:
     [[nodiscard]] static int positiveModulo(int value, int divisor) noexcept;
 
     // Size a tile covers when drawn, which is its image size or the map grid when the tileset asks for grid sized tiles.
-    [[nodiscard]] static math::Vec2 drawSize(const Tileset& tileset, math::Rect2D source, math::Vec2 grid) noexcept;
-    [[nodiscard]] static const Layer* findLayerIn(const std::vector<Layer>& layers, std::uint32_t id) noexcept;
+    [[nodiscard]] static math::Vec2 drawSize(const Tileset2D& tileset, math::Rect2D source, math::Vec2 grid) noexcept;
+    [[nodiscard]] static const Layer2D* findLayerIn(const std::vector<Layer2D>& layers, std::uint32_t id) noexcept;
 
-    [[nodiscard]] Layer& requireTileLayer(std::string_view name);
+    [[nodiscard]] Layer2D& requireTileLayer(std::string_view name);
     [[nodiscard]] std::uint32_t requireTile(std::int32_t value, std::uint32_t firstGid) const;
     [[nodiscard]] std::uint32_t nextLayerId() const noexcept;
-    void recordRemoved(const Layer& layer);
+    void recordRemoved(const Layer2D& layer);
 
     // Empties the cells of a chunk that another chunk covers.
-    static void clearCovered(Layer::Chunk& chunk, const Layer::Chunk& cover);
-    static void collectImages(const Layer& layer, std::vector<Image>& images);
-    static void attachLayer(Layer& layer, const TextureLoader& load);
-    static void applyToLayer(Layer& layer, const PropertyTypes& types);
+    static void clearCovered(Layer2D::Chunk& chunk, const Layer2D::Chunk& cover);
+    static void collectImages(const Layer2D& layer, std::vector<Image>& images);
+    static void attachLayer(Layer2D& layer, const TextureLoader& load);
+    static void applyToLayer(Layer2D& layer, const PropertyTypes2D& types);
 
     // Searches groups depth first, for a layer of any kind without `kind`, and keeps the constness of the layers it walks.
-    template <typename Layers> [[nodiscard]] static auto findIn(Layers& candidates, std::string_view name, std::optional<Layer::Kind> kind) noexcept -> decltype(&candidates.front());
+    template <typename Layers> [[nodiscard]] static auto findIn(Layers& candidates, std::string_view name, std::optional<Layer2D::Kind> kind) noexcept -> decltype(&candidates.front());
 
     std::vector<Change> changes;
     std::uint64_t revision = 0;
 };
 
-template <typename Visit> void Map2D::forEachCell(const Layer& layer, Visit&& visit) const {
+template <typename Visit> void Map2D::forEachCell(const Layer2D& layer, Visit&& visit) const {
     const bool reverseRows = renderOrder == RenderOrder::RightUp || renderOrder == RenderOrder::LeftUp;
     const bool reverseColumns = renderOrder == RenderOrder::LeftDown || renderOrder == RenderOrder::LeftUp;
     // clang-format off
@@ -269,14 +269,14 @@ template <typename Visit> void Map2D::forEachCell(const Layer& layer, Visit&& vi
         return;
     }
 
-    std::vector<const Layer::Chunk*> chunks;
-    for (const Layer::Chunk& chunk : layer.chunks) {
+    std::vector<const Layer2D::Chunk*> chunks;
+    for (const Layer2D::Chunk& chunk : layer.chunks) {
         chunks.push_back(&chunk);
     }
 
-    std::sort(chunks.begin(), chunks.end(), [](const Layer::Chunk* lhs, const Layer::Chunk* rhs) { return lhs->y != rhs->y ? lhs->y < rhs->y : lhs->x < rhs->x; });
+    std::sort(chunks.begin(), chunks.end(), [](const Layer2D::Chunk* lhs, const Layer2D::Chunk* rhs) { return lhs->y != rhs->y ? lhs->y < rhs->y : lhs->x < rhs->x; });
 
-    for (const Layer::Chunk* chunk : chunks) {
+    for (const Layer2D::Chunk* chunk : chunks) {
         visitGrid(chunk->x, chunk->y, chunk->width, chunk->height, chunk->gids);
     }
 }

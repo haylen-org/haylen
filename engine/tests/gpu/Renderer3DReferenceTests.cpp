@@ -40,8 +40,8 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
@@ -735,7 +735,7 @@ TEST_P(GpuRenderer3DReferenceTest, PaintsAHillWithTwoLayersThatMeetByTheirHeight
 TEST_P(GpuRenderer3DReferenceTest, PlaysTheFramesAndTheColorsOfParticlesOverTheirLives) {
     const math::Color orange{1.0F, 0.6F, 0.1F, 1.0F};
     const math::Color ember{0.8F, 0.0F, 0.2F, 0.25F};
-    const std::shared_ptr<particles3d::Emitter3D> emitter = fixture->engine().getService<particles3d::Particles3DPlugin>().makeEmitter({.texture = makeFrameSheet(), .frameGrid = {.columns = 2, .rows = 2}, .rate = 4.0F, .speed = {3.0F, 3.0F}, .direction = {0.0F, 1.0F, 0.3F}, .spread = 0.0F, .startSize = {0.7F, 0.7F}, .endSize = {1.3F, 1.3F}, .colors = {math::Color::white(), orange, ember}});
+    const std::shared_ptr<particles3d::ParticleEmitter3D> emitter = fixture->engine().getService<particles3d::Particles3DPlugin>().makeEmitter({.texture = makeFrameSheet(), .frameGrid = {.columns = 2, .rows = 2}, .rate = 4.0F, .speed = {3.0F, 3.0F}, .direction = {0.0F, 1.0F, 0.3F}, .spread = 0.0F, .startSize = {0.7F, 0.7F}, .endSize = {1.3F, 1.3F}, .colors = {math::Color::white(), orange, ember}});
     emitter->setPosition({0.0F, -1.7F, 0.0F});
     for (int step = 0; step < 17; ++step) {
         emitter->update(0.125F);

@@ -7,30 +7,30 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/procedural/Region.hpp"
-#include "haylen/2d/procedural/Scatter.hpp"
+#include "haylen/2d/procedural/Region2D.hpp"
+#include "haylen/2d/procedural/Scatter2D.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::procedural2d::Region> {
-    static constexpr const char* kName = "haylen.Region";
-    using Storage = haylen::procedural2d::Region;
+template <> struct Type<haylen::procedural2d::Region2D> {
+    static constexpr const char* kName = "haylen.Region2D";
+    using Storage = haylen::procedural2d::Region2D;
 };
 
 } // namespace haylen::lua
 
 namespace haylen::lua::procedural2d {
 
-// Installs `haylen.procedural2d` with regions, scattering, the `Delaunay2D` class and Voronoi diagrams, the map generators of `MapGeneratorsBinding` and the placement of `PlacementBinding`. Functions that take options read the generator from a `random` field or seed a new one from a `seed` field.
+// Installs `haylen.procedural2d` with regions, scattering, the `Delaunay2D` class and Voronoi diagrams, the map generators of `MapGenerators2DBinding` and the placement of `Placement2DBinding`. Functions that take options read the generator from a `random` field or seed a new one from a `seed` field.
 class Procedural2DBinding final {
   public:
     static void install(lua_State* L);
 
     // Reads a `Region`, a `Rect2D` or rectangle table, `{center, radius, innerRadius}`, `{polygon = shape}` or a Tiled object table.
-    [[nodiscard]] static haylen::procedural2d::Region readRegion(lua_State* L, int index);
+    [[nodiscard]] static haylen::procedural2d::Region2D readRegion(lua_State* L, int index);
 
   private:
     static constexpr std::array<std::string_view, 3> kCircleFields{"center", "radius", "innerRadius"};
@@ -60,13 +60,13 @@ class Procedural2DBinding final {
         lua::Userdata::setField(L, 1, name, -1);
     }
 
-    [[nodiscard]] static haylen::procedural2d::Region readTiledObject(lua_State* L, int table);
+    [[nodiscard]] static haylen::procedural2d::Region2D readTiledObject(lua_State* L, int table);
     // Reads a noise table `{seed, frequency, octaves, gain}` into a function of fractal noise, mapped from [-1, 1] to [0, 1] when normalized.
     [[nodiscard]] static std::function<float(haylen::math::Vec2)> readNoise(lua_State* L, int index, bool normalized);
     // Reads a function field of the options, calling it from Lua, or nothing when absent. Only synchronous calls may use it.
     [[nodiscard]] static std::function<float(haylen::math::Vec2)> readCallback(lua_State* L, int index);
-    [[nodiscard]] static haylen::procedural2d::Scatter::Options readScatter(lua_State* L, int index, bool asynchronous);
-    static void pushPoints(lua_State* L, const std::vector<haylen::procedural2d::Scatter::Point>& points);
+    [[nodiscard]] static haylen::procedural2d::Scatter2D::Options readScatter(lua_State* L, int index, bool asynchronous);
+    static void pushPoints(lua_State* L, const std::vector<haylen::procedural2d::Scatter2D::Point>& points);
 
     static int newRegion(lua_State* L);
     static int regionContains(lua_State* L);

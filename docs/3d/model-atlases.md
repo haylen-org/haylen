@@ -144,7 +144,7 @@ A page is a texture of `pageSize` pixels on each side, 1024 at first, and an atl
 The function `Graphics3DPlugin::createModelAtlas` makes the atlas, and `ModelAtlas3D::addModel` returns the handle `AtlasModel3D` of a model:
 
 ```cpp
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/ModelAtlas3D.hpp"
 
@@ -153,7 +153,7 @@ const std::shared_ptr<haylen::graphics3d::ModelAtlas3D> atlas = graphics.createM
 const haylen::graphics3d::AtlasModel3D hero = haylen::graphics3d::ModelAtlas3D::addModel(atlas, model, {.scale = 1.2F});
 
 const haylen::graphics3d::AtlasModel3D::Sprite picture = hero.getSprite();
-const haylen::graphics2d::Sprite sprite{.texture = hero.getTexture(), .source = picture.source, .position = place, .size = {picture.width, picture.height}, .pivot = {picture.pivotX, picture.pivotY}};
+const haylen::graphics2d::Sprite2D sprite{.texture = hero.getTexture(), .source = picture.source, .position = place, .size = {picture.width, picture.height}, .pivot = {picture.pivotX, picture.pivotY}};
 ```
 
 The sprite draws with the blend `Premultiplied`. The class behind the pages, `ViewCells3D`, is public too: a renderer of a plugin gives `Renderer3D::renderCells` an image, its cells and the instances that show in each one, and the renderer draws the ones that changed.

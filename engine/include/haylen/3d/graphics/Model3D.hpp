@@ -27,7 +27,7 @@ template <typename T> class TypeBuilder;
 }
 
 namespace haylen::gltf {
-struct Document;
+struct GltfDocument3D;
 }
 
 namespace haylen::graphics {
@@ -174,7 +174,7 @@ class Model3D final {
     // The names of the behavior graphs of `KHR_interactivity` of the file by the rule of `ModelData3D::behaviors`, which run in each copy of the model that `Graphics3DPlugin::instantiate` places, the place among them of the one that runs unless the app picks another, and the objects that their pointers name, or null for a file without graphs.
     [[nodiscard]] std::span<const std::string> getBehaviors() const;
     [[nodiscard]] std::size_t getBehavior() const;
-    [[nodiscard]] const std::shared_ptr<const gltf::Document>& getObjects() const;
+    [[nodiscard]] const std::shared_ptr<const gltf::GltfDocument3D>& getObjects() const;
 
     // Gives the textures and the meshes of the model the content of one that was made again from the same file, once another GPU device replaced a lost one. Throws `std::runtime_error` when the file holds other textures or meshes since.
     void restore(graphics::Device& device, const Model3D& made) const;

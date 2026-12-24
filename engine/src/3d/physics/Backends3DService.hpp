@@ -7,7 +7,7 @@
 #include <unordered_map>
 
 #include "haylen/3d/physics/Backend3DClient.hpp"
-#include "haylen/3d/physics/BackendRegistry.hpp"
+#include "haylen/3d/physics/BackendRegistry3D.hpp"
 #include "haylen/3d/physics/Backends3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
@@ -26,7 +26,7 @@ class Worlds3DService;
 // The provider of `haylen.physics3d.Backends3D`, which adds the backends of plugins to the backends of the plugin `haylen.physics3d` under their names and lends the backends of the engine, such as the built-in `jolt`, to the plugins that wrap them. A backend that leaves destroys the worlds that it simulates first.
 class Backends3DService final : public Backends3DProvider {
   public:
-    Backends3DService(BackendRegistry& registry, Worlds3DService& made) noexcept;
+    Backends3DService(BackendRegistry3D& registry, Worlds3DService& made) noexcept;
     ~Backends3DService() override;
 
     Backends3DService(const Backends3DService&) = delete;
@@ -54,7 +54,7 @@ class Backends3DService final : public Backends3DProvider {
 
     void leave(HaylenHandle backend) noexcept;
 
-    BackendRegistry& backends;
+    BackendRegistry3D& backends;
     Worlds3DService& worlds;
     core::LifetimesService* lifetimes = nullptr;
     core::JobSystem* jobs = nullptr;

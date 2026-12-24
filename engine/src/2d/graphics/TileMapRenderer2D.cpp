@@ -9,8 +9,8 @@
 #include <utility>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/tiled/MapQuery.hpp"
-#include "haylen/2d/tiled/Object.hpp"
+#include "haylen/2d/tiled/MapQuery2D.hpp"
+#include "haylen/2d/tiled/Object2D.hpp"
 #include "haylen/text/Font.hpp"
 
 namespace haylen::graphics2d {
@@ -19,11 +19,11 @@ const TileMapRenderer2D::DrawOptions& TileMapRenderer2D::kDefaultOptions = *new 
 
 TileMapRenderer2D::TileMapRenderer2D(std::shared_ptr<const tiled::Map2D> source, std::shared_ptr<text::Font> textFont) : map(std::move(source)), font(std::move(textFont)), revision(map->getRevision()) {}
 
-SpriteFlip TileMapRenderer2D::flipsOf(std::uint32_t gid, bool diagonal) noexcept {
+SpriteFlip2D TileMapRenderer2D::flipsOf(std::uint32_t gid, bool diagonal) noexcept {
     return {.horizontal = (gid & tiled::Map2D::kFlipHorizontal) != 0, .vertical = (gid & tiled::Map2D::kFlipVertical) != 0, .diagonal = diagonal && (gid & tiled::Map2D::kFlipDiagonal) != 0};
 }
 
-math::Rect2D TileMapRenderer2D::instanceBounds(const SpriteInstance& instance) noexcept {
+math::Rect2D TileMapRenderer2D::instanceBounds(const SpriteInstance2D& instance) noexcept {
     const float reach = std::max(instance.size.x, instance.size.y);
     return math::Rect2D::fromCenter(instance.position, {reach, reach});
 }
@@ -32,14 +32,14 @@ math::Color TileMapRenderer2D::fade(math::Color color, float opacity) noexcept {
     return color.withAlpha(color.a * opacity);
 }
 
-DrawOrder TileMapRenderer2D::groundOrder(const DrawOrder& order, float ground, float standing) noexcept {
-    DrawOrder placed = order;
+DrawOrder2D TileMapRenderer2D::groundOrder(const DrawOrder2D& order, float ground, float standing) noexcept {
+    DrawOrder2D placed = order;
     placed.depth = ground;
     placed.sortOffset = order.sortOffset + ground - standing;
     return placed;
 }
 
-TileMapRenderer2D::Inherited TileMapRenderer2D::inherit(const Inherited& parent, const tiled::Layer& layer) noexcept {
+TileMapRenderer2D::Inherited TileMapRenderer2D::inherit(const Inherited& parent, const tiled::Layer2D& layer) noexcept {
     const math::Color tint = parent.tint * layer.tint;
     return {
         .origin = parent.origin,
@@ -59,9 +59,9 @@ math::Vec2 TileMapRenderer2D::parallaxOffset(const Inherited& state, const View&
     return {shift.x * (1.0F - state.parallax.x), shift.y * (1.0F - state.parallax.y)};
 }
 
-std::uint32_t TileMapRenderer2D::animatedTileId(const tiled::Tile& tile) const noexcept {
+std::uint32_t TileMapRenderer2D::animatedTileId(const tiled::Tile2D& tile) const noexcept {
     float total = 0.0F;
-    for (const tiled::Tile::AnimationFrame& frame : tile.animation) {
+    for (const tiled::Tile2D::AnimationFrame& frame : tile.animation) {
         total += frame.duration;
     }
 
@@ -70,7 +70,7 @@ std::uint32_t TileMapRenderer2D::animatedTileId(const tiled::Tile& tile) const n
     }
 
     float elapsed = std::fmod(time, total);
-    for (const tiled::Tile::AnimationFrame& frame : tile.animation) {
+    for (const tiled::Tile2D::AnimationFrame& frame : tile.animation) {
         if (elapsed < frame.duration) {
             return frame.tileId;
         }
@@ -83,7 +83,7 @@ std::uint32_t TileMapRenderer2D::animatedTileId(const tiled::Tile& tile) const n
 
 void TileMapRenderer2D::draw(Renderer2D& renderer, const View& view, const DrawOptions& options) {
     followMap();
-    for (const tiled::Layer& layer : map->layers) {
+    for (const tiled::Layer2D& layer : map->layers) {
         drawTree(renderer, layer, {.origin = options.offset}, view, options);
     }
 }
@@ -93,8 +93,8 @@ void TileMapRenderer2D::drawLayer(Renderer2D& renderer, std::string_view name, c
 
     // The inherited state of a nested layer comes from the groups above it, so the walk starts at the top.
     // clang-format off
-    const auto walk = [&](const auto& self, const std::vector<tiled::Layer>& layers, const Inherited& parent) -> bool {
-        for (const tiled::Layer& layer : layers) {
+    const auto walk = [&](const auto& self, const std::vector<tiled::Layer2D>& layers, const Inherited& parent) -> bool {
+        for (const tiled::Layer2D& layer : layers) {
             if (layer.name == name) {
                 drawTree(renderer, layer, parent, view, options);
                 return true;
@@ -113,7 +113,7 @@ void TileMapRenderer2D::drawLayer(Renderer2D& renderer, std::string_view name, c
     }
 }
 
-void TileMapRenderer2D::drawTree(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& parent, const View& view, const DrawOptions& options) {
+void TileMapRenderer2D::drawTree(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& parent, const View& view, const DrawOptions& options) {
     const Inherited state = inherit(parent, layer);
     if (!state.visible) {
         return;
@@ -124,23 +124,23 @@ void TileMapRenderer2D::drawTree(Renderer2D& renderer, const tiled::Layer& layer
     DrawOptions blended = options;
     blended.order.blend = grouped ? graphics::BlendMode::Type::Alpha : layer.blend;
     if (grouped) {
-        DrawOrder order = options.order;
+        DrawOrder2D order = options.order;
         order.blend = layer.blend;
         renderer.beginGroup({.order = order});
     }
 
     switch (layer.kind) {
-    case tiled::Layer::Kind::Tile:
+    case tiled::Layer2D::Kind::Tile:
         drawTiles(renderer, layer, state, view, blended);
         break;
-    case tiled::Layer::Kind::Object:
+    case tiled::Layer2D::Kind::Object:
         drawObjects(renderer, layer, state, view, blended);
         break;
-    case tiled::Layer::Kind::Image:
+    case tiled::Layer2D::Kind::Image:
         drawImage(renderer, layer, state, view, blended.order);
         break;
-    case tiled::Layer::Kind::Group:
-        for (const tiled::Layer& child : layer.layers) {
+    case tiled::Layer2D::Kind::Group:
+        for (const tiled::Layer2D& child : layer.layers) {
             drawTree(renderer, child, state, view, options);
         }
 
@@ -159,7 +159,7 @@ TileMapRenderer2D::RegionKey TileMapRenderer2D::regionOf(int column, int row, fl
     return {band, block};
 }
 
-void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& state, LayerCache& cache, bool rows) const {
+void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, bool rows) const {
     std::map<RegionKey, Region> regions;
     const math::Color color = state.tint;
     const bool partial = cache.baked;
@@ -177,16 +177,16 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer& layer, co
             throw std::invalid_argument("A tile layer uses the tile \"" + std::to_string(tiled::Map2D::tileId(gid)) + "\", which no tileset of the map holds.");
         }
 
-        const tiled::Tileset& tileset = *reference->tileset;
+        const tiled::Tileset2D& tileset = *reference->tileset;
         const std::uint32_t localId = tiled::Map2D::tileId(gid) - reference->firstGid;
-        SpriteInstance instance = tileInstance(tileset, localId, gid, anchor);
+        SpriteInstance2D instance = tileInstance(tileset, localId, gid, anchor);
         instance.color = color;
 
         Region& region = regions[key];
         region.ground = anchor.y;
         region.bounds = region.runs.empty() ? instanceBounds(instance) : region.bounds.merged(instanceBounds(instance));
 
-        const tiled::Tile* tile = tileset.findTile(localId);
+        const tiled::Tile2D* tile = tileset.findTile(localId);
         const bool animated = tile != nullptr && !tile->animation.empty();
         const graphics::Texture& texture = tileset.getTexture(localId);
         const bool continues = !region.runs.empty() && region.runs.back().texture == texture && region.runs.back().animated.empty() != animated;
@@ -225,7 +225,7 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer& layer, co
     cache.baked = true;
 }
 
-void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& state, const View& view, const DrawOptions& options) {
+void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOptions& options) {
     LayerCache& cache = caches[{layer.id, options.ysort}];
     if (!cache.baked || !cache.stale.empty()) {
         bake(renderer, layer, state, cache, options.ysort);
@@ -250,7 +250,7 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer& laye
             // Animated tiles may change texture from frame to frame when they come from an image collection.
             for (const AnimatedTile& animated : run.animated) {
                 const std::uint32_t frame = animatedTileId(*animated.tile);
-                SpriteInstance instance = animated.instance;
+                SpriteInstance2D instance = animated.instance;
                 instance.source = animated.tileset->getSource(frame);
                 instance.position += shift;
                 renderer.drawBatch(animated.tileset->getTexture(frame), std::span(&instance, 1), options.ysort ? groundOrder(options.order, ground, instance.position.y) : options.order);
@@ -259,11 +259,11 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer& laye
     }
 }
 
-std::vector<std::size_t> TileMapRenderer2D::drawnObjects(const tiled::Layer& layer) {
+std::vector<std::size_t> TileMapRenderer2D::drawnObjects(const tiled::Layer2D& layer) {
     std::vector<std::size_t> drawn;
     for (std::size_t index = 0; index < layer.objects.size(); ++index) {
-        const tiled::Object& object = layer.objects[index];
-        if (object.visible && (object.shape == tiled::Object::Shape::Tile || object.shape == tiled::Object::Shape::Text)) {
+        const tiled::Object2D& object = layer.objects[index];
+        if (object.visible && (object.shape == tiled::Object2D::Shape::Tile || object.shape == tiled::Object2D::Shape::Text)) {
             drawn.push_back(index);
         }
     }
@@ -275,7 +275,7 @@ std::vector<std::size_t> TileMapRenderer2D::drawnObjects(const tiled::Layer& lay
     return drawn;
 }
 
-void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& state, const View& view, const DrawOptions& options) {
+void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOptions& options) {
     // Each layer sorts its objects once, and again after an edit of the map changes the layer.
     auto drawn = objectOrders.find(layer.id);
     if (drawn == objectOrders.end()) {
@@ -284,23 +284,23 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer& la
 
     const math::Vec2 shift = state.origin + state.offset + parallaxOffset(state, view);
     for (const std::size_t index : drawn->second) {
-        const tiled::Object* object = &layer.objects[index];
+        const tiled::Object2D* object = &layer.objects[index];
         const math::Vec2 position = map->objectToWorld(object->position) + shift;
-        if (object->shape == tiled::Object::Shape::Text) {
+        if (object->shape == tiled::Object2D::Shape::Text) {
             if (font == nullptr) {
                 throw std::logic_error("Drawing Tiled text objects needs a font.");
             }
 
-            const tiled::Object::Text& text = object->text;
-            using HorizontalAlign = tiled::Object::HorizontalAlign;
-            using VerticalAlign = tiled::Object::VerticalAlign;
+            const tiled::Object2D::Text& text = object->text;
+            using HorizontalAlign = tiled::Object2D::HorizontalAlign;
+            using VerticalAlign = tiled::Object2D::VerticalAlign;
             const text::Alignment align = text.horizontalAlign == HorizontalAlign::Center ? text::Alignment::Center : (text.horizontalAlign == HorizontalAlign::Right ? text::Alignment::Right : (text.horizontalAlign == HorizontalAlign::Justify ? text::Alignment::Fill : text::Alignment::Left));
             const float height = font->measure(text.text, {.size = text.pixelSize, .maxWidth = text.wrap ? object->size.x : 0.0F, .bold = text.bold, .italic = text.italic}).y;
             const float slack = object->size.y - height;
             const float down = text.verticalAlign == VerticalAlign::Center ? slack * 0.5F : (text.verticalAlign == VerticalAlign::Bottom ? slack : 0.0F);
             const float across = align == text::Alignment::Center ? object->size.x * 0.5F : (align == text::Alignment::Right ? object->size.x : 0.0F);
-            const math::Vec2 origin = tiled::MapQuery::rotateAround(position + math::Vec2{across, down}, position, object->rotation);
-            const DrawOrder order = options.ysort ? groundOrder(options.order, position.y + object->size.y, origin.y) : options.order;
+            const math::Vec2 origin = tiled::MapQuery2D::rotateAround(position + math::Vec2{across, down}, position, object->rotation);
+            const DrawOrder2D order = options.ysort ? groundOrder(options.order, position.y + object->size.y, origin.y) : options.order;
             renderer.drawText(*font, text.text, origin, {.size = text.pixelSize, .color = fade(state.tint * text.color, object->opacity), .align = align, .maxWidth = text.wrap ? object->size.x : 0.0F, .anchor = {align == text::Alignment::Center ? 0.5F : (align == text::Alignment::Right ? 1.0F : 0.0F), 0.0F}, .rotation = object->rotation, .bold = text.bold, .italic = text.italic, .underline = text.underline, .strike = text.strikeout}, order);
             continue;
         }
@@ -310,18 +310,18 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer& la
             throw std::invalid_argument("A tile object uses the tile \"" + std::to_string(tiled::Map2D::tileId(object->gid)) + "\", which no tileset of the map holds.");
         }
 
-        const tiled::Tileset& tileset = *reference->tileset;
+        const tiled::Tileset2D& tileset = *reference->tileset;
         std::uint32_t localId = tiled::Map2D::tileId(object->gid) - reference->firstGid;
-        if (const tiled::Tile* tile = tileset.findTile(localId); tile != nullptr && !tile->animation.empty()) {
+        if (const tiled::Tile2D* tile = tileset.findTile(localId); tile != nullptr && !tile->animation.empty()) {
             localId = animatedTileId(*tile);
         }
 
         const math::Rect2D source = tileset.getSource(localId);
-        const SpriteInstance instance{
+        const SpriteInstance2D instance{
             .position = position,
             .size = object->size.isZero() ? source.getSize() : object->size,
             .source = source,
-            .pivot = tiled::MapQuery::alignmentPivot(tileset.objectAlignment, map->orientation),
+            .pivot = tiled::MapQuery2D::alignmentPivot(tileset.objectAlignment, map->orientation),
             .rotation = object->rotation,
             .color = fade(state.tint, object->opacity),
             .flip = flipsOf(object->gid, false),
@@ -334,7 +334,7 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer& la
     }
 }
 
-void TileMapRenderer2D::drawImage(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& state, const View& view, const DrawOrder& order) {
+void TileMapRenderer2D::drawImage(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOrder2D& order) {
     if (!layer.texture.isValid()) {
         return;
     }
@@ -407,7 +407,7 @@ void TileMapRenderer2D::markStale(const tiled::Map2D::Change& change) {
     }
 }
 
-SpriteInstance TileMapRenderer2D::tileInstance(const tiled::Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const {
+SpriteInstance2D TileMapRenderer2D::tileInstance(const tiled::Tileset2D& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const {
     const tiled::Map2D::PlacedTile placed = map->placeTile(tileset, localId, gid, anchor);
     return {
         .position = placed.center,

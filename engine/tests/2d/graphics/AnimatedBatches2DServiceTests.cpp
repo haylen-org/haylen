@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
-#include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/animation/SpriteAtlas2D.hpp"
 #include "haylen/2d/animation/SpriteAtlases2DClient.hpp"
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/2d/graphics/AnimatedBatches2DClient.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/animation/Loop.hpp"
@@ -45,15 +45,15 @@ class AnimatedBatches2DServiceTest : public ::testing::Test {
         animation2d::SpriteAnimation2D walk{.texture = sheet, .loop = animation::Loop::Loop};
         animation2d::SpriteAnimation2D fall{.texture = sheet, .loop = animation::Loop::Once};
         for (int index = 0; index < 4; ++index) {
-            const animation2d::SpriteFrame frame{.source = getSource(index), .originalSize = {16.0F, 16.0F}, .duration = 0.1F};
+            const animation2d::SpriteFrame2D frame{.source = getSource(index), .originalSize = {16.0F, 16.0F}, .duration = 0.1F};
             walk.frames.push_back(frame);
             if (index >= 2) {
                 fall.frames.push_back(frame);
             }
         }
 
-        const auto atlas = std::make_shared<animation2d::SpriteAtlas>(animation2d::SpriteAtlas::assemble(sheet, {}, {{"walk", walk}, {"fall", fall}}));
-        const HaylenHandle held = app.engine().getClient<animation2d::SpriteAtlases2DClient>().fromInstance({.type = app.engine().getTypes().get<animation2d::SpriteAtlas>().getId(), .pointer = atlas.get()}, 0);
+        const auto atlas = std::make_shared<animation2d::SpriteAtlas2D>(animation2d::SpriteAtlas2D::assemble(sheet, {}, {{"walk", walk}, {"fall", fall}}));
+        const HaylenHandle held = app.engine().getClient<animation2d::SpriteAtlases2DClient>().fromInstance({.type = app.engine().getTypes().get<animation2d::SpriteAtlas2D>().getId(), .pointer = atlas.get()}, 0);
         crowd = batches.create(0, {.atlas = held});
     }
 

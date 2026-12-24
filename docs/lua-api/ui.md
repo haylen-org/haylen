@@ -3813,7 +3813,7 @@ ui.setTheme(ui.loadTheme('themes/parchment.json'))
 
 Returns the image that the active theme paints a [surface](#theme-surfaces) with, or `nil` when the theme paints it with flat colors. The table holds these fields:
 
-- `slice`, a `haylen.NineSlice` for `graphics2d.drawNineSlice`, and `scale`.
+- `slice`, a `haylen.NineSlice2D` for `graphics2d.drawNineSlice`, and `scale`.
 - `padding` as `{top, right, bottom, left}`.
 - `tint`, a `haylen.Color`, and `colorize`.
 - `vector`, the path of the SVG document, for a surface drawn from one. Its `slice` and `scale` then come from the raster that covers its borders on the screen at this moment, and `slice` is absent while that raster loads.

@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -23,7 +23,7 @@ class QueryValidator3D final {
     static void checkSphere(const math::Sphere3D& sphere);
     static void checkBox(const math::Box3D& box);
     static void checkShape(const CollisionShape3D& shape, std::string_view backend);
-    static void checkTransform(const Body::Transform& transform);
+    static void checkTransform(const Body3D::Transform& transform);
     static void checkMotion(math::Vec3 motion);
 
   private:

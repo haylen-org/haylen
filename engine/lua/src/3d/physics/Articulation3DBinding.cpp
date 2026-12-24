@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -75,7 +75,7 @@ std::size_t Articulation3DBinding::readLinkIndex(lua_State* L, int index, const 
 
 // Makes an articulation with `world:addArticulation(options)`, whose links are a list of tables from the root down, and which keeps its world alive.
 int Articulation3DBinding::addArticulation(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kOptionFields});
     Articulation::Options options;
@@ -95,19 +95,19 @@ int Articulation3DBinding::addArticulation(lua_State* L) {
     fields.read("substeps", options.substeps);
     fields.read("iterations", options.iterations);
     if (lua_getfield(L, 2, "category") != LUA_TNIL) {
-        options.filter.category = BodyBinding::readCategories(L, -1, "a 3D articulation", "category");
+        options.filter.category = Body3DBinding::readCategories(L, -1, "a 3D articulation", "category");
     }
 
     lua_pop(L, 1);
     if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-        options.filter.mask = BodyBinding::readCategories(L, -1, "a 3D articulation", "mask");
+        options.filter.mask = Body3DBinding::readCategories(L, -1, "a 3D articulation", "mask");
     }
 
     lua_pop(L, 1);
     fields.read("group", options.filter.group);
     fields.read("sleepEnabled", options.sleepEnabled);
     if (lua_getfield(L, 2, "parent") != LUA_TNIL) {
-        options.parent = BodyBinding::check(L, -1);
+        options.parent = Body3DBinding::check(L, -1);
     }
 
     lua_pop(L, 1);
@@ -121,7 +121,7 @@ int Articulation3DBinding::addArticulation(lua_State* L) {
 // Returns the body of a link with `articulation:link(index)`.
 int Articulation3DBinding::getLink(lua_State* L) {
     const Articulation& articulation = check(L);
-    const haylen::physics3d::Body body = articulation.getLink(readLinkIndex(L, 2, articulation));
+    const haylen::physics3d::Body3D body = articulation.getLink(readLinkIndex(L, 2, articulation));
     lua_getiuservalue(L, 1, 1);
     Physics3DBinding::pushBody(L, -1, body);
     return 1;
@@ -198,13 +198,13 @@ int Articulation3DBinding::setJointTarget(lua_State* L) {
 // Pushes a link in the next step with `articulation:applyForce(index, force[, point][, {wake}])`, at the world point when the call names one.
 int Articulation3DBinding::applyForce(lua_State* L) {
     Articulation& articulation = check(L);
-    articulation.applyForce(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 4), BodyBinding::readWake(L, 5));
+    articulation.applyForce(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 4), Body3DBinding::readWake(L, 5));
     return 0;
 }
 
 int Articulation3DBinding::applyTorque(lua_State* L) {
     Articulation& articulation = check(L);
-    articulation.applyTorque(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), BodyBinding::readWake(L, 4));
+    articulation.applyTorque(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), Body3DBinding::readWake(L, 4));
     return 0;
 }
 

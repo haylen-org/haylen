@@ -16,7 +16,7 @@
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
-class World;
+class PhysicsWorld3D;
 }
 
 namespace haylen::particles3d {
@@ -38,7 +38,7 @@ class ParticleMotion3D final {
     ParticleMotion3D(const ParticleMotion3D&) = delete;
     ParticleMotion3D& operator=(const ParticleMotion3D&) = delete;
 
-    void setCollisionWorld(std::shared_ptr<physics3d::World> world, std::uint32_t mask) noexcept;
+    void setCollisionWorld(std::shared_ptr<physics3d::PhysicsWorld3D> world, std::uint32_t mask) noexcept;
     void setCollisionHeights(std::shared_ptr<const HeightField3D> heights) noexcept;
     void setCollisionField(const PlacedDistanceField3D& value) noexcept;
     void setVectorField(const PlacedVectorField3D& value) noexcept;
@@ -113,7 +113,7 @@ class ParticleMotion3D final {
     std::vector<Pull> pulls;
     std::vector<math::Vec3> starts;
     physics3d::RayBatch3D rays;
-    std::shared_ptr<physics3d::World> collisionWorld;
+    std::shared_ptr<physics3d::PhysicsWorld3D> collisionWorld;
     std::uint32_t collisionMask = ~std::uint32_t{0};
     std::shared_ptr<const HeightField3D> collisionHeights;
     PlacedDistanceField3D collisionField;

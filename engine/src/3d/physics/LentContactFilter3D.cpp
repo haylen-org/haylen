@@ -9,7 +9,7 @@ bool LentContactFilter3D::validate(HaylenHandle first, HaylenHandle second) noex
 }
 
 ContactFilter3DClient::ContactMaterial LentContactFilter3D::adjust(const ContactFilter3DClient::Contact& contact, const ContactFilter3DClient::ContactMaterial& material) {
-    const Simulation::Event received = ContractTypes3D::fromContract(contact);
+    const Simulation3D::Event received = ContractTypes3D::fromContract(contact);
     ContactListener3D::Settings adjusted = ContractTypes3D::fromContract(material);
     handler.adjust(received, adjusted);
     return ContractTypes3D::toContract(adjusted);

@@ -10,11 +10,11 @@
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/QueryFilter2D.hpp"
+#include "haylen/2d/physics/PhysicsQueryFilter2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Ray2D.hpp"
@@ -33,22 +33,22 @@ class WorldQueries2D final {
         All,
     };
 
-    explicit WorldQueries2D(World2D& owner) noexcept : world(owner) {}
+    explicit WorldQueries2D(PhysicsWorld2D& owner) noexcept : world(owner) {}
 
     WorldQueries2D(const WorldQueries2D&) = delete;
     WorldQueries2D& operator=(const WorldQueries2D&) = delete;
 
     // Returns the hit that the collection keeps, and fills `hits` with every hit for `Collect::All`.
-    [[nodiscard]] std::optional<RaycastHit2D> castRay(const math::Ray2D& ray, Collect collect, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits);
-    [[nodiscard]] std::optional<RaycastHit2D> castShape(const CollisionShape2D& shape, const Body2D::Transform& start, math::Vec2 motion, Collect collect, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits);
+    [[nodiscard]] std::optional<RaycastHit2D> castRay(const math::Ray2D& ray, Collect collect, const PhysicsQueryFilter2D& filter, std::vector<RaycastHit2D>* hits);
+    [[nodiscard]] std::optional<RaycastHit2D> castShape(const CollisionShape2D& shape, const Body2D::Transform& start, math::Vec2 motion, Collect collect, const PhysicsQueryFilter2D& filter, std::vector<RaycastHit2D>* hits);
 
-    void overlapShape(const CollisionShape2D& shape, const Body2D::Transform& transform, std::vector<Body2D>& bodies, const QueryFilter2D& filter);
-    void queryPoint(math::Vec2 point, std::vector<Body2D>& bodies, const QueryFilter2D& filter);
-    void queryCircle(const math::Circle2D& circle, std::vector<Body2D>& bodies, const QueryFilter2D& filter);
-    void queryRect(const math::Rect2D& rect, std::vector<Body2D>& bodies, const QueryFilter2D& filter);
-    void pick(math::Vec2 point, float radius, std::vector<Body2D>& bodies, const QueryFilter2D& filter);
-    void raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter);
-    void raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion, core::Lifetime owner);
+    void overlapShape(const CollisionShape2D& shape, const Body2D::Transform& transform, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter);
+    void queryPoint(math::Vec2 point, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter);
+    void queryCircle(const math::Circle2D& circle, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter);
+    void queryRect(const math::Rect2D& rect, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter);
+    void pick(math::Vec2 point, float radius, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter);
+    void raycastBatch(RayBatch2D& batch, const PhysicsQueryFilter2D& filter);
+    void raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const PhysicsQueryFilter2D& filter, std::function<void()> completion, core::Lifetime owner);
 
   private:
     // The hits that one cast gathers, as the simulation finds them and as the cast returns them.
@@ -85,7 +85,7 @@ class WorldQueries2D final {
     [[nodiscard]] static Simulation2D::Collect toCollect(Collect collect) noexcept;
 
     // Checks the bodies to ignore and returns the filter of the simulation with their ids, which the call reuses.
-    [[nodiscard]] Simulation2D::QueryFilter resolveFilter(const QueryFilter2D& filter);
+    [[nodiscard]] Simulation2D::QueryFilter resolveFilter(const PhysicsQueryFilter2D& filter);
 
     // The ray as far as it reaches within the space that a world holds, or nothing for a ray that reaches nowhere.
     [[nodiscard]] std::optional<math::Ray2D> reachOf(const math::Ray2D& ray) const noexcept;
@@ -94,13 +94,13 @@ class WorldQueries2D final {
     [[nodiscard]] RaycastHit2D toHit(const Simulation2D::Hit& hit, float length) const noexcept;
 
     // Picks the hit of a cast that gathered every hit, after sorting them from its start, and fills `hits` with the ones that `accept` takes for `Collect::All`.
-    [[nodiscard]] static std::optional<RaycastHit2D> finish(std::vector<RaycastHit2D>& candidates, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits);
+    [[nodiscard]] static std::optional<RaycastHit2D> finish(std::vector<RaycastHit2D>& candidates, const PhysicsQueryFilter2D& filter, std::vector<RaycastHit2D>* hits);
 
     void toBodies(std::vector<Body2D>& bodies) const;
-    void prepareBatch(const RayBatch2D& batch, const QueryFilter2D& filter) const;
+    void prepareBatch(const RayBatch2D& batch, const PhysicsQueryFilter2D& filter) const;
     void castBatchRays(RayBatch2D& batch, std::size_t begin, std::size_t end, const Simulation2D::QueryFilter& filter) const;
 
-    World2D& world;
+    PhysicsWorld2D& world;
     std::vector<Simulation2D::BodyId> ignored;
     std::vector<Simulation2D::BodyId> found;
     // A deque keeps the storage of the casts around a nested cast in place while it grows.

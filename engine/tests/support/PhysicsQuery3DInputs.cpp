@@ -22,18 +22,18 @@ std::shared_ptr<const physics3d::CollisionShape3D> PhysicsQuery3DInputs::make(Sc
 
 PhysicsQuery3DInputs::Scene* PhysicsQuery3DInputs::makeScene() {
     auto* const scene = new Scene;
-    scene->world = std::make_unique<physics3d::World>(physics3d::WorldSettings{}, scene->backend);
+    scene->world = std::make_unique<physics3d::PhysicsWorld3D>(physics3d::WorldSettings3D{}, scene->backend);
     const std::shared_ptr<const physics3d::CollisionShape3D> box = make(*scene, physics3d::CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
     const std::vector<std::shared_ptr<const physics3d::CollisionShape3D>> statics{
         make(*scene, physics3d::CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}), make(*scene, physics3d::CollisionShape3D::Mesh{.positions = {0.0F, 0.0F, 0.0F, 4.0F, 0.0F, 0.0F, 0.0F, 0.0F, 4.0F, 4.0F, 0.0F, 4.0F}, .indices = {0, 2, 1, 1, 2, 3}}), make(*scene, physics3d::CollisionShape3D::HeightField{.heights = {0.0F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, 0.0F, 1.0F, 0.0F}, .sampleCount = 3}), make(*scene, physics3d::CollisionShape3D::Plane{.distance = -20.0F}), make(*scene, physics3d::CollisionShape3D::StaticCompound{.children = {{.shape = box, .position = {-1.0F, 0.0F, 0.0F}}, {.shape = box, .position = {1.0F, 0.0F, 0.0F}}}}), make(*scene, physics3d::CollisionShape3D::ConvexHull{.points = {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}}}), make(*scene, physics3d::CollisionShape3D::Capsule{}), make(*scene, physics3d::CollisionShape3D::Cylinder{}),
     };
     for (std::size_t index = 0; index < statics.size(); ++index) {
         const float place = static_cast<float>(index) * 5.0F - 20.0F;
-        scene->world->addBody({.type = physics3d::Body::Type::Static, .shape = statics[index], .position = {place, 0.0F, place}});
+        scene->world->addBody({.type = physics3d::Body3D::Type::Static, .shape = statics[index], .position = {place, 0.0F, place}});
     }
 
     scene->world->addBody({.shape = make(*scene, physics3d::CollisionShape3D::Sphere{}), .position = {0.0F, 3.0F, 0.0F}});
-    scene->world->addBody({.type = physics3d::Body::Type::Static, .shape = box, .position = {0.0F, 6.0F, 0.0F}, .sensor = true});
+    scene->world->addBody({.type = physics3d::Body3D::Type::Static, .shape = box, .position = {0.0F, 6.0F, 0.0F}, .sensor = true});
     scene->probes = {
         make(*scene, physics3d::CollisionShape3D::Sphere{.radius = 0.3F}), box, make(*scene, physics3d::CollisionShape3D::Capsule{.height = 1.0F, .radius = 0.2F}), statics[4], statics[5], statics[3], make(*scene, physics3d::CollisionShape3D::Scaled{.shape = box, .scale = {2.0F, 0.5F, -1.0F}}),
     };
@@ -60,10 +60,10 @@ void PhysicsQuery3DInputs::runQuery(Scene& scene, std::uint8_t kind, std::span<c
     const math::Quat rotation = std::isfinite(turnLength) && turnLength > 0.0F ? turn.getNormalized() : turn;
     const physics3d::CollisionShape3D& probe = *scene.probes[(kind / 8) % scene.probes.size()];
     const physics3d::PhysicsQueryFilter3D filter{.mask = std::bit_cast<std::uint32_t>(value(11)), .sensors = (kind & 0x80U) != 0};
-    physics3d::World& world = *scene.world;
+    physics3d::PhysicsWorld3D& world = *scene.world;
     std::vector<physics3d::RaycastHit3D> hits;
     std::vector<physics3d::ShapeHit3D> overlaps;
-    std::vector<physics3d::Body> bodies;
+    std::vector<physics3d::Body3D> bodies;
     switch (kind % 8) {
     case 0:
         static_cast<void>(world.raycast({.origin = point, .direction = direction, .length = value(6)}, filter));

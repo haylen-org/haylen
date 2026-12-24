@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "2d/navigation/NavMeshBinding.hpp"
+#include "2d/navigation/NavMesh2DBinding.hpp"
 #include "2d/navigation/Navigation2DBinding.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/core/Engine.hpp"

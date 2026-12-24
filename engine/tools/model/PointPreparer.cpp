@@ -4,18 +4,18 @@
 #include <cstring>
 #include <utility>
 
-#include "3d/gltf/FormatNames.hpp"
-#include "3d/gltf/Quantizer.hpp"
-#include "3d/graphics/GltfMesh3D.hpp"
+#include "3d/gltf/FormatNames3D.hpp"
+#include "3d/gltf/Quantizer3D.hpp"
+#include "3d/graphics/GltfMeshReader3D.hpp"
 #include "3d/graphics/PointOctree3D.hpp"
 #include "model/AccessorWriter.hpp"
 
 namespace haylen::tools::model {
 
-std::vector<PointPreparer::Cloud> PointPreparer::prepare(GltfRepacker& repacker, const gltf::Document& document, std::uint64_t fewest) {
+std::vector<PointPreparer::Cloud> PointPreparer::prepare(GltfRepacker& repacker, const gltf::GltfDocument3D& document, std::uint64_t fewest) {
     std::vector<Cloud> clouds;
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
-        const std::vector<gltf::Mesh::Primitive>& primitives = document.meshes[mesh].primitives;
+        const std::vector<gltf::GltfMesh3D::Primitive>& primitives = document.meshes[mesh].primitives;
         for (std::size_t primitive = 0; primitive < primitives.size(); ++primitive) {
             if (!splits(document, primitives[primitive], fewest)) {
                 continue;
@@ -29,14 +29,14 @@ std::vector<PointPreparer::Cloud> PointPreparer::prepare(GltfRepacker& repacker,
     }
 
     if (!clouds.empty()) {
-        GltfRepacker::markExtension(repacker.getJson(), gltf::FormatNames::kPointOctree, false);
+        GltfRepacker::markExtension(repacker.getJson(), gltf::FormatNames3D::kPointOctree, false);
     }
 
     return clouds;
 }
 
-bool PointPreparer::splits(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::uint64_t fewest) {
-    if (primitive.mode != gltf::Mesh::Primitive::Mode::Points || primitive.gaussianSplatting || primitive.octree || !primitive.targets.empty() || primitive.findAttribute("JOINTS_0")) {
+bool PointPreparer::splits(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, std::uint64_t fewest) {
+    if (primitive.mode != gltf::GltfMesh3D::Primitive::Mode::Points || primitive.gaussianSplatting || primitive.octree || !primitive.targets.empty() || primitive.findAttribute("JOINTS_0")) {
         return false;
     }
 
@@ -44,9 +44,9 @@ bool PointPreparer::splits(const gltf::Document& document, const gltf::Mesh::Pri
     return positions && document.accessors[primitive.indices.value_or(*positions)].count > fewest;
 }
 
-PointPreparer::Cloud PointPreparer::split(GltfRepacker& repacker, const gltf::Document& document, const gltf::Mesh::Primitive& primitive, core::Json& written) {
-    const std::vector<math::Vec3> positions = graphics3d::GltfMesh3D::readVec3(document, *primitive.findAttribute("POSITION"));
-    std::vector<std::uint32_t> vertices = graphics3d::GltfMesh3D::readCorners(document, primitive, positions.size());
+PointPreparer::Cloud PointPreparer::split(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, core::Json& written) {
+    const std::vector<math::Vec3> positions = graphics3d::GltfMeshReader3D::readVec3(document, *primitive.findAttribute("POSITION"));
+    std::vector<std::uint32_t> vertices = graphics3d::GltfMeshReader3D::readCorners(document, primitive, positions.size());
     std::vector<math::Vec3> points(vertices.size());
     std::ranges::transform(vertices, points.begin(), [&positions](std::uint32_t vertex) { return positions[vertex]; });
 
@@ -60,21 +60,21 @@ PointPreparer::Cloud PointPreparer::split(GltfRepacker& repacker, const gltf::Do
 
     // Positions take floats with the bounds of the points that stay.
     core::Json attributes = core::Json::object();
-    attributes["POSITION"] = repacker.add(AccessorWriter::writeFloats(AccessorWriter::asFloats(moved), gltf::Accessor::Type::Vec3, moved.size(), true, GltfRepacker::Use::Points));
-    for (const gltf::Mesh::Attribute& attribute : primitive.attributes) {
+    attributes["POSITION"] = repacker.add(AccessorWriter::writeFloats(AccessorWriter::asFloats(moved), gltf::GltfAccessor3D::Type::Vec3, moved.size(), true, GltfRepacker::Use::Points));
+    for (const gltf::GltfMesh3D::Attribute& attribute : primitive.attributes) {
         if (attribute.name != "POSITION") {
             attributes[attribute.name] = repacker.add(shrink(attribute, reorder(repacker.readAccessor(attribute.accessor, GltfRepacker::Use::Points), ordered)));
         }
     }
 
     if (primitive.findAttribute("NORMAL")) {
-        GltfRepacker::markExtension(repacker.getJson(), gltf::Quantizer::kExtension, true);
+        GltfRepacker::markExtension(repacker.getJson(), gltf::Quantizer3D::kExtension, true);
     }
 
     const graphics3d::PointOctree3D::Node& root = build.octree.getNodes().front();
     written["attributes"] = std::move(attributes);
     written.erase("indices");
-    written["extensions"][gltf::FormatNames::kPointOctree] = {{"bufferView", repacker.addResource(build.octree.write())}, {"corner", {root.corner.x, root.corner.y, root.corner.z}}, {"size", root.size}};
+    written["extensions"][gltf::FormatNames3D::kPointOctree] = {{"bufferView", repacker.addResource(build.octree.write())}, {"corner", {root.corner.x, root.corner.y, root.corner.z}}, {"size", root.size}};
     written["extensions"].erase("KHR_draco_mesh_compression");
     return {.mesh = 0, .pointsBefore = vertices.size(), .points = ordered.size(), .nodes = build.octree.getNodes().size()};
 }
@@ -94,8 +94,8 @@ GltfRepacker::Data PointPreparer::reorder(GltfRepacker::Data data, std::span<con
 }
 
 // Floats of normals and of colors that lie between 0 and 1 take fewer bits, and every other attribute keeps the numbers that it stores.
-GltfRepacker::Data PointPreparer::shrink(const gltf::Mesh::Attribute& attribute, GltfRepacker::Data data) {
-    using Component = gltf::Accessor::ComponentType;
+GltfRepacker::Data PointPreparer::shrink(const gltf::GltfMesh3D::Attribute& attribute, GltfRepacker::Data data) {
+    using Component = gltf::GltfAccessor3D::ComponentType;
     if (data.componentType != Component::Float || (attribute.name != "NORMAL" && attribute.name != "COLOR_0")) {
         return data;
     }
@@ -106,7 +106,7 @@ GltfRepacker::Data PointPreparer::shrink(const gltf::Mesh::Attribute& attribute,
         return AccessorWriter::writeNormalized(values, data.type, data.count, Component::Byte, data.use);
     }
 
-    return gltf::Quantizer::isUnitRange(values) ? AccessorWriter::writeNormalized(values, data.type, data.count, Component::UnsignedShort, data.use) : data;
+    return gltf::Quantizer3D::isUnitRange(values) ? AccessorWriter::writeNormalized(values, data.type, data.count, Component::UnsignedShort, data.use) : data;
 }
 
 } // namespace haylen::tools::model

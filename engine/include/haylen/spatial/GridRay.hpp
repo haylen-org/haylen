@@ -10,7 +10,7 @@
 
 namespace haylen::spatial {
 
-// Walks the cells that a ray crosses on a grid of equal cells whose first cell starts at the world origin, with the digital differential analyzer of Amanatides and Woo, in the dimension of the bounds `Bounds`. A ray through an exact edge or corner of cells steps along x first, then y. The dimensions take it through `spatial2d::GridRay` and `spatial3d::GridRay`, which name each cell with the cell of their dimension.
+// Walks the cells that a ray crosses on a grid of equal cells whose first cell starts at the world origin, with the digital differential analyzer of Amanatides and Woo, in the dimension of the bounds `Bounds`. A ray through an exact edge or corner of cells steps along x first, then y. The dimensions take it through `spatial2d::GridRay2D` and `spatial3d::GridRay3D`, which name each cell with the cell of their dimension.
 template <typename Bounds> class GridRay final {
   public:
     using Geometry = Space<Bounds>;

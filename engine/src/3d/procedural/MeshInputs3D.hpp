@@ -16,7 +16,7 @@
 #include "haylen/3d/procedural/TreeSkeleton3D.hpp"
 #include "haylen/3d/procedural/VoxelMesher3D.hpp"
 #include "haylen/3d/procedural/VoxelVolume3D.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -51,8 +51,8 @@ class MeshInputs3D final {
     };
 
     struct BlockBox {
-        spatial3d::Cell first{};
-        spatial3d::Cell size{};
+        spatial3d::Cell3D first{};
+        spatial3d::Cell3D size{};
         float spacing = 1.0F;
         bool isBordered = false;
         std::vector<VoxelVolume3D::Block> blocks{};

@@ -380,9 +380,9 @@ TEST(DeviceTest, GeneratesTheMipmapsOfARenderTargetAfterEachPass) {
     // clang-format off
     static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&target, &plain](core::Engine& drawing) {
         graphics2d::Renderer2D& renderer = drawing.getService<graphics2d::Renderer2D>();
-        renderer.beginTarget(target, graphics2d::Camera{});
+        renderer.beginTarget(target, graphics2d::Camera2D{});
         renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
-        renderer.beginTarget(plain, graphics2d::Camera{});
+        renderer.beginTarget(plain, graphics2d::Camera2D{});
         renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
         drawing.getFrameComposer().beginCapture(target);
         renderer.beginScreen();

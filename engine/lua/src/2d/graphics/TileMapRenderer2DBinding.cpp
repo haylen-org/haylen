@@ -4,8 +4,8 @@
 
 #include <string_view>
 
-#include "2d/tiled/TiledBinding.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "2d/tiled/Tiled2DBinding.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -41,7 +41,7 @@ haylen::graphics2d::TileMapRenderer2D::View TileMapRenderer2DBinding::readView(l
         return {};
     }
 
-    return {.center = lua::Userdata::check<haylen::graphics2d::Camera>(L, index).getRenderPosition(), .visible = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().getCanvasBounds()};
+    return {.center = lua::Userdata::check<haylen::graphics2d::Camera2D>(L, index).getRenderPosition(), .visible = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().getCanvasBounds()};
 }
 
 // Reads the options of the order of a draw with `x`, `y` and `ysort`, where `x` and `y` place the map origin in the world.

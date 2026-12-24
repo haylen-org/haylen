@@ -5,20 +5,20 @@
 #include <stdexcept>
 
 #include "haylen/2d/physics/Hearing2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Sight2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
 
-Senses2D::Senses2D(World2D& owner) : world(owner) {
+Senses2D::Senses2D(PhysicsWorld2D& owner) : world(owner) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 2D physics world was destroyed.");
     }
 
-    hook = world.addStepHook(World2D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld2D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
     destroyHook = world.addDestroyHook([this] { destroy(); });
 }
 

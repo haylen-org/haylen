@@ -9,7 +9,7 @@
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
-#include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/2d/physics/PhysicsMaterial2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -53,8 +53,8 @@ class Converter2D final {
     [[nodiscard]] static b2QueryFilter toQueryFilter(std::uint32_t mask) noexcept;
 
     // Converts a material with the tangent speed in meters per second.
-    [[nodiscard]] static b2SurfaceMaterial toSurfaceMaterial(const Material2D& material, float scale) noexcept;
-    [[nodiscard]] static b2ShapeDef toShapeDef(const Material2D& material, const CollisionFilter2D& filter, bool sensor, const Body2D::Events& events, float scale) noexcept;
+    [[nodiscard]] static b2SurfaceMaterial toSurfaceMaterial(const PhysicsMaterial2D& material, float scale) noexcept;
+    [[nodiscard]] static b2ShapeDef toShapeDef(const PhysicsMaterial2D& material, const CollisionFilter2D& filter, bool sensor, const Body2D::Events& events, float scale) noexcept;
     // The child of a compound that a part belongs to, which the part keeps as its user data, and nothing for a part of another shape or a part that is gone.
     [[nodiscard]] static void* toUserData(std::optional<std::uint32_t> child) noexcept;
     [[nodiscard]] static std::optional<std::uint32_t> toChild(b2ShapeId part) noexcept;

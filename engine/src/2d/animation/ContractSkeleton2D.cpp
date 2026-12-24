@@ -7,11 +7,11 @@
 
 namespace haylen::animation2d {
 
-Skeleton2DClient::Transform ContractSkeleton2D::toContract(const nodes2d::Placement2D& transform) noexcept {
+Skeleton2DClient::Transform ContractSkeleton2D::toContract(const nodes2d::NodePlacement2D& transform) noexcept {
     return {.position = transform.position, .rotation = transform.rotation, .scale = transform.scale};
 }
 
-nodes2d::Placement2D ContractSkeleton2D::fromContract(const Skeleton2DClient::Transform& transform) noexcept {
+nodes2d::NodePlacement2D ContractSkeleton2D::fromContract(const Skeleton2DClient::Transform& transform) noexcept {
     return {.position = transform.position, .rotation = transform.rotation, .scale = transform.scale};
 }
 

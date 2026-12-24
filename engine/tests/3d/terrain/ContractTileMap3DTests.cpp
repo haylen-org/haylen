@@ -10,8 +10,8 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
 #include "haylen/3d/terrain/TileOrientation3D.hpp"
@@ -51,7 +51,7 @@ class ContractTileMap3DTest : public ::testing::Test {
 
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-digger", .entry = &haylen_plugin_c_digger}, {.id = "c-room", .entry = &haylen_plugin_c_room}}}};
     std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
-    std::shared_ptr<physics3d::World> physics = app.engine().getService<physics3d::Physics3DPlugin>().getWorld(*nodesWorld);
+    std::shared_ptr<physics3d::PhysicsWorld3D> physics = app.engine().getService<physics3d::Physics3DPlugin>().getWorld(*nodesWorld);
     std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
     nodes3d::Node3D node = tree->add({});
     std::string refusal;

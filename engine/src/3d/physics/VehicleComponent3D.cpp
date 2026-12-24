@@ -12,9 +12,9 @@
 #include "3d/nodes/NodePlacer3D.hpp"
 #include "3d/physics/ComponentValues3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Backend.hpp"
+#include "haylen/3d/physics/Backend3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::physics3d {
@@ -86,7 +86,7 @@ void VehicleComponent3D::Pool::apply(std::size_t index) {
 
 // A vehicle builds once its tree has a world, builds again when it or its wheels changed, and then places its nodes. A vehicle whose tree lost its world or whose node is off lets go of what it built, and one that does not build waits for a change of itself, its wheels or its world.
 void VehicleComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
-    const std::shared_ptr<World> world = worlds->find(tree);
+    const std::shared_ptr<PhysicsWorld3D> world = worlds->find(tree);
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Vehicle& vehicle = *vehicles[index];
         if (!world || batch.active[index] == 0) {
@@ -165,14 +165,14 @@ void VehicleComponent3D::Pool::gather(Vehicle& vehicle) {
     vehicle.childCount = vehicle.node.getChildCount();
 }
 
-void VehicleComponent3D::Pool::build(Vehicle& vehicle, const std::shared_ptr<World>& world) const {
-    std::optional<Body> chassis;
+void VehicleComponent3D::Pool::build(Vehicle& vehicle, const std::shared_ptr<PhysicsWorld3D>& world) const {
+    std::optional<Body3D> chassis;
     if (isBuilt(vehicle)) {
         chassis = vehicle.wheeled ? vehicle.wheeled->getBody() : vehicle.tracked->getBody();
     }
 
     const bool sameWorld = vehicle.world == world && chassis && chassis->isValid();
-    const Body::Transform start = sameWorld ? chassis->getTransform() : Body::Transform{.position = vehicle.node.getWorldPosition(), .rotation = vehicle.node.getWorldRotation()};
+    const Body3D::Transform start = sameWorld ? chassis->getTransform() : Body3D::Transform{.position = vehicle.node.getWorldPosition(), .rotation = vehicle.node.getWorldRotation()};
     const math::Vec3 linear = sameWorld ? chassis->getLinearVelocity() : math::Vec3{};
     const math::Vec3 angular = sameWorld ? chassis->getAngularVelocity() : math::Vec3{};
     const std::optional<int> gear = sameWorld ? findGear(vehicle) : std::nullopt;
@@ -197,7 +197,7 @@ void VehicleComponent3D::Pool::build(Vehicle& vehicle, const std::shared_ptr<Wor
         throw std::invalid_argument("The vehicle of the node \"" + vehicle.node.getPath() + "\" does not build. " + error.what());
     }
 
-    Body body = vehicle.wheeled ? vehicle.wheeled->getBody() : vehicle.tracked->getBody();
+    Body3D body = vehicle.wheeled ? vehicle.wheeled->getBody() : vehicle.tracked->getBody();
     body.setLinearVelocity(linear);
     body.setAngularVelocity(angular);
     if (gear && vehicle.wheeled) {
@@ -222,7 +222,7 @@ std::optional<int> VehicleComponent3D::Pool::findGear(const Vehicle& vehicle) {
     return vehicle.tracked ? std::optional(vehicle.tracked->getGear()) : std::nullopt;
 }
 
-nodes3d::Node3D VehicleComponent3D::Pool::findNode(const Body& body) const noexcept {
+nodes3d::Node3D VehicleComponent3D::Pool::findNode(const Body3D& body) const noexcept {
     for (const std::unique_ptr<Vehicle>& vehicle : vehicles) {
         if (isBuilt(*vehicle) && (vehicle->wheeled ? vehicle->wheeled->getBody() : vehicle->tracked->getBody()) == body) {
             return vehicle->node;
@@ -233,7 +233,7 @@ nodes3d::Node3D VehicleComponent3D::Pool::findNode(const Body& body) const noexc
 }
 
 // The driven wheels that share an axle split a differential, left of the middle first, and a driven wheel alone on its axle takes one of its own, as the rear wheel of a motorcycle does. The engine splits its torque evenly between them, and every axle of two wheels gets an anti-roll bar.
-WheeledVehicle3D::Options VehicleComponent3D::Pool::wheeledOptions(const Vehicle& vehicle, const World& world) const {
+WheeledVehicle3D::Options VehicleComponent3D::Pool::wheeledOptions(const Vehicle& vehicle, const PhysicsWorld3D& world) const {
     const Settings& settings = vehicle.settings;
     WheeledVehicle3D::Options options{.shape = world.getBackend().createShape({.geometry = CollisionShape3D::Box{.size = settings.size}}), .mass = settings.mass, .centerOfMass = settings.centerOfMass, .maxPitchRollAngle = settings.maxPitchRollAngle, .steeringSpeed = settings.steeringSpeed};
     options.engine.maxTorque = settings.maxTorque;
@@ -291,7 +291,7 @@ WheeledVehicle3D::Options VehicleComponent3D::Pool::wheeledOptions(const Vehicle
 }
 
 // Each track takes the wheels of its side in the order of the children, and its driven wheel is the first of them that the engine drives.
-TrackedVehicle3D::Options VehicleComponent3D::Pool::trackedOptions(const Vehicle& vehicle, const World& world) const {
+TrackedVehicle3D::Options VehicleComponent3D::Pool::trackedOptions(const Vehicle& vehicle, const PhysicsWorld3D& world) const {
     const Settings& settings = vehicle.settings;
     TrackedVehicle3D::Options options{.shape = world.getBackend().createShape({.geometry = CollisionShape3D::Box{.size = settings.size}}), .mass = settings.mass, .centerOfMass = settings.centerOfMass, .maxPitchRollAngle = settings.maxPitchRollAngle};
     options.engine.maxTorque = settings.maxTorque;
@@ -324,9 +324,9 @@ TrackedVehicle3D::Options VehicleComponent3D::Pool::trackedOptions(const Vehicle
 }
 
 void VehicleComponent3D::Pool::place(Vehicle& vehicle) const {
-    const Body body = vehicle.wheeled ? vehicle.wheeled->getBody() : vehicle.tracked->getBody();
-    const Body::Transform chassis = body.getTransform();
-    const Body::Transform shown = vehicle.world->isInterpolating() && clock != nullptr ? vehicle.world->getInterpolatedTransform(body, static_cast<float>(clock->getInterpolation())) : chassis;
+    const Body3D body = vehicle.wheeled ? vehicle.wheeled->getBody() : vehicle.tracked->getBody();
+    const Body3D::Transform chassis = body.getTransform();
+    const Body3D::Transform shown = vehicle.world->isInterpolating() && clock != nullptr ? vehicle.world->getInterpolatedTransform(body, static_cast<float>(clock->getInterpolation())) : chassis;
     if (nodes3d::NodePlacer3D::placeInWorld(vehicle.node, shown.position)) {
         vehicle.node.setWorldRotation(shown.rotation);
     }

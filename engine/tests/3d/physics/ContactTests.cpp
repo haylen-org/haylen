@@ -9,10 +9,10 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/ContactListener3D.hpp"
 #include "haylen/3d/physics/ContactRules3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
 #include "support/AllocationTracker.hpp"
@@ -34,7 +34,7 @@ class PhysicsContact3DTest : public ::testing::Test {
         std::size_t wakes = 0;
         std::size_t sleeps = 0;
 
-        void add(const World& world) {
+        void add(const PhysicsWorld3D& world) {
             begins += world.getContactBegins().size();
             persists += world.getContactPersists().size();
             ends += world.getContactEnds().size();
@@ -49,14 +49,14 @@ class PhysicsContact3DTest : public ::testing::Test {
     // Lets every pair touch, makes every contact bounce fully and refuses the pairs of one body.
     class BouncyListener final : public ContactListener3D {
       public:
-        [[nodiscard]] bool validate(const Body& first, const Body& second) override {
+        [[nodiscard]] bool validate(const Body3D& first, const Body3D& second) override {
             return first != refused && second != refused;
         }
         void adjust(const ContactEvent3D&, Settings& settings) override {
             settings.restitution = 1.0F;
         }
 
-        Body refused;
+        Body3D refused;
     };
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry) const {
@@ -64,11 +64,11 @@ class PhysicsContact3DTest : public ::testing::Test {
     }
 
     // A floor whose top lies at zero, a hundred meters wide.
-    Body addFloor(World& world, Body::Events events = {}) const {
-        return world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {100.0F, 1.0F, 100.0F}}), .position = {0.0F, -0.5F, 0.0F}, .events = events});
+    Body3D addFloor(PhysicsWorld3D& world, Body3D::Events events = {}) const {
+        return world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {100.0F, 1.0F, 100.0F}}), .position = {0.0F, -0.5F, 0.0F}, .events = events});
     }
 
-    static Counts run(World& world, int steps) {
+    static Counts run(PhysicsWorld3D& world, int steps) {
         Counts counts;
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
@@ -78,14 +78,14 @@ class PhysicsContact3DTest : public ::testing::Test {
         return counts;
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
     std::shared_ptr<const CollisionShape3D> ball = make(CollisionShape3D::Sphere{.radius = 0.5F});
 };
 
 TEST_F(PhysicsContact3DTest, BeginsAContactOnceWithItsNormalPointsAndTheImpulseOfTheSolver) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
-    const Body dropped = world.addBody({.shape = ball, .position = {0.0F, 2.0F, 0.0F}});
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
+    const Body3D dropped = world.addBody({.shape = ball, .position = {0.0F, 2.0F, 0.0F}});
 
     bool begun = false;
     for (int step = 0; step < 120 && !begun; ++step) {
@@ -110,9 +110,9 @@ TEST_F(PhysicsContact3DTest, BeginsAContactOnceWithItsNormalPointsAndTheImpulseO
 
 // A ball at rest presses on the floor with its weight, so the solver applies its weight over one step at the point it rests on.
 TEST_F(PhysicsContact3DTest, ReportsTheWeightOfABodyAtRestInTheImpulseOfAPersistingContact) {
-    World world({.sleepEnabled = false}, backend);
+    PhysicsWorld3D world({.sleepEnabled = false}, backend);
     addFloor(world);
-    const Body resting = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}, .events = {.persist = true}});
+    const Body3D resting = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}, .events = {.persist = true}});
     static_cast<void>(run(world, 60));
 
     world.step(kStep);
@@ -125,12 +125,12 @@ TEST_F(PhysicsContact3DTest, ReportsTheWeightOfABodyAtRestInTheImpulseOfAPersist
 
 // A crate that friction holds on a slope presses into the slope with the part of its weight across the slope, and the friction of the contact holds against the part along it, while its points lie where the bodies overlap.
 TEST_F(PhysicsContact3DTest, ReportsTheFrictionThatHoldsACrateOnASlopeInTheTangentImpulse) {
-    World world({.sleepEnabled = false}, backend);
+    PhysicsWorld3D world({.sleepEnabled = false}, backend);
     const float angle = 0.35F;
     const math::Quat tilt = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, angle);
-    world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {20.0F, 1.0F, 20.0F}}), .rotation = tilt, .friction = 1.0F});
+    world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {20.0F, 1.0F, 20.0F}}), .rotation = tilt, .friction = 1.0F});
     const math::Vec3 above = tilt.rotate({0.0F, 1.0F, 0.0F});
-    const Body crate = world.addBody({.shape = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}), .position = above, .rotation = tilt, .friction = 1.0F, .events = {.persist = true}});
+    const Body3D crate = world.addBody({.shape = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}), .position = above, .rotation = tilt, .friction = 1.0F, .events = {.persist = true}});
     static_cast<void>(run(world, 120));
 
     world.step(kStep);
@@ -149,9 +149,9 @@ TEST_F(PhysicsContact3DTest, ReportsTheFrictionThatHoldsACrateOnASlopeInTheTange
 }
 
 TEST_F(PhysicsContact3DTest, EndsAContactOnceWhenTheBodiesPartAndWhenABodyGoes) {
-    World world({.sleepEnabled = false}, backend);
+    PhysicsWorld3D world({.sleepEnabled = false}, backend);
     addFloor(world);
-    Body dropped = world.addBody({.shape = ball, .position = {0.0F, 0.6F, 0.0F}});
+    Body3D dropped = world.addBody({.shape = ball, .position = {0.0F, 0.6F, 0.0F}});
     const Counts landing = run(world, 30);
     EXPECT_EQ(landing.begins, 1U);
 
@@ -169,9 +169,9 @@ TEST_F(PhysicsContact3DTest, EndsAContactOnceWhenTheBodiesPartAndWhenABodyGoes) 
 
 // A body that falls asleep keeps its contacts without events, and a wake that finds the bodies still touching continues the contact without a new begin.
 TEST_F(PhysicsContact3DTest, KeepsTheContactsOfABodyThatSleepsAndContinuesThemWhenItWakes) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
-    Body resting = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}, .events = {.persist = true}});
+    Body3D resting = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}, .events = {.persist = true}});
     const Counts settled = run(world, 150);
     ASSERT_FALSE(resting.isAwake());
     EXPECT_EQ(settled.begins, 1U);
@@ -189,13 +189,13 @@ TEST_F(PhysicsContact3DTest, KeepsTheContactsOfABodyThatSleepsAndContinuesThemWh
 
 // A sleeping body that a falling ball strikes reads at rest, so the closing speed is the speed of the falling ball alone, and its contact with the floor goes on.
 TEST_F(PhysicsContact3DTest, MeasuresTheSpeedOfAContactWithTheVelocitiesAsTheStepBegan) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
-    const Body resting = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}});
+    const Body3D resting = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}});
     static_cast<void>(run(world, 150));
     ASSERT_FALSE(resting.isAwake());
 
-    const Body falling = world.addBody({.shape = ball, .position = {0.0F, 3.0F, 0.0F}});
+    const Body3D falling = world.addBody({.shape = ball, .position = {0.0F, 3.0F, 0.0F}});
     bool struck = false;
     std::size_t ends = 0;
     for (int step = 0; step < 120 && !struck; ++step) {
@@ -216,7 +216,7 @@ TEST_F(PhysicsContact3DTest, MeasuresTheSpeedOfAContactWithTheVelocitiesAsTheSte
 
 // Each collision step measures its contacts with the velocities that it began with, so a body at rest reads about 0 with several collision steps too.
 TEST_F(PhysicsContact3DTest, MeasuresABodyAtRestAsStillInEveryCollisionStep) {
-    World world({.collisionSteps = 2, .sleepEnabled = false}, backend);
+    PhysicsWorld3D world({.collisionSteps = 2, .sleepEnabled = false}, backend);
     addFloor(world);
     static_cast<void>(world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}, .events = {.persist = true}}));
     static_cast<void>(run(world, 60));
@@ -228,9 +228,9 @@ TEST_F(PhysicsContact3DTest, MeasuresABodyAtRestAsStillInEveryCollisionStep) {
 
 // The ball starts out of reach of the floor in the first collision step and strikes it in the second, so the two never part for a whole step.
 TEST_F(PhysicsContact3DTest, GoesOnWithAContactThatPartsAndMeetsAgainWithinOneStep) {
-    World world({.collisionSteps = 2, .sleepEnabled = false}, backend);
+    PhysicsWorld3D world({.collisionSteps = 2, .sleepEnabled = false}, backend);
     addFloor(world);
-    Body bouncing = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}});
+    Body3D bouncing = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}});
     ASSERT_EQ(run(world, 60).begins, 1U);
 
     bouncing.setPosition({0.0F, 0.53F, 0.0F});
@@ -241,10 +241,10 @@ TEST_F(PhysicsContact3DTest, GoesOnWithAContactThatPartsAndMeetsAgainWithinOneSt
 }
 
 TEST_F(PhysicsContact3DTest, EndsTheContactsOfASleepingBodyThatGoesOrIsTurnedOff) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
-    Body first = world.addBody({.shape = ball, .position = {-2.0F, 0.5F, 0.0F}});
-    Body second = world.addBody({.shape = ball, .position = {2.0F, 0.5F, 0.0F}});
+    Body3D first = world.addBody({.shape = ball, .position = {-2.0F, 0.5F, 0.0F}});
+    Body3D second = world.addBody({.shape = ball, .position = {2.0F, 0.5F, 0.0F}});
     static_cast<void>(run(world, 150));
     ASSERT_FALSE(first.isAwake() || second.isAwake());
 
@@ -260,9 +260,9 @@ TEST_F(PhysicsContact3DTest, EndsTheContactsOfASleepingBodyThatGoesOrIsTurnedOff
 
 // A sleeping body that wakes away from what it rested on ends that contact once, after its first step awake.
 TEST_F(PhysicsContact3DTest, EndsTheContactOfASleepingBodyThatWakesApartAfterItsFirstStepAwake) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
-    Body resting = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}});
+    Body3D resting = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}});
     static_cast<void>(run(world, 150));
     ASSERT_FALSE(resting.isAwake());
 
@@ -275,9 +275,9 @@ TEST_F(PhysicsContact3DTest, EndsTheContactOfASleepingBodyThatWakesApartAfterIts
 
 // A sensor that a ball falls through reports the ball entering once and leaving once, however many steps it spends inside.
 TEST_F(PhysicsContact3DTest, ReportsABodyEnteringAndLeavingASensorExactlyOnce) {
-    World world({}, backend);
-    const Body zone = world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {4.0F, 2.0F, 4.0F}}), .position = {0.0F, 5.0F, 0.0F}, .sensor = true});
-    const Body dropped = world.addBody({.shape = ball, .position = {0.0F, 8.0F, 0.0F}});
+    PhysicsWorld3D world({}, backend);
+    const Body3D zone = world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {4.0F, 2.0F, 4.0F}}), .position = {0.0F, 5.0F, 0.0F}, .sensor = true});
+    const Body3D dropped = world.addBody({.shape = ball, .position = {0.0F, 8.0F, 0.0F}});
 
     std::size_t begins = 0;
     std::size_t ends = 0;
@@ -299,11 +299,11 @@ TEST_F(PhysicsContact3DTest, ReportsABodyEnteringAndLeavingASensorExactlyOnce) {
 }
 
 TEST_F(PhysicsContact3DTest, RaisesOnlyTheEventsThatTheSwitchesOfTheBodiesAskFor) {
-    World world({.sleepEnabled = false, .hitThreshold = 3.0F}, backend);
+    PhysicsWorld3D world({.sleepEnabled = false, .hitThreshold = 3.0F}, backend);
     addFloor(world, {.contact = false, .sensor = false});
-    const Body quiet = world.addBody({.shape = ball, .position = {-3.0F, 0.6F, 0.0F}, .events = {.contact = false}});
-    const Body fast = world.addBody({.shape = ball, .position = {3.0F, 4.0F, 0.0F}, .events = {.contact = false, .persist = true, .hit = true}});
-    const Body slow = world.addBody({.shape = ball, .position = {0.0F, 0.55F, 0.0F}, .events = {.contact = false, .hit = true}});
+    const Body3D quiet = world.addBody({.shape = ball, .position = {-3.0F, 0.6F, 0.0F}, .events = {.contact = false}});
+    const Body3D fast = world.addBody({.shape = ball, .position = {3.0F, 4.0F, 0.0F}, .events = {.contact = false, .persist = true, .hit = true}});
+    const Body3D slow = world.addBody({.shape = ball, .position = {0.0F, 0.55F, 0.0F}, .events = {.contact = false, .hit = true}});
 
     const Counts counts = run(world, 120);
     EXPECT_EQ(counts.begins, 0U);
@@ -311,13 +311,13 @@ TEST_F(PhysicsContact3DTest, RaisesOnlyTheEventsThatTheSwitchesOfTheBodiesAskFor
     EXPECT_GT(counts.persists, 50U);
     EXPECT_LE(counts.persists, 120U);
     EXPECT_TRUE(quiet.isValid() && slow.isValid() && fast.isValid());
-    EXPECT_EQ(fast.getEvents(), (Body::Events{.contact = false, .persist = true, .hit = true}));
+    EXPECT_EQ(fast.getEvents(), (Body3D::Events{.contact = false, .persist = true, .hit = true}));
 }
 
 TEST_F(PhysicsContact3DTest, ReportsTheBodiesThatFallAsleepAndWakeWhenTheyAskForIt) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
-    Body dropped = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}, .events = {.sleep = true}});
+    Body3D dropped = world.addBody({.shape = ball, .position = {0.0F, 0.5F, 0.0F}, .events = {.sleep = true}});
     const Counts settled = run(world, 120);
     EXPECT_EQ(settled.sleeps, 1U);
     EXPECT_FALSE(dropped.isAwake());
@@ -329,11 +329,11 @@ TEST_F(PhysicsContact3DTest, ReportsTheBodiesThatFallAsleepAndWakeWhenTheyAskFor
 }
 
 TEST_F(PhysicsContact3DTest, LetsAContactListenerRefusePairsAndChangeTheirMaterial) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     BouncyListener listener;
-    const Body ghost = world.addBody({.shape = ball, .position = {-2.0F, 2.0F, 0.0F}});
-    const Body bouncer = world.addBody({.shape = ball, .position = {2.0F, 2.0F, 0.0F}, .linearDamping = 0.0F});
+    const Body3D ghost = world.addBody({.shape = ball, .position = {-2.0F, 2.0F, 0.0F}});
+    const Body3D bouncer = world.addBody({.shape = ball, .position = {2.0F, 2.0F, 0.0F}, .linearDamping = 0.0F});
     listener.refused = ghost;
     world.addContactListener(listener);
     world.addContactListener(listener);
@@ -358,10 +358,10 @@ TEST_F(PhysicsContact3DTest, LetsAContactListenerRefusePairsAndChangeTheirMateri
 TEST_F(PhysicsContact3DTest, KeepsApartThePairsThatTheRulesIgnoreAndGivesTheMaterialsThatTheyName) {
     constexpr std::uint32_t kGhost = 2;
     constexpr std::uint32_t kBouncy = 4;
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
-    const Body ghost = world.addBody({.shape = ball, .position = {-2.0F, 2.0F, 0.0F}, .filter = {.category = kGhost}});
-    const Body bouncer = world.addBody({.shape = ball, .position = {2.0F, 2.0F, 0.0F}, .linearDamping = 0.0F, .filter = {.category = kBouncy}});
+    const Body3D ghost = world.addBody({.shape = ball, .position = {-2.0F, 2.0F, 0.0F}, .filter = {.category = kGhost}});
+    const Body3D bouncer = world.addBody({.shape = ball, .position = {2.0F, 2.0F, 0.0F}, .linearDamping = 0.0F, .filter = {.category = kBouncy}});
     world.setContactRules({.ignoredCategories = {{.first = 1, .second = kGhost}}, .materials = {{.first = kBouncy, .restitution = 1.0F}}});
 
     EXPECT_THROW(world.setContactRules({.materials = {{.first = kBouncy, .friction = -1.0F}}}), std::invalid_argument);
@@ -386,7 +386,7 @@ TEST_F(PhysicsContact3DTest, ReportsTheSameEventsInTheSameOrderWhateverThreadsRe
     core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
     std::vector<std::vector<std::uint64_t>> orders;
     for (int run = 0; run < 2; ++run) {
-        World world({.threads = 4}, backend, &jobs);
+        PhysicsWorld3D world({.threads = 4}, backend, &jobs);
         addFloor(world);
         const std::shared_ptr<const CollisionShape3D> pebble = make(CollisionShape3D::Sphere{.radius = 0.2F});
         for (int index = 0; index < 1100; ++index) {
@@ -412,7 +412,7 @@ TEST_F(PhysicsContact3DTest, ReportsTheSameEventsInTheSameOrderWhateverThreadsRe
 
 // The lists of events grow to the most events of a step, after which steps with events allocate nothing.
 TEST_F(PhysicsContact3DTest, StepsWithContactEventsWithoutAllocating) {
-    World world({.sleepEnabled = false}, backend);
+    PhysicsWorld3D world({.sleepEnabled = false}, backend);
     addFloor(world, {.persist = true});
     for (int index = 0; index < 20; ++index) {
         world.addBody({.shape = ball, .position = {static_cast<float>(index) * 1.2F - 12.0F, 0.5F, 0.0F}, .events = {.persist = true, .hit = true}});

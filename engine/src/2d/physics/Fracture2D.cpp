@@ -6,8 +6,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Polygon2D.hpp"
@@ -79,7 +79,7 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
 std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     const math::Vec2 position = body.getPosition();
     const float rotation = body.getRotation();
-    World2D& world = *body.getWorld();
+    PhysicsWorld2D& world = *body.getWorld();
     const Simulation2D& simulation = world.getSimulation();
 
     // The polygons of the body, in its local frame, whose pieces take the material and filter of the body. The sensor parts of a solid body are no matter that breaks.

@@ -6,7 +6,7 @@
 #include <cmath>
 #include <vector>
 
-#include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
 #include "3d/physics/jolt/VehicleConstraintBuilder3D.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -16,7 +16,7 @@ WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body&
     for (const WheeledVehicle3D::Wheel& wheel : options.wheels) {
         JPH::Ref<JPH::WheelSettingsWV> joltWheel = new JPH::WheelSettingsWV;
         VehicleConstraintBuilder3D::setWheel(*joltWheel, wheel);
-        joltWheel->mSteeringAxis = Converter::toJolt(wheel.steeringAxis).Normalized();
+        joltWheel->mSteeringAxis = Converter3D::toJolt(wheel.steeringAxis).Normalized();
         joltWheel->mMaxSteerAngle = wheel.maxSteerAngle;
         joltWheel->mMaxBrakeTorque = wheel.maxBrakeTorque;
         joltWheel->mMaxHandBrakeTorque = wheel.maxHandBrakeTorque;

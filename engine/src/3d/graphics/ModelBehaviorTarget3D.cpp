@@ -10,7 +10,7 @@
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelObjects3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
@@ -115,7 +115,7 @@ void ModelBehaviorTarget3D::applyAnimation(std::size_t animation, double time) {
     for (Track& track : animations[animation].tracks) {
         sampled.resize(track.source->getComponentCount());
         track.source->sample(static_cast<float>(time), sampled, track.cursor);
-        if (track.pointer.property == gltf::AnimationPointer::Property::Weights) {
+        if (track.pointer.property == gltf::GltfAnimationPointer3D::Property::Weights) {
             nodes.setWeights(track.pointer.index, sampled);
             continue;
         }
@@ -177,7 +177,7 @@ std::optional<ModelBehaviorTarget3D::Slot> ModelBehaviorTarget3D::makeSlot(std::
 
 std::optional<ModelBehaviorTarget3D::Slot> ModelBehaviorTarget3D::makeNodeSlot(std::string_view pointer) const {
     ModelObjects3D::Indices at{};
-    const std::vector<gltf::Node>& all = model.getObjects()->nodes;
+    const std::vector<gltf::GltfNode3D>& all = model.getObjects()->nodes;
     if (ModelObjects3D::matches(pointer, "/nodes/#/weights/#", at)) {
         const bool holds = at[0] < all.size() && at[1] < nodes.getWeights(at[0]).size();
         return holds ? std::optional(Slot{.kind = Kind::Weight, .property = {.type = Type::Float, .writable = true}, .index = at[0], .weight = at[1]}) : std::nullopt;
@@ -234,33 +234,33 @@ ModelBehaviorTarget3D::Type ModelBehaviorTarget3D::getType(Kind kind) noexcept {
 }
 
 std::optional<ModelBehaviorTarget3D::Slot> ModelBehaviorTarget3D::makeObjectSlot(std::string_view pointer) const {
-    const std::optional<gltf::AnimationPointer> named = gltf::AnimationPointer::parse(pointer);
+    const std::optional<gltf::GltfAnimationPointer3D> named = gltf::GltfAnimationPointer3D::parse(pointer);
     if (!named || !holds(*named)) {
         return std::nullopt;
     }
 
-    const bool rotation = named->object == gltf::AnimationPointer::Object::Node && named->property == gltf::AnimationPointer::Property::Rotation;
+    const bool rotation = named->object == gltf::GltfAnimationPointer3D::Object::Node && named->property == gltf::GltfAnimationPointer3D::Property::Rotation;
     return Slot{.kind = Kind::Object, .property = {.type = readObject(*named).type, .writable = true, .rotation = rotation}, .pointer = *named};
 }
 
-bool ModelBehaviorTarget3D::holds(const gltf::AnimationPointer& pointer) const {
-    const gltf::Document& objects = *model.getObjects();
+bool ModelBehaviorTarget3D::holds(const gltf::GltfAnimationPointer3D& pointer) const {
+    const gltf::GltfDocument3D& objects = *model.getObjects();
     switch (pointer.object) {
-    case gltf::AnimationPointer::Object::Node:
+    case gltf::GltfAnimationPointer3D::Object::Node:
         return pointer.index < objects.nodes.size() && holdsNode(pointer);
-    case gltf::AnimationPointer::Object::Camera:
+    case gltf::GltfAnimationPointer3D::Object::Camera:
         return pointer.index < objects.cameras.size() && holdsCamera(pointer);
-    case gltf::AnimationPointer::Object::Light:
+    case gltf::GltfAnimationPointer3D::Object::Light:
         return pointer.index < objects.lights.size() && holdsLight(pointer);
-    case gltf::AnimationPointer::Object::Material:
+    case gltf::GltfAnimationPointer3D::Object::Material:
         return pointer.index < objects.materials.size() && pointer.isHeldBy(objects.materials[pointer.index]);
-    case gltf::AnimationPointer::Object::Texture:
+    case gltf::GltfAnimationPointer3D::Object::Texture:
         return pointer.index < objects.textures.size() && objects.textures[pointer.index].video;
-    case gltf::AnimationPointer::Object::AudioSource:
+    case gltf::GltfAnimationPointer3D::Object::AudioSource:
         return pointer.index < objects.audioSources.size();
-    case gltf::AnimationPointer::Object::AudioNode:
+    case gltf::GltfAnimationPointer3D::Object::AudioNode:
         return pointer.graph < objects.audioGraphs.size() && pointer.index < objects.audioGraphs[pointer.graph].graph.nodes.size();
-    case gltf::AnimationPointer::Object::Mesh:
+    case gltf::GltfAnimationPointer3D::Object::Mesh:
         break;
     }
 
@@ -268,9 +268,9 @@ bool ModelBehaviorTarget3D::holds(const gltf::AnimationPointer& pointer) const {
 }
 
 // The weights of a node are properties of their own each, and a node with a static matrix has no rotation and no scale that anything may change.
-bool ModelBehaviorTarget3D::holdsNode(const gltf::AnimationPointer& pointer) const {
-    using PointerProperty = gltf::AnimationPointer::Property;
-    const gltf::Node& node = model.getObjects()->nodes[pointer.index];
+bool ModelBehaviorTarget3D::holdsNode(const gltf::GltfAnimationPointer3D& pointer) const {
+    using PointerProperty = gltf::GltfAnimationPointer3D::Property;
+    const gltf::GltfNode3D& node = model.getObjects()->nodes[pointer.index];
     switch (pointer.property) {
     case PointerProperty::Translation:
         return true;
@@ -288,10 +288,10 @@ bool ModelBehaviorTarget3D::holdsNode(const gltf::AnimationPointer& pointer) con
     }
 }
 
-bool ModelBehaviorTarget3D::holdsCamera(const gltf::AnimationPointer& pointer) const {
-    using PointerProperty = gltf::AnimationPointer::Property;
-    const gltf::Camera& camera = model.getObjects()->cameras[pointer.index];
-    const bool orthographic = camera.type == gltf::Camera::Type::Orthographic;
+bool ModelBehaviorTarget3D::holdsCamera(const gltf::GltfAnimationPointer3D& pointer) const {
+    using PointerProperty = gltf::GltfAnimationPointer3D::Property;
+    const gltf::GltfCamera3D& camera = model.getObjects()->cameras[pointer.index];
+    const bool orthographic = camera.type == gltf::GltfCamera3D::Type::Orthographic;
     switch (pointer.property) {
     case PointerProperty::OrthographicXmag:
     case PointerProperty::OrthographicYmag:
@@ -307,34 +307,34 @@ bool ModelBehaviorTarget3D::holdsCamera(const gltf::AnimationPointer& pointer) c
     }
 }
 
-bool ModelBehaviorTarget3D::holdsLight(const gltf::AnimationPointer& pointer) const {
-    using PointerProperty = gltf::AnimationPointer::Property;
-    const gltf::Light& light = model.getObjects()->lights[pointer.index];
+bool ModelBehaviorTarget3D::holdsLight(const gltf::GltfAnimationPointer3D& pointer) const {
+    using PointerProperty = gltf::GltfAnimationPointer3D::Property;
+    const gltf::GltfLight3D& light = model.getObjects()->lights[pointer.index];
     switch (pointer.property) {
     case PointerProperty::Range:
         return light.range.has_value();
     case PointerProperty::SpotInnerConeAngle:
     case PointerProperty::SpotOuterConeAngle:
-        return light.type == gltf::Light::Type::Spot;
+        return light.type == gltf::GltfLight3D::Type::Spot;
     default:
         return true;
     }
 }
 
-nodes3d::BehaviorValue3D ModelBehaviorTarget3D::readObject(const gltf::AnimationPointer& pointer) const {
-    using PointerProperty = gltf::AnimationPointer::Property;
-    if (pointer.object != gltf::AnimationPointer::Object::Node) {
+nodes3d::BehaviorValue3D ModelBehaviorTarget3D::readObject(const gltf::GltfAnimationPointer3D& pointer) const {
+    using PointerProperty = gltf::GltfAnimationPointer3D::Property;
+    if (pointer.object != gltf::GltfAnimationPointer3D::Object::Node) {
         const math::Vec4 value = parts.read(pointer);
         if (pointer.isBoolean()) {
             return Value::fromBool(value.x != 0.0F);
         }
 
         switch (pointer.getType()) {
-        case gltf::Accessor::Type::Vec2:
+        case gltf::GltfAccessor3D::Type::Vec2:
             return Value::fromVec2({value.x, value.y});
-        case gltf::Accessor::Type::Vec3:
+        case gltf::GltfAccessor3D::Type::Vec3:
             return Value::fromVec3({value.x, value.y, value.z});
-        case gltf::Accessor::Type::Vec4:
+        case gltf::GltfAccessor3D::Type::Vec4:
             return Value::fromVec4(value);
         default:
             return Value::fromFloat(value.x);
@@ -406,7 +406,7 @@ bool ModelBehaviorTarget3D::write(const Slot& slot, const Value& value) {
     }
     case Kind::ProfileColor:
     case Kind::ProfileMultiplier: {
-        gltf::Node::ProfileLight light = parts.getProfileLight(slot.index);
+        gltf::GltfNode3D::ProfileLight light = parts.getProfileLight(slot.index);
         if (slot.kind == Kind::ProfileColor) {
             light.color = value.getVec3();
         } else {
@@ -424,12 +424,12 @@ bool ModelBehaviorTarget3D::write(const Slot& slot, const Value& value) {
     }
 }
 
-bool ModelBehaviorTarget3D::writeObject(const gltf::AnimationPointer& pointer, math::Vec4 value) {
-    return pointer.object == gltf::AnimationPointer::Object::Node ? writeNode(pointer, value) : parts.write(pointer, value);
+bool ModelBehaviorTarget3D::writeObject(const gltf::GltfAnimationPointer3D& pointer, math::Vec4 value) {
+    return pointer.object == gltf::GltfAnimationPointer3D::Object::Node ? writeNode(pointer, value) : parts.write(pointer, value);
 }
 
-bool ModelBehaviorTarget3D::writeNode(const gltf::AnimationPointer& pointer, math::Vec4 value) {
-    using PointerProperty = gltf::AnimationPointer::Property;
+bool ModelBehaviorTarget3D::writeNode(const gltf::GltfAnimationPointer3D& pointer, math::Vec4 value) {
+    using PointerProperty = gltf::GltfAnimationPointer3D::Property;
     switch (pointer.property) {
     case PointerProperty::Translation:
         nodes.setPosition(pointer.index, {value.x, value.y, value.z});
@@ -470,7 +470,7 @@ void ModelBehaviorTarget3D::bind(std::size_t index) {
 void ModelBehaviorTarget3D::bindTrack(const animation3d::Track3D& track, std::vector<Track>& tracks) const {
     const std::string_view property = track.getProperty();
     if (property == animation3d::Clip3D::kMaterialTrack || property == animation3d::Clip3D::kVideoTrack || property == animation3d::Clip3D::kSoundTrack) {
-        const std::optional<gltf::AnimationPointer> pointer = gltf::AnimationPointer::parse(track.getTarget());
+        const std::optional<gltf::GltfAnimationPointer3D> pointer = gltf::GltfAnimationPointer3D::parse(track.getTarget());
         if (pointer && holds(*pointer)) {
             tracks.push_back({.source = &track, .pointer = *pointer});
         }
@@ -484,15 +484,15 @@ void ModelBehaviorTarget3D::bindTrack(const animation3d::Track3D& track, std::ve
         return;
     }
 
-    const std::optional<gltf::AnimationPointer> pointer = findKeyed(static_cast<std::size_t>(node - all.begin()), property);
-    if (pointer && (pointer->property == gltf::AnimationPointer::Property::Weights || holds(*pointer))) {
-        tracks.push_back({.source = &track, .pointer = *pointer, .scale = pointer->property == gltf::AnimationPointer::Property::OrthographicYmag ? 0.5F : 1.0F});
+    const std::optional<gltf::GltfAnimationPointer3D> pointer = findKeyed(static_cast<std::size_t>(node - all.begin()), property);
+    if (pointer && (pointer->property == gltf::GltfAnimationPointer3D::Property::Weights || holds(*pointer))) {
+        tracks.push_back({.source = &track, .pointer = *pointer, .scale = pointer->property == gltf::GltfAnimationPointer3D::Property::OrthographicYmag ? 0.5F : 1.0F});
     }
 }
 
-std::optional<gltf::AnimationPointer> ModelBehaviorTarget3D::findKeyed(std::size_t index, std::string_view property) const {
-    using Object = gltf::AnimationPointer::Object;
-    using PointerProperty = gltf::AnimationPointer::Property;
+std::optional<gltf::GltfAnimationPointer3D> ModelBehaviorTarget3D::findKeyed(std::size_t index, std::string_view property) const {
+    using Object = gltf::GltfAnimationPointer3D::Object;
+    using PointerProperty = gltf::GltfAnimationPointer3D::Property;
     struct Keyed {
         std::string_view name{};
         Object object = Object::Node;
@@ -523,18 +523,18 @@ std::optional<gltf::AnimationPointer> ModelBehaviorTarget3D::findKeyed(std::size
     }
 
     if (keyed->object == Object::Node) {
-        return gltf::AnimationPointer{.object = Object::Node, .index = index, .property = keyed->property};
+        return gltf::GltfAnimationPointer3D{.object = Object::Node, .index = index, .property = keyed->property};
     }
 
-    const gltf::Document& objects = *model.getObjects();
+    const gltf::GltfDocument3D& objects = *model.getObjects();
     const std::optional<std::size_t> part = keyed->object == Object::Camera ? objects.nodes[index].camera : objects.nodes[index].light;
     if (!part) {
         return std::nullopt;
     }
 
     // Both projections of a camera take their planes from the same property of the component.
-    gltf::AnimationPointer pointer{.object = keyed->object, .index = *part, .property = keyed->property};
-    const bool orthographic = keyed->object == Object::Camera && objects.cameras[*part].type == gltf::Camera::Type::Orthographic;
+    gltf::GltfAnimationPointer3D pointer{.object = keyed->object, .index = *part, .property = keyed->property};
+    const bool orthographic = keyed->object == Object::Camera && objects.cameras[*part].type == gltf::GltfCamera3D::Type::Orthographic;
     if (orthographic && pointer.property == PointerProperty::PerspectiveZnear) {
         pointer.property = PointerProperty::OrthographicZnear;
     } else if (orthographic && pointer.property == PointerProperty::PerspectiveZfar) {

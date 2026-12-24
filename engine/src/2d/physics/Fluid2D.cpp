@@ -13,9 +13,9 @@
 #include <utility>
 
 #include "2d/physics/ValueValidator2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -564,7 +564,7 @@ class Fluid2D::Collider final {
     std::vector<Contact> contacts;
 };
 
-Fluid2D::Fluid2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
+Fluid2D::Fluid2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings) {
     ValueValidator2D::checkFinite({options.radius, options.smoothingRadius, options.density, options.friction, options.restitution, options.viscosity, options.gravityScale, options.maxLinearSpeed}, kFiniteMessage);
     const bool materials = options.density >= 0.0F && options.friction >= 0.0F && options.restitution >= 0.0F;
     const bool motion = options.viscosity >= 0.0F && options.viscosity <= 1.0F && options.iterations >= 1 && options.iterations <= kMaxIterations && options.maxLinearSpeed >= 0.0F;
@@ -588,7 +588,7 @@ Fluid2D::Fluid2D(World2D& owner, const Options& settings) : world(owner), option
     }
 
     clumpKernel = kernel(kClumpDistance);
-    hook = world.addStepHook(World2D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld2D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
     world.addHelper(*this);
 }
 

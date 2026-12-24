@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `e605150d95b64d638d0fb72ef76f42625d99268b99e32add92276e4e0fa494a2`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `715724fa134e41de791e5280f9f675d35a4ddfb6d6398a1f5e05cedd2b0ad4d0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -11,10 +11,10 @@ extern "C" {
 // The generators of 2D maps, which the built-in plugin `haylen.procedural2d` provides: caves, winding caves, dungeons of rooms, mazes, grids that follow the neighbors of a sample and the masks of autotiles, each a grid of cells that plugins of every language read, and the same seed always makes the same grid.
 
 // How a dungeon lays out its rooms.
-enum HaylenProcedural2DDungeonMethod { HAYLEN_PROCEDURAL2D_DUNGEON_METHOD_BSP = 0, HAYLEN_PROCEDURAL2D_DUNGEON_METHOD_PLACEMENT = 1 };
+enum HaylenProcedural2DDungeonMethod2D { HAYLEN_PROCEDURAL2D_DUNGEON_METHOD2D_BSP = 0, HAYLEN_PROCEDURAL2D_DUNGEON_METHOD2D_PLACEMENT = 1 };
 
 // How a maze carves its passages. Every maze is perfect, so exactly one path joins any two cells.
-enum HaylenProcedural2DMazeAlgorithm { HAYLEN_PROCEDURAL2D_MAZE_ALGORITHM_BACKTRACKER = 0, HAYLEN_PROCEDURAL2D_MAZE_ALGORITHM_PRIM = 1, HAYLEN_PROCEDURAL2D_MAZE_ALGORITHM_KRUSKAL = 2 };
+enum HaylenProcedural2DMazeAlgorithm2D { HAYLEN_PROCEDURAL2D_MAZE_ALGORITHM2D_BACKTRACKER = 0, HAYLEN_PROCEDURAL2D_MAZE_ALGORITHM2D_PRIM = 1, HAYLEN_PROCEDURAL2D_MAZE_ALGORITHM2D_KRUSKAL = 2 };
 
 // A grid of cells by rows, where the maps of walls hold 1 for walls and 0 for floors.
 typedef struct HaylenProcedural2DGenerators2DGrid {

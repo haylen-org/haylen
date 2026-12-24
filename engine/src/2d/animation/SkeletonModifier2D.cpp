@@ -17,7 +17,7 @@ void SkeletonModifier2D::restore(std::span<const float> values) {
 }
 
 void SkeletonModifier2D::setTarget(Target value) {
-    const nodes2d::Placement2D& place = value.transform;
+    const nodes2d::NodePlacement2D& place = value.transform;
     if (!std::isfinite(place.position.x) || !std::isfinite(place.position.y) || !std::isfinite(place.rotation) || !std::isfinite(place.scale.x) || !std::isfinite(place.scale.y)) {
         throw std::invalid_argument("The target of a skeleton modifier needs a finite position, rotation and scale.");
     }

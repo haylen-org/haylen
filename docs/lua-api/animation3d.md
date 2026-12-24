@@ -197,7 +197,7 @@ print(open.duration, open.valueCount) -- 1.0 1
 
 ### animation3d.clipFromGltf(document, animation)
 
-Returns the [`Clip3D`](#clip3d) of an animation table of a `Document` of [`haylen.gltf`](gltf.md). Each channel that targets a node becomes a track, with `position`, `rotation`, `scale` or `weights` and the interpolation of its sampler, and each channel of `KHR_animation_pointer` becomes the tracks of what its pointer names, as the [clips of glTF files](../3d/animation.md#clips-of-gltf-files) list. A track names its node by its name when no other node of the file takes it, and otherwise by the glTF pointer of the node, such as `/nodes/3`. A table that is not an animation of the document raises `The argument 2 is not a table of the list "animations" of this document.`.
+Returns the [`Clip3D`](#clip3d) of an animation table of a `GltfDocument3D` of [`haylen.gltf`](gltf.md). Each channel that targets a node becomes a track, with `position`, `rotation`, `scale` or `weights` and the interpolation of its sampler, and each channel of `KHR_animation_pointer` becomes the tracks of what its pointer names, as the [clips of glTF files](../3d/animation.md#clips-of-gltf-files) list. A track names its node by its name when no other node of the file takes it, and otherwise by the glTF pointer of the node, such as `/nodes/3`. A table that is not an animation of the document raises `The argument 2 is not a table of the list "animations" of this document.`.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -885,7 +885,7 @@ print(arm.boneCount) -- 3
 
 ### animation3d.skeletonFromGltf(document, skin)
 
-Without `skin`, it returns one skeleton of the joints of every skin of the document, so the skins of one model, such as a body and its clothes, bend by one pose, and a document without skins raises an error. With `skin`, it returns the [`Skeleton3D`](#skeleton3d) of a skin table of a `Document` of [`haylen.gltf`](gltf.md): the joints of the skin and every node above them, parents first, named after their nodes by the rule of [`animation3d.clipFromGltf`](#animation3dclipfromgltfdocument-animation), with the rest poses of the nodes.
+Without `skin`, it returns one skeleton of the joints of every skin of the document, so the skins of one model, such as a body and its clothes, bend by one pose, and a document without skins raises an error. With `skin`, it returns the [`Skeleton3D`](#skeleton3d) of a skin table of a `GltfDocument3D` of [`haylen.gltf`](gltf.md): the joints of the skin and every node above them, parents first, named after their nodes by the rule of [`animation3d.clipFromGltf`](#animation3dclipfromgltfdocument-animation), with the rest poses of the nodes.
 
 ### skeleton:findBone(name)
 

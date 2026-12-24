@@ -2,7 +2,7 @@
 
 namespace haylen::physics3d::jolt {
 
-Body::Events BodyEvents3D::get(JPH::uint64 userData) noexcept {
+Body3D::Events BodyEvents3D::get(JPH::uint64 userData) noexcept {
     return {
         .contact = (userData & kContact) != 0,
         .persist = (userData & kPersist) != 0,
@@ -12,7 +12,7 @@ Body::Events BodyEvents3D::get(JPH::uint64 userData) noexcept {
     };
 }
 
-void BodyEvents3D::set(JPH::Body& body, const Body::Events& value) noexcept {
+void BodyEvents3D::set(JPH::Body& body, const Body3D::Events& value) noexcept {
     JPH::uint64 bits = body.GetUserData() & ~kMask;
     bits |= value.contact ? kContact : 0;
     bits |= value.persist ? kPersist : 0;

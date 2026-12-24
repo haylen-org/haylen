@@ -20,8 +20,8 @@
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/2d/animation/SkeletonModifier2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -94,9 +94,9 @@ class SkeletonModifier2DTest : public ::testing::Test {
     }
 
     // The place in the space of the skeleton of a bone of the pose that an animator shows.
-    [[nodiscard]] static nodes2d::Placement2D placeOf(const Animator2D& animator, std::string_view bone) {
+    [[nodiscard]] static nodes2d::NodePlacement2D placeOf(const Animator2D& animator, std::string_view bone) {
         const std::shared_ptr<Pose2D>& pose = animator.getPose();
-        return nodes2d::Placement2D::of(pose->getBoneWorld(pose->findBone(bone).value()));
+        return nodes2d::NodePlacement2D::of(pose->getBoneWorld(pose->findBone(bone).value()));
     }
 
     static void expectNear(math::Vec2 value, math::Vec2 expected) {
@@ -115,12 +115,12 @@ TEST_F(SkeletonModifier2DTest, RunsInOrderOverThePoseOfTheClips) {
     const math::Vec2 rest = placeOf(animator, "body").position;
     // clang-format off
     const Mover::Move raise = [](ModifierPose2D& pose, std::size_t bone) {
-        nodes2d::Placement2D place = pose.getLocal(bone);
+        nodes2d::NodePlacement2D place = pose.getLocal(bone);
         place.position.y -= 10.0F;
         pose.setLocal(bone, place);
     };
     const Mover::Move halve = [](ModifierPose2D& pose, std::size_t bone) {
-        nodes2d::Placement2D place = pose.getLocal(bone);
+        nodes2d::NodePlacement2D place = pose.getLocal(bone);
         place.position.y *= 0.5F;
         pose.setLocal(bone, place);
     };
@@ -179,7 +179,7 @@ TEST_F(SkeletonModifier2DTest, ReachesANodeOfTheWorldFromAMirroredCharacter) {
     Animator2D animator = addAnimator(hero);
     // clang-format off
     const auto follow = std::make_shared<Mover>("lower", [target = ball](ModifierPose2D& pose, std::size_t bone) {
-        nodes2d::Placement2D place = pose.getModel(bone);
+        nodes2d::NodePlacement2D place = pose.getModel(bone);
         place.position = pose.resolve({.node = target}).position;
         pose.setModel(bone, place);
     });

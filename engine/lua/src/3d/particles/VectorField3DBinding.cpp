@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "3d/spatial/MeshBvhBinding.hpp"
+#include "3d/spatial/MeshBvh3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -58,7 +58,7 @@ int VectorField3DBinding::newVectorField(lua_State* L) {
         return 1;
     }
 
-    const std::vector<float> numbers = lua::spatial3d::MeshBvhBinding::readPositions(L, values);
+    const std::vector<float> numbers = lua::spatial3d::MeshBvh3DBinding::readPositions(L, values);
     if (numbers.size() % 3 != 0) {
         throw std::invalid_argument("The values of a vector field hold three numbers for each sample.");
     }

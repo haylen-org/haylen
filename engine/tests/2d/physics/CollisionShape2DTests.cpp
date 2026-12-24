@@ -12,9 +12,9 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
-#include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/2d/physics/PhysicsMaterial2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "support/Physics2DHelper.hpp"
 
 namespace haylen::physics2d {
@@ -27,7 +27,7 @@ class CollisionShape2DTest : public ::testing::Test {
     // The bounds of a body reach the collision margin of the world past its parts on each side, two hundredths of a meter at 64 pixels for each meter.
     static constexpr float kBoundsMargin = 2.0F * 0.02F * 64.0F;
 
-    static void simulate(World2D& world, int steps) {
+    static void simulate(PhysicsWorld2D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
@@ -78,7 +78,7 @@ TEST_F(CollisionShape2DTest, RefusesShapesThatCannotCollide) {
     EXPECT_EQ(refusal(CollisionShape2D::Compound{{{.shape = nested}}}), "A child of a physics compound cannot be a compound. List its children in the compound instead.");
     EXPECT_EQ(refusal(CollisionShape2D::Compound{{CollisionShape2D::Child{}}}), "Every child of a physics compound needs a shape.");
     EXPECT_EQ(refusal(CollisionShape2D::Compound{{{.shape = line, .sensor = true}}}), "A physics chain cannot be a sensor.");
-    EXPECT_THROW(static_cast<void>(CollisionShape2D::make(CollisionShape2D::Compound{{{.shape = box({1.0F, 1.0F}), .material = Material2D{.density = -1.0F}}}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(CollisionShape2D::make(CollisionShape2D::Compound{{{.shape = box({1.0F, 1.0F}), .material = PhysicsMaterial2D{.density = -1.0F}}}})), std::invalid_argument);
     EXPECT_EQ(nested->getKind(), CollisionShape2D::Kind::Compound);
 }
 
@@ -107,16 +107,16 @@ TEST_F(CollisionShape2DTest, SplitsConcavePolygonsIntoConvexPieces) {
         EXPECT_LE(piece.size(), 8U);
     }
 
-    World2D world{{}, backend};
+    PhysicsWorld2D world{{}, backend};
     const Body2D body = world.addBody({.type = Body2D::Type::Static, .shape = notch});
     EXPECT_EQ(body.getOutlines().size(), notch->getPieces().size());
 }
 
 // Children that leave a setting unset take the one of the body, and those that set it keep their own when the body changes.
 TEST_F(CollisionShape2DTest, GivesChildrenTheirOwnMaterial) {
-    World2D world({.gravity = {}}, backend);
+    PhysicsWorld2D world({.gravity = {}}, backend);
     const CollisionShape2D::Compound even{{{.shape = box({10.0F, 10.0F}), .position = {-5.0F, 0.0F}}, {.shape = box({10.0F, 10.0F}), .position = {5.0F, 0.0F}}}};
-    const CollisionShape2D::Compound weighted{{{.shape = box({10.0F, 10.0F}), .position = {-5.0F, 0.0F}}, {.shape = box({10.0F, 10.0F}), .position = {5.0F, 0.0F}, .material = Material2D{.density = 3.0F}}}};
+    const CollisionShape2D::Compound weighted{{{.shape = box({10.0F, 10.0F}), .position = {-5.0F, 0.0F}}, {.shape = box({10.0F, 10.0F}), .position = {5.0F, 0.0F}, .material = PhysicsMaterial2D{.density = 3.0F}}}};
     Body2D plain = world.addBody({.shape = CollisionShape2D::make(even)});
     Body2D heavy = world.addBody({.shape = CollisionShape2D::make(weighted), .position = {100.0F, 0.0F}});
 
@@ -134,7 +134,7 @@ TEST_F(CollisionShape2DTest, GivesChildrenTheirOwnMaterial) {
 
 // One static body holds a floor, a sensor band above it and a shelf whose own filter lets balls of the second category through, and every report names the child it met.
 TEST_F(CollisionShape2DTest, GivesChildrenTheirOwnFilterAndSensorFlag) {
-    World2D world({.gravity = {0.0F, 980.0F}}, backend);
+    PhysicsWorld2D world({.gravity = {0.0F, 980.0F}}, backend);
     const CollisionShape2D::Compound parts{{
         {.shape = box({400.0F, 20.0F}), .position = {0.0F, 200.0F}},
         {.shape = box({400.0F, 40.0F}), .position = {0.0F, 100.0F}, .sensor = true},
@@ -180,7 +180,7 @@ TEST_F(CollisionShape2DTest, GivesChildrenTheirOwnFilterAndSensorFlag) {
 
 // Removing a child moves every later child down by one index, so the contacts that go on and the rays that come after report the new numbers.
 TEST_F(CollisionShape2DTest, RenumbersTheChildrenThatContactsAndHitsReport) {
-    World2D world({.gravity = {0.0F, 980.0F}}, backend);
+    PhysicsWorld2D world({.gravity = {0.0F, 980.0F}}, backend);
     Body2D ground = world.addBody({.type = Body2D::Type::Static});
 
     for (const float x : {-200.0F, 0.0F, 200.0F}) {
@@ -215,7 +215,7 @@ TEST_F(CollisionShape2DTest, RenumbersTheChildrenThatContactsAndHitsReport) {
 
 // A new shape replaces every part, with the mass and bounds of the new one, and only a compound or no shape takes children.
 TEST_F(CollisionShape2DTest, ReplacesEveryPartWithANewShape) {
-    World2D world({.gravity = {}}, backend);
+    PhysicsWorld2D world({.gravity = {}}, backend);
     Body2D body = world.addBody({.shape = box({20.0F, 20.0F})});
     const float mass = body.getMass();
     EXPECT_NEAR(body.getBounds().width, 20.0F + kBoundsMargin, 0.01F);
@@ -250,12 +250,12 @@ TEST_F(CollisionShape2DTest, ReplacesEveryPartWithANewShape) {
 
 // Queries, picks and the overlaps of sensors report a body once, however many of its parts they find.
 TEST_F(CollisionShape2DTest, ReportsEachBodyOnce) {
-    World2D world({.gravity = {}}, backend);
+    PhysicsWorld2D world({.gravity = {}}, backend);
     const CollisionShape2D::Compound crossed{{{.shape = box({60.0F, 10.0F})}, {.shape = box({10.0F, 60.0F})}, {.shape = circle(8.0F), .position = {20.0F, 0.0F}}}};
     const Body2D cross = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(crossed), .sensor = true});
     const Body2D coin = world.addBody({.shape = circle(3.0F), .position = {50.0F, 0.0F}});
 
-    const QueryFilter2D sensors{.sensors = true};
+    const PhysicsQueryFilter2D sensors{.sensors = true};
     std::vector<Body2D> bodies;
     world.queryRect({-25.0F, -25.0F, 50.0F, 50.0F}, bodies, sensors);
     EXPECT_EQ(bodies, std::vector<Body2D>{cross});

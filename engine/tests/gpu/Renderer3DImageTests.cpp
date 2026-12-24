@@ -32,7 +32,7 @@
 #include "gpu/support/MotionProbe.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "gpu/support/ViewCapture3D.hpp"
-#include "haylen/2d/graphics/Material.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
@@ -118,18 +118,18 @@
 #include "haylen/3d/lighting/LightProbes3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
-#include "haylen/3d/particles/ModulesClient.hpp"
+#include "haylen/3d/particles/Modules3DClient.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/3d/particles/Trail3D.hpp"
 #include "haylen/3d/particles/VectorField3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
@@ -314,10 +314,10 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     }
 
     // Adds an emitter with one particle at the origin to the world, which moved for a moment.
-    [[nodiscard]] std::shared_ptr<particles3d::Emitter3D> addSpark(particles3d::EmitterConfig3D config) {
+    [[nodiscard]] std::shared_ptr<particles3d::ParticleEmitter3D> addSpark(particles3d::EmitterConfig3D config) {
         config.rate = 0.0F;
         config.bursts = {{.count = {1, 1}}};
-        const std::shared_ptr<particles3d::Emitter3D> spark = fixture->engine().getService<particles3d::Particles3DPlugin>().makeEmitter(std::move(config));
+        const std::shared_ptr<particles3d::ParticleEmitter3D> spark = fixture->engine().getService<particles3d::Particles3DPlugin>().makeEmitter(std::move(config));
         spark->update(0.001F);
         world->addPart(spark);
         return spark;
@@ -4971,7 +4971,7 @@ TEST_P(GpuRenderer3DTest, DrawsASoftBodyWhereItsVerticesMoved) {
 
     physics3d::Physics3DPlugin& physics = fixture->engine().getService<physics3d::Physics3DPlugin>();
     const std::shared_ptr<nodes::World> nodesWorld = fixture->engine().getService<nodes::NodesPlugin>().createWorld();
-    const std::shared_ptr<physics3d::World> bodies = physics.createWorld(*nodesWorld, physics.getDefaultSettings());
+    const std::shared_ptr<physics3d::PhysicsWorld3D> bodies = physics.createWorld(*nodesWorld, physics.getDefaultSettings());
     const std::shared_ptr<const physics3d::SoftBodyShape3D> shape = physics.createSoftBodyShape(physics3d::SoftBodyShape3D::Settings::cloth({.width = 2.0F, .height = 2.0F, .pin = physics3d::SoftBodyShape3D::Cloth::Pin::TopEdge}));
     const SoftBody cloth = bodies->addSoftBody({.shape = shape, .position = {0.0F, 1.0F, -1.0F}, .rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kPi * 0.5F), .linearDamping = 3.0F});
 
@@ -6998,7 +6998,7 @@ TEST_P(GpuRenderer3DTest, DrawsAHundredThousandCopiesInTwoBatchesWithoutADrawFor
 TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToTheWallBehindIt) {
     addAt(makeWall(false), -1.0F, {0.0F, 1.0F, 0.0F, 1.0F});
     for (const auto& [blend, green] : {std::pair{graphics3d::Material3D::Blend::Additive, 1.0F}, std::pair{graphics3d::Material3D::Blend::Normal, 0.0F}}) {
-        const std::shared_ptr<particles3d::Emitter3D> spark = addSpark(makeGlow(blend));
+        const std::shared_ptr<particles3d::ParticleEmitter3D> spark = addSpark(makeGlow(blend));
         const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
         EXPECT_NEAR(seen.r, 0.5F, kLightTolerance) << "with a green of " << green;
         EXPECT_NEAR(seen.g, green, kLightTolerance) << "with a green of " << green;
@@ -7021,7 +7021,7 @@ TEST_P(GpuRenderer3DTest, TurnsParticlesByTheirFacing) {
     };
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     for (std::size_t index = 0; index < looks.size(); ++index) {
-        const std::shared_ptr<particles3d::Emitter3D> spark = addSpark(looks[index].config);
+        const std::shared_ptr<particles3d::ParticleEmitter3D> spark = addSpark(looks[index].config);
         const graphics::Image image = readScene();
         const math::Vec3 above = camera.project({0.0F, 0.4F, 0.0F}, destination);
         const math::Vec3 beside = camera.project({0.8F, 0.0F, 0.0F}, destination);
@@ -7063,7 +7063,7 @@ TEST_P(GpuRenderer3DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
         for (const Config::Simulation simulation : {Config::Simulation::Cpu, Config::Simulation::Gpu}) {
             world->setOrigin({});
             config.simulation = simulation;
-            const std::shared_ptr<particles3d::Emitter3D> emitter = plugin.makeEmitter(config, 7);
+            const std::shared_ptr<particles3d::ParticleEmitter3D> emitter = plugin.makeEmitter(config, 7);
             if (inFields) {
                 emitter->setCollisionField({.field = ball, .position = {100.0F, -0.5F, 0.0F}});
                 emitter->setVectorField({.field = wind, .position = {100.0F, 0.0F, 0.0F}, .grip = 2.0F});
@@ -7122,7 +7122,7 @@ TEST_P(GpuRenderer3DTest, StopsParticlesOnTheSurfacesThatTheViewShows) {
     const math::Color red{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
     static_cast<void>(addSquare({kSize * 0.5F, kSize * 0.5F}, 28.0F, blue));
     for (const Collision::Type type : {Collision::Type::None, Collision::Type::Depth}) {
-        const std::shared_ptr<particles3d::Emitter3D> emitter = plugin.makeEmitter({.rate = 0.0F, .maxParticles = 8, .simulation = particles3d::EmitterConfig3D::Simulation::Gpu, .lifetime = {10.0F, 10.0F}, .speed = {3.0F, 3.0F}, .direction = {0.0F, 0.0F, -1.0F}, .spread = 0.0F, .collision = {.type = type, .result = Collision::Result::Stick}, .startSize = {0.4F, 0.4F}, .endSize = {0.4F, 0.4F}, .colors = {red}});
+        const std::shared_ptr<particles3d::ParticleEmitter3D> emitter = plugin.makeEmitter({.rate = 0.0F, .maxParticles = 8, .simulation = particles3d::EmitterConfig3D::Simulation::Gpu, .lifetime = {10.0F, 10.0F}, .speed = {3.0F, 3.0F}, .direction = {0.0F, 0.0F, -1.0F}, .spread = 0.0F, .collision = {.type = type, .result = Collision::Result::Stick}, .startSize = {0.4F, 0.4F}, .endSize = {0.4F, 0.4F}, .colors = {red}});
         emitter->setPosition(getPlace({44.0F, 22.0F}) + math::Vec3{0.0F, 0.0F, 1.0F});
         world->addPart(emitter);
         static_cast<void>(readScene());
@@ -7151,9 +7151,9 @@ TEST_P(GpuRenderer3DTest, MovesParticlesWithTheComputeProgramsOfModules) {
     drift.package.assign(package.begin(), package.end());
     const core::LifetimesClient lifetimes = engine.getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-    static_cast<void>(engine.getClient<particles3d::ModulesClient>().add("test.drift", drift.getClient(), owner));
+    static_cast<void>(engine.getClient<particles3d::Modules3DClient>().add("test.drift", drift.getClient(), owner));
     const math::Color red{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
-    const std::shared_ptr<particles3d::Emitter3D> emitter = plugin.makeEmitter({.rate = 0.0F, .maxParticles = 8, .simulation = Simulation::Gpu, .lifetime = {0.2F, 0.2F}, .speed = {0.0F, 0.0F}, .startSize = {0.5F, 0.5F}, .endSize = {0.5F, 0.5F}, .colors = {red}, .modules = {plugin.findModule("test.drift")}});
+    const std::shared_ptr<particles3d::ParticleEmitter3D> emitter = plugin.makeEmitter({.rate = 0.0F, .maxParticles = 8, .simulation = Simulation::Gpu, .lifetime = {0.2F, 0.2F}, .speed = {0.0F, 0.0F}, .startSize = {0.5F, 0.5F}, .endSize = {0.5F, 0.5F}, .colors = {red}, .modules = {plugin.findModule("test.drift")}});
     emitter->setPosition(getPlace({22.0F, 32.0F}));
     world->addPart(emitter);
     emitter->burst(1);
@@ -7183,7 +7183,7 @@ TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToThe2DUnderAViewThatC
     camera.clear = graphics3d::Camera3D::Clear::Depth;
 
     for (const auto& [blend, blue] : {std::pair{graphics3d::Material3D::Blend::Additive, 1.0F}, std::pair{graphics3d::Material3D::Blend::Normal, 0.0F}}) {
-        const std::shared_ptr<particles3d::Emitter3D> spark = addSpark(makeGlow(blend));
+        const std::shared_ptr<particles3d::ParticleEmitter3D> spark = addSpark(makeGlow(blend));
         // clang-format off
         const graphics::Image image = readScene([](graphics2d::Renderer2D& renderer) {
             renderer.beginScreen({.order = -1});
@@ -8963,7 +8963,7 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfItsViewIntoARenderTargetThatKeepsIt) {
         }
 
         const graphics::RenderTarget scene = graphics.createRenderTarget(kSize, kSize, {}, {.depthFormat = depthFormat, .samples = samples, .depthTexture = true});
-        graphics2d::Material depthView(shader);
+        graphics2d::Material2D depthView(shader);
         depthView.setTexture("scene_depth", scene.getDepthTexture());
         const math::Rect2D visible = fixture->engine().getService<graphics::Viewport>().getVisibleRect();
         // clang-format off

@@ -6,7 +6,7 @@
 #include <format>
 #include <iterator>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -14,7 +14,7 @@
 namespace haylen::ui {
 
 void MediaControls::paintPlayButton(Painter& painter, const math::Rect2D& button, bool playing, math::Color fill, math::Color icon) {
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = button, .color = fill});
+    painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = button, .color = fill});
     const math::Vec2 center = button.getCenter();
     const float side = button.width;
     if (playing) {

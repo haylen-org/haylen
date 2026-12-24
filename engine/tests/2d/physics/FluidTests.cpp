@@ -10,7 +10,7 @@
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Fluid2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -55,7 +55,7 @@ class Fluid2DTest : public ::testing::Test {
     }
 
     box2d::Backend2D backend;
-    World2D world{{}, backend};
+    PhysicsWorld2D world{{}, backend};
 };
 
 TEST_F(Fluid2DTest, SpreadsAndSettlesInsideItsContainer) {
@@ -95,7 +95,7 @@ TEST_F(Fluid2DTest, SpreadsAndSettlesInsideItsContainer) {
 
 // A particle that rests right on the center of a round solid has no side to leave by, so the pressure of the fluid moves it instead of the solid, and the step goes on.
 TEST_F(Fluid2DTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
-    World2D still({.gravity = {0.0F, 0.0F}}, backend);
+    PhysicsWorld2D still({.gravity = {0.0F, 0.0F}}, backend);
     static_cast<void>(still.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Circle{20.0F}), .position = {0.0F, -50.0F}}));
     Fluid2D fluid(still, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 4});
     ASSERT_TRUE(fluid.spawn({0.0F, -50.0F}));
@@ -109,7 +109,7 @@ TEST_F(Fluid2DTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
 
 // A tap spawns several particles at one point in one frame, which spread into a drop instead of staying one particle.
 TEST_F(Fluid2DTest, ParticlesSpawnedAtOnePointSpreadApart) {
-    World2D still({.gravity = {0.0F, 0.0F}}, backend);
+    PhysicsWorld2D still({.gravity = {0.0F, 0.0F}}, backend);
     Fluid2D fluid(still, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 8});
     for (int index = 0; index < 8; ++index) {
         ASSERT_TRUE(fluid.spawn({10.0F, 10.0F}));
@@ -200,7 +200,7 @@ TEST_F(Fluid2DTest, FloatsLightBodiesCalmlyAndSinksHeavyOnes) {
 TEST_F(Fluid2DTest, ThinWallsHoldFastParticlesAtEveryStep) {
     // Particles at the top speed cross a wall thinner than themselves within one step, and the collision along their path stops them at every step length.
     for (const float stepSeconds : {1.0F / 30.0F, 1.0F / 60.0F, 1.0F / 120.0F}) {
-        World2D walled{{}, backend};
+        PhysicsWorld2D walled{{}, backend};
         CollisionShape2D::Compound walls;
         walls.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Box{{2.0F, 400.0F}}), .position = {-200.0F, -200.0F}});
         walls.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Segment{{200.0F, -400.0F}, {200.0F, 0.0F}})});

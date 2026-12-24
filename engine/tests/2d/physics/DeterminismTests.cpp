@@ -9,8 +9,8 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -26,7 +26,7 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
     }
 
     // Three stacks of crates, a little turned, which the car drives into, and a heap of balls that falls on them.
-    static void addStacks(World2D& world) {
+    static void addStacks(PhysicsWorld2D& world) {
         const std::shared_ptr<const CollisionShape2D> crate = box({32.0F, 32.0F});
         for (int stack = 0; stack < 3; ++stack) {
             for (int level = 0; level < 6; ++level) {
@@ -44,7 +44,7 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
     }
 
     // A chain of links on hinges that hangs from a point of the world and swings from where it starts level.
-    static void addChain(World2D& world) {
+    static void addChain(PhysicsWorld2D& world) {
         const std::shared_ptr<const CollisionShape2D> link = box({24.0F, 8.0F});
         std::optional<Body2D> previous;
         for (int index = 0; index < 10; ++index) {
@@ -56,7 +56,7 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
     }
 
     // A pool of water to the left of the ground with crates of several densities dropped into it.
-    static void addPool(World2D& world) {
+    static void addPool(PhysicsWorld2D& world) {
         for (int index = 0; index < 4; ++index) {
             const float x = -1700.0F + 120.0F * static_cast<float>(index);
             static_cast<void>(world.addBody({.shape = box({40.0F, 30.0F}), .material = {.density = 0.4F + 0.3F * static_cast<float>(index)}, .position = {x, 100.0F}, .rotation = 0.2F * static_cast<float>(index)}));
@@ -65,7 +65,7 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
 
     // Builds the scene, drives the car with a fixed input, drops the body through its platform and returns the state hash after the last step.
     [[nodiscard]] std::uint64_t run() {
-        World2D world({}, backend);
+        PhysicsWorld2D world({}, backend);
         static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .material = {.friction = 1.0F}, .position = {400.0F, 420.0F}}));
         addStacks(world);
         addChain(world);

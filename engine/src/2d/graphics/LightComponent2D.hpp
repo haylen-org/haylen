@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/LitPool2D.hpp"
-#include "haylen/2d/lighting/Light.hpp"
+#include "haylen/2d/lighting/Light2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
@@ -30,7 +30,7 @@ class LightComponent2D final : public nodes::ComponentType {
   public:
     // The options of the light, whose place, turn and scale come from the node, and the package path of its texture with its filter and wrap. A light without a path keeps the texture that code gave it.
     struct Settings {
-        lighting2d::Light light{};
+        lighting2d::Light2D light{};
         std::string texture{};
         graphics::Texture::Filter filter = graphics::Texture::Filter::Linear;
         graphics::Texture::Wrap wrap = graphics::Texture::Wrap::Clamp;
@@ -54,7 +54,7 @@ class LightComponent2D final : public nodes::ComponentType {
             return &entries[index];
         }
 
-        // Loads the texture, and throws as `lighting2d::Light::validate` does for options out of their range.
+        // Loads the texture, and throws as `lighting2d::Light2D::validate` does for options out of their range.
         void apply(std::size_t index) override;
 
         // Keeps the inner angle of the cone within the outer one, and what must not be negative at zero or more.
@@ -64,7 +64,7 @@ class LightComponent2D final : public nodes::ComponentType {
         bool draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world, const math::Rect2D& view) override;
 
         // The light at the world state of its node, or nothing for one that does not shine, such as the light of a node that is scaled to nothing.
-        [[nodiscard]] std::optional<lighting2d::Light> place(std::size_t index, const nodes2d::WorldState2D& world) const;
+        [[nodiscard]] std::optional<lighting2d::Light2D> place(std::size_t index, const nodes2d::WorldState2D& world) const;
 
         // Shines through a texture, which saving names by its path.
         void setTexture(std::size_t index, const graphics::Texture& value);

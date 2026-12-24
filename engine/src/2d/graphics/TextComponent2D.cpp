@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -141,7 +141,7 @@ std::optional<DrawablePool2D::Bounds> TextComponent2D::Pool::getBounds(std::size
     }
 
     const math::Rect2D area = entry.bounds.expanded(style.outlineWidth + style.shadowBlur);
-    const math::Vec2 scale = nodes2d::Placement2D::of(world.transform).scale;
+    const math::Vec2 scale = nodes2d::NodePlacement2D::of(world.transform).scale;
     if (scale.x == 0.0F || scale.y == 0.0F) {
         return Bounds{.content = entry.bounds, .drawn = area};
     }
@@ -155,7 +155,7 @@ std::optional<DrawablePool2D::Bounds> TextComponent2D::Pool::getBounds(std::size
 void TextComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
     Entry& entry = entries[index];
     refresh(entry);
-    const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world.transform);
+    const nodes2d::NodePlacement2D placement = nodes2d::NodePlacement2D::of(world.transform);
     text::Style style = entry.style;
     style.rotation = placement.rotation;
     style.scale = placement.scale;

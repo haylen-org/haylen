@@ -10,9 +10,9 @@
 #include <tuple>
 #include <utility>
 
-#include "2d/procedural/MapGeneratorsBinding.hpp"
-#include "2d/procedural/PlacementBinding.hpp"
-#include "haylen/2d/tiled/Object.hpp"
+#include "2d/procedural/MapGenerators2DBinding.hpp"
+#include "2d/procedural/Placement2DBinding.hpp"
+#include "haylen/2d/tiled/Object2D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -41,8 +41,8 @@ template <> struct Type<haylen::math::Delaunay2D> {
 
 namespace haylen::lua::procedural2d {
 
-haylen::procedural2d::Region Procedural2DBinding::readTiledObject(lua_State* L, int table) {
-    haylen::tiled::Object object;
+haylen::procedural2d::Region2D Procedural2DBinding::readTiledObject(lua_State* L, int table) {
+    haylen::tiled::Object2D object;
     std::string shape;
     const lua::Options fields = lua::Options::unchecked(L, table);
     fields.read("shape", shape);
@@ -53,24 +53,24 @@ haylen::procedural2d::Region Procedural2DBinding::readTiledObject(lua_State* L, 
     fields.read("rotation", object.rotation);
     fields.read("points", object.points);
 
-    for (int kind = 0; kind <= static_cast<int>(haylen::tiled::Object::Shape::Tile); ++kind) {
-        if (haylen::tiled::Object::shapeName(static_cast<haylen::tiled::Object::Shape>(kind)) == shape) {
-            object.shape = static_cast<haylen::tiled::Object::Shape>(kind);
-            return haylen::procedural2d::Region::fromObject(object);
+    for (int kind = 0; kind <= static_cast<int>(haylen::tiled::Object2D::Shape::Tile); ++kind) {
+        if (haylen::tiled::Object2D::shapeName(static_cast<haylen::tiled::Object2D::Shape>(kind)) == shape) {
+            object.shape = static_cast<haylen::tiled::Object2D::Shape>(kind);
+            return haylen::procedural2d::Region2D::fromObject(object);
         }
     }
 
     throw std::invalid_argument("Unknown Tiled object shape \"" + shape + "\".");
 }
 
-haylen::procedural2d::Region Procedural2DBinding::readRegion(lua_State* L, int index) {
+haylen::procedural2d::Region2D Procedural2DBinding::readRegion(lua_State* L, int index) {
     const int table = lua_absindex(L, index);
-    if (const haylen::procedural2d::Region* region = lua::Userdata::test<haylen::procedural2d::Region>(L, table)) {
+    if (const haylen::procedural2d::Region2D* region = lua::Userdata::test<haylen::procedural2d::Region2D>(L, table)) {
         return *region;
     }
 
     if (const haylen::math::Rect2D* rect = lua::Userdata::test<haylen::math::Rect2D>(L, table)) {
-        return haylen::procedural2d::Region::rect(*rect);
+        return haylen::procedural2d::Region2D::rect(*rect);
     }
 
     luaL_checktype(L, table, LUA_TTABLE);
@@ -82,7 +82,7 @@ haylen::procedural2d::Region Procedural2DBinding::readRegion(lua_State* L, int i
 
     lua_pop(L, 1);
     if (lua_getfield(L, table, "polygon") != LUA_TNIL) {
-        haylen::procedural2d::Region region = haylen::procedural2d::Region::polygon(lua::math::Polygon2DBinding::readShape(L, -1));
+        haylen::procedural2d::Region2D region = haylen::procedural2d::Region2D::polygon(lua::math::Polygon2DBinding::readShape(L, -1));
         lua_pop(L, 1);
         return region;
     }
@@ -97,11 +97,11 @@ haylen::procedural2d::Region Procedural2DBinding::readRegion(lua_State* L, int i
         fields.read("center", center);
         fields.read("radius", radius);
         fields.read("innerRadius", innerRadius);
-        return haylen::procedural2d::Region::ring(center, innerRadius, radius);
+        return haylen::procedural2d::Region2D::ring(center, innerRadius, radius);
     }
 
     lua_pop(L, 1);
-    return haylen::procedural2d::Region::rect(lua::Stack::read<haylen::math::Rect2D>(L, table));
+    return haylen::procedural2d::Region2D::rect(lua::Stack::read<haylen::math::Rect2D>(L, table));
 }
 
 std::function<float(haylen::math::Vec2)> Procedural2DBinding::readNoise(lua_State* L, int index, bool normalized) {
@@ -138,11 +138,11 @@ std::function<float(haylen::math::Vec2)> Procedural2DBinding::readCallback(lua_S
     // clang-format on
 }
 
-haylen::procedural2d::Scatter::Options Procedural2DBinding::readScatter(lua_State* L, int index, bool asynchronous) {
+haylen::procedural2d::Scatter2D::Options Procedural2DBinding::readScatter(lua_State* L, int index, bool asynchronous) {
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Table::FieldNames tieOptions = asynchronous ? lua::Table::FieldNames(lua::Promise::kTieOptions) : lua::Table::FieldNames();
     const lua::Options indexFields(L, index, {kScatterFields, tieOptions});
-    haylen::procedural2d::Scatter::Options options;
+    haylen::procedural2d::Scatter2D::Options options;
     indexFields.read("method", options.method);
     indexFields.read("density", options.density);
     indexFields.read("spacing", options.spacing);
@@ -193,7 +193,7 @@ haylen::procedural2d::Scatter::Options Procedural2DBinding::readScatter(lua_Stat
             lua_rawgeti(L, -1, layer);
             lua::Table::requireItemType(L, "layers", layer, LUA_TTABLE);
             const lua::Options layerFields(L, -1, {kLayerFields});
-            haylen::procedural2d::Scatter::Layer& entry = options.layers.emplace_back();
+            haylen::procedural2d::Scatter2D::Layer& entry = options.layers.emplace_back();
             layerFields.read("minimum", entry.minimum);
             layerFields.read("maximum", entry.maximum);
             layerFields.read("weights", entry.weights);
@@ -206,7 +206,7 @@ haylen::procedural2d::Scatter::Options Procedural2DBinding::readScatter(lua_Stat
 }
 
 // Points cross into Lua as `{x, y, type}` tables, with types counted from 1 like the weights.
-void Procedural2DBinding::pushPoints(lua_State* L, const std::vector<haylen::procedural2d::Scatter::Point>& points) {
+void Procedural2DBinding::pushPoints(lua_State* L, const std::vector<haylen::procedural2d::Scatter2D::Point>& points) {
     lua_createtable(L, static_cast<int>(points.size()), 0);
     for (std::size_t index = 0; index < points.size(); ++index) {
         lua_createtable(L, 0, 3);
@@ -221,58 +221,58 @@ void Procedural2DBinding::pushPoints(lua_State* L, const std::vector<haylen::pro
 }
 
 int Procedural2DBinding::newRegion(lua_State* L) {
-    lua::Userdata::emplace<haylen::procedural2d::Region>(L, readRegion(L, 1));
+    lua::Userdata::emplace<haylen::procedural2d::Region2D>(L, readRegion(L, 1));
     return 1;
 }
 
 int Procedural2DBinding::regionContains(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::procedural2d::Region>(L, 1).contains(lua::Stack::read<haylen::math::Vec2>(L, 2)));
+    lua::Stack::push(L, lua::Userdata::check<haylen::procedural2d::Region2D>(L, 1).contains(lua::Stack::read<haylen::math::Vec2>(L, 2)));
     return 1;
 }
 
 int Procedural2DBinding::regionRandomPoint(lua_State* L) {
-    const haylen::procedural2d::Region& region = lua::Userdata::check<haylen::procedural2d::Region>(L, 1);
+    const haylen::procedural2d::Region2D& region = lua::Userdata::check<haylen::procedural2d::Region2D>(L, 1);
     lua::Stack::push(L, region.getRandomPoint(lua::Userdata::check<haylen::math::Random>(L, 2)));
     return 1;
 }
 
 int Procedural2DBinding::regionArea(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::procedural2d::Region>(L, 1).getArea());
+    lua::Stack::push(L, lua::Userdata::check<haylen::procedural2d::Region2D>(L, 1).getArea());
     return 1;
 }
 
 int Procedural2DBinding::regionBounds(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::procedural2d::Region>(L, 1).getBounds());
+    lua::Stack::push(L, lua::Userdata::check<haylen::procedural2d::Region2D>(L, 1).getBounds());
     return 1;
 }
 
 int Procedural2DBinding::regionKind(lua_State* L) {
-    lua::Stack::push(L, kKinds[static_cast<std::size_t>(lua::Userdata::check<haylen::procedural2d::Region>(L, 1).getKind())]);
+    lua::Stack::push(L, kKinds[static_cast<std::size_t>(lua::Userdata::check<haylen::procedural2d::Region2D>(L, 1).getKind())]);
     return 1;
 }
 
 int Procedural2DBinding::scatter(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua_getfield(L, 1, "region");
-    const haylen::procedural2d::Region region = readRegion(L, -1);
-    const haylen::procedural2d::Scatter::Options options = readScatter(L, 1, false);
+    const haylen::procedural2d::Region2D region = readRegion(L, -1);
+    const haylen::procedural2d::Scatter2D::Options options = readScatter(L, 1, false);
     haylen::math::Random local(0);
     haylen::math::Random& random = lua::math::MathBinding::readGenerator(L, 1, local);
-    pushPoints(L, haylen::procedural2d::Scatter::generate(region, options, random));
+    pushPoints(L, haylen::procedural2d::Scatter2D::generate(region, options, random));
     return 1;
 }
 
 int Procedural2DBinding::scatterAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua_getfield(L, 1, "region");
-    haylen::procedural2d::Region region = readRegion(L, -1);
-    haylen::procedural2d::Scatter::Options options = readScatter(L, 1, true);
+    haylen::procedural2d::Region2D region = readRegion(L, -1);
+    haylen::procedural2d::Scatter2D::Options options = readScatter(L, 1, true);
     haylen::math::Random local(0);
     haylen::math::Random random = lua::math::MathBinding::readGenerator(L, 1, local);
     // clang-format off
     return lua::AsyncJob::run(L, 1, "procedural2d.scatterAsync", [region = std::move(region), options = std::move(options), random]() mutable {
-        return haylen::procedural2d::Scatter::generate(region, options, random);
-    }, [](lua_State* state, const std::vector<haylen::procedural2d::Scatter::Point>& points) { pushPoints(state, points); });
+        return haylen::procedural2d::Scatter2D::generate(region, options, random);
+    }, [](lua_State* state, const std::vector<haylen::procedural2d::Scatter2D::Point>& points) { pushPoints(state, points); });
     // clang-format on
 }
 
@@ -411,15 +411,15 @@ int Procedural2DBinding::open(lua_State* L) {
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
-    MapGeneratorsBinding::addFunctions(L);
-    PlacementBinding::addFunctions(L);
+    MapGenerators2DBinding::addFunctions(L);
+    Placement2DBinding::addFunctions(L);
     return 1;
 }
 
 void Procedural2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::procedural2d::Region>(L).function("contains", &lua::Binding::native<&regionContains>).function("randomPoint", &lua::Binding::native<&regionRandomPoint>).property("area", &lua::Binding::native<&regionArea>).property("bounds", &lua::Binding::native<&regionBounds>).property("kind", &lua::Binding::native<&regionKind>).install();
+    lua::ClassBuilder<haylen::procedural2d::Region2D>(L).function("contains", &lua::Binding::native<&regionContains>).function("randomPoint", &lua::Binding::native<&regionRandomPoint>).property("area", &lua::Binding::native<&regionArea>).property("bounds", &lua::Binding::native<&regionBounds>).property("kind", &lua::Binding::native<&regionKind>).install();
     lua::ClassBuilder<haylen::math::Delaunay2D>(L).function("circumcenter", &lua::Binding::native<&delaunayCircumcenter>).function("findNearest", &lua::Binding::native<&delaunayFindNearest>).property("points", &lua::Binding::native<&delaunayPoints>).property("triangles", &lua::Binding::native<&delaunayTriangles>).property("halfedges", &lua::Binding::native<&delaunayHalfedges>).property("hull", &lua::Binding::native<&delaunayHull>).property("neighbors", &lua::Binding::native<&delaunayNeighbors>).property("triangleCount", &lua::Binding::native<&delaunayTriangleCount>).install();
-    MapGeneratorsBinding::install(L);
+    MapGenerators2DBinding::install(L);
     lua::Binding::preload(L, "haylen.procedural2d", &lua::Binding::native<&open>);
 }
 

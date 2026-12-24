@@ -23,7 +23,7 @@ void Skeleton2DBinding::push(lua_State* L, std::shared_ptr<haylen::animation2d::
 
 int Skeleton2DBinding::create(lua_State* L) {
     const haylen::core::Json description = lua::JsonConverter::read(L, 1);
-    const std::shared_ptr<haylen::animation2d::SpriteAtlas>& atlas = lua::Userdata::checkShared<haylen::animation2d::SpriteAtlas>(L, 2);
+    const std::shared_ptr<haylen::animation2d::SpriteAtlas2D>& atlas = lua::Userdata::checkShared<haylen::animation2d::SpriteAtlas2D>(L, 2);
     push(L, std::make_shared<haylen::animation2d::Skeleton2D>(haylen::animation2d::Skeleton2D::parse(description, "animation2d.newSkeleton", atlas)));
     return 1;
 }

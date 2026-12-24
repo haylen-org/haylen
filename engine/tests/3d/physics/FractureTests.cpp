@@ -6,10 +6,10 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/physics/Fracture3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "support/GltfFiles.hpp"
 
@@ -32,15 +32,15 @@ class PhysicsFracture3DTest : public ::testing::Test {
         return volume;
     }
 
-    static void run(World& world, int steps) {
+    static void run(PhysicsWorld3D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
     }
 
     // Lays a floor where crates fall from a height.
-    void addFloor(World& world) const {
-        world.addBody({.type = Body::Type::Static, .shape = box({40.0F, 1.0F, 40.0F}), .position = {0.0F, -0.5F, 0.0F}});
+    void addFloor(PhysicsWorld3D& world) const {
+        world.addBody({.type = Body3D::Type::Static, .shape = box({40.0F, 1.0F, 40.0F}), .position = {0.0F, -0.5F, 0.0F}});
     }
 
     template <typename Call> static std::string refusal(Call call) {
@@ -53,7 +53,7 @@ class PhysicsFracture3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(PhysicsFracture3DTest, CutsABoxIntoPiecesThatFillItsVolume) {
@@ -92,11 +92,11 @@ TEST_F(PhysicsFracture3DTest, KeepsAPieceWholeWhenACutWouldLeaveASliver) {
 }
 
 TEST_F(PhysicsFracture3DTest, BreaksABodyWhenAHitCarriesEnoughEnergy) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     Fracture3D fracture(world, {});
-    Body strong = world.addBody({.shape = box({0.6F, 0.6F, 0.6F}), .position = {-2.0F, 6.0F, 0.0F}});
-    Body weak = world.addBody({.shape = box({0.6F, 0.6F, 0.6F}), .position = {2.0F, 6.0F, 0.0F}});
+    Body3D strong = world.addBody({.shape = box({0.6F, 0.6F, 0.6F}), .position = {-2.0F, 6.0F, 0.0F}});
+    Body3D weak = world.addBody({.shape = box({0.6F, 0.6F, 0.6F}), .position = {2.0F, 6.0F, 0.0F}});
     const float mass = weak.getMass();
     fracture.add(strong, {.energy = 1.0e6F});
     fracture.add(weak, {.energy = 50.0F, .cuts = 3});
@@ -115,7 +115,7 @@ TEST_F(PhysicsFracture3DTest, BreaksABodyWhenAHitCarriesEnoughEnergy) {
     EXPECT_NEAR(seen[0].point.y, 0.0F, 0.1F);
     ASSERT_GE(seen[0].pieces.size(), 2U);
     float pieceMass = 0.0F;
-    for (const Body& piece : seen[0].pieces) {
+    for (const Body3D& piece : seen[0].pieces) {
         ASSERT_TRUE(piece.isValid());
         pieceMass += piece.getMass();
         EXPECT_NEAR(piece.getPosition().x, 2.0F, 0.6F);
@@ -126,14 +126,14 @@ TEST_F(PhysicsFracture3DTest, BreaksABodyWhenAHitCarriesEnoughEnergy) {
 }
 
 TEST_F(PhysicsFracture3DTest, ShattersAtOnceWithThePiecesItWasGiven) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     Fracture3D fracture(world, {});
     const auto half = box({0.5F, 1.0F, 1.0F});
-    Body crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 3.0F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}, .linearDamping = 0.0F, .gravityScale = 0.0F});
+    Body3D crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 3.0F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}, .linearDamping = 0.0F, .gravityScale = 0.0F});
     fracture.add(crate, {.pieces = {{.shape = half, .position = {-0.25F, 0.0F, 0.0F}}, {.shape = half, .position = {0.25F, 0.0F, 0.0F}}}});
 
-    const std::vector<Body> pieces = fracture.shatter(crate, {0.0F, 3.0F, 0.0F});
+    const std::vector<Body3D> pieces = fracture.shatter(crate, {0.0F, 3.0F, 0.0F});
     ASSERT_EQ(pieces.size(), 2U);
     EXPECT_FALSE(crate.isValid());
     EXPECT_NEAR(pieces[0].getPosition().x, -0.25F, 1.0e-4F);
@@ -148,11 +148,11 @@ TEST_F(PhysicsFracture3DTest, ShattersAtOnceWithThePiecesItWasGiven) {
 
 // The world has room for one of the two pieces alone, and a body that leaves gives the second one its place.
 TEST_F(PhysicsFracture3DTest, KeepsABodyBreakableThatFoundNoRoomToBreak) {
-    World world({.maxBodies = 3}, backend);
+    PhysicsWorld3D world({.maxBodies = 3}, backend);
     Fracture3D fracture(world, {});
     const auto half = box({0.5F, 1.0F, 1.0F});
-    Body crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F})});
-    Body other = world.addBody({.shape = half, .position = {5.0F, 0.0F, 0.0F}});
+    Body3D crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F})});
+    Body3D other = world.addBody({.shape = half, .position = {5.0F, 0.0F, 0.0F}});
     fracture.add(crate, {.pieces = {{.shape = half, .position = {-0.25F, 0.0F, 0.0F}}, {.shape = half, .position = {0.25F, 0.0F, 0.0F}}}});
     EXPECT_THROW(fracture.shatter(crate, {}), std::length_error);
     EXPECT_TRUE(crate.isValid());
@@ -163,17 +163,17 @@ TEST_F(PhysicsFracture3DTest, KeepsABodyBreakableThatFoundNoRoomToBreak) {
 
 // A hook of the app that ran before the fracture takes a ball away as it hits, which leaves the fracture a hit without its ball.
 TEST_F(PhysicsFracture3DTest, PassesOverAHitWhoseBodyLeftInTheSameStep) {
-    World world({.gravity = {}}, backend);
-    Body ball = world.addBody({.shape = box({0.2F, 0.2F, 0.2F}), .position = {0.0F, 2.0F, 0.0F}, .linearVelocity = {0.0F, -10.0F, 0.0F}});
+    PhysicsWorld3D world({.gravity = {}}, backend);
+    Body3D ball = world.addBody({.shape = box({0.2F, 0.2F, 0.2F}), .position = {0.0F, 2.0F, 0.0F}, .linearVelocity = {0.0F, -10.0F, 0.0F}});
     // clang-format off
-    world.addStepHook(World::StepPhase::After, [&world, &ball](float) {
+    world.addStepHook(PhysicsWorld3D::StepPhase::After, [&world, &ball](float) {
         if (!world.getContactHits().empty() && ball.isValid()) {
             ball.destroy();
         }
     });
     // clang-format on
     Fracture3D fracture(world, {});
-    const Body crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F})});
+    const Body3D crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F})});
     fracture.add(crate, {.energy = 1.0F});
     run(world, 30);
     EXPECT_FALSE(ball.isValid());
@@ -181,14 +181,14 @@ TEST_F(PhysicsFracture3DTest, PassesOverAHitWhoseBodyLeftInTheSameStep) {
 }
 
 TEST_F(PhysicsFracture3DTest, KeepsNoMorePiecesThanItsLimitAndEndsThemByTime) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     Fracture3D fracture(world, {.maxPieces = 3, .pieceLifetime = 0.5F});
-    std::vector<Body> first;
+    std::vector<Body3D> first;
     for (int index = 0; index < 2; ++index) {
-        Body crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {3.0F * static_cast<float>(index), 3.0F, 0.0F}});
+        Body3D crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {3.0F * static_cast<float>(index), 3.0F, 0.0F}});
         fracture.add(crate, {.cuts = 2});
-        const std::vector<Body> pieces = fracture.shatter(crate, crate.getPosition());
+        const std::vector<Body3D> pieces = fracture.shatter(crate, crate.getPosition());
         if (index == 0) {
             first = pieces;
         }
@@ -203,27 +203,27 @@ TEST_F(PhysicsFracture3DTest, KeepsNoMorePiecesThanItsLimitAndEndsThemByTime) {
 
 // The pieces of a sensor are sensors, those of a body that is off are off, and the locks, the events and the sleep of the body hold for its pieces.
 TEST_F(PhysicsFracture3DTest, GivesThePiecesTheFlagsOfTheirBody) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Fracture3D fracture(world, {});
-    Body ghost = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 4.0F, 0.0F}, .locks = {.z = true}, .sleepEnabled = false, .sensor = true, .events = {.sensor = true}});
-    Body off = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {4.0F, 4.0F, 0.0F}});
+    Body3D ghost = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 4.0F, 0.0F}, .locks = {.z = true}, .sleepEnabled = false, .sensor = true, .events = {.sensor = true}});
+    Body3D off = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {4.0F, 4.0F, 0.0F}});
     off.setEnabled(false);
     fracture.add(ghost, {.energy = 1.0F});
     fracture.add(off, {.energy = 1.0F});
 
-    const std::vector<Body> passable = fracture.shatter(ghost, {0.1F, 4.0F, 0.0F});
+    const std::vector<Body3D> passable = fracture.shatter(ghost, {0.1F, 4.0F, 0.0F});
     ASSERT_FALSE(passable.empty());
-    for (const Body& piece : passable) {
+    for (const Body3D& piece : passable) {
         EXPECT_TRUE(piece.isSensor());
         EXPECT_TRUE(piece.getEvents().sensor);
         EXPECT_FALSE(piece.isSleepEnabled());
         EXPECT_TRUE(piece.getMotionLocks().z);
     }
 
-    const std::vector<Body> resting = fracture.shatter(off, {4.1F, 4.0F, 0.0F});
+    const std::vector<Body3D> resting = fracture.shatter(off, {4.1F, 4.0F, 0.0F});
     ASSERT_FALSE(resting.empty());
     run(world, 10);
-    for (const Body& piece : resting) {
+    for (const Body3D& piece : resting) {
         EXPECT_FALSE(piece.isEnabled());
         EXPECT_GT(piece.getPosition().y, 3.0F);
     }
@@ -239,7 +239,7 @@ TEST_F(PhysicsFracture3DTest, ReadsThePiecesThatABakeWroteIntoAGltfFile) {
 
     json["scenes"].push_back({{"name", "crate pieces"}, {"nodes", {first, first + 1}}, {"extras", {{"fracture", {{"node", crate}}}}}});
     const std::string text = json.dump();
-    const gltf::Document document = gltf::Reader::read(std::vector<std::uint8_t>(text.begin(), text.end()), "models/physics.gltf");
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(std::vector<std::uint8_t>(text.begin(), text.end()), "models/physics.gltf");
 
     const std::vector<Fracture3D::Piece> pieces = Fracture3D::piecesFromGltf(backend, document, crate);
     ASSERT_EQ(pieces.size(), 2U);
@@ -249,11 +249,11 @@ TEST_F(PhysicsFracture3DTest, ReadsThePiecesThatABakeWroteIntoAGltfFile) {
 }
 
 TEST_F(PhysicsFracture3DTest, RefusesWhatItCannotBreak) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     Fracture3D fracture(world, {});
-    const Body wall = world.addBody({.type = Body::Type::Static, .shape = box({1.0F, 1.0F, 1.0F})});
-    const Body ball = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 4.0F, 0.0F}});
+    const Body3D wall = world.addBody({.type = Body3D::Type::Static, .shape = box({1.0F, 1.0F, 1.0F})});
+    const Body3D ball = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 4.0F, 0.0F}});
     const auto floor = backend.createShape({.geometry = CollisionShape3D::Mesh{.positions = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F}}});
 
     EXPECT_EQ(refusal([&] { fracture.add(wall, {}); }), "A 3D fracture breaks live dynamic bodies of its own world.");

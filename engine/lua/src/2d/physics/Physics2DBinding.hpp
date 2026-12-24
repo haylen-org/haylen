@@ -10,13 +10,13 @@
 #include <string_view>
 #include <vector>
 
-#include "2d/physics/ScriptedHandle.hpp"
+#include "2d/physics/ScriptedHandle2D.hpp"
 #include "haylen/2d/physics/Backend2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -24,19 +24,19 @@
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::physics2d::World2D> {
-    static constexpr const char* kName = "haylen.World2D";
-    using Storage = std::shared_ptr<haylen::physics2d::World2D>;
+template <> struct Type<haylen::physics2d::PhysicsWorld2D> {
+    static constexpr const char* kName = "haylen.PhysicsWorld2D";
+    using Storage = std::shared_ptr<haylen::physics2d::PhysicsWorld2D>;
 };
 
-template <> struct Type<lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>> {
+template <> struct Type<lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>> {
     static constexpr const char* kName = "haylen.StepHooks2D";
-    using Storage = lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>;
+    using Storage = lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>;
 };
 
-template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Body2D>> {
+template <> struct Type<lua::physics2d::ScriptedHandle2D<haylen::physics2d::Body2D>> {
     static constexpr const char* kName = "haylen.Body2D";
-    using Storage = lua::physics2d::ScriptedHandle<haylen::physics2d::Body2D>;
+    using Storage = lua::physics2d::ScriptedHandle2D<haylen::physics2d::Body2D>;
 };
 
 template <> struct Type<const haylen::physics2d::CollisionShape2D> {
@@ -44,9 +44,9 @@ template <> struct Type<const haylen::physics2d::CollisionShape2D> {
     using Storage = std::shared_ptr<const haylen::physics2d::CollisionShape2D>;
 };
 
-template <> struct Type<lua::physics2d::ScriptedHandle<haylen::physics2d::Joint2D>> {
+template <> struct Type<lua::physics2d::ScriptedHandle2D<haylen::physics2d::Joint2D>> {
     static constexpr const char* kName = "haylen.Joint2D";
-    using Storage = lua::physics2d::ScriptedHandle<haylen::physics2d::Joint2D>;
+    using Storage = lua::physics2d::ScriptedHandle2D<haylen::physics2d::Joint2D>;
 };
 
 } // namespace haylen::lua
@@ -70,7 +70,7 @@ class Physics2DBinding final {
     // Pushes a body or joint handle that belongs to the Lua world object at `worldIndex`.
     template <typename Handle> static void push(lua_State* L, int worldIndex, Handle handle) {
         const int owner = lua_absindex(L, worldIndex);
-        lua::Userdata::emplace<ScriptedHandle<Handle>>(L, ScriptedHandle<Handle>{lua::Userdata::checkShared<haylen::physics2d::World2D>(L, owner), handle});
+        lua::Userdata::emplace<ScriptedHandle2D<Handle>>(L, ScriptedHandle2D<Handle>{lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, owner), handle});
         lua_pushvalue(L, owner);
         lua_setiuservalue(L, -2, 1);
     }

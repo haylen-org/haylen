@@ -8,10 +8,10 @@
 #include <string_view>
 #include <utility>
 
-#include "3d/navigation/CrowdBinding.hpp"
-#include "3d/navigation/NavMeshBinding.hpp"
-#include "3d/navigation/NavigationOptions.hpp"
-#include "3d/navigation/QueryFilterBinding.hpp"
+#include "3d/navigation/Crowd3DBinding.hpp"
+#include "3d/navigation/NavMesh3DBinding.hpp"
+#include "3d/navigation/NavQueryFilter3DBinding.hpp"
+#include "3d/navigation/NavigationOptions3D.hpp"
 #include "3d/navigation/ScriptedCrowd3D.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
@@ -52,10 +52,10 @@ void Agent3DBinding::pushCrowd(lua_State* L, const std::shared_ptr<NavMesh3D>& m
 int Agent3DBinding::setMesh(lua_State* L) {
     haylen::nodes::World& world = lua::nodes::WorldBinding::check(L, 1);
     const std::shared_ptr<NavMesh3D> mesh = lua_isnoneornil(L, 2) ? nullptr : lua::Userdata::checkShared<NavMesh3D>(L, 2);
-    const Crowd3D::Options options = NavigationOptions::readCrowd(L, 3, NavigationOptions::kPlaceFields);
+    const Crowd3D::Options options = NavigationOptions3D::readCrowd(L, 3, NavigationOptions3D::kPlaceFields);
     std::string name;
     std::optional<haylen::math::DVec3> origin;
-    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {NavigationOptions::kCrowdFields, NavigationOptions::kPlaceFields})) {
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {NavigationOptions3D::kCrowdFields, NavigationOptions3D::kPlaceFields})) {
         fields->read("name", name);
         fields->read("origin", origin);
     }
@@ -147,12 +147,12 @@ int Agent3DBinding::isPartial(lua_State* L) {
 int Agent3DBinding::getFilter(lua_State* L) {
     const Agent3D& agent = lua::Userdata::check<Agent3D>(L, 1);
     const std::shared_ptr<NavMesh3D> mesh = agent.getMesh();
-    lua::Userdata::emplace<ScriptedQueryFilter3D>(L, ScriptedQueryFilter3D{.filter = agent.getFilter(), .areas = mesh ? mesh->getAreas() : std::vector<std::string>{}});
+    lua::Userdata::emplace<ScriptedNavQueryFilter3D>(L, ScriptedNavQueryFilter3D{.filter = agent.getFilter(), .areas = mesh ? mesh->getAreas() : std::vector<std::string>{}});
     return 1;
 }
 
 int Agent3DBinding::setFilter(lua_State* L) {
-    lua::Userdata::check<Agent3D>(L, 1).setFilter(lua::Userdata::check<ScriptedQueryFilter3D>(L, 3).filter);
+    lua::Userdata::check<Agent3D>(L, 1).setFilter(lua::Userdata::check<ScriptedNavQueryFilter3D>(L, 3).filter);
     return 0;
 }
 
@@ -200,7 +200,7 @@ int Agent3DBinding::on(lua_State* L) {
             lua::Runtime::runReporting(main, [main, &function, &entry] {
                 lua::Runtime::protectedRun(main, [&function, &entry](lua_State* state) {
                     if (function->push(state)) {
-                        CrowdBinding::pushLinkEntry(state, entry);
+                        Crowd3DBinding::pushLinkEntry(state, entry);
                         lua_call(state, 1, 0);
                     }
                 });

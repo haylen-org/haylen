@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `016001bb35a5b09f3727a4ff3c9cd19d0f2e8b8cdc680bc142228e1b87d7b1f6`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `ea5e0d8c06cd5b0167f3618537ecc6241ee9e41f84ef3ef626d75e138e1db83c`.
 #pragma once
 
 #include <array>
@@ -10,8 +10,8 @@
 #include "haylen/2d/navigation/AreaCosts2D.hpp"
 #include "haylen/2d/navigation/BakeSettings2D.hpp"
 #include "haylen/2d/navigation/Crowd2DClient.hpp"
-#include "haylen/2d/navigation/Geometry2D.hpp"
 #include "haylen/2d/navigation/Link2D.hpp"
+#include "haylen/2d/navigation/NavGeometry2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation2D.h"
 #include "haylen/core/ContractGuard.hpp"
@@ -600,8 +600,8 @@ class NavMesh2DClient final {
         return NavMesh2DClient::FoundLink::fromC(result);
     }
 
-    void rebuild(const Geometry2D& geometry, haylen::math::Rect2D area) const {
-        const HaylenNavigation2DGeometry2D geometryValue = Geometry2D::toC(geometry);
+    void rebuild(const NavGeometry2D& geometry, haylen::math::Rect2D area) const {
+        const HaylenNavigation2DNavGeometry2D geometryValue = NavGeometry2D::toC(geometry);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->rebuild(self, &geometryValue, haylen::core::ContractValues::toC(area), failure.getError());
         failure.check(code, kName, "rebuild");

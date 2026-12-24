@@ -11,9 +11,9 @@
 
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteAnimator2D.hpp"
-#include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/animation/SpriteAtlas2D.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -47,8 +47,8 @@ class FrameData2DTest : public ::testing::Test {
     })";
     // clang-format on
 
-    [[nodiscard]] static haylen::animation2d::SpriteAtlas parseAtlas(test::LuaFixture& fixture) {
-        return haylen::animation2d::SpriteAtlas::parse(nlohmann::ordered_json::parse(kAtlas), fixture.engine().getGraphics().createTexture(haylen::graphics::Image(128, 32)));
+    [[nodiscard]] static haylen::animation2d::SpriteAtlas2D parseAtlas(test::LuaFixture& fixture) {
+        return haylen::animation2d::SpriteAtlas2D::parse(nlohmann::ordered_json::parse(kAtlas), fixture.engine().getGraphics().createTexture(haylen::graphics::Image(128, 32)));
     }
 
     // An animation of four frames of a tenth of a second, or of one, two, three and four ticks.
@@ -64,7 +64,7 @@ class FrameData2DTest : public ::testing::Test {
 
 TEST_F(FrameData2DTest, ReadsBoxesPointsPivotsAndEventsFromAtlases) {
     test::LuaFixture fixture;
-    const haylen::animation2d::SpriteAtlas atlas = parseAtlas(fixture);
+    const haylen::animation2d::SpriteAtlas2D atlas = parseAtlas(fixture);
 
     EXPECT_EQ(atlas.getFrame("punch 0").findBox("hit"), nullptr);
     ASSERT_NE(atlas.getFrame("punch 1").findBox("hit"), nullptr);
@@ -90,7 +90,7 @@ TEST_F(FrameData2DTest, RefusesFramesOutsideTheImageOfTheAtlas) {
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 32));
     // clang-format off
     const auto parse = [&](const char* frame) {
-        return haylen::animation2d::SpriteAtlas::parse(nlohmann::ordered_json::parse(std::string(R"({"frames": {"grip": {"frame": )") + frame + "}}}"), texture);
+        return haylen::animation2d::SpriteAtlas2D::parse(nlohmann::ordered_json::parse(std::string(R"({"frames": {"grip": {"frame": )") + frame + "}}}"), texture);
     };
     // clang-format on
     EXPECT_NO_THROW(static_cast<void>(parse(R"({"x": 32, "y": 0, "w": 32, "h": 32})")));
@@ -192,7 +192,7 @@ TEST_F(FrameData2DTest, StepsTickAnimationsExactly) {
 
 TEST_F(FrameData2DTest, PlacesBoxesAndPointsWithTheSprite) {
     test::LuaFixture fixture;
-    const haylen::animation2d::SpriteAtlas atlas = parseAtlas(fixture);
+    const haylen::animation2d::SpriteAtlas2D atlas = parseAtlas(fixture);
     haylen::animation2d::SpriteAnimator2D animator;
     animator.add("punch", atlas.getAnimation("punch"));
     animator.play("punch");
@@ -202,7 +202,7 @@ TEST_F(FrameData2DTest, PlacesBoxesAndPointsWithTheSprite) {
     const haylen::graphics2d::AtlasRegion2D region(*animator.getShownFrame());
 
     // The trimmed frame keeps its pivot on the feet, and a flip mirrors it inside the quad.
-    haylen::graphics2d::Sprite sprite{.position = {100.0F, 200.0F}};
+    haylen::graphics2d::Sprite2D sprite{.position = {100.0F, 200.0F}};
     region.apply(sprite, atlas.getTexture(), animator.pivot);
     EXPECT_EQ(sprite.pivot, haylen::math::Vec2(8.0F / 24.0F, 30.0F / 32.0F));
     const std::optional<haylen::math::Rect2D> box = region.getBox("hit", sprite);

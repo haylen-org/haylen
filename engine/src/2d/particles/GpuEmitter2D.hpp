@@ -10,8 +10,8 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/lighting/Light.hpp"
-#include "haylen/2d/particles/EmitterConfig.hpp"
+#include "haylen/2d/lighting/Light2D.hpp"
+#include "haylen/2d/particles/EmitterConfig2D.hpp"
 #include "haylen/2d/particles/GpuSimulation2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -27,7 +27,7 @@ class Renderer2D;
 } // namespace haylen::graphics2d
 
 namespace haylen::physics2d {
-class World2D;
+class PhysicsWorld2D;
 }
 
 namespace haylen::particles2d {
@@ -69,20 +69,20 @@ class GpuEmitter2D final {
     };
 
     // Throws what `configure` throws.
-    GpuEmitter2D(GpuSimulation2D& gpu, const EmitterConfig& config, const Derived& derived);
+    GpuEmitter2D(GpuSimulation2D& gpu, const EmitterConfig2D& config, const Derived& derived);
 
     GpuEmitter2D(const GpuEmitter2D&) = delete;
     GpuEmitter2D& operator=(const GpuEmitter2D&) = delete;
     ~GpuEmitter2D();
 
     // Takes a configuration, which keeps the live particles while it keeps the room of the particles, of the trails, of the lights and of the sub-emitters. Throws `std::invalid_argument` for a module that gives no compute program or runs other workgroups.
-    void configure(const EmitterConfig& config, const Derived& derived);
+    void configure(const EmitterConfig2D& config, const Derived& derived);
 
     // Writes the settings again after a change of the attractors or of the shape points.
-    void writeInputs(const EmitterConfig& config, const Derived& derived);
+    void writeInputs(const EmitterConfig2D& config, const Derived& derived);
 
     // Gives world collision the shapes of a physics world whose categories the mask holds, or none, and field collision a distance field, or none.
-    void setCollisionWorld(const physics2d::World2D* world, std::uint32_t mask) noexcept;
+    void setCollisionWorld(const physics2d::PhysicsWorld2D* world, std::uint32_t mask) noexcept;
     void setCollisionField(const graphics2d::DistanceField2D* field) noexcept;
 
     // Whether every program that the steps and the draws run compiled, the ones of the modules too. The first call starts the compiles in the background. Throws `std::runtime_error` with the sentence of a program that does not compile.
@@ -106,7 +106,7 @@ class GpuEmitter2D final {
     void clear(bool restart) noexcept;
 
     // Draws the sprites, the trails and, in a lit canvas, the lights of the particles, which the first draw of a frame writes.
-    void draw(graphics2d::Renderer2D& renderer, const EmitterConfig& config);
+    void draw(graphics2d::Renderer2D& renderer, const EmitterConfig2D& config);
 
     // The count of live particles that the last read of the GPU gave.
     [[nodiscard]] std::size_t getCount() const noexcept {
@@ -179,8 +179,8 @@ class GpuEmitter2D final {
     static constexpr std::size_t kPartWords = 20;
     static constexpr float kMaxCells = 64.0F;
 
-    [[nodiscard]] Layout plan(const EmitterConfig& config) const;
-    [[nodiscard]] static std::vector<std::uint32_t> makeInputs(const EmitterConfig& config, const Derived& derived, const Layout& planned);
+    [[nodiscard]] Layout plan(const EmitterConfig2D& config) const;
+    [[nodiscard]] static std::vector<std::uint32_t> makeInputs(const EmitterConfig2D& config, const Derived& derived, const Layout& planned);
     [[nodiscard]] static std::vector<std::uint32_t> makeTrailIndices(std::size_t capacity, std::size_t length);
     [[nodiscard]] static std::uint32_t append(std::vector<std::uint32_t>& words, std::span<const float> values);
     [[nodiscard]] static std::uint32_t appendCurve(std::vector<std::uint32_t>& words, const math::EasingCurve& curve);
@@ -193,7 +193,7 @@ class GpuEmitter2D final {
 
     void build(const Layout& planned);
     void refill();
-    void prepareModules(const EmitterConfig& config);
+    void prepareModules(const EmitterConfig2D& config);
     void writeCollision();
     void runClear();
     [[nodiscard]] Block makeBlock() const;
@@ -223,12 +223,12 @@ class GpuEmitter2D final {
     graphics::Buffer lights;
     graphics::Buffer trailVertices;
     graphics::Buffer trailIndices;
-    lighting2d::Light lightTemplate;
+    lighting2d::Light2D lightTemplate;
     std::vector<std::uint32_t> collisionWords;
     std::vector<std::uint32_t> writtenCollision;
     std::vector<physics2d::Simulation2D::Part> parts;
     std::vector<std::uint32_t> cellCounts;
-    const physics2d::World2D* collisionWorld = nullptr;
+    const physics2d::PhysicsWorld2D* collisionWorld = nullptr;
     std::uint32_t collisionMask = ~std::uint32_t{0};
     const graphics2d::DistanceField2D* collisionField = nullptr;
     std::uint32_t trailRegion = 0;

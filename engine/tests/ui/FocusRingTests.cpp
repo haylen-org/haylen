@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
@@ -33,7 +33,7 @@ class FocusRingTest : public ::testing::Test, public test::UiFixture {
     [[nodiscard]] bool drawsRing() {
         const math::Color focus = getUi().getTheme().getColor(Theme::Color::Focus);
         const DrawListPlayer::Drawn drawn = inspect(getUi());
-        return std::ranges::any_of(drawn.shapes, [focus](const graphics2d::Shape& shape) { return shape.borderColor == focus && shape.borderWidth > 0.0F; });
+        return std::ranges::any_of(drawn.shapes, [focus](const graphics2d::Shape2D& shape) { return shape.borderColor == focus && shape.borderWidth > 0.0F; });
     }
 
     [[nodiscard]] static bool paintsFocusLayer(const Gui& gui, std::string_view id) {

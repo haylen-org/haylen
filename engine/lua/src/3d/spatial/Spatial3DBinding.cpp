@@ -5,10 +5,10 @@
 #include <array>
 #include <stdexcept>
 
-#include "3d/spatial/MeshBvhBinding.hpp"
-#include "3d/spatial/SpatialIndexBinding.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
-#include "haylen/3d/spatial/GridRay.hpp"
+#include "3d/spatial/MeshBvh3DBinding.hpp"
+#include "3d/spatial/SpatialIndex3DBinding.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
+#include "haylen/3d/spatial/GridRay3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -32,7 +32,7 @@ int Spatial3DBinding::traverseGrid(lua_State* L) {
     lua_newtable(L);
     lua_Integer count = 0;
     // clang-format off
-    haylen::spatial3d::GridRay::traverse(ray, cellSize, [L, &count](haylen::spatial3d::Cell cell, float distance, haylen::math::Vec3 normal) {
+    haylen::spatial3d::GridRay3D::traverse(ray, cellSize, [L, &count](haylen::spatial3d::Cell3D cell, float distance, haylen::math::Vec3 normal) {
         if (static_cast<std::size_t>(count) == kMaxTraversedCells) {
             throw std::invalid_argument("A grid traversal lists at most 65536 cells.");
         }
@@ -61,14 +61,14 @@ int Spatial3DBinding::open(lua_State* L) {
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
-    SpatialIndexBinding::addFunctions(L);
-    MeshBvhBinding::addFunctions(L);
+    SpatialIndex3DBinding::addFunctions(L);
+    MeshBvh3DBinding::addFunctions(L);
     return 1;
 }
 
 void Spatial3DBinding::install(lua_State* L) {
-    SpatialIndexBinding::install(L);
-    MeshBvhBinding::install(L);
+    SpatialIndex3DBinding::install(L);
+    MeshBvh3DBinding::install(L);
     lua::Binding::preload(L, "haylen.spatial3d", &lua::Binding::native<&open>);
 }
 

@@ -89,7 +89,7 @@ TEST_F(ThemeTest, ReadsThemesOnTopOfABase) {
     EXPECT_EQ(panel->scale, 2.0F);
     EXPECT_EQ(panel->padding, (math::Insets{.left = 10.0F, .top = 4.0F, .right = 6.0F, .bottom = 8.0F}));
     EXPECT_EQ(panel->slice.getBorders(), (math::Insets{.left = 12.0F, .top = 8.0F, .right = 12.0F, .bottom = 8.0F}));
-    EXPECT_EQ(panel->slice.fill, graphics2d::NineSlice::Fill::Tile);
+    EXPECT_EQ(panel->slice.fill, graphics2d::NineSlice2D::Fill::Tile);
     EXPECT_FLOAT_EQ(panel->tint.a, 128.0F / 255.0F);
     EXPECT_FALSE(panel->colorize);
     const Theme::Image* fill = theme.getSurface(Theme::Surface::TrackFill);

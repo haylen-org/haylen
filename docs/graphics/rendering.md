@@ -390,7 +390,7 @@ Modest phones of AWS Device Farm measure what the textures of the engine cost th
 
 The texture memory comes from the graphics memory of the process that `dumpsys meminfo` reports while the textures live and after they are gone. On the Tab A7 Lite it grows by 73.2 MB for the PNG set and by 38.2 MB for the JPEG set, close to the 69.3 MB and 37.7 MB of RGBA8 with mipmaps, and it falls back once the textures are released. On the Galaxy A14 5G the Vulkan device keeps the memory blocks it allocated for the first set, so the graphics memory of the process grows by 202 MB with the first load and stays there for every later load of either set. The Adreno driver of the Pixel 3a reports no graphics memory of Vulkan to `dumpsys`.
 
-Separate textures split batches, as the [render benchmark](../2d/graphics.md#render-benchmark) shows. The class `animation2d::AtlasBuilder`, `animation2d.newAtlasBuilder` in Lua, packs images, areas of images and the frames of whole atlases with their animations into one texture while the app runs:
+Separate textures split batches, as the [render benchmark](../2d/graphics.md#render-benchmark) shows. The class `animation2d::AtlasBuilder2D`, `animation2d.newAtlasBuilder` in Lua, packs images, areas of images and the frames of whole atlases with their animations into one texture while the app runs:
 
 - It trims transparent borders and remembers where each frame sat.
 - Frames that show the same pixels share one place.

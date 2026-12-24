@@ -4,12 +4,12 @@
 #include <stdexcept>
 
 #include "3d/physics/GltfPhysicsBuilder3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
 // A physics that fails to build takes out what it made before the failure leaves the constructor.
-GltfPhysics3D::GltfPhysics3D(World& owner, const gltf::Document& document, const Options& settings) : world(owner) {
+GltfPhysics3D::GltfPhysics3D(PhysicsWorld3D& owner, const gltf::GltfDocument3D& document, const Options& settings) : world(owner) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
@@ -31,7 +31,7 @@ GltfPhysics3D::GltfPhysics3D(World& owner, const gltf::Document& document, const
             world.changeSimulation().addIgnoredPair(each.sensor.getId(), each.body.getId());
         }
 
-        hook = world.addStepHook(World::StepPhase::After, [this](float) { follow(); });
+        hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float) { follow(); });
     }
 }
 
@@ -65,12 +65,12 @@ void GltfPhysics3D::destroy() noexcept {
     bodies.clear();
 }
 
-std::optional<Body> GltfPhysics3D::findBody(std::size_t node) const {
+std::optional<Body3D> GltfPhysics3D::findBody(std::size_t node) const {
     const auto found = std::ranges::find(bodies, node, &NodeBody::node);
     return found != bodies.end() ? std::optional(found->body) : std::nullopt;
 }
 
-std::optional<Joint> GltfPhysics3D::findJoint(std::size_t node) const {
+std::optional<Joint3D> GltfPhysics3D::findJoint(std::size_t node) const {
     const auto found = std::ranges::find(joints, node, &NodeJoint::node);
     return found != joints.end() ? std::optional(found->joint) : std::nullopt;
 }
@@ -82,7 +82,7 @@ void GltfPhysics3D::follow() {
             continue;
         }
 
-        const Body::Transform carrier = each.body.getTransform();
+        const Body3D::Transform carrier = each.body.getTransform();
         each.sensor.setTransform({.position = carrier.position + carrier.rotation.rotate(each.offset.position), .rotation = carrier.rotation * each.offset.rotation});
     }
 }

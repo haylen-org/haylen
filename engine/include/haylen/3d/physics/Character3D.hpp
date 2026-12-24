@@ -4,7 +4,7 @@
 #include <memory>
 #include <optional>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/Connection.hpp"
@@ -17,7 +17,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 class CharacterMotion3D;
 
 // A character of a 3D world that moves by its velocity before every step, in C++, through the collision of its shape instead of the solver, so it stands still on slopes it can climb, slides down steeper ones, steps up stairs, sticks to the floor going down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength. Characters of a world block each other. A character has a body of the world that moves with it, so bodies, rigid characters and queries meet it as they meet any body, unless its options turn the body off, and then bodies meet it only as it pushes them and queries never find it. The character moves every step of its world until it or its world is destroyed, and the object of the world must outlive it.
@@ -46,7 +46,7 @@ class Character3D final : public std::enable_shared_from_this<Character3D> {
     };
 
     // Throws `std::invalid_argument` with a sentence that names the option for a missing shape, a shape or an inner shape without a volume or of another backend, an up direction that is not a unit vector, a position or rotation that a query refuses and values that are negative or not finite, `std::length_error` when the world holds `maxBodies` bodies already and the character needs a body, and `std::logic_error` once the world is destroyed.
-    Character3D(World& owner, Options settings);
+    Character3D(PhysicsWorld3D& owner, Options settings);
     ~Character3D();
 
     Character3D(const Character3D&) = delete;
@@ -66,7 +66,7 @@ class Character3D final : public std::enable_shared_from_this<Character3D> {
     }
 
     // The world of the character, which an ended character may have outlived.
-    [[nodiscard]] World& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld3D& getWorld() const noexcept {
         return world;
     }
 
@@ -78,8 +78,8 @@ class Character3D final : public std::enable_shared_from_this<Character3D> {
     void setVelocity(math::Vec3 value);
 
     // Teleports the character. Throws as the options do for the value.
-    [[nodiscard]] Body::Transform getTransform() const;
-    void setTransform(const Body::Transform& value);
+    [[nodiscard]] Body3D::Transform getTransform() const;
+    void setTransform(const Body3D::Transform& value);
 
     [[nodiscard]] CharacterGround3D getGround() const;
     [[nodiscard]] bool isOnGround() const;
@@ -88,7 +88,7 @@ class Character3D final : public std::enable_shared_from_this<Character3D> {
     bool setShape(std::shared_ptr<const CollisionShape3D> value);
 
     // The body that moves with the character, or nothing for a character without one. The body goes with the character.
-    [[nodiscard]] std::optional<Body> getBody() const;
+    [[nodiscard]] std::optional<Body3D> getBody() const;
 
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
@@ -98,7 +98,7 @@ class Character3D final : public std::enable_shared_from_this<Character3D> {
     void setOptions(const Options& value);
 
   private:
-    friend class World;
+    friend class PhysicsWorld3D;
 
     // A speed below which a velocity points nowhere, in meters per second.
     static constexpr float kStill = 1.0e-6F;
@@ -106,13 +106,13 @@ class Character3D final : public std::enable_shared_from_this<Character3D> {
     void check(const Options& value) const;
     void requireLive() const;
 
-    World& world;
+    PhysicsWorld3D& world;
     Options options;
     core::LifetimeSource lifetime;
     core::Connection hook;
     core::Connection ending;
     std::unique_ptr<CharacterMotion3D> motion;
-    std::optional<Body> body;
+    std::optional<Body3D> body;
     math::Vec3 velocity{};
 };
 

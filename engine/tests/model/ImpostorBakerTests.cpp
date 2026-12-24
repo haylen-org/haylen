@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
@@ -48,7 +48,7 @@ TEST_F(ImpostorBakerTest, WritesTheViewsOfTheModelIntoAFileThatTheRuntimeReads) 
     ASSERT_EQ(run({"--output", "far/sail.glb", "--views", "3", "--view-size", "32", "--hemisphere"}), 0) << errors.str();
 
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-    const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltf(gltf::Reader::read(*package, "far/sail.glb"), {}, graphics::ImageDecoders{}, {});
+    const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltf(gltf::GltfReader3D::read(*package, "far/sail.glb"), {}, graphics::ImageDecoders{}, {});
     ASSERT_EQ(model.materials.size(), 1U);
     const graphics3d::ModelData3D::Material& material = model.materials[0];
     ASSERT_TRUE(material.impostor && material.impostor->normalDepthTexture && material.baseColorTexture);

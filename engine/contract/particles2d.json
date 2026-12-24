@@ -4,7 +4,7 @@
   "luaModules": ["haylen.particles2d"],
   "interfaces": [
     {
-      "name": "Module",
+      "name": "Module2D",
       "documentation": "A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`.",
       "lua": {"reason": "An emitter runs its modules in every update over the arrays of its particles, which a call across the Lua boundary would make the hottest path of the particles, so scripts name the modules of plugins in the `modules` of an emitter through `haylen.particles2d`."},
       "structs": [
@@ -53,7 +53,7 @@
   ],
   "services": [
     {
-      "name": "Modules",
+      "name": "Modules2D",
       "kind": "registry",
       "documentation": "The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles` files of their effects.",
       "lua": {"module": "haylen.particles2d"},
@@ -65,10 +65,10 @@
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the module, which starts with the id of the plugin and a dot, such as `weather.wind`, and which no other module holds."},
-            {"name": "module", "type": "object<Module>", "documentation": "The module, which stays valid while it is added."},
+            {"name": "module", "type": "object<Module2D>", "documentation": "The module, which stays valid while it is added."},
             {"name": "owner", "type": "owner", "documentation": "The owner of the module, or 0 for a module that stays until it is removed."}
           ],
-          "returns": {"type": "handle<Module>", "documentation": "The handle of the module, which `remove` takes."}
+          "returns": {"type": "handle<Module2D>", "documentation": "The handle of the module, which `remove` takes."}
         },
         {
           "name": "remove",
@@ -76,7 +76,7 @@
           "thread": "frame",
           "errors": ["stale"],
           "parameters": [
-            {"name": "module", "type": "handle<Module>", "documentation": "The handle of the module."}
+            {"name": "module", "type": "handle<Module2D>", "documentation": "The handle of the module."}
           ]
         },
         {
@@ -87,7 +87,7 @@
           "parameters": [
             {"name": "name", "type": "string", "documentation": "The name of the module."}
           ],
-          "returns": {"type": "object<Module>", "documentation": "The module."}
+          "returns": {"type": "object<Module2D>", "documentation": "The module."}
         }
       ]
     },

@@ -8,7 +8,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -37,14 +37,14 @@ void BodyComponent2DBinding::addFunctions(lua_State* L) {
 
 void BodyComponent2DBinding::addWorld(lua_State* L, int index) {
     const int object = lua_absindex(L, index);
-    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, object);
+    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, object);
     lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
     lua_pushvalue(L, object);
     lua_rawsetp(L, -2, world.get());
     lua_pop(L, 1);
 }
 
-bool BodyComponent2DBinding::pushWorldObject(lua_State* L, const haylen::physics2d::World2D* world) {
+bool BodyComponent2DBinding::pushWorldObject(lua_State* L, const haylen::physics2d::PhysicsWorld2D* world) {
     lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
     const bool held = lua_rawgetp(L, -1, world) != LUA_TNIL;
     lua_remove(L, -2);
@@ -66,7 +66,7 @@ int BodyComponent2DBinding::componentBody(lua_State* L) {
 
 // Returns the node whose component built a body with `node(body)`, or nil for a body that the app added itself and for one that is gone.
 int BodyComponent2DBinding::bodyNode(lua_State* L) {
-    const haylen::physics2d::Body2D& body = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 1).handle;
+    const haylen::physics2d::Body2D& body = lua::Userdata::check<ScriptedHandle2D<haylen::physics2d::Body2D>>(L, 1).handle;
     lua::nodes::NodeBinding::pushNode(L, lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().findNode(body));
     return 1;
 }

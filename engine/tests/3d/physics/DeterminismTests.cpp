@@ -4,15 +4,15 @@
 #include <memory>
 #include <optional>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/Articulation3D.hpp"
 #include "haylen/3d/physics/Boat3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Quat.hpp"
 
@@ -31,7 +31,7 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
     }
 
     // Three stacks of crates on the ground, which topple into each other as the car hits them.
-    void addStacks(World& world) const {
+    void addStacks(PhysicsWorld3D& world) const {
         const std::shared_ptr<const CollisionShape3D> crate = make(CollisionShape3D::Box{.size = {0.8F, 0.8F, 0.8F}}, 300.0F);
         for (int stack = 0; stack < 3; ++stack) {
             for (int level = 0; level < 6; ++level) {
@@ -43,18 +43,18 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
     }
 
     // A chain of links that hangs from a beam and swings, and a door on a hinge whose motor turns it.
-    void addJoints(World& world) const {
+    void addJoints(PhysicsWorld3D& world) const {
         const std::shared_ptr<const CollisionShape3D> link = make(CollisionShape3D::Capsule{.height = 0.4F, .radius = 0.1F});
-        std::optional<Body> previous;
+        std::optional<Body3D> previous;
         for (int index = 0; index < 8; ++index) {
             const float x = 8.0F + 0.6F * static_cast<float>(index);
-            const Body body = world.addBody({.shape = link, .position = {x, 6.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 1.5707964F)});
-            world.addJoint(Joint::Type::Point, body, previous, {.point = {x - 0.3F, 6.0F, 0.0F}});
+            const Body3D body = world.addBody({.shape = link, .position = {x, 6.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 1.5707964F)});
+            world.addJoint(Joint3D::Type::Point, body, previous, {.point = {x - 0.3F, 6.0F, 0.0F}});
             previous = body;
         }
 
-        const Body door = world.addBody({.shape = make(CollisionShape3D::Box{.size = {1.0F, 2.0F, 0.1F}}), .position = {-8.0F, 1.2F, 0.0F}});
-        world.addJoint(Joint::Type::Hinge, door, std::nullopt, {.point = {-8.5F, 1.2F, 0.0F}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .motor = {.state = Joint::MotorState::Velocity, .targetVelocity = 2.0F}});
+        const Body3D door = world.addBody({.shape = make(CollisionShape3D::Box{.size = {1.0F, 2.0F, 0.1F}}), .position = {-8.0F, 1.2F, 0.0F}});
+        world.addJoint(Joint3D::Type::Hinge, door, std::nullopt, {.point = {-8.5F, 1.2F, 0.0F}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .motor = {.state = Joint3D::MotorState::Velocity, .targetVelocity = 2.0F}});
     }
 
     // A car of four wheels that faces negative z, drives its front wheels and steers them.
@@ -78,13 +78,13 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
 
     // Builds the scene, drives the car and the boat with fixed inputs and returns the state hash after the last step.
     [[nodiscard]] std::uint64_t run() {
-        World world({}, backend);
-        world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {60.0F, 1.0F, 60.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
+        PhysicsWorld3D world({}, backend);
+        world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {60.0F, 1.0F, 60.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
         addStacks(world);
         addJoints(world);
         WheeledVehicle3D vehicle(world, car());
         ForceField3D water(world, sea());
-        const Body hull = world.addBody({.shape = make(CollisionShape3D::Box{.size = {2.0F, 1.0F, 5.0F}}, 300.0F), .position = {80.0F, 0.5F, 0.0F}});
+        const Body3D hull = world.addBody({.shape = make(CollisionShape3D::Box{.size = {2.0F, 1.0F, 5.0F}}, 300.0F), .position = {80.0F, 0.5F, 0.0F}});
         Boat3D boat(world, water, {.body = hull, .thrustPoint = {0.0F, -0.4F, 2.4F}, .maxThrust = 12000.0F});
 
         for (int step = 0; step < kSteps; ++step) {
@@ -99,8 +99,8 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
 
     // A ragdoll on a free root that falls on the ground, and an arm on the hinge of a crate that its spring swings, which drags the crate along.
     [[nodiscard]] std::uint64_t runArticulations() {
-        World world({}, backend);
-        world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 0.8F});
+        PhysicsWorld3D world({}, backend);
+        world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 0.8F});
         const math::Vec3 up{0.0F, 1.0F, 0.0F};
         Articulation3D::Options body;
         body.links.push_back({.joint = Articulation3D::JointType::Free, .shape = make(CollisionShape3D::Box{.size = {0.3F, 0.2F, 0.2F}}), .position = {0.0F, 2.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.3F), .mass = 10.0F});
@@ -110,7 +110,7 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
         }
 
         Articulation3D ragdoll(world, body);
-        const Body crate = world.addBody({.shape = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, 200.0F), .position = {6.0F, 0.5F, 0.0F}});
+        const Body3D crate = world.addBody({.shape = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, 200.0F), .position = {6.0F, 0.5F, 0.0F}});
         Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = make(CollisionShape3D::Box{.size = {1.6F, 0.15F, 0.15F}}), .position = {6.0F, 1.2F, 0.8F}, .rotation = math::Quat::fromAxisAngle(up, 1.5707964F), .mass = 30.0F, .point = {6.0F, 1.2F, 0.0F}, .axis = up, .damping = 20.0F, .stiffness = 600.0F}}, .parent = crate});
         for (int step = 0; step < kSteps; ++step) {
             if (step % 60 == 0) {
@@ -123,7 +123,7 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
         return world.computeStateHash();
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(PhysicsDeterminism3DTest, StepsAFixedSceneToTheSameHashOnEveryPlatform) {

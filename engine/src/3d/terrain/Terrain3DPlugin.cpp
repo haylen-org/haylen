@@ -193,7 +193,7 @@ std::shared_ptr<TileMap3D> Terrain3DPlugin::getTileMap(const nodes::Component& c
     return TileMapComponent3D::getEntry(component).map;
 }
 
-std::vector<physics3d::Body> Terrain3DPlugin::getBodies(const nodes::Component& component) const {
+std::vector<physics3d::Body3D> Terrain3DPlugin::getBodies(const nodes::Component& component) const {
     if (component.getType() == maps) {
         return TileMapComponent3D::getEntry(component).colliders->getBodies();
     }
@@ -202,7 +202,7 @@ std::vector<physics3d::Body> Terrain3DPlugin::getBodies(const nodes::Component& 
     }
 
     const std::unique_ptr<TerrainGround3D>& ground = TerrainComponent3D::getEntry(component).ground;
-    return ground ? ground->getBodies() : std::vector<physics3d::Body>();
+    return ground ? ground->getBodies() : std::vector<physics3d::Body3D>();
 }
 
 void Terrain3DPlugin::requireType(const nodes::Component& component) const {

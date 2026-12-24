@@ -10,9 +10,9 @@
 #include "3d/physics/Shapes3DService.hpp"
 #include "3d/physics/Worlds3DService.hpp"
 #include "core/kernel/LifetimesService.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -32,7 +32,7 @@ void Characters3DService::stop() {
 }
 
 template <typename Kind, typename Options> HaylenHandle Characters3DService::keep(HaylenHandle world, HaylenOwner owner, Options options) {
-    const std::shared_ptr<World> holder = worlds.require(world);
+    const std::shared_ptr<PhysicsWorld3D> holder = worlds.require(world);
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     const auto made = physics::WorldCalls::run([&] { return std::make_shared<Kind>(*holder, std::move(options)); });
     const HaylenHandle handle = characters.getHandle(world, made.get());
@@ -151,7 +151,7 @@ void Characters3DService::release(HaylenHandle character) {
     characters.destroy(character);
 }
 
-std::vector<Characters3DService::Character> Characters3DService::collect(const World& world) {
+std::vector<Characters3DService::Character> Characters3DService::collect(const PhysicsWorld3D& world) {
     std::vector<Character> every;
     every.reserve(world.characters.size() + world.rigidCharacters.size());
     every.insert(every.end(), world.characters.begin(), world.characters.end());
@@ -173,8 +173,8 @@ void Characters3DService::listCharacters(HaylenHandle world, HaylenSink sink) {
 }
 
 HaylenHandle Characters3DService::findOfBody(HaylenHandle world, HaylenHandle body) {
-    const Body asked = bodies.require(world, body);
-    const auto moves = [&asked](const auto* known) { return std::optional<Body>(known->getBody()) == asked; };
+    const Body3D asked = bodies.require(world, body);
+    const auto moves = [&asked](const auto* known) { return std::optional<Body3D>(known->getBody()) == asked; };
     for (const Character& each : collect(*asked.getWorld())) {
         if (std::visit(moves, each)) {
             return characters.getHandle(world, each);
@@ -220,7 +220,7 @@ bool Characters3DService::setShape(HaylenHandle character, HaylenHandle shape) {
 }
 
 HaylenHandle Characters3DService::getBody(HaylenHandle character) {
-    const std::optional<Body> body = visit(character, [](const auto* asked) { return std::optional<Body>(asked->getBody()); });
+    const std::optional<Body3D> body = visit(character, [](const auto* asked) { return std::optional<Body3D>(asked->getBody()); });
     return body ? body->getId() : 0;
 }
 

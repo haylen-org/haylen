@@ -13,14 +13,14 @@
 
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/2d/graphics/Material.hpp"
-#include "haylen/2d/graphics/MeshVertex.hpp"
-#include "haylen/2d/graphics/NineSlice.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Glass2D.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
+#include "haylen/2d/graphics/MeshVertex2D.hpp"
+#include "haylen/2d/graphics/NineSlice2D.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/2d/graphics/Stroke2D.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -42,14 +42,14 @@ namespace haylen::graphics2d {
 class DrawList2D final {
   public:
     struct Shape {
-        graphics2d::Shape shape;
+        graphics2d::Shape2D shape;
         graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
-        Material material{};
+        Material2D material{};
     };
 
     struct Glass {
-        graphics2d::Shape shape;
-        graphics2d::Glass glass;
+        graphics2d::Shape2D shape;
+        graphics2d::Glass2D glass;
     };
 
     struct Box {
@@ -68,28 +68,28 @@ class DrawList2D final {
         std::vector<math::Vec2> points;
         float width = 1.0F;
         math::Color color;
-        Stroke::Join join = Stroke::Join::Round;
-        Stroke::Cap cap = Stroke::Cap::Round;
+        Stroke2D::Join join = Stroke2D::Join::Round;
+        Stroke2D::Cap cap = Stroke2D::Cap::Round;
         bool closed = false;
     };
 
     // The inside of a path that its owner shares with the list, which draws it from the triangles that the path keeps, as it is when the list draws.
     struct PathFill {
-        std::shared_ptr<const Path> path{};
-        Path::Fill fill{};
+        std::shared_ptr<const Path2D> path{};
+        Path2D::Fill fill{};
         math::Transform2D transform{};
         graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
-        Material material{};
+        Material2D material{};
     };
 
     // The outlines of a path as lines, as `PathFill` draws its inside, with the dashes of the stroke kept in storage that the next recording of the command reuses.
     struct PathStroke {
-        std::shared_ptr<const Path> path{};
-        Stroke stroke{};
+        std::shared_ptr<const Path2D> path{};
+        Stroke2D stroke{};
         std::vector<float> dashes{};
         math::Transform2D transform{};
         graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
-        Material material{};
+        Material2D material{};
     };
 
     // A text laid out once, drawn with the top left of its block at the position, with the family and the characters it shows kept for tools that read what a list drew.
@@ -110,7 +110,7 @@ class DrawList2D final {
     };
 
     struct NineSlice {
-        graphics2d::NineSlice slice;
+        graphics2d::NineSlice2D slice;
         math::Rect2D area;
         math::Color color = math::Color::white();
         float borderScale = 1.0F;
@@ -122,17 +122,17 @@ class DrawList2D final {
         math::Rect2D area;
         math::Rect2D source;
         math::Color tint = math::Color::white();
-        Material material{};
+        Material2D material{};
     };
 
     // Triangles of a texture, or of plain colors without one, whose outline fades over one pixel unless `fadeEdges` is off, with their vertices and indices kept in storage that the next recording of the command reuses.
     struct Mesh {
         graphics::Texture texture;
-        std::vector<MeshVertex> vertices;
+        std::vector<MeshVertex2D> vertices;
         std::vector<std::uint32_t> indices;
         graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
         bool fadeEdges = true;
-        Material material{};
+        Material2D material{};
     };
 
     // A clip with rounded corners clips through a mask of its shape.
@@ -235,7 +235,7 @@ class DrawList2D final {
     [[nodiscard]] static math::Rect2D getPainted(const Box& box);
     [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Mesh& mesh);
     [[nodiscard]] static std::optional<math::Rect2D> getPainted(std::span<const math::Vec2> points, float reach);
-    [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Path& path, const math::Transform2D& transform, float reach);
+    [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Path2D& path, const math::Transform2D& transform, float reach);
 
     std::vector<Command> commands;
     std::vector<Box> spareBoxes;

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "haylen/2d/navigation/NavMesh2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/nodes/BehaviorPlayer3D.hpp"
 #include "haylen/3d/nodes/BehaviorValue3D.hpp"
@@ -97,7 +97,7 @@ class StepHashesTest : public ::testing::Test {
         for (int depth = 0; depth < 48; ++depth) {
             const auto step = static_cast<float>(depth);
             world = world * math::Transform2D::compose({3.0F + step, -7.0F}, 0.37F * step, {1.02F, 0.97F}, {0.01F * step, 0.0F});
-            const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world);
+            const nodes2d::NodePlacement2D placement = nodes2d::NodePlacement2D::of(world);
             mix(hash, {placement.position.x, placement.position.y, placement.rotation, placement.scale.x, placement.scale.y});
         }
         return hash.getValue();

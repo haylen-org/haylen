@@ -12,7 +12,7 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/2d/physics/PhysicsMaterial2D.hpp"
 #include "haylen/lua/Options.hpp"
 
 namespace haylen::lua::physics2d {
@@ -35,7 +35,7 @@ class CollisionShape2DBinding final {
 
     // Reads the keys of a filter of the options table at the index or of a material over the values given.
     [[nodiscard]] static haylen::physics2d::CollisionFilter2D readFilter(lua_State* L, int index, const lua::Options& fields, haylen::physics2d::CollisionFilter2D filter);
-    [[nodiscard]] static haylen::physics2d::Material2D readMaterial(const lua::Options& fields, haylen::physics2d::Material2D material);
+    [[nodiscard]] static haylen::physics2d::PhysicsMaterial2D readMaterial(const lua::Options& fields, haylen::physics2d::PhysicsMaterial2D material);
 
     // Reads the categories of an option at the index, the name of a category of `physics2d.categories` in `haylen.json`, a whole number of 32 bits or a list of both, which the option `option` of `subject` takes, such as the `mask` of a 2D physics query. Throws `std::invalid_argument` with a sentence that names the option for another value.
     [[nodiscard]] static std::uint32_t readCategories(lua_State* L, int index, std::string_view subject, std::string_view option);
@@ -62,7 +62,7 @@ class CollisionShape2DBinding final {
     static int newChain(lua_State* L);
     static int newCompound(lua_State* L);
     static void pushChild(lua_State* L, const haylen::physics2d::CollisionShape2D::Child& child);
-    static void pushMaterial(lua_State* L, const haylen::physics2d::Material2D& material);
+    static void pushMaterial(lua_State* L, const haylen::physics2d::PhysicsMaterial2D& material);
     static void pushFilter(lua_State* L, const haylen::physics2d::CollisionFilter2D& filter);
     static int getKind(lua_State* L);
     static int getRadius(lua_State* L);

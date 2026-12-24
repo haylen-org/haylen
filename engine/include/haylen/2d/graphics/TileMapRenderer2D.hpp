@@ -9,14 +9,14 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/DrawOrder.hpp"
-#include "haylen/2d/graphics/SpriteFlip.hpp"
-#include "haylen/2d/graphics/SpriteInstance.hpp"
-#include "haylen/2d/graphics/StaticSpriteBatch.hpp"
-#include "haylen/2d/tiled/Layer.hpp"
+#include "haylen/2d/graphics/DrawOrder2D.hpp"
+#include "haylen/2d/graphics/SpriteFlip2D.hpp"
+#include "haylen/2d/graphics/SpriteInstance2D.hpp"
+#include "haylen/2d/graphics/StaticSpriteBatch2D.hpp"
+#include "haylen/2d/tiled/Layer2D.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
-#include "haylen/2d/tiled/Tile.hpp"
-#include "haylen/2d/tiled/Tileset.hpp"
+#include "haylen/2d/tiled/Tile2D.hpp"
+#include "haylen/2d/tiled/Tileset2D.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -41,7 +41,7 @@ class TileMapRenderer2D final {
 
     // How a map draws: the draw order of its layers and the place of the map origin in the world, so the maps of a Tiled world share one camera. With `ysort`, tile layers draw row by row and object layers object by object, each sorted by the y it stands on, so entities of a canvas that sorts by y or by depth pass behind and in front of map objects.
     struct DrawOptions {
-        DrawOrder order{};
+        DrawOrder2D order{};
         math::Vec2 offset{};
         bool ysort = false;
     };
@@ -67,15 +67,15 @@ class TileMapRenderer2D final {
 
   private:
     struct AnimatedTile {
-        const tiled::Tileset* tileset = nullptr;
-        const tiled::Tile* tile = nullptr;
-        SpriteInstance instance;
+        const tiled::Tileset2D* tileset = nullptr;
+        const tiled::Tile2D* tile = nullptr;
+        SpriteInstance2D instance;
     };
 
     struct Run {
         graphics::Texture texture;
-        std::vector<SpriteInstance> instances{};
-        StaticSpriteBatch batch{};
+        std::vector<SpriteInstance2D> instances{};
+        StaticSpriteBatch2D batch{};
         std::vector<AnimatedTile> animated{};
     };
 
@@ -109,38 +109,38 @@ class TileMapRenderer2D final {
     static constexpr int kRegionCells = 32;
 
     // Returns the draw order that makes a draw standing on `standing` sort by the ground in canvases that sort by depth and in canvases that sort by y.
-    [[nodiscard]] static DrawOrder groundOrder(const DrawOrder& order, float ground, float standing) noexcept;
-    [[nodiscard]] static SpriteFlip flipsOf(std::uint32_t gid, bool diagonal) noexcept;
-    [[nodiscard]] static math::Rect2D instanceBounds(const SpriteInstance& instance) noexcept;
+    [[nodiscard]] static DrawOrder2D groundOrder(const DrawOrder2D& order, float ground, float standing) noexcept;
+    [[nodiscard]] static SpriteFlip2D flipsOf(std::uint32_t gid, bool diagonal) noexcept;
+    [[nodiscard]] static math::Rect2D instanceBounds(const SpriteInstance2D& instance) noexcept;
     [[nodiscard]] static math::Color fade(math::Color color, float opacity) noexcept;
-    [[nodiscard]] static Inherited inherit(const Inherited& parent, const tiled::Layer& layer) noexcept;
+    [[nodiscard]] static Inherited inherit(const Inherited& parent, const tiled::Layer2D& layer) noexcept;
     [[nodiscard]] static RegionKey regionOf(int column, int row, float ground, bool rows) noexcept;
 
     // Catches up with the edits of the map since the last draw: changed cells mark their regions stale, changed and removed layers drop what they baked, and a map that fell too far behind bakes everything again.
     void followMap();
     void markStale(const tiled::Map2D::Change& change);
 
-    [[nodiscard]] SpriteInstance tileInstance(const tiled::Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const;
+    [[nodiscard]] SpriteInstance2D tileInstance(const tiled::Tileset2D& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const;
 
-    void drawTree(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& parent, const View& view, const DrawOptions& options);
-    void drawTiles(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& state, const View& view, const DrawOptions& options);
-    void drawObjects(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& state, const View& view, const DrawOptions& options);
-    void drawImage(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& state, const View& view, const DrawOrder& order);
+    void drawTree(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& parent, const View& view, const DrawOptions& options);
+    void drawTiles(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOptions& options);
+    void drawObjects(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOptions& options);
+    void drawImage(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOrder2D& order);
 
     // Bakes a tile layer into regions of 32 by 32 cells, or into rows of cells that stand on the same y for `ysort`. A layer that baked before bakes only its stale regions again.
-    void bake(Renderer2D& renderer, const tiled::Layer& layer, const Inherited& state, LayerCache& cache, bool rows) const;
+    void bake(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, bool rows) const;
 
     // Lists the indices of the objects an object layer draws, visible tile and text objects, in the order they draw.
-    [[nodiscard]] static std::vector<std::size_t> drawnObjects(const tiled::Layer& layer);
+    [[nodiscard]] static std::vector<std::size_t> drawnObjects(const tiled::Layer2D& layer);
     [[nodiscard]] math::Vec2 parallaxOffset(const Inherited& state, const View& view) const noexcept;
-    [[nodiscard]] std::uint32_t animatedTileId(const tiled::Tile& tile) const noexcept;
+    [[nodiscard]] std::uint32_t animatedTileId(const tiled::Tile2D& tile) const noexcept;
 
     std::shared_ptr<const tiled::Map2D> map;
     std::shared_ptr<text::Font> font;
     std::uint64_t revision = 0;
     std::map<std::pair<std::uint32_t, bool>, LayerCache> caches;
     std::map<std::uint32_t, std::vector<std::size_t>> objectOrders;
-    std::vector<SpriteInstance> imageCopies;
+    std::vector<SpriteInstance2D> imageCopies;
     float time = 0.0F;
 };
 

@@ -9,12 +9,12 @@
 
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/BodyEvents3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -34,7 +34,7 @@ class BodyComponent3DTest : public ::testing::Test {
     void SetUp() override {
         nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
         world = physics().createWorld(*nodesWorld, physics().getDefaultSettings());
-        world->addBody({.type = Body::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {400.0F, 1.0F, 400.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
+        world->addBody({.type = Body3D::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {400.0F, 1.0F, 400.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
         tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
     }
 
@@ -56,7 +56,7 @@ class BodyComponent3DTest : public ::testing::Test {
 
     test::EngineFixture app;
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World> world;
+    std::shared_ptr<PhysicsWorld3D> world;
     std::shared_ptr<nodes3d::NodeTree3D> tree;
 };
 
@@ -69,14 +69,14 @@ TEST_F(BodyComponent3DTest, MovesTheNodesOfItsBodies) {
     run(180);
     const nodes3d::Node3D crateNode = nodes3d::Node3D::from(crate.getNode());
     EXPECT_NEAR(crateNode.getWorldPosition().y, 0.5F, 0.05F);
-    const std::optional<Body> body = physics().findBody(crate);
+    const std::optional<Body3D> body = physics().findBody(crate);
     ASSERT_TRUE(body.has_value());
     EXPECT_NEAR(body->getTransform().position.y, crateNode.getWorldPosition().y, 1e-4F);
 
     nodes3d::Node3D liftNode = nodes3d::Node3D::from(lift.getNode());
     liftNode.setPosition({5.0F, 2.0F, 0.0F});
     run(3);
-    const std::optional<Body> liftBody = physics().findBody(lift);
+    const std::optional<Body3D> liftBody = physics().findBody(lift);
     ASSERT_TRUE(liftBody.has_value());
     EXPECT_NEAR(liftBody->getTransform().position.y, 2.0F, 1e-3F);
     EXPECT_THROW(static_cast<void>(physics().findBody(tree->add({}).addComponent(physics().getVehicleWheelType()))), std::invalid_argument);
@@ -92,7 +92,7 @@ TEST_F(BodyComponent3DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     }
 
     run(240);
-    std::vector<Body> awake;
+    std::vector<Body3D> awake;
     world->collectAwakeBodies(awake);
     ASSERT_TRUE(awake.empty());
 
@@ -108,7 +108,7 @@ TEST_F(BodyComponent3DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     nodes::Component moved = crates.front();
     moved.set("size", core::Variant::fromVec3({2.0F, 2.0F, 2.0F}));
     run(1);
-    const std::optional<Body> rebuilt = physics().findBody(moved);
+    const std::optional<Body3D> rebuilt = physics().findBody(moved);
     ASSERT_TRUE(rebuilt.has_value());
     EXPECT_NEAR(rebuilt->getTransform().position.y, 3.0F, 0.1F);
     EXPECT_THROW(moved.set("friction", core::Variant::fromNumber(std::nan(""))), std::invalid_argument);
@@ -118,7 +118,7 @@ TEST_F(BodyComponent3DTest, LeavesTheNodesOfSleepingBodiesAlone) {
 TEST_F(BodyComponent3DTest, FollowsItsNodeOnAFastDisplay) {
     const nodes::Component lift = addBody({0.0F, 1.0F, 0.0F}, {{"type", "kinematic"}});
     run(1);
-    const std::optional<Body> body = physics().findBody(lift);
+    const std::optional<Body3D> body = physics().findBody(lift);
     ASSERT_TRUE(body.has_value());
 
     nodes3d::Node3D node = nodes3d::Node3D::from(lift.getNode());
@@ -146,9 +146,9 @@ TEST_F(BodyComponent3DTest, LeavesTheSimulationWhileItsNodeIsOff) {
     }
 
     nodes3d::Node3D crateNode = nodes3d::Node3D::from(crate.getNode());
-    const std::optional<Body> crateBody = physics().findBody(crate);
-    const std::optional<Body> liftBody = physics().findBody(lift);
-    const std::optional<Body> bookBody = physics().findBody(book);
+    const std::optional<Body3D> crateBody = physics().findBody(crate);
+    const std::optional<Body3D> liftBody = physics().findBody(lift);
+    const std::optional<Body3D> bookBody = physics().findBody(book);
     ASSERT_TRUE(crateBody && liftBody && bookBody);
     ASSERT_LT(crateBody->getLinearVelocity().y, -5.0F);
     ASSERT_FALSE(bookBody->isAwake());
@@ -193,9 +193,9 @@ TEST_F(BodyComponent3DTest, SyncsTheWayItsPropertyChooses) {
     const nodes::Component held = addBody({5.0F, 2.0F, 0.0F}, {{"sync", "node"}, {"gravityScale", 0.0F}});
     run(1);
 
-    const std::optional<Body> cartBody = physics().findBody(cart);
+    const std::optional<Body3D> cartBody = physics().findBody(cart);
     ASSERT_TRUE(cartBody.has_value());
-    Body moving = *cartBody;
+    Body3D moving = *cartBody;
     moving.setLinearVelocity({1.0F, 0.0F, 0.0F});
     run(60);
     EXPECT_NEAR(nodes3d::Node3D::from(cart.getNode()).getWorldPosition().x, 1.0F, 0.05F);
@@ -203,7 +203,7 @@ TEST_F(BodyComponent3DTest, SyncsTheWayItsPropertyChooses) {
     nodes3d::Node3D hand = nodes3d::Node3D::from(held.getNode());
     hand.setPosition({5.0F, 4.0F, 0.0F});
     run(3);
-    const std::optional<Body> heldBody = physics().findBody(held);
+    const std::optional<Body3D> heldBody = physics().findBody(held);
     ASSERT_TRUE(heldBody.has_value());
     EXPECT_NEAR(heldBody->getTransform().position.y, 4.0F, 0.05F);
     EXPECT_EQ(hand.getWorldPosition().y, 4.0F);
@@ -273,7 +273,7 @@ TEST_F(BodyComponent3DTest, MovesItsBodiesWithTheOriginOfTheTree) {
 
     bool refused = false;
     // clang-format off
-    world->addStepHook(World::StepPhase::Before, [this, &refused](float) {
+    world->addStepHook(PhysicsWorld3D::StepPhase::Before, [this, &refused](float) {
         try {
             tree->shiftOrigin({64.0, 0.0, 0.0});
         } catch (const std::logic_error&) {

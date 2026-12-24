@@ -5,23 +5,23 @@
 #include <limits>
 #include <string>
 
-#include "3d/gltf/GlbContainer.hpp"
-#include "haylen/3d/gltf/Writer.hpp"
+#include "3d/gltf/GlbContainer3D.hpp"
+#include "haylen/3d/gltf/GltfWriter3D.hpp"
 #include "haylen/core/Base64.hpp"
 #include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
 
-GltfFileWriter::GltfFileWriter(const io::Package& package, std::string_view model) : original(package.readAsset(model)), glb(gltf::GlbContainer::isGlb(original)) {
+GltfFileWriter::GltfFileWriter(const io::Package& package, std::string_view model) : original(package.readAsset(model)), glb(gltf::GlbContainer3D::isGlb(original)) {
     const std::span<const std::uint8_t> bytes(original);
     std::span<const std::uint8_t> text = bytes;
     if (glb) {
         // clang-format off
-        const gltf::GlbContainer::ReadAt read = [bytes](std::uint64_t offset, std::span<std::uint8_t> target) {
+        const gltf::GlbContainer3D::ReadAt read = [bytes](std::uint64_t offset, std::span<std::uint8_t> target) {
             std::ranges::copy(bytes.subspan(static_cast<std::size_t>(offset), target.size()), target.begin());
         };
         // clang-format on
-        const gltf::GlbContainer::Layout layout = gltf::GlbContainer::parse(bytes.size(), read, bytes.size(), gltf::Diagnostics(std::string(model)));
+        const gltf::GlbContainer3D::Layout layout = gltf::GlbContainer3D::parse(bytes.size(), read, bytes.size(), gltf::Diagnostics3D(std::string(model)));
         text = bytes.subspan(static_cast<std::size_t>(layout.json.offset), static_cast<std::size_t>(layout.json.length));
         if (layout.binary) {
             binary = bytes.subspan(static_cast<std::size_t>(layout.binary->offset), static_cast<std::size_t>(layout.binary->length));
@@ -58,7 +58,7 @@ void GltfFileWriter::write(const std::filesystem::path& app, std::string_view ou
 // A GLB file keeps its binary chunk after the new JSON, and a `.gltf` file is the JSON alone.
 std::vector<std::uint8_t> GltfFileWriter::pack() const {
     if (glb) {
-        return gltf::Writer::pack(json, binary);
+        return gltf::GltfWriter3D::pack(json, binary);
     }
 
     const std::string text = json.dump(2) + "\n";

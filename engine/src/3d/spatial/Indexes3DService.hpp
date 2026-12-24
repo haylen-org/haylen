@@ -11,7 +11,7 @@
 #include "haylen/3d/spatial/HashGrid3D.hpp"
 #include "haylen/3d/spatial/Indexes3DProvider.hpp"
 #include "haylen/3d/spatial/KdTree3D.hpp"
-#include "haylen/3d/spatial/Octree.hpp"
+#include "haylen/3d/spatial/Octree3D.hpp"
 #include "haylen/3d/spatial/SpatialRayHit3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
@@ -53,7 +53,7 @@ class Indexes3DService final : public Indexes3DProvider {
   private:
     // An index with the owner that ends it and the lists that its queries fill, which keep their room between calls.
     struct Index {
-        std::variant<AabbTree3D, HashGrid3D, KdTree3D, Octree> structure;
+        std::variant<AabbTree3D, HashGrid3D, KdTree3D, Octree3D> structure;
         core::Lifetime owner;
         std::vector<std::uint64_t> ids{};
         std::vector<math::Box3D> boxes{};
@@ -62,7 +62,7 @@ class Indexes3DService final : public Indexes3DProvider {
     };
 
     // Makes the structure that the options name, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for options that it refuses.
-    [[nodiscard]] static std::variant<AabbTree3D, HashGrid3D, KdTree3D, Octree> make(const Indexes3DClient::Options& options);
+    [[nodiscard]] static std::variant<AabbTree3D, HashGrid3D, KdTree3D, Octree3D> make(const Indexes3DClient::Options& options);
 
     // Returns the index of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended. A query holds its index until its last answer crossed, since the sink that takes them may release it.
     [[nodiscard]] std::shared_ptr<Index> find(HaylenHandle index);

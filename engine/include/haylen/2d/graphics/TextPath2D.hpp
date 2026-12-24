@@ -11,7 +11,7 @@
 
 namespace haylen::graphics2d {
 
-class Path;
+class Path2D;
 
 // A line that text follows, as the lines of a polyline measured by their length, open or closed. The first line of the text sits on it with its baseline, from the start of the path toward its end, and every glyph turns by the direction of the path at its middle, so no glyph bends. The alignment places the text at the start, the middle or the end of the path, the offset moves it along the path, and the distance lifts it away from the path toward the tops of its glyphs, or below it when negative. Glyphs whose middle falls past the ends of an open path do not draw, while a closed path goes on around.
 class TextPath2D final {
@@ -33,7 +33,7 @@ class TextPath2D final {
 
     // Follow a spline or the one outline of a path, within the tolerance of their curves and arcs. Throw `std::invalid_argument` for a tolerance that is not positive and finite, and for a path without exactly one outline.
     [[nodiscard]] static TextPath2D fromSpline(const math::Spline2D& spline, float tolerance = kTolerance);
-    [[nodiscard]] static TextPath2D fromPath(const Path& path, float tolerance = kTolerance);
+    [[nodiscard]] static TextPath2D fromPath(const Path2D& path, float tolerance = kTolerance);
 
     // The points of the polyline, where a closed path ends with its first point again.
     [[nodiscard]] std::span<const math::Vec2> getPoints() const noexcept {

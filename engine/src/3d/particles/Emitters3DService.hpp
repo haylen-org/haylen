@@ -1,11 +1,11 @@
 #pragma once
 
-#include "haylen/3d/particles/Effect3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/Emitters3DClient.hpp"
 #include "haylen/3d/particles/Emitters3DProvider.hpp"
+#include "haylen/3d/particles/ParticleEffect3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
+#include "haylen/3d/particles/ParticleSystem3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
-#include "haylen/3d/particles/System3D.hpp"
 #include "particles/EmittersService.hpp"
 
 namespace haylen::particles3d {
@@ -15,8 +15,8 @@ struct EmitterTypes3D {
     using Provider = Emitters3DProvider;
     using Client = Emitters3DClient;
     using Plugin = Particles3DPlugin;
-    using Effect = particles3d::Effect3D;
-    using Emitter = particles3d::Emitter3D;
+    using Effect = particles3d::ParticleEffect3D;
+    using Emitter = particles3d::ParticleEmitter3D;
 
     [[nodiscard]] static bool isEmitting(const Emitter& emitter) noexcept {
         return emitter.isEmitting();

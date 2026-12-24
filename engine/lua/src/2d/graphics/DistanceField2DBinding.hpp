@@ -7,7 +7,7 @@
 
 #include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/2d/lighting/Occluder2D.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
@@ -49,7 +49,7 @@ class DistanceField2DBinding final {
 
     // The shapes of a build, which a build on the frame thread reuses so a field that builds every frame allocates nothing once they have grown.
     struct Shapes {
-        std::vector<haylen::lighting2d::Occluder> occluders;
+        std::vector<haylen::lighting2d::Occluder2D> occluders;
         std::size_t occluderCount = 0;
         std::vector<haylen::math::Circle2D> circles;
         std::vector<haylen::math::Rect2D> boxes;

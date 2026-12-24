@@ -23,7 +23,7 @@
 #include "TextComponent2D.hpp"
 #include "haylen/2d/animation/SpriteAnimators2DClient.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
-#include "haylen/2d/graphics/SceneTransition.hpp"
+#include "haylen/2d/graphics/SceneTransition2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -107,10 +107,10 @@ void Graphics2DPlugin::offerEffects(core::Engine& engine) {
         return;
     }
 
-    for (const auto& named : core::EnumNames<SceneTransition::Kind>::kNames) {
+    for (const auto& named : core::EnumNames<SceneTransition2D::Kind>::kNames) {
         // clang-format off
         effects.push_back(scenes->addEffect(std::string(named.first), [kind = named.second](const core::TransitionEffect::Options& options) {
-            return std::make_shared<SceneTransition>(kind, options);
+            return std::make_shared<SceneTransition2D>(kind, options);
         }));
         // clang-format on
     }
@@ -150,7 +150,7 @@ math::Color Graphics2DPlugin::illuminate(nodes2d::NodeTree2D& tree, math::Color 
 
 void Graphics2DPlugin::setTexture(const nodes::Component& component, const graphics::Texture& texture) const {
     if (component.getType() == sprites) {
-        Sprite sprite = SpriteComponent2D::getSprite(component);
+        Sprite2D sprite = SpriteComponent2D::getSprite(component);
         sprite.texture = texture;
         SpriteComponent2D::setSprite(component, sprite);
         return;
@@ -173,12 +173,12 @@ void Graphics2DPlugin::setFont(const nodes::Component& component, std::shared_pt
     TextComponent2D::setFont(component, std::move(font));
 }
 
-const Sprite& Graphics2DPlugin::getSprite(const nodes::Component& component) const {
+const Sprite2D& Graphics2DPlugin::getSprite(const nodes::Component& component) const {
     requireType(component, sprites);
     return SpriteComponent2D::getSprite(component);
 }
 
-void Graphics2DPlugin::setSprite(const nodes::Component& component, const Sprite& sprite) const {
+void Graphics2DPlugin::setSprite(const nodes::Component& component, const Sprite2D& sprite) const {
     requireType(component, sprites);
     SpriteComponent2D::setSprite(component, sprite);
 }

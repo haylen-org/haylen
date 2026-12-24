@@ -18,7 +18,7 @@
 #include "haylen/3d/animation/PoseSampler3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -58,7 +58,7 @@ class VertexAnimation3DTest : public ::testing::Test {
 
     [[nodiscard]] static ModelData3D read(const std::string& path) {
         const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-        return ModelData3D::fromGltfWithoutImages(gltf::Reader::read(*files, path));
+        return ModelData3D::fromGltfWithoutImages(gltf::GltfReader3D::read(*files, path));
     }
 
     // A triangle on the plane of `z` whose corners stand one meter apart, with normals toward the viewer.

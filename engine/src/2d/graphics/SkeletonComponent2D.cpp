@@ -4,7 +4,7 @@
 
 #include "haylen/2d/animation/Animator2D.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
-#include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/2d/graphics/DrawOrder2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 
 namespace haylen::graphics2d {
@@ -59,7 +59,7 @@ void SkeletonComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, co
         return;
     }
 
-    const DrawOrder order{.layer = entry.settings.layer + world.layer, .depth = world.depth, .sortOffset = world.sortOffset};
+    const DrawOrder2D order{.layer = entry.settings.layer + world.layer, .depth = world.depth, .sortOffset = world.sortOffset};
     renderer.pushTransform(world.transform);
     renderer.pushTint(entry.settings.color * world.color);
     skeletons.draw(renderer, *pose, order);

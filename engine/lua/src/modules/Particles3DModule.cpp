@@ -14,7 +14,7 @@ void Particles3DModule::install(haylen::core::Engine& engine, lua_State* L) {
 
     // clang-format off
     AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
-    assets.addPusher<std::shared_ptr<haylen::particles3d::Effect3D>>("particles3d", [](lua_State* state, const std::shared_ptr<haylen::particles3d::Effect3D>& asset) {
+    assets.addPusher<std::shared_ptr<haylen::particles3d::ParticleEffect3D>>("particles3d", [](lua_State* state, const std::shared_ptr<haylen::particles3d::ParticleEffect3D>& asset) {
         lua::particles3d::Particles3DBinding::pushEffect(state, asset);
     });
     // clang-format on

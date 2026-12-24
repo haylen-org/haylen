@@ -8,10 +8,10 @@
 
 #include "2d/particles/Emitters2DService.hpp"
 #include "2d/particles/ParticlesComponent2D.hpp"
-#include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitters2DClient.hpp"
-#include "haylen/2d/particles/ImageShape.hpp"
-#include "haylen/2d/particles/ModulesClient.hpp"
+#include "haylen/2d/particles/ImageShape2D.hpp"
+#include "haylen/2d/particles/Modules2DClient.hpp"
+#include "haylen/2d/particles/ParticleEffect2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
@@ -29,7 +29,7 @@
 
 namespace haylen::particles2d {
 
-Particles2DPlugin::Particles2DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)), emittersService(std::make_unique<Emitters2DService>(*this)) {}
+Particles2DPlugin::Particles2DPlugin() : modules(std::make_unique<core::NamedRegistry<Modules2DProvider, Module2DClient>>("particle module", "weather.wind", Modules2DClient::kName)), emittersService(std::make_unique<Emitters2DService>(*this)) {}
 
 Particles2DPlugin::~Particles2DPlugin() = default;
 
@@ -37,7 +37,7 @@ void Particles2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.particles2d");
     definition.setName("2D particles");
     definition.provide(*this);
-    definition.provide(ModulesClient::kName, modules->getObject());
+    definition.provide(Modules2DClient::kName, modules->getObject());
     definition.provide(Emitters2DClient::kName, emittersService->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(graphics::ImageDecoders::kService, imageDecodersObject);
@@ -60,8 +60,8 @@ core::Json Particles2DPlugin::textureOptions(const core::Json& fileOptions, cons
 }
 
 // Image shapes read `source` as `[x, y, width, height]` and `alphaThreshold` as a number.
-ImageShape::Options Particles2DPlugin::shapeOptionsFromJson(const core::Json& options) {
-    ImageShape::Options result;
+ImageShape2D::Options Particles2DPlugin::shapeOptionsFromJson(const core::Json& options) {
+    ImageShape2D::Options result;
     if (options.contains("source")) {
         const core::Json& source = options.at("source");
         if (!source.is_array() || source.size() != 4) {
@@ -82,7 +82,7 @@ void Particles2DPlugin::start(core::Engine& engine) {
     modules->start(core::LifetimesClient(lifetimesObject));
     const graphics::ImageDecoders& decoders = engine.getService<graphics::ImageDecoders>();
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<Effect>, std::shared_ptr<Effect>, Effect>({
+    engine.getAssets().addType<std::shared_ptr<ParticleEffect2D>, std::shared_ptr<ParticleEffect2D>, ParticleEffect2D>({
         .name = "particles2d",
         .extensions = {".particles"},
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
@@ -90,27 +90,27 @@ void Particles2DPlugin::start(core::Engine& engine) {
         .decode = [&decoders](assets::Manager::Request& request) {
             const io::Package& package = *request.package;
             const std::string text(request.bytes.begin(), request.bytes.end());
-            return std::make_shared<Effect>(Effect::parse(text, request.path, [&package](const std::string& path) {
+            return std::make_shared<ParticleEffect2D>(ParticleEffect2D::parse(text, request.path, [&package](const std::string& path) {
                 return package.readAsset(path);
             }, decoders));
         },
-        .finalize = [this, &manager = engine.getAssets()](std::shared_ptr<Effect> effect, const assets::Manager::Request& request) {
+        .finalize = [this, &manager = engine.getAssets()](std::shared_ptr<ParticleEffect2D> effect, const assets::Manager::Request& request) {
             effect->resolveModules([this](std::string_view name) { return findModule(name); });
             effect->applyTextures([&](const std::string& path, const core::Json& fileOptions) {
                 return manager.load<graphics::Texture>("texture", path, textureOptions(fileOptions, request.options));
             });
             return effect;
         },
-        .dependencies = [](const std::shared_ptr<Effect>& effect, const assets::Manager::Request& request) {
+        .dependencies = [](const std::shared_ptr<ParticleEffect2D>& effect, const assets::Manager::Request& request) {
             std::vector<assets::Manager::Dependency> needed;
-            for (const Effect::TextureFile& file : effect->getTextureFiles()) {
+            for (const ParticleEffect2D::TextureFile& file : effect->getTextureFiles()) {
                 needed.push_back({.type = "texture", .path = file.path, .options = textureOptions(file.options, request.options)});
             }
 
             return needed;
         },
     }, getLifetime());
-    engine.getAssets().addType<std::shared_ptr<ImageShape>, std::shared_ptr<ImageShape>, ImageShape>({
+    engine.getAssets().addType<std::shared_ptr<ImageShape2D>, std::shared_ptr<ImageShape2D>, ImageShape2D>({
         .name = "imageShape2d",
         .options = {"source", "alphaThreshold"},
         .normalize = [](const core::Json& options) {
@@ -118,9 +118,9 @@ void Particles2DPlugin::start(core::Engine& engine) {
             return options;
         },
         .decode = [&decoders](assets::Manager::Request& request) {
-            return std::make_shared<ImageShape>(decoders.decode(request.bytes, graphics::Image::kMaxSide, request.path), shapeOptionsFromJson(request.options));
+            return std::make_shared<ImageShape2D>(decoders.decode(request.bytes, graphics::Image::kMaxSide, request.path), shapeOptionsFromJson(request.options));
         },
-        .finalize = [](std::shared_ptr<ImageShape> shape, const assets::Manager::Request&) { return shape; },
+        .finalize = [](std::shared_ptr<ImageShape2D> shape, const assets::Manager::Request&) { return shape; },
     }, getLifetime());
     // clang-format on
 
@@ -133,7 +133,7 @@ void Particles2DPlugin::start(core::Engine& engine) {
     }
 
     emittersService->start(engine, particles);
-    engine.getAssets().addKind<std::shared_ptr<Effect>, Effect>("particles2d", engine.getTypes(), [](Effect& effect, const assets::Manager::Request&) { return effect.shared_from_this(); });
+    engine.getAssets().addKind<std::shared_ptr<ParticleEffect2D>, ParticleEffect2D>("particles2d", engine.getTypes(), [](ParticleEffect2D& effect, const assets::Manager::Request&) { return effect.shared_from_this(); });
 }
 
 void Particles2DPlugin::stop(core::Engine&) {
@@ -150,7 +150,7 @@ void Particles2DPlugin::endFrame(core::Engine& engine, const core::Plugin::Stage
     }
 }
 
-EmitterConfig::Module Particles2DPlugin::findModule(std::string_view name) const {
+EmitterConfig2D::Module Particles2DPlugin::findModule(std::string_view name) const {
     const auto entry = modules->resolve(name);
     return {.name = std::string(name), .client = entry.client, .lifetime = entry.lifetime};
 }
@@ -162,37 +162,37 @@ void Particles2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
 }
 
 bool Particles2DPlugin::isMoving() const {
-    return emitters.any([](const Emitter& emitter) { return emitter.isAlive(); }) || systems.any([](const System& system) { return system.isAlive(); }) || trails.any([](const Trail& trail) { return trail.isAlive(); });
+    return emitters.any([](const ParticleEmitter2D& emitter) { return emitter.isAlive(); }) || systems.any([](const ParticleSystem2D& system) { return system.isAlive(); }) || trails.any([](const Trail2D& trail) { return trail.isAlive(); });
 }
 
-void Particles2DPlugin::track(const std::shared_ptr<Emitter>& emitter) {
+void Particles2DPlugin::track(const std::shared_ptr<ParticleEmitter2D>& emitter) {
     emitters.add(emitter);
 }
 
-void Particles2DPlugin::track(const std::shared_ptr<System>& system) {
+void Particles2DPlugin::track(const std::shared_ptr<ParticleSystem2D>& system) {
     systems.add(system);
 }
 
-void Particles2DPlugin::track(const std::shared_ptr<Trail>& trail) {
+void Particles2DPlugin::track(const std::shared_ptr<Trail2D>& trail) {
     trails.add(trail);
 }
 
-void Particles2DPlugin::setEffect(const nodes::Component& component, std::shared_ptr<const Effect> effect) const {
+void Particles2DPlugin::setEffect(const nodes::Component& component, std::shared_ptr<const ParticleEffect2D> effect) const {
     requireType(component);
     ParticlesComponent2D::setEffect(component, std::move(effect));
 }
 
-void Particles2DPlugin::setEmitter(const nodes::Component& component, const EmitterConfig& config) const {
+void Particles2DPlugin::setEmitter(const nodes::Component& component, const EmitterConfig2D& config) const {
     requireType(component);
     ParticlesComponent2D::setEmitter(component, config);
 }
 
-std::shared_ptr<System> Particles2DPlugin::getSystem(const nodes::Component& component) const {
+std::shared_ptr<ParticleSystem2D> Particles2DPlugin::getSystem(const nodes::Component& component) const {
     requireType(component);
     return ParticlesComponent2D::getEntry(component).system;
 }
 
-std::shared_ptr<Emitter> Particles2DPlugin::getEmitter(const nodes::Component& component) const {
+std::shared_ptr<ParticleEmitter2D> Particles2DPlugin::getEmitter(const nodes::Component& component) const {
     requireType(component);
     return ParticlesComponent2D::getEntry(component).emitter;
 }

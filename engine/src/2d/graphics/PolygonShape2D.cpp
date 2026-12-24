@@ -6,7 +6,7 @@
 #include <utility>
 
 #include "2d/graphics/PolygonTessellation2D.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -97,7 +97,7 @@ bool PolygonShape2D::contains(const math::Rect2D& area, math::Vec2 point) const 
     return area.width > 0.0F && area.height > 0.0F && tessellation->contains(*this, area.getSize(), point - area.getMin());
 }
 
-void PolygonShape2D::trace(const math::Rect2D& area, Path& path) const {
+void PolygonShape2D::trace(const math::Rect2D& area, Path2D& path) const {
     if (!(area.width > 0.0F && area.height > 0.0F)) {
         return;
     }

@@ -7,22 +7,22 @@
 #include <utility>
 #include <vector>
 
-#include "3d/gltf/PointSource.hpp"
-#include "3d/graphics/GltfMesh3D.hpp"
+#include "3d/gltf/PointSource3D.hpp"
+#include "3d/graphics/GltfMeshReader3D.hpp"
 #include "3d/graphics/PointPacker3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
-GltfPointSource3D::GltfPointSource3D(PointOctree3D cloudOctree, bool normals, std::shared_ptr<const gltf::PointSource> pointSource, GltfStrokes3D::Shade materialShade, std::string sourceFile) : PointCloudSource3D(std::move(cloudOctree), normals), source(std::move(pointSource)), shade(materialShade), file(std::move(sourceFile)) {}
+GltfPointSource3D::GltfPointSource3D(PointOctree3D cloudOctree, bool normals, std::shared_ptr<const gltf::PointSource3D> pointSource, GltfStrokes3D::Shade materialShade, std::string sourceFile) : PointCloudSource3D(std::move(cloudOctree), normals), source(std::move(pointSource)), shade(materialShade), file(std::move(sourceFile)) {}
 
-void GltfPointSource3D::pack(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, const GltfStrokes3D::Shade& shade, std::span<const PointOctree3D::Node> nodes, std::span<std::uint8_t> into) {
-    const std::vector<math::Vec3> points = GltfMesh3D::readVec3(document, *primitive.findAttribute("POSITION"));
+void GltfPointSource3D::pack(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, const GltfStrokes3D::Shade& shade, std::span<const PointOctree3D::Node> nodes, std::span<std::uint8_t> into) {
+    const std::vector<math::Vec3> points = GltfMeshReader3D::readVec3(document, *primitive.findAttribute("POSITION"));
     const std::optional<std::size_t> normalAttribute = primitive.findAttribute("NORMAL");
-    const std::vector<math::Vec3> normals = normalAttribute ? GltfMesh3D::readVec3(document, *normalAttribute) : std::vector<math::Vec3>();
+    const std::vector<math::Vec3> normals = normalAttribute ? GltfMeshReader3D::readVec3(document, *normalAttribute) : std::vector<math::Vec3>();
     const std::optional<std::size_t> colorAttribute = primitive.findAttribute("COLOR_0");
-    std::vector<math::Color> colors = colorAttribute ? GltfMesh3D::readColors(document, *colorAttribute) : std::vector<math::Color>(points.size(), math::Color::white());
+    std::vector<math::Color> colors = colorAttribute ? GltfMeshReader3D::readColors(document, *colorAttribute) : std::vector<math::Color>(points.size(), math::Color::white());
     for (math::Color& color : colors) {
         color = shade.apply(color);
     }
@@ -42,7 +42,7 @@ void GltfPointSource3D::pack(const gltf::Document& document, const gltf::Mesh::P
 }
 
 void GltfPointSource3D::read(const PointOctree3D::Node& node, std::span<std::uint8_t> into) const {
-    const gltf::Document document = source->read(node.firstPoint, node.count);
+    const gltf::GltfDocument3D document = source->read(node.firstPoint, node.count);
     pack(document, document.meshes.front().primitives.front(), shade, std::span(&node, 1), into);
 }
 

@@ -7,7 +7,7 @@ from haylen.core.repository import Repository
 
 
 class EngineAppKeysTest:
-    """The engine reads the runtime keys of `haylen.json`, each section in a function `AppConfig::read<Section>` that checks its keys with `requireObject`, the Lua layer reads its `lua` section, each plugin of the engine reads the section that its definition names with `readSection(kSection)`, the 2D physics plugin with the keys of `WorldSettings2D.hpp`, the 3D physics plugin with the keys and the key of the backend of `WorldSettings.hpp` and the key of `CollisionCategories.hpp` and the 3D graphics plugin with the keys of `RenderSettings3D.hpp`, the storage plugin with the keys of `StoragePlugin.hpp`, the 2D and 3D navigation plugins with the keys of `Navigation2DPlugin.hpp` and `Navigation3DPlugin.hpp`, and the tooling validates the whole file, so the keys that `AppConfig.cpp`, `Config.cpp`, `WorldSettings2D.hpp`, `WorldSettings.hpp`, `CollisionCategories.hpp`, `RenderSettings3D.hpp`, `StoragePlugin.hpp`, `Navigation2DPlugin.hpp` and `Navigation3DPlugin.hpp` take in each section are the keys of the schema in the same section, and the top level holds the keys of the engine, the sections of the Lua layer and the sections of the plugins."""
+    """The engine reads the runtime keys of `haylen.json`, each section in a function `AppConfig::read<Section>` that checks its keys with `requireObject`, the Lua layer reads its `lua` section, each plugin of the engine reads the section that its definition names with `readSection(kSection)`, the 2D physics plugin with the keys of `WorldSettings2D.hpp`, the 3D physics plugin with the keys and the key of the backend of `WorldSettings3D.hpp` and the key of `CollisionCategories3D.hpp` and the 3D graphics plugin with the keys of `RenderSettings3D.hpp`, the storage plugin with the keys of `StoragePlugin.hpp`, the 2D and 3D navigation plugins with the keys of `Navigation2DPlugin.hpp` and `Navigation3DPlugin.hpp`, and the tooling validates the whole file, so the keys that `AppConfig.cpp`, `Config.cpp`, `WorldSettings2D.hpp`, `WorldSettings3D.hpp`, `CollisionCategories3D.hpp`, `RenderSettings3D.hpp`, `StoragePlugin.hpp`, `Navigation2DPlugin.hpp` and `Navigation3DPlugin.hpp` take in each section are the keys of the schema in the same section, and the top level holds the keys of the engine, the sections of the Lua layer and the sections of the plugins."""
 
     APP_CONFIG = Repository.ENGINE / "src" / "core" / "AppConfig.cpp"
     LUA_CONFIG = Repository.ENGINE / "lua" / "src" / "runtime" / "Config.cpp"
@@ -23,10 +23,10 @@ class EngineAppKeysTest:
     KNOWN_KEYS = re.compile(r'requireKnownKeys\(\w+, \{([^}]*)\}, "((?:[^"\\]|\\.)*)"')
     WORLD_SETTINGS_2D = Repository.ENGINE / "include" / "haylen" / "2d" / "physics" / "WorldSettings2D.hpp"
     WORLD_KEYS_2D = re.compile(r"kSectionKeys\{([^}]*)\}")
-    WORLD_SETTINGS = Repository.ENGINE / "include" / "haylen" / "3d" / "physics" / "WorldSettings.hpp"
+    WORLD_SETTINGS = Repository.ENGINE / "include" / "haylen" / "3d" / "physics" / "WorldSettings3D.hpp"
     WORLD_KEYS = re.compile(r"kKeys\{([^}]*)\}")
     BACKEND_KEY = re.compile(r'kBackendKey = "([A-Za-z]+)"')
-    COLLISION_CATEGORIES = Repository.ENGINE / "include" / "haylen" / "3d" / "physics" / "CollisionCategories.hpp"
+    COLLISION_CATEGORIES = Repository.ENGINE / "include" / "haylen" / "3d" / "physics" / "CollisionCategories3D.hpp"
     CATEGORIES_KEY = re.compile(r'kKey = "([A-Za-z]+)"')
     RENDER_SETTINGS = Repository.ENGINE / "include" / "haylen" / "3d" / "graphics" / "RenderSettings3D.hpp"
     RENDER_KEYS = re.compile(r"kKeys\{([^}]*)\}")
@@ -43,7 +43,7 @@ class EngineAppKeysTest:
 
     @staticmethod
     def engine_sections() -> dict[tuple[str, ...], set[str]]:
-        """Returns the keys that each section of `AppConfig.cpp` checks with `requireObject` and each `requireKnownKeys` of `Config.cpp` takes, by the path of its section in the schema, with the top level of `AppConfig::kKeys`, the sections that the Lua layer and the plugins of the engine read, the `physics2d` section of `WorldSettings2D::kSectionKeys`, the `physics3d` section of `WorldSettings::kKeys` with `WorldSettings::kBackendKey` and `CollisionCategories::kKey` the `graphics3d` section of `RenderSettings3D::kKeys` the `storage` section of `StoragePlugin::kSectionKeys` and the `navigation2d` and `navigation3d` sections of `Navigation2DPlugin::kSectionKeys` and `Navigation3DPlugin::kSectionKeys`."""
+        """Returns the keys that each section of `AppConfig.cpp` checks with `requireObject` and each `requireKnownKeys` of `Config.cpp` takes, by the path of its section in the schema, with the top level of `AppConfig::kKeys`, the sections that the Lua layer and the plugins of the engine read, the `physics2d` section of `WorldSettings2D::kSectionKeys`, the `physics3d` section of `WorldSettings3D::kKeys` with `WorldSettings3D::kBackendKey` and `CollisionCategories3D::kKey` the `graphics3d` section of `RenderSettings3D::kKeys` the `storage` section of `StoragePlugin::kSectionKeys` and the `navigation2d` and `navigation3d` sections of `Navigation2DPlugin::kSectionKeys` and `Navigation3DPlugin::kSectionKeys`."""
         sections: dict[tuple[str, ...], set[str]] = {}
         app_config = EngineAppKeysTest.APP_CONFIG.read_text(encoding="utf-8")
         for found in EngineAppKeysTest.SECTION_KEYS.finditer(app_config):
@@ -63,11 +63,11 @@ class EngineAppKeysTest:
         sections[("properties", "physics2d", "properties")] = set(re.findall(r'"([A-Za-z0-9]+)"', world_keys_2d.group(1)))
         world_settings = EngineAppKeysTest.WORLD_SETTINGS.read_text(encoding="utf-8")
         world_keys = EngineAppKeysTest.WORLD_KEYS.search(world_settings)
-        assert world_keys, "The file WorldSettings.hpp defines no WorldSettings::kKeys."
+        assert world_keys, "The file WorldSettings3D.hpp defines no WorldSettings3D::kKeys."
         backend_key = EngineAppKeysTest.BACKEND_KEY.search(world_settings)
-        assert backend_key, "The file WorldSettings.hpp defines no WorldSettings::kBackendKey."
+        assert backend_key, "The file WorldSettings3D.hpp defines no WorldSettings3D::kBackendKey."
         categories_key = EngineAppKeysTest.CATEGORIES_KEY.search(EngineAppKeysTest.COLLISION_CATEGORIES.read_text(encoding="utf-8"))
-        assert categories_key, "The file CollisionCategories.hpp defines no CollisionCategories::kKey."
+        assert categories_key, "The file CollisionCategories3D.hpp defines no CollisionCategories3D::kKey."
         world_section = set(re.findall(r'"([A-Za-z0-9]+)"', world_keys.group(1)))
         sections[("properties", "physics3d", "properties")] = world_section | {categories_key.group(1), backend_key.group(1)}
         render_keys = EngineAppKeysTest.RENDER_KEYS.search(EngineAppKeysTest.RENDER_SETTINGS.read_text(encoding="utf-8"))

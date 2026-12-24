@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -289,7 +289,7 @@ TEST_F(MessageTest, NestsTheIndicatorOfAToastInTheRoundEndOfItsPill) {
     std::optional<haylen::math::Rect2D> frame;
     std::optional<haylen::math::Rect2D> indicator;
     const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-    for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
+    for (const haylen::graphics2d::Shape2D& shape : drawn.shapes) {
         const float area = shape.bounds.width * shape.bounds.height;
         if (shape.color == theme.getColor(haylen::ui::Theme::Color::Tooltip) && (!frame || area > frame->width * frame->height)) {
             frame = shape.bounds;

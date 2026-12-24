@@ -32,7 +32,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // The `vehicle3d` component type of 3D nodes: a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel3d` are its wheels, which builds in the world of its tree. It runs in the late phase, after the scenes stepped their worlds, where it builds what changed and places its nodes.
 class VehicleComponent3D final : public nodes::ComponentType {
@@ -79,7 +79,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
         Settings settings{};
         Settings applied{};
         Vehicle3D::Input input{};
-        std::shared_ptr<World> world{};
+        std::shared_ptr<PhysicsWorld3D> world{};
         std::shared_ptr<WheeledVehicle3D> wheeled{};
         std::shared_ptr<TrackedVehicle3D> tracked{};
         std::vector<BuiltWheel> wheels{};
@@ -119,7 +119,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
         }
 
         // The node of the vehicle whose chassis the body is, or no node.
-        [[nodiscard]] nodes3d::Node3D findNode(const Body& body) const noexcept;
+        [[nodiscard]] nodes3d::Node3D findNode(const Body3D& body) const noexcept;
 
         // Hands the input to the vehicle that the component built, with the errors of its input.
         static void applyInput(Vehicle& vehicle);
@@ -136,12 +136,12 @@ class VehicleComponent3D final : public nodes::ComponentType {
         // Gathers the wheels of the vehicle when a wheel or the children of its node changed, and marks it changed when they differ from those it built.
         void gather(Vehicle& vehicle);
         // Builds the vehicle in the world at the place of its chassis, or of its node for a first build, with the speed its chassis had and the gear that a manual gearbox was in.
-        void build(Vehicle& vehicle, const std::shared_ptr<World>& world) const;
+        void build(Vehicle& vehicle, const std::shared_ptr<PhysicsWorld3D>& world) const;
 
         // The gear of the built vehicle, for a vehicle that shifts by hand and keeps its kind of drive.
         [[nodiscard]] static std::optional<int> findGear(const Vehicle& vehicle);
-        [[nodiscard]] WheeledVehicle3D::Options wheeledOptions(const Vehicle& vehicle, const World& world) const;
-        [[nodiscard]] TrackedVehicle3D::Options trackedOptions(const Vehicle& vehicle, const World& world) const;
+        [[nodiscard]] WheeledVehicle3D::Options wheeledOptions(const Vehicle& vehicle, const PhysicsWorld3D& world) const;
+        [[nodiscard]] TrackedVehicle3D::Options trackedOptions(const Vehicle& vehicle, const PhysicsWorld3D& world) const;
         // Places the node of the vehicle where its chassis is, blended between the last two steps in a world that interpolates, unless its parent is scaled to nothing, and the models of its wheels where the wheels ride.
         void place(Vehicle& vehicle) const;
 

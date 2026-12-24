@@ -31,7 +31,7 @@ void ContractTypes3D::appendBytes(void* user, const void* item) noexcept {
     // clang-format on
 }
 
-Simulation3DClient::Settings ContractTypes3D::toContract(const WorldSettings& value) noexcept {
+Simulation3DClient::Settings ContractTypes3D::toContract(const WorldSettings3D& value) noexcept {
     return {
         .gravity = value.gravity,
         .collisionSteps = value.collisionSteps,
@@ -53,8 +53,8 @@ Simulation3DClient::Settings ContractTypes3D::toContract(const WorldSettings& va
     };
 }
 
-WorldSettings ContractTypes3D::fromContract(const Simulation3DClient::Settings& value) noexcept {
-    WorldSettings settings;
+WorldSettings3D ContractTypes3D::fromContract(const Simulation3DClient::Settings& value) noexcept {
+    WorldSettings3D settings;
     settings.gravity = value.gravity;
     settings.collisionSteps = value.collisionSteps;
     settings.velocitySteps = value.velocitySteps;
@@ -75,7 +75,7 @@ WorldSettings ContractTypes3D::fromContract(const Simulation3DClient::Settings& 
     return settings;
 }
 
-Simulation3DClient::Stats ContractTypes3D::toContract(const WorldStats& value) noexcept {
+Simulation3DClient::Stats ContractTypes3D::toContract(const WorldStats3D& value) noexcept {
     return {
         .bodies = value.bodies,
         .softBodies = value.softBodies,
@@ -87,7 +87,7 @@ Simulation3DClient::Stats ContractTypes3D::toContract(const WorldStats& value) n
     };
 }
 
-WorldStats ContractTypes3D::fromContract(const Simulation3DClient::Stats& value) noexcept {
+WorldStats3D ContractTypes3D::fromContract(const Simulation3DClient::Stats& value) noexcept {
     return {
         .bodies = value.bodies,
         .softBodies = value.softBodies,
@@ -99,55 +99,55 @@ WorldStats ContractTypes3D::fromContract(const Simulation3DClient::Stats& value)
     };
 }
 
-Simulation3DClient::StepReport ContractTypes3D::toContract(const Simulation::StepReport& value) noexcept {
+Simulation3DClient::StepReport ContractTypes3D::toContract(const Simulation3D::StepReport& value) noexcept {
     return {.bodyPairsFull = value.bodyPairsFull, .contactConstraintsFull = value.contactConstraintsFull};
 }
 
-Simulation::StepReport ContractTypes3D::fromContract(const Simulation3DClient::StepReport& value) noexcept {
+Simulation3D::StepReport ContractTypes3D::fromContract(const Simulation3DClient::StepReport& value) noexcept {
     return {.bodyPairsFull = value.bodyPairsFull, .contactConstraintsFull = value.contactConstraintsFull};
 }
 
-BodyTransform3D ContractTypes3D::toContract(const Body::Transform& value) noexcept {
+BodyTransform3D ContractTypes3D::toContract(const Body3D::Transform& value) noexcept {
     return {.position = value.position, .rotation = value.rotation};
 }
 
-Body::Transform ContractTypes3D::fromContract(const BodyTransform3D& value) noexcept {
+Body3D::Transform ContractTypes3D::fromContract(const BodyTransform3D& value) noexcept {
     return {.position = value.position, .rotation = value.rotation};
 }
 
-Simulation3DClient::MotionLocks ContractTypes3D::toContract(const Body::MotionLocks& value) noexcept {
+Simulation3DClient::MotionLocks ContractTypes3D::toContract(const Body3D::MotionLocks& value) noexcept {
     return {.x = value.x, .y = value.y, .z = value.z, .rotationX = value.rotationX, .rotationY = value.rotationY, .rotationZ = value.rotationZ};
 }
 
-Body::MotionLocks ContractTypes3D::fromContract(const Simulation3DClient::MotionLocks& value) noexcept {
+Body3D::MotionLocks ContractTypes3D::fromContract(const Simulation3DClient::MotionLocks& value) noexcept {
     return {.x = value.x, .y = value.y, .z = value.z, .rotationX = value.rotationX, .rotationY = value.rotationY, .rotationZ = value.rotationZ};
 }
 
-Simulation3DClient::Events ContractTypes3D::toContract(const Body::Events& value) noexcept {
+Simulation3DClient::Events ContractTypes3D::toContract(const Body3D::Events& value) noexcept {
     return {.contact = value.contact, .persist = value.persist, .hit = value.hit, .sensor = value.sensor, .sleep = value.sleep};
 }
 
-Body::Events ContractTypes3D::fromContract(const Simulation3DClient::Events& value) noexcept {
+Body3D::Events ContractTypes3D::fromContract(const Simulation3DClient::Events& value) noexcept {
     return {.contact = value.contact, .persist = value.persist, .hit = value.hit, .sensor = value.sensor, .sleep = value.sleep};
 }
 
-Simulation3DClient::Filter ContractTypes3D::toContract(const CollisionFilter& value) noexcept {
+Simulation3DClient::Filter ContractTypes3D::toContract(const CollisionFilter3D& value) noexcept {
     return {.category = value.category, .mask = value.mask, .group = value.group};
 }
 
-CollisionFilter ContractTypes3D::fromContract(const Simulation3DClient::Filter& value) noexcept {
+CollisionFilter3D ContractTypes3D::fromContract(const Simulation3DClient::Filter& value) noexcept {
     return {.category = value.category, .mask = value.mask, .group = value.group};
 }
 
-Simulation3DClient::Spring ContractTypes3D::toContract(const Joint::Spring& value) noexcept {
+Simulation3DClient::Spring ContractTypes3D::toContract(const Joint3D::Spring& value) noexcept {
     return {.mode = toEnum<Simulation3DClient::SpringMode>(value.mode), .frequency = value.frequency, .stiffness = value.stiffness, .damping = value.damping};
 }
 
-Joint::Spring ContractTypes3D::fromContract(const Simulation3DClient::Spring& value) noexcept {
-    return {.mode = toEnum<Joint::SpringMode>(value.mode), .frequency = value.frequency, .stiffness = value.stiffness, .damping = value.damping};
+Joint3D::Spring ContractTypes3D::fromContract(const Simulation3DClient::Spring& value) noexcept {
+    return {.mode = toEnum<Joint3D::SpringMode>(value.mode), .frequency = value.frequency, .stiffness = value.stiffness, .damping = value.damping};
 }
 
-Simulation3DClient::Motor ContractTypes3D::toContract(const Joint::Motor& value) noexcept {
+Simulation3DClient::Motor ContractTypes3D::toContract(const Joint3D::Motor& value) noexcept {
     return {
         .state = toEnum<Simulation3DClient::MotorState>(value.state),
         .targetVelocity = value.targetVelocity,
@@ -158,9 +158,9 @@ Simulation3DClient::Motor ContractTypes3D::toContract(const Joint::Motor& value)
     };
 }
 
-Joint::Motor ContractTypes3D::fromContract(const Simulation3DClient::Motor& value) noexcept {
+Joint3D::Motor ContractTypes3D::fromContract(const Simulation3DClient::Motor& value) noexcept {
     return {
-        .state = toEnum<Joint::MotorState>(value.state),
+        .state = toEnum<Joint3D::MotorState>(value.state),
         .targetVelocity = value.targetVelocity,
         .targetPosition = value.targetPosition,
         .maxForce = value.maxForce,
@@ -169,7 +169,7 @@ Joint::Motor ContractTypes3D::fromContract(const Simulation3DClient::Motor& valu
     };
 }
 
-Simulation3DClient::AxisSettings ContractTypes3D::toContract(const Joint::AxisSettings& value) noexcept {
+Simulation3DClient::AxisSettings ContractTypes3D::toContract(const Joint3D::AxisSettings& value) noexcept {
     return {
         .mode = toEnum<Simulation3DClient::AxisMode>(value.mode),
         .lower = value.lower,
@@ -180,9 +180,9 @@ Simulation3DClient::AxisSettings ContractTypes3D::toContract(const Joint::AxisSe
     };
 }
 
-Joint::AxisSettings ContractTypes3D::fromContract(const Simulation3DClient::AxisSettings& value) noexcept {
+Joint3D::AxisSettings ContractTypes3D::fromContract(const Simulation3DClient::AxisSettings& value) noexcept {
     return {
-        .mode = toEnum<Joint::AxisMode>(value.mode),
+        .mode = toEnum<Joint3D::AxisMode>(value.mode),
         .lower = value.lower,
         .upper = value.upper,
         .limitSpring = fromContract(value.limitSpring),
@@ -191,24 +191,24 @@ Joint::AxisSettings ContractTypes3D::fromContract(const Simulation3DClient::Axis
     };
 }
 
-Simulation3DClient::Load ContractTypes3D::toContract(const Joint::Load& value) noexcept {
+Simulation3DClient::Load ContractTypes3D::toContract(const Joint3D::Load& value) noexcept {
     return {.force = value.force, .torque = value.torque};
 }
 
-Joint::Load ContractTypes3D::fromContract(const Simulation3DClient::Load& value) noexcept {
+Joint3D::Load ContractTypes3D::fromContract(const Simulation3DClient::Load& value) noexcept {
     return {.force = value.force, .torque = value.torque};
 }
 
-Simulation3DClient::Forces ContractTypes3D::toContract(const Simulation::Forces& value) noexcept {
+Simulation3DClient::Forces ContractTypes3D::toContract(const Simulation3D::Forces& value) noexcept {
     return {.force = value.force, .torque = value.torque};
 }
 
-Simulation::Forces ContractTypes3D::fromContract(const Simulation3DClient::Forces& value) noexcept {
+Simulation3D::Forces ContractTypes3D::fromContract(const Simulation3DClient::Forces& value) noexcept {
     return {.force = value.force, .torque = value.torque};
 }
 
 // A hit without a child of a compound crosses its child as -1.
-Simulation3DClient::Hit ContractTypes3D::toContract(const Simulation::Hit& value) noexcept {
+Simulation3DClient::Hit ContractTypes3D::toContract(const Simulation3D::Hit& value) noexcept {
     return {
         .found = true,
         .body = value.body,
@@ -220,7 +220,7 @@ Simulation3DClient::Hit ContractTypes3D::toContract(const Simulation::Hit& value
     };
 }
 
-Simulation::Hit ContractTypes3D::fromContract(const Simulation3DClient::Hit& value) noexcept {
+Simulation3D::Hit ContractTypes3D::fromContract(const Simulation3DClient::Hit& value) noexcept {
     return {
         .body = value.body,
         .point = value.point,
@@ -231,15 +231,15 @@ Simulation::Hit ContractTypes3D::fromContract(const Simulation3DClient::Hit& val
     };
 }
 
-Simulation::BodyId ContractTypes3D::fromContract(const Simulation3DClient::BodyEntry& value) noexcept {
+Simulation3D::BodyId ContractTypes3D::fromContract(const Simulation3DClient::BodyEntry& value) noexcept {
     return value.body;
 }
 
-Simulation::JointId ContractTypes3D::fromContract(const Simulation3DClient::JointEntry& value) noexcept {
+Simulation3D::JointId ContractTypes3D::fromContract(const Simulation3DClient::JointEntry& value) noexcept {
     return value.joint;
 }
 
-Simulation::SoftBodyId ContractTypes3D::fromContract(const Simulation3DClient::SoftBodyEntry& value) noexcept {
+Simulation3D::SoftBodyId ContractTypes3D::fromContract(const Simulation3DClient::SoftBodyEntry& value) noexcept {
     return value.softBody;
 }
 
@@ -251,7 +251,7 @@ math::Ray3D ContractTypes3D::fromContract(const Simulation3DClient::Ray& value) 
     return {.origin = value.origin, .direction = value.direction, .length = value.length};
 }
 
-Simulation3DClient::JointRow ContractTypes3D::toContract(const Simulation::JointRow& value) noexcept {
+Simulation3DClient::JointRow ContractTypes3D::toContract(const Simulation3D::JointRow& value) noexcept {
     return {
         .joint = value.joint,
         .other = value.other.value_or(0),
@@ -266,14 +266,14 @@ Simulation3DClient::JointRow ContractTypes3D::toContract(const Simulation::Joint
         .lower = value.lower,
         .upper = value.upper,
         .hasSpring = value.spring.has_value(),
-        .spring = toContract(value.spring.value_or(Joint::Spring{})),
+        .spring = toContract(value.spring.value_or(Joint3D::Spring{})),
     };
 }
 
-Simulation::JointRow ContractTypes3D::fromContract(const Simulation3DClient::JointRow& value) noexcept {
+Simulation3D::JointRow ContractTypes3D::fromContract(const Simulation3DClient::JointRow& value) noexcept {
     return {
         .joint = value.joint,
-        .other = value.other == 0 ? std::nullopt : std::optional<Simulation::BodyId>(value.other),
+        .other = value.other == 0 ? std::nullopt : std::optional<Simulation3D::BodyId>(value.other),
         .turn = value.turn,
         .otherTurn = value.otherTurn,
         .point = value.point,
@@ -284,7 +284,7 @@ Simulation::JointRow ContractTypes3D::fromContract(const Simulation3DClient::Joi
         .velocity = value.velocity,
         .lower = value.lower,
         .upper = value.upper,
-        .spring = value.hasSpring ? std::optional<Joint::Spring>(fromContract(value.spring)) : std::nullopt,
+        .spring = value.hasSpring ? std::optional<Joint3D::Spring>(fromContract(value.spring)) : std::nullopt,
     };
 }
 
@@ -361,15 +361,15 @@ math::Vec3 ContractTypes3D::fromContract(const Shape3DClient::Corner& value) noe
     return value.point;
 }
 
-Simulation3DClient::QueryFilter ContractTypes3D::toContract(const Simulation::QueryFilter& value) noexcept {
+Simulation3DClient::QueryFilter ContractTypes3D::toContract(const Simulation3D::QueryFilter& value) noexcept {
     return {.mask = value.mask, .sensors = value.sensors, .ignored = value.ignored};
 }
 
-Simulation::QueryFilter ContractTypes3D::fromContract(const Simulation3DClient::QueryFilter& value) noexcept {
+Simulation3D::QueryFilter ContractTypes3D::fromContract(const Simulation3DClient::QueryFilter& value) noexcept {
     return {.mask = value.mask, .sensors = value.sensors, .ignored = value.ignored};
 }
 
-ContactFilter3DClient::Contact ContractTypes3D::toContract(const Simulation::Event& value, ContactPoints& points) noexcept {
+ContactFilter3DClient::Contact ContractTypes3D::toContract(const Simulation3D::Event& value, ContactPoints& points) noexcept {
     for (std::size_t index = 0; index < value.pointCount; ++index) {
         const ContactPoint3D& point = value.points[index];
         points[index] = ContactFilter3DClient::ContactPoint::toC({.point = point.point, .separation = point.separation, .normalImpulse = point.normalImpulse});
@@ -386,12 +386,12 @@ ContactFilter3DClient::Contact ContractTypes3D::toContract(const Simulation::Eve
     };
 }
 
-Simulation::Event ContractTypes3D::fromContract(const ContactFilter3DClient::Contact& value) {
+Simulation3D::Event ContractTypes3D::fromContract(const ContactFilter3DClient::Contact& value) {
     if (value.points.size() > ContactEvent3D::kMaxPoints) {
         throw std::invalid_argument(std::format("A contact holds at most {} points, and the contact of the plugin has {}.", ContactEvent3D::kMaxPoints, value.points.size()));
     }
 
-    Simulation::Event event{.kind = toEnum<Simulation::Event::Kind>(value.kind), .first = value.first, .second = value.second, .normal = value.normal, .speed = value.speed, .tangentImpulse = value.tangentImpulse};
+    Simulation3D::Event event{.kind = toEnum<Simulation3D::Event::Kind>(value.kind), .first = value.first, .second = value.second, .normal = value.normal, .speed = value.speed, .tangentImpulse = value.tangentImpulse};
     for (std::size_t index = 0; index < value.points.size(); ++index) {
         const ContactFilter3DClient::ContactPoint point = ContactFilter3DClient::ContactPoint::fromC(value.points[index]);
         event.points[index] = {.point = point.point, .separation = point.separation, .normalImpulse = point.normalImpulse};
@@ -401,7 +401,7 @@ Simulation::Event ContractTypes3D::fromContract(const ContactFilter3DClient::Con
     return event;
 }
 
-Simulation3DClient::BodyOptions ContractTypes3D::toContract(const Body::Options& value) {
+Simulation3DClient::BodyOptions ContractTypes3D::toContract(const Body3D::Options& value) {
     return {
         .type = toEnum<Simulation3DClient::BodyType>(value.type),
         .shape = ContractShape3D::clientOf(value.shape),
@@ -438,15 +438,15 @@ Simulation3DClient::BodyOptions ContractTypes3D::toContract(const Body::Options&
 }
 
 // The world set the internal edge removal of every body it hands a simulation, so it crosses as a plain flag.
-Body::Options ContractTypes3D::fromContract(const Simulation3DClient::BodyOptions& value) {
-    Body::Options options;
-    options.type = toEnum<Body::Type>(value.type);
+Body3D::Options ContractTypes3D::fromContract(const Simulation3DClient::BodyOptions& value) {
+    Body3D::Options options;
+    options.type = toEnum<Body3D::Type>(value.type);
     options.shape = LentShape3D::find(value.shape);
     options.position = value.position;
     options.rotation = value.rotation;
     options.linearVelocity = value.linearVelocity;
     options.angularVelocity = value.angularVelocity;
-    options.motionQuality = toEnum<Body::MotionQuality>(value.motionQuality);
+    options.motionQuality = toEnum<Body3D::MotionQuality>(value.motionQuality);
     options.locks = fromContract(value.locks);
     options.mass = value.hasMass ? std::optional<float>(value.mass) : std::nullopt;
     options.inertia = value.hasInertia ? std::optional<math::Vec3>(value.inertia) : std::nullopt;
@@ -458,8 +458,8 @@ Body::Options ContractTypes3D::fromContract(const Simulation3DClient::BodyOption
     options.maxAngularSpeed = value.maxAngularSpeed;
     options.friction = value.friction;
     options.restitution = value.restitution;
-    options.frictionCombine = toEnum<Body::CombineRule>(value.frictionCombine);
-    options.restitutionCombine = toEnum<Body::CombineRule>(value.restitutionCombine);
+    options.frictionCombine = toEnum<Body3D::CombineRule>(value.frictionCombine);
+    options.restitutionCombine = toEnum<Body3D::CombineRule>(value.restitutionCombine);
     options.sleepEnabled = value.sleepEnabled;
     options.sensor = value.sensor;
     options.collideWithStatic = value.collideWithStatic;
@@ -1187,7 +1187,7 @@ SoftBodyShape3D::Settings ContractTypes3D::fromContract(const Backend3DClient::S
 }
 
 // A spline crosses with the options that only its kind takes, so the other side builds it again exactly.
-Simulation3DClient::JointOptions ContractTypes3D::toContract(Joint::Type type, Simulation::BodyId first, std::optional<Simulation::BodyId> second, const Joint::Options& value, JointLists& lists) {
+Simulation3DClient::JointOptions ContractTypes3D::toContract(Joint3D::Type type, Simulation3D::BodyId first, std::optional<Simulation3D::BodyId> second, const Joint3D::Options& value, JointLists& lists) {
     for (std::size_t index = 0; index < value.axes.size(); ++index) {
         lists.axes[index] = Simulation3DClient::AxisSettings::toC(toContract(value.axes[index]));
     }
@@ -1252,8 +1252,8 @@ Simulation3DClient::JointOptions ContractTypes3D::toContract(Joint::Type type, S
     };
 }
 
-Joint::Options ContractTypes3D::fromContract(const Simulation3DClient::JointOptions& value) {
-    Joint::Options options;
+Joint3D::Options ContractTypes3D::fromContract(const Simulation3DClient::JointOptions& value) {
+    Joint3D::Options options;
     if (!value.axes.empty() && value.axes.size() != options.axes.size()) {
         throw std::invalid_argument(std::format("A joint lists the settings of its {} axes, and the plugin lists {}.", options.axes.size(), value.axes.size()));
     }
@@ -1294,10 +1294,10 @@ Joint::Options ContractTypes3D::fromContract(const Simulation3DClient::JointOpti
     options.swingMotor = fromContract(value.swingMotor);
     options.targetRotation = value.targetRotation;
     options.targetAngularVelocity = value.targetAngularVelocity;
-    options.pathRotation = toEnum<Joint::PathRotation>(value.pathRotation);
+    options.pathRotation = toEnum<Joint3D::PathRotation>(value.pathRotation);
     options.pathFraction = value.pathFraction;
     options.ratio = value.ratio;
-    options.joints = {Joint(nullptr, 0, value.firstJoint), Joint(nullptr, 0, value.secondJoint)};
+    options.joints = {Joint3D(nullptr, 0, value.firstJoint), Joint3D(nullptr, 0, value.secondJoint)};
     options.fixedPoint = value.fixedPoint;
     options.secondFixedPoint = value.secondFixedPoint;
     options.priority = value.priority;

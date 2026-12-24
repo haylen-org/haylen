@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "haylen/2d/nodes/Node2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 
 namespace haylen::animation2d {
 
@@ -19,7 +19,7 @@ class SkeletonModifier2D {
     // Where a modifier reaches, looks or copies from: the node, followed at every update while it lives, or else the place in the world.
     struct Target {
         nodes2d::Node2D node{};
-        nodes2d::Placement2D transform{};
+        nodes2d::NodePlacement2D transform{};
     };
 
     SkeletonModifier2D() = default;

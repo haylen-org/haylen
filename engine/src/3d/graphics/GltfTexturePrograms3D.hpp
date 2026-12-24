@@ -10,8 +10,8 @@
 #include "3d/procedural/TextureGraph3D.hpp"
 #include "3d/procedural/TextureGraphParser3D.hpp"
 #include "3d/procedural/TextureProgram3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Material.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfMaterial3D.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::graphics3d {
@@ -29,13 +29,13 @@ class GltfTexturePrograms3D final {
         friend auto operator<=>(const Output&, const Output&) = default;
     };
 
-    explicit GltfTexturePrograms3D(const gltf::Document& document);
+    explicit GltfTexturePrograms3D(const gltf::GltfDocument3D& document);
 
     // The place of the graph that a texture of a material names, or nothing for a texture without one.
-    [[nodiscard]] static std::optional<std::size_t> findGraph(const gltf::Material::TextureInfo& info);
+    [[nodiscard]] static std::optional<std::size_t> findGraph(const gltf::GltfMaterial3D::TextureInfo& info);
 
     // The output of its graph that a texture shows, and the program of an output, which lives as long as this object. They throw `std::invalid_argument` for a graph that no texture shows, with a sentence that continues the name of the graph.
-    [[nodiscard]] Output readOutput(const gltf::Material::TextureInfo& info);
+    [[nodiscard]] Output readOutput(const gltf::GltfMaterial3D::TextureInfo& info);
     [[nodiscard]] const Program& compile(const Output& output);
 
     // The place of a graph and its name, or the place alone for a graph without one.

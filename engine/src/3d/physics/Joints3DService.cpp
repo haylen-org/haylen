@@ -7,9 +7,9 @@
 #include "3d/physics/ContractTypes3D.hpp"
 #include "3d/physics/Worlds3DService.hpp"
 #include "core/ContractEnums.hpp"
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
 
@@ -19,16 +19,16 @@ Joints3DService::Joints3DService(Worlds3DService& worldsService, Bodies3DService
 
 void Joints3DService::listJoints(HaylenHandle world, HaylenHandle body, HaylenSink joints) {
     const Body holder = requireBody(world, body);
-    const Simulation& simulation = holder.getWorld()->getSimulation();
-    std::vector<Simulation::JointId> every;
+    const Simulation3D& simulation = holder.getWorld()->getSimulation();
+    std::vector<Simulation3D::JointId> every;
     simulation.collectJoints(every);
-    std::erase_if(every, [&simulation, id = holder.getId()](Simulation::JointId joint) { return !holds(simulation, joint, id); });
-    for (const Simulation::JointId joint : every) {
+    std::erase_if(every, [&simulation, id = holder.getId()](Simulation3D::JointId joint) { return !holds(simulation, joint, id); });
+    for (const Simulation3D::JointId joint : every) {
         ContractTypes3D::write(joints, Simulation3DClient::JointEntry{.joint = joint});
     }
 }
 
-bool Joints3DService::holds(const Simulation& simulation, Simulation::JointId joint, Simulation::BodyId body) {
+bool Joints3DService::holds(const Simulation3D& simulation, Simulation3D::JointId joint, Simulation3D::BodyId body) {
     const auto [first, second] = simulation.getJointBodies(joint);
     return first == body || second == body;
 }
@@ -151,7 +151,7 @@ void Joints3DService::setAxis(HaylenHandle world, HaylenHandle joint, Simulation
 }
 
 // A field that stays zero takes the default of the engine, besides the directions, which the types that read them refuse at zero.
-Joint::Options Joints3DService::toOptions(World& world, const Joints3DClient::Options& options) const {
+Joint3D::Options Joints3DService::toOptions(World& world, const Joints3DClient::Options& options) const {
     check(options.limitSpring);
     check(options.motor);
     check(options.swingMotor);

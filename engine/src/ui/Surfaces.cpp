@@ -6,8 +6,8 @@
 #include <cstddef>
 #include <utility>
 
-#include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Glass2D.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -22,7 +22,7 @@ void Surfaces::drawNineSlice(Painter& painter, Context& context, const Theme::Im
 
     const bool vector = !image.vector.empty();
     const Frame raster = vector ? rasterSlice(context, image) : Frame{};
-    const graphics2d::NineSlice& slice = vector ? raster.slice : image.slice;
+    const graphics2d::NineSlice2D& slice = vector ? raster.slice : image.slice;
     if (!slice.isValid()) {
         return;
     }
@@ -46,7 +46,7 @@ Surfaces::Frame Surfaces::rasterSlice(Context& context, const Theme::Image& imag
     }
 
     const math::Vec2 ratio = texture.getSize() / natural;
-    graphics2d::NineSlice slice = image.whole ? graphics2d::NineSlice::fromBorders({}, {0.0F, 0.0F, natural.x, natural.y}, image.borders) : image.slice;
+    graphics2d::NineSlice2D slice = image.whole ? graphics2d::NineSlice2D::fromBorders({}, {0.0F, 0.0F, natural.x, natural.y}, image.borders) : image.slice;
     for (math::Rect2D& piece : slice.pieces) {
         piece = {piece.x * ratio.x, piece.y * ratio.y, piece.width * ratio.x, piece.height * ratio.y};
     }
@@ -79,7 +79,7 @@ void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, con
         return;
     }
 
-    const graphics2d::Shape shape{.bounds = bounds, .radii = radii, .color = fill, .borderWidth = bordered ? width : 0.0F, .borderColor = bordered ? *border : math::Color::transparent()};
+    const graphics2d::Shape2D shape{.bounds = bounds, .radii = radii, .color = fill, .borderWidth = bordered ? width : 0.0F, .borderColor = bordered ? *border : math::Color::transparent()};
     painter.drawShape(shape);
 }
 
@@ -96,7 +96,7 @@ void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& b
 
     // The backdrop shows what lies behind the box through its glass, within the corners of the box, under everything the box paints.
     if (part.backdrop) {
-        graphics2d::Glass glass = *part.backdrop;
+        graphics2d::Glass2D glass = *part.backdrop;
         if (!part.backdropBlurImage.empty() && glass.blurMap) {
             glass.blurMap->image = context.getImage(part.backdropBlurImage, bounds.getSize());
         }
@@ -173,14 +173,14 @@ void Surfaces::drawGlass(Painter& painter, Context& context, const math::Rect2D&
     const float width = context.getMetric(Theme::Metric::BorderWidth);
     const bool bordered = border && border->a > 0.0F && width > 0.0F;
     const float rounding = std::min(radius, std::min(bounds.width, bounds.height) * 0.5F);
-    graphics2d::Shape shape{.bounds = bounds, .radii = {rounding, rounding, rounding, rounding}, .color = tint, .borderWidth = bordered ? width : 0.0F, .borderColor = bordered ? *border : math::Color::transparent()};
+    graphics2d::Shape2D shape{.bounds = bounds, .radii = {rounding, rounding, rounding, rounding}, .color = tint, .borderWidth = bordered ? width : 0.0F, .borderColor = bordered ? *border : math::Color::transparent()};
     if (tint.a >= 1.0F) {
         painter.drawShape(shape);
         return;
     }
 
     // The glass blurs, bends and lights in UI units, which the transforms of the nodes around it scale like the shape.
-    const graphics2d::Glass glass{
+    const graphics2d::Glass2D glass{
         .blur = context.getMetric(Theme::Metric::GlassBlur),
         .saturation = context.getMetric(Theme::Metric::GlassSaturation),
         .tint = tint,

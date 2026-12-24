@@ -12,9 +12,9 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`lighting2d.newLight(properties)`](#lighting2dnewlightproperties) | A light | [Light](#light) |
-| [`lighting2d.newOccluder(properties)`](#lighting2dnewoccluderproperties) | An occluder | [Occluder](#occluder) |
-| [`lighting2d.occludersFromMap(map, layer)`](#lighting2doccludersfrommapmap-layer) | The occluders of the objects of a map | [Occluder](#occluder) |
+| [`lighting2d.newLight(properties)`](#lighting2dnewlightproperties) | A light | [Light](#light2d) |
+| [`lighting2d.newOccluder(properties)`](#lighting2dnewoccluderproperties) | An occluder | [Occluder](#occluder2d) |
+| [`lighting2d.occludersFromMap(map, layer)`](#lighting2doccludersfrommapmap-layer) | The occluders of the objects of a map | [Occluder](#occluder2d) |
 | [`lighting2d.illuminate(ambient, lights, x, y, options)`](#lighting2dilluminateambient-lights-x-y-options) | The color of the light map at a point | [Light queries](#light-queries) |
 | [`lighting2d.illuminateNodes(ambient, tree, x, y, options)`](#lighting2dilluminatenodesambient-tree-x-y-options) | The color of the light map at a point among the lights of 2D nodes | [Light queries](#light-queries) |
 | [`lighting2d.falloff(distance)`](#lighting2dfalloffdistance) | The radial falloff of a light | [Light queries](#light-queries) |
@@ -26,13 +26,13 @@ These functions measure and shape light for gameplay the way the light pass draw
 
 #### lighting2d.illuminate(ambient, lights, x, y, options)
 
-Returns the `Color` of the light map at a point, after the ambient color and a list of lights, in order and with their blend modes. It works as the light pass does, without normal maps. The list `lights` holds `Light` objects or tables with their properties. The table `options` is optional:
+Returns the `Color` of the light map at a point, after the ambient color and a list of lights, in order and with their blend modes. It works as the light pass does, without normal maps. The list `lights` holds `Light2D` objects or tables with their properties. The table `options` is optional:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `lightMask` | integer | `1` | The light mask of the draw at the point. |
 | `layer` | integer | `0` | The layer of the draw at the point. |
-| `occluders` | list | none | The `Occluder` objects, or tables with their properties, that block the lights with `castsShadows`. A shadowed point gets the `shadowColor` of the light. |
+| `occluders` | list | none | The `Occluder2D` objects, or tables with their properties, that block the lights with `castsShadows`. A shadowed point gets the `shadowColor` of the light. |
 
 ```lua
 local lighting2d = require('haylen.lighting2d')
@@ -105,13 +105,13 @@ scene.push({
 })
 ```
 
-## Light
+## Light2D
 
-A `Light` holds every setting of one light. Create it once with `lighting2d.newLight` and draw it in every frame with [`graphics2d.drawLight`](graphics2d.md), which also takes a table with the same keys. Its properties read and write straight into the light.
+A `Light2D` holds every setting of one light. Create it once with `lighting2d.newLight` and draw it in every frame with [`graphics2d.drawLight`](graphics2d.md), which also takes a table with the same keys. Its properties read and write straight into the light.
 
 ### lighting2d.newLight(properties)
 
-Creates a [`Light`](#light) with the [properties](#properties) of the table over the defaults. The table is optional, and a `Light` in its place makes a copy. Unknown keys raise `Unknown option "<key>".`
+Creates a [`Light2D`](#light2d) with the [properties](#properties) of the table over the defaults. The table is optional, and a `Light2D` in its place makes a copy. Unknown keys raise `Unknown option "<key>".`
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -217,7 +217,7 @@ print(sun:apply('#FF404040', 0, 0))
 
 ### light:shadowedAt(x, y, occluders)
 
-Returns whether one of the occluders stands between the light and a point, with the cull modes and masks of the shadow map. The list `occluders` holds `Occluder` objects or tables with their properties. A light without shadows never shadows a point. An occluder with too few points raises `An occluder needs at least 2 points, and 3 when it is closed.`
+Returns whether one of the occluders stands between the light and a point, with the cull modes and masks of the shadow map. The list `occluders` holds `Occluder2D` objects or tables with their properties. A light without shadows never shadows a point. An occluder with too few points raises `An occluder needs at least 2 points, and 3 when it is closed.`
 
 ```lua
 local lighting2d = require('haylen.lighting2d')
@@ -227,13 +227,13 @@ local wall = lighting2d.newOccluder({points = {100, -50, 100, 50}, closed = fals
 print(lamp:shadowedAt(200, 0, {wall}), lamp:shadowedAt(50, 0, {wall}))
 ```
 
-## Occluder
+## Occluder2D
 
-An `Occluder` is an outline that blocks the lights with shadows. Its points are local to its position, rotation and scale. The function [`graphics2d.drawOccluder`](graphics2d.md) draws it in a lit canvas, and also takes a table with the same keys. A body of [`haylen.physics2d`](physics2d.md) gives the occluders of its shapes with [`body:occluders()`](physics2d.md#bodyoccluders). Drawing an occluder with too few points raises `An occluder needs at least 2 points, and 3 when it is closed.`
+An `Occluder2D` is an outline that blocks the lights with shadows. Its points are local to its position, rotation and scale. The function [`graphics2d.drawOccluder`](graphics2d.md) draws it in a lit canvas, and also takes a table with the same keys. A body of [`haylen.physics2d`](physics2d.md) gives the occluders of its shapes with [`body:occluders()`](physics2d.md#bodyoccluders). Drawing an occluder with too few points raises `An occluder needs at least 2 points, and 3 when it is closed.`
 
 ### lighting2d.newOccluder(properties)
 
-Creates an [`Occluder`](#occluder) with the [properties](#properties-1) of the table over the defaults. The table is optional, and an `Occluder` in its place makes a copy. Unknown keys raise `Unknown option "<key>".`, and a flat list of points with an odd count or a value that is not a number raises `A flat list of points needs two numbers per point.`
+Creates an [`Occluder2D`](#occluder2d) with the [properties](#properties-1) of the table over the defaults. The table is optional, and an `Occluder2D` in its place makes a copy. Unknown keys raise `Unknown option "<key>".`, and a flat list of points with an odd count or a value that is not a number raises `A flat list of points needs two numbers per point.`
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

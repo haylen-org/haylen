@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -46,13 +46,13 @@ class TileGrid3D final {
         return depth;
     }
 
-    [[nodiscard]] bool contains(const spatial3d::Cell& cell) const noexcept;
+    [[nodiscard]] bool contains(const spatial3d::Cell3D& cell) const noexcept;
 
     // The tile of a cell, empty outside the grid.
-    [[nodiscard]] Tile getTile(const spatial3d::Cell& cell) const noexcept;
+    [[nodiscard]] Tile getTile(const spatial3d::Cell3D& cell) const noexcept;
 
     // Turns past a full turn or below zero wrap around. Throws `std::out_of_range` outside the grid and `std::invalid_argument` for a tile below `kEmpty`.
-    void setTile(const spatial3d::Cell& cell, Tile tile);
+    void setTile(const spatial3d::Cell3D& cell, Tile tile);
 
     // Every tile, the cells along `x` next to each other, then the rows along `y` and then the layers along `z`.
     [[nodiscard]] std::span<const Tile> getTiles() const noexcept {
@@ -63,7 +63,7 @@ class TileGrid3D final {
     [[nodiscard]] std::vector<math::Mat4> getTransforms(std::int32_t tile, const Layout& layout) const;
 
   private:
-    [[nodiscard]] std::size_t getIndex(const spatial3d::Cell& cell) const noexcept {
+    [[nodiscard]] std::size_t getIndex(const spatial3d::Cell3D& cell) const noexcept {
         return (static_cast<std::size_t>(cell.z) * static_cast<std::size_t>(height) + static_cast<std::size_t>(cell.y)) * static_cast<std::size_t>(width) + static_cast<std::size_t>(cell.x);
     }
 

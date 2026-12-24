@@ -144,7 +144,7 @@ std::size_t ContractNavMesh3D::getLinkCount() const noexcept {
 
 void ContractNavMesh3D::rebuild(std::shared_ptr<const SourceGeometry3D> source, const math::Box3D& area) {
     ContractTypes3D::GeometryLists lists;
-    const Geometry3D geometry = ContractTypes3D::toContract(*source, lists);
+    const NavGeometry3D geometry = ContractTypes3D::toContract(*source, lists);
     client.rebuild(geometry, area);
 }
 

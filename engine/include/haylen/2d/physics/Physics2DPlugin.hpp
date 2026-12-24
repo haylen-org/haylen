@@ -29,7 +29,7 @@ class World;
 } // namespace haylen::nodes
 
 namespace haylen::physics2d {
-class World2D;
+class PhysicsWorld2D;
 class TreeWorlds2D;
 class BodyComponent2D;
 class Backends2DService;
@@ -85,14 +85,14 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     }
 
     // The physics world of a world of nodes, which the plugin makes the first time it is asked for, and again once it was destroyed, with the settings of `getDefaultSettings` and the selected backend.
-    [[nodiscard]] std::shared_ptr<World2D> getWorld(nodes::World& world);
+    [[nodiscard]] std::shared_ptr<PhysicsWorld2D> getWorld(nodes::World& world);
 
-    // Makes the physics world of a world of nodes with the settings and the selected backend, or a backend of `getBackends`, on the job system of the engine, in place of the one it had, which it destroys. The 2D tree of the world takes it, so the physics components of the tree, such as its bodies, build in it, the debug drawing shows it, and its awake bodies ask for the frames of an app that redraws on change. It ends with the world. Throws as `World2D` does, and `std::logic_error` for a destroyed world.
-    std::shared_ptr<World2D> createWorld(nodes::World& world, const WorldSettings2D& settings);
-    std::shared_ptr<World2D> createWorld(nodes::World& world, const WorldSettings2D& settings, Backend2D& backend);
+    // Makes the physics world of a world of nodes with the settings and the selected backend, or a backend of `getBackends`, on the job system of the engine, in place of the one it had, which it destroys. The 2D tree of the world takes it, so the physics components of the tree, such as its bodies, build in it, the debug drawing shows it, and its awake bodies ask for the frames of an app that redraws on change. It ends with the world. Throws as `PhysicsWorld2D` does, and `std::logic_error` for a destroyed world.
+    std::shared_ptr<PhysicsWorld2D> createWorld(nodes::World& world, const WorldSettings2D& settings);
+    std::shared_ptr<PhysicsWorld2D> createWorld(nodes::World& world, const WorldSettings2D& settings, Backend2D& backend);
 
     // The physics world of a world of nodes while it is not destroyed, or null.
-    [[nodiscard]] std::shared_ptr<World2D> findWorld(const nodes::World& world) const;
+    [[nodiscard]] std::shared_ptr<PhysicsWorld2D> findWorld(const nodes::World& world) const;
 
     // The `body2d` component type, a rigid body whose dynamic body moves its node, and the body that a component of it built, or nothing while it waits for a world or for its node to turn on. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBodyType() const noexcept;
@@ -123,7 +123,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     std::unique_ptr<Backends2DService> backendsService;
     WorldSettings2D defaults;
     CollisionCategories2D categories;
-    std::vector<std::weak_ptr<World2D>> worlds;
+    std::vector<std::weak_ptr<PhysicsWorld2D>> worlds;
     std::shared_ptr<TreeWorlds2D> treeWorlds;
     std::shared_ptr<BodyComponent2D> body;
     HaylenObject lifetimesObject{};

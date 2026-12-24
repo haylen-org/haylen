@@ -4,20 +4,20 @@
 #include <utility>
 
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
 
-std::vector<lighting2d::Occluder> BodyOccluders2D::build(const World2D& world, const Body2D& body) {
-    const lighting2d::Occluder placed{.position = body.getPosition(), .rotation = body.getRotation()};
+std::vector<lighting2d::Occluder2D> BodyOccluders2D::build(const PhysicsWorld2D& world, const Body2D& body) {
+    const lighting2d::Occluder2D placed{.position = body.getPosition(), .rotation = body.getRotation()};
     std::vector<Simulation2D::Part> parts;
     world.getSimulation().readParts(body.getId(), Simulation2D::Space::Body, parts);
 
-    std::vector<lighting2d::Occluder> occluders;
+    std::vector<lighting2d::Occluder2D> occluders;
     for (const Simulation2D::Part& part : parts) {
-        lighting2d::Occluder occluder = placed;
+        lighting2d::Occluder2D occluder = placed;
         switch (part.kind) {
         case Simulation2D::Part::Kind::Polygon:
             occluder.points.assign(part.points.begin(), part.points.begin() + static_cast<std::ptrdiff_t>(part.pointCount));
@@ -72,7 +72,7 @@ std::vector<lighting2d::Occluder> BodyOccluders2D::build(const World2D& world, c
     }
 
     // A chain that returns to its start is a loop.
-    for (lighting2d::Occluder& occluder : occluders) {
+    for (lighting2d::Occluder2D& occluder : occluders) {
         if (!occluder.closed && occluder.points.size() > 3 && occluder.points.front() == occluder.points.back()) {
             occluder.points.pop_back();
             occluder.closed = true;

@@ -11,9 +11,9 @@
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::WheeledVehicle3D>> {
+template <> struct Type<lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::WheeledVehicle3D>> {
     static constexpr const char* kName = "haylen.WheeledVehicle3D";
-    using Storage = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::WheeledVehicle3D>;
+    using Storage = lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::WheeledVehicle3D>;
 };
 
 } // namespace haylen::lua
@@ -29,7 +29,7 @@ class WheeledVehicle3DBinding final {
     static int addWheeledVehicle(lua_State* L);
 
   private:
-    using ScriptedVehicle = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::WheeledVehicle3D>;
+    using ScriptedVehicle = lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::WheeledVehicle3D>;
     using Vehicle = haylen::physics3d::WheeledVehicle3D;
 
     static constexpr std::array<std::string_view, 10> kVehicleFields{"wheels", "engine", "gearbox", "differentials", "differentialLimitedSlipRatio", "antiRollBars", "lean", "steeringSpeed", "highSpeedLock", "highSpeed"};

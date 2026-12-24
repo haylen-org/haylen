@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `476c6180cff858fc9e4f5c9a544a86b4c7f6c449fc43392d15808a4e6fdcf27c`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `bcaa4bac53848a5bd13dbd0dd961aadb0154ba28596abf6da5866ed2c6eeb11f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -12,10 +12,10 @@ extern "C" {
 // The particles of 3D, which the built-in plugin `haylen.particles3d` provides, with the modules that plugins add by name: each one changes the particles of the emitters that name it in every update, such as a wind, a vortex or a swarm that the options of an emitter cannot express, and the emitters of the nodes, which plugins give effects and steer.
 
 // Where what a plugin simulates moves. The GPU moves many more points, and the CPU keeps their places in its memory, where `readPositions` reads them.
-enum HaylenParticles3DSimulation3D { HAYLEN_PARTICLES3D_SIMULATION3D_GPU = 0, HAYLEN_PARTICLES3D_SIMULATION3D_CPU = 1 };
+enum HaylenParticles3DSimulationMode3D { HAYLEN_PARTICLES3D_SIMULATION_MODE3D_GPU = 0, HAYLEN_PARTICLES3D_SIMULATION_MODE3D_CPU = 1 };
 
 // The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in meters in the world, or relative to the emitter for an emitter in local space.
-typedef struct HaylenParticles3DModuleStep {
+typedef struct HaylenParticles3DModule3DStep {
     HaylenStruct header;
     float deltaSeconds;
     uint32_t count;
@@ -24,10 +24,10 @@ typedef struct HaylenParticles3DModuleStep {
     varn_dataview* velocities;
     varn_dataview* ages;
     varn_dataview* lifetimes;
-} HaylenParticles3DModuleStep;
+} HaylenParticles3DModule3DStep;
 
-// The id of the type of `HaylenParticles3DModuleStep`, the hash of `haylen.particles3d.Module.Step`.
-static const uint64_t HAYLEN_PARTICLES3D_MODULE_STEP_TYPE = 0x600F8A38AAA0037CULL;
+// The id of the type of `HaylenParticles3DModule3DStep`, the hash of `haylen.particles3d.Module3D.Step`.
+static const uint64_t HAYLEN_PARTICLES3D_MODULE3D_STEP_TYPE = 0x52ADEAE65C223A95ULL;
 
 // How `create` makes a cloth. The numbers of a common cloth come from `getDefaults`.
 typedef struct HaylenParticles3DCloths3DOptions {
@@ -153,27 +153,27 @@ typedef struct HaylenParticles3DEmitters3DFacts {
 static const uint64_t HAYLEN_PARTICLES3D_EMITTERS3D_FACTS_TYPE = 0xDA058504C76A71A5ULL;
 
 // A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`.
-typedef struct HaylenParticles3DModuleTable {
+typedef struct HaylenParticles3DModule3DTable {
     // Changes the particles of an emitter for one update.
-    HaylenResult (*update)(void* self, const HaylenParticles3DModuleStep* step, HaylenError* error);
+    HaylenResult (*update)(void* self, const HaylenParticles3DModule3DStep* step, HaylenError* error);
     // Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/3d/particles.md` describes, and which includes `haylen/3d/particlekernel3d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it.
     HaylenBytes (*getKernel)(void* self);
     // Returns the name of the compute program of the module in the shader package that `getKernel` returns.
     HaylenString (*getKernelProgram)(void* self);
-} HaylenParticles3DModuleTable;
+} HaylenParticles3DModule3DTable;
 
-// The qualified name by which plugins provide and require the service whose table is `HaylenParticles3DModulesTable`.
-static const char HAYLEN_PARTICLES3D_MODULES_SERVICE[] = "haylen.particles3d.Modules";
+// The qualified name by which plugins provide and require the service whose table is `HaylenParticles3DModules3DTable`.
+static const char HAYLEN_PARTICLES3D_MODULES3D_SERVICE[] = "haylen.particles3d.Modules3D";
 
 // The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles3d` files of their effects.
-typedef struct HaylenParticles3DModulesTable {
+typedef struct HaylenParticles3DModules3DTable {
     // Adds a module under a name until its owner ends or it is removed.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a module, and an emitter that still names it fails at its next update with a sentence that names the module.
     HaylenResult (*remove)(void* self, HaylenHandle module, HaylenError* error);
     // Finds a module by its name.
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
-} HaylenParticles3DModulesTable;
+} HaylenParticles3DModules3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenParticles3DCloths3DTable`.
 static const char HAYLEN_PARTICLES3D_CLOTHS3D_SERVICE[] = "haylen.particles3d.Cloths3D";

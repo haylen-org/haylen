@@ -6,10 +6,10 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameQueue.hpp"
@@ -25,15 +25,15 @@ class PhysicsWorldState3DTest : public ::testing::Test {
 
     // A world of a floor, a pile of crates that falls and settles, a door on a hinge and a character that walks into the pile, which every test builds in the same order.
     struct Scene {
-        explicit Scene(jolt::Backend& physics) : world({}, physics) {
+        explicit Scene(jolt::Backend3D& physics) : world({}, physics) {
             const auto box = [&physics](math::Vec3 size) { return physics.createShape({.geometry = CollisionShape3D::Box{.size = size}}); };
-            world.addBody({.type = Body::Type::Static, .shape = box({40.0F, 1.0F, 40.0F}), .position = {0.0F, -0.5F, 0.0F}});
+            world.addBody({.type = Body3D::Type::Static, .shape = box({40.0F, 1.0F, 40.0F}), .position = {0.0F, -0.5F, 0.0F}});
             for (int index = 0; index < 6; ++index) {
                 crates.push_back(world.addBody({.shape = box({0.5F, 0.5F, 0.5F}), .position = {0.1F * static_cast<float>(index % 2), 0.4F + 0.6F * static_cast<float>(index), 0.0F}}));
             }
 
-            Body door = world.addBody({.shape = box({1.0F, 2.0F, 0.1F}), .position = {3.0F, 1.0F, 0.0F}, .angularDamping = 0.0F});
-            world.addJoint(Joint::Type::Hinge, door, std::nullopt, {.point = {2.5F, 1.0F, 0.0F}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}});
+            Body3D door = world.addBody({.shape = box({1.0F, 2.0F, 0.1F}), .position = {3.0F, 1.0F, 0.0F}, .angularDamping = 0.0F});
+            world.addJoint(Joint3D::Type::Hinge, door, std::nullopt, {.point = {2.5F, 1.0F, 0.0F}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}});
             door.setAngularVelocity({0.0F, 2.0F, 0.0F});
             const auto feet = physics.createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
             character = std::make_unique<Character3D>(world, Character3D::Options{.shape = feet, .position = {-3.0F, 1.0F, 0.0F}});
@@ -46,8 +46,8 @@ class PhysicsWorldState3DTest : public ::testing::Test {
             }
         }
 
-        World world;
-        std::vector<Body> crates;
+        PhysicsWorld3D world;
+        std::vector<Body3D> crates;
         std::unique_ptr<Character3D> character;
     };
 
@@ -61,7 +61,7 @@ class PhysicsWorldState3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
@@ -86,16 +86,16 @@ TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
 
 // A player who reverses a motor after the save finds it driving as it drove once the world goes back, in what the joint tells and in where it takes the body.
 TEST_F(PhysicsWorldState3DTest, TakesTheMotorsOfJointsBack) {
-    World world({.gravity = {}}, backend);
-    const Body lift = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{}})});
-    const Joint::Motor up{.state = Joint::MotorState::Velocity, .targetVelocity = 1.0F, .maxForce = 1.0e6F};
-    Joint rail = world.addJoint(Joint::Type::Slider, lift, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -5.0F, .upper = 5.0F, .motor = up});
+    PhysicsWorld3D world({.gravity = {}}, backend);
+    const Body3D lift = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{}})});
+    const Joint3D::Motor up{.state = Joint3D::MotorState::Velocity, .targetVelocity = 1.0F, .maxForce = 1.0e6F};
+    Joint3D rail = world.addJoint(Joint3D::Type::Slider, lift, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -5.0F, .upper = 5.0F, .motor = up});
     world.step(kStep);
     WorldState3D state;
     world.save(state);
     const std::uint64_t saved = world.computeStateHash();
 
-    rail.setMotor({.state = Joint::MotorState::Velocity, .targetVelocity = -1.0F, .maxForce = 0.5F});
+    rail.setMotor({.state = Joint3D::MotorState::Velocity, .targetVelocity = -1.0F, .maxForce = 0.5F});
     world.step(kStep);
     world.restore(state);
     EXPECT_EQ(world.computeStateHash(), saved);
@@ -137,7 +137,7 @@ TEST_F(PhysicsWorldState3DTest, ReplaysALateCommandFromTheSnapshotsToTheHashesOf
     core::EventBus events(types, queue);
     core::Snapshots snapshots(events);
     Scene late(backend);
-    core::StatePart<World> part(late.world);
+    core::StatePart<PhysicsWorld3D> part(late.world);
     snapshots.add("physics3d", part.getClient());
     Scene timely(backend);
 
@@ -198,8 +198,8 @@ TEST_F(PhysicsWorldState3DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {
 // A player picks one crate up and drops another between the save and the restore of a rollback, which gives both back as they were.
 TEST_F(PhysicsWorldState3DTest, TakesBodiesThatEnteredOrLeftTheSimulationSinceTheSaveBack) {
     Scene scene(backend);
-    Body& stored = scene.crates.front();
-    Body& loose = scene.crates.back();
+    Body3D& stored = scene.crates.front();
+    Body3D& loose = scene.crates.back();
     stored.setEnabled(false);
     scene.run(5);
     const math::Vec3 place = stored.getPosition();

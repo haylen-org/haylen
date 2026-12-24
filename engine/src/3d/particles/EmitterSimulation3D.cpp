@@ -218,7 +218,7 @@ void EmitterSimulation3D::setAttractor(std::size_t index, math::Vec3 value) {
     }
 }
 
-void EmitterSimulation3D::setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask) {
+void EmitterSimulation3D::setCollisionWorld(const std::shared_ptr<physics3d::PhysicsWorld3D>& world, std::uint32_t mask) {
     collisionWorld = world;
     collisionMask = mask;
     motion.setCollisionWorld(world, mask);
@@ -519,7 +519,7 @@ void EmitterSimulation3D::runModules(float deltaSeconds) {
         return;
     }
 
-    const ModuleClient::Step moduleStep{
+    const Module3DClient::Step moduleStep{
         .deltaSeconds = deltaSeconds,
         .count = static_cast<std::uint32_t>(store.size()),
         .center = place.getCenter(),
@@ -689,7 +689,7 @@ void EmitterSimulation3D::emit(float deltaSeconds) {
     spawn(emission.spread, {.from = previousPosition, .to = place.position, .inherited = inherited, .span = emission.span, .rest = emission.rest});
 }
 
-Emitter3D::Particle EmitterSimulation3D::describe(std::size_t index) const noexcept {
+ParticleEmitter3D::Particle EmitterSimulation3D::describe(std::size_t index) const noexcept {
     return {
         .position = place.toWorld(store.positions[index]),
         .velocity = place.toWorldDirection(ParticleLook3D::getVelocity(config, store, index)),
@@ -709,7 +709,7 @@ void EmitterSimulation3D::trigger(std::size_t subEmitter, std::size_t index, flo
     }
 
     const std::size_t count = EmissionClock3D::pick(sub.count, random);
-    const Emitter3D::Particle source = describe(index);
+    const ParticleEmitter3D::Particle source = describe(index);
     const math::Vec3 at = source.position - source.velocity * lived;
     children[subEmitter]->spawn(count, {.from = at, .to = at, .inherited = source.velocity * sub.inheritVelocity, .tint = sub.inheritColor ? source.color : math::Color::white(), .rest = lived});
 }
@@ -857,7 +857,7 @@ void EmitterSimulation3D::observeEmitter(Sink* sink) {
     }
 }
 
-void EmitterSimulation3D::act(std::size_t observer, const Emitter3D::Particle& seen, Sink* sink) {
+void EmitterSimulation3D::act(std::size_t observer, const ParticleEmitter3D::Particle& seen, Sink* sink) {
     using Action = EmitterConfig3D::Observer::Action;
     const EmitterConfig3D::Observer& entry = config.observers[observer];
     if (entry.action == Action::Emit) {
@@ -888,7 +888,7 @@ void EmitterSimulation3D::act(std::size_t observer, const Emitter3D::Particle& s
     }
 }
 
-void EmitterSimulation3D::playSound(std::size_t observer, const Emitter3D::Particle& seen, Sink& sink) {
+void EmitterSimulation3D::playSound(std::size_t observer, const ParticleEmitter3D::Particle& seen, Sink& sink) {
     const EmitterConfig3D::Observer::Sound& sound = config.observers[observer].sound;
     if (!sink.mixer.isPresent() || soundsPlayed[observer] >= sound.voices) {
         return;
@@ -912,12 +912,12 @@ void EmitterSimulation3D::playSound(std::size_t observer, const Emitter3D::Parti
 }
 
 // The rows keep their storage between updates, the text of their names included.
-void EmitterSimulation3D::tell(const std::string& name, const Emitter3D::Particle& seen, Sink& sink) {
+void EmitterSimulation3D::tell(const std::string& name, const ParticleEmitter3D::Particle& seen, Sink& sink) {
     if (sink.used == sink.observations->size()) {
         sink.observations->emplace_back();
     }
 
-    Emitter3D::Observation& row = (*sink.observations)[sink.used++];
+    ParticleEmitter3D::Observation& row = (*sink.observations)[sink.used++];
     row.name = name;
     row.position = seen.position;
     row.velocity = seen.velocity;

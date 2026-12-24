@@ -9,7 +9,7 @@
 #include <utility>
 #include <variant>
 
-#include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/Glass2D.hpp"
 #include "ui/style/StyleReader.hpp"
 
 namespace haylen::ui {
@@ -516,8 +516,8 @@ core::Json StyleWriter::writeBackdrop(const Effects::Backdrop& backdrop) {
         return writeFilter(backdrop.filter);
     }
 
-    const graphics2d::Glass& glass = *backdrop.glass;
-    if (glass == graphics2d::Glass{} && !backdrop.tint) {
+    const graphics2d::Glass2D& glass = *backdrop.glass;
+    if (glass == graphics2d::Glass2D{} && !backdrop.tint) {
         return StyleReader::kGlass;
     }
 

@@ -7,7 +7,7 @@
 #include "haylen/2d/animation/SpriteAnimator2D.hpp"
 #include "haylen/2d/animation/SpriteAnimators2DClient.hpp"
 #include "haylen/2d/animation/SpriteAnimators2DProvider.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -58,13 +58,13 @@ class SpriteAnimators2DService final : public animation2d::SpriteAnimators2DProv
     static void requireTicks(const animation2d::SpriteAnimator2D& animator, bool ticks);
 
     // Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for an animator that played nothing yet.
-    [[nodiscard]] static const animation2d::SpriteFrame& requireFrame(const animation2d::SpriteAnimator2D& animator);
+    [[nodiscard]] static const animation2d::SpriteFrame2D& requireFrame(const animation2d::SpriteAnimator2D& animator);
 
     // The `sprite2d` component of a node. Throws as `nodes::NodeKeys::requireComponent` does.
     [[nodiscard]] nodes::Component requireSprite(std::uint64_t tree, std::uint64_t node) const;
 
     // The sprite of the component of a node, or for the node 0 a sprite at the origin that shows the frame.
-    [[nodiscard]] Sprite findSprite(const animation2d::SpriteAnimator2D& animator, std::uint64_t tree, std::uint64_t node) const;
+    [[nodiscard]] Sprite2D findSprite(const animation2d::SpriteAnimator2D& animator, std::uint64_t tree, std::uint64_t node) const;
 
     const Graphics2DPlugin& plugin;
     core::Engine* engine = nullptr;

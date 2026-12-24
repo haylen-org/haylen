@@ -8,34 +8,34 @@
 
 namespace haylen::graphics2d {
 
-math::Rect2D PathBounds2D::measure(const Path& path) {
+math::Rect2D PathBounds2D::measure(const Path2D& path) {
     PathBounds2D bounds;
     std::span<const math::Vec2> points = path.getPoints();
-    std::span<const Path::Arc> arcs = path.getArcs();
-    for (const Path::Verb verb : path.getVerbs()) {
+    std::span<const Path2D::Arc> arcs = path.getArcs();
+    for (const Path2D::Verb verb : path.getVerbs()) {
         std::size_t taken = 0;
         switch (verb) {
-        case Path::Verb::Move:
+        case Path2D::Verb::Move:
             bounds.moveTo(points[0]);
             taken = 1;
             break;
-        case Path::Verb::Line:
+        case Path2D::Verb::Line:
             bounds.lineTo(points[0]);
             taken = 1;
             break;
-        case Path::Verb::Quadratic:
+        case Path2D::Verb::Quadratic:
             bounds.quadraticTo(points[0], points[1]);
             taken = 2;
             break;
-        case Path::Verb::Cubic:
+        case Path2D::Verb::Cubic:
             bounds.cubicTo(points[0], points[1], points[2]);
             taken = 3;
             break;
-        case Path::Verb::Arc:
+        case Path2D::Verb::Arc:
             bounds.arc(arcs.front());
             arcs = arcs.subspan(1);
             break;
-        case Path::Verb::Close:
+        case Path2D::Verb::Close:
             bounds.close();
             break;
         }
@@ -76,7 +76,7 @@ void PathBounds2D::cubicTo(math::Vec2 first, math::Vec2 second, math::Vec2 point
 }
 
 // An arc reaches furthest at its ends and where it passes an axis of its circle, at most four times before it turns whole.
-void PathBounds2D::arc(const Path::Arc& part) noexcept {
+void PathBounds2D::arc(const Path2D::Arc& part) noexcept {
     constexpr double kQuarter = math::Math::kHalfPi;
     constexpr std::array<math::Vec2, 4> kAxes{{{1.0F, 0.0F}, {0.0F, 1.0F}, {-1.0F, 0.0F}, {0.0F, -1.0F}}};
     const double start = part.startAngle;

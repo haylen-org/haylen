@@ -4,9 +4,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/World3DQueryBinding.hpp"
+#include "3d/physics/PhysicsWorldQuery3DBinding.hpp"
 #include "audio/AudioBinding.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
@@ -33,7 +33,7 @@ SoundOcclusion3D& SoundOcclusion3DBinding::check(lua_State* L) {
 
 // Makes an occlusion with `world:addSoundOcclusion([{direct, reverb, spread, smoothing, mask, sensors, ignore}])` for the mixer of the app. Its user value is the world object.
 int SoundOcclusion3DBinding::addSoundOcclusion(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     const auto mixer = lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>();
     if (!mixer.isPresent()) {
         throw std::runtime_error("The app has no audio, so no sound occlusion can follow its voices. Keep the plugin \"haylen.audio\" in the \"engine\" section of \"haylen.json\".");
@@ -42,13 +42,13 @@ int SoundOcclusion3DBinding::addSoundOcclusion(lua_State* L) {
     Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        const lua::Options fields(L, 2, {kOcclusionFields, World3DQueryBinding::kFilterFields});
+        const lua::Options fields(L, 2, {kOcclusionFields, PhysicsWorldQuery3DBinding::kFilterFields});
         fields.read("direct", options.direct);
         fields.read("reverb", options.reverb);
         fields.read("spread", options.spread);
         fields.read("smoothing", options.smoothing);
-        World3DQueryBinding::Filter filter;
-        World3DQueryBinding::readFilterFields(L, 2, fields, filter);
+        PhysicsWorldQuery3DBinding::Filter filter;
+        PhysicsWorldQuery3DBinding::readFilterFields(L, 2, fields, filter);
         options.mask = filter.mask;
         options.sensors = filter.sensors;
         options.ignore = std::move(filter.ignore);
@@ -121,7 +121,7 @@ int SoundOcclusion3DBinding::getMask(lua_State* L) {
 int SoundOcclusion3DBinding::setMask(lua_State* L) {
     SoundOcclusion3D& occlusion = check(L);
     Options options = occlusion.getOptions();
-    options.mask = BodyBinding::readCategories(L, 3, "a 3D physics query", "mask");
+    options.mask = Body3DBinding::readCategories(L, 3, "a 3D physics query", "mask");
     occlusion.setOptions(std::move(options));
     return 0;
 }
@@ -129,7 +129,7 @@ int SoundOcclusion3DBinding::setMask(lua_State* L) {
 int SoundOcclusion3DBinding::getIgnore(lua_State* L) {
     const Options& options = check(L).getOptions();
     lua_getiuservalue(L, 1, 1);
-    World3DQueryBinding::pushIgnored(L, -1, options.ignore);
+    PhysicsWorldQuery3DBinding::pushIgnored(L, -1, options.ignore);
     return 1;
 }
 
@@ -138,7 +138,7 @@ int SoundOcclusion3DBinding::setIgnore(lua_State* L) {
     SoundOcclusion3D& occlusion = check(L);
     lua_settop(L, 3);
     Options options = occlusion.getOptions();
-    options.ignore = World3DQueryBinding::readIgnored(L);
+    options.ignore = PhysicsWorldQuery3DBinding::readIgnored(L);
     occlusion.setOptions(std::move(options));
     return 0;
 }

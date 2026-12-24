@@ -13,9 +13,9 @@
 #include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
-#include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/animation/SpriteAtlas2D.hpp"
 #include "haylen/2d/animation/SpriteAtlases2DClient.hpp"
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/core/ContractCallback.hpp"
@@ -41,7 +41,7 @@ HaylenHandle SpriteAnimators2DService::create(HaylenOwner owner, const animation
     auto made = std::make_shared<animation2d::SpriteAnimator2D>();
     if (options.atlas != 0) {
         const HaylenInstance held = engine->getClient<animation2d::SpriteAtlases2DClient>().getInstance(options.atlas);
-        const auto& atlas = *static_cast<const animation2d::SpriteAtlas*>(held.pointer);
+        const auto& atlas = *static_cast<const animation2d::SpriteAtlas2D*>(held.pointer);
         for (const std::string& name : atlas.getAnimationNames()) {
             made->add(name, atlas.getAnimation(name));
         }
@@ -54,7 +54,7 @@ HaylenHandle SpriteAnimators2DService::create(HaylenOwner owner, const animation
 void SpriteAnimators2DService::add(HaylenHandle animator, std::string_view name, HaylenHandle atlas, std::string_view animation) {
     const std::shared_ptr<animation2d::SpriteAnimator2D> played = animators.get(animator);
     const HaylenInstance held = engine->getClient<animation2d::SpriteAtlases2DClient>().getInstance(atlas);
-    const auto& frames = *static_cast<const animation2d::SpriteAtlas*>(held.pointer);
+    const auto& frames = *static_cast<const animation2d::SpriteAtlas2D*>(held.pointer);
     core::ContractError::asInvalidResult([&] { played->add(std::string(name), frames.getAnimation(animation)); });
 }
 
@@ -138,18 +138,18 @@ animation2d::SpriteAnimators2DClient::State SpriteAnimators2DService::getState(H
 void SpriteAnimators2DService::show(HaylenHandle animator, std::uint64_t tree, std::uint64_t node) {
     const std::shared_ptr<const animation2d::SpriteAnimator2D> played = animators.get(animator);
     const nodes::Component component = requireSprite(tree, node);
-    const animation2d::SpriteFrame* shown = played->getShownFrame();
+    const animation2d::SpriteFrame2D* shown = played->getShownFrame();
     if (shown == nullptr) {
         return;
     }
 
-    Sprite sprite = plugin.getSprite(component);
+    Sprite2D sprite = plugin.getSprite(component);
     AtlasRegion2D(*shown).apply(sprite, played->getAnimation(played->getCurrent()).texture, played->pivot);
     plugin.setSprite(component, sprite);
 }
 
-const animation2d::SpriteFrame& SpriteAnimators2DService::requireFrame(const animation2d::SpriteAnimator2D& animator) {
-    const animation2d::SpriteFrame* shown = animator.getShownFrame();
+const animation2d::SpriteFrame2D& SpriteAnimators2DService::requireFrame(const animation2d::SpriteAnimator2D& animator) {
+    const animation2d::SpriteFrame2D* shown = animator.getShownFrame();
     if (shown == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The sprite animator shows no frame yet. Play an animation first.");
     }
@@ -159,7 +159,7 @@ const animation2d::SpriteFrame& SpriteAnimators2DService::requireFrame(const ani
 
 animation2d::SpriteAnimators2DClient::Frame SpriteAnimators2DService::getFrame(HaylenHandle animator) {
     const std::shared_ptr<const animation2d::SpriteAnimator2D> played = animators.get(animator);
-    const animation2d::SpriteFrame& shown = requireFrame(*played);
+    const animation2d::SpriteFrame2D& shown = requireFrame(*played);
     return {.source = shown.source, .pivot = AtlasRegion2D(shown).getPivot(played->pivot, {})};
 }
 
@@ -173,22 +173,22 @@ nodes::Component SpriteAnimators2DService::requireSprite(std::uint64_t tree, std
     return nodes::NodeKeys::requireComponent(*engine, tree, node, plugin.getSpriteType());
 }
 
-Sprite SpriteAnimators2DService::findSprite(const animation2d::SpriteAnimator2D& animator, std::uint64_t tree, std::uint64_t node) const {
+Sprite2D SpriteAnimators2DService::findSprite(const animation2d::SpriteAnimator2D& animator, std::uint64_t tree, std::uint64_t node) const {
     if (node != 0) {
         return plugin.getSprite(requireSprite(tree, node));
     }
 
-    Sprite sprite;
+    Sprite2D sprite;
     AtlasRegion2D(requireFrame(animator)).apply(sprite, animator.getAnimation(animator.getCurrent()).texture, animator.pivot);
     return sprite;
 }
 
 void SpriteAnimators2DService::getBoxes(HaylenHandle animator, std::uint64_t tree, std::uint64_t node, HaylenSink boxes) {
     const std::shared_ptr<const animation2d::SpriteAnimator2D> played = animators.get(animator);
-    const animation2d::SpriteFrame& shown = requireFrame(*played);
-    const Sprite sprite = findSprite(*played, tree, node);
+    const animation2d::SpriteFrame2D& shown = requireFrame(*played);
+    const Sprite2D sprite = findSprite(*played, tree, node);
     const AtlasRegion2D region(shown);
-    for (const animation2d::SpriteFrame::Box& box : shown.boxes) {
+    for (const animation2d::SpriteFrame2D::Box& box : shown.boxes) {
         const auto written = animation2d::SpriteAnimators2DClient::Box::toC({.name = box.name, .area = region.getBox(box.name, sprite).value()});
         boxes.write(boxes.user, &written);
     }
@@ -196,10 +196,10 @@ void SpriteAnimators2DService::getBoxes(HaylenHandle animator, std::uint64_t tre
 
 void SpriteAnimators2DService::getPoints(HaylenHandle animator, std::uint64_t tree, std::uint64_t node, HaylenSink points) {
     const std::shared_ptr<const animation2d::SpriteAnimator2D> played = animators.get(animator);
-    const animation2d::SpriteFrame& shown = requireFrame(*played);
-    const Sprite sprite = findSprite(*played, tree, node);
+    const animation2d::SpriteFrame2D& shown = requireFrame(*played);
+    const Sprite2D sprite = findSprite(*played, tree, node);
     const AtlasRegion2D region(shown);
-    for (const animation2d::SpriteFrame::Point& point : shown.points) {
+    for (const animation2d::SpriteFrame2D::Point& point : shown.points) {
         const auto written = animation2d::SpriteAnimators2DClient::Point::toC({.name = point.name, .position = region.getPoint(point.name, sprite).value()});
         points.write(points.user, &written);
     }

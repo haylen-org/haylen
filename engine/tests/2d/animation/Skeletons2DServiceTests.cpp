@@ -15,7 +15,7 @@
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/2d/animation/Skeletons2DClient.hpp"
-#include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/animation/SpriteAtlas2D.hpp"
 #include "haylen/2d/animation/SpriteAtlases2DClient.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
@@ -146,7 +146,7 @@ TEST_F(Skeletons2DServiceTest, ACharacterPlaysTheSkeletonThatAPluginMade) {
     EXPECT_NEAR(animator.getPose()->getBonePose(0).rotation, std::numbers::pi_v<float> / 4.0F, 0.01F);
 
     // The animator holds the skeleton with its atlas, whose handles the plugin let go of.
-    const SpriteAtlas& atlas = animator.getSkeleton()->getAtlas();
+    const SpriteAtlas2D& atlas = animator.getSkeleton()->getAtlas();
     EXPECT_EQ(atlas.getFrameNames(), (std::vector<std::string>{"body", "closed"}));
     EXPECT_EQ(atlas.getFrame("body").originalSize, math::Vec2(8.0F, 16.0F));
     ASSERT_NE(atlas.getFrame("body").findPoint("hand"), nullptr);

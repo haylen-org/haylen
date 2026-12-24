@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "2d/graphics/PathBinding.hpp"
+#include "2d/graphics/Path2DBinding.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -95,7 +95,7 @@ int PolygonShape2DBinding::contains(lua_State* L) {
 // Adds the outline of the shape that fills the rectangle to a path with `trace(rect, path)`, and returns the path.
 int PolygonShape2DBinding::trace(lua_State* L) {
     const PolygonShape2D& shape = lua::Userdata::check<PolygonShape2D>(L, 1);
-    shape.trace(lua::Stack::read<haylen::math::Rect2D>(L, 2), lua::Userdata::check<haylen::graphics2d::Path>(L, 3));
+    shape.trace(lua::Stack::read<haylen::math::Rect2D>(L, 2), lua::Userdata::check<haylen::graphics2d::Path2D>(L, 3));
     lua_settop(L, 3);
     return 1;
 }

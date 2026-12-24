@@ -7,8 +7,8 @@
 #include <utility>
 
 #include "haylen/2d/graphics/Box2D.hpp"
-#include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Glass2D.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -199,7 +199,7 @@ void PresentationView::paintArrow(Painter& painter, const PresentationStyle::Lay
     const math::Vec2 base{tip.x, tip.y + toward * reach};
     const float side = reach * std::numbers::sqrt2_v<float>;
     painter.pushClip(math::Rect2D::fromMinMax({tip.x - reach, std::min(tip.y, base.y)}, {tip.x + reach, std::max(tip.y, base.y)}));
-    const graphics2d::Shape shape{.bounds = math::Rect2D::fromCenter(base, {side, side}), .rotation = std::numbers::pi_v<float> * 0.25F, .color = color};
+    const graphics2d::Shape2D shape{.bounds = math::Rect2D::fromCenter(base, {side, side}), .rotation = std::numbers::pi_v<float> * 0.25F, .color = color};
     if (blur > 0.0F) {
         painter.drawGlass(shape, {.blur = blur});
     }

@@ -20,8 +20,8 @@
 
 namespace haylen::graphics2d {
 
-const std::shared_ptr<Path>& Paths2DService::getPath(HaylenHandle path) const {
-    const std::shared_ptr<Path>* found = paths.find(path);
+const std::shared_ptr<Path2D>& Paths2DService::getPath(HaylenHandle path) const {
+    const std::shared_ptr<Path2D>* found = paths.find(path);
     if (found == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The path {} of 2D was released or its owner ended.", path));
     }
@@ -32,7 +32,7 @@ const std::shared_ptr<Path>& Paths2DService::getPath(HaylenHandle path) const {
 HaylenHandle Paths2DService::create(HaylenOwner owner, const Paths2DClient::Commands& options) {
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     draft(options);
-    return paths.add(std::make_shared<Path>(drafted), lifetime);
+    return paths.add(std::make_shared<Path2D>(drafted), lifetime);
 }
 
 void Paths2DService::release(HaylenHandle path) {
@@ -41,13 +41,13 @@ void Paths2DService::release(HaylenHandle path) {
 
 // The path takes the commands into its own storage and keeps its triangles, which its next draw compares with the commands they were built from.
 void Paths2DService::setCommands(HaylenHandle path, const Paths2DClient::Commands& commands) {
-    const std::shared_ptr<Path>& found = getPath(path);
+    const std::shared_ptr<Path2D>& found = getPath(path);
     draft(commands);
     *found = drafted;
 }
 
 void Paths2DService::trace(HaylenHandle path, HaylenHandle shape, math::Rect2D area) {
-    const std::shared_ptr<Path>& found = getPath(path);
+    const std::shared_ptr<Path2D>& found = getPath(path);
     const std::shared_ptr<const PolygonShape2D> traced = polygons->getShape(shape);
     if (!traced) {
         throw core::ContractError(HAYLEN_RESULT_STALE, "A path traces a polygon shape, while it was given the handle 0. Make a shape with \"PolygonShapes2D\" first.");
@@ -61,8 +61,8 @@ math::Rect2D Paths2DService::getBounds(HaylenHandle path) {
 }
 
 void Paths2DService::readOutlines(HaylenHandle path, float tolerance, HaylenSink outlines) {
-    const std::shared_ptr<Path>& found = getPath(path);
-    Path::Outlines lines;
+    const std::shared_ptr<Path2D>& found = getPath(path);
+    Path2D::Outlines lines;
     core::ContractError::asInvalidResult([&] { found->flatten(tolerance, lines); });
 
     std::vector<HaylenVec2> points;
@@ -85,9 +85,9 @@ void Paths2DService::draft(const Paths2DClient::Commands& commands) {
     std::span<const HaylenGraphics2DPaths2DArc> arcs = commands.arcs;
     drafted.clear();
     for (const std::uint32_t command : commands.verbs) {
-        const auto verb = core::ContractEnums::convert<Path::Verb>(static_cast<Paths2DClient::Verb>(command), "command of a path");
+        const auto verb = core::ContractEnums::convert<Path2D::Verb>(static_cast<Paths2DClient::Verb>(command), "command of a path");
         const std::size_t taken = kPoints[static_cast<std::size_t>(verb)];
-        const std::size_t turned = verb == Path::Verb::Arc ? 1 : 0;
+        const std::size_t turned = verb == Path2D::Verb::Arc ? 1 : 0;
         if (taken > points.size() || turned > arcs.size()) {
             throw core::ContractError(HAYLEN_RESULT_INVALID, "The commands of the path take more points or arcs than it lists. A move and a line take 1 point, a quadratic curve 2, a cubic curve 3, and an arc takes 1 of the arcs.");
         }
@@ -103,7 +103,7 @@ void Paths2DService::draft(const Paths2DClient::Commands& commands) {
 }
 
 // The path refuses a command that has nothing to go on from and a value that is not finite.
-void Paths2DService::draftCommand(Path::Verb verb, const HaylenVec2* points, const HaylenGraphics2DPaths2DArc* arc) {
+void Paths2DService::draftCommand(Path2D::Verb verb, const HaylenVec2* points, const HaylenGraphics2DPaths2DArc* arc) {
     // clang-format off
     const auto point = [points](std::size_t index) {
         return core::ContractValues::fromC(points[index]);
@@ -111,22 +111,22 @@ void Paths2DService::draftCommand(Path::Verb verb, const HaylenVec2* points, con
     // clang-format on
     try {
         switch (verb) {
-        case Path::Verb::Move:
+        case Path2D::Verb::Move:
             drafted.moveTo(point(0));
             break;
-        case Path::Verb::Line:
+        case Path2D::Verb::Line:
             drafted.lineTo(point(0));
             break;
-        case Path::Verb::Quadratic:
+        case Path2D::Verb::Quadratic:
             drafted.quadraticTo(point(0), point(1));
             break;
-        case Path::Verb::Cubic:
+        case Path2D::Verb::Cubic:
             drafted.cubicTo(point(0), point(1), point(2));
             break;
-        case Path::Verb::Arc:
+        case Path2D::Verb::Arc:
             drafted.arc(core::ContractValues::fromC(arc->center), arc->radius, arc->startAngle, arc->sweep);
             break;
-        case Path::Verb::Close:
+        case Path2D::Verb::Close:
             drafted.close();
             break;
         }

@@ -7,8 +7,8 @@
 #include <span>
 #include <utility>
 
-#include "2d/graphics/PathBinding.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "2d/graphics/Path2DBinding.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -23,7 +23,7 @@ using haylen::graphics2d::TextPath2D;
 
 // The source is a `Path` with one outline, a `Spline2D`, or a list of points that `closed` closes.
 int TextPath2DBinding::create(lua_State* L) {
-    const haylen::graphics2d::Path* path = lua::Userdata::test<haylen::graphics2d::Path>(L, 1);
+    const haylen::graphics2d::Path2D* path = lua::Userdata::test<haylen::graphics2d::Path2D>(L, 1);
     const haylen::math::Spline2D* spline = lua::Userdata::test<haylen::math::Spline2D>(L, 1);
     const bool curve = path != nullptr || spline != nullptr;
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {curve ? kCurveFields : kPointsFields, kPlacementFields});

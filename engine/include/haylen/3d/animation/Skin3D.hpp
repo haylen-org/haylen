@@ -13,7 +13,7 @@
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::gltf {
-struct Document;
+struct GltfDocument3D;
 }
 
 namespace haylen::animation3d {
@@ -32,8 +32,8 @@ class Skin3D final {
     // Throws `std::invalid_argument` for no skeleton, no joints, a joint of a bone that the skeleton lacks and an inverse bind matrix that is not finite or not affine.
     Skin3D(std::shared_ptr<const Skeleton3D> skeleton, std::vector<Joint> joints);
 
-    // Makes the skin of a glTF document for the skeleton that `Skeleton3D::fromGltf` made of it, with an identity for each joint when the skin has no inverse bind matrices. Throws `std::out_of_range` for a skin the document lacks, `std::invalid_argument` for a skeleton that lacks a joint of the skin, and `gltf::ReadError` with a sentence that names the file for a skin whose joints or inverse bind matrices the file gives wrong.
-    [[nodiscard]] static Skin3D fromGltf(const gltf::Document& document, std::size_t skin, std::shared_ptr<const Skeleton3D> skeleton);
+    // Makes the skin of a glTF document for the skeleton that `Skeleton3D::fromGltf` made of it, with an identity for each joint when the skin has no inverse bind matrices. Throws `std::out_of_range` for a skin the document lacks, `std::invalid_argument` for a skeleton that lacks a joint of the skin, and `gltf::GltfReadError3D` with a sentence that names the file for a skin whose joints or inverse bind matrices the file gives wrong.
+    [[nodiscard]] static Skin3D fromGltf(const gltf::GltfDocument3D& document, std::size_t skin, std::shared_ptr<const Skeleton3D> skeleton);
 
     [[nodiscard]] const Skeleton3D& getSkeleton() const noexcept {
         return *skeleton;

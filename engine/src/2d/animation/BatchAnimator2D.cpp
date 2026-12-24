@@ -126,7 +126,7 @@ double BatchAnimator2D::getTime(std::size_t index) const {
     return states[index].time;
 }
 
-const SpriteFrame& BatchAnimator2D::getShownFrame(std::size_t index) const {
+const SpriteFrame2D& BatchAnimator2D::getShownFrame(std::size_t index) const {
     check(index);
     const State& state = states[index];
     return animations[state.animation].frames[state.frame];

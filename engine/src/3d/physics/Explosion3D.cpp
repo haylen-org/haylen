@@ -6,7 +6,7 @@
 #include <stdexcept>
 
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Obb3D.hpp"
 
 namespace haylen::physics3d {
@@ -25,7 +25,7 @@ float Explosion3D::fade(Falloff falloff, float share) noexcept {
     return left * left;
 }
 
-std::optional<RaycastHit3D> Explosion3D::findSurface(World& world, const Body& body, const Options& options, math::Vec3 toward, std::vector<RaycastHit3D>& surfaces) {
+std::optional<RaycastHit3D> Explosion3D::findSurface(PhysicsWorld3D& world, const Body3D& body, const Options& options, math::Vec3 toward, std::vector<RaycastHit3D>& surfaces) {
     const math::Vec3 offset = toward - options.center;
     const float length = offset.getLength();
     if (length <= 0.0F) {
@@ -39,17 +39,17 @@ std::optional<RaycastHit3D> Explosion3D::findSurface(World& world, const Body& b
 }
 
 // A ray from the center toward the center of mass of each body finds the point of its surface that faces the blast, and with occlusion the body in front of it. A second ray goes toward the near side of its box, so a long body whose center lies far away takes the blast at the end that it reaches.
-std::vector<Explosion3D::Hit> Explosion3D::explode(World& world, const Options& options) {
+std::vector<Explosion3D::Hit> Explosion3D::explode(PhysicsWorld3D& world, const Options& options) {
     if (!std::isfinite(options.radius) || options.radius <= 0.0F || !std::isfinite(options.impulse)) {
         throw std::invalid_argument("An explosion needs a positive and finite \"radius\" and a finite \"impulse\".");
     }
 
-    std::vector<Body> reached;
+    std::vector<Body3D> reached;
     std::vector<RaycastHit3D> surfaces;
     world.querySphere({.center = options.center, .radius = options.radius}, reached, {.mask = options.mask});
     std::vector<Hit> hits;
-    for (Body& body : reached) {
-        if (body.getType() != Body::Type::Dynamic) {
+    for (Body3D& body : reached) {
+        if (body.getType() != Body3D::Type::Dynamic) {
             continue;
         }
 
@@ -63,7 +63,7 @@ std::vector<Explosion3D::Hit> Explosion3D::explode(World& world, const Options& 
             }
         }
 
-        const Body::Transform transform = body.getTransform();
+        const Body3D::Transform transform = body.getTransform();
         const math::Box3D bounds = body.getShape()->getBounds();
         const math::Obb3D box{.center = transform.position + transform.rotation.rotate(bounds.getCenter()), .rotation = transform.rotation, .halfExtents = (bounds.max - bounds.min) * 0.5F};
         const math::Vec3 side = box.getClosestPoint(options.center);

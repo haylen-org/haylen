@@ -11,8 +11,8 @@
 #include "haylen/3d/navigation/BakeSettings3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
-#include "haylen/3d/navigation/Geometry3D.hpp"
 #include "haylen/3d/navigation/Link3D.hpp"
+#include "haylen/3d/navigation/NavGeometry3D.hpp"
 #include "haylen/3d/navigation/NavLink3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
@@ -33,7 +33,7 @@ class ContractTypes3D final {
         std::vector<HaylenString> areas;
         std::vector<std::uint32_t> triangles;
         std::vector<std::uint32_t> triangleAreas;
-        std::vector<HaylenNavigation3DVolume3D> volumes;
+        std::vector<HaylenNavigation3DAreaVolume3D> volumes;
         std::vector<HaylenNavigation3DLink3D> links;
     };
 
@@ -83,10 +83,10 @@ class ContractTypes3D final {
     [[nodiscard]] static std::optional<NavMesh3D::Location> fromContract(const NavMesh3DClient::Location& value);
 
     // The geometry of the contract looks at the geometry and at the lists, which outlive it.
-    [[nodiscard]] static Geometry3D toContract(const SourceGeometry3D& value, GeometryLists& lists);
+    [[nodiscard]] static NavGeometry3D toContract(const SourceGeometry3D& value, GeometryLists& lists);
 
     // Throws `std::invalid_argument` for lists that do not fit together.
-    [[nodiscard]] static std::shared_ptr<const SourceGeometry3D> fromContract(const Geometry3D& value);
+    [[nodiscard]] static std::shared_ptr<const SourceGeometry3D> fromContract(const NavGeometry3D& value);
 
     [[nodiscard]] static Crowd3DClient::Options toContract(const Crowd3D::Options& value) noexcept;
     [[nodiscard]] static Crowd3D::Options fromContract(const Crowd3DClient::Options& value) noexcept;

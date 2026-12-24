@@ -15,7 +15,7 @@ A unit usually does both. It plans a route once, when its goal changes, and it m
 
 | The game has | Use |
 | --- | --- |
-| A tile map and one unit at a time that plans a route, with terrain costs | [`grid:findPath`](../lua-api/navigation2d.md#gridfindpathstart-goal-options) of a `NavGrid`, with [A\*](#how-a-search-works), the usual path search, by default and weighted A\* to trade length for speed. |
+| A tile map and one unit at a time that plans a route, with terrain costs | [`grid:findPath`](../lua-api/navigation2d.md#gridfindpathstart-goal-options) of a `NavGrid2D`, with [A\*](#how-a-search-works), the usual path search, by default and weighted A\* to trade length for speed. |
 | Large open grids where every cell costs the same | `grid:findPath` with [jump point search](#how-a-search-works). |
 | Many long searches on a large grid that changes a little at a time | [`grid:hierarchicalPathfinder`](../lua-api/navigation2d.md#gridhierarchicalpathfinderoptions), which plans over clusters and updates only the clusters that changed. |
 | Many units that head to the same goals, as in strategy and tower defense games | [`grid:flowField`](../lua-api/navigation2d.md#gridflowfieldgoals-options), which every unit reads in constant time. |
@@ -30,7 +30,7 @@ The choice between a grid, a graph and a mesh follows the shape of the world. A 
 
 ## Grids
 
-A [`NavGrid`](../lua-api/navigation2d.md#navgrid) has one cell per tile. Each cell is walkable or blocked and has a cost, the price of entering it. A cost of 1 is plain ground, and higher costs make paths go around, such as a swamp of cost 4 next to a road of cost 1. A path never enters a blocked cell, and cells outside the grid count as blocked.
+A [`NavGrid2D`](../lua-api/navigation2d.md#navgrid2d) has one cell per tile. Each cell is walkable or blocked and has a cost, the price of entering it. A cost of 1 is plain ground, and higher costs make paths go around, such as a swamp of cost 4 next to a road of cost 1. A path never enters a blocked cell, and cells outside the grid count as blocked.
 
 Cells count from 0 by column and row, like the cells of Tiled. Hexagonal and staggered grids use the same offset coordinates as the hexagonal and staggered maps of Tiled. So `map:worldToCell` of [`haylen.tiled`](../lua-api/tiled.md#mapworldtocellx-y) gives the cell of any world point.
 
@@ -91,7 +91,7 @@ A grid path walks from cell to cell, so it zigzags on diagonals. The option `smo
 
 ### Large grids that change
 
-A [hierarchical path finder](../lua-api/navigation2d.md#hierarchicalpathfinder) splits the grid into square clusters, such as 16 by 16 cells, and finds the entrances between them. A search first plans over the small graph of entrances, and then finds the cells only along the chosen clusters. Long searches on large grids get much faster, and the paths stay within a few percent of the cheapest one.
+A [hierarchical path finder](../lua-api/navigation2d.md#hierarchicalpathfinder2d) splits the grid into square clusters, such as 16 by 16 cells, and finds the entrances between them. A search first plans over the small graph of entrances, and then finds the cells only along the chosen clusters. Long searches on large grids get much faster, and the paths stay within a few percent of the cheapest one.
 
 When cells change, such as a wall that the player builds, call `router:update` with the cells that changed. It rebuilds only the clusters around them, so a change costs little however large the grid is.
 
@@ -115,8 +115,8 @@ print(path and #path)
 
 A path search answers one unit. When many units head to the same place, as the enemies of a tower defense game do, one search per unit wastes work. A field answers every unit at once: it is computed once for the whole grid, and each unit reads its own cell.
 
-- A [flow field](../lua-api/navigation2d.md#flowfield) stores, for every cell, the step toward the nearest goal. A unit reads the direction of its cell and moves that way. A thousand units cost one field and a thousand reads.
-- A [Dijkstra map](../lua-api/navigation2d.md#dijkstramap) stores, for every cell, the cost of the walk to the nearest source. A unit steps downhill, toward lower values. Each source can carry a value, so a pile of gold that should pull harder than a lever gets a lower value.
+- A [flow field](../lua-api/navigation2d.md#flowfield2d) stores, for every cell, the step toward the nearest goal. A unit reads the direction of its cell and moves that way. A thousand units cost one field and a thousand reads.
+- A [Dijkstra map](../lua-api/navigation2d.md#dijkstramap2d) stores, for every cell, the cost of the walk to the nearest source. A unit steps downhill, toward lower values. Each source can carry a value, so a pile of gold that should pull harder than a lever gets a lower value.
 
 Compute a field when the goals or the walls change, not every frame.
 
@@ -365,7 +365,7 @@ class CountingBackend final : public haylen::navigation2d::Backend2DProvider {
         return "counting";
     }
 
-    haylen::navigation2d::NavMesh2DClient bake(const haylen::navigation2d::Geometry2D& geometry, const haylen::navigation2d::BakeSettings2D& settings) override {
+    haylen::navigation2d::NavMesh2DClient bake(const haylen::navigation2d::NavGeometry2D& geometry, const haylen::navigation2d::BakeSettings2D& settings) override {
         ++builds;
         return delaunay.bake(geometry, settings);
     }
@@ -419,7 +419,7 @@ The call `preload` of `haylen.assets.Assets` loads the file in the background, w
 A plugin that makes its own rooms hands their mesh to scripts. It bakes the mesh with a backend that `find` of `haylen.navigation2d.Backends2D` returns, and `getInstance` returns it as an object of the registered type `NavMesh2D`, which a method, an event or an asset type of the plugin gives to a script, where it is the mesh of [`haylen.navigation2d`](../lua-api/navigation2d.md). The function `getCrowdInstance` does the same for a crowd:
 
 ```cpp
-HaylenInstance RoomsPlugin::makeRoom(const haylen::navigation2d::Geometry2D& room) {
+HaylenInstance RoomsPlugin::makeRoom(const haylen::navigation2d::NavGeometry2D& room) {
     const haylen::navigation2d::Backend2DClient delaunay = haylen::navigation2d::Backends2DClient(backendsObject).find("delaunay");
     mesh = delaunay.bake(room, {.tileSize = 512.0F, .maxObstacles = 32});
     return haylen::navigation2d::NavMeshes2DClient(meshesObject).getInstance(mesh);
@@ -680,12 +680,12 @@ The command `haylen engine bench --suite algorithms` times A\*, weighted A\*, ju
 
 ## C++
 
-The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `Grid` with `GridSearch`, `DijkstraMap`, `FlowField`, `HierarchicalPathfinder`, `Graph2D` with `GraphSearch2D`, `SourceGeometry2D`, `NavMeshSettings2D`, `NavMesh2D` with its queries, obstacles, links, rebuilds and files, the backends `Backend2D`, `NavMeshBackend2D` and `CrowdBackend2D` with their `BackendRegistry2D`, `NavQueryFilter2D`, `NavObstacle2D`, `NavLink2D`, `NavRayHit2D`, `Crowd2D`, `SteeringAgent2D`, `Wanderer2D` and `Avoidance2D`. The plugin `navigation2d::Navigation2DPlugin` keeps the backends, registers the asset type `navMesh2d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `NavGrid2D` with `GridSearch2D`, `DijkstraMap2D`, `FlowField2D`, `HierarchicalPathfinder2D`, `Graph2D` with `GraphSearch2D`, `SourceGeometry2D`, `NavMeshSettings2D`, `NavMesh2D` with its queries, obstacles, links, rebuilds and files, the backends `Backend2D`, `NavMeshBackend2D` and `CrowdBackend2D` with their `BackendRegistry2D`, `NavQueryFilter2D`, `NavObstacle2D`, `NavLink2D`, `NavRayHit2D`, `Crowd2D`, `SteeringAgent2D`, `Wanderer2D` and `Avoidance2D`. The plugin `navigation2d::Navigation2DPlugin` keeps the backends, registers the asset type `navMesh2d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
-The work that the `Async` functions of Lua run off the frame is C++ too, so a C++ app runs it the same way. `Grid::getSnapshot` gives the shared copy of the grid that background work reads, and `GridSearch::findPathAsync`, `DijkstraMap::computeAsync`, `FlowField::computeAsync`, `HierarchicalPathfinder::buildAsync` and `NavMesh2D::buildAsync` run on the task pool of the job system and call back on the frame thread with a [`core::Result`](../core/architecture.md#results-and-failures), which holds the value or the failure. A callback ends with its owner, so it never runs for an object that is gone.
+The work that the `Async` functions of Lua run off the frame is C++ too, so a C++ app runs it the same way. `NavGrid2D::getSnapshot` gives the shared copy of the grid that background work reads, and `GridSearch2D::findPathAsync`, `DijkstraMap2D::computeAsync`, `FlowField2D::computeAsync`, `HierarchicalPathfinder2D::buildAsync` and `NavMesh2D::buildAsync` run on the task pool of the job system and call back on the frame thread with a [`core::Result`](../core/architecture.md#results-and-failures), which holds the value or the failure. A callback ends with its owner, so it never runs for an object that is gone.
 
 ```cpp
-navigation2d::GridSearch::findPathAsync(engine.getJobs(), grid.getSnapshot(), {0, 0}, {120, 80}, {.jumpPoint = true}, [this](const core::Result<std::vector<navigation2d::Grid::Cell>>& result) {
+navigation2d::GridSearch2D::findPathAsync(engine.getJobs(), grid.getSnapshot(), {0, 0}, {120, 80}, {.jumpPoint = true}, [this](const core::Result<std::vector<navigation2d::NavGrid2D::Cell>>& result) {
     if (result.isOk()) {
         followPath(result.getValue());
     }

@@ -91,7 +91,7 @@ b2QueryFilter Converter2D::toQueryFilter(std::uint32_t mask) noexcept {
     return {.categoryBits = kQueryBit, .maskBits = mask};
 }
 
-b2SurfaceMaterial Converter2D::toSurfaceMaterial(const Material2D& material, float scale) noexcept {
+b2SurfaceMaterial Converter2D::toSurfaceMaterial(const PhysicsMaterial2D& material, float scale) noexcept {
     b2SurfaceMaterial surface = b2DefaultSurfaceMaterial();
     surface.friction = material.friction;
     surface.restitution = material.restitution;
@@ -101,7 +101,7 @@ b2SurfaceMaterial Converter2D::toSurfaceMaterial(const Material2D& material, flo
     return surface;
 }
 
-b2ShapeDef Converter2D::toShapeDef(const Material2D& material, const CollisionFilter2D& filter, bool sensor, const Body2D::Events& events, float scale) noexcept {
+b2ShapeDef Converter2D::toShapeDef(const PhysicsMaterial2D& material, const CollisionFilter2D& filter, bool sensor, const Body2D::Events& events, float scale) noexcept {
     b2ShapeDef def = b2DefaultShapeDef();
     def.material = toSurfaceMaterial(material, scale);
     def.density = material.density;

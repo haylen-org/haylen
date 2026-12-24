@@ -21,7 +21,7 @@ class LentBackend2D final : public Backend2DProvider {
     LentBackend2D(std::shared_ptr<const Backend2D> value, core::JobSystem* jobSystem) noexcept : backend(std::move(value)), jobs(jobSystem) {}
 
     [[nodiscard]] std::string_view getName() noexcept override;
-    [[nodiscard]] NavMesh2DClient bake(const Geometry2D& geometry, const BakeSettings2D& settings) override;
+    [[nodiscard]] NavMesh2DClient bake(const NavGeometry2D& geometry, const BakeSettings2D& settings) override;
     [[nodiscard]] NavMesh2DClient decode(std::span<const std::byte> bytes, std::string_view file) override;
 
   private:

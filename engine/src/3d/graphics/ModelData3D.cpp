@@ -21,8 +21,8 @@
 
 #include "3d/graphics/GltfClouds3D.hpp"
 #include "3d/graphics/GltfEnvironment3D.hpp"
-#include "3d/graphics/GltfMaterial3D.hpp"
-#include "3d/graphics/GltfMesh3D.hpp"
+#include "3d/graphics/GltfMaterialReader3D.hpp"
+#include "3d/graphics/GltfMeshReader3D.hpp"
 #include "3d/graphics/GltfProbes3D.hpp"
 #include "3d/graphics/GltfSounds3D.hpp"
 #include "3d/graphics/GltfStrokes3D.hpp"
@@ -31,21 +31,21 @@
 #include "3d/graphics/MeshStream3D.hpp"
 #include "3d/graphics/ModelMerger3D.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
 
-ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, const Options& options) {
+ModelData3D ModelData3D::fromGltf(const gltf::GltfDocument3D& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, const Options& options) {
     if (options.proceduralSize < kMinProceduralSize || options.proceduralSize > kMaxProceduralSize) {
         throw std::invalid_argument(std::format("The procedural size of a model must be a whole number from {} to {}, but it is {}.", kMinProceduralSize, kMaxProceduralSize, options.proceduralSize));
     }
 
     ModelData3D data;
-    GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device, decoders, options.proceduralSize, options.jobs);
+    GltfMaterialReader3D::Result materials = GltfMaterialReader3D::read(document, device, decoders, options.proceduralSize, options.jobs);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
     data.skippedVideos = materials.skippedVideos;
@@ -93,9 +93,9 @@ void ModelData3D::setAnisotropy(int anisotropy, int most) {
     }
 }
 
-ModelData3D ModelData3D::fromGltfWithoutImages(const gltf::Document& document) {
+ModelData3D ModelData3D::fromGltfWithoutImages(const gltf::GltfDocument3D& document) {
     ModelData3D data;
-    data.materials = GltfMaterial3D::readWithoutImages(document).materials;
+    data.materials = GltfMaterialReader3D::readWithoutImages(document).materials;
     data.readShapes(document, {.contours = false}, nullptr);
     std::ranges::for_each(data.meshes, [](Mesh& mesh) { makeContourNormals(mesh, false); });
     return data;
@@ -134,7 +134,7 @@ void ModelData3D::mergeStaticMeshes() {
 }
 
 // The meshes read the sets of texture coordinates that the materials take, so the materials come first.
-void ModelData3D::readShapes(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device) {
+void ModelData3D::readShapes(const gltf::GltfDocument3D& document, const Options& options, const gpu::Device::Capabilities* device) {
     file = document.file;
     if (const core::Json* packet = document.findXmpPacket(document.asset.extensions)) {
         metadata = *packet;
@@ -154,7 +154,7 @@ void ModelData3D::readShapes(const gltf::Document& document, const Options& opti
 }
 
 // An animator holds its clips by their names, so an animation without a name, or with the name of an animation before it, takes the name `animation` with its place in the file, such as `animation 2`.
-void ModelData3D::readClips(const gltf::Document& document) {
+void ModelData3D::readClips(const gltf::GltfDocument3D& document) {
     std::set<std::string, std::less<>> names;
     for (std::size_t animation = 0; animation < document.animations.size(); ++animation) {
         animation3d::Clip3D clip = animation3d::Clip3D::fromGltf(document, animation);
@@ -164,7 +164,7 @@ void ModelData3D::readClips(const gltf::Document& document) {
 
         names.insert(clip.getName());
         clips.push_back(std::make_shared<const animation3d::Clip3D>(std::move(clip)));
-        const std::vector<gltf::Animation::Channel>& channels = document.animations[animation].channels;
+        const std::vector<gltf::GltfAnimation3D::Channel>& channels = document.animations[animation].channels;
         for (std::size_t channel = 0; channel < channels.size(); ++channel) {
             if (!animation3d::Clip3D::keysGltfChannel(document, animation, channel)) {
                 ++skippedChannels;
@@ -174,7 +174,7 @@ void ModelData3D::readClips(const gltf::Document& document) {
 }
 
 // Every skin of the file bends the one skeleton of all of them, so one animator plays the clips of the file on every skin.
-void ModelData3D::readSkins(const gltf::Document& document) {
+void ModelData3D::readSkins(const gltf::GltfDocument3D& document) {
     if (document.skins.empty()) {
         return;
     }
@@ -185,11 +185,11 @@ void ModelData3D::readSkins(const gltf::Document& document) {
     }
 }
 
-void ModelData3D::readNodes(const gltf::Document& document) {
+void ModelData3D::readNodes(const gltf::GltfDocument3D& document) {
     std::vector<std::string> names = animation3d::GltfNodeNames3D::of(document);
     nodes.reserve(document.nodes.size());
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
-        const gltf::Node& source = document.nodes[index];
+        const gltf::GltfNode3D& source = document.nodes[index];
         Node node{.name = std::move(names[index]), .parent = source.parent, .children = source.children, .mesh = source.mesh, .skin = source.skin, .weights = source.weights, .visible = source.visible, .selectable = source.selectable, .hoverable = source.hoverable, .data = source.extras};
         node.transform = source.matrix ? math::Transform3D::fromMatrix(*source.matrix) : math::Transform3D{.position = source.translation, .rotation = source.rotation, .scale = source.scale};
         node.bone = skeleton && skeleton->findBone(node.name).has_value();
@@ -217,10 +217,10 @@ void ModelData3D::readNodes(const gltf::Document& document) {
 }
 
 // A node that places a light of `KHR_lights_punctual` besides the light of its profile, which one node of a tree holds one of, places the light of its profile on a child of its own after the nodes of the file, named after the node with ` profile` after it, so the nodes of the file keep their places.
-void ModelData3D::readProfileLights(const gltf::Document& document) {
+void ModelData3D::readProfileLights(const gltf::GltfDocument3D& document) {
     std::vector<std::optional<lighting3d::LightProfile3D>> profiles(document.lightProfiles.size());
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
-        const std::optional<gltf::Node::ProfileLight>& source = document.nodes[index].profileLight;
+        const std::optional<gltf::GltfNode3D::ProfileLight>& source = document.nodes[index].profileLight;
         if (!source) {
             continue;
         }
@@ -243,20 +243,20 @@ void ModelData3D::readProfileLights(const gltf::Document& document) {
 }
 
 // The errors of the text of a profile name its file beside the document, or its place in the document.
-lighting3d::LightProfile3D ModelData3D::readProfile(const gltf::Document& document, std::size_t profile) {
-    const gltf::LightProfile& source = document.lightProfiles[profile];
+lighting3d::LightProfile3D ModelData3D::readProfile(const gltf::GltfDocument3D& document, std::size_t profile) {
+    const gltf::GltfLightProfile3D& source = document.lightProfiles[profile];
     const std::string name = source.path.empty() ? std::format("light profile {} of {}", profile, document.file) : source.path;
     const std::span<const std::uint8_t> bytes = document.getLightProfileBytes(profile);
     const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     try {
         return lighting3d::LightProfile3D::fromIes(text, name);
     } catch (const std::invalid_argument& error) {
-        throw gltf::ReadError(gltf::ReadError::Problem::InvalidLight, error.what());
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidLight, error.what());
     }
 }
 
 // The light of a profile is a point light whose intensity is the one of the brightest direction of the profile times the multiplier of the node, with the linear color of the node, which shines from a point along the negative `z` axis of the node with its width along the `x` axis, and reaches as far as a light of the file without a range.
-lighting3d::Light3D ModelData3D::readProfileLight(const gltf::Node::ProfileLight& source, const lighting3d::LightProfile3D& profile) {
+lighting3d::Light3D ModelData3D::readProfileLight(const gltf::GltfNode3D::ProfileLight& source, const lighting3d::LightProfile3D& profile) {
     lighting3d::Light3D options;
     options.type = lighting3d::Light3D::Type::Point;
     options.color = math::Color::fromLinear({.r = source.color.x, .g = source.color.y, .b = source.color.z, .a = 1.0F});
@@ -267,23 +267,23 @@ lighting3d::Light3D ModelData3D::readProfileLight(const gltf::Node::ProfileLight
     return options;
 }
 
-lighting3d::Light3D::ShadowMask ModelData3D::readShadowMask(const gltf::Node& node) noexcept {
+lighting3d::Light3D::ShadowMask ModelData3D::readShadowMask(const gltf::GltfNode3D& node) noexcept {
     return node.shadowMask ? static_cast<lighting3d::Light3D::ShadowMask>(*node.shadowMask + 1) : lighting3d::Light3D::ShadowMask::None;
 }
 
 // A body with a motion moves its node, while one without moves with the body above it or stays.
-bool ModelData3D::isSimulated(const gltf::Node& node) {
+bool ModelData3D::isSimulated(const gltf::GltfNode3D& node) {
     const auto body = node.extensions.find("KHR_physics_rigid_bodies");
     return body != node.extensions.end() && body->is_object() && body->contains("motion");
 }
 
-std::vector<math::Vec4> ModelData3D::readLightMapPlaces(const gltf::Document& document, const gltf::Node& node) {
-    const std::optional<std::size_t> accessor = node.findInstanceAttribute(gltf::Node::kLightMapPlaces);
+std::vector<math::Vec4> ModelData3D::readLightMapPlaces(const gltf::GltfDocument3D& document, const gltf::GltfNode3D& node) {
+    const std::optional<std::size_t> accessor = node.findInstanceAttribute(gltf::GltfNode3D::kLightMapPlaces);
     if (!accessor) {
         return node.lightMapPlace ? std::vector<math::Vec4>{*node.lightMapPlace} : std::vector<math::Vec4>();
     }
 
-    const std::vector<float> values = gltf::AccessorReader::readFloats(document, *accessor);
+    const std::vector<float> values = gltf::AccessorReader3D::readFloats(document, *accessor);
     std::vector<math::Vec4> places(values.size() / 4);
     for (std::size_t copy = 0; copy < places.size(); ++copy) {
         places[copy] = {values[copy * 4], values[copy * 4 + 1], values[copy * 4 + 2], values[copy * 4 + 3]};
@@ -293,23 +293,23 @@ std::vector<math::Vec4> ModelData3D::readLightMapPlaces(const gltf::Document& do
 }
 
 // Each copy is its translation times its rotation times its scale, as the transform of a node is, and an attribute that the node lacks leaves its part of every copy as it is.
-std::vector<math::Mat4> ModelData3D::readCopies(const gltf::Document& document, std::size_t node) {
-    const gltf::Node& source = document.nodes[node];
+std::vector<math::Mat4> ModelData3D::readCopies(const gltf::GltfDocument3D& document, std::size_t node) {
+    const gltf::GltfNode3D& source = document.nodes[node];
     if (source.instanceAttributes.empty()) {
         return {};
     }
 
     const std::size_t count = static_cast<std::size_t>(document.accessors[source.instanceAttributes.front().accessor].count);
     if (count > Copies3D::kMaxCount) {
-        throw gltf::ReadError(gltf::ReadError::Problem::LimitExceeded, std::format("The node {} of the glTF file \"{}\" places {} copies of its mesh, more than the {} that one batch draws. Split the copies over several nodes.", node, document.file, count, Copies3D::kMaxCount));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::LimitExceeded, std::format("The node {} of the glTF file \"{}\" places {} copies of its mesh, more than the {} that one batch draws. Split the copies over several nodes.", node, document.file, count, Copies3D::kMaxCount));
     }
 
     const std::optional<std::size_t> translationAccessor = source.findInstanceAttribute("TRANSLATION");
     const std::optional<std::size_t> rotationAccessor = source.findInstanceAttribute("ROTATION");
     const std::optional<std::size_t> scaleAccessor = source.findInstanceAttribute("SCALE");
-    const std::vector<float> translations = translationAccessor ? gltf::AccessorReader::readFloats(document, *translationAccessor) : std::vector<float>();
-    const std::vector<float> rotations = rotationAccessor ? gltf::AccessorReader::readFloats(document, *rotationAccessor) : std::vector<float>();
-    const std::vector<float> scales = scaleAccessor ? gltf::AccessorReader::readFloats(document, *scaleAccessor) : std::vector<float>();
+    const std::vector<float> translations = translationAccessor ? gltf::AccessorReader3D::readFloats(document, *translationAccessor) : std::vector<float>();
+    const std::vector<float> rotations = rotationAccessor ? gltf::AccessorReader3D::readFloats(document, *rotationAccessor) : std::vector<float>();
+    const std::vector<float> scales = scaleAccessor ? gltf::AccessorReader3D::readFloats(document, *scaleAccessor) : std::vector<float>();
 
     std::vector<math::Mat4> copies(count);
     for (std::size_t copy = 0; copy < count; ++copy) {
@@ -335,30 +335,30 @@ std::vector<math::Mat4> ModelData3D::readCopies(const gltf::Document& document, 
 }
 
 // A glTF orthographic view gives the half of its height, and its width follows the aspect of the view that draws it, as the aspect of a perspective does.
-ModelData3D::Camera ModelData3D::readCamera(const gltf::Camera& camera) {
-    if (camera.type == gltf::Camera::Type::Orthographic) {
-        const gltf::Camera::Orthographic& view = camera.orthographic;
+ModelData3D::Camera ModelData3D::readCamera(const gltf::GltfCamera3D& camera) {
+    if (camera.type == gltf::GltfCamera3D::Type::Orthographic) {
+        const gltf::GltfCamera3D::Orthographic& view = camera.orthographic;
         return {.projection = Camera3D::Projection::Orthographic, .orthographicSize = 2.0F * view.ymag, .nearPlane = view.znear, .farPlane = view.zfar};
     }
 
-    const gltf::Camera::Perspective& view = camera.perspective;
+    const gltf::GltfCamera3D::Perspective& view = camera.perspective;
     const float farPlane = view.zfar.value_or(std::numeric_limits<float>::infinity());
     return {.projection = Camera3D::Projection::Perspective, .fieldOfView = view.yfov, .nearPlane = view.znear, .farPlane = farPlane};
 }
 
 // The units of `KHR_lights_punctual` are those of the render world, candela for a point or spot light and lux for a directional one, its colors are linear, and its point and spot lights are infinitely small.
-lighting3d::Light3D ModelData3D::readLight(const gltf::Light& light) {
+lighting3d::Light3D ModelData3D::readLight(const gltf::GltfLight3D& light) {
     lighting3d::Light3D options;
     options.color = math::Color::fromLinear({.r = light.color.x, .g = light.color.y, .b = light.color.z, .a = 1.0F});
     options.intensity = light.intensity;
     switch (light.type) {
-    case gltf::Light::Type::Directional:
+    case gltf::GltfLight3D::Type::Directional:
         options.type = lighting3d::Light3D::Type::Directional;
         return options;
-    case gltf::Light::Type::Point:
+    case gltf::GltfLight3D::Type::Point:
         options.type = lighting3d::Light3D::Type::Point;
         break;
-    case gltf::Light::Type::Spot:
+    case gltf::GltfLight3D::Type::Spot:
         options.type = lighting3d::Light3D::Type::Spot;
         options.innerConeAngle = light.spot.innerConeAngle;
         options.outerConeAngle = light.spot.outerConeAngle;
@@ -371,9 +371,9 @@ lighting3d::Light3D ModelData3D::readLight(const gltf::Light& light) {
 }
 
 // A mesh that a node bends with a skin takes the joints and weights of its vertices against the largest skin that bends it. A mesh whose bytes stay in the file draws only as a level of a node, whose mesh brings it.
-std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::readMeshes(const gltf::Document& document) {
+std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::readMeshes(const gltf::GltfDocument3D& document) {
     std::vector<std::size_t> jointCounts(document.meshes.size(), 0);
-    for (const gltf::Node& node : document.nodes) {
+    for (const gltf::GltfNode3D& node : document.nodes) {
         if (node.mesh && node.skin) {
             jointCounts[*node.mesh] = std::max(jointCounts[*node.mesh], document.skins[*node.skin].joints.size());
         }
@@ -395,7 +395,7 @@ std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::r
             continue;
         }
 
-        GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCounts[mesh], materials, vertices);
+        GltfMeshReader3D::Result read = GltfMeshReader3D::read(document, mesh, jointCounts[mesh], materials, vertices);
         skippedPrimitives += read.skippedPrimitives;
         if (!read.clouds.empty()) {
             read.mesh.cloud = read.clouds.front();
@@ -409,10 +409,10 @@ std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::r
 }
 
 // A node of `MSFT_lod` with the shares of the screen of its levels draws one mesh of its own, whose levels of detail are the meshes of the nodes of its levels in the place of its mesh. A level takes the share of the side of the view whose square is the share of the screen of the file. Nodes with the same levels, such as the trees of a forest, share one mesh.
-void ModelData3D::readLevels(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device) {
+void ModelData3D::readLevels(const gltf::GltfDocument3D& document, const Options& options, const gpu::Device::Capabilities* device) {
     std::map<std::tuple<std::vector<std::size_t>, std::vector<float>, std::size_t>, std::size_t> made;
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
-        const gltf::Node& source = document.nodes[index];
+        const gltf::GltfNode3D& source = document.nodes[index];
         if (source.lodCoverages.empty()) {
             continue;
         }
@@ -434,11 +434,11 @@ void ModelData3D::readLevels(const gltf::Document& document, const Options& opti
             continue;
         }
 
-        const std::shared_ptr<const gltf::MeshSource>& stored = document.meshes[levelMeshes.front()].source;
-        GltfMesh3D::Result read;
-        GltfMesh3D::Levels levels = GltfMesh3D::planLevels(document, index, levelMeshes, screenSizes, jointCount, materials, read);
+        const std::shared_ptr<const gltf::MeshSource3D>& stored = document.meshes[levelMeshes.front()].source;
+        GltfMeshReader3D::Result read;
+        GltfMeshReader3D::Levels levels = GltfMeshReader3D::planLevels(document, index, levelMeshes, screenSizes, jointCount, materials, read);
         levels.separateSkin = stored != nullptr;
-        GltfMesh3D::readLevels(document, levels, stored ? levelMeshes.size() - 1 : 0, read.mesh);
+        GltfMeshReader3D::readLevels(document, levels, stored ? levelMeshes.size() - 1 : 0, read.mesh);
         if (stored) {
             read.mesh.stream = std::make_shared<const MeshStream3D>(document, MeshStream3D::Options{.source = stored, .meshes = std::move(levelMeshes), .levels = std::move(levels), .contours = options.contours, .barycentrics = options.barycentrics, .preskins = device != nullptr && MeshDeformation3D::preskins(*device)});
         }
@@ -448,9 +448,9 @@ void ModelData3D::readLevels(const gltf::Document& document, const Options& opti
 }
 
 // The levels of detail of a node and the copies of a mesh draw triangles alone, so the lines, the points and the clouds of the meshes behind them stay out.
-void ModelData3D::countHiddenStrokes(const gltf::Document& document) {
+void ModelData3D::countHiddenStrokes(const gltf::GltfDocument3D& document) {
     std::vector<bool> hidden(document.meshes.size(), false);
-    for (const gltf::Node& node : document.nodes) {
+    for (const gltf::GltfNode3D& node : document.nodes) {
         if (node.mesh && (!node.lodCoverages.empty() || !node.instanceAttributes.empty())) {
             hidden[*node.mesh] = true;
         }
@@ -513,25 +513,25 @@ void ModelData3D::addMeshBeside(std::span<const std::size_t> users, Mesh added, 
 }
 
 // The mesh of a level takes the place of the mesh of the node with the levels, so the node of a level holds a mesh with the skin of that node and nothing that its place would move or show.
-std::size_t ModelData3D::findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level) {
-    const gltf::Node& source = document.nodes[node];
-    const gltf::Node& entry = document.nodes[level];
+std::size_t ModelData3D::findLevelMesh(const gltf::GltfDocument3D& document, std::size_t node, std::size_t level) {
+    const gltf::GltfNode3D& source = document.nodes[node];
+    const gltf::GltfNode3D& entry = document.nodes[level];
     if (!entry.mesh) {
-        throw gltf::ReadError(gltf::ReadError::Problem::InvalidValue, std::format("The node {} of the glTF file \"{}\" is a level of detail of node {} without a mesh. Give the node with the levels of \"MSFT_lod\" and each of its levels a mesh, since the levels of a node are the levels of its mesh.", level, document.file, node));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidValue, std::format("The node {} of the glTF file \"{}\" is a level of detail of node {} without a mesh. Give the node with the levels of \"MSFT_lod\" and each of its levels a mesh, since the levels of a node are the levels of its mesh.", level, document.file, node));
     }
 
     if (level != node && (entry.skin != source.skin || !entry.children.empty() || !entry.instanceAttributes.empty() || entry.camera || entry.light)) {
-        throw gltf::ReadError(gltf::ReadError::Problem::InvalidValue, std::format("The node {} of the glTF file \"{}\" is a lower level of detail of node {} with children, copies, a camera, a light or another skin. Keep only a mesh with the skin of node {} on it, since its mesh takes the place of the mesh of that node.", level, document.file, node, node));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidValue, std::format("The node {} of the glTF file \"{}\" is a lower level of detail of node {} with children, copies, a camera, a light or another skin. Keep only a mesh with the skin of node {} on it, since its mesh takes the place of the mesh of that node.", level, document.file, node, node));
     }
 
     return *entry.mesh;
 }
 
-void ModelData3D::readScenes(const gltf::Document& document) {
+void ModelData3D::readScenes(const gltf::GltfDocument3D& document) {
     scene = document.scene.value_or(0);
     std::set<std::string, std::less<>> names;
     for (std::size_t index = 0; index < document.scenes.size(); ++index) {
-        const gltf::Scene& source = document.scenes[index];
+        const gltf::GltfScene3D& source = document.scenes[index];
         const bool taken = names.contains(source.name);
         scenes.push_back({.name = source.name.empty() || taken ? std::format("scene {}", index) : source.name, .roots = source.nodes, .emitters = source.audioEmitters});
         names.insert(scenes.back().name);
@@ -555,7 +555,7 @@ void ModelData3D::makeContourNormals(Mesh& mesh, bool contours) {
 }
 
 // The graphs read the hierarchy, the materials and the parts of the file while a copy of the model lives, and never its bytes, which are in the textures, the meshes and the clips by then.
-void ModelData3D::readBehaviors(const gltf::Document& document) {
+void ModelData3D::readBehaviors(const gltf::GltfDocument3D& document) {
     if (document.behaviors.empty()) {
         return;
     }
@@ -567,7 +567,7 @@ void ModelData3D::readBehaviors(const gltf::Document& document) {
         names.insert(behaviors.back());
     }
 
-    auto held = std::make_shared<gltf::Document>();
+    auto held = std::make_shared<gltf::GltfDocument3D>();
     held->file = document.file;
     held->asset = document.asset;
     held->scene = document.scene;
@@ -588,7 +588,7 @@ void ModelData3D::readBehaviors(const gltf::Document& document) {
     held->audioEmitters = document.audioEmitters;
     held->audioGraphs = document.audioGraphs;
     held->lightProfiles.reserve(document.lightProfiles.size());
-    for (const gltf::LightProfile& profile : document.lightProfiles) {
+    for (const gltf::GltfLightProfile3D& profile : document.lightProfiles) {
         held->lightProfiles.push_back({.name = profile.name});
     }
 

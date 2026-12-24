@@ -79,7 +79,7 @@ std::uint32_t CollisionShape2DBinding::readCategories(lua_State* L, int index, s
     return bits;
 }
 
-haylen::physics2d::Material2D CollisionShape2DBinding::readMaterial(const lua::Options& fields, haylen::physics2d::Material2D material) {
+haylen::physics2d::PhysicsMaterial2D CollisionShape2DBinding::readMaterial(const lua::Options& fields, haylen::physics2d::PhysicsMaterial2D material) {
     fields.read("density", material.density);
     fields.read("friction", material.friction);
     fields.read("restitution", material.restitution);
@@ -331,7 +331,7 @@ void CollisionShape2DBinding::pushChild(lua_State* L, const CollisionShape2D::Ch
 }
 
 // Sets the keys of a material on the table at the top of the stack.
-void CollisionShape2DBinding::pushMaterial(lua_State* L, const haylen::physics2d::Material2D& material) {
+void CollisionShape2DBinding::pushMaterial(lua_State* L, const haylen::physics2d::PhysicsMaterial2D& material) {
     lua::Stack::push(L, material.density);
     lua_setfield(L, -2, "density");
     lua::Stack::push(L, material.friction);

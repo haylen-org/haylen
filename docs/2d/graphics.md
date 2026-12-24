@@ -232,7 +232,7 @@ scene.push({
 
 ## Cameras and parallax
 
-A camera, `graphics2d::Camera`, decides which part of the world a world or render target canvas shows. Its position is the point the view shows, which the app sets or a camera rig moves after a target. A camera rig, `graphics2d::CameraRig2D`, moves its camera toward a target through these steps:
+A camera, `graphics2d::Camera2D`, decides which part of the world a world or render target canvas shows. Its position is the point the view shows, which the app sets or a camera rig moves after a target. A camera rig, `graphics2d::CameraRig2D`, moves its camera toward a target through these steps:
 
 - The dead zone, an area where the target moves without moving the view.
 - The drag margins on each side, with their drag offset.
@@ -248,7 +248,7 @@ The zoom has two axes and limits. These methods help with common needs:
 
 - The method `zoomAt` zooms around a point of the screen, for pinch and wheel input.
 - The method `frame` of a rig of the kind `follow` keeps several targets in view.
-- The function `Camera::blend` returns a view between two cameras, for smooth cuts.
+- The function `Camera2D::blend` returns a view between two cameras, for smooth cuts.
 - The method `drawDebug` draws the view and the limits, and the method `drawDebug` of a rig draws its drag box and its target.
 - The method `screenRay` returns the world ray from the middle of the view to the point under a screen point, which the ray casts of the spatial structures and the physics take.
 
@@ -276,13 +276,13 @@ scene.push({
 })
 ```
 
-A pixel canvas, `graphics2d::PixelCanvas`, renders pixel art at a low resolution. It draws into a render target one pixel larger on every side, through a copy of the camera whose drawn position is rounded to whole pixels of the canvas. Then it draws the target scaled up, with its source moved by the part of a pixel that the camera lay between. The art keeps whole pixels while the screen scrolls in its own small steps, which smooths the slow scrolling of a canvas scaled several times. A turned view keeps whole pixels without the smooth shift.
+A pixel canvas, `graphics2d::PixelCanvas2D`, renders pixel art at a low resolution. It draws into a render target one pixel larger on every side, through a copy of the camera whose drawn position is rounded to whole pixels of the canvas. Then it draws the target scaled up, with its source moved by the part of a pixel that the camera lay between. The art keeps whole pixels while the screen scrolls in its own small steps, which smooths the slow scrolling of a canvas scaled several times. A turned view keeps whole pixels without the smooth shift.
 
-A parallax layer, `graphics2d::Parallax`, scrolls a texture at its own rate as the camera moves, which suggests depth. It repeats its texture on either axis over the part of the world the camera sees, scrolls by itself over time and stops following the camera outside its limits. Its offset also moves static batches through `drawStatic`, so baked layers get parallax without baking again. The [camera](../lua-api/graphics2d.md#camera), [camera rig](../lua-api/graphics2d.md#camerarig2d), [pixel canvas](../lua-api/graphics2d.md#pixelcanvas) and [parallax](../lua-api/graphics2d.md#parallax) references describe every setting.
+A parallax layer, `graphics2d::Parallax2D`, scrolls a texture at its own rate as the camera moves, which suggests depth. It repeats its texture on either axis over the part of the world the camera sees, scrolls by itself over time and stops following the camera outside its limits. Its offset also moves static batches through `drawStatic`, so baked layers get parallax without baking again. The [camera](../lua-api/graphics2d.md#camera2d), [camera rig](../lua-api/graphics2d.md#camerarig2d), [pixel canvas](../lua-api/graphics2d.md#pixelcanvas2d) and [parallax](../lua-api/graphics2d.md#parallax2d) references describe every setting.
 
 ## Draw order
 
-Every draw carries a `graphics2d::DrawOrder` with its `layer`, `depth`, `sortOffset`, `sortId`, `visibility` and `blend`. Inside a canvas, draws go by layer, lowest first. The function `pushLayerOffset` moves the layer of every draw of a scope, so a group of draws changes layer as one.
+Every draw carries a `graphics2d::DrawOrder2D` with its `layer`, `depth`, `sortOffset`, `sortId`, `visibility` and `blend`. Inside a canvas, draws go by layer, lowest first. The function `pushLayerOffset` moves the layer of every draw of a scope, so a group of draws changes layer as one.
 
 The `sort` option of the canvas decides how draws of one layer are ordered:
 
@@ -443,7 +443,7 @@ scene.push({
 
 ## Shapes and smooth edges
 
-Every curve the renderer draws has an edge that fades over one pixel of its destination. This holds at any size, zoom, rotation, screen density and graphics API, without multisampling. A circle, an ellipse, a point of `drawPoints`, a ring, an arc and every shape of `graphics2d.drawShape`, `Renderer2D::drawShape` in C++, is one quad around a rectangle with rounded corners or an ellipse. That shape is a `graphics2d::Shape` (`engine/include/haylen/2d/graphics/Shape.hpp`), and the [UI](../ui/ui.md#smooth-edges) draws the curves of its components with it too.
+Every curve the renderer draws has an edge that fades over one pixel of its destination. This holds at any size, zoom, rotation, screen density and graphics API, without multisampling. A circle, an ellipse, a point of `drawPoints`, a ring, an arc and every shape of `graphics2d.drawShape`, `Renderer2D::drawShape` in C++, is one quad around a rectangle with rounded corners or an ellipse. That shape is a `graphics2d::Shape2D` (`engine/include/haylen/2d/graphics/Shape2D.hpp`), and the [UI](../ui/ui.md#smooth-edges) draws the curves of its components with it too.
 
 This is how the shape program draws:
 
@@ -456,14 +456,14 @@ This is how the shape program draws:
 - A shape with a texture stretches it over its rectangle under the fill color. The texture is clamped inside, so the fade past the edge never wraps around a texture that repeats.
 - The shader library applies the coverage in `haylen_output`, so a [material](../graphics/shaders.md) that shades a shape keeps its edge whatever color it writes.
 
-Polygons are tessellated instead, since their edges are straight. The fill stops half a pixel inside the outline, and a fringe of triangles fades it to nothing half a pixel outside. Corners move no further than two half pixels. `PolygonMesh` (`engine/src/2d/graphics/PolygonMesh.cpp`) builds them:
+Polygons are tessellated instead, since their edges are straight. The fill stops half a pixel inside the outline, and a fringe of triangles fades it to nothing half a pixel outside. Corners move no further than two half pixels. `PolygonMesh2D` (`engine/src/2d/graphics/PolygonMesh2D.cpp`) builds them:
 
 - The outlines of a shape fill by the nonzero rule. `math::Triangulator` (`engine/src/math/Triangulator.cpp`) finds the outline around every outline, so an outline wound opposite to the one around it is a hole. It joins every hole to the outline around it through a bridge to a vertex the hole sees, and clips the joined ring one ear at a time.
 - The edge of a hole fades into the hole. An edge that two outlines share, such as the edge between two convex pieces or two chunks of a terrain, gets no fringe. The fills of both outlines reach it, and a corner on it slides along it, so the pieces join without a seam.
 - The triangulator, the edges and the vertices keep their storage in the renderer, so a shape drawn every frame allocates nothing once its buffers have grown.
 - The fringe keeps the color of the shape and loses its alpha, since the blends weigh a color by its alpha. The blend `premultiplied` adds the color as it is, so there every channel fades with the alpha. `EdgeColor2D` (`engine/src/2d/graphics/EdgeColor2D.hpp`) holds this rule for polygons, meshes, strokes and paths alike.
 
-Strokes of `graphics2d.drawStroke`, `Renderer2D::drawStroke` in C++, and the outlines and curves of [paths](#paths) are tessellated the same way by `StrokeBuilder` (`engine/src/2d/graphics/StrokeBuilder.cpp`):
+Strokes of `graphics2d.drawStroke`, `Renderer2D::drawStroke` in C++, and the outlines and curves of [paths](#paths) are tessellated the same way by `StrokeBuilder2D` (`engine/src/2d/graphics/StrokeBuilder2D.cpp`):
 
 - Every cross section of a stroke is four vertices: the outer edge and the core on each side. The core lies half a pixel inside the edge and the outer vertices half a pixel past it. A section joins the one before it with three quads.
 - A miter join is one section whose offsets grow longer along the bisector. A bevel or round join and a round cap are runs of sections around one point. Their outer side turns in steps that keep the arc within a quarter pixel, and their inner side stays at the corner of the offset edges. That corner stays within the shorter of the two segments, out to the outer edge of the fade, which reaches a pixel past the core. So a sharp turn, such as the point of a needle-thin triangle, never folds the fade of a thin stroke past its points into slivers that draw as dots. Butt and square caps add a section that fades past the end.
@@ -475,7 +475,7 @@ Strokes of `graphics2d.drawStroke`, `Renderer2D::drawStroke` in C++, and the out
 
 Meshes fade their outline over one pixel too. The renderer finds the edges that only one triangle holds, where vertices at the same place count as one, moves them half a pixel in and adds a fringe that fades to nothing half a pixel out, in the colors and texture coordinates of their vertices. Corners meet like the corners of polygons, and its storage stays in the renderer, so a mesh drawn every frame allocates nothing once it has grown. A draw with `fadeEdges` off keeps its triangles as they are. The attachments of skeletons, which meet edge to edge, and the scene transitions, whose pieces reach the edges of the screen, draw that way.
 
-Kept meshes, `graphics2d::Mesh`, hold their vertices in C++ between draws. A deformation moves them with one call of `mesh:setPositions` from a float buffer, and the draw copies them into the streaming buffer through the transform it is given.
+Kept meshes, `graphics2d::Mesh2D`, hold their vertices in C++ between draws. A deformation moves them with one call of `mesh:setPositions` from a float buffer, and the draw copies them into the streaming buffer through the transform it is given.
 
 Rectangles, lines and sprites keep hard edges. So rectangles that share an edge tile without a seam, and lines on whole pixels stay crisp.
 
@@ -617,7 +617,7 @@ scene.push({
 
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/math/RoundedPolygon2D.hpp"
 
 using haylen::graphics2d::PolygonShape2D;
@@ -659,7 +659,7 @@ The table below is for the GPU time of a box that covers a screen of 1080 by 228
 
 ## Paths
 
-A path, `graphics2d::Path` (`engine/include/haylen/2d/graphics/Path.hpp`), is a shape made of commands: moves, lines, quadratic and cubic Bézier curves, arcs of circles and closes. It draws shapes that the other primitives cannot, such as a leaf, a speech bubble, a logo, a pie slice, a star that crosses itself or a frame with a curved corner. Its outlines can cross themselves, overlap each other and cut holes. The fill rule decides what lies inside:
+A path, `graphics2d::Path2D` (`engine/include/haylen/2d/graphics/Path2D.hpp`), is a shape made of commands: moves, lines, quadratic and cubic Bézier curves, arcs of circles and closes. It draws shapes that the other primitives cannot, such as a leaf, a speech bubble, a logo, a pie slice, a star that crosses itself or a frame with a curved corner. Its outlines can cross themselves, overlap each other and cut holes. The fill rule decides what lies inside:
 
 - The rule `nonZero` fills every area the outlines wind around. An outline wound opposite to the one around it cuts a hole, and outlines wound the same way add up.
 - The rule `evenOdd` fills the areas inside an odd count of outlines. Every overlap cuts a hole, whatever the windings, and the middle of a star drawn in one outline stays empty.
@@ -667,11 +667,11 @@ A path, `graphics2d::Path` (`engine/include/haylen/2d/graphics/Path.hpp`), is a 
 This is how a path draws:
 
 - The path flattens its curves and arcs into lines that stay within a quarter pixel of the destination. A curve takes as many equal steps as the bend of its control points needs, and an arc as many as its radius needs.
-- A fill resolves its outlines by the rule into simple outlines and holes, which touch at most at corners, through the polygon booleans of the engine. They work on a grid of 64 steps per pixel, which never shows. Then `PolygonMesh` fills them like a polygon: the fill stops half a pixel inside every edge and a fringe fades it to nothing half a pixel outside. So the edges that crossings and holes make fade like the outer edges.
-- A stroke strokes every outline on its own with `StrokeBuilder`, closed where the path closes it, with the joins, caps, dashes and texture of strokes. Every outline starts its dash pattern and its texture again.
+- A fill resolves its outlines by the rule into simple outlines and holes, which touch at most at corners, through the polygon booleans of the engine. They work on a grid of 64 steps per pixel, which never shows. Then `PolygonMesh2D` fills them like a polygon: the fill stops half a pixel inside every edge and a fringe fades it to nothing half a pixel outside. So the edges that crossings and holes make fade like the outer edges.
+- A stroke strokes every outline on its own with `StrokeBuilder2D`, closed where the path closes it, with the joins, caps, dashes and texture of strokes. Every outline starts its dash pattern and its texture again.
 - A transform places, turns and scales the path. The path builds its triangles in its own units, where one pixel of the destination is the pixel of the canvas over the scale of the transform. So the edges stay one pixel wide at any scale, and the scale also widens the stroke.
 
-`PathTessellation` (`engine/src/2d/graphics/PathTessellation.cpp`) keeps the triangles of the fill and of the stroke of each path between draws. Their vertices are white with the coverage of their point in their alpha, and a draw only tints and places them into the streaming buffer. A path keeps four builds of its fill and four of its stroke, one for each size of a pixel, fill rule or look of a stroke it draws with. A draw that matches none of them builds again the one drawn longest ago. So a path drawn every frame at a few scales, by both rules or with an outline under a thinner line builds nothing again. The counter `pathBuilds` of `graphics2d.stats()`, `Renderer2D::Stats::pathBuilds` in C++, tells how many fills and strokes a frame built. A path keeps a copy of the commands it built from and compares the new ones with it. So a path that draws again unchanged, also after `path:clear()` and the same commands, allocates nothing. A path whose commands change every frame, such as a wave, tessellates every frame into the storage of the build it replaces. A fill resolves its outlines with the polygon booleans only when they need it: outlines that neither cross nor touch themselves, and whose bounds share no point, already are the simple outlines that the booleans would give, so they fill as they are. So a wave, a blob or a chart whose shape changes every frame allocates nothing once its storage has grown to the sizes it repeats, while a fill whose outlines cross, touch or lie inside each other allocates while the booleans resolve it. A camera that zooms changes the size of a pixel, so its paths tessellate again on every frame of the zoom.
+`PathTessellation2D` (`engine/src/2d/graphics/PathTessellation2D.cpp`) keeps the triangles of the fill and of the stroke of each path between draws. Their vertices are white with the coverage of their point in their alpha, and a draw only tints and places them into the streaming buffer. A path keeps four builds of its fill and four of its stroke, one for each size of a pixel, fill rule or look of a stroke it draws with. A draw that matches none of them builds again the one drawn longest ago. So a path drawn every frame at a few scales, by both rules or with an outline under a thinner line builds nothing again. The counter `pathBuilds` of `graphics2d.stats()`, `Renderer2D::Stats::pathBuilds` in C++, tells how many fills and strokes a frame built. A path keeps a copy of the commands it built from and compares the new ones with it. So a path that draws again unchanged, also after `path:clear()` and the same commands, allocates nothing. A path whose commands change every frame, such as a wave, tessellates every frame into the storage of the build it replaces. A fill resolves its outlines with the polygon booleans only when they need it: outlines that neither cross nor touch themselves, and whose bounds share no point, already are the simple outlines that the booleans would give, so they fill as they are. So a wave, a blob or a chart whose shape changes every frame allocates nothing once its storage has grown to the sizes it repeats, while a fill whose outlines cross, touch or lie inside each other allocates while the booleans resolve it. A camera that zooms changes the size of a pixel, so its paths tessellate again on every frame of the zoom.
 
 Each kind of shape has the primitive that suits it best:
 
@@ -701,12 +701,12 @@ scene.push({
 })
 ```
 
-The property `path.bounds`, `Path::getBounds` in C++, is the smallest rectangle around the lines, curves and arcs of a path, such as to center it or to lay a texture over it. It is exact and flattens nothing.
+The property `path.bounds`, `Path2D::getBounds` in C++, is the smallest rectangle around the lines, curves and arcs of a path, such as to center it or to lay a texture over it. It is exact and flattens nothing.
 
-In C++, `Renderer2D::fillPath` and `Renderer2D::strokePath` draw a path with a `Path::Fill`, a `Stroke`, a draw order and a `math::Transform2D`. This scene builds a ring with a hole once and draws it every frame from its kept triangles:
+In C++, `Renderer2D::fillPath` and `Renderer2D::strokePath` draw a path with a `Path2D::Fill`, a `Stroke2D`, a draw order and a `math::Transform2D`. This scene builds a ring with a hole once and draws it every frame from its kept triangles:
 
 ```cpp
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
@@ -733,7 +733,7 @@ class RingScene final : public haylen::core::Scene {
     }
 
   private:
-    haylen::graphics2d::Path ring;
+    haylen::graphics2d::Path2D ring;
 };
 ```
 
@@ -743,11 +743,11 @@ The renderer offers three ways to draw sprites, from the most flexible to the fa
 
 | Way | Lua | C++ | Cost per frame |
 | --- | --- | --- | --- |
-| Single sprite | `graphics2d.draw`, `sprite:draw()` | `Renderer2D::draw(const Sprite&)` | One call from Lua into the engine, and one instance converted and uploaded. |
-| Sprite batch | `graphics2d.newSpriteBatch`, `batch:draw()` | `SpriteBatch::draw`, `Renderer2D::drawBatch` | Every instance converted and uploaded, with no Lua call per sprite. |
-| Static batch | `batch:bake()`, `graphics2d.drawStatic` | `SpriteBatch::bake`, `Renderer2D::createStaticBatch`, `Renderer2D::drawStatic` | One draw call, with nothing converted or uploaded. |
+| Single sprite | `graphics2d.draw`, `sprite:draw()` | `Renderer2D::draw(const Sprite2D&)` | One call from Lua into the engine, and one instance converted and uploaded. |
+| Sprite batch | `graphics2d.newSpriteBatch`, `batch:draw()` | `SpriteBatch2D::draw`, `Renderer2D::drawBatch` | Every instance converted and uploaded, with no Lua call per sprite. |
+| Static batch | `batch:bake()`, `graphics2d.drawStatic` | `SpriteBatch2D::bake`, `Renderer2D::createStaticBatch`, `Renderer2D::drawStatic` | One draw call, with nothing converted or uploaded. |
 
-A `SpriteBatch` keeps its sprites in C++ and shares one texture. It can also share up to 8 textures with the same filter, wrap and mipmaps, and each sprite picks one. So sprites of separate images that a layer interleaves still make one draw call without an atlas, as [batches of several textures](../lua-api/graphics2d.md#batches-of-several-textures) explain. A modest GPU looks up every texture that the program of a batch could read, in every pixel, so a batch draws with the program for up to 2, 4 or 8 textures that just holds its own. Keep a batch that covers much of the screen to 2 textures where you can. A material has one batch program for any number of textures. The method `batch:set(index, fields)` changes only the fields it is given, so a script touches only the sprites that move. The method `drawBatch` converts batches of 8,192 sprites or more on the worker pool with `JobSystem::parallelFor`, while the frame thread takes its own share. The web build has one thread, so it converts them inline.
+A `SpriteBatch2D` keeps its sprites in C++ and shares one texture. It can also share up to 8 textures with the same filter, wrap and mipmaps, and each sprite picks one. So sprites of separate images that a layer interleaves still make one draw call without an atlas, as [batches of several textures](../lua-api/graphics2d.md#batches-of-several-textures) explain. A modest GPU looks up every texture that the program of a batch could read, in every pixel, so a batch draws with the program for up to 2, 4 or 8 textures that just holds its own. Keep a batch that covers much of the screen to 2 textures where you can. A material has one batch program for any number of textures. The method `batch:set(index, fields)` changes only the fields it is given, so a script touches only the sprites that move. The method `drawBatch` converts batches of 8,192 sprites or more on the worker pool with `JobSystem::parallelFor`, while the frame thread takes its own share. The web build has one thread, so it converts them inline.
 
 The method `batch:bake()` copies the sprites into a GPU buffer that never changes, so bake again to change the copy. The functions `graphics2d.drawStatic(batch, x, y, order)` and `Renderer2D::drawStatic(batch, order, offset)` shift the whole batch by an offset in world units without touching its data. This lets parallax and scrolling layers reuse one batch. Each static batch holds one buffer of the buffer pool until its last handle goes away.
 
@@ -803,9 +803,9 @@ void drawSwarm(haylen::graphics::Device& device, haylen::graphics2d::Renderer2D&
 
 ## Nine-slices
 
-A nine-slice, `graphics2d::NineSlice` (`engine/include/haylen/2d/graphics/NineSlice.hpp`), is a texture with nine source rectangles, row by row from the top-left corner. It draws a frame of any size whose corners keep their shape. The method `NineSlice::fromBorders` cuts one source rectangle with fixed borders, and `NineSlice::fromPieces` takes nine separate rectangles, such as the pieces an atlas packs apart. In Lua, `graphics2d.newNineSlice(texture, {borders = ...})` or `{pieces = ...}` builds one.
+A nine-slice, `graphics2d::NineSlice2D` (`engine/include/haylen/2d/graphics/NineSlice2D.hpp`), is a texture with nine source rectangles, row by row from the top-left corner. It draws a frame of any size whose corners keep their shape. The method `NineSlice2D::fromBorders` cuts one source rectangle with fixed borders, and `NineSlice2D::fromPieces` takes nine separate rectangles, such as the pieces an atlas packs apart. In Lua, `graphics2d.newNineSlice(texture, {borders = ...})` or `{pieces = ...}` builds one.
 
-The method `NineSlice::layout(area, borderScale, patches)`, `slice:layout(rect, borderScale)` in Lua, cuts an area into the quads of the frame. The method `Renderer2D::drawNineSlice(slice, area, color, order, borderScale)`, `graphics2d.drawNineSlice(slice, rect, color, options)` in Lua, draws them by these rules:
+The method `NineSlice2D::layout(area, borderScale, patches)`, `slice:layout(rect, borderScale)` in Lua, cuts an area into the quads of the frame. The method `Renderer2D::drawNineSlice(slice, area, color, order, borderScale)`, `graphics2d.drawNineSlice(slice, rect, color, options)` in Lua, draws them by these rules:
 
 - Each border is as wide as the widest piece of its side column, or as tall as the tallest piece of its side row. So separate pieces of different sizes, such as the ones an atlas packs, keep their corners whole.
 - The corners keep their size times `borderScale`. When the area is narrower or shorter than the scaled borders of an axis, every border shrinks by the same factor until the borders of that axis meet, and the pieces between them draw nothing. So a corner keeps its shape, and the round end of a bar that draws thinner than its image stays round.
@@ -815,7 +815,7 @@ The method `NineSlice::layout(area, borderScale, patches)`, `slice:layout(rect, 
 - Every quad samples only the texels of its piece, so linear filtering never reads the gaps between the pieces of an atlas. A stretched center one texel wide fills its part with that texel.
 - A nine-slice drawn from a render target shows upright, since render targets keep their top row first as textures do. A world canvas with a turned camera turns the whole frame.
 
-All pieces go into one draw item with the texture of the slice, so frames that share a texture batch together. The slices of a sprite atlas take their bounds from the untrimmed canvas of their frame, so a trimmed frame moves its slice by the pixels it dropped. A slice that reaches past the pixels its frame keeps raises `The slice "<name>" reaches past the pixels its frame keeps in the atlas. Keep the slice inside the opaque pixels of the frame or export the atlas without trimming.`. UI themes use nine-slices for their surfaces, as the [UI guide](../ui/ui.md) explains. They draw them through the renderer at their place in their pane, so they lay out and sample exactly like `drawNineSlice`. The [`haylen.graphics2d` reference](../lua-api/graphics2d.md#nineslice) lists the errors.
+All pieces go into one draw item with the texture of the slice, so frames that share a texture batch together. The slices of a sprite atlas take their bounds from the untrimmed canvas of their frame, so a trimmed frame moves its slice by the pixels it dropped. A slice that reaches past the pixels its frame keeps raises `The slice "<name>" reaches past the pixels its frame keeps in the atlas. Keep the slice inside the opaque pixels of the frame or export the atlas without trimming.`. UI themes use nine-slices for their surfaces, as the [UI guide](../ui/ui.md) explains. They draw them through the renderer at their place in their pane, so they lay out and sample exactly like `drawNineSlice`. The [`haylen.graphics2d` reference](../lua-api/graphics2d.md#nineslice2d) lists the errors.
 
 ```lua
 local assets = require('haylen.assets')
@@ -840,9 +840,9 @@ The animations of [`haylen.animation2d`](animation.md) keep frames: regions of a
 #include <optional>
 
 #include "haylen/2d/animation/SpriteAnimator2D.hpp"
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -850,7 +850,7 @@ class Archer final {
   public:
     // Shows the current frame of the animator and returns where the arrow leaves the bow.
     std::optional<haylen::math::Vec2> show(const haylen::animation2d::SpriteAnimator2D& animator, const haylen::graphics::Texture& sheet) {
-        const haylen::animation2d::SpriteFrame* shown = animator.getShownFrame();
+        const haylen::animation2d::SpriteFrame2D* shown = animator.getShownFrame();
         if (shown == nullptr) {
             return std::nullopt;
         }
@@ -860,13 +860,13 @@ class Archer final {
         return region.getPoint("muzzle", sprite);
     }
 
-    haylen::graphics2d::Sprite sprite;
+    haylen::graphics2d::Sprite2D sprite;
 };
 ```
 
 ### Outlines of frames
 
-A large sprite with transparent corners, such as a round shield, a tree or a character that spreads its arms, makes the GPU fill and blend every transparent pixel of its rectangle. The class `graphics::ImageOutline` traces the alpha of an area of an image into the convex polygon of a few corners that holds every visible pixel with room for the filter, and `AtlasBuilder` traces one for every frame when its option `outlineCorners` names the most corners, from 3 to 8. The frame keeps its outline, `apply` hands it to the sprite, and the sprite draws the polygon instead of its rectangle through the same program, so it looks the same and the GPU skips the corners. A frame whose outline would cover more than 85 percent of its rectangle keeps the rectangle.
+A large sprite with transparent corners, such as a round shield, a tree or a character that spreads its arms, makes the GPU fill and blend every transparent pixel of its rectangle. The class `graphics::ImageOutline` traces the alpha of an area of an image into the convex polygon of a few corners that holds every visible pixel with room for the filter, and `AtlasBuilder2D` traces one for every frame when its option `outlineCorners` names the most corners, from 3 to 8. The frame keeps its outline, `apply` hands it to the sprite, and the sprite draws the polygon instead of its rectangle through the same program, so it looks the same and the GPU skips the corners. A frame whose outline would cover more than 85 percent of its rectangle keeps the rectangle.
 
 A sprite drawn smaller than its frame reads the mipmaps of the texture, and each smaller mipmap spreads a pixel over more room. So the outline holds a wider polygon for each mipmap, `getCorners(level)`, and the sprite draws the one of the smallest mipmap that it reads. Once that polygon would cover more than 85 percent of the rectangle, the sprite draws the rectangle, so the edges of a small sprite stay whole at any size.
 
@@ -891,7 +891,7 @@ The poses of the skeletons of [`haylen.animation2d`](animation.md#skeletons) kee
 
 ```cpp
 #include "haylen/2d/animation/Pose2D.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SkeletonRenderer2D.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -899,7 +899,7 @@ The poses of the skeletons of [`haylen.animation2d`](animation.md#skeletons) kee
 class Knights final {
   public:
     // Draws the knight when its pose reaches into the view, the part of the world that the camera shows.
-    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera& camera, const haylen::math::Rect2D& view, const haylen::animation2d::Pose2D& knight) {
+    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera2D& camera, const haylen::math::Rect2D& view, const haylen::animation2d::Pose2D& knight) {
         renderer.beginWorld(camera);
         if (view.intersects(skeletons.getBounds(knight))) {
             skeletons.draw(renderer, knight, {.layer = 2});
@@ -913,12 +913,12 @@ class Knights final {
 
 ## Animated batches
 
-An animated batch draws a crowd of sprites of one texture that each play an animation of a shared set, such as villagers, bullets or coins. The class `graphics2d::AnimatedBatch2D` is a sprite batch with an `animation2d::BatchAnimator2D`, which plays the animations of the sprites with their own time and speed, as the [animation guide](animation.md#animated-batches) explains. The method `getAnimator()` returns that animator, whose `update(deltaSeconds, jobs)` advances every sprite and whose `play`, `seek` and `completed` act on the sprites by their index. Every time a sprite comes to show another frame, the batch writes the source, size and pivot of that frame into its sprite, scaled by the scale of the sprite and mirrored where it flips, as `AtlasRegion2D` does. The method `draw(renderer, order)` then draws every sprite in one call. The animations of a batch share its texture, and an animation of another texture raises `std::invalid_argument`. A batch stays where it was made, since its animator reports the frames to it. In Lua, `animation2d.newAnimatedBatch` makes one, as the [`haylen.animation2d` reference](../lua-api/animation2d.md#animatedbatch) shows.
+An animated batch draws a crowd of sprites of one texture that each play an animation of a shared set, such as villagers, bullets or coins. The class `graphics2d::AnimatedBatch2D` is a sprite batch with an `animation2d::BatchAnimator2D`, which plays the animations of the sprites with their own time and speed, as the [animation guide](animation.md#animated-batches) explains. The method `getAnimator()` returns that animator, whose `update(deltaSeconds, jobs)` advances every sprite and whose `play`, `seek` and `completed` act on the sprites by their index. Every time a sprite comes to show another frame, the batch writes the source, size and pivot of that frame into its sprite, scaled by the scale of the sprite and mirrored where it flips, as `AtlasRegion2D` does. The method `draw(renderer, order)` then draws every sprite in one call. The animations of a batch share its texture, and an animation of another texture raises `std::invalid_argument`. A batch stays where it was made, since its animator reports the frames to it. In Lua, `animation2d.newAnimatedBatch` makes one, as the [`haylen.animation2d` reference](../lua-api/animation2d.md#animatedbatch2d) shows.
 
 ```cpp
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -938,7 +938,7 @@ class Crowd final {
         villagers.getAnimator().update(deltaSeconds, &jobs);
     }
 
-    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera& camera) const {
+    void draw(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Camera2D& camera) const {
         renderer.beginWorld(camera);
         villagers.draw(renderer, {.layer = 1});
     }
@@ -952,7 +952,7 @@ class Crowd final {
 
 Recoloring by parts lets one set of images make every outfit of a character. A sprite or a sprite batch whose draw order has a `partMask` draws with the recolor program. The base is a white or gray sprite. The mask is a texture with the layout of the base. It marks every part in red, green, blue or yellow, such as the hat, the shirt, the trousers and the boots.
 
-Each sprite has `PartColors` (`haylen/2d/graphics/PartColors.hpp`), with a color for each color of the mask. The program multiplies every part of the base by its color, which keeps the shading of the base:
+Each sprite has `PartColors2D` (`haylen/2d/graphics/PartColors2D.hpp`), with a color for each color of the mask. The program multiplies every part of the base by its color, which keeps the shading of the base:
 
 - Yellow counts as red and green together, so it takes its own color and leaves the rest of each to its part.
 - The alpha of the mask fades parts out at their soft edges.
@@ -980,7 +980,7 @@ scene.push({
 
 ## Sprite effects
 
-A sprite effect, `graphics2d::SpriteEffect` (`SpriteEffect.hpp`), dissolves a sprite into noise with a colored edge and draws an outline and a glow around its visible pixels. A sprite with an active effect draws with the effect program. Like a recolored sprite, it takes a second record after its own in the instance stream. That record holds the colors of the dissolve edge, the outline and the glow. It also holds the dissolve with its edge and the size of its noise, the width of the outline and the size of the glow. The program reads both records at the same instance.
+A sprite effect, `graphics2d::SpriteEffect2D` (`SpriteEffect2D.hpp`), dissolves a sprite into noise with a colored edge and draws an outline and a glow around its visible pixels. A sprite with an active effect draws with the effect program. Like a recolored sprite, it takes a second record after its own in the instance stream. That record holds the colors of the dissolve edge, the outline and the glow. It also holds the dissolve with its edge and the size of its noise, the width of the outline and the size of the glow. The program reads both records at the same instance.
 
 The vertex stage grows the quad by the reach of the outline and the glow. The fragment stage samples the texture only inside the source of the sprite and hides the pixels whose value noise falls under the dissolve. It colors the band just above the dissolve. For the outline it takes the most covered of twelve points around each pixel. For the glow it measures the distance to the sprite: twelve rays look for the first of twelve steps that the sprite covers, and place its edge between that step and the one before by their coverage. The glow fades with the square of that distance over its size, so it changes smoothly from pixel to pixel and shows no rings at any size. Then it draws the sprite over both.
 
@@ -1239,15 +1239,15 @@ An effect that covers the screen works in three phases:
 
 An effect that shows both scenes starts once the next scene has loaded. The scenes that leave the stack keep rendering into the outgoing image until its exit point. There they exit before that frame renders, so nothing draws them after they exit, and the image keeps their last frame.
 
-An effect is a `core::TransitionEffect`, which knows no dimension: it receives the engine and the two images as render targets, and draws through any renderer it reaches. The built-in effects of `graphics2d::SceneTransition` draw the images through the 2D renderer of `graphics2d::Graphics2DPlugin` with sprites, perspective meshes and clipped polygons, and `SceneTransition::fade` makes the classic transition through a color. The 2D graphics plugin offers every kind of `SceneTransition` to the scene manager under its name in the table `core::EnumNames<SceneTransition::Kind>`, such as `fade` or `pageTurn`, through `SceneManager::addEffect`. A change of Lua names an effect, and `SceneManager::makeEffect` makes it with the `core::TransitionEffect::Options` of the change, its direction and its color, so the scene module of Lua knows no dimension and a renderer of a plugin offers effects of its own the same way. The effects `dissolve`, `pixelate`, the radial wipes, `iris` and `pageTurn` use the patterns of `Renderer2D::drawImageBlend`, one full-rectangle draw of the `blend.glsl` program that reads both images.
+An effect is a `core::TransitionEffect`, which knows no dimension: it receives the engine and the two images as render targets, and draws through any renderer it reaches. The built-in effects of `graphics2d::SceneTransition2D` draw the images through the 2D renderer of `graphics2d::Graphics2DPlugin` with sprites, perspective meshes and clipped polygons, and `SceneTransition2D::fade` makes the classic transition through a color. The 2D graphics plugin offers every kind of `SceneTransition2D` to the scene manager under its name in the table `core::EnumNames<SceneTransition::Kind>`, such as `fade` or `pageTurn`, through `SceneManager::addEffect`. A change of Lua names an effect, and `SceneManager::makeEffect` makes it with the `core::TransitionEffect::Options` of the change, its direction and its color, so the scene module of Lua knows no dimension and a renderer of a plugin offers effects of its own the same way. The effects `dissolve`, `pixelate`, the radial wipes, `iris` and `pageTurn` use the patterns of `Renderer2D::drawImageBlend`, one full-rectangle draw of the `blend.glsl` program that reads both images.
 
-The images hold colors premultiplied by their alpha, since the scenes render over the clear color, which a [transparent window](../platform/desktop.md#transparency) keeps transparent. So the built-in effects draw them with the `premultiplied` blend mode, which looks the same as `alpha` over an opaque clear color. Custom effects that should compose with the desktop do the same. The [scene reference](../lua-api/scene.md#changes) lists the effects and the Lua API, and custom effects in Lua or C++ receive both images too. In C++, a transition takes a `graphics2d::SceneTransition` or any `core::TransitionEffect`:
+The images hold colors premultiplied by their alpha, since the scenes render over the clear color, which a [transparent window](../platform/desktop.md#transparency) keeps transparent. So the built-in effects draw them with the `premultiplied` blend mode, which looks the same as `alpha` over an opaque clear color. Custom effects that should compose with the desktop do the same. The [scene reference](../lua-api/scene.md#changes) lists the effects and the Lua API, and custom effects in Lua or C++ receive both images too. In C++, a transition takes a `graphics2d::SceneTransition2D` or any `core::TransitionEffect`:
 
 ```cpp
 #include <memory>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/SceneTransition.hpp"
+#include "haylen/2d/graphics/SceneTransition2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TransitionEffect.hpp"
@@ -1274,8 +1274,8 @@ class BandTransition final : public haylen::core::TransitionEffect {
 };
 
 void openLevel(haylen::core::Engine& engine, std::shared_ptr<haylen::core::Scene> level, std::shared_ptr<haylen::core::Scene> map) {
-    using haylen::graphics2d::SceneTransition;
-    engine.getService<haylen::core::SceneManager>().replace(std::move(level), {.transition = {.duration = 0.6F, .effect = std::make_shared<SceneTransition>(SceneTransition::Kind::PageTurn, SceneTransition::Options{.direction = haylen::scenes::Direction::Left})}});
+    using haylen::graphics2d::SceneTransition2D;
+    engine.getService<haylen::core::SceneManager>().replace(std::move(level), {.transition = {.duration = 0.6F, .effect = std::make_shared<SceneTransition2D>(SceneTransition2D::Kind::PageTurn, SceneTransition2D::Options{.direction = haylen::scenes::Direction::Left})}});
     engine.getService<haylen::core::SceneManager>().push(std::move(map), {.transition = {.duration = 0.4F, .effect = std::make_shared<BandTransition>()}});
 }
 ```
@@ -1306,19 +1306,19 @@ The light pass then draws every light of the canvas into the light map, which st
 
 The composite multiplies the scene by the light map, adds the emission and applies the post-processing. It draws with one of three programs: `composite_lighting_effects` when the canvas distorts, splits its colors, blooms, blurs or grades through a lookup texture, `composite_lighting` for a lit canvas without those steps and `composite` for the rest, so a canvas reads only the textures of the steps it takes. On that phone the composite of a canvas without those steps costs about 5 milliseconds instead of 11.
 
-The light map is `RGBA16F` when the GPU device can render into it, blend it and filter it, so light goes past 1 and below 0. Otherwise it uses the offscreen format, where light stops at 1. The functions `graphics2d.hdrLighting()` and `Renderer2D::isHdrLighting()` tell which one the device uses. A light without a texture uses the falloff texture of the engine, 128 by 128 pixels, which `graphics2d.lightTexture()` and `Renderer2D::getLightTexture()` return. Its alpha is `(1 - smoothstep(0, 1, d))^2`, where `d` is the distance from the center as a share of the radius, and `lighting2d::Light::falloff` computes the same on the CPU.
+The light map is `RGBA16F` when the GPU device can render into it, blend it and filter it, so light goes past 1 and below 0. Otherwise it uses the offscreen format, where light stops at 1. The functions `graphics2d.hdrLighting()` and `Renderer2D::isHdrLighting()` tell which one the device uses. A light without a texture uses the falloff texture of the engine, 128 by 128 pixels, which `graphics2d.lightTexture()` and `Renderer2D::getLightTexture()` return. Its alpha is `(1 - smoothstep(0, 1, d))^2`, where `d` is the distance from the center as a share of the radius, and `lighting2d::Light2D::falloff` computes the same on the CPU.
 
-The functions `graphics2d.drawLight` and `Renderer2D::drawLight(const lighting2d::Light&)` draw lights, and `graphics2d.drawOccluder` and `Renderer2D::drawOccluder(const lighting2d::Occluder&)` draw occluders. Both work only in a lit canvas.
+The functions `graphics2d.drawLight` and `Renderer2D::drawLight(const lighting2d::Light2D&)` draw lights, and `graphics2d.drawOccluder` and `Renderer2D::drawOccluder(const lighting2d::Occluder2D&)` draw occluders. Both work only in a lit canvas.
 
 Shadows come from occluders, which become edges in world space when they are drawn:
 
 - Before the passes, every light with shadows gets one row of a shadow atlas. The atlas is an `R32F` image 2048 texels wide that the frame writes once. A row holds the map of the light, which is 1024 texels wide, and then six smaller copies of it. Each copy is half as wide as the one before it, and each of its texels keeps the nearer edge of the two that it covers.
-- The class `lighting2d::ShadowMap` casts the rows on the task pool, from the edges of the canvas of each light.
+- The class `lighting2d::ShadowMap2D` casts the rows on the task pool, from the edges of the canvas of each light.
 - A point or spot light stores in each texel the distance to the nearest edge in that direction, as a share of its radius. A directional light stores, at each point across the view of the canvas, the depth along the light of the nearest edge.
 - Every texel that an edge touches takes it, so the outlines of occluders that overlap leave no gaps.
 - The light shader looks at a window of texels around the direction of the pixel. The window is 1, 5 or 13 texels wide for the filters `none`, `pcf5` and `pcf13`, the smoothness widens it, and it is never narrower than the pixel itself. The shadow is the share of the window that lies more than 1.5 world units in front of the pixel, so an edge fades without steps.
 - A wide window reads the smallest copy that still gives it at most 16 texels, so a soft shadow costs about the same as a hard one.
-- The method `lighting2d::Light::isShadowedAt` answers the same question exactly on the CPU, for gameplay.
+- The method `lighting2d::Light2D::isShadowedAt` answers the same question exactly on the CPU, for gameplay.
 
 Every lit canvas owns its targets. They are created before the first pass of the frame, and created again when the pixel size of the canvas changes.
 
@@ -1341,7 +1341,7 @@ scene.push({
 
 ## Post-processing
 
-A world or render target canvas with `postProcess` renders offscreen like a lit canvas, without the light pass when it has no ambient light. The composite then applies the adjustments of `graphics2d::PostProcess` (`engine/include/haylen/2d/graphics/PostProcess.hpp`) in this order:
+A world or render target canvas with `postProcess` renders offscreen like a lit canvas, without the light pass when it has no ambient light. The composite then applies the adjustments of `graphics2d::PostProcess2D` (`engine/include/haylen/2d/graphics/PostProcess2D.hpp`) in this order:
 
 1. The `pixelate`, which samples the image at the middle of square blocks.
 2. The distortion map, which moves every pixel down the slope of the coverage of the [distortion draws](#distortion).
@@ -1415,7 +1415,7 @@ scene.push({
 
 A draw whose order has a `distortion` above 0 bends the image of its canvas instead of drawing colors, like a lens, a shock wave or the heat above a fire. It goes into the distortion map of its canvas. The renderer multiplies the alpha of its instances or vertices by the distortion and draws it with additive blending into a target the size of the canvas. That target is cleared to nothing in a pass before the scene pass.
 
-The map then blurs, through the same chain of smaller copies as the blur of post-processing, by a Gaussian whose deviation is 0.6 of the bend distance `PostProcess::distortion`. The composite reads the blurred map one deviation to each side of every pixel and moves the pixel down its slope. The edge of a draw that goes from nothing to full coverage moves the pixels at it by the whole bend distance, and the bend fades smoothly over about two deviations on each side. So the edges of a draw bend the image, while the flat middle of a draw leaves it in place. The blur grows with the bend distance, so the slope of the bend never passes 1: two pixels never swap places, and the image never folds into a ghost copy or tears into slices, however sharp the edge of the texture of a distortion draw. A longer bend reaches further around the edge rather than moving the pixels at it more steeply, and a texture that a distortion draw shrinks far without mipmaps still bends the image smoothly. Only composited canvases have the map. Other canvases skip distortion draws when they are recorded, so effects that distort stay harmless in a canvas without post-processing. The [distortion reference](../lua-api/graphics2d.md#distortion) lists which draws take it.
+The map then blurs, through the same chain of smaller copies as the blur of post-processing, by a Gaussian whose deviation is 0.6 of the bend distance `PostProcess2D::distortion`. The composite reads the blurred map one deviation to each side of every pixel and moves the pixel down its slope. The edge of a draw that goes from nothing to full coverage moves the pixels at it by the whole bend distance, and the bend fades smoothly over about two deviations on each side. So the edges of a draw bend the image, while the flat middle of a draw leaves it in place. The blur grows with the bend distance, so the slope of the bend never passes 1: two pixels never swap places, and the image never folds into a ghost copy or tears into slices, however sharp the edge of the texture of a distortion draw. A longer bend reaches further around the edge rather than moving the pixels at it more steeply, and a texture that a distortion draw shrinks far without mipmaps still bends the image smoothly. Only composited canvases have the map. Other canvases skip distortion draws when they are recorded, so effects that distort stay harmless in a canvas without post-processing. The [distortion reference](../lua-api/graphics2d.md#distortion) lists which draws take it.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1495,7 +1495,7 @@ A glass draw shows what lies behind its shape blurred, graded, tinted and lit at
 
 ## Custom shaders
 
-Materials shade draws with the shaders that apps write, as the [shader guide](../graphics/shaders.md) explains. A draw with a material in its `DrawOrder` keeps a copy of the values the material had. Neighbouring draws that share a material and its values still merge into one draw call.
+Materials shade draws with the shaders that apps write, as the [shader guide](../graphics/shaders.md) explains. A draw with a material in its `DrawOrder2D` keeps a copy of the values the material had. Neighbouring draws that share a material and its values still merge into one draw call.
 
 The pipelines of a material live with its shader, one for each program, blend mode and kind of target. They are created the first time a draw needs them, and released when the shader reloads or goes away. Some GPU devices compile programs when they make them, such as Metal. There, every program of a shader starts compiling on the queue of preparations as soon as its file is read. So the first draws wait only for what is left of the compile, as [shader load time](../graphics/shaders.md#load-time) measures.
 
@@ -1542,9 +1542,9 @@ scene.push({
 
 ## Tile layers and Tiled maps
 
-A tile layer, `graphics2d::TileLayer`, `graphics2d.newTileLayer` in Lua, draws a grid of cells that code builds, such as a generated cave or a streamed world. It keeps its cells in chunks of a fixed size, in a hash map keyed by the coordinates of the chunk. So a world can grow in every direction and costs nothing where it has no cells.
+A tile layer, `graphics2d::TileLayer2D`, `graphics2d.newTileLayer` in Lua, draws a grid of cells that code builds, such as a generated cave or a streamed world. It keeps its cells in chunks of a fixed size, in a hash map keyed by the coordinates of the chunk. So a world can grow in every direction and costs nothing where it has no cells.
 
-A chunk bakes into one `StaticSpriteBatch` for each texture its cells use, on the first draw after one of its cells changed. A draw sorts the chunks row by row from the top, only when chunks come or go. It culls them with `Renderer2D::getCanvasBounds` and records one static draw for each baked batch in view. Setting cells allocates only when a chunk is created, and a frame that draws what the frame before drew allocates nothing.
+A chunk bakes into one `StaticSpriteBatch2D` for each texture its cells use, on the first draw after one of its cells changed. A draw sorts the chunks row by row from the top, only when chunks come or go. It culls them with `Renderer2D::getCanvasBounds` and records one static draw for each baked batch in view. Setting cells allocates only when a chunk is created, and a frame that draws what the frame before drew allocates nothing.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1616,7 +1616,7 @@ end)
 - Every light with shadows casts its shadow map on the CPU from the occluder edges within its reach, spread over the task pool. Keep occluders simple, with one edge per face of an object, and give shadows only to the lights that need them.
 - Text fills the places of new glyphs in the frame that first draws them, on the threads of the task pool, as [new glyphs](../graphics/text.md#new-glyphs) explains. The renderer uploads the region of an atlas that changed once in that frame, and frames that add nothing upload nothing. On a page, whose one thread runs everything, a frame with hundreds of new characters takes long, so measure the strings a scene shows while it loads, with `graphics2d.measureText` or `Font::measure`. Shadows double the glyph quads, and each font breaks the batches of the others.
 - Clip rectangles split batches, so scroll areas and clipped panels cost a draw call each.
-- The method `map:setTile` bakes the region of its cell again. Grids that change cells every frame draw best as a `TileLayer`, whose chunks are smaller and bake only when they change. Or keep the cells that change in a small layer of their own.
+- The method `map:setTile` bakes the region of its cell again. Grids that change cells every frame draw best as a `TileLayer2D`, whose chunks are smaller and bake only when they change. Or keep the cells that change in a small layer of their own.
 - Record draws in their final order, for example layer by layer from the lowest, so the renderer uploads instances without copying them into draw order.
 - Measure in Release builds. Debug builds run without optimizations and with the validation of the graphics API.
 - On a modest phone, the pixels that draws cover cost more than the draws themselves. On the Adreno 610 of a phone with a screen of 1080 by 2280 pixels, one layer that covers the whole screen costs the GPU about 2 milliseconds for a plain color, 4 for a rectangle, 5 for a picture with mipmaps, 7 for a rounded shape and 9 for a screen full of text, out of the 16.7 of a frame at 60 frames per second. So an app keeps the layers that cover the screen few, such as one background instead of a rectangle under a full-screen panel. To see where the layers pile up, turn on [`graphics2d.setDebugView('overdraw')`](../lua-api/graphics2d.md#graphics2dsetdebugviewname), or type `debugView2d overdraw` in the [console](../lua-api/debug.md#console). Where the screen turns red, crop the clear borders of pictures, bake still layers into one render target, and skip the draws that an opaque panel hides.
@@ -1689,7 +1689,7 @@ For each scene it prints the CPU time of a frame, the time of the GPU on a real 
 | 20 rich text blocks with a wave | 0.032 | 1 | 1,440 | 67.5 | 0 | 0 |
 | A screen of 40 interface components | 0.026 | 48 | 514 | 24.1 | 0 | 0 |
 
-Labels that stay find their layouts in the cache of their font, so they cost what their glyph quads cost. Text that changes every frame lays out again in the storage of the layouts that its font gives up, which costs the shaping of its glyphs. So a readout of numbers is cheapest when it changes a few times per second, as the compact debug statistics do. Alternating textures turns every sprite into a draw call, while the same sprites cut from one atlas that `animation2d::AtlasBuilder` packs at run time draw in one. Kept paths allocate nothing and draw in one call, and their cost is the vertices of their curves, which every frame copies into the streaming buffer through their transforms. The path and glass rows were measured while other builds loaded the machine. A path whose commands change every frame tessellates every frame into the storage of the build it replaces, and its fill skips the polygon booleans while its outlines neither cross nor touch. Alternating circles and panels with lines splits the batches of the shape program, as the [performance guidance](#performance-guidance) explains. Each glass adds the passes over its region, which are the 28 draw calls more of the glass row, and a few microseconds of the frame thread, and its cost on the GPU is in the [effects guide](../graphics/effects.md#cost-and-budget). The suite also packs 400 images of 8 to 72 pixels a side into one linear atlas, trimmed, padded, extruded and bled, and reports the average of 30 packings after five that warm it up, since a single packing of a few milliseconds takes on the speed that the rows before left the processor at. One packing takes 6.3 ms on one worker and gives an atlas of 1024 by 685 pixels.
+Labels that stay find their layouts in the cache of their font, so they cost what their glyph quads cost. Text that changes every frame lays out again in the storage of the layouts that its font gives up, which costs the shaping of its glyphs. So a readout of numbers is cheapest when it changes a few times per second, as the compact debug statistics do. Alternating textures turns every sprite into a draw call, while the same sprites cut from one atlas that `animation2d::AtlasBuilder2D` packs at run time draw in one. Kept paths allocate nothing and draw in one call, and their cost is the vertices of their curves, which every frame copies into the streaming buffer through their transforms. The path and glass rows were measured while other builds loaded the machine. A path whose commands change every frame tessellates every frame into the storage of the build it replaces, and its fill skips the polygon booleans while its outlines neither cross nor touch. Alternating circles and panels with lines splits the batches of the shape program, as the [performance guidance](#performance-guidance) explains. Each glass adds the passes over its region, which are the 28 draw calls more of the glass row, and a few microseconds of the frame thread, and its cost on the GPU is in the [effects guide](../graphics/effects.md#cost-and-budget). The suite also packs 400 images of 8 to 72 pixels a side into one linear atlas, trimmed, padded, extruded and bled, and reports the average of 30 packings after five that warm it up, since a single packing of a few milliseconds takes on the speed that the rows before left the processor at. One packing takes 6.3 ms on one worker and gives an atlas of 1024 by 685 pixels.
 
 ## Draw lists
 
@@ -1859,11 +1859,11 @@ The programs that draw into lit canvases compile a second time with `HAYLEN_LIT`
 C++ apps and plugins reach the same renderer through `engine.getService<haylen::graphics2d::Renderer2D>()`. This scene bakes a row of ground tiles once, draws it in a lit world canvas with a light, and draws a label in a screen canvas:
 
 ```cpp
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/SpriteBatch.hpp"
-#include "haylen/2d/graphics/StaticSpriteBatch.hpp"
-#include "haylen/2d/lighting/Light.hpp"
+#include "haylen/2d/graphics/SpriteBatch2D.hpp"
+#include "haylen/2d/graphics/StaticSpriteBatch2D.hpp"
+#include "haylen/2d/lighting/Light2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/Variant.hpp"
@@ -1874,7 +1874,7 @@ C++ apps and plugins reach the same renderer through `engine.getService<haylen::
 class NightScene final : public haylen::core::Scene {
   public:
     void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
-        haylen::graphics2d::SpriteBatch row(engine.getGraphics().getWhiteTexture());
+        haylen::graphics2d::SpriteBatch2D row(engine.getGraphics().getWhiteTexture());
         for (int column = 0; column < 64; ++column) {
             row.add({.position = {static_cast<float>(column) * 32.0F, 0.0F}, .size = {30.0F, 30.0F}, .pivot = {0.0F, 0.0F}, .color = haylen::math::Color::fromHex(0x3A7D44FFU)});
         }
@@ -1894,8 +1894,8 @@ class NightScene final : public haylen::core::Scene {
     }
 
   private:
-    haylen::graphics2d::Camera camera;
-    haylen::graphics2d::StaticSpriteBatch ground;
+    haylen::graphics2d::Camera2D camera;
+    haylen::graphics2d::StaticSpriteBatch2D ground;
 };
 ```
 

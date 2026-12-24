@@ -7,45 +7,45 @@
 #include <span>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/CollisionFilter.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/PortableStateError3D.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
-// The portable state of a 3D world in the format of Haylen, which `World::encode` writes and `World::decode` reads. It starts with a signature and the version of the format and lists the gravity, the origin that the places of the bodies stand around, the bodies that the app added and the joints between them, each value little-endian in records whose layout the type of each joint decides, so no update of the physics library changes it. The reader treats every byte as hostile.
+// The portable state of a 3D world in the format of Haylen, which `PhysicsWorld3D::encode` writes and `PhysicsWorld3D::decode` reads. It starts with a signature and the version of the format and lists the gravity, the origin that the places of the bodies stand around, the bodies that the app added and the joints between them, each value little-endian in records whose layout the type of each joint decides, so no update of the physics library changes it. The reader treats every byte as hostile.
 class PortableState3D final {
   public:
-    static void save(const World& world, std::vector<std::byte>& bytes);
+    static void save(const PhysicsWorld3D& world, std::vector<std::byte>& bytes);
 
     // Reads and checks the whole state and the bodies and joints of the world before it writes anything. Throws `PortableStateError3D`.
-    static void restore(World& world, std::span<const std::byte> bytes);
+    static void restore(PhysicsWorld3D& world, std::span<const std::byte> bytes);
 
   private:
     struct BodyEntry {
-        Body::Type type = Body::Type::Dynamic;
-        Body::MotionQuality motionQuality = Body::MotionQuality::Discrete;
-        Body::MotionLocks locks{};
+        Body3D::Type type = Body3D::Type::Dynamic;
+        Body3D::MotionQuality motionQuality = Body3D::MotionQuality::Discrete;
+        Body3D::MotionLocks locks{};
         CollisionShape3D::Kind shape = CollisionShape3D::Kind::Sphere;
-        Body::CombineRule frictionCombine = Body::CombineRule::Average;
-        Body::CombineRule restitutionCombine = Body::CombineRule::Average;
+        Body3D::CombineRule frictionCombine = Body3D::CombineRule::Average;
+        Body3D::CombineRule restitutionCombine = Body3D::CombineRule::Average;
         bool sleepEnabled = true;
         bool awake = true;
         bool sensor = false;
         bool collideWithStatic = false;
         bool enhancedInternalEdgeRemoval = false;
         bool enabled = true;
-        Body::Events events{};
-        CollisionFilter filter{};
-        Body::Transform transform{};
+        Body3D::Events events{};
+        CollisionFilter3D filter{};
+        Body3D::Transform transform{};
         math::Vec3 linearVelocity{};
         math::Vec3 angularVelocity{};
         float mass = 0.0F;
@@ -62,7 +62,7 @@ class PortableState3D final {
 
     // A joint with the places of its bodies in the list of bodies of the state, and the settings that its type has.
     struct JointEntry {
-        Joint::Type type = Joint::Type::Fixed;
+        Joint3D::Type type = Joint3D::Type::Fixed;
         std::uint32_t first = 0;
         std::optional<std::uint32_t> second;
         bool enabled = true;
@@ -71,15 +71,15 @@ class PortableState3D final {
         std::optional<float> breakTorque;
         float lower = 0.0F;
         float upper = 0.0F;
-        Joint::Spring limitSpring{};
+        Joint3D::Spring limitSpring{};
         float friction = 0.0F;
         float halfConeAngle = 0.0F;
         float planeHalfConeAngle = 0.0F;
-        Joint::Motor motor{};
-        Joint::Motor swingMotor{};
+        Joint3D::Motor motor{};
+        Joint3D::Motor swingMotor{};
         math::Quat targetRotation = math::Quat::identity();
         math::Vec3 targetAngularVelocity{};
-        std::array<Joint::AxisSettings, 6> axes{};
+        std::array<Joint3D::AxisSettings, 6> axes{};
     };
 
     struct Contents {
@@ -91,14 +91,14 @@ class PortableState3D final {
 
     // A joint of the world with the places of its bodies among the bodies of the state.
     struct JointPlace {
-        Simulation::JointId id = 0;
+        Simulation3D::JointId id = 0;
         std::uint32_t first = 0;
         std::optional<std::uint32_t> second;
     };
 
     // The bodies that the app added and the joints between them, in the order of their slots, which the state lists.
     struct Parts {
-        std::vector<Simulation::BodyId> bodies;
+        std::vector<Simulation3D::BodyId> bodies;
         std::vector<JointPlace> joints;
     };
 
@@ -113,8 +113,8 @@ class PortableState3D final {
         void writeVector(math::Vec3 value);
         void writePlace(math::DVec3 value);
         void writeRotation(const math::Quat& value);
-        void writeSpring(const Joint::Spring& value);
-        void writeMotor(const Joint::Motor& value);
+        void writeSpring(const Joint3D::Spring& value);
+        void writeMotor(const Joint3D::Motor& value);
 
       private:
         std::vector<std::byte>& bytes;
@@ -131,8 +131,8 @@ class PortableState3D final {
         [[nodiscard]] math::Vec3 readVector();
         [[nodiscard]] math::DVec3 readPlace();
         [[nodiscard]] math::Quat readRotation();
-        [[nodiscard]] Joint::Spring readSpring();
-        [[nodiscard]] Joint::Motor readMotor();
+        [[nodiscard]] Joint3D::Spring readSpring();
+        [[nodiscard]] Joint3D::Motor readMotor();
 
         // Reads a byte that names a value of an enum of `count` values, or holds no switch beyond the bits of `mask`.
         [[nodiscard]] std::uint8_t readEnum(std::uint8_t count);
@@ -170,13 +170,13 @@ class PortableState3D final {
     static constexpr std::uint8_t kJointBreakTorque = 1U << 3U;
     static constexpr std::uint8_t kJointSwitches = 0x0FU;
 
-    [[nodiscard]] static Parts collect(const Simulation& simulation);
+    [[nodiscard]] static Parts collect(const Simulation3D& simulation);
 
     // Moves the places of the bodies of the state to another origin.
     static void moveTo(math::DVec3 origin, Contents& contents);
-    [[nodiscard]] static Contents capture(const World& world, const Parts& parts);
-    [[nodiscard]] static BodyEntry captureBody(const Simulation& simulation, Simulation::BodyId id);
-    [[nodiscard]] static JointEntry captureJoint(const World& world, const Simulation& simulation, const JointPlace& place);
+    [[nodiscard]] static Contents capture(const PhysicsWorld3D& world, const Parts& parts);
+    [[nodiscard]] static BodyEntry captureBody(const Simulation3D& simulation, Simulation3D::BodyId id);
+    [[nodiscard]] static JointEntry captureJoint(const PhysicsWorld3D& world, const Simulation3D& simulation, const JointPlace& place);
 
     static void write(const Contents& contents, std::vector<std::byte>& bytes);
     static void writeBody(Writer& writer, const BodyEntry& body);
@@ -186,21 +186,21 @@ class PortableState3D final {
     [[nodiscard]] static BodyEntry readBody(Reader& reader);
     [[nodiscard]] static JointEntry readJoint(Reader& reader, std::size_t bodyCount);
 
-    // Throws `PortableStateError3D` with `World` for bodies and joints that differ from those of the world, and with `Value` for a value that a body or a joint does not take.
-    static void check(const World& world, const Parts& parts, const Contents& contents);
-    static void checkBody(const World& world, Simulation::BodyId id, const BodyEntry& body);
+    // Throws `PortableStateError3D` with `PhysicsWorld3D` for bodies and joints that differ from those of the world, and with `Value` for a value that a body or a joint does not take.
+    static void check(const PhysicsWorld3D& world, const Parts& parts, const Contents& contents);
+    static void checkBody(const PhysicsWorld3D& world, Simulation3D::BodyId id, const BodyEntry& body);
     static void checkJoint(const JointEntry& joint);
 
-    static void apply(World& world, const Parts& parts, const Contents& contents);
-    static void applyBody(World& world, Simulation::BodyId id, const BodyEntry& body);
-    static void applyJoint(World& world, Simulation::JointId id, const JointEntry& joint);
+    static void apply(PhysicsWorld3D& world, const Parts& parts, const Contents& contents);
+    static void applyBody(PhysicsWorld3D& world, Simulation3D::BodyId id, const BodyEntry& body);
+    static void applyJoint(PhysicsWorld3D& world, Simulation3D::JointId id, const JointEntry& joint);
 
     // The settings that each type of joint has, which its record holds.
-    [[nodiscard]] static bool hasLimits(Joint::Type type) noexcept;
-    [[nodiscard]] static bool hasLimitSpring(Joint::Type type) noexcept;
-    [[nodiscard]] static bool hasFriction(Joint::Type type) noexcept;
-    [[nodiscard]] static bool hasCone(Joint::Type type) noexcept;
-    [[nodiscard]] static bool hasMotor(Joint::Type type) noexcept;
+    [[nodiscard]] static bool hasLimits(Joint3D::Type type) noexcept;
+    [[nodiscard]] static bool hasLimitSpring(Joint3D::Type type) noexcept;
+    [[nodiscard]] static bool hasFriction(Joint3D::Type type) noexcept;
+    [[nodiscard]] static bool hasCone(Joint3D::Type type) noexcept;
+    [[nodiscard]] static bool hasMotor(Joint3D::Type type) noexcept;
 };
 
 } // namespace haylen::physics3d

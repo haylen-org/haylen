@@ -8,12 +8,12 @@
 #include "StuntPlugin.h"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Ragdoll3D.hpp"
 #include "haylen/3d/physics/Ragdolls3DClient.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Names.hpp"
@@ -33,7 +33,7 @@ class ContractRagdolls3DTest : public ::testing::Test {
         nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
         world = app.engine().getService<Physics3DPlugin>().getWorld(*nodesWorld);
         tree = nodesWorld->getTree<nodes3d::NodeTree3D>()->getKey();
-        static_cast<void>(world->addBody({.type = Body::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}}));
+        static_cast<void>(world->addBody({.type = Body3D::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}}));
         stuntObject = app.engine().findObject(core::Names::intern(TEST_STUNT_SERVICE));
     }
 
@@ -59,7 +59,7 @@ class ContractRagdolls3DTest : public ::testing::Test {
 
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-stunt", .entry = &haylen_plugin_c_stunt}}}};
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World> world;
+    std::shared_ptr<PhysicsWorld3D> world;
     std::uint64_t tree = 0;
     HaylenObject stuntObject{};
 };
@@ -75,8 +75,8 @@ TEST_F(ContractRagdolls3DTest, APluginDropsAFigureAndTakesItAway) {
     const auto ragdolls = app.engine().getClient<Ragdolls3DClient>();
     const HaylenHandle asked = app.engine().getClient<Worlds3DClient>().getOfTree(tree);
     ASSERT_EQ(ragdolls.getPartCount(asked, figure), 2U);
-    const math::Vec3 trunk = Body(world.get(), world->getKey(), ragdolls.getPart(asked, figure, 0).body).getPosition();
-    const math::Vec3 head = Body(world.get(), world->getKey(), ragdolls.getPart(asked, figure, 1).body).getPosition();
+    const math::Vec3 trunk = Body3D(world.get(), world->getKey(), ragdolls.getPart(asked, figure, 0).body).getPosition();
+    const math::Vec3 head = Body3D(world.get(), world->getKey(), ragdolls.getPart(asked, figure, 1).body).getPosition();
     EXPECT_NEAR(trunk.y, 0.2F, 0.05F);
     EXPECT_NEAR((head - trunk).getLength(), 0.5F, 0.05F);
 
@@ -98,7 +98,7 @@ TEST_F(ContractRagdolls3DTest, APluginDropsTheFigureOfTheAppWhoseHeadItHit) {
     run(120);
     EXPECT_LT(figure->getBody(0).getPosition().y, 1.0F);
 
-    const Body stone = world->addBody({.type = Body::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.2F}}), .position = {5.0F, 1.0F, 0.0F}});
+    const Body3D stone = world->addBody({.type = Body3D::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.2F}}), .position = {5.0F, 1.0F, 0.0F}});
     ASSERT_EQ(stunt().knock(stuntObject.self, tree, stone.getId(), &found, nullptr), HAYLEN_RESULT_OK);
     EXPECT_EQ(found, 0U);
 }

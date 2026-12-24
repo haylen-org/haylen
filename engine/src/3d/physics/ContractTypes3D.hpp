@@ -11,22 +11,22 @@
 #include <vector>
 
 #include "haylen/3d/physics/Backend3DClient.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/BodyTransform3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CharacterMotion3DClient.hpp"
-#include "haylen/3d/physics/CollisionFilter.hpp"
+#include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ContactEvent3D.hpp"
 #include "haylen/3d/physics/ContactFilter3DClient.hpp"
 #include "haylen/3d/physics/ContactListener3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3DClient.hpp"
 #include "haylen/3d/physics/Shape3DClient.hpp"
 #include "haylen/3d/physics/ShapeChild3D.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
@@ -37,8 +37,8 @@
 #include "haylen/3d/physics/Vehicles3DClient.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3DClient.hpp"
-#include "haylen/3d/physics/WorldSettings.hpp"
-#include "haylen/3d/physics/WorldStats.hpp"
+#include "haylen/3d/physics/WorldSettings3D.hpp"
+#include "haylen/3d/physics/WorldStats3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
@@ -109,39 +109,39 @@ class ContractTypes3D final {
         sink.write(sink.user, &converted);
     }
 
-    [[nodiscard]] static Simulation3DClient::Settings toContract(const WorldSettings& value) noexcept;
-    [[nodiscard]] static WorldSettings fromContract(const Simulation3DClient::Settings& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::Stats toContract(const WorldStats& value) noexcept;
-    [[nodiscard]] static WorldStats fromContract(const Simulation3DClient::Stats& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::StepReport toContract(const Simulation::StepReport& value) noexcept;
-    [[nodiscard]] static Simulation::StepReport fromContract(const Simulation3DClient::StepReport& value) noexcept;
-    [[nodiscard]] static BodyTransform3D toContract(const Body::Transform& value) noexcept;
-    [[nodiscard]] static Body::Transform fromContract(const BodyTransform3D& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::MotionLocks toContract(const Body::MotionLocks& value) noexcept;
-    [[nodiscard]] static Body::MotionLocks fromContract(const Simulation3DClient::MotionLocks& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::Events toContract(const Body::Events& value) noexcept;
-    [[nodiscard]] static Body::Events fromContract(const Simulation3DClient::Events& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::Filter toContract(const CollisionFilter& value) noexcept;
-    [[nodiscard]] static CollisionFilter fromContract(const Simulation3DClient::Filter& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::Spring toContract(const Joint::Spring& value) noexcept;
-    [[nodiscard]] static Joint::Spring fromContract(const Simulation3DClient::Spring& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::Motor toContract(const Joint::Motor& value) noexcept;
-    [[nodiscard]] static Joint::Motor fromContract(const Simulation3DClient::Motor& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::AxisSettings toContract(const Joint::AxisSettings& value) noexcept;
-    [[nodiscard]] static Joint::AxisSettings fromContract(const Simulation3DClient::AxisSettings& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::Load toContract(const Joint::Load& value) noexcept;
-    [[nodiscard]] static Joint::Load fromContract(const Simulation3DClient::Load& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::Forces toContract(const Simulation::Forces& value) noexcept;
-    [[nodiscard]] static Simulation::Forces fromContract(const Simulation3DClient::Forces& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::Hit toContract(const Simulation::Hit& value) noexcept;
-    [[nodiscard]] static Simulation::Hit fromContract(const Simulation3DClient::Hit& value) noexcept;
-    [[nodiscard]] static Simulation::BodyId fromContract(const Simulation3DClient::BodyEntry& value) noexcept;
-    [[nodiscard]] static Simulation::JointId fromContract(const Simulation3DClient::JointEntry& value) noexcept;
-    [[nodiscard]] static Simulation::SoftBodyId fromContract(const Simulation3DClient::SoftBodyEntry& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::Settings toContract(const WorldSettings3D& value) noexcept;
+    [[nodiscard]] static WorldSettings3D fromContract(const Simulation3DClient::Settings& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::Stats toContract(const WorldStats3D& value) noexcept;
+    [[nodiscard]] static WorldStats3D fromContract(const Simulation3DClient::Stats& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::StepReport toContract(const Simulation3D::StepReport& value) noexcept;
+    [[nodiscard]] static Simulation3D::StepReport fromContract(const Simulation3DClient::StepReport& value) noexcept;
+    [[nodiscard]] static BodyTransform3D toContract(const Body3D::Transform& value) noexcept;
+    [[nodiscard]] static Body3D::Transform fromContract(const BodyTransform3D& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::MotionLocks toContract(const Body3D::MotionLocks& value) noexcept;
+    [[nodiscard]] static Body3D::MotionLocks fromContract(const Simulation3DClient::MotionLocks& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::Events toContract(const Body3D::Events& value) noexcept;
+    [[nodiscard]] static Body3D::Events fromContract(const Simulation3DClient::Events& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::Filter toContract(const CollisionFilter3D& value) noexcept;
+    [[nodiscard]] static CollisionFilter3D fromContract(const Simulation3DClient::Filter& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::Spring toContract(const Joint3D::Spring& value) noexcept;
+    [[nodiscard]] static Joint3D::Spring fromContract(const Simulation3DClient::Spring& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::Motor toContract(const Joint3D::Motor& value) noexcept;
+    [[nodiscard]] static Joint3D::Motor fromContract(const Simulation3DClient::Motor& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::AxisSettings toContract(const Joint3D::AxisSettings& value) noexcept;
+    [[nodiscard]] static Joint3D::AxisSettings fromContract(const Simulation3DClient::AxisSettings& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::Load toContract(const Joint3D::Load& value) noexcept;
+    [[nodiscard]] static Joint3D::Load fromContract(const Simulation3DClient::Load& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::Forces toContract(const Simulation3D::Forces& value) noexcept;
+    [[nodiscard]] static Simulation3D::Forces fromContract(const Simulation3DClient::Forces& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::Hit toContract(const Simulation3D::Hit& value) noexcept;
+    [[nodiscard]] static Simulation3D::Hit fromContract(const Simulation3DClient::Hit& value) noexcept;
+    [[nodiscard]] static Simulation3D::BodyId fromContract(const Simulation3DClient::BodyEntry& value) noexcept;
+    [[nodiscard]] static Simulation3D::JointId fromContract(const Simulation3DClient::JointEntry& value) noexcept;
+    [[nodiscard]] static Simulation3D::SoftBodyId fromContract(const Simulation3DClient::SoftBodyEntry& value) noexcept;
     [[nodiscard]] static Simulation3DClient::Ray toContract(const math::Ray3D& value) noexcept;
     [[nodiscard]] static math::Ray3D fromContract(const Simulation3DClient::Ray& value) noexcept;
-    [[nodiscard]] static Simulation3DClient::JointRow toContract(const Simulation::JointRow& value) noexcept;
-    [[nodiscard]] static Simulation::JointRow fromContract(const Simulation3DClient::JointRow& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::JointRow toContract(const Simulation3D::JointRow& value) noexcept;
+    [[nodiscard]] static Simulation3D::JointRow fromContract(const Simulation3DClient::JointRow& value) noexcept;
     [[nodiscard]] static ContactFilter3DClient::ContactMaterial toContract(const ContactListener3D::Settings& value) noexcept;
     [[nodiscard]] static ContactListener3D::Settings fromContract(const ContactFilter3DClient::ContactMaterial& value) noexcept;
     [[nodiscard]] static CharacterMotion3DClient::Ground toContract(const CharacterGround3D::Found& value) noexcept;
@@ -155,17 +155,17 @@ class ContractTypes3D final {
     [[nodiscard]] static math::Vec3 fromContract(const Shape3DClient::Corner& value) noexcept;
 
     // The ids that a query ignores cross as they are, since an id of a body is as wide as its handle.
-    [[nodiscard]] static Simulation3DClient::QueryFilter toContract(const Simulation::QueryFilter& value) noexcept;
-    [[nodiscard]] static Simulation::QueryFilter fromContract(const Simulation3DClient::QueryFilter& value) noexcept;
+    [[nodiscard]] static Simulation3DClient::QueryFilter toContract(const Simulation3D::QueryFilter& value) noexcept;
+    [[nodiscard]] static Simulation3D::QueryFilter fromContract(const Simulation3DClient::QueryFilter& value) noexcept;
 
     // The points of the contact borrow the storage.
-    [[nodiscard]] static ContactFilter3DClient::Contact toContract(const Simulation::Event& value, ContactPoints& points) noexcept;
+    [[nodiscard]] static ContactFilter3DClient::Contact toContract(const Simulation3D::Event& value, ContactPoints& points) noexcept;
     // Throws `std::invalid_argument` for a contact of more points than a contact holds.
-    [[nodiscard]] static Simulation::Event fromContract(const ContactFilter3DClient::Contact& value);
+    [[nodiscard]] static Simulation3D::Event fromContract(const ContactFilter3DClient::Contact& value);
 
     // The shapes of the options cross as the objects of their shapes, and the chain of the options crosses with them.
-    [[nodiscard]] static Simulation3DClient::BodyOptions toContract(const Body::Options& value);
-    [[nodiscard]] static Body::Options fromContract(const Simulation3DClient::BodyOptions& value);
+    [[nodiscard]] static Simulation3DClient::BodyOptions toContract(const Body3D::Options& value);
+    [[nodiscard]] static Body3D::Options fromContract(const Simulation3DClient::BodyOptions& value);
     [[nodiscard]] static CharacterMotion3DClient::Options toContract(const Character3D::Options& value);
     [[nodiscard]] static Character3D::Options fromContract(const CharacterMotion3DClient::Options& value);
     [[nodiscard]] static RigidCharacterMotion3DClient::Options toContract(const RigidCharacter3D::Options& value);
@@ -189,8 +189,8 @@ class ContractTypes3D final {
     [[nodiscard]] static SoftBodyShape3D::Settings fromContract(const Backend3DClient::SoftBodyShapeSettings& value);
 
     // The joints that a gear or a rack couples cross as their ids, which a joint of the other side names with a handle of no world.
-    [[nodiscard]] static Simulation3DClient::JointOptions toContract(Joint::Type type, Simulation::BodyId first, std::optional<Simulation::BodyId> second, const Joint::Options& value, JointLists& lists);
-    [[nodiscard]] static Joint::Options fromContract(const Simulation3DClient::JointOptions& value);
+    [[nodiscard]] static Simulation3DClient::JointOptions toContract(Joint3D::Type type, Simulation3D::BodyId first, std::optional<Simulation3D::BodyId> second, const Joint3D::Options& value, JointLists& lists);
+    [[nodiscard]] static Joint3D::Options fromContract(const Simulation3DClient::JointOptions& value);
 
   private:
     template <typename Item, typename Value> static void append(void* user, const void* item) noexcept {

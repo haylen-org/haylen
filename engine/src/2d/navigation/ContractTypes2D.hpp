@@ -11,8 +11,8 @@
 #include "haylen/2d/navigation/BakeSettings2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 #include "haylen/2d/navigation/Crowd2DClient.hpp"
-#include "haylen/2d/navigation/Geometry2D.hpp"
 #include "haylen/2d/navigation/Link2D.hpp"
+#include "haylen/2d/navigation/NavGeometry2D.hpp"
 #include "haylen/2d/navigation/NavLink2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
@@ -86,10 +86,10 @@ class ContractTypes2D final {
     [[nodiscard]] static std::optional<NavMesh2D::Location> fromContract(const NavMesh2DClient::Location& value);
 
     // The geometry of the contract looks at the geometry and at the lists, which outlive it.
-    [[nodiscard]] static Geometry2D toContract(const SourceGeometry2D& value, GeometryLists& lists);
+    [[nodiscard]] static NavGeometry2D toContract(const SourceGeometry2D& value, GeometryLists& lists);
 
     // Throws `std::invalid_argument` for lists that do not fit together.
-    [[nodiscard]] static std::shared_ptr<const SourceGeometry2D> fromContract(const Geometry2D& value);
+    [[nodiscard]] static std::shared_ptr<const SourceGeometry2D> fromContract(const NavGeometry2D& value);
 
     [[nodiscard]] static Crowd2DClient::Options toContract(const Crowd2D::Options& value) noexcept;
     [[nodiscard]] static Crowd2D::Options fromContract(const Crowd2DClient::Options& value) noexcept;

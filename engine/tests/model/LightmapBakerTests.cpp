@@ -16,8 +16,8 @@
 #include <vector>
 
 #include "3d/graphics/GltfEnvironment3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
@@ -158,14 +158,14 @@ class LightmapBakerTest : public ::testing::Test {
 
     [[nodiscard]] Lit read(std::string_view model) const {
         const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-        return {.model = graphics3d::ModelData3D::fromGltf(gltf::Reader::read(*package, model), {}, graphics::ImageDecoders{}, {})};
+        return {.model = graphics3d::ModelData3D::fromGltf(gltf::GltfReader3D::read(*package, model), {}, graphics::ImageDecoders{}, {})};
     }
 
     // The light of the six faces of the one reflection probe of a baked file, four numbers a pixel, times its intensity.
     [[nodiscard]] std::array<std::vector<float>, 6> readReflection(std::string_view model) const {
         const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-        const gltf::Document document = gltf::Reader::read(*package, model);
-        const gltf::Node::ReflectionProbe& probe = document.nodes.back().reflectionProbe.value();
+        const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, model);
+        const gltf::GltfNode3D::ReflectionProbe& probe = document.nodes.back().reflectionProbe.value();
         std::array<std::vector<float>, 6> faces;
         for (std::size_t face = 0; face < faces.size(); ++face) {
             faces[face] = graphics3d::GltfEnvironment3D::readFaceLight(document, graphics::ImageDecoders{}, probe.faces[face], probe.resolution);

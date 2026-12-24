@@ -9,11 +9,11 @@
 #include "2d/physics/ValueValidator2D.hpp"
 #include "2d/physics/WorldSlots2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
-Body2D::Body2D(World2D* owner, std::uint64_t handle) noexcept : world(owner), worldKey(owner != nullptr ? owner->key : 0), id(handle) {}
+Body2D::Body2D(PhysicsWorld2D* owner, std::uint64_t handle) noexcept : world(owner), worldKey(owner != nullptr ? owner->key : 0), id(handle) {}
 
 void Body2D::describe(core::TypeBuilder<Body2D>& type) {
     const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
@@ -43,7 +43,7 @@ void Body2D::describe(core::TypeBuilder<Body2D>& type) {
     type.method<&Body2D::getVelocityAt>("velocityAt");
 }
 
-World2D& Body2D::checkedWorld() const {
+PhysicsWorld2D& Body2D::checkedWorld() const {
     if (world != nullptr && !WorldSlots2D::isLive(worldKey)) {
         throw std::logic_error("The physics world of the body was destroyed.");
     }
@@ -76,7 +76,7 @@ float Body2D::getRotation() const {
 }
 
 void Body2D::setTransform(math::Vec2 position, float rotation) {
-    World2D& owner = checkedWorld();
+    PhysicsWorld2D& owner = checkedWorld();
     Simulation2D& simulation = owner.changeSimulation();
     simulation.setBodyTransform(id, ValueValidator2D::checkTransform({.position = position, .rotation = rotation}));
     owner.restartMotion(id);
@@ -342,11 +342,11 @@ void Body2D::removeChild(std::size_t index) {
     world->changeSimulation().removeChild(id, CollisionShape2D::make(std::move(compound)), index);
 }
 
-Material2D Body2D::getMaterial() const {
+PhysicsMaterial2D Body2D::getMaterial() const {
     return checkedWorld().getSimulation().getBodyShape(id).material;
 }
 
-void Body2D::setMaterial(const Material2D& value) {
+void Body2D::setMaterial(const PhysicsMaterial2D& value) {
     Simulation2D& simulation = checkedWorld().changeSimulation();
     value.validate();
     Simulation2D::BodyShape changed = simulation.getBodyShape(id);
@@ -393,7 +393,7 @@ void Body2D::setEvents(const Events& value) {
 }
 
 std::vector<Body2D> Body2D::getOverlaps() const {
-    World2D& owner = checkedWorld();
+    PhysicsWorld2D& owner = checkedWorld();
     std::vector<Simulation2D::BodyId> visitors;
     owner.getSimulation().collectOverlaps(id, visitors);
 
@@ -411,7 +411,7 @@ math::Rect2D Body2D::getBounds() const {
 }
 
 std::vector<ContactEvent2D> Body2D::getContacts() const {
-    const World2D& owner = checkedWorld();
+    const PhysicsWorld2D& owner = checkedWorld();
     std::vector<Simulation2D::Contact> read;
     owner.getSimulation().readBodyContacts(id, read);
 
@@ -428,7 +428,7 @@ std::vector<Body2D::Outline> Body2D::getOutlines() const {
     return checkedWorld().getSimulation().getBodyOutlines(id);
 }
 
-Body2D Body2D::moveToWorld(World2D& target) {
+Body2D Body2D::moveToWorld(PhysicsWorld2D& target) {
     const Simulation2D& simulation = checkedWorld().getSimulation();
     if (&target == world) {
         throw std::invalid_argument("A body moves only to another world.");

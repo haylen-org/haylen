@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
@@ -171,7 +171,7 @@ class SpriteBenchmark final : public core::Application {
                 sprites[index] = {.position = origins[index], .size = {3.0F, 3.0F}, .color = {0.4F + hue * 0.6F, 0.8F - hue * 0.5F, 1.0F - hue * 0.3F, 1.0F}};
             }
 
-            baked = current.baked ? engine.getService<haylen::graphics2d::Renderer2D>().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch{};
+            baked = current.baked ? engine.getService<haylen::graphics2d::Renderer2D>().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch2D{};
         }
 
         void loadTextures(core::Engine& engine, int count) {
@@ -233,10 +233,10 @@ class SpriteBenchmark final : public core::Application {
         }
 
         graphics::Texture texture;
-        graphics2d::Camera camera;
+        graphics2d::Camera2D camera;
         std::vector<math::Vec2> origins;
-        std::vector<graphics2d::SpriteInstance> sprites;
-        graphics2d::StaticSpriteBatch baked;
+        std::vector<graphics2d::SpriteInstance2D> sprites;
+        graphics2d::StaticSpriteBatch2D baked;
         std::size_t phaseIndex = 0;
         int frame = 0;
         float elapsed = 0.0F;

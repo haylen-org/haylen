@@ -63,7 +63,7 @@ void MeshPicking3D::buildTree() {
         indices.insert(indices.end(), vertices.begin(), vertices.end());
     }
 
-    tree = std::make_unique<spatial3d::MeshBvh>(std::move(points), std::move(indices));
+    tree = std::make_unique<spatial3d::MeshBvh3D>(std::move(points), std::move(indices));
 }
 
 std::optional<Mesh3D::Hit> MeshPicking3D::raycast(const math::Ray3D& ray) {
@@ -71,7 +71,7 @@ std::optional<Mesh3D::Hit> MeshPicking3D::raycast(const math::Ray3D& ray) {
         buildTree();
     }
 
-    const std::optional<spatial3d::MeshBvh::Hit> found = tree->raycast(ray);
+    const std::optional<spatial3d::MeshBvh3D::Hit> found = tree->raycast(ray);
     return found ? std::optional(describe(*found, normals)) : std::nullopt;
 }
 
@@ -81,9 +81,9 @@ std::optional<Mesh3D::Hit> MeshPicking3D::raycast(const math::Ray3D& ray, const 
     }
 
     bend(pose);
-    std::optional<spatial3d::MeshBvh::Hit> nearest;
+    std::optional<spatial3d::MeshBvh3D::Hit> nearest;
     for (std::size_t triangle = 0; triangle < triangleCorners.size(); ++triangle) {
-        const std::optional<spatial3d::MeshBvh::Hit> hit = meetBent(ray, triangle);
+        const std::optional<spatial3d::MeshBvh3D::Hit> hit = meetBent(ray, triangle);
         if (hit && (!nearest || hit->distance < nearest->distance)) {
             nearest = hit;
         }
@@ -110,24 +110,24 @@ void MeshPicking3D::raycastAll(const math::Ray3D& ray, const Mesh3D::Pose& pose,
     bend(pose);
     met.clear();
     for (std::size_t triangle = 0; triangle < triangleCorners.size(); ++triangle) {
-        if (const std::optional<spatial3d::MeshBvh::Hit> hit = meetBent(ray, triangle)) {
+        if (const std::optional<spatial3d::MeshBvh3D::Hit> hit = meetBent(ray, triangle)) {
             met.push_back(*hit);
         }
     }
 
     // The hits stand in the order that the tree of a mesh gives them.
-    std::ranges::sort(met, {}, [](const spatial3d::MeshBvh::Hit& hit) { return std::pair(hit.distance, hit.triangle); });
+    std::ranges::sort(met, {}, [](const spatial3d::MeshBvh3D::Hit& hit) { return std::pair(hit.distance, hit.triangle); });
     describeAll(posed.normals, hits);
 }
 
 void MeshPicking3D::describeAll(std::span<const math::Vec3> shownNormals, std::vector<Mesh3D::Hit>& hits) const {
     hits.clear();
-    for (const spatial3d::MeshBvh::Hit& hit : met) {
+    for (const spatial3d::MeshBvh3D::Hit& hit : met) {
         hits.push_back(describe(hit, shownNormals));
     }
 }
 
-std::optional<spatial3d::MeshBvh::Hit> MeshPicking3D::meetBent(const math::Ray3D& ray, std::size_t triangle) const {
+std::optional<spatial3d::MeshBvh3D::Hit> MeshPicking3D::meetBent(const math::Ray3D& ray, std::size_t triangle) const {
     const std::array<std::uint32_t, 3> vertices = getVertices(triangle);
     const math::Triangle3D bent{posed.positions[vertices[0]], posed.positions[vertices[1]], posed.positions[vertices[2]]};
     const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, bent);
@@ -136,7 +136,7 @@ std::optional<spatial3d::MeshBvh::Hit> MeshPicking3D::meetBent(const math::Ray3D
     }
 
     const bool front = math::Vec3::dot(math::Vec3::cross(bent.b - bent.a, bent.c - bent.a), ray.direction) < 0.0F;
-    return spatial3d::MeshBvh::Hit{.triangle = static_cast<std::uint32_t>(triangle), .point = hit->point, .normal = hit->normal, .barycentric = bent.getBarycentric(hit->point), .distance = hit->distance, .front = front};
+    return spatial3d::MeshBvh3D::Hit{.triangle = static_cast<std::uint32_t>(triangle), .point = hit->point, .normal = hit->normal, .barycentric = bent.getBarycentric(hit->point), .distance = hit->distance, .front = front};
 }
 
 bool MeshPicking3D::isReached(const FrustumCut3D& frustum, const Mesh3D::Pose& pose, bool whole) {
@@ -244,7 +244,7 @@ void MeshPicking3D::bendByDualQuaternions(std::size_t vertex) {
     }
 }
 
-Mesh3D::Hit MeshPicking3D::describe(const spatial3d::MeshBvh::Hit& found, std::span<const math::Vec3> shownNormals) const {
+Mesh3D::Hit MeshPicking3D::describe(const spatial3d::MeshBvh3D::Hit& found, std::span<const math::Vec3> shownNormals) const {
     const std::array<std::uint32_t, 3> vertices = getVertices(found.triangle);
     const math::Vec3 weights = found.barycentric;
     Mesh3D::Hit hit{.submesh = triangleSubmeshes[found.triangle], .triangle = triangleCorners[found.triangle] / 3, .point = found.point, .normal = found.normal, .front = found.front, .distance = found.distance};

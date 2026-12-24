@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "haylen/2d/animation/ModifierPose2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 
 namespace haylen::animation2d {
 
@@ -226,7 +226,7 @@ void ModifierStack2D::apply(const Running& step, const math::Transform2D& world)
     for (std::size_t bone = 0; bone < bones.size(); ++bone) {
         const Pose2D::BonePose& from = before[bone];
         Pose2D::BonePose& to = bones[bone];
-        const nodes2d::Placement2D mixed = nodes2d::Placement2D::lerp({.position = from.position, .rotation = from.rotation, .scale = from.scale}, {.position = to.position, .rotation = to.rotation, .scale = to.scale}, step.weight);
+        const nodes2d::NodePlacement2D mixed = nodes2d::NodePlacement2D::lerp({.position = from.position, .rotation = from.rotation, .scale = from.scale}, {.position = to.position, .rotation = to.rotation, .scale = to.scale}, step.weight);
         to = {.position = mixed.position, .rotation = mixed.rotation, .scale = mixed.scale};
     }
 }

@@ -16,15 +16,15 @@
 #include <vector>
 
 #include "3d/graphics/GltfPixels3D.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/ColorSpace.hpp"
 
 namespace haylen::graphics3d {
 
-GltfProcedurals3D::GltfProcedurals3D(const gltf::Document& source, const graphics::ImageDecoders& imageDecoders, const Options& paintingOptions) : document(source), decoders(imageDecoders), options(paintingOptions), programs(source) {}
+GltfProcedurals3D::GltfProcedurals3D(const gltf::GltfDocument3D& source, const graphics::ImageDecoders& imageDecoders, const Options& paintingOptions) : document(source), decoders(imageDecoders), options(paintingOptions), programs(source) {}
 
-const GltfProcedurals3D::Painting* GltfProcedurals3D::paint(const gltf::Material::TextureInfo& info, std::size_t material, graphics::Texture::ColorSpace colorSpace) {
+const GltfProcedurals3D::Painting* GltfProcedurals3D::paint(const gltf::GltfMaterial3D::TextureInfo& info, std::size_t material, graphics::Texture::ColorSpace colorSpace) {
     const std::optional<std::size_t> graph = GltfTexturePrograms3D::findGraph(info);
     if (!graph) {
         return nullptr;
@@ -137,15 +137,15 @@ const GltfProcedurals3D::Area& GltfProcedurals3D::measureArea(std::size_t materi
     const std::string attribute = std::format("TEXCOORD_{}", set);
     math::Vec2 least{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     math::Vec2 most{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
-    for (const gltf::Mesh& mesh : document.meshes) {
-        for (const gltf::Mesh::Primitive& primitive : mesh.primitives) {
-            const bool draws = primitive.material == material || std::ranges::find(primitive.variantMaterials, material, &gltf::Mesh::Primitive::VariantMaterial::material) != primitive.variantMaterials.end();
+    for (const gltf::GltfMesh3D& mesh : document.meshes) {
+        for (const gltf::GltfMesh3D::Primitive& primitive : mesh.primitives) {
+            const bool draws = primitive.material == material || std::ranges::find(primitive.variantMaterials, material, &gltf::GltfMesh3D::Primitive::VariantMaterial::material) != primitive.variantMaterials.end();
             const std::optional<std::size_t> accessor = draws ? primitive.findAttribute(attribute) : std::nullopt;
             if (!accessor) {
                 continue;
             }
 
-            const std::vector<float> numbers = gltf::AccessorReader::readFloats(document, *accessor);
+            const std::vector<float> numbers = gltf::AccessorReader3D::readFloats(document, *accessor);
             for (std::size_t vertex = 0; vertex + 1 < numbers.size(); vertex += 2) {
                 const math::Vec2 place{numbers[vertex], numbers[vertex + 1]};
                 if (place.isFinite()) {

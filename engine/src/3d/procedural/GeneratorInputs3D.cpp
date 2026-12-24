@@ -88,7 +88,7 @@ GeneratorInputs3D::BlockBox GeneratorInputs3D::toBox(const Generators3DClient::B
         box.layers.push_back({.block = toBlock(layer.block), .thickness = layer.thickness});
     }
 
-    const spatial3d::Cell last{options.x + ground.grid.width - 1, options.y + options.height - 1, options.z + ground.grid.depth - 1};
+    const spatial3d::Cell3D last{options.x + ground.grid.width - 1, options.y + options.height - 1, options.z + ground.grid.depth - 1};
     for (const HaylenProcedural3DGenerators3DVeins& given : options.veins) {
         const Generators3DClient::Veins veins = Generators3DClient::Veins::fromC(given);
         VoxelVolume3D::Veins added{.block = toBlock(veins.block), .level = veins.level, .seed = veins.noise.seed, .frequency = veins.noise.frequency, .fractal = toFractal(veins.noise)};

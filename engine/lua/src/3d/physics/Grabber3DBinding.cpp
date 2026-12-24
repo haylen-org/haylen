@@ -4,7 +4,7 @@
 #include <optional>
 #include <stdexcept>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -30,7 +30,7 @@ Grabber3D& Grabber3DBinding::check(lua_State* L) {
 
 // Makes a grabber with `world:addGrabber([{strength, hertz, dampingRatio, mask}])`. Its user value is the world object.
 int Grabber3DBinding::addGrabber(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
@@ -39,7 +39,7 @@ int Grabber3DBinding::addGrabber(lua_State* L) {
         fields.read("hertz", options.hertz);
         fields.read("dampingRatio", options.dampingRatio);
         if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-            options.mask = BodyBinding::readCategories(L, -1, "a 3D grabber", "mask");
+            options.mask = Body3DBinding::readCategories(L, -1, "a 3D grabber", "mask");
         }
 
         lua_pop(L, 1);
@@ -56,7 +56,7 @@ int Grabber3DBinding::addGrabber(lua_State* L) {
 int Grabber3DBinding::grab(lua_State* L) {
     Grabber3D& grabber = check(L);
     if (lua::Userdata::test<ScriptedBody3D>(L, 2) != nullptr) {
-        grabber.grab(BodyBinding::check(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3));
+        grabber.grab(Body3DBinding::check(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3));
         lua::Stack::push(L, true);
         return 1;
     }
@@ -95,7 +95,7 @@ int Grabber3DBinding::isHolding(lua_State* L) {
 
 // Returns the body that the grabber holds, or `nil`.
 int Grabber3DBinding::getBody(lua_State* L) {
-    const std::optional<haylen::physics3d::Body>& held = check(L).getBody();
+    const std::optional<haylen::physics3d::Body3D>& held = check(L).getBody();
     if (!held) {
         lua_pushnil(L);
         return 1;
@@ -137,7 +137,7 @@ int Grabber3DBinding::getMask(lua_State* L) {
 int Grabber3DBinding::setMask(lua_State* L) {
     Grabber3D& grabber = check(L);
     Options options = grabber.getOptions();
-    options.mask = BodyBinding::readCategories(L, 3, "a 3D grabber", "mask");
+    options.mask = Body3DBinding::readCategories(L, 3, "a 3D grabber", "mask");
     grabber.setOptions(options);
     return 0;
 }

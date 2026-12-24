@@ -290,7 +290,7 @@ TEST(GuiReplaceTest, DrawsReplacedChildrenInTheFrameTheyArrive) {
     const auto capture = [&backend] {
         const ui::DrawListPlayer::Drawn frame = backend.inspect();
         std::vector<std::string> drawn;
-        for (const graphics2d::Shape& shape : frame.shapes) {
+        for (const graphics2d::Shape2D& shape : frame.shapes) {
             drawn.push_back("shape " + std::to_string(shape.bounds.x) + " " + std::to_string(shape.bounds.y) + " " + std::to_string(shape.bounds.width) + " " + std::to_string(shape.bounds.height) + " " + shape.color.toHex());
         }
 

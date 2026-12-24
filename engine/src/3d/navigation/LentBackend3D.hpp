@@ -21,7 +21,7 @@ class LentBackend3D final : public Backend3DProvider {
     LentBackend3D(std::shared_ptr<const Backend3D> value, core::JobSystem* jobSystem) noexcept : backend(std::move(value)), jobs(jobSystem) {}
 
     [[nodiscard]] std::string_view getName() noexcept override;
-    [[nodiscard]] NavMesh3DClient bake(const Geometry3D& geometry, const BakeSettings3D& settings) override;
+    [[nodiscard]] NavMesh3DClient bake(const NavGeometry3D& geometry, const BakeSettings3D& settings) override;
     [[nodiscard]] NavMesh3DClient decode(std::span<const std::byte> bytes, std::string_view file) override;
 
   private:

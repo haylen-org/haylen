@@ -27,16 +27,16 @@ void Painter::popOpacity() {
     opacity = opacities[opacityDepth];
 }
 
-void Painter::drawShape(const graphics2d::Shape& shape) {
+void Painter::drawShape(const graphics2d::Shape2D& shape) {
     recordShape(shape, graphics::BlendMode::Type::Alpha);
 }
 
-void Painter::eraseShape(const graphics2d::Shape& shape) {
+void Painter::eraseShape(const graphics2d::Shape2D& shape) {
     recordShape(shape, graphics::BlendMode::Type::Erase);
 }
 
 // The colors of a node are straight, so a shape of premultiplied blending records them multiplied by their alpha.
-void Painter::recordShape(const graphics2d::Shape& shape, graphics::BlendMode::Type blend) {
+void Painter::recordShape(const graphics2d::Shape2D& shape, graphics::BlendMode::Type blend) {
     const bool premultiplied = blend == graphics::BlendMode::Type::Premultiplied;
     const math::Color fill = applyOpacity(shape.color);
     const math::Color border = applyOpacity(shape.borderColor);
@@ -68,7 +68,7 @@ void Painter::drawPolyline(std::span<const math::Vec2> points, const Line& line)
     recorded.closed = line.closed;
 }
 
-void Painter::drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass) {
+void Painter::drawGlass(const graphics2d::Shape2D& shape, const graphics2d::Glass2D& glass) {
     graphics2d::DrawList2D::Glass& recorded = list.getDraws().add<graphics2d::DrawList2D::Glass>();
     recorded.shape = shape;
     recorded.shape.color = applyOpacity(shape.color);
@@ -185,7 +185,7 @@ void Painter::drawImage(const graphics::Texture& texture, const math::Rect2D& ar
     }
 }
 
-void Painter::drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect2D& area, math::Color color, float borderScale) {
+void Painter::drawNineSlice(const graphics2d::NineSlice2D& slice, const math::Rect2D& area, math::Color color, float borderScale) {
     if (!slice.isValid() || area.isEmpty()) {
         return;
     }

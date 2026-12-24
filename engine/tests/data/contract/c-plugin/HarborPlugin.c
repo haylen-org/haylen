@@ -134,7 +134,7 @@ static HaylenResult harborHangFlag(HarborState* state, HaylenError* error) {
     options.mesh = sheet;
     options.pinned = pinned;
     options.pinnedCount = HARBOR_ROWS;
-    options.simulation = HAYLEN_PARTICLES3D_SIMULATION3D_CPU;
+    options.simulation = HAYLEN_PARTICLES3D_SIMULATION_MODE3D_CPU;
     options.gusts = 0.0F;
     result = cloths->create(state->cloths.self, state->owner, &options, &state->flag, error);
     meshes->release(state->meshes.self, sheet, NULL);
@@ -191,7 +191,7 @@ static HaylenResult harborPour(void* self, HaylenVec3 ball, float radius, Haylen
     options.box = box;
     options.radius = 0.05F;
     options.method = HAYLEN_PARTICLES3D_FLUIDS3D_METHOD_MPM;
-    options.simulation = HAYLEN_PARTICLES3D_SIMULATION3D_CPU;
+    options.simulation = HAYLEN_PARTICLES3D_SIMULATION_MODE3D_CPU;
     options.maxParticles = HARBOR_DROPS;
     result = fluids->create(state->fluids.self, state->owner, &options, &state->water, error);
     if (result != HAYLEN_RESULT_OK) {

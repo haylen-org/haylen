@@ -10,7 +10,7 @@
 
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
-#include "haylen/3d/particles/ModuleClient.hpp"
+#include "haylen/3d/particles/Module3DClient.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -283,14 +283,14 @@ struct EmitterConfig3D {
         graphics::Texture texture{};
     };
 
-    // A module of a plugin that the emitter runs in every update, which `Particles3DPlugin::findModule` gives by its name, with the lifetime that ends when the module leaves the registry `haylen.particles3d.Modules`. A `.particles3d` file names its modules, which the loader of the effect resolves.
+    // A module of a plugin that the emitter runs in every update, which `Particles3DPlugin::findModule` gives by its name, with the lifetime that ends when the module leaves the registry `haylen.particles3d.Modules3D`. A `.particles3d` file names its modules, which the loader of the effect resolves.
     struct Module {
         std::string name;
-        ModuleClient client{};
+        Module3DClient client{};
         core::Lifetime lifetime{};
     };
 
-    // The particles move on the CPU, or on the GPU through the compute programs of the particles plugin, where the CPU never reads them, as `Emitter3D` describes. The effects of the sub-emitters and of the observers simulate where their emitter does.
+    // The particles move on the CPU, or on the GPU through the compute programs of the particles plugin, where the CPU never reads them, as `ParticleEmitter3D` describes. The effects of the sub-emitters and of the observers simulate where their emitter does.
     enum class Simulation : std::uint8_t {
         Cpu,
         Gpu,

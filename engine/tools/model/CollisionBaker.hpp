@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "3d/physics/GltfPhysicsParser3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -43,8 +43,8 @@ class CollisionBaker final {
     // A hull as the points of its corners.
     using Hull = std::vector<math::Vec3>;
 
-    [[nodiscard]] static std::vector<std::size_t> findTargets(const gltf::Document& document, const Parser::Description& description);
-    [[nodiscard]] static std::vector<Hull> decompose(const gltf::Document& document, std::size_t node, std::size_t mesh, const Options& options);
+    [[nodiscard]] static std::vector<std::size_t> findTargets(const gltf::GltfDocument3D& document, const Parser::Description& description);
+    [[nodiscard]] static std::vector<Hull> decompose(const gltf::GltfDocument3D& document, std::size_t node, std::size_t mesh, const Options& options);
     static void writeHulls(GltfFileWriter& writer, std::size_t node, const std::vector<Hull>& hulls);
 };
 

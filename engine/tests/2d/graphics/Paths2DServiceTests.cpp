@@ -11,12 +11,12 @@
 #include "PlatesPlugin.h"
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
 #include "haylen/2d/graphics/DrawLists2DClient.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/Paths2DClient.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/PolygonShapes2DClient.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/2d/graphics/Stroke2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -56,8 +56,8 @@ class Paths2DServiceTest : public ::testing::Test {
     }
 
     // The path that the plate of C describes.
-    [[nodiscard]] static Path makePlate(float hole) {
-        Path plate;
+    [[nodiscard]] static Path2D makePlate(float hole) {
+        Path2D plate;
         plate.moveTo({0.0F, 0.0F});
         plate.lineTo({100.0F, 0.0F});
         plate.cubicTo({140.0F, 20.0F}, {140.0F, 60.0F}, {100.0F, 80.0F});
@@ -86,7 +86,7 @@ TEST_F(Paths2DServiceTest, APluginDrawsAPathAsTheRendererDoes) {
     const Renderer2D::Stats sent = drawPlate();
     ASSERT_EQ(drawn, HAYLEN_RESULT_OK) << message;
 
-    const Path plate = makePlate(20.0F);
+    const Path2D plate = makePlate(20.0F);
     // clang-format off
     const Renderer2D::Stats direct = test::FrameRenderer::renderOnce(fixture, [&plate](core::Engine& engine) {
         constexpr std::array<float, 2> kDashes{8.0F, 4.0F};
@@ -94,7 +94,7 @@ TEST_F(Paths2DServiceTest, APluginDrawsAPathAsTheRendererDoes) {
         Renderer2D& renderer = engine.getService<Renderer2D>();
         renderer.beginScreen();
         renderer.fillPath(plate, {.color = {0.4F, 0.5F, 0.6F, 1.0F}, .rule = math::Polygon2D::FillRule::EvenOdd}, {}, place);
-        renderer.strokePath(plate, {.width = 3.0F, .join = Stroke::Join::Round, .cap = Stroke::Cap::Round, .dashes = kDashes}, {}, place);
+        renderer.strokePath(plate, {.width = 3.0F, .join = Stroke2D::Join::Round, .cap = Stroke2D::Cap::Round, .dashes = kDashes}, {}, place);
     });
     // clang-format on
     EXPECT_GT(sent.vertices, 0U);
@@ -109,7 +109,7 @@ TEST_F(Paths2DServiceTest, APluginDrawsAPathAsTheRendererDoes) {
     std::size_t outlines = 0;
     std::size_t points = 0;
     ASSERT_EQ(getPlates().count(platesObject.self, 0.5F, &outlines, &points, &failure), HAYLEN_RESULT_OK) << message;
-    Path::Outlines lines;
+    Path2D::Outlines lines;
     plate.flatten(0.5F, lines);
     EXPECT_EQ(outlines, 2U);
     EXPECT_EQ(points, lines.points.size());
@@ -180,7 +180,7 @@ TEST_F(Paths2DServiceTest, TracesTheShapesOfPlugins) {
     const math::Rect2D area{10.0F, 20.0F, 60.0F, 60.0F};
     paths.trace(path, star, area);
 
-    Path direct;
+    Path2D direct;
     PolygonShape2D(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Star, .points = 5, .innerRadius = 0.5F})).trace(area, direct);
     EXPECT_FALSE(paths.getBounds(path).isEmpty());
     EXPECT_EQ(paths.getBounds(path), direct.getBounds());

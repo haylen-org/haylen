@@ -7,14 +7,14 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
-class World;
+class PhysicsWorld3D;
 } // namespace haylen::physics3d
 
 namespace haylen::terrain3d {
@@ -28,10 +28,10 @@ class TileMapColliders3D final {
     TileMapColliders3D& operator=(const TileMapColliders3D&) = delete;
 
     // Follows the physics world of the tree, or none, and the map, or none. Bodies that are not enabled collide with nothing. Throws `std::invalid_argument` with a sentence that names the tile whose shape the physics refuses.
-    void update(const std::shared_ptr<physics3d::World>& world, const std::shared_ptr<const TileMap3D>& value, bool enabled);
+    void update(const std::shared_ptr<physics3d::PhysicsWorld3D>& world, const std::shared_ptr<const TileMap3D>& value, bool enabled);
     void clear() noexcept;
 
-    [[nodiscard]] std::vector<physics3d::Body> getBodies() const;
+    [[nodiscard]] std::vector<physics3d::Body3D> getBodies() const;
 
   private:
     // A friction and a restitution, by which the tiles of a chunk share a body.
@@ -43,7 +43,7 @@ class TileMapColliders3D final {
         math::Vec3 center{};
     };
     struct Block {
-        std::map<Material, physics3d::Body> bodies{};
+        std::map<Material, physics3d::Body3D> bodies{};
         std::uint64_t revision = 0;
     };
 
@@ -65,9 +65,9 @@ class TileMapColliders3D final {
     void follow(const Placement& value);
     void build(const TileMap3D::ChunkPlace& place, Block& block, bool enabled);
     void destroy(Block& block) const noexcept;
-    [[nodiscard]] physics3d::Body::Transform getTransform(const TileMap3D::ChunkPlace& place) const;
+    [[nodiscard]] physics3d::Body3D::Transform getTransform(const TileMap3D::ChunkPlace& place) const;
 
-    std::shared_ptr<physics3d::World> attached;
+    std::shared_ptr<physics3d::PhysicsWorld3D> attached;
     std::shared_ptr<const TileMap3D> map;
     std::map<TileMap3D::ChunkPlace, Block> blocks;
     std::map<std::int32_t, TileShape> shapes;

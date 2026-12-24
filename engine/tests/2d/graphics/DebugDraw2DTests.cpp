@@ -3,9 +3,9 @@
 #include <cstddef>
 #include <stdexcept>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
-#include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/2d/graphics/DrawOrder2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Color.hpp"
@@ -21,11 +21,11 @@ class DebugDraw2DTest : public ::testing::Test {
     test::EngineFixture fixture;
 
     // Draws a line and a label in the draw order, and returns how many draw calls they took.
-    [[nodiscard]] std::size_t draw(const DrawOrder& order) {
+    [[nodiscard]] std::size_t draw(const DrawOrder2D& order) {
         // clang-format off
         return test::FrameRenderer::renderOnce(fixture, [&order](core::Engine& engine) {
             auto& renderer = engine.getService<Renderer2D>();
-            renderer.beginWorld(Camera{});
+            renderer.beginWorld(Camera2D{});
             DebugDraw2D drawing(renderer, *engine.getService<text::FontLibrary>().getDefaultFont(), order);
             const debug::DebugDrawClient target = drawing.getClient();
             target.drawLine({0.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}, 1.0F, math::Color::white());

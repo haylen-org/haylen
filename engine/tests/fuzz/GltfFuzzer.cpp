@@ -11,22 +11,22 @@
 #include <utility>
 #include <vector>
 
-#include "3d/gltf/DracoMeshEncoder.hpp"
-#include "3d/gltf/MeshoptEncoder.hpp"
+#include "3d/gltf/DracoMeshEncoder3D.hpp"
+#include "3d/gltf/MeshoptEncoder3D.hpp"
 #include "3d/graphics/GltfSplats3D.hpp"
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
-#include "haylen/3d/physics/CollisionCategories.hpp"
+#include "haylen/3d/physics/CollisionCategories3D.hpp"
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 
@@ -70,9 +70,9 @@ class GltfFuzzer final {
             categories.readSection(haylen::core::Json::parse(R"({"categories": ["props", "ghosts"]})"));
         }
 
-        haylen::physics3d::jolt::Backend backend{};
-        std::unique_ptr<haylen::physics3d::World> world = std::make_unique<haylen::physics3d::World>(haylen::physics3d::WorldSettings{.maxBodies = 64}, backend);
-        haylen::physics3d::CollisionCategories categories;
+        haylen::physics3d::jolt::Backend3D backend{};
+        std::unique_ptr<haylen::physics3d::PhysicsWorld3D> world = std::make_unique<haylen::physics3d::PhysicsWorld3D>(haylen::physics3d::WorldSettings3D{.maxBodies = 64}, backend);
+        haylen::physics3d::CollisionCategories3D categories;
     };
 
     // A sheet of four by four vertices with normals, whose JSON holds what every form of the mesh shares, with its data in one buffer: positions, normals and unsigned short indices.
@@ -122,7 +122,7 @@ class GltfFuzzer final {
     };
 
     // Limits that keep each input fast, which the limits of the reader enforce like any other.
-    static constexpr haylen::gltf::Limits kLimits{.maxJsonBytes = 1U << 16U, .maxBufferBytes = 1U << 20U, .maxDataUriBytes = 1U << 16U, .maxImageBytes = 1U << 16U, .maxLightProfileBytes = 1U << 16U, .maxObjects = 4096};
+    static constexpr haylen::gltf::GltfLimits3D kLimits{.maxJsonBytes = 1U << 16U, .maxBufferBytes = 1U << 20U, .maxDataUriBytes = 1U << 16U, .maxImageBytes = 1U << 16U, .maxLightProfileBytes = 1U << 16U, .maxObjects = 4096};
 
     // The bytes of the positions or the normals of the sheet, and of its indices.
     static constexpr std::size_t kAttributeBytes = Sheet::kVertices * 3 * sizeof(float);
@@ -130,9 +130,9 @@ class GltfFuzzer final {
 
     static void read(const std::vector<std::uint8_t>& bytes) {
         try {
-            const haylen::gltf::Document document = haylen::gltf::Reader::read(bytes, "fuzz.glb", kLimits);
+            const haylen::gltf::GltfDocument3D document = haylen::gltf::GltfReader3D::read(bytes, "fuzz.glb", kLimits);
             for (std::size_t accessor = 0; accessor < document.accessors.size(); ++accessor) {
-                static_cast<void>(haylen::gltf::AccessorReader::readFloats(document, accessor));
+                static_cast<void>(haylen::gltf::AccessorReader3D::readFloats(document, accessor));
             }
 
             for (std::size_t image = 0; image < document.images.size(); ++image) {
@@ -147,7 +147,7 @@ class GltfFuzzer final {
                 sample(haylen::animation3d::Clip3D::fromGltf(document, animation));
             }
 
-            for (const haylen::gltf::Node& node : document.nodes) {
+            for (const haylen::gltf::GltfNode3D& node : document.nodes) {
                 if (node.mesh && node.skin) {
                     skin(document, *node.mesh, *node.skin);
                 }
@@ -159,11 +159,11 @@ class GltfFuzzer final {
             }
 
             physics(document);
-        } catch (const haylen::gltf::ReadError&) {}
+        } catch (const haylen::gltf::GltfReadError3D&) {}
     }
 
     // The physics of a document refuses what the world cannot hold with a sentence, and a world full of bodies refuses one more.
-    static void physics(const haylen::gltf::Document& document) {
+    static void physics(const haylen::gltf::GltfDocument3D& document) {
         static Scene& scene = *new Scene;
         try {
             haylen::physics3d::GltfPhysics3D added(*scene.world, document, {.categories = &scene.categories});
@@ -171,7 +171,7 @@ class GltfFuzzer final {
         } catch (const std::length_error&) {}
     }
 
-    static void skin(const haylen::gltf::Document& document, std::size_t mesh, std::size_t skin) {
+    static void skin(const haylen::gltf::GltfDocument3D& document, std::size_t mesh, std::size_t skin) {
         auto skeleton = std::make_shared<const haylen::animation3d::Skeleton3D>(haylen::animation3d::Skeleton3D::fromGltf(document, skin));
         const haylen::animation3d::Skin3D joints = haylen::animation3d::Skin3D::fromGltf(document, skin, skeleton);
         const haylen::animation3d::Pose3D pose(skeleton);
@@ -188,7 +188,7 @@ class GltfFuzzer final {
                 continue;
             }
 
-            const std::vector<float> floats = haylen::gltf::AccessorReader::readFloats(document, *accessor);
+            const std::vector<float> floats = haylen::gltf::AccessorReader3D::readFloats(document, *accessor);
             std::vector<haylen::math::Vec3> positions(floats.size() / 3);
             for (std::size_t vertex = 0; vertex < positions.size(); ++vertex) {
                 positions[vertex] = {floats[vertex * 3], floats[vertex * 3 + 1], floats[vertex * 3 + 2]};
@@ -202,7 +202,7 @@ class GltfFuzzer final {
         }
     }
 
-    static void morph(const haylen::gltf::Document& document, std::size_t mesh) {
+    static void morph(const haylen::gltf::GltfDocument3D& document, std::size_t mesh) {
         for (std::size_t primitive = 0; primitive < document.meshes[mesh].primitives.size(); ++primitive) {
             if (document.meshes[mesh].primitives[primitive].targets.empty()) {
                 continue;
@@ -227,7 +227,7 @@ class GltfFuzzer final {
     }
 
     // The text of a light profile may fail only as no IES file that the engine reads, and a profile that reads samples every side of its light.
-    static void shine(const haylen::gltf::Document& document, std::size_t profile) {
+    static void shine(const haylen::gltf::GltfDocument3D& document, std::size_t profile) {
         const std::span<const std::uint8_t> bytes = document.getLightProfileBytes(profile);
         const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
         try {
@@ -239,7 +239,7 @@ class GltfFuzzer final {
         } catch (const std::invalid_argument&) {}
     }
 
-    static void decode(const haylen::gltf::Document& document, std::size_t image) {
+    static void decode(const haylen::gltf::GltfDocument3D& document, std::size_t image) {
         try {
             const haylen::graphics::ImageDecoders decoders;
             static_cast<void>(document.decodeImage(image, 64, decoders));
@@ -287,8 +287,8 @@ class GltfFuzzer final {
             plain["accessors"][accessor]["bufferView"] = accessor;
         }
 
-        const haylen::gltf::Document document = haylen::gltf::Reader::read(glb(plain.dump(), sheet.data), "sheet.glb");
-        const haylen::gltf::DracoEncoder::Encoded encoded = haylen::gltf::DracoMeshEncoder().encode(document, document.meshes[0].primitives[0]);
+        const haylen::gltf::GltfDocument3D document = haylen::gltf::GltfReader3D::read(glb(plain.dump(), sheet.data), "sheet.glb");
+        const haylen::gltf::DracoEncoder3D::Encoded encoded = haylen::gltf::DracoMeshEncoder3D().encode(document, document.meshes[0].primitives[0]);
         haylen::core::Json compressed = sheet.document;
         compressed["extensionsUsed"] = {"KHR_draco_mesh_compression"};
         compressed["extensionsRequired"] = {"KHR_draco_mesh_compression"};
@@ -305,10 +305,10 @@ class GltfFuzzer final {
 
     // The positions and the indices keep their values, while the normals take the exponential filter, which decodes any bits.
     [[nodiscard]] static Compressed compressWithMeshopt() {
-        using Mode = haylen::gltf::MeshoptEncoder::Mode;
+        using Mode = haylen::gltf::MeshoptEncoder3D::Mode;
         const Sheet sheet;
         const std::span<const std::uint8_t> data(sheet.data);
-        const std::array<std::vector<std::uint8_t>, 3> streams{haylen::gltf::MeshoptEncoder::encode(Mode::Attributes, data.first(kAttributeBytes), 12), haylen::gltf::MeshoptEncoder::encode(Mode::Attributes, data.subspan(kAttributeBytes, kAttributeBytes), 12), haylen::gltf::MeshoptEncoder::encode(Mode::Triangles, data.subspan(kAttributeBytes * 2, kIndexBytes), 2)};
+        const std::array<std::vector<std::uint8_t>, 3> streams{haylen::gltf::MeshoptEncoder3D::encode(Mode::Attributes, data.first(kAttributeBytes), 12), haylen::gltf::MeshoptEncoder3D::encode(Mode::Attributes, data.subspan(kAttributeBytes, kAttributeBytes), 12), haylen::gltf::MeshoptEncoder3D::encode(Mode::Triangles, data.subspan(kAttributeBytes * 2, kIndexBytes), 2)};
         haylen::core::Json document = sheet.document;
         document["extensionsUsed"] = {"KHR_meshopt_compression"};
         document["extensionsRequired"] = {"KHR_meshopt_compression"};

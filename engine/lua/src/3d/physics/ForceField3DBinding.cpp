@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -33,7 +33,7 @@ ForceField3D& ForceField3DBinding::check(lua_State* L) {
 
 // Makes a field with `world:addForceField({kind, position, rotation, radius, size, strength, direction, falloff, minDistance, acceleration, replaceGravity, linearDrag, angularDrag, airDrag, density, flow, waves, flowMap, flowMapColumns, exclusions, mask, enabled})`. Its user value is the world object.
 int ForceField3DBinding::addForceField(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kFieldFields});
     Options options;
@@ -55,7 +55,7 @@ int ForceField3DBinding::addForceField(lua_State* L) {
     fields.read("flow", options.flow);
     fields.read("enabled", options.enabled);
     if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-        options.mask = BodyBinding::readCategories(L, -1, "a 3D force field", "mask");
+        options.mask = Body3DBinding::readCategories(L, -1, "a 3D force field", "mask");
     }
 
     lua_pop(L, 1);
@@ -230,7 +230,7 @@ int ForceField3DBinding::getExclusionBoxes(lua_State* L) {
 
 // Pushes the bodies around a point away from it with `world:explode({center, radius, impulse, falloff, occlusion, mask})` and returns a list of `{body, point, impulse}`.
 int ForceField3DBinding::explode(lua_State* L) {
-    haylen::physics3d::World& world = lua::Userdata::check<haylen::physics3d::World>(L, 1);
+    haylen::physics3d::PhysicsWorld3D& world = lua::Userdata::check<haylen::physics3d::PhysicsWorld3D>(L, 1);
     if (world.isDestroyed()) {
         throw std::runtime_error("The 3D physics world was destroyed.");
     }
@@ -244,7 +244,7 @@ int ForceField3DBinding::explode(lua_State* L) {
     fields.read("falloff", options.falloff);
     fields.read("occlusion", options.occlusion);
     if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-        options.mask = BodyBinding::readCategories(L, -1, "an explosion", "mask");
+        options.mask = Body3DBinding::readCategories(L, -1, "an explosion", "mask");
     }
 
     lua_pop(L, 1);
@@ -285,7 +285,7 @@ int ForceField3DBinding::getMask(lua_State* L) {
 int ForceField3DBinding::setMask(lua_State* L) {
     ForceField3D& field = check(L);
     Options options = field.getOptions();
-    options.mask = BodyBinding::readCategories(L, 3, "a 3D force field", "mask");
+    options.mask = Body3DBinding::readCategories(L, 3, "a 3D force field", "mask");
     field.setOptions(options);
     return 0;
 }

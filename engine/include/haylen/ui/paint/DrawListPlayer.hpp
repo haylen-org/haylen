@@ -9,7 +9,7 @@
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -70,7 +70,7 @@ class DrawListPlayer final {
 
     // What the segments of the frame draw, in UI coordinates, in the order the renderer took them and then the segments that no window took, for tools and tests that read where the UI draws.
     struct Drawn {
-        std::vector<graphics2d::Shape> shapes;
+        std::vector<graphics2d::Shape2D> shapes;
 
         // The boxes with the values their list gave them, which are those of a style that no single shape draws, such as a box with shadows or an outline.
         std::vector<graphics2d::DrawList2D::Box> boxes;
@@ -140,7 +140,7 @@ class DrawListPlayer final {
     static void playMark(Replay& replay, const graphics2d::DrawList2D::Mark& mark);
     static void collect(const Segment& segment, const DrawList& list, Drawn& drawn);
     static void collect(const Segment& segment, const DrawList& list, Range range, Drawn& drawn);
-    [[nodiscard]] static graphics2d::Shape transformShape(const Segment& segment, const graphics2d::Shape& shape) noexcept;
+    [[nodiscard]] static graphics2d::Shape2D transformShape(const Segment& segment, const graphics2d::Shape2D& shape) noexcept;
     [[nodiscard]] static math::Rect2D transformRect(const math::Transform2D& transform, const math::Rect2D& rect) noexcept;
     [[nodiscard]] static graphics2d::Renderer2D::Fade transformFade(const math::Transform2D& transform, const graphics2d::Renderer2D::Fade& fade) noexcept;
     [[nodiscard]] static float getMagnitude(const math::Transform2D& transform) noexcept;

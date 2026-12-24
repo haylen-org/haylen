@@ -6,9 +6,9 @@
 
 namespace haylen::animation3d {
 
-std::vector<std::string> GltfNodeNames3D::of(const gltf::Document& document) {
+std::vector<std::string> GltfNodeNames3D::of(const gltf::GltfDocument3D& document) {
     std::unordered_map<std::string_view, std::size_t> uses;
-    for (const gltf::Node& node : document.nodes) {
+    for (const gltf::GltfNode3D& node : document.nodes) {
         ++uses[node.name];
     }
 

@@ -12,7 +12,7 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`navigation2d.newGrid(width, height, layout)`](#navigation2dnewgridwidth-height-layout) | A grid of walkable cells | [NavGrid](#navgrid) |
+| [`navigation2d.newGrid(width, height, layout)`](#navigation2dnewgridwidth-height-layout) | A grid of walkable cells | [NavGrid](#navgrid2d) |
 | [`navigation2d.newGraph()`](#navigation2dnewgraph) | An empty waypoint graph | [NavGraph2D](#navgraph2d) |
 | [`navigation2d.newSourceGeometry()`](#navigation2dnewsourcegeometry) | An empty source geometry | [SourceGeometry2D](#sourcegeometry2d) |
 | [`navigation2d.buildNavMesh(geometry, settings)`](#navigation2dbuildnavmeshgeometry-settings) | A built navigation mesh | [NavMesh2D](#navmesh2d) |
@@ -53,9 +53,9 @@ A link crosses a gap that the mesh does not cover, such as a jump over a river, 
 | `kind` | `'jump'` | How a crowd crosses it: `'jump'`, `'ladder'` or `'teleport'`. |
 | `area` | `'ground'` | The area whose cost a filter gives the crossing. |
 
-## NavGrid
+## NavGrid2D
 
-A `NavGrid` is a grid of walkable cells with costs, which [`navigation2d.newGrid`](#navigation2dnewgridwidth-height-layout) returns. The methods `grid:setWalkable`, `grid:setCost` and `grid:cost` raise an error such as `Cell 9,9 is outside the navigation grid.` for a cell outside the grid.
+A `NavGrid2D` is a grid of walkable cells with costs, which [`navigation2d.newGrid`](#navigation2dnewgridwidth-height-layout) returns. The methods `grid:setWalkable`, `grid:setCost` and `grid:cost` raise an error such as `Cell 9,9 is outside the navigation grid.` for a cell outside the grid.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ A `NavGrid` is a grid of walkable cells with costs, which [`navigation2d.newGrid
 
 ### navigation2d.newGrid(width, height, layout)
 
-Returns a [`NavGrid`](#navgrid) of `width` columns and `height` rows. Every cell starts walkable with a cost of 1, and cells outside the grid count as blocked. A size that is not positive, or a grid of more than 16777216 cells, raises `A navigation grid needs a positive size of at most 16777216 cells.` The table `layout` is optional and follows the map properties of Tiled.
+Returns a [`NavGrid2D`](#navgrid2d) of `width` columns and `height` rows. Every cell starts walkable with a cost of 1, and cells outside the grid count as blocked. A size that is not positive, or a grid of more than 16777216 cells, raises `A navigation grid needs a positive size of at most 16777216 cells.` The table `layout` is optional and follows the map properties of Tiled.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -268,7 +268,7 @@ print(hit.column, hit.row, hit.point.x, hit.normal.x) -- 10 2 320.0 -1.0
 
 ### grid:dijkstraMap(sources, options)
 
-Returns a [`DijkstraMap`](#dijkstramap). For every cell, it stores the cost of the cheapest walk to the nearest source, plus the value of that source. The argument `sources` is a list of cells, and each may have a `value` field, `0` by default. Lower values attract more, so a treasure can pull harder than a lever. The table `options` is optional and takes `diagonal`, `true` by default. Blocked and unreachable cells get `math.huge`. The map keeps its grid alive, and it reads the walkability of the grid as it is when it steps. A source value that is not finite raises `A Dijkstra map source needs a finite value.`
+Returns a [`DijkstraMap2D`](#dijkstramap2d). For every cell, it stores the cost of the cheapest walk to the nearest source, plus the value of that source. The argument `sources` is a list of cells, and each may have a `value` field, `0` by default. Lower values attract more, so a treasure can pull harder than a lever. The table `options` is optional and takes `diagonal`, `true` by default. Blocked and unreachable cells get `math.huge`. The map keeps its grid alive, and it reads the walkability of the grid as it is when it steps. A source value that is not finite raises `A Dijkstra map source needs a finite value.`
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -304,7 +304,7 @@ end)
 
 ### grid:flowField(goals, options)
 
-Returns a [`FlowField`](#flowfield). For every cell, it stores the step toward the nearest goal, so any number of units move by reading the step of their cell. The argument `goals` is a list of cells. The table `options` is optional and takes `diagonal`, `true` by default. The field is a snapshot of the grid when it was computed.
+Returns a [`FlowField2D`](#flowfield2d). For every cell, it stores the step toward the nearest goal, so any number of units move by reading the step of their cell. The argument `goals` is a list of cells. The table `options` is optional and takes `diagonal`, `true` by default. The field is a snapshot of the grid when it was computed.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -339,7 +339,7 @@ end)
 
 ### grid:hierarchicalPathfinder(options)
 
-Returns a [`HierarchicalPathfinder`](#hierarchicalpathfinder) over a square grid, the HPA\* of Botea, Müller and Schaeffer. It splits the grid into square clusters joined by entrances. A search first walks a small graph of the entrances, and then only the cells along the chosen route. That makes long searches on large grids much faster than A\*. Paths are near the cheapest, usually within a few percent. The path finder keeps its grid alive and reads it on every search. Other topologies raise `Hierarchical path finding needs a square grid.` The table `options` is optional.
+Returns a [`HierarchicalPathfinder2D`](#hierarchicalpathfinder2d) over a square grid, the HPA\* of Botea, Müller and Schaeffer. It splits the grid into square clusters joined by entrances. A search first walks a small graph of the entrances, and then only the cells along the chosen route. That makes long searches on large grids much faster than A\*. Paths are near the cheapest, usually within a few percent. The path finder keeps its grid alive and reads it on every search. Other topologies raise `Hierarchical path finding needs a square grid.` The table `options` is optional.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -360,7 +360,7 @@ print(#path, cost, router.nodeCount)
 
 ### grid:hierarchicalPathfinderAsync(options)
 
-Builds a `HierarchicalPathfinder` like [`grid:hierarchicalPathfinder`](#gridhierarchicalpathfinderoptions) from a copy of the grid on a worker thread, so building one over a large map never stalls a frame. It returns a promise that resolves with the path finder. The path finder reads the grid itself once it arrives, so cells that changed after the call need [`router:update`](#routerupdatefirst-last). Wrong options and grids that are not square raise at once.
+Builds a `HierarchicalPathfinder2D` like [`grid:hierarchicalPathfinder`](#gridhierarchicalpathfinderoptions) from a copy of the grid on a worker thread, so building one over a large map never stalls a frame. It returns a promise that resolves with the path finder. The path finder reads the grid itself once it arrives, so cells that changed after the call need [`router:update`](#routerupdatefirst-last). Wrong options and grids that are not square raise at once.
 
 The options also take two keys of the call, which `grid:hierarchicalPathfinder` does not take:
 
@@ -380,9 +380,9 @@ async.spawn(function()
 end)
 ```
 
-## DijkstraMap
+## DijkstraMap2D
 
-A `DijkstraMap` is a map of distances, which [`grid:dijkstraMap`](#griddijkstramapsources-options) returns. A unit walks downhill on it, toward lower values, to reach the nearest source. The method `map:value` raises `The cell is outside the Dijkstra map.` for a cell outside the map, and `map:next` returns `nil` there.
+A `DijkstraMap2D` is a map of distances, which [`grid:dijkstraMap`](#griddijkstramapsources-options) returns. A unit walks downhill on it, toward lower values, to reach the nearest source. The method `map:value` raises `The cell is outside the Dijkstra map.` for a cell outside the map, and `map:next` returns `nil` there.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -450,9 +450,9 @@ scene.push({
 })
 ```
 
-## FlowField
+## FlowField2D
 
-A `FlowField` stores the step toward the nearest goal for every cell, which [`grid:flowField`](#gridflowfieldgoals-options) returns. A cell outside the field raises `The cell is outside the flow field.`
+A `FlowField2D` stores the step toward the nearest goal for every cell, which [`grid:flowField`](#gridflowfieldgoals-options) returns. A cell outside the field raises `The cell is outside the flow field.`
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -511,9 +511,9 @@ local field = grid:flowField({{9, 0}}, {diagonal = false})
 print(field:distance({0, 0}), field.width) -- 9.0 10
 ```
 
-## HierarchicalPathfinder
+## HierarchicalPathfinder2D
 
-A `HierarchicalPathfinder` plans long paths over clusters of a square grid, which [`grid:hierarchicalPathfinder`](#gridhierarchicalpathfinderoptions) returns. It reads its grid on every search, so after cells change, `router:update` must rebuild the clusters around them. Until then, a search whose route crosses the changed cells finds no path.
+A `HierarchicalPathfinder2D` plans long paths over clusters of a square grid, which [`grid:hierarchicalPathfinder`](#gridhierarchicalpathfinderoptions) returns. It reads its grid on every search, so after cells change, `router:update` must rebuild the clusters around them. Until then, a search whose route crosses the changed cells finds no path.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -1836,7 +1836,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `A Dijkstra map source needs a finite value.` | A source of a Dijkstra map has a `value` that is not finite. |
 | `The cell is outside the Dijkstra map.` | The method `map:value` got a cell outside the map. |
 | `A flee map needs a finite negative coefficient.` | The coefficient of `map:flee` is not negative and finite. |
-| `The cell is outside the flow field.` | A method of a `FlowField` got a cell outside the field. |
+| `The cell is outside the flow field.` | A method of a `FlowField2D` got a cell outside the field. |
 | `Hierarchical path finding needs a square grid.` | A hierarchical path finder was made for another topology. |
 | `Hierarchical path finding needs clusters of at least 2 cells.` | The `clusterSize` is below 2. |
 | `A graph point weight must be finite and at least 1.` | The weight of a graph point is out of range. |

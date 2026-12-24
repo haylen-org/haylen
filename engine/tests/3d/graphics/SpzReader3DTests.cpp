@@ -10,9 +10,9 @@
 #include <vector>
 
 #include "3d/graphics/GltfSplats3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "support/GltfFiles.hpp"
@@ -48,8 +48,8 @@ class SpzReader3DTest : public ::testing::Test {
         expectDamaged(test::SpzFiles::write(file));
     }
 
-    [[nodiscard]] static gltf::Document readGltf(const test::GltfFiles::File& file) {
-        return gltf::Reader::read(test::GltfFiles::glb(file), "models/scan.glb");
+    [[nodiscard]] static gltf::GltfDocument3D readGltf(const test::GltfFiles::File& file) {
+        return gltf::GltfReader3D::read(test::GltfFiles::glb(file), "models/scan.glb");
     }
 };
 
@@ -178,7 +178,7 @@ TEST_F(SpzReader3DTest, RefusesHeadersThatNoFileHolds) {
 TEST_F(SpzReader3DTest, ReadsTheCompressedSplatsOfAGltfFile) {
     const std::vector<std::uint8_t> spz = test::SpzFiles::write(test::SpzFiles::two(4));
     test::GltfFiles::File file = test::GltfFiles::compressedSplats(spz, 2);
-    const gltf::Document document = readGltf(file);
+    const gltf::GltfDocument3D document = readGltf(file);
     const auto& splatting = document.meshes.at(0).primitives.at(0).gaussianSplatting;
     ASSERT_TRUE(splatting.has_value());
     EXPECT_EQ(splatting->spzBufferView, std::optional<std::size_t>(3));
@@ -217,18 +217,18 @@ TEST_F(SpzReader3DTest, ReadsTheCompressedSplatsOfAGltfFile) {
 
 TEST_F(SpzReader3DTest, RefusesCompressedSplatsThatAGltfFileDescribesWrongly) {
     std::vector<std::uint8_t> spz = test::SpzFiles::write(test::SpzFiles::two(4));
-    EXPECT_THROW(static_cast<void>(GltfSplats3D::read(readGltf(test::GltfFiles::compressedSplats(spz, 3)), 0)), gltf::ReadError);
+    EXPECT_THROW(static_cast<void>(GltfSplats3D::read(readGltf(test::GltfFiles::compressedSplats(spz, 3)), 0)), gltf::GltfReadError3D);
 
     // The buffer view of the compressed splats holds no elements of accessors besides them.
     test::GltfFiles::File shared = test::GltfFiles::compressedSplats(spz, 2);
     shared.document["accessors"][3]["bufferView"] = 3;
-    EXPECT_THROW(static_cast<void>(readGltf(shared)), gltf::ReadError);
+    EXPECT_THROW(static_cast<void>(readGltf(shared)), gltf::GltfReadError3D);
     test::GltfFiles::File missing = test::GltfFiles::compressedSplats(spz, 2);
     missing.document["meshes"][0]["primitives"][0]["extensions"]["KHR_gaussian_splatting"]["extensions"]["KHR_gaussian_splatting_compression_spz_2"]["bufferView"] = 9;
-    EXPECT_THROW(static_cast<void>(readGltf(missing)), gltf::ReadError);
+    EXPECT_THROW(static_cast<void>(readGltf(missing)), gltf::GltfReadError3D);
 
     spz.resize(spz.size() - 1);
-    EXPECT_THROW(static_cast<void>(GltfSplats3D::read(readGltf(test::GltfFiles::compressedSplats(spz, 2)), 0)), gltf::ReadError);
+    EXPECT_THROW(static_cast<void>(GltfSplats3D::read(readGltf(test::GltfFiles::compressedSplats(spz, 2)), 0)), gltf::GltfReadError3D);
 }
 
 } // namespace haylen::graphics3d

@@ -6,13 +6,13 @@
 #include <format>
 #include <string>
 
-#include "3d/gltf/FormatNames.hpp"
+#include "3d/gltf/FormatNames3D.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "model/MeshRepacker.hpp"
 
 namespace haylen::tools::model {
 
-LightmapFile::Written LightmapFile::write(const gltf::Document& document, core::Json json, const Content& content) {
+LightmapFile::Written LightmapFile::write(const gltf::GltfDocument3D& document, core::Json json, const Content& content) {
     LightmapFile file(document, std::move(json), content);
     file.addPages();
     file.collectOutside();
@@ -23,11 +23,11 @@ LightmapFile::Written LightmapFile::write(const gltf::Document& document, core::
     GltfRepacker::nameScene(file.repacker.getJson(), document);
     file.addGrids();
     file.addReflections();
-    GltfRepacker::markExtension(file.repacker.getJson(), gltf::FormatNames::kLightmap, false);
+    GltfRepacker::markExtension(file.repacker.getJson(), gltf::FormatNames3D::kLightmap, false);
     return {.file = file.repacker.write(file.written, false), .droppedExtensions = file.repacker.getDroppedExtensions()};
 }
 
-LightmapFile::LightmapFile(const gltf::Document& source, core::Json json, const Content& bake) : document(source), content(bake), repacker(source, std::move(json)) {}
+LightmapFile::LightmapFile(const gltf::GltfDocument3D& source, core::Json json, const Content& bake) : document(source), content(bake), repacker(source, std::move(json)) {}
 
 void LightmapFile::addPages() {
     core::Json& json = repacker.getJson();
@@ -75,18 +75,18 @@ void LightmapFile::collectOutside() {
     }
 
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
-        const auto users = static_cast<std::size_t>(std::ranges::count(document.nodes, std::optional(mesh), &gltf::Node::mesh));
+        const auto users = static_cast<std::size_t>(std::ranges::count(document.nodes, std::optional(mesh), &gltf::GltfNode3D::mesh));
         if (placed[mesh] > 0 && placed[mesh] == users) {
             continue;
         }
 
         outsideMeshes.insert(mesh);
-        for (const gltf::Mesh::Primitive& primitive : document.meshes[mesh].primitives) {
+        for (const gltf::GltfMesh3D::Primitive& primitive : document.meshes[mesh].primitives) {
             if (primitive.material) {
                 outsideMaterials.insert(*primitive.material);
             }
 
-            for (const gltf::Mesh::Primitive::VariantMaterial& variant : primitive.variantMaterials) {
+            for (const gltf::GltfMesh3D::Primitive::VariantMaterial& variant : primitive.variantMaterials) {
                 outsideMaterials.insert(variant.material);
             }
         }
@@ -157,7 +157,7 @@ std::size_t LightmapFile::getMaterial(std::optional<std::size_t> material, std::
         list.push_back(material ? core::Json(list[*material]) : core::Json::object());
     }
 
-    list[index]["extensions"][gltf::FormatNames::kLightmap] = layers[page];
+    list[index]["extensions"][gltf::FormatNames3D::kLightmap] = layers[page];
     materials.emplace(Owner{material, page}, index);
     return index;
 }
@@ -182,7 +182,7 @@ void LightmapFile::addPlaces() {
         json["nodes"][source]["mesh"] = meshes.at({content.nodes[node].mesh, content.layout.groupPages[node]});
         if (document.nodes[source].instanceAttributes.empty()) {
             const math::Vec4 place = getPlace(node, 0);
-            json["nodes"][source]["extensions"][gltf::FormatNames::kLightmap] = {{"place", {place.x, place.y, place.z, place.w}}};
+            json["nodes"][source]["extensions"][gltf::FormatNames3D::kLightmap] = {{"place", {place.x, place.y, place.z, place.w}}};
             continue;
         }
 
@@ -191,9 +191,9 @@ void LightmapFile::addPlaces() {
             places.push_back(getPlace(node, copy));
         }
 
-        GltfRepacker::Data data{.type = gltf::Accessor::Type::Vec4, .count = places.size(), .bytes = std::vector<std::uint8_t>(places.size() * sizeof(math::Vec4))};
+        GltfRepacker::Data data{.type = gltf::GltfAccessor3D::Type::Vec4, .count = places.size(), .bytes = std::vector<std::uint8_t>(places.size() * sizeof(math::Vec4))};
         std::memcpy(data.bytes.data(), places.data(), data.bytes.size());
-        repacker.addCopyAttribute(source, gltf::Node::kLightMapPlaces, std::move(data));
+        repacker.addCopyAttribute(source, gltf::GltfNode3D::kLightMapPlaces, std::move(data));
     }
 }
 
@@ -219,11 +219,11 @@ void LightmapFile::moveLights() {
     }
 
     for (const ShadowChannels::Light& light : content.mixed) {
-        json["nodes"][light.node]["extensions"][gltf::FormatNames::kLightmap]["shadowMask"] = light.channel;
+        json["nodes"][light.node]["extensions"][gltf::FormatNames3D::kLightmap]["shadowMask"] = light.channel;
         baked.push_back({{"node", light.node}, {"mode", "mixed"}});
     }
 
-    json["extensions"][gltf::FormatNames::kLightmap] = {{"lights", std::move(baked)}};
+    json["extensions"][gltf::FormatNames3D::kLightmap] = {{"lights", std::move(baked)}};
 }
 
 void LightmapFile::copyAnimations() {
@@ -270,16 +270,16 @@ void LightmapFile::addGrids() {
             }
         }
 
-        core::Json value{{"size", toJson(grid.room.size)}, {"counts", grid.counts}, {"harmonics", addFloats(gltf::Accessor::Type::Vec3, values.size() / 3, values)}};
+        core::Json value{{"size", toJson(grid.room.size)}, {"counts", grid.counts}, {"harmonics", addFloats(gltf::GltfAccessor3D::Type::Vec3, values.size() / 3, values)}};
         if (!grid.weights.empty()) {
-            value["weights"] = addFloats(gltf::Accessor::Type::Scalar, grid.weights.size(), grid.weights);
+            value["weights"] = addFloats(gltf::GltfAccessor3D::Type::Scalar, grid.weights.size(), grid.weights);
         }
 
-        addRoom("Light probes", grid.room, gltf::FormatNames::kLightProbes, std::move(value));
+        addRoom("Light probes", grid.room, gltf::FormatNames3D::kLightProbes, std::move(value));
     }
 }
 
-std::size_t LightmapFile::addFloats(gltf::Accessor::Type type, std::size_t count, const std::vector<float>& values) {
+std::size_t LightmapFile::addFloats(gltf::GltfAccessor3D::Type type, std::size_t count, const std::vector<float>& values) {
     GltfRepacker::Data data{.type = type, .count = count, .bytes = std::vector<std::uint8_t>(values.size() * sizeof(float))};
     std::memcpy(data.bytes.data(), values.data(), data.bytes.size());
     return repacker.add(std::move(data));
@@ -293,7 +293,7 @@ void LightmapFile::addReflections() {
         }
 
         core::Json value{{"size", toJson(reflection.room.size)}, {"captureOffset", toJson(reflection.room.eye)}, {"resolution", reflection.resolution}, {"faces", faces}, {"intensity", reflection.intensity}};
-        addRoom("Reflection probe", reflection.room, gltf::FormatNames::kReflectionProbe, std::move(value));
+        addRoom("Reflection probe", reflection.room, gltf::FormatNames3D::kReflectionProbe, std::move(value));
     }
 }
 

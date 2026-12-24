@@ -40,9 +40,9 @@
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/particles/Cloth3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Fluid3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -732,7 +732,7 @@ class Render3DBenchmark final {
     static void measureEmitters3D(core::Engine& engine, BenchmarkFrames& frames, std::size_t count) {
         for (const graphics3d::Material3D::Blend blend : {graphics3d::Material3D::Blend::Additive, graphics3d::Material3D::Blend::Normal}) {
             const particles3d::EmitterConfig3D config{.rate = static_cast<float>(count) * 0.55F, .maxParticles = count, .simulation = particles3d::EmitterConfig3D::Simulation::Gpu, .lifetime = {2.0F, 2.5F}, .speed = {4.0F, 9.0F}, .spread = 1.0F, .gravity = {0.0F, -9.81F, 0.0F}, .damping = 0.2F, .startSize = {0.01F, 0.02F}, .endSize = {0.005F, 0.01F}, .colors = {{0.9F, 0.6F, 0.2F, 0.6F}}, .shape = particles3d::EmitterConfig3D::Shape::Cone, .shapeSize = {1.0F, 0.0F, 0.0F}, .blend = blend};
-            const std::shared_ptr<particles3d::Emitter3D> fountain = engine.getService<particles3d::Particles3DPlugin>().makeEmitter(config);
+            const std::shared_ptr<particles3d::ParticleEmitter3D> fountain = engine.getService<particles3d::Particles3DPlugin>().makeEmitter(config);
             const std::string name = std::format("3D view, {} particles on the GPU, {}", count, blend == graphics3d::Material3D::Blend::Additive ? "without a sort" : "sorted by depth");
             // clang-format off
             const auto update = [fountain] { fountain->update(static_cast<float>(BenchmarkFrames::kFrameSeconds)); };
@@ -979,7 +979,7 @@ class Render3DBenchmark final {
         const graphics3d::Material3D plastic = graphics3d::Material3D::create({.roughness = 0.5F});
         static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::box({.size = {12.0F, 0.2F, 12.0F}, .tangents = false})), .materials = {graphics3d::Material3D::create({.roughness = 0.9F})}, .transform = math::Mat4::compose({0.0F, -0.1F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
 
-        // The 7 floats of each toy, its position and its rotation, as `physics3d::World::readTransforms` writes them.
+        // The 7 floats of each toy, its position and its rotation, as `physics3d::PhysicsWorld3D::readTransforms` writes them.
         auto toys = std::make_shared<std::vector<graphics3d::MeshInstance3D>>();
         auto places = std::make_shared<std::vector<float>>(static_cast<std::size_t>(kToys) * graphics3d::RenderWorld3D::kTransformFloats);
         for (int index = 0; index < kToys; ++index) {

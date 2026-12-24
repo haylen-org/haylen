@@ -12,14 +12,14 @@
 #include <vector>
 
 #include "haylen/2d/animation/Animator2D.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/NodeDrawer2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
-#include "haylen/2d/particles/EmitterConfig.hpp"
+#include "haylen/2d/particles/EmitterConfig2D.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Variant.hpp"
@@ -75,8 +75,8 @@ TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
     const nodes2d::Node2D hidden = tree->add({.visible = false});
     static_cast<void>(add(hidden.add({}), "sprite2d", {{"texture", "units/tank.png"}}));
 
-    Camera camera;
-    camera.anchor = Camera::Anchor::TopLeft;
+    Camera2D camera;
+    camera.anchor = Camera2D::Anchor::TopLeft;
     std::size_t inside = 0;
     NodeDrawer2D::Result result;
     // clang-format off
@@ -106,15 +106,15 @@ TEST_F(NodeDrawer2DTest, KeepsTheNodesWhoseGlowOrShadowReachesIntoTheView) {
     static_cast<void>(add(tree->add({.position = {-20.0F, 100.0F}}), "sprite2d", {{"texture", "units/tank.png"}}));
     const nodes2d::Node2D glowingNode = tree->add({.position = {-20.0F, 200.0F}});
     const nodes::Component glowing = add(glowingNode, "sprite2d", {{"texture", "units/tank.png"}});
-    Sprite lit = getGraphics().getSprite(glowing);
+    Sprite2D lit = getGraphics().getSprite(glowing);
     lit.effect.glowSize = 32.0F;
     getGraphics().setSprite(glowing, lit);
     static_cast<void>(add(tree->add({.position = {100.0F, -80.0F}}), "text2d", {{"text", "Tank"}}));
     static_cast<void>(add(tree->add({.position = {300.0F, -80.0F}}), "text2d", {{"text", "Tank"}, {"shadowOffset", {0.0F, 80.0F}}, {"shadowColor", "#FF000000"}}));
     static_cast<void>(add(tree->add({.position = {500.0F, -80.0F}, .scale = {0.25F, 0.25F}}), "text2d", {{"text", "Tank"}, {"shadowOffset", {0.0F, 80.0F}}, {"shadowColor", "#FF000000"}}));
 
-    Camera camera;
-    camera.anchor = Camera::Anchor::TopLeft;
+    Camera2D camera;
+    camera.anchor = Camera2D::Anchor::TopLeft;
     NodeDrawer2D::Result result;
     debug::Picking picking;
     picking.select({.owner = debug::Picking::ownerOf(tree.get()), .item = glowingNode.getKey()});
@@ -146,7 +146,7 @@ TEST_F(NodeDrawer2DTest, ShowsTexturesAndSpritesThatCodeGives) {
     getGraphics().setTexture(sprite, made);
     EXPECT_EQ(getGraphics().getSprite(sprite).texture, made);
 
-    Sprite shown = getGraphics().getSprite(sprite);
+    Sprite2D shown = getGraphics().getSprite(sprite);
     shown.source = {1.0F, 2.0F, 3.0F, 2.0F};
     getGraphics().setSprite(sprite, shown);
     const math::Vec4 source = sprite.get("source").getVec4();
@@ -176,8 +176,8 @@ TEST_F(NodeDrawer2DTest, DrawsTheLightsAndOccludersOfNodesInLitCanvases) {
     static_cast<void>(add(tree->add({.position = {-600.0F, 0.0F}}), "occluder2d", {{"points", {{0.0F, 0.0F}, {10.0F, 0.0F}}}, {"closed", false}}));
     static_cast<void>(add(tree->add({}), "occluder2d"));
 
-    Camera camera;
-    camera.anchor = Camera::Anchor::TopLeft;
+    Camera2D camera;
+    camera.anchor = Camera2D::Anchor::TopLeft;
     NodeDrawer2D::Result lit;
     NodeDrawer2D::Result plain;
     std::size_t allocations = 0;
@@ -238,7 +238,7 @@ TEST_F(NodeDrawer2DTest, CutsFramesFromNinePieces) {
     EXPECT_THROW(static_cast<void>(add(node, "frame2d", {{"texture", "units/tank.png"}, {"pieces", eight}})), std::invalid_argument);
     static_cast<void>(add(node, "frame2d", {{"texture", "units/tank.png"}, {"pieces", pieces}, {"size", {64.0F, 32.0F}}}));
 
-    Camera camera;
+    Camera2D camera;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
         fixture.engine().getService<Renderer2D>().beginWorld(camera);
@@ -283,7 +283,7 @@ TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
     plugin.setEmitter(particles, {.texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4)), .rate = 600.0F});
     fixture.frames(10);
 
-    const std::shared_ptr<particles2d::Emitter> emitter = plugin.getEmitter(particles);
+    const std::shared_ptr<particles2d::ParticleEmitter2D> emitter = plugin.getEmitter(particles);
     ASSERT_NE(emitter, nullptr);
     EXPECT_GT(emitter->getCount(), 0U);
     test::VectorExpectations::expectNear(emitter->position, {55.0F, 20.0F});
@@ -332,7 +332,7 @@ TEST_F(NodeDrawer2DTest, MirrorsParticlesWithTheirNode) {
         const nodes::Component particles = add(node, "particles2d");
         plugin.setEmitter(particles, {.texture = texture, .rate = 600.0F, .speed = {50.0F, 50.0F}, .direction = std::atan2(-40.0F, 30.0F), .spread = 0.0F});
         fixture.frames(3);
-        const std::shared_ptr<particles2d::Emitter> emitter = plugin.getEmitter(particles);
+        const std::shared_ptr<particles2d::ParticleEmitter2D> emitter = plugin.getEmitter(particles);
         ASSERT_GT(emitter->getCount(), 0U);
         EXPECT_NEAR(emitter->getParticle(0).velocity.x, velocity.x, 1e-2F);
         EXPECT_NEAR(emitter->getParticle(0).velocity.y, velocity.y, 1e-2F);

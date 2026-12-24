@@ -14,11 +14,11 @@
 #include "3d/graphics/ModelScene3D.hpp"
 #include "3d/graphics/RgbdLight3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
-#include "haylen/3d/gltf/Accessor.hpp"
-#include "haylen/3d/gltf/Buffer.hpp"
-#include "haylen/3d/gltf/Image.hpp"
-#include "haylen/3d/gltf/Node.hpp"
-#include "haylen/3d/gltf/Writer.hpp"
+#include "haylen/3d/gltf/GltfAccessor3D.hpp"
+#include "haylen/3d/gltf/GltfBuffer3D.hpp"
+#include "haylen/3d/gltf/GltfImage3D.hpp"
+#include "haylen/3d/gltf/GltfNode3D.hpp"
+#include "haylen/3d/gltf/GltfWriter3D.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Result.hpp"
@@ -43,7 +43,7 @@ struct ModelExporter3D::Work {
     std::vector<graphics::Device::TargetLight> faces{};
 
     // The encoder of an export with Draco, or null.
-    const gltf::DracoEncoder* draco = nullptr;
+    const gltf::DracoEncoder3D* draco = nullptr;
 };
 
 void ModelExporter3D::encode(const Source& source, std::span<const nodes3d::Node3D> nodes, const ModelExport3D& options, ModelExport3D::Callback done, core::Lifetime owner) {
@@ -182,7 +182,7 @@ void ModelExporter3D::encodeFaces(const std::shared_ptr<Work>& work) {
 }
 
 void ModelExporter3D::keepFaces(const std::shared_ptr<Work>& work, Faces faces) {
-    gltf::Document& document = work->plan.document;
+    gltf::GltfDocument3D& document = work->plan.document;
     std::array<std::size_t, 6> images{};
     for (std::size_t face = 0; face < images.size(); ++face) {
         images[face] = document.images.size();
@@ -191,7 +191,7 @@ void ModelExporter3D::keepFaces(const std::shared_ptr<Work>& work, Faces faces) 
     }
 
     for (const std::size_t node : work->plan.reflections[work->reflection].nodes) {
-        gltf::Node::ReflectionProbe& probe = *document.nodes[node].reflectionProbe;
+        gltf::GltfNode3D::ReflectionProbe& probe = *document.nodes[node].reflectionProbe;
         probe.faces = images;
         probe.intensity *= faces.scale;
     }
@@ -267,7 +267,7 @@ ModelExporter3D::Faces ModelExporter3D::encodeLight(const std::vector<graphics::
     return made;
 }
 
-std::vector<std::uint8_t> ModelExporter3D::write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options, const gltf::DracoEncoder* draco) {
+std::vector<std::uint8_t> ModelExporter3D::write(ModelPlan3D& plan, const std::vector<std::vector<std::uint8_t>>& images, const ModelExport3D& options, const gltf::DracoEncoder3D* draco) {
     ModelAccessors3D accessors(plan.document, options, draco);
     for (std::size_t mesh = 0; mesh < plan.meshes.size(); ++mesh) {
         ModelMeshes3D::write(plan, mesh, accessors);
@@ -292,16 +292,16 @@ std::vector<std::uint8_t> ModelExporter3D::write(ModelPlan3D& plan, const std::v
     // A file starts with the signature of its format, and those of JPEG files start with this byte.
     constexpr std::uint8_t kJpegStart = 0xFF;
     for (std::size_t place = 0; place < images.size(); ++place) {
-        gltf::Image& image = plan.document.images[place];
+        gltf::GltfImage3D& image = plan.document.images[place];
         if (images[place].front() == kJpegStart) {
             image.mimeType = "image/jpeg";
         }
 
-        image.storage = gltf::Buffer::Storage::BufferView;
+        image.storage = gltf::GltfBuffer3D::Storage::BufferView;
         image.bufferView = accessors.addBytes(std::as_bytes(std::span(images[place])));
     }
 
-    return gltf::Writer::write(plan.document);
+    return gltf::GltfWriter3D::write(plan.document);
 }
 
 void ModelExporter3D::writeSkin(ModelPlan3D& plan, std::size_t skin, ModelAccessors3D& accessors) {
@@ -319,12 +319,12 @@ void ModelExporter3D::writeSkin(ModelPlan3D& plan, std::size_t skin, ModelAccess
         matrices[last + 15] = 1.0F;
     }
 
-    plan.document.skins[skin].inverseBindMatrices = accessors.addFloats(matrices, gltf::Accessor::Type::Mat4, ModelAccessors3D::Use::Values);
+    plan.document.skins[skin].inverseBindMatrices = accessors.addFloats(matrices, gltf::GltfAccessor3D::Type::Mat4, ModelAccessors3D::Use::Values);
 }
 
 // The attributes besides the transform keep names of the app, which start with an underscore, and stand in the order of their names.
 void ModelExporter3D::writeCopies(ModelPlan3D& plan, const ModelPlan3D::Copies& copies, ModelAccessors3D& accessors) {
-    using Type = gltf::Accessor::Type;
+    using Type = gltf::GltfAccessor3D::Type;
     const Copies3D& source = copies.copies;
     const std::size_t attributes = source.getAttributeCount();
     std::vector<float> translations;
@@ -364,7 +364,7 @@ void ModelExporter3D::writeCopies(ModelPlan3D& plan, const ModelPlan3D::Copies& 
         }
     }
 
-    std::vector<gltf::Mesh::Attribute>& made = plan.document.nodes[copies.node].instanceAttributes;
+    std::vector<gltf::GltfMesh3D::Attribute>& made = plan.document.nodes[copies.node].instanceAttributes;
     // clang-format off
     const auto add = [&made, &accessors](std::string name, const std::vector<float>& floats, Type type) {
         if (!floats.empty()) {
@@ -381,7 +381,7 @@ void ModelExporter3D::writeCopies(ModelPlan3D& plan, const ModelPlan3D::Copies& 
 
     add("_COLOR_0", tints, Type::Vec4);
     add("_CUSTOM_DATA", data, Type::Vec4);
-    add(std::string(gltf::Node::kLightMapPlaces), places, Type::Vec4);
+    add(std::string(gltf::GltfNode3D::kLightMapPlaces), places, Type::Vec4);
 }
 
 // The light of the file takes the intensity of the grid, which the file does not hold.
@@ -395,10 +395,10 @@ void ModelExporter3D::writeLightProbes(ModelPlan3D& plan, const ModelPlan3D::Lig
         }
     }
 
-    gltf::Node::LightProbes& made = *plan.document.nodes[source.node].lightProbes;
-    made.harmonics = accessors.addFloats(light, gltf::Accessor::Type::Vec3, ModelAccessors3D::Use::Values);
+    gltf::GltfNode3D::LightProbes& made = *plan.document.nodes[source.node].lightProbes;
+    made.harmonics = accessors.addFloats(light, gltf::GltfAccessor3D::Type::Vec3, ModelAccessors3D::Use::Values);
     if (!source.probes.getWeights().empty()) {
-        made.weights = accessors.addFloats(source.probes.getWeights(), gltf::Accessor::Type::Scalar, ModelAccessors3D::Use::Values);
+        made.weights = accessors.addFloats(source.probes.getWeights(), gltf::GltfAccessor3D::Type::Scalar, ModelAccessors3D::Use::Values);
     }
 }
 

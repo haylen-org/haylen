@@ -4,7 +4,7 @@
 #include <memory>
 #include <optional>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
@@ -27,8 +27,8 @@ class CharacterMotion3D {
     // Reads the velocity of the ground again, which moved since the last move, such as a platform.
     virtual void refreshGround() = 0;
 
-    [[nodiscard]] virtual Body::Transform getTransform() const = 0;
-    virtual void setTransform(const Body::Transform& value) = 0;
+    [[nodiscard]] virtual Body3D::Transform getTransform() const = 0;
+    virtual void setTransform(const Body3D::Transform& value) = 0;
     [[nodiscard]] virtual CharacterGround3D::Found getGround() const = 0;
 
     // Switches to a solid shape of the backend unless it overlaps the geometry around the character, and tells whether it switched.

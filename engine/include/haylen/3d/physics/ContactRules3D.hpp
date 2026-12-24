@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/3d/physics/CollisionFilter.hpp"
+#include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/ContactListener3D.hpp"
 
 namespace haylen::physics3d {
@@ -42,8 +42,8 @@ struct ContactRules3D {
     // Throws `std::invalid_argument` with a sentence that names the rule for a rule without categories or groups, a material that gives no value, and a friction or restitution that is negative or not finite.
     void validate() const;
 
-    [[nodiscard]] bool ignores(const CollisionFilter& first, const CollisionFilter& second) const noexcept;
-    void adjust(const CollisionFilter& first, const CollisionFilter& second, ContactListener3D::Settings& settings) const noexcept;
+    [[nodiscard]] bool ignores(const CollisionFilter3D& first, const CollisionFilter3D& second) const noexcept;
+    void adjust(const CollisionFilter3D& first, const CollisionFilter3D& second, ContactListener3D::Settings& settings) const noexcept;
 
   private:
     // Tells whether the categories of two bodies hold the two sides of a rule, in either order.

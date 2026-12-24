@@ -16,7 +16,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/3d/procedural/TileGrid3D.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
 #include "haylen/3d/terrain/TileOrientation3D.hpp"
 #include "haylen/3d/terrain/Tileset3D.hpp"
@@ -111,14 +111,14 @@ TEST_F(TileMap3DTest, TakesAGridOfTilesWithItsQuarterTurns) {
         grid.setTile({turns, 1, 0}, {.tile = 1, .turns = turns});
     }
 
-    const spatial3d::Cell corner{-2, 3, 17};
+    const spatial3d::Cell3D corner{-2, 3, 17};
     map.setTile({2, 4, 17}, {.tile = 0});
     map.setTiles(grid, corner);
     EXPECT_EQ(map.size(), 4U);
 
     std::vector<math::Mat4> placements;
     for (int x = 0; x < 4; ++x) {
-        const spatial3d::Cell cell{corner.x + x, corner.y + 1, corner.z};
+        const spatial3d::Cell3D cell{corner.x + x, corner.y + 1, corner.z};
         ASSERT_EQ(map.getTile(cell).tile, 1);
         placements.push_back(map.getPlacement(cell, map.getTile(cell).orientation));
     }
@@ -135,11 +135,11 @@ TEST_F(TileMap3DTest, FillsAndEmptiesCellsAcrossItsChunks) {
     EXPECT_EQ(map.getChunks().size(), 4U);
     EXPECT_EQ(map.getTile({-2, 1, 16}), (TileMap3D::Tile{.tile = 2, .orientation = {Direction::Back, 1}}));
     EXPECT_EQ(map.getTile({-3, 1, 16}).tile, TileMap3D::Tile::kEmpty);
-    EXPECT_EQ(map.getExtent(), std::pair(spatial3d::Cell{-2, 0, 15}, spatial3d::Cell{3, 1, 17}));
+    EXPECT_EQ(map.getExtent(), std::pair(spatial3d::Cell3D{-2, 0, 15}, spatial3d::Cell3D{3, 1, 17}));
 
     map.fill({-1000, -1000, -1000}, {-1, 1000, 1000}, {});
     EXPECT_EQ(map.getChunks().size(), 2U);
-    EXPECT_EQ(map.getExtent(), std::pair(spatial3d::Cell{0, 0, 15}, spatial3d::Cell{3, 1, 17}));
+    EXPECT_EQ(map.getExtent(), std::pair(spatial3d::Cell3D{0, 0, 15}, spatial3d::Cell3D{3, 1, 17}));
 
     const std::uint64_t revision = map.getRevision();
     EXPECT_THROW(map.setTile({0, 0, 0}, {.tile = 3}), std::out_of_range);
@@ -161,8 +161,8 @@ TEST_F(TileMap3DTest, FindsTheFirstFullCellAlongARay) {
     const math::Vec3 start{102.0F, 1.0F, 10.0F};
     const std::optional<TileMap3D::Hit> hit = map.raycast({start, {0.0F, 0.0F, -2.0F}, 180.0F});
     ASSERT_TRUE(hit.has_value());
-    EXPECT_EQ(hit->cell, (spatial3d::Cell{40, 0, 0}));
-    EXPECT_EQ(hit->neighbor, (spatial3d::Cell{39, 0, 0}));
+    EXPECT_EQ(hit->cell, (spatial3d::Cell3D{40, 0, 0}));
+    EXPECT_EQ(hit->neighbor, (spatial3d::Cell3D{39, 0, 0}));
     EXPECT_EQ(hit->side, Direction::Left);
     EXPECT_NEAR(hit->distance, 90.0F, 0.01F);
     EXPECT_NEAR(hit->fraction, 0.5F, 0.001F);
@@ -177,7 +177,7 @@ TEST_F(TileMap3DTest, FindsTheFirstFullCellAlongARay) {
     ASSERT_TRUE(inside.has_value());
     EXPECT_EQ(inside->distance, 0.0F);
     EXPECT_EQ(inside->side, Direction::Up);
-    EXPECT_EQ(inside->neighbor, (spatial3d::Cell{50, 1, 0}));
+    EXPECT_EQ(inside->neighbor, (spatial3d::Cell3D{50, 1, 0}));
 }
 
 // What bounces off a block starts on one of its sides and leaves it behind, on the borders of the chunks too, while a ray that heads into the block meets that side.
@@ -191,8 +191,8 @@ TEST_F(TileMap3DTest, LeavesTheBlockWhoseSideARayStartsOn) {
 
     const std::optional<TileMap3D::Hit> hit = blocks.raycast({{16.0F, 0.5F, 0.5F}, {-0.1F, -1.0F, 0.0F}});
     ASSERT_TRUE(hit.has_value());
-    EXPECT_EQ(hit->cell, (spatial3d::Cell{15, 0, 0}));
-    EXPECT_EQ(hit->neighbor, (spatial3d::Cell{16, 0, 0}));
+    EXPECT_EQ(hit->cell, (spatial3d::Cell3D{15, 0, 0}));
+    EXPECT_EQ(hit->neighbor, (spatial3d::Cell3D{16, 0, 0}));
     EXPECT_EQ(hit->side, Direction::Right);
 }
 

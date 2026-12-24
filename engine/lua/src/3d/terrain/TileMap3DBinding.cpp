@@ -13,9 +13,9 @@
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/MeshData3DBinding.hpp"
 #include "3d/graphics/MeshTools3DBinding.hpp"
-#include "3d/navigation/GeometryBinding.hpp"
+#include "3d/navigation/SourceGeometry3DBinding.hpp"
 #include "3d/procedural/TileGrid3DBinding.hpp"
-#include "3d/spatial/CellBinding.hpp"
+#include "3d/spatial/Cell3DBinding.hpp"
 #include "3d/terrain/Tileset3DBinding.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -32,12 +32,12 @@
 
 namespace haylen::lua::terrain3d {
 
-using haylen::spatial3d::Cell;
+using haylen::spatial3d::Cell3D;
 using haylen::terrain3d::TileMap3D;
 using haylen::terrain3d::TileMapBake3D;
 using haylen::terrain3d::TileOrientation3D;
 using haylen::terrain3d::Tileset3D;
-using lua::spatial3d::CellBinding;
+using lua::spatial3d::Cell3DBinding;
 
 TileOrientation3D TileMap3DBinding::readOrientation(lua_State* L, int index) {
     TileOrientation3D orientation;
@@ -87,18 +87,18 @@ int TileMap3DBinding::tileRotation(lua_State* L) {
 
 int TileMap3DBinding::setTile(lua_State* L) {
     TileMap3D& map = lua::Userdata::check<TileMap3D>(L, 1);
-    map.setTile(CellBinding::read(L, 2), readTile(L, 3, map));
+    map.setTile(Cell3DBinding::read(L, 2), readTile(L, 3, map));
     return 0;
 }
 
 int TileMap3DBinding::fill(lua_State* L) {
     TileMap3D& map = lua::Userdata::check<TileMap3D>(L, 1);
-    map.fill(CellBinding::read(L, 2), CellBinding::read(L, 3), readTile(L, 4, map));
+    map.fill(Cell3DBinding::read(L, 2), Cell3DBinding::read(L, 3), readTile(L, 4, map));
     return 0;
 }
 
 int TileMap3DBinding::tileAt(lua_State* L) {
-    const TileMap3D::Tile tile = lua::Userdata::check<TileMap3D>(L, 1).getTile(CellBinding::read(L, 2));
+    const TileMap3D::Tile tile = lua::Userdata::check<TileMap3D>(L, 1).getTile(Cell3DBinding::read(L, 2));
     lua_pushinteger(L, tile.tile);
     lua_pushinteger(L, tile.orientation.turns);
     lua::Stack::push(L, tile.orientation.up);
@@ -107,7 +107,7 @@ int TileMap3DBinding::tileAt(lua_State* L) {
 
 // Takes the cells of a `TileGrid3D` with `setTiles(grid[, corner])`.
 int TileMap3DBinding::setTiles(lua_State* L) {
-    const Cell corner = lua_isnoneornil(L, 3) ? Cell{} : CellBinding::read(L, 3);
+    const Cell3D corner = lua_isnoneornil(L, 3) ? Cell3D{} : Cell3DBinding::read(L, 3);
     lua::Userdata::check<TileMap3D>(L, 1).setTiles(lua::Userdata::check<haylen::procedural3d::TileGrid3D>(L, 2), corner);
     return 0;
 }
@@ -120,7 +120,7 @@ int TileMap3DBinding::clear(lua_State* L) {
 TileMap3D::Region TileMap3DBinding::readRegion(lua_State* L, const lua::Options& fields) {
     TileMap3D::Region region;
     if (fields.push("corner")) {
-        region.corner = CellBinding::read(L, lua_gettop(L));
+        region.corner = Cell3DBinding::read(L, lua_gettop(L));
         lua_pop(L, 1);
     }
 
@@ -135,7 +135,7 @@ int TileMap3DBinding::readCells(lua_State* L) {
     const TileMap3D::Region region = readRegion(L, lua::Options(L, 2, {std::span(kRegionFields).first(4)}));
     const std::vector<TileMap3D::Tile> cells = map.readCells(region);
     lua_createtable(L, 0, static_cast<int>(kRegionFields.size()));
-    CellBinding::push(L, region.corner);
+    Cell3DBinding::push(L, region.corner);
     lua_setfield(L, -2, "corner");
     lua_pushinteger(L, region.width);
     lua_setfield(L, -2, "width");
@@ -191,18 +191,18 @@ int TileMap3DBinding::writeCells(lua_State* L) {
 }
 
 int TileMap3DBinding::cellAt(lua_State* L) {
-    CellBinding::push(L, lua::Userdata::check<TileMap3D>(L, 1).getCell(lua::Stack::read<haylen::math::Vec3>(L, 2)));
+    Cell3DBinding::push(L, lua::Userdata::check<TileMap3D>(L, 1).getCell(lua::Stack::read<haylen::math::Vec3>(L, 2)));
     return 1;
 }
 
 int TileMap3DBinding::centerOf(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<TileMap3D>(L, 1).getCenter(CellBinding::read(L, 2)));
+    lua::Stack::push(L, lua::Userdata::check<TileMap3D>(L, 1).getCenter(Cell3DBinding::read(L, 2)));
     return 1;
 }
 
 int TileMap3DBinding::placement(lua_State* L) {
     const TileMap3D& map = lua::Userdata::check<TileMap3D>(L, 1);
-    lua::Stack::push(L, map.getTransform() * map.getPlacement(CellBinding::read(L, 2), readOrientation(L, 3)));
+    lua::Stack::push(L, map.getTransform() * map.getPlacement(Cell3DBinding::read(L, 2), readOrientation(L, 3)));
     return 1;
 }
 
@@ -214,11 +214,11 @@ int TileMap3DBinding::raycast(lua_State* L) {
     }
 
     lua_createtable(L, 0, 7);
-    CellBinding::push(L, hit->cell);
+    Cell3DBinding::push(L, hit->cell);
     lua_setfield(L, -2, "cell");
     lua::Stack::push(L, hit->side);
     lua_setfield(L, -2, "side");
-    CellBinding::push(L, hit->neighbor);
+    Cell3DBinding::push(L, hit->neighbor);
     lua_setfield(L, -2, "neighbor");
     lua::Stack::push(L, hit->point);
     lua_setfield(L, -2, "point");
@@ -330,16 +330,16 @@ int TileMap3DBinding::getTileCount(lua_State* L) {
 
 // Returns `{min, max}`, the lowest and the highest cell of the box around the tiles, or nil for an empty map.
 int TileMap3DBinding::getExtent(lua_State* L) {
-    const std::optional<std::pair<Cell, Cell>> extent = lua::Userdata::check<TileMap3D>(L, 1).getExtent();
+    const std::optional<std::pair<Cell3D, Cell3D>> extent = lua::Userdata::check<TileMap3D>(L, 1).getExtent();
     if (!extent) {
         lua_pushnil(L);
         return 1;
     }
 
     lua_createtable(L, 0, 2);
-    CellBinding::push(L, extent->first);
+    Cell3DBinding::push(L, extent->first);
     lua_setfield(L, -2, "min");
-    CellBinding::push(L, extent->second);
+    Cell3DBinding::push(L, extent->second);
     lua_setfield(L, -2, "max");
     return 1;
 }

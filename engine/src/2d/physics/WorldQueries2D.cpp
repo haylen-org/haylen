@@ -38,7 +38,7 @@ Simulation2D::Collect WorldQueries2D::toCollect(Collect collect) noexcept {
     return collect == Collect::Any ? Simulation2D::Collect::Any : Simulation2D::Collect::Closest;
 }
 
-Simulation2D::QueryFilter WorldQueries2D::resolveFilter(const QueryFilter2D& filter) {
+Simulation2D::QueryFilter WorldQueries2D::resolveFilter(const PhysicsQueryFilter2D& filter) {
     ignored.clear();
     for (const Body2D& body : filter.ignore) {
         if (body.getWorld() != &world || !body.isValid()) {
@@ -67,7 +67,7 @@ RaycastHit2D WorldQueries2D::toHit(const Simulation2D::Hit& hit, float length) c
 }
 
 // The `accept` function runs once the simulation finished, in order from the start of the cast, so it may run any code.
-std::optional<RaycastHit2D> WorldQueries2D::finish(std::vector<RaycastHit2D>& candidates, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
+std::optional<RaycastHit2D> WorldQueries2D::finish(std::vector<RaycastHit2D>& candidates, const PhysicsQueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
     std::ranges::sort(candidates, &isBefore);
     if (hits != nullptr) {
         hits->clear();
@@ -88,7 +88,7 @@ std::optional<RaycastHit2D> WorldQueries2D::finish(std::vector<RaycastHit2D>& ca
     return std::nullopt;
 }
 
-std::optional<RaycastHit2D> WorldQueries2D::castRay(const math::Ray2D& ray, Collect collect, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
+std::optional<RaycastHit2D> WorldQueries2D::castRay(const math::Ray2D& ray, Collect collect, const PhysicsQueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
     const Simulation2D& simulation = world.getSimulation();
     QueryValidator2D::checkRay(ray, world.getPixelsPerMeter());
     const Simulation2D::QueryFilter resolved = resolveFilter(filter);
@@ -116,7 +116,7 @@ std::optional<RaycastHit2D> WorldQueries2D::castRay(const math::Ray2D& ray, Coll
     return finish(level.hits, filter, hits);
 }
 
-std::optional<RaycastHit2D> WorldQueries2D::castShape(const CollisionShape2D& shape, const Body2D::Transform& start, math::Vec2 motion, Collect collect, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
+std::optional<RaycastHit2D> WorldQueries2D::castShape(const CollisionShape2D& shape, const Body2D::Transform& start, math::Vec2 motion, Collect collect, const PhysicsQueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
     const Simulation2D& simulation = world.getSimulation();
     const float scale = world.getPixelsPerMeter();
     QueryValidator2D::checkTransform(start, scale);
@@ -157,35 +157,35 @@ void WorldQueries2D::toBodies(std::vector<Body2D>& bodies) const {
     }
 }
 
-void WorldQueries2D::overlapShape(const CollisionShape2D& shape, const Body2D::Transform& transform, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+void WorldQueries2D::overlapShape(const CollisionShape2D& shape, const Body2D::Transform& transform, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter) {
     const Simulation2D& simulation = world.getSimulation();
     QueryValidator2D::checkTransform(transform, world.getPixelsPerMeter());
     simulation.overlapShape(shape, transform, resolveFilter(filter), found);
     toBodies(bodies);
 }
 
-void WorldQueries2D::queryPoint(math::Vec2 point, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+void WorldQueries2D::queryPoint(math::Vec2 point, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter) {
     const Simulation2D& simulation = world.getSimulation();
     QueryValidator2D::checkPoint("point", point, world.getPixelsPerMeter());
     simulation.queryPoint(point, resolveFilter(filter), found);
     toBodies(bodies);
 }
 
-void WorldQueries2D::queryCircle(const math::Circle2D& circle, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+void WorldQueries2D::queryCircle(const math::Circle2D& circle, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter) {
     const Simulation2D& simulation = world.getSimulation();
     QueryValidator2D::checkCircle(circle, world.getPixelsPerMeter());
     simulation.queryCircle(circle, resolveFilter(filter), found);
     toBodies(bodies);
 }
 
-void WorldQueries2D::queryRect(const math::Rect2D& rect, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+void WorldQueries2D::queryRect(const math::Rect2D& rect, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter) {
     const Simulation2D& simulation = world.getSimulation();
     QueryValidator2D::checkRect(rect, world.getPixelsPerMeter());
     simulation.queryRect(rect, resolveFilter(filter), found);
     toBodies(bodies);
 }
 
-void WorldQueries2D::pick(math::Vec2 point, float radius, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+void WorldQueries2D::pick(math::Vec2 point, float radius, std::vector<Body2D>& bodies, const PhysicsQueryFilter2D& filter) {
     const Simulation2D& simulation = world.getSimulation();
     const float scale = world.getPixelsPerMeter();
     QueryValidator2D::checkPoint("point", point, scale);
@@ -194,7 +194,7 @@ void WorldQueries2D::pick(math::Vec2 point, float radius, std::vector<Body2D>& b
     toBodies(bodies);
 }
 
-void WorldQueries2D::prepareBatch(const RayBatch2D& batch, const QueryFilter2D& filter) const {
+void WorldQueries2D::prepareBatch(const RayBatch2D& batch, const PhysicsQueryFilter2D& filter) const {
     if (filter.accept) {
         throw std::invalid_argument("A ray batch of a 2D world takes no \"accept\" function, since its rays run on the threads of the job system.");
     }
@@ -225,7 +225,7 @@ void WorldQueries2D::castBatchRays(RayBatch2D& batch, std::size_t begin, std::si
     }
 }
 
-void WorldQueries2D::raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter) {
+void WorldQueries2D::raycastBatch(RayBatch2D& batch, const PhysicsQueryFilter2D& filter) {
     prepareBatch(batch, filter);
     const Simulation2D::QueryFilter resolved = resolveFilter(filter);
     core::JobSystem* jobs = world.getJobs();
@@ -242,7 +242,7 @@ void WorldQueries2D::raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter
 }
 
 // The batch keeps its own copy of the bodies it ignores, since the filter of the call ends before the batch.
-void WorldQueries2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion, core::Lifetime owner) {
+void WorldQueries2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const PhysicsQueryFilter2D& filter, std::function<void()> completion, core::Lifetime owner) {
     core::JobSystem* jobs = world.getJobs();
     if (jobs == nullptr) {
         throw std::logic_error("A 2D physics world casts a ray batch in the background only with the job system of the engine.");

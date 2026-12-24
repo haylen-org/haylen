@@ -4,8 +4,8 @@
 #include <utility>
 
 #include "3d/physics/QueryValidator3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Senses3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 
 namespace haylen::physics3d {
 

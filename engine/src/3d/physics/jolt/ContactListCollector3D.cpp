@@ -3,7 +3,7 @@
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/ManifoldBetweenTwoFaces.h>
 
-#include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
@@ -30,9 +30,9 @@ void ContactListCollector3D::AddHit(const JPH::CollideShapeResult& result) {
         }
     }
 
-    Simulation::Hit hit = queries.makeHit(result, 0.0F);
+    Simulation3D::Hit hit = queries.makeHit(result, 0.0F);
     for (JPH::ContactPoints::size_type point = 0; point < onShape.size(); ++point) {
-        hit.point = Converter::fromJolt(onBody[point]);
+        hit.point = Converter3D::fromJolt(onBody[point]);
         hit.depth = (onShape[point] - onBody[point]).Dot(axis);
         hits.push_back(hit);
     }

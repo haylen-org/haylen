@@ -12,9 +12,9 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Hearing2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Senses2D.hpp"
 #include "haylen/2d/physics/Sight2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
@@ -30,15 +30,15 @@ class Senses2DTest : public ::testing::Test {
     static constexpr std::uint32_t kPlayers = 2;
 
     // A guard of 20 units, which looks along positive x by default.
-    [[nodiscard]] static Body2D addGuard(World2D& world, math::Vec2 position = {}) {
+    [[nodiscard]] static Body2D addGuard(PhysicsWorld2D& world, math::Vec2 position = {}) {
         return world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}), .position = position});
     }
 
-    [[nodiscard]] static Body2D addPlayer(World2D& world, math::Vec2 position) {
+    [[nodiscard]] static Body2D addPlayer(PhysicsWorld2D& world, math::Vec2 position) {
         return world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 40.0F}}), .filter = {.category = kPlayers}, .position = position});
     }
 
-    [[nodiscard]] static Body2D addWall(World2D& world, math::Vec2 position) {
+    [[nodiscard]] static Body2D addWall(PhysicsWorld2D& world, math::Vec2 position) {
         return world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{10.0F, 200.0F}}), .position = position});
     }
 
@@ -65,7 +65,7 @@ class Senses2DTest : public ::testing::Test {
 };
 
 TEST_F(Senses2DTest, SeesTheBodiesInItsConeWithAClearLine) {
-    World2D world({.gravity = {}}, backend);
+    PhysicsWorld2D world({.gravity = {}}, backend);
     Senses2D senses(world);
     const Body2D guard = addGuard(world);
     Body2D player = addPlayer(world, {200.0F, 0.0F});
@@ -99,7 +99,7 @@ TEST_F(Senses2DTest, SeesTheBodiesInItsConeWithAClearLine) {
 }
 
 TEST_F(Senses2DTest, HearsMufflesAndBlocksNoises) {
-    World2D world({.gravity = {}}, backend);
+    PhysicsWorld2D world({.gravity = {}}, backend);
     Senses2D senses(world);
     const Body2D guard = addGuard(world);
     const Body2D player = addPlayer(world, {200.0F, 0.0F});
@@ -126,7 +126,7 @@ TEST_F(Senses2DTest, HearsMufflesAndBlocksNoises) {
 }
 
 TEST_F(Senses2DTest, RestsWhileItsBodyIsOff) {
-    World2D world({.gravity = {}}, backend);
+    PhysicsWorld2D world({.gravity = {}}, backend);
     Senses2D senses(world);
     Body2D guard = addGuard(world);
     const Body2D player = addPlayer(world, {200.0F, 0.0F});
@@ -149,7 +149,7 @@ TEST_F(Senses2DTest, RestsWhileItsBodyIsOff) {
 
 TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
     test::EngineFixture fixture;
-    World2D world({.gravity = {}}, backend);
+    PhysicsWorld2D world({.gravity = {}}, backend);
     Senses2D senses(world);
     const Body2D guard = addGuard(world);
     Body2D player = addPlayer(world, {200.0F, 0.0F});
@@ -159,7 +159,7 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&sight](haylen::core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginWorld(haylen::graphics2d::Camera{});
+        renderer.beginWorld(haylen::graphics2d::Camera2D{});
         graphics2d::DebugDraw2D drawing(renderer, *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
         sight.debugDraw(drawing.getClient());
     }));
@@ -183,7 +183,7 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
 
 TEST_F(Senses2DTest, LooksWithAThousandSightsInEveryStepWithoutAllocating) {
     test::EngineFixture fixture;
-    World2D world({.gravity = {}}, backend, &fixture.engine().getJobs());
+    PhysicsWorld2D world({.gravity = {}}, backend, &fixture.engine().getJobs());
     Senses2D senses(world);
     std::vector<std::unique_ptr<Sight2D>> sights;
     for (int row = 0; row < 25; ++row) {
@@ -202,14 +202,14 @@ TEST_F(Senses2DTest, LooksWithAThousandSightsInEveryStepWithoutAllocating) {
 }
 
 TEST_F(Senses2DTest, RefusesOptionsOutOfTheirRange) {
-    World2D world({.gravity = {}}, backend);
+    PhysicsWorld2D world({.gravity = {}}, backend);
     Senses2D senses(world);
     const Body2D guard = addGuard(world);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { Sight2D sight(senses, {.body = guard, .range = 0.0F}); }), "The range of a 2D sight must be a finite number of world units above zero.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { Hearing2D hearing(senses, {.body = guard, .occlusion = 2.0F}); }), "The occlusion of a 2D hearing must be a number from 0 to 1.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { senses.reportNoise({.position = {}, .range = 10.0F, .loudness = -1.0F, .source = std::nullopt, .team = std::nullopt}); }), "The loudness of a noise must be a number from 0 to 1.");
 
-    World2D other({.gravity = {}}, backend);
+    PhysicsWorld2D other({.gravity = {}}, backend);
     const Body2D stranger = addGuard(other);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { Sight2D sight(senses, {.body = stranger}); }), "The body of a 2D sight must be a live body of the world of its senses.");
 }

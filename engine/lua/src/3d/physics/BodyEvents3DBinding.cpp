@@ -4,8 +4,8 @@
 
 #include <utility>
 
+#include "3d/physics/PhysicsWorld3DBinding.hpp"
 #include "3d/physics/Vehicle3DBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -36,7 +36,7 @@ void BodyEvents3DBinding::pushEvent(lua_State* L, const BodyEvents3D::Event& eve
     if (sensed) {
         lua_createtable(L, 0, 5);
     } else {
-        WorldBinding::pushContact(L, event.contact);
+        PhysicsWorld3DBinding::pushContact(L, event.contact);
     }
 
     Vehicle3DBinding::pushBody(L, event.contact.first);

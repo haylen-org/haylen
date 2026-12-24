@@ -9,7 +9,7 @@
 
 #include <cstddef>
 
-#include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
@@ -22,18 +22,18 @@ class VehicleConstraintBuilder3D final {
     // Returns the settings of the constraint of the options of a vehicle, without its wheels and its controller.
     template <typename Options> [[nodiscard]] static JPH::VehicleConstraintSettings describe(const Options& options) {
         JPH::VehicleConstraintSettings settings;
-        settings.mUp = Converter::toJolt(options.up).Normalized();
-        settings.mForward = Converter::toJolt(options.forward).Normalized();
+        settings.mUp = Converter3D::toJolt(options.up).Normalized();
+        settings.mForward = Converter3D::toJolt(options.forward).Normalized();
         settings.mMaxPitchRollAngle = options.maxPitchRollAngle;
         return settings;
     }
 
     // Sets what every wheel has, its place, suspension and size, on the settings of a wheel of its kind.
     template <typename Wheel> static void setWheel(JPH::WheelSettings& target, const Wheel& wheel) {
-        target.mPosition = Converter::toJolt(wheel.position);
-        target.mSuspensionDirection = Converter::toJolt(wheel.suspensionDirection).Normalized();
-        target.mWheelUp = Converter::toJolt(wheel.up).Normalized();
-        target.mWheelForward = Converter::toJolt(wheel.forward).Normalized();
+        target.mPosition = Converter3D::toJolt(wheel.position);
+        target.mSuspensionDirection = Converter3D::toJolt(wheel.suspensionDirection).Normalized();
+        target.mWheelUp = Converter3D::toJolt(wheel.up).Normalized();
+        target.mWheelForward = Converter3D::toJolt(wheel.forward).Normalized();
         target.mSuspensionMinLength = wheel.suspensionMinLength;
         target.mSuspensionMaxLength = wheel.suspensionMaxLength;
         target.mSuspensionSpring.mFrequency = wheel.suspensionFrequency;

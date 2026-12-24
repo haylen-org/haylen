@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "3d/graphics/GltfMesh3D.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "3d/graphics/GltfMeshReader3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/ModelTool.hpp"
@@ -68,17 +68,17 @@ TEST_F(BooleanBakerTest, CutsADoorIntoTheWallThatTakesTheResult) {
     ASSERT_EQ(bake({"--node", "Wall", "--with", "Door", "--operation", "subtract", "--output", "models/open.glb"}), 0) << errors.str();
 
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-    const gltf::Document document = gltf::Reader::read(*package, "models/open.glb");
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, "models/open.glb");
     ASSERT_TRUE(document.nodes[1].mesh.has_value());
     EXPECT_NE(document.nodes[1].mesh, document.nodes[3].mesh);
     EXPECT_FALSE(document.nodes[2].mesh.has_value());
 
-    const graphics3d::MeshData3D wall = graphics3d::GltfMesh3D::read(document, *document.nodes[1].mesh, 0, {}).mesh.data;
+    const graphics3d::MeshData3D wall = graphics3d::GltfMeshReader3D::read(document, *document.nodes[1].mesh, 0, {}).mesh.data;
     EXPECT_NEAR(test::MeshChecks3D::getVolume(wall), 5.0F, 1e-3F);
     EXPECT_TRUE(test::MeshChecks3D::isClosed(wall));
-    EXPECT_NEAR(test::MeshChecks3D::getVolume(graphics3d::GltfMesh3D::read(document, *document.nodes[3].mesh, 0, {}).mesh.data), 6.0F, 1e-3F);
+    EXPECT_NEAR(test::MeshChecks3D::getVolume(graphics3d::GltfMeshReader3D::read(document, *document.nodes[3].mesh, 0, {}).mesh.data), 6.0F, 1e-3F);
 
-    const std::vector<gltf::Mesh::Primitive>& primitives = document.meshes[*document.nodes[1].mesh].primitives;
+    const std::vector<gltf::GltfMesh3D::Primitive>& primitives = document.meshes[*document.nodes[1].mesh].primitives;
     ASSERT_EQ(primitives.size(), 2U);
     EXPECT_EQ(primitives[0].material, 0U);
     EXPECT_EQ(primitives[1].material, 1U);

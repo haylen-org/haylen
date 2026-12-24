@@ -3,13 +3,13 @@
 #include <algorithm>
 #include <cmath>
 
-#include "2d/graphics/FrameStorage.hpp"
+#include "2d/graphics/FrameStorage2D.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics2d {
 
-const PathTessellation::Triangles& PolygonTessellation2D::getBands(const PolygonShape2D& shape, math::Vec2 size, float pixel, const Bands& bands) {
+const PathTessellation2D::Triangles& PolygonTessellation2D::getBands(const PolygonShape2D& shape, math::Vec2 size, float pixel, const Bands& bands) {
     bool current = false;
     Build& build = find(shape, size, pixel, false, bands, current);
     if (!current) {
@@ -20,7 +20,7 @@ const PathTessellation::Triangles& PolygonTessellation2D::getBands(const Polygon
     return build.triangles;
 }
 
-const PathTessellation::Triangles& PolygonTessellation2D::getGlass(const PolygonShape2D& shape, math::Vec2 size, float pixel, float margin, float depth) {
+const PathTessellation2D::Triangles& PolygonTessellation2D::getGlass(const PolygonShape2D& shape, math::Vec2 size, float pixel, float margin, float depth) {
     Bands bands;
     bands.add(margin, math::Color::transparent());
     bands.add(-depth, math::Color::transparent());
@@ -39,7 +39,7 @@ const PathTessellation::Triangles& PolygonTessellation2D::getGlass(const Polygon
         const std::size_t point = index % count;
         const math::Vec2 normal = normals[(point + count - 1) % count] + normals[point];
         const math::Vec2 unit = normal.isZero() ? normals[point] : normal / normal.getLength();
-        GpuVertex& vertex = build.triangles.vertices[index];
+        GpuVertex2D& vertex = build.triangles.vertices[index];
         vertex.uv[0] = depths[index / count];
         vertex.uv[1] = 0.0F;
         vertex.color = math::Color{unit.x * 0.5F + 0.5F, unit.y * 0.5F + 0.5F, 0.0F, 1.0F}.toRgba8();
@@ -59,7 +59,7 @@ std::span<const math::Vec2> PolygonTessellation2D::getOutline(const PolygonShape
     front.start(points, normals, distance > 0.0F ? OutlineFront2D::Side::Outside : OutlineFront2D::Side::Inside);
     front.advance(std::fabs(distance));
     front.collectCorners(corners);
-    FrameStorage::reserveFor(moved, corners.size());
+    FrameStorage2D::reserveFor(moved, corners.size());
     for (const std::uint32_t corner : corners) {
         moved.push_back(front.getPosition(corner));
     }
@@ -147,7 +147,7 @@ void PolygonTessellation2D::flatten(const PolygonShape2D& shape, math::Vec2 size
         const float bend = std::max(bendOf(pair.start), bendOf(pair.finish));
         const int steps = std::clamp(static_cast<int>(std::ceil(std::sqrt(std::min(0.75F * bend / (kFlatness * pixel), static_cast<float>(kMaxSteps * kMaxSteps))))), 1, kMaxSteps);
         const math::RoundedPolygon2D::Curve curve = pair.at(progress);
-        FrameStorage::reserveFor(flat, flat.size() + static_cast<std::size_t>(steps));
+        FrameStorage2D::reserveFor(flat, flat.size() + static_cast<std::size_t>(steps));
         for (int step = 0; step < steps; ++step) {
             addPoint(curve.evaluate(static_cast<float>(step) / static_cast<float>(steps)), least);
         }
@@ -174,8 +174,8 @@ void PolygonTessellation2D::roundCorners() {
         return;
     }
 
-    FrameStorage::reserveFor(points, count);
-    FrameStorage::reserveFor(normals, count);
+    FrameStorage2D::reserveFor(points, count);
+    FrameStorage2D::reserveFor(normals, count);
     // clang-format off
     const auto normalOf = [this, count](std::size_t index) {
         const math::Vec2 along = flat[(index + 1) % count] - flat[index];
@@ -197,16 +197,16 @@ void PolygonTessellation2D::addCorner(math::Vec2 point, math::Vec2 before, math:
         const float turn = math::Math::atan2(math::Vec2::cross(before, after), math::Vec2::dot(before, after));
         const int steps = static_cast<int>(std::ceil(std::fabs(turn) / kRoundStep));
         for (int step = 1; step < steps; ++step) {
-            FrameStorage::append(points, point);
-            FrameStorage::append(normals, before.rotated(turn * static_cast<float>(step) / static_cast<float>(steps)));
+            FrameStorage2D::append(points, point);
+            FrameStorage2D::append(normals, before.rotated(turn * static_cast<float>(step) / static_cast<float>(steps)));
         }
     }
 
-    FrameStorage::append(points, point);
-    FrameStorage::append(normals, after);
+    FrameStorage2D::append(points, point);
+    FrameStorage2D::append(normals, after);
 }
 
-void PolygonTessellation2D::buildBands(const Bands& bands, math::Vec2 size, PathTessellation::Triangles& triangles) {
+void PolygonTessellation2D::buildBands(const Bands& bands, math::Vec2 size, PathTessellation2D::Triangles& triangles) {
     triangles.vertices.clear();
     triangles.indices.clear();
     const std::size_t count = points.size();
@@ -214,7 +214,7 @@ void PolygonTessellation2D::buildBands(const Bands& bands, math::Vec2 size, Path
         return;
     }
 
-    FrameStorage::reserveFor(triangles.vertices, count * bands.count);
+    FrameStorage2D::reserveFor(triangles.vertices, count * bands.count);
     triangles.vertices.resize(count * bands.count);
     outer.start(points, normals, OutlineFront2D::Side::Outside);
     inner.start(points, normals, OutlineFront2D::Side::Inside);
@@ -230,7 +230,7 @@ void PolygonTessellation2D::buildBands(const Bands& bands, math::Vec2 size, Path
         }
     }
 
-    FrameStorage::reserveFor(triangles.indices, count * bands.count * 6);
+    FrameStorage2D::reserveFor(triangles.indices, count * bands.count * 6);
     for (std::size_t edge = 0; edge + 1 < bands.count; ++edge) {
         for (std::size_t point = 0; point < count; ++point) {
             const auto from = static_cast<std::uint32_t>(edge * count + point);
@@ -245,7 +245,7 @@ void PolygonTessellation2D::buildBands(const Bands& bands, math::Vec2 size, Path
     }
 }
 
-void PolygonTessellation2D::placeEdge(OutlineFront2D& front, const Edge& edge, std::size_t index, math::Vec2 size, PathTessellation::Triangles& triangles) {
+void PolygonTessellation2D::placeEdge(OutlineFront2D& front, const Edge& edge, std::size_t index, math::Vec2 size, PathTessellation2D::Triangles& triangles) {
     front.advance(std::fabs(edge.distance));
     const std::uint32_t color = edge.color.toRgba8();
     const std::size_t count = points.size();
@@ -255,19 +255,19 @@ void PolygonTessellation2D::placeEdge(OutlineFront2D& front, const Edge& edge, s
     }
 }
 
-void PolygonTessellation2D::fillInside(const OutlineFront2D& front, std::size_t edge, PathTessellation::Triangles& triangles) {
+void PolygonTessellation2D::fillInside(const OutlineFront2D& front, std::size_t edge, PathTessellation2D::Triangles& triangles) {
     front.collectCorners(corners);
     const std::size_t first = edge * points.size();
     moved.clear();
-    FrameStorage::reserveFor(moved, corners.size());
+    FrameStorage2D::reserveFor(moved, corners.size());
     for (const std::uint32_t corner : corners) {
-        const GpuVertex& vertex = triangles.vertices[first + corner];
+        const GpuVertex2D& vertex = triangles.vertices[first + corner];
         moved.push_back({vertex.position[0], vertex.position[1]});
     }
 
     const std::array<std::uint32_t, 1> counts{static_cast<std::uint32_t>(moved.size())};
     triangulator.triangulate(moved, counts);
-    FrameStorage::reserveFor(triangles.indices, triangles.indices.size() + triangulator.getTriangles().size());
+    FrameStorage2D::reserveFor(triangles.indices, triangles.indices.size() + triangulator.getTriangles().size());
     for (const std::uint32_t point : triangulator.getTriangles()) {
         triangles.indices.push_back(static_cast<std::uint32_t>(first) + corners[point]);
     }

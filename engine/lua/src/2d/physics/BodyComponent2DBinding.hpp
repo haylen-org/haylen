@@ -31,7 +31,7 @@ class BodyComponent2DBinding final {
     }
 
     // Pushes the object of the physics world, or nil while Lua holds none, and returns whether it holds one.
-    static bool pushWorldObject(lua_State* L, const haylen::physics2d::World2D* world);
+    static bool pushWorldObject(lua_State* L, const haylen::physics2d::PhysicsWorld2D* world);
 
   private:
     // The physics world objects of the state, by the address of their world, held weakly, so a component hands out its body with the world object of its tree.

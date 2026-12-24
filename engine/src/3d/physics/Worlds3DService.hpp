@@ -6,8 +6,8 @@
 #include "3d/physics/ServiceTypes3D.hpp"
 #include "haylen/3d/physics/BodyTransform3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -28,7 +28,7 @@ class Worlds3DService final : public physics::WorldsService<ServiceTypes3D> {
     void queryBox(HaylenHandle world, math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) override;
 
   private:
-    [[nodiscard]] std::shared_ptr<physics3d::World> getWorldOfTree(std::uint64_t tree) override;
+    [[nodiscard]] std::shared_ptr<physics3d::PhysicsWorld3D> getWorldOfTree(std::uint64_t tree) override;
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> requireShape(HaylenHandle shape) const override;
 
     Physics3DPlugin& plugin;

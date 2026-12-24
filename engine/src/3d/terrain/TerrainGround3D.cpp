@@ -5,9 +5,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/3d/physics/Backend.hpp"
+#include "haylen/3d/physics/Backend3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/core/Result.hpp"
 
 namespace haylen::terrain3d {
@@ -41,8 +41,8 @@ bool TerrainGround3D::isBuilding() const noexcept {
     return std::ranges::any_of(slabs, [](const std::shared_ptr<Slab>& slab) { return slab->building || slab->built; });
 }
 
-std::vector<physics3d::Body> TerrainGround3D::getBodies() const {
-    std::vector<physics3d::Body> bodies;
+std::vector<physics3d::Body3D> TerrainGround3D::getBodies() const {
+    std::vector<physics3d::Body3D> bodies;
     for (const std::shared_ptr<Slab>& slab : slabs) {
         if (slab->body.isValid()) {
             bodies.push_back(slab->body);
@@ -59,7 +59,7 @@ physics3d::CollisionShape3D::Settings TerrainGround3D::makeSettings(const Terrai
     return {.geometry = std::move(field)};
 }
 
-void TerrainGround3D::update(const std::shared_ptr<physics3d::World>& world, const TerrainSource3D& source, bool enabled) {
+void TerrainGround3D::update(const std::shared_ptr<physics3d::PhysicsWorld3D>& world, const TerrainSource3D& source, bool enabled) {
     if (world != attached) {
         clear();
         attached = world;
@@ -124,7 +124,7 @@ void TerrainGround3D::place(Slab& slab, bool enabled) {
         }
     } else {
         slab.position = slab.terrain->getOptions().position;
-        slab.body = attached->addBody({.type = physics3d::Body::Type::Static, .shape = shape, .position = slab.position, .friction = friction, .restitution = restitution, .enabled = enabled});
+        slab.body = attached->addBody({.type = physics3d::Body3D::Type::Static, .shape = shape, .position = slab.position, .friction = friction, .restitution = restitution, .enabled = enabled});
     }
 
     slab.held = slab.revision;

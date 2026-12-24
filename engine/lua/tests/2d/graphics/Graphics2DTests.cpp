@@ -172,7 +172,7 @@ TEST_F(Graphics2DTest, CreatesAndEditsSprites) {
     EXPECT_EQ(lua("sprite.texture = graphics.whiteTexture() return sprite.texture == graphics.whiteTexture()"), "true");
     EXPECT_EQ(lua("local before = sprite.flipDiagonal sprite.flipDiagonal = true return tostring(before) .. ' ' .. tostring(sprite.flipDiagonal) .. ' ' .. tostring(graphics2d.newSprite(hero, {flipDiagonal = true}).flipDiagonal)"), "false true true");
     EXPECT_EQ(lua("local before = sprite.tilt sprite.tilt = 1 return before .. ' ' .. sprite.tilt .. ' ' .. graphics2d.newSprite(hero, {tilt = 0.5}).tilt"), "0.0 1.0 0.5");
-    EXPECT_NE(lua("return graphics2d.newSprite(hero, {speed = 3})").find("Sprite\" has no writable property \"speed\""), std::string::npos);
+    EXPECT_NE(lua("return graphics2d.newSprite(hero, {speed = 3})").find("Sprite2D\" has no writable property \"speed\""), std::string::npos);
     EXPECT_NE(lua("sprite.blend = 'burn'").find("error: "), std::string::npos);
     EXPECT_NE(lua("return graphics2d.newSprite('hero')").find("error: "), std::string::npos);
     EXPECT_EQ(lua("return graphics2d.newSprite(hero).width"), "0.0");
@@ -394,7 +394,7 @@ TEST_F(Graphics2DTest, DrawsParallaxLayers) {
     EXPECT_EQ(lua("local x = layer:offset(camera) return x .. ' ' .. layer:scrolled().x .. ' ' .. layer.limits.width .. ' ' .. layer.size.x .. ' ' .. layer.repeatSize.x .. ' ' .. layer.source.width .. ' ' .. layer.color:toHex() .. ' ' .. layer.autoscroll.x"), "70.0 20.0 100.0 32.0 40.0 8.0 #80FFFFFF 10.0");
     EXPECT_EQ(render("graphics2d.beginWorld(camera) layer:draw(camera, {layer = -1})"), "nil");
     EXPECT_GT(std::stoi(lua("return graphics2d.stats().sprites")), 40);
-    EXPECT_NE(lua("graphics2d.newParallax(hero, {speed = 1})").find("Parallax\" has no writable property \"speed\""), std::string::npos);
+    EXPECT_NE(lua("graphics2d.newParallax(hero, {speed = 1})").find("Parallax2D\" has no writable property \"speed\""), std::string::npos);
     EXPECT_NE(render("graphics2d.beginWorld(camera) layer.size = {0, 8} layer.repeatSize = {0, 0} layer:draw(camera)").find("A parallax layer needs a positive size to repeat."), std::string::npos);
 }
 
@@ -512,7 +512,7 @@ TEST_F(Graphics2DTest, LightsShadowsNormalMapsAndMetaballs) {
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawMetaballs({0, 0}, 4, {threshold = 2})").find("A metaball threshold must be between 0 and 1."), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawMetaballs({0, 0}, 4, {size = 2})").find("Unknown option \"size\""), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.draw(hero, 0, 0, {lightMask = 256})").find("integer out of range"), std::string::npos);
-    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera(), {postProcess = {materials = {1}}})").find("haylen.Material expected"), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera(), {postProcess = {materials = {1}}})").find("haylen.Material2D expected"), std::string::npos);
 }
 
 // Frames that light, shadow, post-process, capture, blend, write changing text and UI and run scene transitions reuse or release every GPU object they need.

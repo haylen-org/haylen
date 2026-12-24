@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `27c3e3b2bb7701cb4214e0badbc72f7336dc81440769e9e7a0d7e949c8361b1f`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `a9209117d7ec9994dce454d626cd5d4faca170e66aa7344f1c951a1beff3c505`.
 #pragma once
 
 #include <cstddef>
@@ -7,7 +7,7 @@
 #include <string_view>
 
 #include "haylen/2d/navigation/BakeSettings2D.hpp"
-#include "haylen/2d/navigation/Geometry2D.hpp"
+#include "haylen/2d/navigation/NavGeometry2D.hpp"
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation2D.h"
@@ -35,8 +35,8 @@ class Backend2DClient final {
         return haylen::core::ContractValues::fromC(table->getName(self));
     }
 
-    [[nodiscard]] NavMesh2DClient bake(const Geometry2D& geometry, const BakeSettings2D& settings) const {
-        const HaylenNavigation2DGeometry2D geometryValue = Geometry2D::toC(geometry);
+    [[nodiscard]] NavMesh2DClient bake(const NavGeometry2D& geometry, const BakeSettings2D& settings) const {
+        const HaylenNavigation2DNavGeometry2D geometryValue = NavGeometry2D::toC(geometry);
         const HaylenNavigation2DBakeSettings2D settingsValue = BakeSettings2D::toC(settings);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;

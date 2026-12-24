@@ -6,10 +6,10 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/particles/Effect.hpp"
-#include "haylen/2d/particles/ImageShape.hpp"
-#include "haylen/2d/particles/ModuleProvider.hpp"
-#include "haylen/2d/particles/ModulesClient.hpp"
+#include "haylen/2d/particles/ImageShape2D.hpp"
+#include "haylen/2d/particles/Module2DProvider.hpp"
+#include "haylen/2d/particles/Modules2DClient.hpp"
+#include "haylen/2d/particles/ParticleEffect2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -69,9 +69,9 @@ TEST(Particles2DTest, CreatesAndConfiguresEmittersFromLua) {
 
 // A module of particles that a plugin adds in C++ changes the emitters whose options name it in a script.
 TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
-    class Counter final : public haylen::particles2d::ModuleProvider {
+    class Counter final : public haylen::particles2d::Module2DProvider {
       public:
-        void update(const haylen::particles2d::ModuleClient::Step& step) override {
+        void update(const haylen::particles2d::Module2DClient::Step& step) override {
             particles += step.count;
         }
 
@@ -89,7 +89,7 @@ TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
     // The engine keeps the entry until it stops, so the module outlives the fixture.
     Counter counter;
     test::LuaFixture fixture;
-    static_cast<void>(fixture.engine().getClient<haylen::particles2d::ModulesClient>().add("test.counter", counter.getClient(), 0));
+    static_cast<void>(fixture.engine().getClient<haylen::particles2d::Modules2DClient>().add("test.counter", counter.getClient(), 0));
 
     // clang-format off
     fixture.runLua(R"(
@@ -277,8 +277,8 @@ TEST(Particles2DTest, CreatesSystemsTrailsAndImageShapes) {
 
     // Options that C++ leaves out are the same as no options.
     haylen::assets::Manager& manager = fixture.engine().getAssets();
-    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::ImageShape>>("imageShape2d", "images/dot.png", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::ImageShape>>("imageShape2d", "images/dot.png"));
-    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::Effect>>("particles2d", "effects/spark.particles", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::Effect>>("particles2d", "effects/spark.particles"));
+    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::ImageShape2D>>("imageShape2d", "images/dot.png", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::ImageShape2D>>("imageShape2d", "images/dot.png"));
+    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::ParticleEffect2D>>("particles2d", "effects/spark.particles", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::ParticleEffect2D>>("particles2d", "effects/spark.particles"));
 }
 
 TEST(Particles2DTest, LoadsEffectFilesForLua) {

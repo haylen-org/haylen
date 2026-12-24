@@ -120,7 +120,7 @@ Body2D::MassData ContractTypes2D::fromContract(const Simulation2DClient::MassDat
 }
 
 // A material without a one-way direction crosses with a zero one, which no one-way material holds.
-Simulation2DClient::Material ContractTypes2D::toContract(const Material2D& value) noexcept {
+Simulation2DClient::Material ContractTypes2D::toContract(const PhysicsMaterial2D& value) noexcept {
     return {
         .density = value.density,
         .friction = value.friction,
@@ -131,8 +131,8 @@ Simulation2DClient::Material ContractTypes2D::toContract(const Material2D& value
     };
 }
 
-Material2D ContractTypes2D::fromContract(const Simulation2DClient::Material& value) noexcept {
-    Material2D material;
+PhysicsMaterial2D ContractTypes2D::fromContract(const Simulation2DClient::Material& value) noexcept {
+    PhysicsMaterial2D material;
     material.density = value.density;
     material.friction = value.friction;
     material.restitution = value.restitution;

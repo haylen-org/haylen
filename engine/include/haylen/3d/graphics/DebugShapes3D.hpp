@@ -14,9 +14,9 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/spatial/AabbTree3D.hpp"
-#include "haylen/3d/spatial/Bvh.hpp"
-#include "haylen/3d/spatial/MeshBvh.hpp"
-#include "haylen/3d/spatial/Octree.hpp"
+#include "haylen/3d/spatial/Bvh3D.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
+#include "haylen/3d/spatial/Octree3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -70,9 +70,9 @@ class DebugShapes3D final {
     static void drawTangents(DebugDraw3D& target, const Mesh3D& mesh, const math::Mat4& transform, float length, math::Color color, const DebugDraw3D::Style& style);
 
     // The boxes of the nodes of a tree, fainter with each level below the root: the cells of an octree and the boxes that hold the entries or triangles of the others.
-    static void drawTree(DebugDraw3D& target, const spatial3d::Octree& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style);
-    static void drawTree(DebugDraw3D& target, const spatial3d::Bvh& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style);
-    static void drawTree(DebugDraw3D& target, const spatial3d::MeshBvh& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style);
+    static void drawTree(DebugDraw3D& target, const spatial3d::Octree3D& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style);
+    static void drawTree(DebugDraw3D& target, const spatial3d::Bvh3D& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style);
+    static void drawTree(DebugDraw3D& target, const spatial3d::MeshBvh3D& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style);
     static void drawTree(DebugDraw3D& target, const spatial3d::AabbTree3D& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style);
 
   private:

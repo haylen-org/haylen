@@ -3,7 +3,7 @@
 #include <array>
 #include <string_view>
 
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 struct lua_State;
@@ -31,8 +31,8 @@ class Animation2DBinding final {
     [[nodiscard]] static float readFramesPerSecond(lua_State* L, const lua::Options& fields, int index);
 
     // Reads a frame of `fromFrames`, a source rectangle or a table with its source and its data.
-    [[nodiscard]] static haylen::animation2d::SpriteFrame readFrame(lua_State* L, int index, float duration);
-    static void pushFrame(lua_State* L, const haylen::animation2d::SpriteFrame& frame);
+    [[nodiscard]] static haylen::animation2d::SpriteFrame2D readFrame(lua_State* L, int index, float duration);
+    static void pushFrame(lua_State* L, const haylen::animation2d::SpriteFrame2D& frame);
 
     static int fromGrid(lua_State* L);
     static int fromFrames(lua_State* L);

@@ -2,7 +2,7 @@
 
 #include <array>
 
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -12,7 +12,7 @@ namespace haylen::graphics2d {
 class PathBounds2D final {
   public:
     // Returns the smallest rectangle around the lines, curves and arcs of the path, and an empty one at the origin for a path without any.
-    [[nodiscard]] static math::Rect2D measure(const Path& path);
+    [[nodiscard]] static math::Rect2D measure(const Path2D& path);
 
   private:
     // The four points of a cubic curve.
@@ -22,7 +22,7 @@ class PathBounds2D final {
     void lineTo(math::Vec2 point) noexcept;
     void quadraticTo(math::Vec2 control, math::Vec2 point) noexcept;
     void cubicTo(math::Vec2 first, math::Vec2 second, math::Vec2 point) noexcept;
-    void arc(const Path::Arc& part) noexcept;
+    void arc(const Path2D::Arc& part) noexcept;
     void close() noexcept;
 
     // Starts an outline where the command goes on from, unless one is open.

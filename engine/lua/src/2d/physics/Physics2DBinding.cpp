@@ -7,24 +7,24 @@
 #include <stdexcept>
 #include <string>
 
-#include "2d/physics/AssemblyBinding.hpp"
-#include "2d/physics/BodyBinding.hpp"
+#include "2d/physics/Assembly2DBinding.hpp"
+#include "2d/physics/Body2DBinding.hpp"
 #include "2d/physics/BodyComponent2DBinding.hpp"
 #include "2d/physics/BodyEvents2DBinding.hpp"
 #include "2d/physics/Character2DBinding.hpp"
 #include "2d/physics/CollisionShape2DBinding.hpp"
-#include "2d/physics/DestructionBinding.hpp"
-#include "2d/physics/FluidBinding.hpp"
-#include "2d/physics/ForceFieldBinding.hpp"
-#include "2d/physics/GrabberBinding.hpp"
-#include "2d/physics/JointBinding.hpp"
+#include "2d/physics/Destruction2DBinding.hpp"
+#include "2d/physics/Fluid2DBinding.hpp"
+#include "2d/physics/ForceField2DBinding.hpp"
+#include "2d/physics/Grabber2DBinding.hpp"
+#include "2d/physics/Joint2DBinding.hpp"
+#include "2d/physics/PhysicsWorld2DBinding.hpp"
+#include "2d/physics/PhysicsWorldQuery2DBinding.hpp"
 #include "2d/physics/Senses2DBinding.hpp"
 #include "2d/physics/TileCollision2DBinding.hpp"
-#include "2d/physics/VehicleBinding.hpp"
-#include "2d/physics/WorldBinding.hpp"
-#include "2d/physics/WorldRaycastBinding.hpp"
+#include "2d/physics/Vehicle2DBinding.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
@@ -95,13 +95,13 @@ int Physics2DBinding::world(lua_State* L) {
     haylen::nodes::World& nodesWorld = lua::nodes::WorldBinding::check(L, 1);
     haylen::physics2d::Physics2DPlugin& physics = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>();
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kWorldFields});
-    std::shared_ptr<haylen::physics2d::World2D> held = physics.findWorld(nodesWorld);
+    std::shared_ptr<haylen::physics2d::PhysicsWorld2D> held = physics.findWorld(nodesWorld);
     if (held && fields) {
         throw std::logic_error("The world already has a 2D physics world. Destroy it with \"destroy\" before you give the world one with other options.");
     }
 
     if (held && lua::nodes::WorldBinding::pushPart(L, nodesWorld, haylen::physics2d::Physics2DPlugin::kWorldPart)) {
-        if (lua::Userdata::checkShared<haylen::physics2d::World2D>(L, -1) == held) {
+        if (lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, -1) == held) {
             return 1;
         }
 
@@ -129,8 +129,8 @@ int Physics2DBinding::world(lua_State* L) {
         held = physics.createWorld(nodesWorld, settings, readBackend(L, 2));
     }
 
-    lua::Userdata::emplace<haylen::physics2d::World2D>(L, held);
-    WorldBinding::resetState(L, -1);
+    lua::Userdata::emplace<haylen::physics2d::PhysicsWorld2D>(L, held);
+    PhysicsWorld2DBinding::resetState(L, -1);
     BodyComponent2DBinding::addWorld(L, -1);
     lua::nodes::WorldBinding::keepPart(L, nodesWorld, haylen::physics2d::Physics2DPlugin::kWorldPart, -1);
     return 1;
@@ -181,8 +181,8 @@ int Physics2DBinding::open(lua_State* L) {
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
-    DestructionBinding::addFunctions(L);
-    WorldRaycastBinding::addFunctions(L);
+    Destruction2DBinding::addFunctions(L);
+    PhysicsWorldQuery2DBinding::addFunctions(L);
     CollisionShape2DBinding::addFunctions(L);
     BodyComponent2DBinding::addFunctions(L);
     BodyEvents2DBinding::addFunctions(L);
@@ -190,19 +190,19 @@ int Physics2DBinding::open(lua_State* L) {
 }
 
 void Physics2DBinding::install(lua_State* L) {
-    WorldBinding::install(L);
+    PhysicsWorld2DBinding::install(L);
     BodyList2D::install(L);
-    BodyBinding::install(L);
+    Body2DBinding::install(L);
     CollisionShape2DBinding::install(L);
-    JointBinding::install(L);
-    AssemblyBinding::install(L);
-    VehicleBinding::install(L);
+    Joint2DBinding::install(L);
+    Assembly2DBinding::install(L);
+    Vehicle2DBinding::install(L);
     Character2DBinding::install(L);
-    GrabberBinding::install(L);
-    ForceFieldBinding::install(L);
-    DestructionBinding::install(L);
-    FluidBinding::install(L);
-    WorldRaycastBinding::install(L);
+    Grabber2DBinding::install(L);
+    ForceField2DBinding::install(L);
+    Destruction2DBinding::install(L);
+    Fluid2DBinding::install(L);
+    PhysicsWorldQuery2DBinding::install(L);
     Senses2DBinding::install(L);
     TileCollision2DBinding::install(L);
     BodyComponent2DBinding::install(L);

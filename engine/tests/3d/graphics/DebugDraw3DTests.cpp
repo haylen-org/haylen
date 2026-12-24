@@ -23,7 +23,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/spatial/Octree.hpp"
+#include "haylen/3d/spatial/Octree3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
@@ -253,7 +253,7 @@ TEST_F(DebugDraw3DTest, DrawsTheObjectsOfTheSceneWhereTheyAre) {
     DebugShapes3D::drawBounds(draw, *world, crate, math::Color::white(), {});
     expectBox(measure(draw), {3.0F, -1.0F, -1.0F}, {5.0F, 1.0F, 1.0F});
 
-    spatial3d::Octree tree({{-8.0F, -8.0F, -8.0F}, {8.0F, 8.0F, 8.0F}}, {.maxEntries = 1});
+    spatial3d::Octree3D tree({{-8.0F, -8.0F, -8.0F}, {8.0F, 8.0F, 8.0F}}, {.maxEntries = 1});
     tree.set(1, {{1.0F, 1.0F, 1.0F}, {2.0F, 2.0F, 2.0F}});
     tree.set(2, {{-2.0F, -2.0F, -2.0F}, {-1.0F, -1.0F, -1.0F}});
     draw.begin(math::Vec3::right(), math::Vec3::up());

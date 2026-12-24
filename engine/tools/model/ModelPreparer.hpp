@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -108,14 +108,14 @@ class ModelPreparer final {
     static void checkLevels(std::span<const double> levels);
     [[nodiscard]] static bool changesMeshes(const Request& request) noexcept;
     // Prepares the meshes of the document into the file of the repacker, and returns the meshes that name their new accessors.
-    [[nodiscard]] static std::set<std::size_t> prepareMeshes(GltfRepacker& repacker, const gltf::Document& document, const Request& request, Result& result);
-    [[nodiscard]] static bool hasLevels(const gltf::Document& document, std::size_t mesh);
+    [[nodiscard]] static std::set<std::size_t> prepareMeshes(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Request& request, Result& result);
+    [[nodiscard]] static bool hasLevels(const gltf::GltfDocument3D& document, std::size_t mesh);
     [[nodiscard]] static Prepared transform(std::size_t mesh, graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold, std::string_view label);
     // Gives the mesh the coordinates of a lightmap, or fails with a sentence that names the mesh by its label and says what to change in the app.
     [[nodiscard]] static graphics3d::MeshTools3D::Unwrapped unwrap(const graphics3d::MeshData3D& data, const Options& options, std::string_view label);
     static void addLevels(graphics3d::MeshData3D& data, std::span<const double> levels);
     [[nodiscard]] static graphics3d::MeshData3D extractLevel(const graphics3d::MeshData3D& data, std::size_t level);
-    [[nodiscard]] static std::vector<std::size_t> writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options);
+    [[nodiscard]] static std::vector<std::size_t> writeMesh(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Prepared& prepared, const Options& options);
 };
 
 } // namespace haylen::tools::model

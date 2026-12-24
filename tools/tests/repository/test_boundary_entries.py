@@ -16,11 +16,11 @@ class BoundaryEntriesTest:
     JAVA_CALL = re.compile(r"(?:->|\.)(?:Call\w*Method\w*|NewObject\w*)\s*\(")
     # The callbacks with the signature of a C callback that C++ code calls, with the reason.
     OUTSIDE: ClassVar[dict[str, str]] = {
-        "Library::allocate": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
-        "Library::allocateAligned": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
-        "Library::reallocate": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
-        "Library::release": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
-        "Library::releaseAligned": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
+        "Library3D::allocate": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
+        "Library3D::allocateAligned": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
+        "Library3D::reallocate": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
+        "Library3D::release": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
+        "Library3D::releaseAligned": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
         "TypesService::invokeEntry": "The type registry of the engine, C++ that carries the errors of the plugin of the type to the tween, the inspector or the plugin that reached the object, calls it.",
         "TypesService::readEntry": "The type registry of the engine, C++ that carries the errors of the plugin of the type to the tween, the inspector or the plugin that reached the object, calls it.",
         "TypesService::validityEntry": "The type registry of the engine, C++ that carries the errors of the plugin of the type to the tween, the inspector or the plugin that reached the object, calls it.",

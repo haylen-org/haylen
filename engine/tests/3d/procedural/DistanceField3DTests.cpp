@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/3d/procedural/DistanceField3D.hpp"
-#include "haylen/3d/spatial/MeshBvh.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/RayHit3D.hpp"
@@ -57,7 +57,7 @@ TEST_F(DistanceField3DTest, TakesTheInsideOfAClosedMesh) {
 
     DistanceField3D field({.width = 25, .height = 25, .depth = 25, .origin = {-3.0F, -3.0F, -3.0F}});
     const std::uint64_t before = field.getRevision();
-    ASSERT_TRUE(field.addMesh(spatial3d::MeshBvh(corners, triangles)).has_value());
+    ASSERT_TRUE(field.addMesh(spatial3d::MeshBvh3D(corners, triangles)).has_value());
     EXPECT_GT(field.getRevision(), before);
     for (int sample = 0; sample < 25 * 25 * 25; ++sample) {
         const math::Vec3 place = math::Vec3{static_cast<float>(sample % 25), static_cast<float>(sample / 25 % 25), static_cast<float>(sample / 625)} * 0.25F - math::Vec3{3.0F, 3.0F, 3.0F};

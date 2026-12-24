@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/3d/animation/SkinWeights3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 
 namespace haylen::graphics3d {
@@ -19,7 +19,7 @@ namespace haylen::graphics3d {
 class GltfVertices3D final {
   public:
     // Reads the primitives of triangles of these meshes, a mesh once for each time that it is named, and keeps the document, which outlives it.
-    GltfVertices3D(const gltf::Document& source, std::span<const std::size_t> meshes);
+    GltfVertices3D(const gltf::GltfDocument3D& source, std::span<const std::size_t> meshes);
 
     // The joints and weights of vertices one after another, `kWideInfluences` for each vertex.
     struct Influences {
@@ -43,11 +43,11 @@ class GltfVertices3D final {
     // The place of a vertex that no triangle named yet.
     static constexpr std::uint32_t kUnplaced = 0xFFFFFFFF;
 
-    [[nodiscard]] static std::vector<std::uint32_t> readTriangles(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::size_t vertices);
-    [[nodiscard]] static std::vector<std::string> readTargetNames(const gltf::Mesh& mesh);
+    [[nodiscard]] static std::vector<std::uint32_t> readTriangles(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, std::size_t vertices);
+    [[nodiscard]] static std::vector<std::string> readTargetNames(const gltf::GltfMesh3D& mesh);
 
     // Whether every attribute and target of a primitive holds a value for each of the vertices, which a document that code changed may break.
-    [[nodiscard]] bool hasOneCount(const gltf::Mesh::Primitive& primitive, std::size_t vertices) const;
+    [[nodiscard]] bool hasOneCount(const gltf::GltfMesh3D::Primitive& primitive, std::size_t vertices) const;
 
     // Returns the vertices that the triangles name, in the order of their first use, and gives the corners their places among them, or nothing when the triangles name every one of the vertices, which then stay as they are.
     [[nodiscard]] std::vector<std::uint32_t> selectVertices(std::vector<std::uint32_t>& corners, std::size_t vertices);
@@ -61,15 +61,15 @@ class GltfVertices3D final {
 
     [[nodiscard]] const animation3d::SkinWeights3D& getSkin(std::size_t mesh, std::size_t primitive, std::size_t jointCount, std::size_t influences);
     void readSkin(std::size_t mesh, std::size_t primitive, std::size_t jointCount, std::span<const std::uint32_t> chosen, MeshData3D& part);
-    void readTargets(const gltf::Mesh& mesh, const gltf::Mesh::Primitive& primitive, std::span<const std::uint32_t> chosen, MeshData3D& part);
+    void readTargets(const gltf::GltfMesh3D& mesh, const gltf::GltfMesh3D::Primitive& primitive, std::span<const std::uint32_t> chosen, MeshData3D& part);
 
     // Adds the influences of the vertices in the order that the vertices of the part take, a vertex for each corner of a flat one.
     static void addInfluences(const animation3d::SkinWeights3D& skin, std::span<const std::uint32_t> chosen, std::span<const std::uint32_t> corners, Influences& into);
 
     // Calls a function with each accessor of the vertices of a primitive.
-    template <typename Visit> static void visitAccessors(const gltf::Mesh::Primitive& primitive, Visit visit);
+    template <typename Visit> static void visitAccessors(const gltf::GltfMesh3D::Primitive& primitive, Visit visit);
 
-    const gltf::Document& document;
+    const gltf::GltfDocument3D& document;
 
     // How many more primitives name each accessor, and the numbers of those that a later one reads again.
     std::map<std::size_t, std::size_t> uses;

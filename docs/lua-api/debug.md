@@ -189,7 +189,7 @@ timer.every(5, function()
     if stats.eventLoop.idle == 0 then
         print(string.format('The event loop left work for the next frame after its budget of %.2f ms.', stats.eventLoop.budget))
     end
-    local sprites = stats.objects['haylen.Sprite']
+    local sprites = stats.objects['haylen.Sprite2D']
     if sprites then
         print(sprites.alive .. ' sprites alive, ' .. sprites.created .. ' created so far')
     end
@@ -312,8 +312,8 @@ scene.push(level)
 
 The statistics count the objects of every type that were created, are alive and were destroyed:
 
-- Every userdata type that is exported to Lua counts under its type name, such as `haylen.Sprite` or `haylen.Tween`, from the moment Lua creates the value until the garbage collector frees it.
-- Engine resources count under their own names: `Texture` and `RenderTarget` with the bytes of their pixels, `Font`, `FontFamily`, `RichText`, `Sound` with the bytes of its samples or its encoded file, `PhysicsBody2D`, `PhysicsContact2D`, `PhysicsBody3D`, `ParticleEmitter`, `Particle`, `Gui`, `UiCell`, `VectorImage`, `Tween` and `Owner`, an owner of the plugin contract.
+- Every userdata type that is exported to Lua counts under its type name, such as `haylen.Sprite2D` or `haylen.Tween`, from the moment Lua creates the value until the garbage collector frees it.
+- Engine resources count under their own names: `Texture` and `RenderTarget` with the bytes of their pixels, `Font`, `FontFamily`, `RichText`, `Sound` with the bytes of its samples or its encoded file, `PhysicsBody2D`, `PhysicsContact2D`, `PhysicsBody3D`, `ParticleEmitter2D`, `Particle`, `Gui`, `UiCell`, `VectorImage`, `Tween` and `Owner`, an owner of the plugin contract.
 - A C++ project counts its own types with `haylen::debug::ObjectCounter` and `TrackedObject`.
 
 [`debug.stats`](#debugstats) returns the counts in `objects`. The events `objectCreated` and `objectDestroyed` report each object as it comes and goes, as [events](#events) describe. They cost time in an app that creates many objects every frame, so they start off.

@@ -24,7 +24,7 @@ void FluidSolver3D::clear() noexcept {
 }
 
 std::size_t FluidSolver3D::getCell(const FluidSettings3D& settings, math::Vec3 place) noexcept {
-    const spatial3d::Cell& cells = settings.cells;
+    const spatial3d::Cell3D& cells = settings.cells;
     const int x = std::clamp(static_cast<int>(place.x), 0, cells.x - 1);
     const int y = std::clamp(static_cast<int>(place.y), 0, cells.y - 1);
     const int z = std::clamp(static_cast<int>(place.z), 0, cells.z - 1);
@@ -124,7 +124,7 @@ void FluidSolver3D::move(const FluidSettings3D& settings, float seconds, Particl
 
 // Calls the function with each particle of the 27 cells around a place, whose cells along `x` lie side by side.
 template <typename Visit> void FluidSolver3D::visitNeighbors(const FluidSettings3D& settings, math::Vec3 place, Visit&& visit) const {
-    const spatial3d::Cell& cells = settings.cells;
+    const spatial3d::Cell3D& cells = settings.cells;
     const int x = std::clamp(static_cast<int>(place.x), 0, cells.x - 1);
     const int y = std::clamp(static_cast<int>(place.y), 0, cells.y - 1);
     const int z = std::clamp(static_cast<int>(place.z), 0, cells.z - 1);
@@ -269,7 +269,7 @@ float FluidSolver3D::getShare(float place, int step) noexcept {
 }
 
 template <typename Visit> void FluidSolver3D::visitNodes(const FluidSettings3D& settings, math::Vec3 place, Visit&& visit) {
-    const spatial3d::Cell cell{std::clamp(static_cast<int>(place.x), 0, settings.cells.x - 1), std::clamp(static_cast<int>(place.y), 0, settings.cells.y - 1), std::clamp(static_cast<int>(place.z), 0, settings.cells.z - 1)};
+    const spatial3d::Cell3D cell{std::clamp(static_cast<int>(place.x), 0, settings.cells.x - 1), std::clamp(static_cast<int>(place.y), 0, settings.cells.y - 1), std::clamp(static_cast<int>(place.z), 0, settings.cells.z - 1)};
     const math::Vec3 inside = place - math::Vec3{static_cast<float>(cell.x) + 0.5F, static_cast<float>(cell.y) + 0.5F, static_cast<float>(cell.z) + 0.5F};
     const auto width = static_cast<std::size_t>(settings.cells.x + 2);
     const auto height = static_cast<std::size_t>(settings.cells.y + 2);
@@ -477,7 +477,7 @@ void FluidSolver3D::sampleSurface(const FluidSettings3D& settings, float lead, c
     sortIntoCells(settings, lead);
     addSplats(settings, lead, jobs);
 
-    const spatial3d::Cell counts = countSamples(settings.cells);
+    const spatial3d::Cell3D counts = countSamples(settings.cells);
     const auto width = static_cast<std::size_t>(counts.x);
     const auto height = static_cast<std::size_t>(counts.y);
     levels.resize(splats.size());
@@ -490,7 +490,7 @@ void FluidSolver3D::sampleSurface(const FluidSettings3D& settings, float lead, c
     });
     jobs.parallelFor(0, splats.size(), kGrain, [this, &settings, &samples, width, height, counts](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
-            const spatial3d::Cell cell{static_cast<int>(index % width), static_cast<int>(index / width % height), static_cast<int>(index / (width * height))};
+            const spatial3d::Cell3D cell{static_cast<int>(index % width), static_cast<int>(index / width % height), static_cast<int>(index / (width * height))};
             const float softness = std::min(splats[index].weight / kSoftWeight, 1.0F);
             const float level = softness > 0.0F ? std::lerp(levels[index], getSoftLevel(counts, cell), softness) : levels[index];
             const math::Vec3 place{static_cast<float>(cell.x - 1), static_cast<float>(cell.y - 1), static_cast<float>(cell.z - 1)};
@@ -513,7 +513,7 @@ float FluidSolver3D::getLevel(math::Vec3 offset, float weight) noexcept {
 
 // Adds each particle to the 27 samples nearest to it, by a weight that falls to zero one sample and a half away.
 void FluidSolver3D::addSplats(const FluidSettings3D& settings, float lead, core::JobSystem& jobs) {
-    const spatial3d::Cell counts = countSamples(settings.cells);
+    const spatial3d::Cell3D counts = countSamples(settings.cells);
     const auto width = static_cast<std::size_t>(counts.x);
     const auto height = static_cast<std::size_t>(counts.y);
     splats.assign(width * height * static_cast<std::size_t>(counts.z), Splat{});
@@ -521,9 +521,9 @@ void FluidSolver3D::addSplats(const FluidSettings3D& settings, float lead, core:
     visitLayers(settings, jobs, [this, &settings, lead, width, height](std::size_t begin, std::size_t end) {
         for (const Particle& particle : std::span(particles).subspan(begin, end - begin)) {
             const math::Vec3 place = getLedPlace(settings, particle, lead) * 2.0F + math::Vec3{1.0F, 1.0F, 1.0F};
-            const spatial3d::Cell nearest{static_cast<int>(place.x + 0.5F), static_cast<int>(place.y + 0.5F), static_cast<int>(place.z + 0.5F)};
+            const spatial3d::Cell3D nearest{static_cast<int>(place.x + 0.5F), static_cast<int>(place.y + 0.5F), static_cast<int>(place.z + 0.5F)};
             for (int step = 0; step < 27; ++step) {
-                const spatial3d::Cell sample{nearest.x + step % 3 - 1, nearest.y + step / 3 % 3 - 1, nearest.z + step / 9 - 1};
+                const spatial3d::Cell3D sample{nearest.x + step % 3 - 1, nearest.y + step / 3 % 3 - 1, nearest.z + step / 9 - 1};
                 const math::Vec3 offset = place - math::Vec3{static_cast<float>(sample.x), static_cast<float>(sample.y), static_cast<float>(sample.z)};
                 const float share = std::max(1.0F - offset.getLengthSquared() / kReachSquared, 0.0F);
                 const float weight = share * share * share;
@@ -537,7 +537,7 @@ void FluidSolver3D::addSplats(const FluidSettings3D& settings, float lead, core:
 }
 
 // The level of a sample blended with the ones around it, which hides the single particles in the surface.
-float FluidSolver3D::getSoftLevel(const spatial3d::Cell& counts, const spatial3d::Cell& cell) const noexcept {
+float FluidSolver3D::getSoftLevel(const spatial3d::Cell3D& counts, const spatial3d::Cell3D& cell) const noexcept {
     float sum = 0.0F;
     for (int step = 0; step < 27; ++step) {
         const int x = std::clamp(cell.x + step % 3 - 1, 0, counts.x - 1);

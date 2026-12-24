@@ -51,12 +51,12 @@ void TileMap3D::setTransform(const math::Mat4& value) {
 }
 
 // The shift of a negative number rounds down, so the cells below zero fall into the chunks below zero.
-TileMap3D::ChunkPlace TileMap3D::getChunkPlace(const spatial3d::Cell& cell) noexcept {
+TileMap3D::ChunkPlace TileMap3D::getChunkPlace(const spatial3d::Cell3D& cell) noexcept {
     constexpr int kShift = std::countr_zero(static_cast<unsigned>(kChunkCells));
     return {.z = cell.z >> kShift, .y = cell.y >> kShift, .x = cell.x >> kShift};
 }
 
-std::size_t TileMap3D::getIndex(const spatial3d::Cell& cell) noexcept {
+std::size_t TileMap3D::getIndex(const spatial3d::Cell3D& cell) noexcept {
     constexpr int kMask = kChunkCells - 1;
     return static_cast<std::size_t>(((cell.z & kMask) * kChunkCells + (cell.y & kMask)) * kChunkCells + (cell.x & kMask));
 }
@@ -78,7 +78,7 @@ TileMap3D::Tile TileMap3D::unpack(std::uint32_t value) noexcept {
     return {.tile = static_cast<std::int32_t>(value / TileOrientation3D::kCount) - 1, .orientation = {static_cast<TileOrientation3D::Direction>(orientation / TileOrientation3D::kTurns), orientation % TileOrientation3D::kTurns}};
 }
 
-void TileMap3D::checkCell(const spatial3d::Cell& cell) {
+void TileMap3D::checkCell(const spatial3d::Cell3D& cell) {
     for (const int number : {cell.x, cell.y, cell.z}) {
         if (number < -kMaxCoordinate || number > kMaxCoordinate) {
             throw std::invalid_argument(std::format("The cell ({}, {}, {}) lies too far away. A tile map reaches {} cells from the first one along each axis.", cell.x, cell.y, cell.z, kMaxCoordinate));
@@ -92,7 +92,7 @@ void TileMap3D::checkTile(const Tile& tile) const {
     }
 }
 
-void TileMap3D::checkRoom(const spatial3d::Cell& lowest, const spatial3d::Cell& highest) const {
+void TileMap3D::checkRoom(const spatial3d::Cell3D& lowest, const spatial3d::Cell3D& highest) const {
     const ChunkPlace first = getChunkPlace(lowest);
     const ChunkPlace last = getChunkPlace(highest);
     const auto held = static_cast<std::uint64_t>(std::ranges::count_if(chunks, [&](const auto& chunk) { return contains(first, last, chunk.first); }));
@@ -106,12 +106,12 @@ bool TileMap3D::contains(const ChunkPlace& first, const ChunkPlace& last, const 
     return place.x >= first.x && place.x <= last.x && place.y >= first.y && place.y <= last.y && place.z >= first.z && place.z <= last.z;
 }
 
-TileMap3D::Tile TileMap3D::getTile(const spatial3d::Cell& cell) const noexcept {
+TileMap3D::Tile TileMap3D::getTile(const spatial3d::Cell3D& cell) const noexcept {
     const auto found = chunks.find(getChunkPlace(cell));
     return found == chunks.end() ? Tile{} : unpack(found->second.cells[getIndex(cell)]);
 }
 
-void TileMap3D::write(const spatial3d::Cell& cell, std::uint32_t value) {
+void TileMap3D::write(const spatial3d::Cell3D& cell, std::uint32_t value) {
     const ChunkPlace place = getChunkPlace(cell);
     auto found = chunks.find(place);
     if (found == chunks.end()) {
@@ -140,18 +140,18 @@ void TileMap3D::write(const spatial3d::Cell& cell, std::uint32_t value) {
     }
 }
 
-void TileMap3D::setTile(const spatial3d::Cell& cell, const Tile& tile) {
+void TileMap3D::setTile(const spatial3d::Cell3D& cell, const Tile& tile) {
     checkCell(cell);
     checkTile(tile);
     write(cell, pack(tile));
 }
 
-void TileMap3D::fill(const spatial3d::Cell& corner, const spatial3d::Cell& opposite, const Tile& tile) {
+void TileMap3D::fill(const spatial3d::Cell3D& corner, const spatial3d::Cell3D& opposite, const Tile& tile) {
     checkCell(corner);
     checkCell(opposite);
     checkTile(tile);
-    const spatial3d::Cell lowest{std::min(corner.x, opposite.x), std::min(corner.y, opposite.y), std::min(corner.z, opposite.z)};
-    const spatial3d::Cell highest{std::max(corner.x, opposite.x), std::max(corner.y, opposite.y), std::max(corner.z, opposite.z)};
+    const spatial3d::Cell3D lowest{std::min(corner.x, opposite.x), std::min(corner.y, opposite.y), std::min(corner.z, opposite.z)};
+    const spatial3d::Cell3D highest{std::max(corner.x, opposite.x), std::max(corner.y, opposite.y), std::max(corner.z, opposite.z)};
     const ChunkPlace first = getChunkPlace(lowest);
     const ChunkPlace last = getChunkPlace(highest);
 
@@ -176,7 +176,7 @@ void TileMap3D::fill(const spatial3d::Cell& corner, const spatial3d::Cell& oppos
 
     const std::uint32_t value = pack(tile);
     for (const ChunkPlace& place : places) {
-        const spatial3d::Cell base{place.x * kChunkCells, place.y * kChunkCells, place.z * kChunkCells};
+        const spatial3d::Cell3D base{place.x * kChunkCells, place.y * kChunkCells, place.z * kChunkCells};
         for (int z = std::max(lowest.z, base.z); z <= std::min(highest.z, base.z + kChunkCells - 1); ++z) {
             for (int y = std::max(lowest.y, base.y); y <= std::min(highest.y, base.y + kChunkCells - 1); ++y) {
                 for (int x = std::max(lowest.x, base.x); x <= std::min(highest.x, base.x + kChunkCells - 1); ++x) {
@@ -187,7 +187,7 @@ void TileMap3D::fill(const spatial3d::Cell& corner, const spatial3d::Cell& oppos
     }
 }
 
-spatial3d::Cell TileMap3D::checkRegion(const Region& region) {
+spatial3d::Cell3D TileMap3D::checkRegion(const Region& region) {
     checkCell(region.corner);
     std::size_t count = 1;
     for (const int side : {region.width, region.height, region.depth}) {
@@ -198,7 +198,7 @@ spatial3d::Cell TileMap3D::checkRegion(const Region& region) {
         count *= static_cast<std::size_t>(side);
     }
 
-    const spatial3d::Cell highest{region.corner.x + region.width - 1, region.corner.y + region.height - 1, region.corner.z + region.depth - 1};
+    const spatial3d::Cell3D highest{region.corner.x + region.width - 1, region.corner.y + region.height - 1, region.corner.z + region.depth - 1};
     checkCell(highest);
     return highest;
 }
@@ -211,7 +211,7 @@ std::vector<TileMap3D::Tile> TileMap3D::readCells(const Region& region) const {
 
 // Each row crosses the chunks along `x`, which are looked up once for their cells of the row.
 void TileMap3D::readCells(const Region& region, std::vector<Tile>& cells) const {
-    const spatial3d::Cell highest = checkRegion(region);
+    const spatial3d::Cell3D highest = checkRegion(region);
     cells.clear();
     for (int z = region.corner.z; z <= highest.z; ++z) {
         for (int y = region.corner.y; y <= highest.y; ++y) {
@@ -228,7 +228,7 @@ void TileMap3D::readCells(const Region& region, std::vector<Tile>& cells) const 
 }
 
 void TileMap3D::writeCells(const Region& region, std::span<const Tile> cells) {
-    const spatial3d::Cell highest = checkRegion(region);
+    const spatial3d::Cell3D highest = checkRegion(region);
     const std::size_t count = static_cast<std::size_t>(region.width) * static_cast<std::size_t>(region.height) * static_cast<std::size_t>(region.depth);
     if (cells.size() != count) {
         throw std::invalid_argument(std::format("A region of {} cells of a tile map takes as many tiles, but it was given {}.", count, cells.size()));
@@ -249,7 +249,7 @@ void TileMap3D::writeCells(const Region& region, std::span<const Tile> cells) {
     }
 }
 
-void TileMap3D::setTiles(const procedural3d::TileGrid3D& grid, const spatial3d::Cell& corner) {
+void TileMap3D::setTiles(const procedural3d::TileGrid3D& grid, const spatial3d::Cell3D& corner) {
     std::vector<Tile> cells;
     cells.reserve(grid.getTiles().size());
     for (const procedural3d::TileGrid3D::Tile& item : grid.getTiles()) {
@@ -305,11 +305,11 @@ std::vector<TileMap3D::Entry> TileMap3D::getEntries(const ChunkPlace& place) con
     return entries;
 }
 
-std::optional<std::pair<spatial3d::Cell, spatial3d::Cell>> TileMap3D::getExtent() const {
-    std::optional<std::pair<spatial3d::Cell, spatial3d::Cell>> extent;
+std::optional<std::pair<spatial3d::Cell3D, spatial3d::Cell3D>> TileMap3D::getExtent() const {
+    std::optional<std::pair<spatial3d::Cell3D, spatial3d::Cell3D>> extent;
     for (const auto& [place, chunk] : chunks) {
         for (const Entry& entry : getEntries(place)) {
-            const spatial3d::Cell& cell = entry.cell;
+            const spatial3d::Cell3D& cell = entry.cell;
             if (!extent) {
                 extent = {cell, cell};
             }
@@ -327,14 +327,14 @@ math::Vec3 TileMap3D::getCorner(const ChunkPlace& place) const noexcept {
 }
 
 // The tile turns around the center of its cell, half a cell above the origin of its space, which leaves the place of an upright tile as it is to the bit.
-math::Mat4 TileMap3D::getPlacement(const spatial3d::Cell& cell, const TileOrientation3D& orientation) const noexcept {
+math::Mat4 TileMap3D::getPlacement(const spatial3d::Cell3D& cell, const TileOrientation3D& orientation) const noexcept {
     const math::Mat3 turned = orientation.toMatrix();
     const math::Vec3 middle{0.0F, cellSize.y * 0.5F, 0.0F};
     const math::Vec3 ground{(static_cast<float>(cell.x) + 0.5F) * cellSize.x, static_cast<float>(cell.y) * cellSize.y, (static_cast<float>(cell.z) + 0.5F) * cellSize.z};
     return math::Mat4::fromLinear(turned, ground + (middle - turned * middle));
 }
 
-spatial3d::Cell TileMap3D::getCell(math::Vec3 point) const {
+spatial3d::Cell3D TileMap3D::getCell(math::Vec3 point) const {
     if (!inverse) {
         throw std::invalid_argument("The transform of the tile map flattens it, so no cell lies around a point.");
     }
@@ -348,7 +348,7 @@ spatial3d::Cell TileMap3D::getCell(math::Vec3 point) const {
     return {static_cast<int>(cells[0]), static_cast<int>(cells[1]), static_cast<int>(cells[2])};
 }
 
-math::Vec3 TileMap3D::getCenter(const spatial3d::Cell& cell) const noexcept {
+math::Vec3 TileMap3D::getCenter(const spatial3d::Cell3D& cell) const noexcept {
     return transform.apply({(static_cast<float>(cell.x) + 0.5F) * cellSize.x, (static_cast<float>(cell.y) + 0.5F) * cellSize.y, (static_cast<float>(cell.z) + 0.5F) * cellSize.z});
 }
 
@@ -463,7 +463,7 @@ std::optional<TileMap3D::Hit> TileMap3D::raycast(const math::Ray3D& ray) const {
     std::ranges::stable_sort(crossings, {}, &Crossing::start);
     for (const Crossing& crossing : crossings) {
         if (std::optional<Hit> hit = follow(crossing, origin, direction)) {
-            const spatial3d::Cell& from = hit->neighbor;
+            const spatial3d::Cell3D& from = hit->neighbor;
             const math::Vec3 side{static_cast<float>(from.x - hit->cell.x), static_cast<float>(from.y - hit->cell.y), static_cast<float>(from.z - hit->cell.z)};
             hit->point = ray.origin + heading * hit->distance;
             hit->normal = inverse->getTransposed().applyVector(side).getNormalized();
@@ -502,7 +502,7 @@ core::Json TileMap3D::save() const {
         while (first < entries.size()) {
             const Entry& entry = entries[first];
             std::size_t count = 1;
-            while (first + count < entries.size() && entries[first + count].tile == entry.tile && entries[first + count].cell == spatial3d::Cell{entry.cell.x + static_cast<int>(count), entry.cell.y, entry.cell.z}) {
+            while (first + count < entries.size() && entries[first + count].tile == entry.tile && entries[first + count].cell == spatial3d::Cell3D{entry.cell.x + static_cast<int>(count), entry.cell.y, entry.cell.z}) {
                 ++count;
             }
 

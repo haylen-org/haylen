@@ -14,7 +14,7 @@
 #include "3d/physics/TreeWorlds3D.hpp"
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/BodyEvents3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -30,7 +30,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // The `body3d` component type of 3D nodes: a rigid body that builds in the world of its tree at the place of its node. By default a dynamic body moves its node, a kinematic body follows its node and a static body stays where it was built, and the sync of a body turns either of the first two the other way. The pool places only the nodes of the bodies that the world reports awake, so a tree at rest costs nothing however many bodies it holds. It runs in the late phase, after the scenes stepped their worlds.
 class BodyComponent3D final : public nodes::ComponentType {
@@ -52,7 +52,7 @@ class BodyComponent3D final : public nodes::ComponentType {
 
     // A body as its properties set it. The size is the size of a box, the diameter of a sphere in `x`, and the diameter in `x` and the height in `y` of a capsule or a cylinder. A body without a mass takes the mass of its shape.
     struct Settings {
-        Body::Type type = Body::Type::Dynamic;
+        Body3D::Type type = Body3D::Type::Dynamic;
         Shape shape = Shape::Box;
         math::Vec3 size{1.0F, 1.0F, 1.0F};
         std::optional<float> mass{};
@@ -62,7 +62,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         float angularDamping = 0.05F;
         float gravityScale = 1.0F;
         bool sensor = false;
-        Body::Events events{};
+        Body3D::Events events{};
         Sync sync = Sync::Type;
 
         static void describe(core::TypeBuilder<Settings>& type);
@@ -74,8 +74,8 @@ class BodyComponent3D final : public nodes::ComponentType {
     struct Entry {
         nodes3d::Node3D node{};
         Settings settings{};
-        std::shared_ptr<World> world{};
-        std::optional<Body> body{};
+        std::shared_ptr<PhysicsWorld3D> world{};
+        std::optional<Body3D> body{};
         bool pending = true;
         std::uint64_t placedRun = 0;
 
@@ -83,7 +83,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         std::shared_ptr<BodyEvents3D::Signals> signals{};
 
         // The place that a body that follows its node moves to in the next steps, which it has only while its node is on.
-        std::optional<Body::Transform> goal{};
+        std::optional<Body3D::Transform> goal{};
     };
 
     class Pool final : public nodes::ComponentPool {
@@ -114,7 +114,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         }
 
         // The node of the component that built the body, or no node.
-        [[nodiscard]] nodes3d::Node3D findNode(const Body& body) const noexcept;
+        [[nodiscard]] nodes3d::Node3D findNode(const Body3D& body) const noexcept;
 
         [[nodiscard]] BodyEvents3D::Signals& getSignals(std::size_t index);
 
@@ -126,7 +126,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         };
 
         // Follows the steps of the world that the tree holds now, or of none.
-        void attach(const std::shared_ptr<World>& world);
+        void attach(const std::shared_ptr<PhysicsWorld3D>& world);
 
         // Tells the listeners what their bodies met in the last step. A listener may change the components, so every event is collected before the first one runs, and nothing of the pool is read after it.
         void report() const;
@@ -141,8 +141,8 @@ class BodyComponent3D final : public nodes::ComponentType {
         void followActive(const Batch& batch);
         static void rest(const Entry& entry);
         static void resume(const Entry& entry);
-        void build(std::size_t index, const std::shared_ptr<World>& world);
-        void buildPending(const std::shared_ptr<World>& world, const Batch& batch);
+        void build(std::size_t index, const std::shared_ptr<PhysicsWorld3D>& world);
+        void buildPending(const std::shared_ptr<PhysicsWorld3D>& world, const Batch& batch);
         // Reads where the nodes that bodies follow stand.
         void readGoals();
         // Moves the bodies that follow their nodes, which arrive with the last fixed step of the frame.
@@ -150,7 +150,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         // Moves the places that bodies go to with the origin of the world.
         void shift(math::Vec3 offset);
         // Places the nodes of the awake bodies that move their nodes, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest. A node under a parent scaled to nothing takes its place once the parent grows again.
-        void placeAwake(World& world, const Batch& batch);
+        void placeAwake(PhysicsWorld3D& world, const Batch& batch);
         [[nodiscard]] bool place(const Entry& entry, bool blend) const;
         void forget(std::size_t index);
 
@@ -163,7 +163,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         std::vector<Entry> entries;
         // Whether the node of each entry was on in the run before, by the index of the entry.
         std::vector<std::uint8_t> active;
-        std::shared_ptr<World> attached;
+        std::shared_ptr<PhysicsWorld3D> attached;
         core::Connection followHook;
         core::Connection reportHook;
         core::Connection originHook;
@@ -172,7 +172,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         std::vector<std::size_t> pending;
         std::vector<std::size_t> building;
         std::vector<std::uint64_t> following;
-        std::vector<Body> awake;
+        std::vector<Body3D> awake;
         std::vector<std::uint64_t> placed;
         std::vector<std::uint64_t> placing;
         std::uint64_t runCount = 0;
@@ -182,10 +182,10 @@ class BodyComponent3D final : public nodes::ComponentType {
     BodyComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds3D> attachments, std::shared_ptr<const VehicleComponent3D> vehicles);
 
     // The body that the component built, or nothing before its tree has a world or while it waits to build. Throws as `nodes::ComponentStore::locate` does.
-    [[nodiscard]] static std::optional<Body> findBody(const nodes::Component& component);
+    [[nodiscard]] static std::optional<Body3D> findBody(const nodes::Component& component);
 
     // The node of the tree whose `body3d` or `vehicle3d` component built the body, or no node.
-    [[nodiscard]] nodes3d::Node3D findNode(const nodes3d::NodeTree3D& tree, const Body& body) const noexcept;
+    [[nodiscard]] nodes3d::Node3D findNode(const nodes3d::NodeTree3D& tree, const Body3D& body) const noexcept;
 
     // The listeners of the events of the body. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static BodyEvents3D::Signals& getSignals(const nodes::Component& component);

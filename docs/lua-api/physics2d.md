@@ -12,7 +12,7 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`physics2d.world(world, options)`](#physics2dworldworld-options) | The physics world of a world | [World2D](#world2d) |
+| [`physics2d.world(world, options)`](#physics2dworldworld-options) | The physics world of a world | [World2D](#physicsworld2d) |
 | [`physics2d.newCircle(radius)`](#physics2dnewcircleradius) | A circle | [CollisionShape2D](#collisionshape2d) |
 | [`physics2d.newBox(size)`](#physics2dnewboxsize) | A box | [CollisionShape2D](#collisionshape2d) |
 | [`physics2d.newCapsule(first, second, radius)`](#physics2dnewcapsulefirst-second-radius) | A capsule | [CollisionShape2D](#collisionshape2d) |
@@ -201,9 +201,9 @@ local pieces = physics2d.splitPolygon({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, 
 print(#pieces)
 ```
 
-## World2D
+## PhysicsWorld2D
 
-A `World2D`, named `haylen.World2D` in messages, holds bodies, shapes and joints and moves them when the app steps it. Each [`World`](nodes.md#world) of nodes, such as the world of a scene, has at most one, which [`physics2d.world`](#physics2dworldworld-options) gives, and the world of nodes destroys it when it is destroyed itself, such as when its scene unloads. The [guide](../2d/physics.md#what-a-world-holds) explains what a world holds.
+A `PhysicsWorld2D`, named `haylen.PhysicsWorld2D` in messages, holds bodies, shapes and joints and moves them when the app steps it. Each [`World`](nodes.md#world) of nodes, such as the world of a scene, has at most one, which [`physics2d.world`](#physics2dworldworld-options) gives, and the world of nodes destroys it when it is destroyed itself, such as when its scene unloads. The [guide](../2d/physics.md#what-a-world-holds) explains what a world holds.
 
 A world joins the [snapshots](snapshots.md) of a simulation as a part with `snapshots.add('physics2d', world)`, so a game that rolls back takes it back to a step and plays the steps after it again to the same state, bit for bit. The state holds the vehicles, force fields, fluids and characters of the world too. A restore needs the same bodies, shapes, joints and helpers that the world held when it saved, made in the same order, and raises an error otherwise. The [guide](../2d/physics.md#snapshots-and-rollback) explains what the state holds.
 
@@ -366,7 +366,7 @@ crates:add(world:addBody({shape = box, position = {0, 200}}))
 
 ### world:readTransforms(bodies, buffer, first, interpolated)
 
-Copies the `x`, `y` and `rotation` of every body of the [`BodyList2D`](#bodylist2d) `bodies` into a float buffer of [`haylen.collections`](collections.md#float-buffers). It writes three values for each body, in order, from the position `first`, which defaults to 1. Together with `SpriteBatch:writeFields` of [`haylen.graphics2d`](graphics2d.md), it keeps thousands of sprites on their bodies with two calls a frame, instead of one property read per body.
+Copies the `x`, `y` and `rotation` of every body of the [`BodyList2D`](#bodylist2d) `bodies` into a float buffer of [`haylen.collections`](collections.md#float-buffers). It writes three values for each body, in order, from the position `first`, which defaults to 1. Together with `SpriteBatch2D:writeFields` of [`haylen.graphics2d`](graphics2d.md), it keeps thousands of sprites on their bodies with two calls a frame, instead of one property read per body.
 
 With `interpolated` set to `true`, a world created with `interpolate` gives each body between its transforms of the last two steps. It blends them by [`haylen.interpolation()`](haylen.md#hayleninterpolation), like [`body:renderTransform()`](#bodyrendertransform).
 
@@ -1885,7 +1885,7 @@ scene.push({
 
 ### body:occluders()
 
-Returns a list of [`Occluder`](lighting2d.md#occluder) values of [`haylen.lighting2d`](lighting2d.md), one for each part of the shape of the body, which block the lights with shadows. The occluders sit in the space of the body at its current position and rotation. Polygons, boxes, circles and capsules make closed occluders, and segments open ones. The segments of a chain join into one outline, closed when the chain loops. To follow a moving body, give its occluders its position and rotation in every frame.
+Returns a list of [`Occluder2D`](lighting2d.md#occluder2d) values of [`haylen.lighting2d`](lighting2d.md), one for each part of the shape of the body, which block the lights with shadows. The occluders sit in the space of the body at its current position and rotation. Polygons, boxes, circles and capsules make closed occluders, and segments open ones. The segments of a chain join into one outline, closed when the chain loops. To follow a moving body, give its occluders its position and rotation in every frame.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2203,7 +2203,7 @@ print(enemy.valid)
 
 ### body:moveToWorld(world)
 
-Moves the body to another `World2D` and returns the body there. From the next step, the body obeys that world, such as an object thrown through a portal into a world of other gravity.
+Moves the body to another `PhysicsWorld2D` and returns the body there. From the next step, the body obeys that world, such as an object thrown through a portal into a world of other gravity.
 
 The body keeps its type, place, rotation, velocities, damping, gravity scale, flags and mass. It keeps its shape, material, filter, sensor flag and events, with the settings of every child. All of these are in world units, so in a world of another `pixelsPerMeter` the body keeps its size and speed. Its `data` goes along. The body of the first world is destroyed with its joints, since joints cannot cross worlds, so the old handle reports `valid` as `false`, and the senses and the helper that depend on it end. Moving a body to the world it is in raises `A body moves only to another world.`.
 

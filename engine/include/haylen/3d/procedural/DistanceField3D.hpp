@@ -8,7 +8,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
@@ -19,7 +19,7 @@
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::spatial3d {
-class MeshBvh;
+class MeshBvh3D;
 }
 
 namespace haylen::procedural3d {
@@ -103,7 +103,7 @@ class DistanceField3D final {
     std::optional<math::Box3D> apply(const Edit& edit);
 
     // Joins the space inside a closed mesh to the solid, such as a model of a scene that particles collide with, whose closed parts may overlap, and returns the box around the cells whose surface it may have changed, or nothing when it changed none. A mesh with holes gives a wrong inside behind each of them.
-    std::optional<math::Box3D> addMesh(const spatial3d::MeshBvh& mesh);
+    std::optional<math::Box3D> addMesh(const spatial3d::MeshBvh3D& mesh);
 
     // Replaces every sample with the distance that the function returns for its place, below zero inside the solid. Throws `std::invalid_argument` for a distance that is not finite and leaves the field as it was then.
     void fill(const std::function<float(math::Vec3)>& distance);
@@ -148,8 +148,8 @@ class DistanceField3D final {
 
     // The cells whose centers lie in the box, from the first to the one past the last on each axis, which a surface builds. A cell lies between a sample and the next one on each axis, and a box without a center of a cell gives nothing. A box may be infinite, and one with an edge that is not a number throws `std::invalid_argument`, as it does in every function that takes a region.
     struct Cells {
-        spatial3d::Cell first{};
-        spatial3d::Cell end{};
+        spatial3d::Cell3D first{};
+        spatial3d::Cell3D end{};
     };
 
     [[nodiscard]] std::optional<Cells> findCells(const math::Box3D& region) const;
@@ -184,15 +184,15 @@ class DistanceField3D final {
 
     // The lowest and the highest of the samples that an edit changed.
     struct Changes {
-        std::optional<spatial3d::Cell> lowest{};
-        spatial3d::Cell highest{};
+        std::optional<spatial3d::Cell3D> lowest{};
+        spatial3d::Cell3D highest{};
 
         void add(int x, int y, int z) noexcept;
     };
 
     // The cell around a place, or around the nearest place of the field for one outside it, and how far the place lies along each side of the cell, from 0 to 1.
     struct Corner {
-        spatial3d::Cell cell{};
+        spatial3d::Cell3D cell{};
         math::Vec3 share{};
     };
 
@@ -228,7 +228,7 @@ class DistanceField3D final {
     [[nodiscard]] float measure(math::Vec3 point) const noexcept;
 
     Options options;
-    spatial3d::Cell first{};
+    spatial3d::Cell3D first{};
     std::vector<float> values;
     std::vector<math::Color> colors;
     std::uint64_t revision = 0;

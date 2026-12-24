@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -23,7 +23,7 @@ class SoftBodyShape3D final : public physics3d::SoftBodyShape3D {
     [[nodiscard]] static const SoftBodyShape3D& of(const physics3d::SoftBodyShape3D& value);
 
     [[nodiscard]] std::string_view getBackendName() const noexcept override {
-        return Backend::kName;
+        return Backend3D::kName;
     }
 
     [[nodiscard]] const JPH::SoftBodySharedSettings& getSharedSettings() const noexcept {

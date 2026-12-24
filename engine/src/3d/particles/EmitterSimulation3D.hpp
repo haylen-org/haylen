@@ -13,8 +13,8 @@
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleMotion3D.hpp"
 #include "3d/particles/ParticleStore3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/audio/MixerClient.hpp"
@@ -36,13 +36,13 @@ class JobSystem;
 
 namespace haylen::particles3d {
 
-// The particles of one emitter with the emitters of its sub-emitters and observers, which step with it. `Emitter3D` owns the one of the whole tree and `EmitterView3D` draws it. An emitter that asks for the GPU keeps its particles in a `GpuEmitter3D` and none in its store, and simulates on the CPU on a device that does not run the compute programs.
+// The particles of one emitter with the emitters of its sub-emitters and observers, which step with it. `ParticleEmitter3D` owns the one of the whole tree and `EmitterView3D` draws it. An emitter that asks for the GPU keeps its particles in a `GpuEmitter3D` and none in its store, and simulates on the CPU on a device that does not run the compute programs.
 class EmitterSimulation3D final {
   public:
     // What the observers of a step play and tell. The prewarm steps have none, so an effect that starts in the middle of its life makes no noise.
     struct Sink {
         audio::MixerClient mixer{};
-        std::vector<Emitter3D::Observation>* observations = nullptr;
+        std::vector<ParticleEmitter3D::Observation>* observations = nullptr;
         std::size_t used = 0;
     };
 
@@ -56,7 +56,7 @@ class EmitterSimulation3D final {
 
     void setConfig(EmitterConfig3D value);
     void setAttractor(std::size_t index, math::Vec3 value);
-    void setCollisionWorld(const std::shared_ptr<physics3d::World>& world, std::uint32_t mask);
+    void setCollisionWorld(const std::shared_ptr<physics3d::PhysicsWorld3D>& world, std::uint32_t mask);
     void setCollisionHeights(const std::shared_ptr<const HeightField3D>& heights);
 
     // Throw `std::invalid_argument` for a place or a push that is not finite and for a grip below 0.
@@ -98,7 +98,7 @@ class EmitterSimulation3D final {
     }
 
     // A particle of an emitter on the CPU as it moves and draws now, in the world.
-    [[nodiscard]] Emitter3D::Particle describe(std::size_t index) const noexcept;
+    [[nodiscard]] ParticleEmitter3D::Particle describe(std::size_t index) const noexcept;
 
     // The share of the full light of the emitter at this moment, from its flicker and its fade.
     [[nodiscard]] float getLightStrength() const;
@@ -244,9 +244,9 @@ class EmitterSimulation3D final {
     void observeEmitter(Sink* sink);
     [[nodiscard]] float getObserved(EmitterConfig3D::Observer::Condition condition, std::size_t index) const noexcept;
     [[nodiscard]] static bool isPast(const EmitterConfig3D::Observer& observer, float value) noexcept;
-    void act(std::size_t observer, const Emitter3D::Particle& seen, Sink* sink);
-    void playSound(std::size_t observer, const Emitter3D::Particle& seen, Sink& sink);
-    static void tell(const std::string& name, const Emitter3D::Particle& seen, Sink& sink);
+    void act(std::size_t observer, const ParticleEmitter3D::Particle& seen, Sink* sink);
+    void playSound(std::size_t observer, const ParticleEmitter3D::Particle& seen, Sink& sink);
+    static void tell(const std::string& name, const ParticleEmitter3D::Particle& seen, Sink& sink);
 
     std::shared_ptr<GpuSimulation3D> gpuSimulation;
     EmitterConfig3D config;
@@ -275,7 +275,7 @@ class EmitterSimulation3D final {
     // The views of the positions, the velocities, the ages and the lifetimes, which the modules receive, empty without modules.
     std::array<varn::dataview::DataView, 4> moduleViews{};
 
-    std::shared_ptr<physics3d::World> collisionWorld;
+    std::shared_ptr<physics3d::PhysicsWorld3D> collisionWorld;
     std::uint32_t collisionMask = ~std::uint32_t{0};
     std::shared_ptr<const HeightField3D> collisionHeights;
     PlacedDistanceField3D collisionField;

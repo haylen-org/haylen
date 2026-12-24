@@ -7,10 +7,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "2d/tiled/MapParser.hpp"
-#include "haylen/2d/spatial/CellGrid.hpp"
-#include "haylen/2d/tiled/MapQuery.hpp"
-#include "haylen/2d/tiled/MapWriter.hpp"
+#include "2d/tiled/MapParser2D.hpp"
+#include "haylen/2d/spatial/CellGrid2D.hpp"
+#include "haylen/2d/tiled/MapQuery2D.hpp"
+#include "haylen/2d/tiled/MapWriter2D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -21,34 +21,34 @@ void Map2D::describe(core::TypeBuilder<Map2D>& type) {
 }
 
 Map2D Map2D::parse(const core::Json& document, std::string_view file, const FileReader& read) {
-    return MapParser::parse(document, file, read);
+    return MapParser2D::parse(document, file, read);
 }
 
 int Map2D::positiveModulo(int value, int divisor) noexcept {
     return ((value % divisor) + divisor) % divisor;
 }
 
-void Map2D::collectImages(const Layer& layer, std::vector<Image>& images) {
-    if (layer.kind == Layer::Kind::Image && !layer.image.empty()) {
+void Map2D::collectImages(const Layer2D& layer, std::vector<Image>& images) {
+    if (layer.kind == Layer2D::Kind::Image && !layer.image.empty()) {
         images.push_back({layer.image, layer.transparentColor});
     }
 
-    for (const Layer& child : layer.layers) {
+    for (const Layer2D& child : layer.layers) {
         collectImages(child, images);
     }
 }
 
-void Map2D::attachLayer(Layer& layer, const TextureLoader& load) {
-    if (layer.kind == Layer::Kind::Image && !layer.image.empty()) {
+void Map2D::attachLayer(Layer2D& layer, const TextureLoader& load) {
+    if (layer.kind == Layer2D::Kind::Image && !layer.image.empty()) {
         layer.texture = load(layer.image);
     }
 
-    for (Layer& child : layer.layers) {
+    for (Layer2D& child : layer.layers) {
         attachLayer(child, load);
     }
 }
 
-template <typename Layers> auto Map2D::findIn(Layers& candidates, std::string_view name, std::optional<Layer::Kind> kind) noexcept -> decltype(&candidates.front()) {
+template <typename Layers> auto Map2D::findIn(Layers& candidates, std::string_view name, std::optional<Layer2D::Kind> kind) noexcept -> decltype(&candidates.front()) {
     for (auto& layer : candidates) {
         if (layer.name == name && (!kind || layer.kind == *kind)) {
             return &layer;
@@ -65,7 +65,7 @@ template <typename Layers> auto Map2D::findIn(Layers& candidates, std::string_vi
 std::vector<Map2D::Image> Map2D::getImages() const {
     std::vector<Image> images;
     for (const TilesetReference& reference : tilesets) {
-        const Tileset& tileset = *reference.tileset;
+        const Tileset2D& tileset = *reference.tileset;
         if (!tileset.image.empty()) {
             images.push_back({tileset.image, tileset.transparentColor});
         }
@@ -77,7 +77,7 @@ std::vector<Map2D::Image> Map2D::getImages() const {
         }
     }
 
-    for (const Layer& layer : layers) {
+    for (const Layer2D& layer : layers) {
         collectImages(layer, images);
     }
 
@@ -88,7 +88,7 @@ std::vector<Map2D::Image> Map2D::getImages() const {
 
 void Map2D::attachTextures(const TextureLoader& load) {
     for (TilesetReference& reference : tilesets) {
-        Tileset& tileset = *reference.tileset;
+        Tileset2D& tileset = *reference.tileset;
         if (!tileset.image.empty()) {
             tileset.texture = load(tileset.image);
         }
@@ -100,7 +100,7 @@ void Map2D::attachTextures(const TextureLoader& load) {
         }
     }
 
-    for (Layer& layer : layers) {
+    for (Layer2D& layer : layers) {
         attachLayer(layer, load);
     }
 }
@@ -123,31 +123,31 @@ const Map2D::TilesetReference* Map2D::findTileset(std::uint32_t gid) const noexc
     }
 
     // Image collections keep the ids of the tiles removed from them unused, so their ids can reach past the tile count.
-    const Tileset& tileset = *found->tileset;
+    const Tileset2D& tileset = *found->tileset;
     const std::uint32_t local = id - found->firstGid;
     const bool holds = tileset.isCollection() ? tileset.findTile(local) != nullptr : local < static_cast<std::uint32_t>(tileset.tileCount);
     return holds ? found : nullptr;
 }
 
-const Layer* Map2D::findLayer(std::string_view name) const noexcept {
+const Layer2D* Map2D::findLayer(std::string_view name) const noexcept {
     return findIn(layers, name, std::nullopt);
 }
 
-const Layer* Map2D::findLayer(std::string_view name, Layer::Kind kind) const noexcept {
+const Layer2D* Map2D::findLayer(std::string_view name, Layer2D::Kind kind) const noexcept {
     return findIn(layers, name, kind);
 }
 
-const Layer* Map2D::findLayerById(std::uint32_t id) const noexcept {
+const Layer2D* Map2D::findLayerById(std::uint32_t id) const noexcept {
     return findLayerIn(layers, id);
 }
 
-const Layer* Map2D::findLayerIn(const std::vector<Layer>& candidates, std::uint32_t id) noexcept {
-    for (const Layer& layer : candidates) {
+const Layer2D* Map2D::findLayerIn(const std::vector<Layer2D>& candidates, std::uint32_t id) noexcept {
+    for (const Layer2D& layer : candidates) {
         if (layer.id == id) {
             return &layer;
         }
 
-        if (const Layer* found = findLayerIn(layer.layers, id)) {
+        if (const Layer2D* found = findLayerIn(layer.layers, id)) {
             return found;
         }
     }
@@ -155,11 +155,11 @@ const Layer* Map2D::findLayerIn(const std::vector<Layer>& candidates, std::uint3
     return nullptr;
 }
 
-Layer* Map2D::findLayer(std::string_view name) noexcept {
+Layer2D* Map2D::findLayer(std::string_view name) noexcept {
     return findIn(layers, name, std::nullopt);
 }
 
-Layer* Map2D::findLayer(std::string_view name, Layer::Kind kind) noexcept {
+Layer2D* Map2D::findLayer(std::string_view name, Layer2D::Kind kind) noexcept {
     return findIn(layers, name, kind);
 }
 
@@ -283,36 +283,36 @@ math::Rect2D Map2D::getPixelBounds() const noexcept {
     return {0.0F, 0.0F, columns * tileSize.x + tileSize.x * 0.5F, rows * rowHeight + (tileSize.y - rowHeight)};
 }
 
-void Map2D::applyPropertyTypes(const PropertyTypes& types) {
+void Map2D::applyPropertyTypes(const PropertyTypes2D& types) {
     properties = types.complete(properties, type);
 
-    for (Layer& layer : layers) {
+    for (Layer2D& layer : layers) {
         applyToLayer(layer, types);
     }
 
     for (const TilesetReference& reference : tilesets) {
-        Tileset& tileset = *reference.tileset;
+        Tileset2D& tileset = *reference.tileset;
         tileset.properties = types.complete(tileset.properties, tileset.type);
         for (auto& [id, tile] : tileset.tiles) {
             tile.properties = types.complete(tile.properties, tile.type);
         }
 
-        for (WangSet& set : tileset.wangSets) {
+        for (WangSet2D& set : tileset.wangSets) {
             set.properties = types.complete(set.properties, set.type);
-            for (WangSet::Color& color : set.colors) {
+            for (WangSet2D::Color& color : set.colors) {
                 color.properties = types.complete(color.properties, color.type);
             }
         }
     }
 }
 
-void Map2D::applyToLayer(Layer& layer, const PropertyTypes& types) {
+void Map2D::applyToLayer(Layer2D& layer, const PropertyTypes2D& types) {
     layer.properties = types.complete(layer.properties, layer.type);
-    for (Object& object : layer.objects) {
+    for (Object2D& object : layer.objects) {
         object.properties = types.complete(object.properties, object.type);
     }
 
-    for (Layer& child : layer.layers) {
+    for (Layer2D& child : layer.layers) {
         applyToLayer(child, types);
     }
 }
@@ -338,15 +338,15 @@ void Map2D::recordChange(Change::Kind kind, std::uint32_t layer, int column, int
     changes.push_back({.revision = revision, .kind = kind, .layer = layer, .column = column, .row = row, .width = columns, .height = rows});
 }
 
-void Map2D::recordRemoved(const Layer& layer) {
+void Map2D::recordRemoved(const Layer2D& layer) {
     recordChange(Change::Kind::Removed, layer.id);
-    for (const Layer& child : layer.layers) {
+    for (const Layer2D& child : layer.layers) {
         recordRemoved(child);
     }
 }
 
-Layer& Map2D::requireTileLayer(std::string_view name) {
-    Layer* found = findLayer(name, Layer::Kind::Tile);
+Layer2D& Map2D::requireTileLayer(std::string_view name) {
+    Layer2D* found = findLayer(name, Layer2D::Kind::Tile);
     if (found == nullptr) {
         throw std::invalid_argument("The map has no tile layer named \"" + std::string(name) + "\".");
     }
@@ -364,7 +364,7 @@ std::uint32_t Map2D::requireTile(std::int32_t value, std::uint32_t firstGid) con
 }
 
 std::uint32_t Map2D::getTile(std::string_view layer, int column, int row) const {
-    const Layer* found = findLayer(layer, Layer::Kind::Tile);
+    const Layer2D* found = findLayer(layer, Layer2D::Kind::Tile);
     if (found == nullptr) {
         throw std::invalid_argument("The map has no tile layer named \"" + std::string(layer) + "\".");
     }
@@ -373,7 +373,7 @@ std::uint32_t Map2D::getTile(std::string_view layer, int column, int row) const 
 }
 
 void Map2D::setTile(std::string_view layer, int column, int row, std::uint32_t gid) {
-    Layer& found = requireTileLayer(layer);
+    Layer2D& found = requireTileLayer(layer);
     if (gid != 0 && findTileset(gid) == nullptr) {
         throw std::invalid_argument("The tile \"" + std::to_string(tileId(gid)) + "\" belongs to no tileset of the map.");
     }
@@ -384,7 +384,7 @@ void Map2D::setTile(std::string_view layer, int column, int row, std::uint32_t g
 
 // The visibility of a layer is read where the map draws, so it records no change.
 void Map2D::setLayerVisible(std::string_view layer, bool visible) {
-    Layer* found = findLayer(layer);
+    Layer2D* found = findLayer(layer);
     if (found == nullptr) {
         throw std::invalid_argument("The map has no layer named \"" + std::string(layer) + "\".");
     }
@@ -395,8 +395,8 @@ void Map2D::setLayerVisible(std::string_view layer, bool visible) {
 std::uint32_t Map2D::nextLayerId() const noexcept {
     std::uint32_t highest = 0;
     // clang-format off
-    const auto visit = [&highest](const auto& self, const std::vector<Layer>& candidates) -> void {
-        for (const Layer& layer : candidates) {
+    const auto visit = [&highest](const auto& self, const std::vector<Layer2D>& candidates) -> void {
+        for (const Layer2D& layer : candidates) {
             highest = std::max(highest, layer.id);
             self(self, layer.layers);
         }
@@ -406,7 +406,7 @@ std::uint32_t Map2D::nextLayerId() const noexcept {
     return highest + 1;
 }
 
-std::uint32_t Map2D::addTileset(std::shared_ptr<Tileset> tileset) {
+std::uint32_t Map2D::addTileset(std::shared_ptr<Tileset2D> tileset) {
     if (!tileset || !(tileset->tileSize.x > 0.0F && tileset->tileSize.y > 0.0F) || tileset->tileCount <= 0) {
         throw std::invalid_argument("A tileset needs a positive tile size and at least one tile.");
     }
@@ -420,7 +420,7 @@ std::uint32_t Map2D::addTileset(std::shared_ptr<Tileset> tileset) {
 std::uint32_t Map2D::getNextFirstGid() const noexcept {
     std::uint32_t next = 1;
     for (const TilesetReference& reference : tilesets) {
-        const Tileset& tileset = *reference.tileset;
+        const Tileset2D& tileset = *reference.tileset;
         const std::uint32_t described = tileset.tiles.empty() ? 0U : tileset.tiles.rbegin()->first + 1U;
         next = std::max(next, reference.firstGid + std::max(static_cast<std::uint32_t>(tileset.tileCount), described));
     }
@@ -428,14 +428,14 @@ std::uint32_t Map2D::getNextFirstGid() const noexcept {
     return next;
 }
 
-Layer& Map2D::addLayer(Layer layer) {
+Layer2D& Map2D::addLayer(Layer2D layer) {
     if (layer.name.empty() || findLayer(layer.name) != nullptr) {
         throw std::invalid_argument("A layer of a map needs a name of its own, and \"" + layer.name + "\" is empty or taken.");
     }
 
     layer.id = nextLayerId();
-    layer.infinite = layer.kind == Layer::Kind::Tile && infinite;
-    if (layer.kind == Layer::Kind::Tile && !infinite) {
+    layer.infinite = layer.kind == Layer2D::Kind::Tile && infinite;
+    if (layer.kind == Layer2D::Kind::Tile && !infinite) {
         layer.width = width;
         layer.height = height;
         layer.gids.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0U);
@@ -447,7 +447,7 @@ Layer& Map2D::addLayer(Layer layer) {
 }
 
 void Map2D::removeLayer(std::string_view name) {
-    const auto found = std::ranges::find(layers, name, &Layer::name);
+    const auto found = std::ranges::find(layers, name, &Layer2D::name);
     if (found == layers.end()) {
         throw std::invalid_argument("The map has no layer named \"" + std::string(name) + "\" at its top level.");
     }
@@ -456,8 +456,8 @@ void Map2D::removeLayer(std::string_view name) {
     layers.erase(found);
 }
 
-void Map2D::fill(std::string_view name, const spatial2d::CellGrid& grid, std::uint32_t firstGid, int column, int row) {
-    Layer& layer = requireTileLayer(name);
+void Map2D::fill(std::string_view name, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid, int column, int row) {
+    Layer2D& layer = requireTileLayer(name);
     std::vector<std::uint32_t> gids;
     gids.reserve(grid.getValues().size());
     for (int y = 0; y < grid.getHeight(); ++y) {
@@ -477,18 +477,18 @@ void Map2D::fill(std::string_view name, const spatial2d::CellGrid& grid, std::ui
     recordChange(Change::Kind::Cells, layer.id, column, row, grid.getWidth(), grid.getHeight());
 }
 
-void Map2D::setChunk(std::string_view name, int column, int row, const spatial2d::CellGrid& grid, std::uint32_t firstGid) {
-    Layer& layer = requireTileLayer(name);
+void Map2D::setChunk(std::string_view name, int column, int row, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid) {
+    Layer2D& layer = requireTileLayer(name);
 
     if (!infinite) {
         throw std::invalid_argument("Only the tile layers of an infinite map have chunks.");
     }
 
-    if (!Layer::isChunkInReach(column, row, grid.getWidth(), grid.getHeight())) {
-        throw std::invalid_argument("The chunk at " + std::to_string(column) + ", " + std::to_string(row) + " reaches farther than " + std::to_string(Layer::kMaxChunkReach) + " cells from the origin.");
+    if (!Layer2D::isChunkInReach(column, row, grid.getWidth(), grid.getHeight())) {
+        throw std::invalid_argument("The chunk at " + std::to_string(column) + ", " + std::to_string(row) + " reaches farther than " + std::to_string(Layer2D::kMaxChunkReach) + " cells from the origin.");
     }
 
-    Layer::Chunk chunk{.x = column, .y = row, .width = grid.getWidth(), .height = grid.getHeight()};
+    Layer2D::Chunk chunk{.x = column, .y = row, .width = grid.getWidth(), .height = grid.getHeight()};
     for (const std::int32_t value : grid.getValues()) {
         chunk.gids.push_back(requireTile(value, firstGid));
     }
@@ -496,25 +496,25 @@ void Map2D::setChunk(std::string_view name, int column, int row, const spatial2d
     // The cells that the chunk before it held past its own change too.
     int columns = chunk.width;
     int rows = chunk.height;
-    const auto replaced = std::ranges::find_if(layer.chunks, [column, row](const Layer::Chunk& existing) { return existing.x == column && existing.y == row; });
+    const auto replaced = std::ranges::find_if(layer.chunks, [column, row](const Layer2D::Chunk& existing) { return existing.x == column && existing.y == row; });
     if (replaced != layer.chunks.end()) {
         columns = std::max(columns, replaced->width);
         rows = std::max(rows, replaced->height);
         layer.chunks.erase(replaced);
     }
 
-    for (Layer::Chunk& other : layer.chunks) {
+    for (Layer2D::Chunk& other : layer.chunks) {
         clearCovered(other, chunk);
     }
 
-    std::erase_if(layer.chunks, [&chunk](const Layer::Chunk& other) { return other.x >= chunk.x && other.y >= chunk.y && other.x + other.width <= chunk.x + chunk.width && other.y + other.height <= chunk.y + chunk.height; });
+    std::erase_if(layer.chunks, [&chunk](const Layer2D::Chunk& other) { return other.x >= chunk.x && other.y >= chunk.y && other.x + other.width <= chunk.x + chunk.width && other.y + other.height <= chunk.y + chunk.height; });
 
     // A cell belongs to the first chunk that holds it, so the new chunk goes before those that keep an empty part under it.
     layer.chunks.insert(layer.chunks.begin(), std::move(chunk));
     recordChange(Change::Kind::Cells, layer.id, column, row, columns, rows);
 }
 
-void Map2D::clearCovered(Layer::Chunk& chunk, const Layer::Chunk& cover) {
+void Map2D::clearCovered(Layer2D::Chunk& chunk, const Layer2D::Chunk& cover) {
     const int left = std::max(chunk.x, cover.x);
     const int right = std::min(chunk.x + chunk.width, cover.x + cover.width);
     const int bottom = std::min(chunk.y + chunk.height, cover.y + cover.height);
@@ -526,28 +526,28 @@ void Map2D::clearCovered(Layer::Chunk& chunk, const Layer::Chunk& cover) {
 }
 
 void Map2D::removeChunk(std::string_view name, int column, int row) {
-    Layer& layer = requireTileLayer(name);
+    Layer2D& layer = requireTileLayer(name);
     if (!infinite) {
         throw std::invalid_argument("Only the tile layers of an infinite map have chunks.");
     }
 
-    const auto found = std::ranges::find_if(layer.chunks, [column, row](const Layer::Chunk& chunk) { return chunk.x == column && chunk.y == row; });
+    const auto found = std::ranges::find_if(layer.chunks, [column, row](const Layer2D::Chunk& chunk) { return chunk.x == column && chunk.y == row; });
     if (found == layer.chunks.end()) {
         return;
     }
 
-    const Layer::Chunk removed = std::move(*found);
+    const Layer2D::Chunk removed = std::move(*found);
     layer.chunks.erase(found);
     recordChange(Change::Kind::Cells, layer.id, removed.x, removed.y, removed.width, removed.height);
 }
 
 // The cell takes the color on every corner and edge, its neighbours on the corners and edges they share with it, and each of the nine cells takes the tile of the set whose colors match the most, among the corners for a corner set, the edges for an edge set and both for a mixed one.
 void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int column, int row, int color) {
-    Layer& layer = requireTileLayer(name);
+    Layer2D& layer = requireTileLayer(name);
     const TilesetReference* owner = nullptr;
-    const WangSet* set = nullptr;
+    const WangSet2D* set = nullptr;
     for (const TilesetReference& reference : tilesets) {
-        for (const WangSet& candidate : reference.tileset->wangSets) {
+        for (const WangSet2D& candidate : reference.tileset->wangSets) {
             if (candidate.name == wangSet) {
                 owner = &reference;
                 set = &candidate;
@@ -580,7 +580,7 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
             std::array<std::uint8_t, 8> wang{};
             const std::uint32_t gid = tileId(layer.getGid(x, y));
             if (gid >= owner->firstGid) {
-                const auto known = std::ranges::find(set->tiles, gid - owner->firstGid, &WangSet::Tile::tileId);
+                const auto known = std::ranges::find(set->tiles, gid - owner->firstGid, &WangSet2D::Tile::tileId);
                 if (known != set->tiles.end()) {
                     wang = known->wangId;
                     inSet = true;
@@ -614,7 +614,7 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
 
             std::uint32_t chosen = 0;
             int best = -1;
-            for (const WangSet::Tile& tile : set->tiles) {
+            for (const WangSet2D::Tile& tile : set->tiles) {
                 int score = 0;
                 for (std::size_t index = 0; index < 8; ++index) {
                     const bool counted = index % 2 == 1 ? corners : edges;
@@ -634,11 +634,11 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
 }
 
 core::Json Map2D::toJson(std::string_view file) const {
-    return MapWriter::write(*this, file);
+    return MapWriter2D::write(*this, file);
 }
 
 void Map2D::forEachObject(std::string_view layer, const ObjectVisitor& visit) const {
-    MapQuery(*this).forEachObject(layer, [&](const Object& object, math::Vec2 offset) { visit(object, objectToWorld(object.position) + offset); });
+    MapQuery2D(*this).forEachObject(layer, [&](const Object2D& object, math::Vec2 offset) { visit(object, objectToWorld(object.position) + offset); });
 }
 
 math::Vec2 Map2D::getCellAnchor(int column, int row) const noexcept {
@@ -654,7 +654,7 @@ math::Vec2 Map2D::getCellAnchor(int column, int row) const noexcept {
     return {cell.x, cell.y + tileSize.y};
 }
 
-math::Vec2 Map2D::drawSize(const Tileset& tileset, math::Rect2D source, math::Vec2 grid) noexcept {
+math::Vec2 Map2D::drawSize(const Tileset2D& tileset, math::Rect2D source, math::Vec2 grid) noexcept {
     if (!tileset.renderGridSize) {
         return source.getSize();
     }
@@ -667,7 +667,7 @@ math::Vec2 Map2D::drawSize(const Tileset& tileset, math::Rect2D source, math::Ve
     return source.getSize() * scale;
 }
 
-Map2D::PlacedTile Map2D::placeTile(const Tileset& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const {
+Map2D::PlacedTile Map2D::placeTile(const Tileset2D& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const {
     const math::Rect2D source = tileset.getSource(localId);
     const math::Vec2 imageSize = drawSize(tileset, source, tileSize);
     const math::Vec2 scale{imageSize.x / source.width, imageSize.y / source.height};
@@ -711,7 +711,7 @@ math::Vec2 Map2D::PlacedTile::toMap(math::Vec2 point) const noexcept {
 
     // A tile that does not turn keeps its points exact, so the outlines of neighbouring cells still meet.
     result += center - size * 0.5F;
-    return rotation == 0.0F ? result : MapQuery::rotateAround(result, center, rotation);
+    return rotation == 0.0F ? result : MapQuery2D::rotateAround(result, center, rotation);
 }
 
 } // namespace haylen::tiled

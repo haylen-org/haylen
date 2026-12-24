@@ -9,8 +9,8 @@
 
 #include "3d/animation/GltfAccessors3D.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
 #include "haylen/math/MatrixBatch.hpp"
 
 namespace haylen::animation3d {
@@ -46,7 +46,7 @@ Skin3D::Skin3D(std::shared_ptr<const Skeleton3D> bent, std::vector<Joint> skinJo
     }
 }
 
-Skin3D Skin3D::fromGltf(const gltf::Document& document, std::size_t skin, std::shared_ptr<const Skeleton3D> skeleton) {
+Skin3D Skin3D::fromGltf(const gltf::GltfDocument3D& document, std::size_t skin, std::shared_ptr<const Skeleton3D> skeleton) {
     if (skin >= document.skins.size()) {
         throw std::out_of_range(std::format("The glTF file \"{}\" has {} skins, so it has no skin {}.", document.file, document.skins.size(), skin));
     }
@@ -55,21 +55,21 @@ Skin3D Skin3D::fromGltf(const gltf::Document& document, std::size_t skin, std::s
         throw std::invalid_argument("A skin needs the skeleton whose bones bend it.");
     }
 
-    const gltf::Skin& source = document.skins[skin];
+    const gltf::GltfSkin3D& source = document.skins[skin];
     const std::string owner = std::format("skin {} of the glTF file \"{}\"", skin, document.file);
     if (source.joints.empty() || source.joints.size() > Skeleton3D::kMaxBones) {
-        throw gltf::ReadError(gltf::ReadError::Problem::LimitExceeded, std::format("The {} has {} joints, while a skin holds from 1 to {}. Export the model again from the tool that made it with fewer bones.", owner, source.joints.size(), Skeleton3D::kMaxBones));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::LimitExceeded, std::format("The {} has {} joints, while a skin holds from 1 to {}. Export the model again from the tool that made it with fewer bones.", owner, source.joints.size(), Skeleton3D::kMaxBones));
     }
 
     std::vector<float> matrices;
     if (source.inverseBindMatrices) {
-        if (*source.inverseBindMatrices < document.accessors.size() && document.accessors[*source.inverseBindMatrices].type != gltf::Accessor::Type::Mat4) {
-            throw gltf::ReadError(gltf::ReadError::Problem::AccessorFormat, std::format("The inverse bind matrices of the {} are not an accessor of matrices. Export the model again from the tool that made it, so it follows glTF 2.0.", owner));
+        if (*source.inverseBindMatrices < document.accessors.size() && document.accessors[*source.inverseBindMatrices].type != gltf::GltfAccessor3D::Type::Mat4) {
+            throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::AccessorFormat, std::format("The inverse bind matrices of the {} are not an accessor of matrices. Export the model again from the tool that made it, so it follows glTF 2.0.", owner));
         }
 
         matrices = GltfAccessors3D::readFloats(document, *source.inverseBindMatrices, owner);
         if (matrices.size() < source.joints.size() * 16) {
-            throw gltf::ReadError(gltf::ReadError::Problem::InvalidInverseBindMatrix, std::format("The {} holds fewer inverse bind matrices than its {} joints. Export the model again from the tool that made it, so it follows glTF 2.0.", owner, source.joints.size()));
+            throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidInverseBindMatrix, std::format("The {} holds fewer inverse bind matrices than its {} joints. Export the model again from the tool that made it, so it follows glTF 2.0.", owner, source.joints.size()));
         }
     }
 
@@ -95,7 +95,7 @@ Skin3D Skin3D::fromGltf(const gltf::Document& document, std::size_t skin, std::s
     try {
         return Skin3D(std::move(skeleton), std::move(skinJoints));
     } catch (const std::invalid_argument& error) {
-        throw gltf::ReadError(gltf::ReadError::Problem::InvalidInverseBindMatrix, std::format("The {} does not make a skin. {} Export the model again from the tool that made it, so it follows glTF 2.0.", owner, error.what()));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidInverseBindMatrix, std::format("The {} does not make a skin. {} Export the model again from the tool that made it, so it follows glTF 2.0.", owner, error.what()));
     }
 }
 

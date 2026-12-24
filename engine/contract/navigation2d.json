@@ -35,7 +35,7 @@
       ]
     },
     {
-      "name": "Geometry2D",
+      "name": "NavGeometry2D",
       "documentation": "The geometry that a mesh bakes from, which the engine checked: polygons with the area that each paints, in the order they paint, and the links.",
       "fields": [
         {"name": "areas", "type": "list<string>", "documentation": "The names of the areas from area 1 on, `ground` first, while area 0 is `none`, which cuts holes."},
@@ -663,7 +663,7 @@
           "thread": "frame",
           "errors": ["invalid", "unsupported"],
           "parameters": [
-            {"name": "geometry", "type": "struct<Geometry2D>", "documentation": "The geometry, which the mesh copies."},
+            {"name": "geometry", "type": "struct<NavGeometry2D>", "documentation": "The geometry, which the mesh copies."},
             {"name": "area", "type": "rect", "documentation": "The area that changed, in the units of the world."}
           ]
         },
@@ -720,7 +720,7 @@
           "thread": "any",
           "errors": ["invalid", "unsupported"],
           "parameters": [
-            {"name": "geometry", "type": "struct<Geometry2D>", "documentation": "The geometry, valid during the call."},
+            {"name": "geometry", "type": "struct<NavGeometry2D>", "documentation": "The geometry, valid during the call."},
             {"name": "settings", "type": "struct<BakeSettings2D>", "documentation": "How the mesh bakes."}
           ],
           "returns": {"type": "object<NavMesh2D>", "documentation": "The mesh, which its holder releases once."}

@@ -43,16 +43,16 @@ Many options take a range: a number, or a pair `{min, max}`. Each particle picks
 
 | Need | Use |
 | --- | --- |
-| One stream or burst of particles, such as sparks or rain. | A `ParticleEmitter`, from `particles2d.newEmitter`. |
-| An effect made of layers that play together, such as the flash, fireball, smoke and debris of an explosion. | A `ParticleSystem`, from `particles2d.newSystem` and a composite effect file. |
-| A ribbon behind one moving point, such as the tip of a blade or a comet, without particles. | A `Trail`, from `particles2d.newTrail`. |
+| One stream or burst of particles, such as sparks or rain. | A `ParticleEmitter2D`, from `particles2d.newEmitter`. |
+| An effect made of layers that play together, such as the flash, fireball, smoke and debris of an explosion. | A `ParticleSystem2D`, from `particles2d.newSystem` and a composite effect file. |
+| A ribbon behind one moving point, such as the tip of a blade or a comet, without particles. | A `Trail2D`, from `particles2d.newTrail`. |
 | Particles that follow an object made of parts, such as the exhaust of a ship. | The `particles2d` component of a node of [`haylen.nodes2d`](nodes.md#nodes-with-particles), which places the particles and advances them. |
 
 ## Effect files
 
 An effect file, with the extension `.particles`, holds the options of an emitter as JSON. Artists can tune effects in files without touching code, and the same file serves many emitters.
 
-Load a file with `assets.load`, which returns a `ParticleEffect`. Pass it to `particles2d.newEmitter`, with an optional table of overrides that replace some of its options, such as other colors. A table inside the overrides, such as `light` or `turbulence`, changes only the values it names. The file names the `filter` and `wrap` of its textures, and the options of `assets.load` can replace them.
+Load a file with `assets.load`, which returns a `ParticleEffect2D`. Pass it to `particles2d.newEmitter`, with an optional table of overrides that replace some of its options, such as other colors. A table inside the overrides, such as `light` or `turbulence`, changes only the values it names. The file names the `filter` and `wrap` of its textures, and the options of `assets.load` can replace them.
 
 A composite effect file lists several emitters that play together, each with an offset, a scale and a delay. Create it with `particles2d.newSystem`. A system places every emitter at its offset from the position of the system, turned and scaled with the system. It updates and draws them in the order of the file and restarts them together. The delay of each entry starts the parts in sequence, such as the flash, then the fireball, then the smoke of an explosion.
 
@@ -81,7 +81,7 @@ The `maxParticles` limit keeps an emitter from growing without end. New particle
 
 A one-shot effect, such as an explosion, bursts once and ends. Its `alive` property turns `false` once it finished and its last particle died. Then remove the effect or call `restart` to play it again.
 
-Particles never roll back. A game that rewinds its simulation through the [snapshots](../lua-api/snapshots.md) keeps its particles out of them, as it keeps its sounds. When the snapshots replay steps after a restore, `emitter:burst` does nothing, because the sparks of that burst are already on screen from the first time the step ran. Emitters move their particles with the frames, never with the steps. A C++ app that bursts an emitter from its simulation checks `Snapshots::isResimulating` through `Engine::getSnapshots` before it calls `Emitter::burst`.
+Particles never roll back. A game that rewinds its simulation through the [snapshots](../lua-api/snapshots.md) keeps its particles out of them, as it keeps its sounds. When the snapshots replay steps after a restore, `emitter:burst` does nothing, because the sparks of that burst are already on screen from the first time the step ran. Emitters move their particles with the frames, never with the steps. A C++ app that bursts an emitter from its simulation checks `Snapshots::isResimulating` through `Engine::getSnapshots` before it calls `ParticleEmitter2D::burst`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -111,7 +111,7 @@ scene.push({
 
 Without a shape, particles are born at one point, the position of the emitter. The `shape` spreads them over an area. It can be a circle, a ring, a rectangle or its outline, a cone, an ellipse, an arc, a polygon, a line through points, or the visible pixels of an image. The `shapeSize`, `shapeAngle` and `shapeThickness` size and turn the area.
 
-The `image` shape takes an `ImageShape`, the visible pixels of an image. With `colorFromImage` each particle takes the color of its pixel, so a sprite breaks apart into particles of its own colors.
+The `image` shape takes an `ImageShape2D`, the visible pixels of an image. With `colorFromImage` each particle takes the color of its pixel, so a sprite breaks apart into particles of its own colors.
 
 By default, live particles stay where they are when the emitter moves, like smoke behind a moving torch. With `localSpace`, they move with the emitter, like the flames of a campfire that a player carries.
 
@@ -264,7 +264,7 @@ local rain = particles2d.newEmitter({
 
 ## Modules of plugins
 
-A module changes the particles of an emitter in a way that its options cannot express, such as a wind that follows the weather of a game, a vortex or a swarm. A plugin adds it in C++ under a name through the service `haylen.particles2d.Modules` of the [plugin contract](../tools/contract.md), and an emitter runs the modules that its `modules` option or its effect file names, in that order, in every update.
+A module changes the particles of an emitter in a way that its options cannot express, such as a wind that follows the weather of a game, a vortex or a swarm. A plugin adds it in C++ under a name through the service `haylen.particles2d.Modules2D` of the [plugin contract](../tools/contract.md), and an emitter runs the modules that its `modules` option or its effect file names, in that order, in every update.
 
 A module receives the arrays of the particles of the emitter as data views, so it reads and writes every particle in one call and the emitter allocates nothing for it. It runs after the particles moved and before the expired ones leave, so a module that sets the age of a particle to its lifetime ends it and fires its sub-emitters of death. A script names modules and never runs one, since a call across the Lua boundary for every update of every emitter would cost more than the particles themselves.
 
@@ -273,15 +273,15 @@ A module receives the arrays of the particles of the emitter as data views, so i
 #include <span>
 #include <string_view>
 
-#include "haylen/2d/particles/ModuleProvider.hpp"
+#include "haylen/2d/particles/Module2DProvider.hpp"
 #include "haylen/core/Engine.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace weather_plugin {
 
-class Wind final : public haylen::particles2d::ModuleProvider {
+class Wind final : public haylen::particles2d::Module2DProvider {
   public:
-    void update(const haylen::particles2d::ModuleClient::Step& step) override {
+    void update(const haylen::particles2d::Module2DClient::Step& step) override {
         const varn::dataview::DataView velocities = varn::dataview::DataView::share(step.velocities);
         const std::span<haylen::math::Vec2> velocity(reinterpret_cast<haylen::math::Vec2*>(velocities.data()), step.count);
         for (haylen::math::Vec2& value : velocity) {
@@ -302,7 +302,7 @@ class Wind final : public haylen::particles2d::ModuleProvider {
 The plugin adds the module with the owner of its lifetime, so the module leaves when the plugin stops, and an emitter that still names it fails at its next update with a sentence that names the module.
 
 ```cpp
-const HaylenHandle wind = engine.getClient<haylen::particles2d::ModulesClient>().add("weather.wind", windModule.getClient(), owner);
+const HaylenHandle wind = engine.getClient<haylen::particles2d::Modules2DClient>().add("weather.wind", windModule.getClient(), owner);
 ```
 
 ```lua
@@ -348,17 +348,17 @@ The tooling compiles the source in `content/shaders/` of the plugin with the oth
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/particles/ModuleProvider.hpp"
+#include "haylen/2d/particles/Module2DProvider.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/io/Package.hpp"
 
 namespace weather_plugin {
 
-class GpuWind final : public haylen::particles2d::ModuleProvider {
+class GpuWind final : public haylen::particles2d::Module2DProvider {
   public:
     explicit GpuWind(haylen::core::Engine& engine) : kernel(engine.getPackage().read("plugins/weather/content/shaders/wind.shader")) {}
 
-    void update(const haylen::particles2d::ModuleClient::Step&) override {}
+    void update(const haylen::particles2d::Module2DClient::Step&) override {}
 
     [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
         return std::as_bytes(std::span(kernel));
@@ -406,12 +406,12 @@ The component keeps the effect while it plays, so the plugin lets its asset go a
 
 A trail is a ribbon behind a moving point. There are two kinds:
 
-- A `Trail` follows one point you move yourself, such as the tip of a blade or a projectile, without any particles. It adds a point when its position has moved far enough and drops the points older than its lifetime.
+- A `Trail2D` follows one point you move yourself, such as the tip of a blade or a projectile, without any particles. It adds a point when its position has moved far enough and drops the points older than its lifetime.
 - The `trail` option of an emitter gives every particle a ribbon of its own, for meteors and fireworks. The emitter records the positions of all its particles at the same moments.
 
 Both draw as strokes with round ends and joins. Their width and colors go from the head to the tail, and their edges fade over one pixel at any width and zoom. The head moves on between the points a trail keeps, so the newest point can lie just behind it. When that point lies closer to the head than the ribbon is wide there, the head takes its place, so the ribbon never turns on a segment shorter than its width, which would dent its edge at the head.
 
-One `Trail` serves every swing of a blade. Set `emitting` to `false` between two swings: the last band keeps fading, and the next one starts where the tip is when `emitting` turns on again. What jumps to another place while its trail emits, such as a character that respawns, calls `trail:teleport(position)`, so no band crosses the way between the two places.
+One `Trail2D` serves every swing of a blade. Set `emitting` to `false` between two swings: the last band keeps fading, and the next one starts where the tip is when `emitting` turns on again. What jumps to another place while its trail emits, such as a character that respawns, calls `trail:teleport(position)`, so no band crosses the way between the two places.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -596,7 +596,7 @@ campfire.scale = 0.75
 ## Performance
 
 - An emitter costs its live particles. The optional features cost only the emitters that use them. Turbulence samples noise twice for each particle, every attractor and collision type tests each particle, and world collision casts a ray for each moving particle.
-- Large emitters update on the job system when Lua updates them, and C++ apps pass the job system to `Emitter::update`.
+- Large emitters update on the job system when Lua updates them, and C++ apps pass the job system to `ParticleEmitter2D::update`.
 - Each emitter draws at least one batch, so many small emitters of one texture cost more draw calls than one larger emitter. Trails add a mesh for each emitter, and lights add a light for each emitter light and each particle light.
 - Sub-emitters keep one emitter for all their particles.
 - Measure in Release builds, because Debug builds run without optimizations.
@@ -624,20 +624,20 @@ The rows that start with `GPU simulation of` update and draw the large fountain 
 
 The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2d`:
 
-- `Emitter` (`Emitter.hpp`) simulates and draws one emitter. Its method `getParticle(index)` returns a live particle with the sprite it draws as, for gameplay that reacts to particles and for tests.
-- `EmitterConfig` (`EmitterConfig.hpp`) holds the options, which a Lua table or an effect file fills with the same keys. Every enum of it has one table of names, such as `core::EnumNames<EmitterConfig::Shape>`, which the file parser and the Lua binding read with its `fromName` and `name`.
-- `Effect` (`Effect.hpp`) parses a `.particles` file. Its `Effect::parse(text, path, read, decoders)` reads the keys in one pass. It follows the effect files that sub-emitters and composite entries name through `read`, which the asset loader gives the package. It refuses an effect that refers to itself, and reads image shapes from their images. The particles plugin decodes the textures of every emitter of a file on the worker thread that loads it, and shares them with the texture cache on the frame thread.
-- `System` (`System.hpp`) holds the emitters of an effect, one for each entry of a composite file, or one for an effect of a single emitter.
-- `ModulesClient` (`ModulesClient.hpp`) is the registry of the [modules of plugins](#modules-of-plugins), and `ModuleProvider` (`ModuleProvider.hpp`) is the base of a module. The particles plugin finds a module by name with `Particles2DPlugin::findModule`, which fills an item of `EmitterConfig::modules`.
-- `Trail` (`Trail.hpp`) is the ribbon behind one moving point, and `Ribbon` draws the trails of particles as strokes of the renderer.
+- `ParticleEmitter2D` (`ParticleEmitter2D.hpp`) simulates and draws one emitter. Its method `getParticle(index)` returns a live particle with the sprite it draws as, for gameplay that reacts to particles and for tests.
+- `EmitterConfig2D` (`EmitterConfig2D.hpp`) holds the options, which a Lua table or an effect file fills with the same keys. Every enum of it has one table of names, such as `core::EnumNames<EmitterConfig::Shape>`, which the file parser and the Lua binding read with its `fromName` and `name`.
+- `ParticleEffect2D` (`ParticleEffect2D.hpp`) parses a `.particles` file. Its `ParticleEffect2D::parse(text, path, read, decoders)` reads the keys in one pass. It follows the effect files that sub-emitters and composite entries name through `read`, which the asset loader gives the package. It refuses an effect that refers to itself, and reads image shapes from their images. The particles plugin decodes the textures of every emitter of a file on the worker thread that loads it, and shares them with the texture cache on the frame thread.
+- `ParticleSystem2D` (`ParticleSystem2D.hpp`) holds the emitters of an effect, one for each entry of a composite file, or one for an effect of a single emitter.
+- `Modules2DClient` (`Modules2DClient.hpp`) is the registry of the [modules of plugins](#modules-of-plugins), and `Module2DProvider` (`Module2DProvider.hpp`) is the base of a module. The particles plugin finds a module by name with `Particles2DPlugin::findModule`, which fills an item of `EmitterConfig2D::modules`.
+- `Trail2D` (`Trail2D.hpp`) is the ribbon behind one moving point, and `Ribbon2D` draws the trails of particles as strokes of the renderer.
 
 ```cpp
 #include <optional>
 #include <utility>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
@@ -647,7 +647,7 @@ The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2
 class Campfire final : public haylen::core::Scene {
   public:
     void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
-        haylen::particles2d::EmitterConfig config;
+        haylen::particles2d::EmitterConfig2D config;
         config.texture = engine.getAssets().load<haylen::graphics::Texture>("texture", "effects/spark.png");
         config.rate = 60.0F;
         config.colors = {haylen::math::Color::fromHex(0xFFE080FFU), haylen::math::Color::transparent()};
@@ -664,7 +664,7 @@ class Campfire final : public haylen::core::Scene {
     }
 
   private:
-    haylen::graphics2d::Camera camera;
-    std::optional<haylen::particles2d::Emitter> fire;
+    haylen::graphics2d::Camera2D camera;
+    std::optional<haylen::particles2d::ParticleEmitter2D> fire;
 };
 ```

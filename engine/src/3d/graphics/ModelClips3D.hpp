@@ -17,7 +17,7 @@
 #include "3d/graphics/ModelPlan3D.hpp"
 #include "3d/graphics/ModelScene3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
-#include "haylen/3d/gltf/Animation.hpp"
+#include "haylen/3d/gltf/GltfAnimation3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 
 namespace haylen::graphics3d {
@@ -43,20 +43,20 @@ class ModelClips3D final {
 
     // Returns whether the file holds what the track moves.
     [[nodiscard]] bool addTrack(const ModelScene3D::Animated& animated, ModelPlan3D::Clip& clip, std::size_t track);
-    [[nodiscard]] bool addTransform(const ModelScene3D::Animated& animated, ModelPlan3D::Clip& clip, std::size_t track, gltf::Animation::Path path);
+    [[nodiscard]] bool addTransform(const ModelScene3D::Animated& animated, ModelPlan3D::Clip& clip, std::size_t track, gltf::GltfAnimation3D::Path path);
     [[nodiscard]] bool addFlag(std::size_t node, ModelPlan3D::Clip& clip, std::size_t track);
     [[nodiscard]] bool addCamera(std::size_t node, ModelPlan3D::Clip& clip, std::size_t track, std::string_view property);
     [[nodiscard]] bool addLight(std::size_t node, ModelPlan3D::Clip& clip, std::size_t track, std::string_view property);
     [[nodiscard]] bool addMaterial(const ModelScene3D::Animated& animated, ModelPlan3D::Clip& clip, std::size_t track);
 
-    void addNodeChannel(ModelPlan3D::Clip& clip, std::size_t track, std::size_t node, gltf::Animation::Path path);
+    void addNodeChannel(ModelPlan3D::Clip& clip, std::size_t track, std::size_t node, gltf::GltfAnimation3D::Path path);
     void addPointer(ModelPlan3D::Clip& clip, std::size_t track, std::string pointer, const std::array<float, 4>& scale = {1.0F, 1.0F, 1.0F, 1.0F}, std::size_t components = 0);
     void addChannel(ModelPlan3D::Clip& clip, ModelPlan3D::Channel channel, std::string target);
 
     // The place of the first node of the name from the node down, as an animator finds the node of a track.
     [[nodiscard]] std::optional<std::size_t> findNode(const nodes3d::Node3D& root, std::string_view name) const;
 
-    [[nodiscard]] static std::size_t writeSampler(const animation3d::Track3D& source, const ModelPlan3D::Channel& channel, float duration, ModelAccessors3D& accessors, gltf::Animation& animation, std::map<std::vector<float>, std::size_t>& times);
+    [[nodiscard]] static std::size_t writeSampler(const animation3d::Track3D& source, const ModelPlan3D::Channel& channel, float duration, ModelAccessors3D& accessors, gltf::GltfAnimation3D& animation, std::map<std::vector<float>, std::size_t>& times);
 
     ModelPlan3D& plan;
     const ModelScene3D& scene;

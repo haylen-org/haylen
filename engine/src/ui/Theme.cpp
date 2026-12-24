@@ -92,11 +92,11 @@ Theme::Image Theme::readImage(const core::JsonReader& value, const TextureLoader
             rects[index] = readRect(pieces->item(index));
         }
 
-        image.slice = graphics2d::NineSlice::fromPieces(texture, rects);
+        image.slice = graphics2d::NineSlice2D::fromPieces(texture, rects);
     } else if (!image.whole) {
         const math::Rect2D area = source ? readRect(*source) : math::Rect2D{0.0F, 0.0F, texture.getSize().x, texture.getSize().y};
         const math::Insets borders = slice ? readInsets(*slice) : math::Insets{};
-        image.slice = graphics2d::NineSlice::fromBorders(texture, area, borders);
+        image.slice = graphics2d::NineSlice2D::fromBorders(texture, area, borders);
     }
 
     value.readInto("fill", image.slice.fill);
@@ -113,7 +113,7 @@ Theme::Image Theme::readImage(const core::JsonReader& value, const TextureLoader
 
     value.readInto("tint", image.tint);
     value.readInto("colorize", image.colorize);
-    if (image.slice.fill == graphics2d::NineSlice::Fill::Tile) {
+    if (image.slice.fill == graphics2d::NineSlice2D::Fill::Tile) {
         checkTiles(image, value);
     }
 
@@ -895,8 +895,8 @@ bool Theme::isSameImage(const std::optional<Image>& first, const std::optional<I
         return first.has_value() == second.has_value();
     }
 
-    const graphics2d::NineSlice& one = first->slice;
-    const graphics2d::NineSlice& other = second->slice;
+    const graphics2d::NineSlice2D& one = first->slice;
+    const graphics2d::NineSlice2D& other = second->slice;
     const bool sameSlice = one.texture == other.texture && one.pieces == other.pieces && one.fill == other.fill;
     return sameSlice && first->scale == second->scale && first->padding == second->padding && first->tint == second->tint && first->colorize == second->colorize && first->vector == second->vector && first->borders == second->borders && first->whole == second->whole;
 }

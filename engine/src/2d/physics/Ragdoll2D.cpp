@@ -4,7 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
@@ -44,7 +44,7 @@ void Ragdoll2D::describe(core::TypeBuilder<Ragdoll2D>& type) {
     type.property<&Ragdoll2D::getMass>("mass", {.flags = {.inspect = true}, .unit = "kilograms"});
 }
 
-Ragdoll2D Ragdoll2D::create(World2D& world, const Options& options) {
+Ragdoll2D Ragdoll2D::create(PhysicsWorld2D& world, const Options& options) {
     if (options.height <= 0.0F || options.filter.group >= 0 || !(options.stiffness >= 0.0F && options.stiffness <= 1.0F)) {
         throw std::invalid_argument("A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.");
     }
@@ -62,9 +62,9 @@ Ragdoll2D Ragdoll2D::create(World2D& world, const Options& options) {
     return ragdoll;
 }
 
-void Ragdoll2D::build(World2D& world, const Options& options) {
+void Ragdoll2D::build(PhysicsWorld2D& world, const Options& options) {
     const float scale = options.height;
-    const Material2D material{.density = options.density, .friction = options.friction};
+    const PhysicsMaterial2D material{.density = options.density, .friction = options.friction};
     for (std::size_t part = 0; part < kPartCount; ++part) {
         const Bone& bone = kBones[part];
         const float middle = (bone.top + bone.bottom) * 0.5F;

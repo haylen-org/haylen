@@ -45,7 +45,7 @@ class GpuFluid3D final {
     };
 
     // Whether the grid moves the particles, as `FluidSolver3D::stepGrid` does, in a box of the cells.
-    GpuFluid3D(GpuSimulation3D& simulation, bool onGrid, std::size_t capacity, const spatial3d::Cell& cells);
+    GpuFluid3D(GpuSimulation3D& simulation, bool onGrid, std::size_t capacity, const spatial3d::Cell3D& cells);
 
     GpuFluid3D(const GpuFluid3D&) = delete;
     GpuFluid3D& operator=(const GpuFluid3D&) = delete;

@@ -6,7 +6,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include "3d/gltf/NodeNames.hpp"
+#include "3d/gltf/NodeNames3D.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Transform3D.hpp"
@@ -16,7 +16,7 @@
 
 namespace haylen::tools::model {
 
-std::vector<ProbeRooms::Room> ProbeRooms::find(const gltf::Document& document, const graphics3d::ModelData3D& model, const StillNodes& still, const BakeScene& scene, std::span<const std::string> names) {
+std::vector<ProbeRooms::Room> ProbeRooms::find(const gltf::GltfDocument3D& document, const graphics3d::ModelData3D& model, const StillNodes& still, const BakeScene& scene, std::span<const std::string> names) {
     if (names.empty()) {
         const math::Box3D& box = scene.getSurfaces().getBox();
         Frame frame{.low = {box.min.x, box.min.y, box.min.z}, .high = {box.max.x, box.max.y, box.max.z}};
@@ -36,8 +36,8 @@ std::vector<ProbeRooms::Room> ProbeRooms::find(const gltf::Document& document, c
     return rooms;
 }
 
-ProbeRooms::Frame ProbeRooms::frameNode(const gltf::Document& document, const graphics3d::ModelData3D& model, const StillNodes& still, const std::string& name) {
-    const std::size_t node = gltf::NodeNames::find(document.nodes, name, document.file);
+ProbeRooms::Frame ProbeRooms::frameNode(const gltf::GltfDocument3D& document, const graphics3d::ModelData3D& model, const StillNodes& still, const std::string& name) {
+    const std::size_t node = gltf::NodeNames3D::find(document.nodes, name, document.file);
     if (!still.isStill(node)) {
         throw std::invalid_argument(std::format("The room \"{}\" of the glTF file \"{}\" moves while the app runs or stands outside the scene of the file, so no light bakes in it. Name a node that stands still in \"--room\".", name, document.file));
     }

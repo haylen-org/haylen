@@ -5,8 +5,8 @@
 #include <optional>
 #include <span>
 
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Mesh.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfMesh3D.hpp"
 #include "haylen/3d/graphics/LineData3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
@@ -43,18 +43,18 @@ class GltfStrokes3D final {
     };
 
     // The shade of the material of a primitive among those of the model.
-    [[nodiscard]] static Shade getShade(const gltf::Mesh::Primitive& primitive, std::span<const ModelData3D::Material> materials) noexcept;
+    [[nodiscard]] static Shade getShade(const gltf::GltfMesh3D::Primitive& primitive, std::span<const ModelData3D::Material> materials) noexcept;
 
     // Throws as `ModelData3D::fromGltf` does. Without materials, the colors are those of the vertices.
-    [[nodiscard]] static Result read(const gltf::Document& document, std::size_t mesh, bool skinned, std::span<const ModelData3D::Material> materials);
+    [[nodiscard]] static Result read(const gltf::GltfDocument3D& document, std::size_t mesh, bool skinned, std::span<const ModelData3D::Material> materials);
 
     // How many primitives of lines and points a mesh holds, besides those of gaussian splats and those with an octree.
-    [[nodiscard]] static std::size_t count(const gltf::Document& document, std::size_t mesh);
+    [[nodiscard]] static std::size_t count(const gltf::GltfDocument3D& document, std::size_t mesh);
 
   private:
-    [[nodiscard]] static bool draws(const gltf::Mesh::Primitive& primitive) noexcept;
-    static void append(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, bool repeatsLoops, std::span<const ModelData3D::Material> materials, LineData3D& lines);
-    static void append(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::span<const ModelData3D::Material> materials, PointData3D& points);
+    [[nodiscard]] static bool draws(const gltf::GltfMesh3D::Primitive& primitive) noexcept;
+    static void append(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, bool repeatsLoops, std::span<const ModelData3D::Material> materials, LineData3D& lines);
+    static void append(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, std::span<const ModelData3D::Material> materials, PointData3D& points);
 };
 
 } // namespace haylen::graphics3d

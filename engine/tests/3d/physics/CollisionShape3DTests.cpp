@@ -12,12 +12,12 @@
 #include <variant>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
-#include "haylen/3d/physics/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
+#include "haylen/3d/physics/Backend3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
-#include "haylen/3d/spatial/MeshBvh.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -29,12 +29,12 @@ namespace haylen::physics3d {
 class CollisionShape3DTest : public ::testing::Test {
   protected:
     // A backend of another name, which makes the shapes of the backend it wraps, so shapes of two backends meet.
-    class OtherBackend final : public Backend {
+    class OtherBackend final : public Backend3D {
       public:
         [[nodiscard]] std::string_view getName() const noexcept override {
             return "other";
         }
-        [[nodiscard]] std::unique_ptr<Simulation> createSimulation(const WorldSettings&, core::JobSystem*) override {
+        [[nodiscard]] std::unique_ptr<Simulation3D> createSimulation(const WorldSettings3D&, core::JobSystem*) override {
             return nullptr;
         }
 
@@ -82,9 +82,9 @@ class CollisionShape3DTest : public ::testing::Test {
         return corners;
     }
 
-    [[nodiscard]] static gltf::Document readGltf(std::string_view path) {
+    [[nodiscard]] static gltf::GltfDocument3D readGltf(std::string_view path) {
         static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-        return gltf::Reader::read(*files, path);
+        return gltf::GltfReader3D::read(*files, path);
     }
 
     // Returns the message of the `std::invalid_argument` that the call throws, or an empty text when it throws none.
@@ -103,7 +103,7 @@ class CollisionShape3DTest : public ::testing::Test {
         return {.positions = {-5.0F, 0.0F, -5.0F, 5.0F, 0.0F, -5.0F, 5.0F, 0.0F, 5.0F, -5.0F, 0.0F, 5.0F}, .indices = {0, 2, 1, 0, 3, 2}};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(CollisionShape3DTest, GivesEachPrimitiveTheVolumeMassAndBoundsOfItsSize) {
@@ -194,7 +194,7 @@ TEST_F(CollisionShape3DTest, BuildsTheConvexHullOfItsPoints) {
 
 // The cube of the node "Box" has a scale of 1, -3 and 0.5 under a parent of scale 2, so its shapes measure 2, 6 and 1 meters.
 TEST_F(CollisionShape3DTest, MakesShapesOfTheMeshesOfGltfNodesSizedByTheirScaleInTheWorld) {
-    const gltf::Document scaled = readGltf("scaled-nodes.glb");
+    const gltf::GltfDocument3D scaled = readGltf("scaled-nodes.glb");
     const CollisionShape3D::Mesh triangles = CollisionShape3D::Mesh::fromGltf(scaled, 1);
     EXPECT_EQ(triangles.indices.size(), 36U);
     const math::Box3D bounds = make(triangles)->getBounds();
@@ -228,7 +228,7 @@ TEST_F(CollisionShape3DTest, BuildsSurfacesWithoutVolumeForStaticBodies) {
     EXPECT_EQ(mesh->getMass(), 0.0F);
     EXPECT_NEAR(mesh->getBounds().max.x, 5.0F, 1.0e-4F);
 
-    const spatial3d::MeshBvh bvh(floorMesh().positions, floorMesh().indices);
+    const spatial3d::MeshBvh3D bvh(floorMesh().positions, floorMesh().indices);
     EXPECT_NEAR(make(CollisionShape3D::Mesh::fromBvh(bvh))->getBounds().min.z, -5.0F, 1.0e-4F);
 
     std::vector<float> heights(16, 0.0F);

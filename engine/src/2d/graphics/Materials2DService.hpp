@@ -4,7 +4,7 @@
 #include <string_view>
 
 #include "core/OwnedEntries.hpp"
-#include "haylen/2d/graphics/Material.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
 #include "haylen/2d/graphics/Materials2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 
@@ -28,7 +28,7 @@ class Materials2DService final : public Materials2DProvider {
     }
 
     // Returns the material of a handle, or an empty one for the handle 0, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended.
-    [[nodiscard]] Material get(HaylenHandle material) const;
+    [[nodiscard]] Material2D get(HaylenHandle material) const;
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const Materials2DClient::Options& options) override;
     void release(HaylenHandle material) override;
@@ -37,10 +37,10 @@ class Materials2DService final : public Materials2DProvider {
 
   private:
     // Returns the material of a handle that a call changes, which the handle 0 never names.
-    [[nodiscard]] Material require(HaylenHandle material) const;
+    [[nodiscard]] Material2D require(HaylenHandle material) const;
 
     core::Engine* engine = nullptr;
-    core::OwnedEntries<Material> materials{[](const Material&) {}};
+    core::OwnedEntries<Material2D> materials{[](const Material2D&) {}};
 };
 
 } // namespace haylen::graphics2d

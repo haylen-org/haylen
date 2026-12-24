@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Signal.hpp"
 
@@ -57,7 +57,7 @@ class BatchAnimator2D final {
     [[nodiscard]] double getTime(std::size_t index) const;
 
     // The frame a member shows.
-    [[nodiscard]] const SpriteFrame& getShownFrame(std::size_t index) const;
+    [[nodiscard]] const SpriteFrame2D& getShownFrame(std::size_t index) const;
 
     // Moves a member to a time of its animation and shows its frame there.
     void seek(std::size_t index, double value);

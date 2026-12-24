@@ -11,7 +11,7 @@
 #include "3d/terrain/Tilesets3DService.hpp"
 #include "core/ContractViews.hpp"
 #include "core/kernel/LifetimesService.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
 #include "haylen/3d/terrain/TileOrientation3D.hpp"
 #include "haylen/3d/terrain/Tileset3D.hpp"
@@ -50,7 +50,7 @@ HaylenHandle TileMaps3DService::getOfComponent(std::uint64_t tree, std::uint64_t
 TileMaps3DClient::Description TileMaps3DService::describe(HaylenHandle map) {
     const TileMap3D& described = *find(map);
     TileMaps3DClient::Description description{.cellSize = described.getCellSize(), .revision = described.getRevision()};
-    if (const std::optional<std::pair<spatial3d::Cell, spatial3d::Cell>> extent = described.getExtent()) {
+    if (const std::optional<std::pair<spatial3d::Cell3D, spatial3d::Cell3D>> extent = described.getExtent()) {
         const auto& [lowest, highest] = *extent;
         description.extent = {.x = lowest.x, .y = lowest.y, .z = lowest.z, .width = static_cast<std::uint32_t>(highest.x - lowest.x + 1), .height = static_cast<std::uint32_t>(highest.y - lowest.y + 1), .depth = static_cast<std::uint32_t>(highest.z - lowest.z + 1)};
     }

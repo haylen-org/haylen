@@ -8,11 +8,11 @@
 #include "GaitsPlugin.h"
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteAnimators2DClient.hpp"
-#include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/animation/SpriteAtlas2D.hpp"
 #include "haylen/2d/animation/SpriteAtlases2DClient.hpp"
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -38,17 +38,17 @@ class SpriteAnimators2DServiceTest : public ::testing::Test {
     static constexpr math::Rect2D kStep{32.0F, 0.0F, 16.0F, 32.0F};
 
     void SetUp() override {
-        const std::shared_ptr<SpriteAtlas> made = makeAtlas();
-        atlas = app.engine().getClient<SpriteAtlases2DClient>().fromInstance({.type = app.engine().getTypes().get<SpriteAtlas>().getId(), .pointer = made.get()}, 0);
+        const std::shared_ptr<SpriteAtlas2D> made = makeAtlas();
+        atlas = app.engine().getClient<SpriteAtlases2DClient>().fromInstance({.type = app.engine().getTypes().get<SpriteAtlas2D>().getId(), .pointer = made.get()}, 0);
     }
 
     // An atlas whose walk has two frames of a tenth of a second, the second with a step and the box of a kick.
-    [[nodiscard]] std::shared_ptr<SpriteAtlas> makeAtlas() {
+    [[nodiscard]] std::shared_ptr<SpriteAtlas2D> makeAtlas() {
         const graphics::Texture sheet = app.engine().getGraphics().createTexture(graphics::Image(48, 32));
-        const SpriteFrame stand{.source = kStand, .originalSize = kStand.getSize()};
-        const SpriteFrame stride{.source = kStride, .originalSize = kStride.getSize()};
-        const SpriteFrame step{.source = kStep, .originalSize = kStep.getSize(), .boxes = {{.name = "kick", .area = {12.0F, 8.0F, 4.0F, 8.0F}}}, .events = {"step"}};
-        return std::make_shared<SpriteAtlas>(SpriteAtlas::assemble(sheet, {{"stand", stand}, {"stride", stride}, {"step", step}}, {{"stand", {.texture = sheet, .frames = {stand}}}, {"walk", {.texture = sheet, .frames = {stride, step}}}}));
+        const SpriteFrame2D stand{.source = kStand, .originalSize = kStand.getSize()};
+        const SpriteFrame2D stride{.source = kStride, .originalSize = kStride.getSize()};
+        const SpriteFrame2D step{.source = kStep, .originalSize = kStep.getSize(), .boxes = {{.name = "kick", .area = {12.0F, 8.0F, 4.0F, 8.0F}}}, .events = {"step"}};
+        return std::make_shared<SpriteAtlas2D>(SpriteAtlas2D::assemble(sheet, {{"stand", stand}, {"stride", stride}, {"step", step}}, {{"stand", {.texture = sheet, .frames = {stand}}}, {"walk", {.texture = sheet, .frames = {stride, step}}}}));
     }
 
     [[nodiscard]] math::Rect2D getShown() {
@@ -113,7 +113,7 @@ TEST_F(SpriteAnimators2DServiceTest, TheBoxesOfAFrameFollowTheSpriteThatShowsIt)
     EXPECT_EQ(boxes.front(), (math::Rect2D{4.0F, -8.0F, 4.0F, 8.0F}));
 
     const auto& graphics = app.engine().getService<graphics2d::Graphics2DPlugin>();
-    graphics2d::Sprite mirrored = graphics.getSprite(sprite);
+    graphics2d::Sprite2D mirrored = graphics.getSprite(sprite);
     mirrored.flip.horizontal = true;
     graphics.setSprite(sprite, mirrored);
     animators.show(animator, tree->getKey(), hero.getKey());

@@ -10,14 +10,14 @@
 #include <span>
 #include <utility>
 
-#include "haylen/3d/gltf/AudioSource.hpp"
+#include "haylen/3d/gltf/GltfAudioSource3D.hpp"
 #include "haylen/audio/SoundGraph.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/io/MemoryReader.hpp"
 
 namespace haylen::graphics3d {
 
-GltfSounds3D::Result GltfSounds3D::read(const gltf::Document& document, const audio::Decoders& decoders) {
+GltfSounds3D::Result GltfSounds3D::read(const gltf::GltfDocument3D& document, const audio::Decoders& decoders) {
     Result result;
     if (document.audioEmitters.empty() && document.audioGraphs.empty()) {
         return result;
@@ -42,8 +42,8 @@ GltfSounds3D::Result GltfSounds3D::read(const gltf::Document& document, const au
     return result;
 }
 
-audio::Sound GltfSounds3D::readClip(const gltf::Document& document, const audio::Decoders& decoders, std::size_t clip, std::vector<std::string>& notes) {
-    const gltf::AudioClip& source = document.audioClips[clip];
+audio::Sound GltfSounds3D::readClip(const gltf::GltfDocument3D& document, const audio::Decoders& decoders, std::size_t clip, std::vector<std::string>& notes) {
+    const gltf::GltfAudioClip3D& source = document.audioClips[clip];
     const std::span<const std::uint8_t> bytes = document.getAudioBytes(clip);
     const auto reader = std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(bytes.begin(), bytes.end()));
     try {
@@ -59,11 +59,11 @@ audio::Sound GltfSounds3D::readClip(const gltf::Document& document, const audio:
 }
 
 // The file counts the priority of a source from 0, the highest one, and the mixer counts up to it.
-void GltfSounds3D::readSources(const gltf::Document& document, const std::vector<audio::Sound>& clips, ModelData3D::Sounds& sounds, audio::SoundGraphSet& set) {
+void GltfSounds3D::readSources(const gltf::GltfDocument3D& document, const std::vector<audio::Sound>& clips, ModelData3D::Sounds& sounds, audio::SoundGraphSet& set) {
     constexpr int kHighest = std::numeric_limits<std::uint8_t>::max();
     for (std::size_t index = 0; index < document.audioSources.size(); ++index) {
-        const gltf::AudioSource& source = document.audioSources[index];
-        const gltf::AudioSource::Playback& playback = source.playback;
+        const gltf::GltfAudioSource3D& source = document.audioSources[index];
+        const gltf::GltfAudioSource3D::Playback& playback = source.playback;
         const bool taken = std::ranges::find(sounds.sources, source.name, &ModelData3D::Sounds::Source::name) != sounds.sources.end();
         sounds.sources.push_back({.name = source.name.empty() || taken ? std::format("source {}", index) : source.name, .priority = static_cast<std::uint8_t>(kHighest - std::clamp(playback.priority, 0, kHighest))});
 
@@ -81,23 +81,23 @@ void GltfSounds3D::readSources(const gltf::Document& document, const std::vector
                 .playbackRate = playback.playbackRate,
             },
             .channelInterpretation = playback.channelInterpretation,
-            .playing = source.getState() == gltf::AudioSource::State::Playing,
-            .paused = source.getState() == gltf::AudioSource::State::Paused,
+            .playing = source.getState() == gltf::GltfAudioSource3D::State::Playing,
+            .paused = source.getState() == gltf::GltfAudioSource3D::State::Paused,
         });
         // clang-format on
     }
 }
 
-void GltfSounds3D::readEmitters(const gltf::Document& document, ModelData3D::Sounds& sounds, audio::SoundGraphSet& set) {
-    for (const gltf::AudioEmitter& emitter : document.audioEmitters) {
+void GltfSounds3D::readEmitters(const gltf::GltfDocument3D& document, ModelData3D::Sounds& sounds, audio::SoundGraphSet& set) {
+    for (const gltf::GltfAudioEmitter3D& emitter : document.audioEmitters) {
         sounds.emitters.push_back({.gain = emitter.gain, .place = emitter.positional ? std::optional(makePlace(*emitter.positional)) : std::nullopt});
         set.emitters.push_back({.sources = emitter.sources, .positional = emitter.positional.has_value()});
     }
 }
 
 // The outputs of the graphs that feed an emitter take the place of its own sources.
-void GltfSounds3D::readGraphs(const gltf::Document& document, ModelData3D::Sounds& sounds, audio::SoundGraphSet& set, std::vector<std::string>& notes) {
-    for (const gltf::AudioGraph& source : document.audioGraphs) {
+void GltfSounds3D::readGraphs(const gltf::GltfDocument3D& document, ModelData3D::Sounds& sounds, audio::SoundGraphSet& set, std::vector<std::string>& notes) {
+    for (const gltf::GltfAudioGraph3D& source : document.audioGraphs) {
         audio::SoundGraph& graph = set.graphs.emplace_back(source.graph);
         if (!source.problem.empty()) {
             notes.push_back(source.problem);
@@ -135,7 +135,7 @@ void GltfSounds3D::addOutputs(audio::SoundGraph& graph, std::size_t emitter) {
     }
 }
 
-audio::Emitter GltfSounds3D::makePlace(const gltf::AudioEmitter::Positional& positional) noexcept {
+audio::Emitter GltfSounds3D::makePlace(const gltf::GltfAudioEmitter3D::Positional& positional) noexcept {
     audio::Emitter place{.cone = positional.cone, .falloff = positional.falloff};
     place.cone.outerAngle = std::max(place.cone.outerAngle, place.cone.innerAngle);
     place.cone.outerGain = std::min(place.cone.outerGain, 1.0F);

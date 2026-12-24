@@ -11,9 +11,9 @@ A scene of thousands of objects asks the same questions every frame: what the ca
 | Structure | Best for | Cost of a change | Weak spot |
 | --- | --- | --- | --- |
 | [`HashGrid3D`](../lua-api/spatial3d.md#hashgrid3d) | Many objects of a similar size that move every frame, such as a crowd, particles or bullets. | Cheap, often only new bounds. | Objects far larger than its cells, and culling by the camera. |
-| [`Octree`](../lua-api/spatial3d.md#octree) | Objects of varied sizes spread over a known region, such as the props of a level. | Cheap while an object stays in the reach of its cell. | Space far outside its region, which stays in one cell. |
+| [`Octree3D`](../lua-api/spatial3d.md#octree3d) | Objects of varied sizes spread over a known region, such as the props of a level. | Cheap while an object stays in the reach of its cell. | Space far outside its region, which stays in one cell. |
 | [`AabbTree3D`](../lua-api/spatial3d.md#aabbtree3d) | Many moving objects of any size over space without limits, and many ray casts. | Free inside its margin, about the logarithm of its size outside it. | Nothing in particular. It is a good default. |
-| [`Bvh`](../lua-api/spatial3d.md#bvh) | Content that rarely changes, when queries come most often, such as the static meshes of a level. | A build of the whole tree, or a refit in linear time when objects only move. | Objects that come and go every frame. |
+| [`Bvh3D`](../lua-api/spatial3d.md#bvh3d) | Content that rarely changes, when queries come most often, such as the static meshes of a level. | A build of the whole tree, or a refit in linear time when objects only move. | Objects that come and go every frame. |
 | [`KdTree3D`](../lua-api/spatial3d.md#kdtree3d) | Points that rarely change, when nearest queries come most often, such as light probes or spawn points. | A rebuild of the whole tree. | Objects that move every frame. |
 
 Every structure answers the same queries, so a game can start with an `AabbTree3D` and move to another structure once it measures what it asks most. The queries return values in the order they were added, or by distance for rays and nearest queries, so results never depend on the history of the structure.
@@ -97,7 +97,7 @@ print(boids.size) -- 500
 
 ## Building, refitting and rebuilding
 
-A `Bvh` builds its tree once by the surface area heuristic: it splits each group of boxes where the two halves cost the least to search, so queries visit few nodes. When objects only move, such as the doors and platforms of a level, `bvh:refit` fits the boxes of the tree again in linear time and keeps its shape. When objects come or go, `bvh:build` builds it again. A `KdTree3D` always rebuilds with `kdTree:build`. Both refuse a query on a tree that changed since its last build, so a missing build shows where it happens instead of giving answers about old positions.
+A `Bvh3D` builds its tree once by the surface area heuristic: it splits each group of boxes where the two halves cost the least to search, so queries visit few nodes. When objects only move, such as the doors and platforms of a level, `bvh:refit` fits the boxes of the tree again in linear time and keeps its shape. When objects come or go, `bvh:build` builds it again. A `KdTree3D` always rebuilds with `kdTree:build`. Both refuse a query on a tree that changed since its last build, so a missing build shows where it happens instead of giving answers about old positions.
 
 ```lua
 local m = require('haylen.math')
@@ -119,9 +119,9 @@ print(#platforms:queryPoint({1, 3.1, 1})) -- 1
 
 ## Exact ray casts against meshes
 
-A box around a character is enough to know that a shot passes near it, but not where it hits the model. A `MeshBvh` holds the triangles of a mesh in a hierarchy of their own, so a ray finds the nearest triangle it hits after visiting a few nodes, with the point, the normal, the side it hits and the weights of the corners there, which give the texture coordinate or the color of the point. A ray never slips between two triangles that share an edge, so a ray through a seam of a floor always lands. The closest point of the surface and the triangles near a box or a sphere come from the same hierarchy, such as for a character that slides along a wall.
+A box around a character is enough to know that a shot passes near it, but not where it hits the model. A `MeshBvh3D` holds the triangles of a mesh in a hierarchy of their own, so a ray finds the nearest triangle it hits after visiting a few nodes, with the point, the normal, the side it hits and the weights of the corners there, which give the texture coordinate or the color of the point. A ray never slips between two triangles that share an edge, so a ray through a seam of a floor always lands. The closest point of the surface and the triangles near a box or a sphere come from the same hierarchy, such as for a character that slides along a wall.
 
-The positions come as three floats for each vertex and the indices as three vertices for each triangle, the form of the meshes of glTF, so C++ code moves the positions that a glTF reader produces into a `MeshBvh` without a copy.
+The positions come as three floats for each vertex and the indices as three vertices for each triangle, the form of the meshes of glTF, so C++ code moves the positions that a glTF reader produces into a `MeshBvh3D` without a copy.
 
 ```lua
 local m = require('haylen.math')
@@ -159,27 +159,27 @@ Every structure keeps the cost of a query close to the part of space it asks abo
 | Structure | Change | Query |
 | --- | --- | --- |
 | `HashGrid3D` | The cells the entry covers. A move inside the same cells only updates the bounds. | The cells the query covers, and never much more than a visit to every entry. A frustum tests every entry. |
-| `Octree` | The depth of the tree. A move inside the reach of its cell only updates the bounds. | About the logarithm of the size, plus the entries found. |
+| `Octree3D` | The depth of the tree. A move inside the reach of its cell only updates the bounds. | About the logarithm of the size, plus the entries found. |
 | `AabbTree3D` | Free inside the margin. Outside it, about the logarithm of the size. | About the logarithm of the size, plus the entries found. |
-| `Bvh` | A build in n log n, a refit in n. | About the logarithm of the size, plus the entries found, with the fewest nodes of all. |
+| `Bvh3D` | A build in n log n, a refit in n. | About the logarithm of the size, plus the entries found, with the fewest nodes of all. |
 | `KdTree3D` | A rebuild in n log n. | About the logarithm of the size for nearest queries. |
 
 An `AabbTree3D` puts each box it takes next to the node that adds the least box area to the tree, and on the way back to the root every node swaps one of its children with a grandchild on its other side wherever the swap shrinks the box of that side the most. A swap that shrinks nothing is made when it lowers the tree, so many boxes at one spot keep a shallow tree too. So a tree that takes its boxes one at a time, in any order, keeps small boxes that queries skip, close to a tree built from every box at once.
 
-An `Octree` keeps the bounds of each entry next to its id in its node, and every node keeps the box of everything that it and the nodes below it hold. That box shrinks as entries leave or move and is empty for a node that holds nothing, so a query tests it instead of the reach of the cell, skips the empty and the far children at once and reads the bounds of the entries without looking any of them up.
+An `Octree3D` keeps the bounds of each entry next to its id in its node, and every node keeps the box of everything that it and the nodes below it hold. That box shrinks as entries leave or move and is empty for a node that holds nothing, so a query tests it instead of the reach of the cell, skips the empty and the far children at once and reads the bounds of the entries without looking any of them up.
 
 The command `haylen engine bench --suite algorithms` times every structure against a search through every object, for the same scene and the same queries: 100000 boxes of one to four meters spread over a kilometer, and a mesh of 200000 triangles. These are the times of one query on one core of an x86-64 cloud machine in a Release build:
 
 | Structure | Fill | Box query | Frustum query | First hit of a ray | 8 nearest |
 | --- | --- | --- | --- | --- | --- |
 | `HashGrid3D` | 121 ms | 11 µs | 2.9 ms | 3 µs | 85 µs |
-| `Octree` | 29 ms | 9 µs | 1.8 ms | 24 µs | 32 µs |
+| `Octree3D` | 29 ms | 9 µs | 1.8 ms | 24 µs | 32 µs |
 | `AabbTree3D` | 76 ms | 10 µs | 1.1 ms | 36 µs | 20 µs |
-| `Bvh` | 52 ms to build, 0.5 ms to refit | 1.2 µs | 0.5 ms | 3.4 µs | 2.6 µs |
+| `Bvh3D` | 52 ms to build, 0.5 ms to refit | 1.2 µs | 0.5 ms | 3.4 µs | 2.6 µs |
 | `KdTree3D` | 26 ms to build | 1.5 µs | 0.7 ms | 6.8 µs | 4.1 µs |
 | Every box | None | 330 µs | 0.9 ms with `frustum:cull` | None | None |
 
-The frustum sees about one box in six, so its time is mostly the list of the boxes it returns. A `MeshBvh` builds over the 200000 triangles in 59 ms, finds the first hit of a ray in 1.6 µs and the closest point of the surface in 2.4 µs, where testing every triangle takes 4.4 ms for each ray.
+The frustum sees about one box in six, so its time is mostly the list of the boxes it returns. A `MeshBvh3D` builds over the 200000 triangles in 59 ms, finds the first hit of a ray in 1.6 µs and the closest point of the surface in 2.4 µs, where testing every triangle takes 4.4 ms for each ray.
 
 ## Indexes from plugins
 
@@ -197,4 +197,4 @@ The contract describes the four indexes alone. The class templates of `haylen/sp
 
 ## C++
 
-The C++ types live in `haylen/3d/spatial/` in the namespace `haylen::spatial3d`: `HashGrid3D`, `Octree`, `AabbTree3D`, `Bvh`, `KdTree3D`, `MeshBvh`, `GridRay` and `BvhNodes`, the nodes and walks that `Bvh` and `MeshBvh` share and that a plugin builds its own hierarchy with. The structures of 2D and of 3D are one code: the class templates `spatial::HashGrid`, `spatial::AabbTree` and `spatial::KdTree` of `haylen/spatial/` take the bounds of a dimension, `Rect2D` or `Box3D`, and its hit, and `HashGrid3D`, `AabbTree3D` and `KdTree3D` are their classes of 3D with the queries by a sphere and a frustum. A ray hit of a structure is a `SpatialRayHit3D`, the id of the entry with the `math::RayHit3D` of the ray in `hit`, and a nearest query fills `spatial::Neighbor` values. Their queries fill vectors that the caller owns and walk on fixed stacks, so a query that repeats allocates nothing. The function `forEachNode` of the octree, the AABB tree and both hierarchies visits the box and the level of every node, and `graphics3d::DebugShapes3D::drawTree` and [`draw:tree`](../lua-api/graphics3d.md#debugdraw3d) of Lua draw them over the views, which shows how well a tree splits its scene.
+The C++ types live in `haylen/3d/spatial/` in the namespace `haylen::spatial3d`: `HashGrid3D`, `Octree3D`, `AabbTree3D`, `Bvh3D`, `KdTree3D`, `MeshBvh3D`, `GridRay3D` and `BvhNodes3D`, the nodes and walks that `Bvh3D` and `MeshBvh3D` share and that a plugin builds its own hierarchy with. The structures of 2D and of 3D are one code: the class templates `spatial::HashGrid`, `spatial::AabbTree` and `spatial::KdTree` of `haylen/spatial/` take the bounds of a dimension, `Rect2D` or `Box3D`, and its hit, and `HashGrid3D`, `AabbTree3D` and `KdTree3D` are their classes of 3D with the queries by a sphere and a frustum. A ray hit of a structure is a `SpatialRayHit3D`, the id of the entry with the `math::RayHit3D` of the ray in `hit`, and a nearest query fills `spatial::Neighbor` values. Their queries fill vectors that the caller owns and walk on fixed stacks, so a query that repeats allocates nothing. The function `forEachNode` of the octree, the AABB tree and both hierarchies visits the box and the level of every node, and `graphics3d::DebugShapes3D::drawTree` and [`draw:tree`](../lua-api/graphics3d.md#debugdraw3d) of Lua draw them over the views, which shows how well a tree splits its scene.

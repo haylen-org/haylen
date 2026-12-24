@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-#include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -12,11 +12,11 @@ namespace haylen::physics3d::jolt {
 JointRows3D::JointRows3D(JointId id, const JPH::TwoBodyConstraint& constraint, const JPH::Body& first, const JPH::Body& second, bool bodyOnSecond, std::optional<BodyId> otherBody, std::vector<JointRow>& target) : joint(id), other(otherBody), rows(target), onSecond(bodyOnSecond) {
     const JPH::Mat44 firstFrame = first.GetCenterOfMassTransform() * constraint.GetConstraintToBody1Matrix();
     const JPH::Mat44 secondFrame = second.GetCenterOfMassTransform() * constraint.GetConstraintToBody2Matrix();
-    firstPoint = Converter::fromJolt(firstFrame.GetTranslation());
-    secondPoint = Converter::fromJolt(secondFrame.GetTranslation());
-    secondCenter = Converter::fromJolt(second.GetCenterOfMassPosition());
-    firstRotation = Converter::fromJolt(firstFrame.GetQuaternion());
-    secondRotation = Converter::fromJolt(secondFrame.GetQuaternion());
+    firstPoint = Converter3D::fromJolt(firstFrame.GetTranslation());
+    secondPoint = Converter3D::fromJolt(secondFrame.GetTranslation());
+    secondCenter = Converter3D::fromJolt(second.GetCenterOfMassPosition());
+    firstRotation = Converter3D::fromJolt(firstFrame.GetQuaternion());
+    secondRotation = Converter3D::fromJolt(secondFrame.GetQuaternion());
 }
 
 math::Vec3 JointRows3D::getAxis(int index) const {
@@ -101,7 +101,7 @@ void JointRows3D::lockHinge() {
     lockAxes(getAxis(0), getSecondAxis(0), getAxis(1), getAxis(2));
 }
 
-void JointRows3D::limitBetween(bool turn, math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+void JointRows3D::limitBetween(bool turn, math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint3D::Spring>& spring) {
     const float infinite = std::numeric_limits<float>::infinity();
     if (!spring) {
         addSame(turn, axis, lower - value, 0.0F, 0.0F, infinite);
@@ -116,16 +116,16 @@ void JointRows3D::limitBetween(bool turn, math::Vec3 axis, float value, float lo
     }
 }
 
-void JointRows3D::limitMove(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+void JointRows3D::limitMove(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint3D::Spring>& spring) {
     limitBetween(false, axis, value, lower, upper, spring);
 }
 
-void JointRows3D::limitTurn(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+void JointRows3D::limitTurn(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint3D::Spring>& spring) {
     limitBetween(true, axis, value, lower, upper, spring);
 }
 
 // Points that stand on each other give the length no direction, so a joint that holds them together locks the point instead, and a spring of one length pulls both ways.
-void JointRows3D::limitLength(float lower, float upper, const std::optional<Joint::Spring>& spring) {
+void JointRows3D::limitLength(float lower, float upper, const std::optional<Joint3D::Spring>& spring) {
     static constexpr float kShortest = 1e-5F;
     const float length = getLength();
     if (length < kShortest) {
@@ -191,12 +191,12 @@ void JointRows3D::limitSwing(float yHalfAngle, float zHalfAngle) {
     limitBend(firstRotation.rotate(direction), 2.0F * math::Math::asin(sine), 2.0F * math::Math::asin(largestSine));
 }
 
-void JointRows3D::addSame(bool turn, math::Vec3 direction, float depth, float velocity, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+void JointRows3D::addSame(bool turn, math::Vec3 direction, float depth, float velocity, float lower, float upper, const std::optional<Joint3D::Spring>& spring) {
     add(getFirstPart(turn, direction), getSecondPart(turn, direction), depth, velocity, lower, upper, spring);
 }
 
 // The body on the first side moves the opposite way of its part, so its row measures the same motion of the second side against the first as the row of the body on the second side.
-void JointRows3D::add(const Part& first, const Part& second, float depth, float velocity, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+void JointRows3D::add(const Part& first, const Part& second, float depth, float velocity, float lower, float upper, const std::optional<Joint3D::Spring>& spring) {
     const Part& body = onSecond ? second : first;
     const Part& away = onSecond ? first : second;
     const float sign = onSecond ? 1.0F : -1.0F;

@@ -4,7 +4,7 @@
 #include <format>
 #include <stdexcept>
 
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
@@ -22,7 +22,7 @@ void CharacterChecks3D::checkSlope(float maxSlopeAngle) {
     }
 }
 
-void CharacterChecks3D::checkShape(const World& world, const std::shared_ptr<const CollisionShape3D>& shape) {
+void CharacterChecks3D::checkShape(const PhysicsWorld3D& world, const std::shared_ptr<const CollisionShape3D>& shape) {
     if (shape == nullptr) {
         throw std::invalid_argument("A 3D character needs a shape, such as a capsule.");
     }

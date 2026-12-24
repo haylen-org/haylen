@@ -1,20 +1,20 @@
 #pragma once
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
 
 class ForceField3D;
-class World;
+class PhysicsWorld3D;
 
 // A boat of a 3D world: a dynamic body that floats on the water of a buoyancy force field, which a propeller at a point of its hull pushes and whose rudder steers by turning that push. The water holds the hull more across its direction than along it, so the boat goes where it points instead of sliding sideways, and slows its turns. Before every step, in C++, the boat pushes while its propeller is under the surface and drags while its hull touches the water. A boat without input only slows its hull, and a hull that sleeps it leaves alone, so a boat in still water falls asleep as the water lets it. A body that is destroyed or stops being dynamic, or water that is destroyed or stops being water, leaves the boat without effect. The boat acts every step of its world until it is destroyed, so it must go before its world and its water.
 class Boat3D final {
   public:
     // The propeller pushes at `thrustPoint` of the body, along its `forward`, with at most `maxThrust` newtons, and the rudder turns the push around the `up` of the body by at most `maxRudderAngle` radians. The drags are the rates per second at which the hull loses its speed through the water along its direction, across it and in turns around its up direction, so a drag of 1 takes away about 63 percent of that speed each second. Points and directions are in the space of the body.
     struct Options {
-        Body body{};
+        Body3D body{};
         math::Vec3 thrustPoint{0.0F, 0.0F, 2.0F};
         math::Vec3 forward = math::Vec3::forward();
         math::Vec3 up{0.0F, 1.0F, 0.0F};
@@ -32,7 +32,7 @@ class Boat3D final {
     };
 
     // Throws `std::invalid_argument` with a sentence that names the option for a body that is not a live dynamic body of the world, water that is not a buoyancy field of the world, directions that are not of length one or not at a right angle, a thrust point that is not finite, and thrust, rudder and drags that are negative or not finite, and `std::logic_error` once the world is destroyed.
-    Boat3D(World& owner, const ForceField3D& water, const Options& settings);
+    Boat3D(PhysicsWorld3D& owner, const ForceField3D& water, const Options& settings);
     ~Boat3D();
 
     Boat3D(const Boat3D&) = delete;
@@ -65,7 +65,7 @@ class Boat3D final {
     void drag(math::Vec3 forward, math::Vec3 up, float deltaSeconds);
     void push(math::Vec3 forward, math::Vec3 up);
 
-    World& world;
+    PhysicsWorld3D& world;
     const ForceField3D& water;
     Options options;
     core::Connection hook;

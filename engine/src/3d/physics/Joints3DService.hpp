@@ -3,9 +3,9 @@
 #include <cstdint>
 
 #include "3d/physics/ServiceTypes3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Joints3DClient.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Quat.hpp"
@@ -15,10 +15,10 @@
 namespace haylen::physics3d {
 
 class Bodies3DService;
-class World;
+class PhysicsWorld3D;
 class Worlds3DService;
 
-// The provider of `haylen.physics3d.Joints3D`, through which plugins add joints between the bodies of the 3D worlds, such as the bodies of nodes, read them and drive them. A number that a joint of another type has fails with the sentence of `Joint` that names the types that have it.
+// The provider of `haylen.physics3d.Joints3D`, through which plugins add joints between the bodies of the 3D worlds, such as the bodies of nodes, read them and drive them. A number that a joint of another type has fails with the sentence of `Joint3D` that names the types that have it.
 class Joints3DService final : public physics::JointsService<ServiceTypes3D> {
   public:
     Joints3DService(Worlds3DService& worldsService, Bodies3DService& bodiesService) noexcept;
@@ -43,7 +43,7 @@ class Joints3DService final : public physics::JointsService<ServiceTypes3D> {
     void setAxis(HaylenHandle world, HaylenHandle joint, Simulation3DClient::JointAxis axis, const Simulation3DClient::AxisSettings& settings) override;
 
   private:
-    [[nodiscard]] static bool holds(const Simulation& simulation, Simulation::JointId joint, Simulation::BodyId body);
+    [[nodiscard]] static bool holds(const Simulation3D& simulation, Simulation3D::JointId joint, Simulation3D::BodyId body);
     [[nodiscard]] Joint::Options toOptions(World& world, const Joints3DClient::Options& options) const override;
 
     // Throw `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` for a value of an enum that the engine does not know, before the settings convert.

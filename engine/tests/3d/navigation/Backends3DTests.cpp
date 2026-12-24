@@ -20,7 +20,7 @@
 #include "haylen/3d/navigation/BakeSettings3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
-#include "haylen/3d/navigation/Geometry3D.hpp"
+#include "haylen/3d/navigation/NavGeometry3D.hpp"
 #include "haylen/3d/navigation/NavLink3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
@@ -52,7 +52,7 @@ class Backends3DTest : public ::testing::Test {
             return "relay";
         }
 
-        [[nodiscard]] NavMesh3DClient bake(const Geometry3D& geometry, const BakeSettings3D& settings) override {
+        [[nodiscard]] NavMesh3DClient bake(const NavGeometry3D& geometry, const BakeSettings3D& settings) override {
             ++bakes;
             return recast.bake(geometry, settings);
         }

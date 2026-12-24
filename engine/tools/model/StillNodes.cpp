@@ -3,14 +3,14 @@
 #include <charconv>
 #include <system_error>
 
-#include "3d/gltf/NodeNames.hpp"
+#include "3d/gltf/NodeNames3D.hpp"
 
 namespace haylen::tools::model {
 
-StillNodes::StillNodes(const gltf::Document& document, const graphics3d::ModelData3D& model, std::span<const std::string> moving) : matrices(model.nodes.size()), still(model.nodes.size(), false), moves(model.nodes.size(), false), changing(document.lights.size(), false) {
+StillNodes::StillNodes(const gltf::GltfDocument3D& document, const graphics3d::ModelData3D& model, std::span<const std::string> moving) : matrices(model.nodes.size()), still(model.nodes.size(), false), moves(model.nodes.size(), false), changing(document.lights.size(), false) {
     collectMoving(document);
     for (const std::string& name : moving) {
-        moves[gltf::NodeNames::find(model.nodes, name, document.file)] = true;
+        moves[gltf::NodeNames3D::find(model.nodes, name, document.file)] = true;
     }
 
     for (const std::size_t root : model.scenes.at(model.scene).roots) {
@@ -18,9 +18,9 @@ StillNodes::StillNodes(const gltf::Document& document, const graphics3d::ModelDa
     }
 }
 
-void StillNodes::collectMoving(const gltf::Document& document) {
-    for (const gltf::Animation& animation : document.animations) {
-        for (const gltf::Animation::Channel& channel : animation.channels) {
+void StillNodes::collectMoving(const gltf::GltfDocument3D& document) {
+    for (const gltf::GltfAnimation3D& animation : document.animations) {
+        for (const gltf::GltfAnimation3D::Channel& channel : animation.channels) {
             const std::optional<std::size_t> node = channel.node ? channel.node : findPlace(channel.pointer, "/nodes/");
             if (node && *node < moves.size()) {
                 moves[*node] = true;

@@ -442,7 +442,7 @@ class CountingBackend final : public haylen::navigation3d::Backend3DProvider {
         return "counting";
     }
 
-    haylen::navigation3d::NavMesh3DClient bake(const haylen::navigation3d::Geometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings) override {
+    haylen::navigation3d::NavMesh3DClient bake(const haylen::navigation3d::NavGeometry3D& geometry, const haylen::navigation3d::BakeSettings3D& settings) override {
         ++bakes;
         return recast.bake(geometry, settings);
     }
@@ -498,7 +498,7 @@ A plugin that makes its own world, such as a dungeon, bakes the mesh of it with 
 #include "haylen/3d/navigation/Backends3DClient.hpp"
 #include "haylen/3d/navigation/NavMeshes3DClient.hpp"
 
-void DungeonPlugin::openLevel(std::uint64_t tree, const haylen::navigation3d::Geometry3D& level, const haylen::navigation3d::BakeSettings3D& settings) {
+void DungeonPlugin::openLevel(std::uint64_t tree, const haylen::navigation3d::NavGeometry3D& level, const haylen::navigation3d::BakeSettings3D& settings) {
     const haylen::navigation3d::Backend3DClient recast = haylen::navigation3d::Backends3DClient(backendsObject).find("recast");
     const haylen::navigation3d::NavMesh3DClient mesh = recast.bake(level, settings);
     const haylen::navigation3d::NavMeshes3DClient meshes(meshesObject);
@@ -525,7 +525,7 @@ The command `haylen engine bench --suite navigation3d` times the parts of 3D nav
 
 ## C++
 
-The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry3D`, `NavMeshSettings3D`, `NavMesh3D` with its queries, obstacles, links, rebuilds and files, which `NavMesh3D::build` bakes with a `Backend3D` of the plugin, `NavQueryFilter3D`, `NavObstacle3D`, `NavLink3D`, `NavRayHit3D`, `Crowd3D`, `SteeringAgent3D`, `Wanderer3D`, `TeleportArc3D`, whose `trace` casts each segment through a function that the app gives, such as a raycast of `physics3d::World` or of `graphics3d::RenderWorld3D`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew, and `Graph3D` with `GraphSearch3D`, the graphs of waypoints and their searches. The plugin `navigation3d::Navigation3DPlugin` holds the [backends](#backends), registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry3D`, `NavMeshSettings3D`, `NavMesh3D` with its queries, obstacles, links, rebuilds and files, which `NavMesh3D::build` bakes with a `Backend3D` of the plugin, `NavQueryFilter3D`, `NavObstacle3D`, `NavLink3D`, `NavRayHit3D`, `Crowd3D`, `SteeringAgent3D`, `Wanderer3D`, `TeleportArc3D`, whose `trace` casts each segment through a function that the app gives, such as a raycast of `physics3d::PhysicsWorld3D` or of `graphics3d::RenderWorld3D`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew, and `Graph3D` with `GraphSearch3D`, the graphs of waypoints and their searches. The plugin `navigation3d::Navigation3DPlugin` holds the [backends](#backends), registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
 ```cpp
 #include "haylen/3d/navigation/Crowd3D.hpp"

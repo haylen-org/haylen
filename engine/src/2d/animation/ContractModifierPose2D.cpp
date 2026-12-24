@@ -1,7 +1,7 @@
 #include "2d/animation/ContractModifierPose2D.hpp"
 
 #include "2d/animation/ContractSkeleton2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 
 namespace haylen::animation2d {
 
@@ -14,7 +14,7 @@ float ContractModifierPose2D::getDeltaSeconds() noexcept {
 }
 
 Skeleton2DClient::Transform ContractModifierPose2D::getWorld() noexcept {
-    return ContractSkeleton2D::toContract(nodes2d::Placement2D::of(pose.getWorld()));
+    return ContractSkeleton2D::toContract(nodes2d::NodePlacement2D::of(pose.getWorld()));
 }
 
 Skeleton2DClient::Transform ContractModifierPose2D::getLocal(std::uint64_t bone) {

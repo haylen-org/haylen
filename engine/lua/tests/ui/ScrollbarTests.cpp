@@ -113,7 +113,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
         bool found = false;
         const haylen::math::Rect2D reach = area.expanded(1.0F);
         const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-        for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
+        for (const haylen::graphics2d::Shape2D& shape : drawn.shapes) {
             const std::uint32_t packed = shape.color.toRgba8();
             const haylen::math::Rect2D inside = shape.bounds.intersection(reach);
             if ((packed & 0x00FFFFFFU) == color && (packed >> 24U) != 0 && inside.width > 0.0F && inside.height > 0.0F) {
@@ -130,7 +130,7 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
     [[nodiscard]] std::optional<float> findDrawnTop(std::uint32_t color) {
         std::optional<float> top;
         const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-        for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
+        for (const haylen::graphics2d::Shape2D& shape : drawn.shapes) {
             const std::uint32_t packed = shape.color.toRgba8();
             if ((packed & 0x00FFFFFFU) == color && (packed >> 24U) != 0) {
                 top = std::min(top.value_or(shape.bounds.y), shape.bounds.y);

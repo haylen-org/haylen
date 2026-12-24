@@ -16,14 +16,14 @@ namespace haylen::physics3d::jolt {
 // Gathers every hit of a ray into the list of the engine as Jolt finds them.
 class RayListCollector3D final : public JPH::CastRayCollector {
   public:
-    RayListCollector3D(const Queries3D& owner, const JPH::RRayCast& cast, std::vector<Simulation::Hit>& list) noexcept : queries(owner), ray(cast), hits(list) {}
+    RayListCollector3D(const Queries3D& owner, const JPH::RRayCast& cast, std::vector<Simulation3D::Hit>& list) noexcept : queries(owner), ray(cast), hits(list) {}
 
     void AddHit(const JPH::RayCastResult& result) override;
 
   private:
     const Queries3D& queries;
     const JPH::RRayCast& ray;
-    std::vector<Simulation::Hit>& hits;
+    std::vector<Simulation3D::Hit>& hits;
 };
 
 } // namespace haylen::physics3d::jolt

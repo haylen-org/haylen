@@ -160,7 +160,7 @@ TEST_F(BatchAnimator2DTest, RefusesAnimationsItCannotPlay) {
     animator.addAnimation("walk", makeStrip(animation::Loop::Loop));
     EXPECT_THROW(animator.addAnimation("", makeStrip(animation::Loop::Loop)), std::invalid_argument);
     SpriteAnimation2D ticked = makeStrip(animation::Loop::Loop);
-    for (SpriteFrame& frame : ticked.frames) {
+    for (SpriteFrame2D& frame : ticked.frames) {
         frame.ticks = 2;
     }
 

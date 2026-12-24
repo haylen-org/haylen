@@ -11,8 +11,8 @@
 #include <vector>
 
 #include "haylen/3d/animation/Track3D.hpp"
-#include "haylen/3d/gltf/AnimationPointer.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfAnimationPointer3D.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -61,7 +61,7 @@ class ClipPreparer final {
     };
 
     // Writes the animations of the document again into the file of the repacker, whose `write` then takes them as rewritten. Throws `std::invalid_argument` with a sentence that names the file for clips of a file that does not hold exactly one animation and for a clip that does not lie in it.
-    static void prepare(GltfRepacker& repacker, const gltf::Document& document, const Options& options);
+    static void prepare(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Options& options);
 
   private:
     // The size of a normalized 16-bit step, which is also the most that a value moves in all: half a step in the file, and half a step again in the track of the app, whose steps are finer.
@@ -85,7 +85,7 @@ class ClipPreparer final {
         bool steps = false;
     };
 
-    ClipPreparer(GltfRepacker& target, const gltf::Document& source, const Options& requested) : repacker(target), document(source), options(requested) {}
+    ClipPreparer(GltfRepacker& target, const gltf::GltfDocument3D& source, const Options& requested) : repacker(target), document(source), options(requested) {}
 
     [[nodiscard]] core::Json writeAnimation(std::size_t animation, const std::vector<Channel>& channels, const Cut& cut);
     [[nodiscard]] core::Json writeSampler(const Channel& channel, const Edit& edited);
@@ -105,11 +105,11 @@ class ClipPreparer final {
     // The values as normalized shorts, the bytes of an accessor.
     [[nodiscard]] static std::vector<std::uint8_t> toShorts(std::span<const float> values);
     // The type of the accessor that holds the values of a track, which gives the weights of morph targets one after another.
-    [[nodiscard]] static gltf::Accessor::Type getAccessorType(animation3d::Track3D::Type type);
-    [[nodiscard]] static std::optional<Transform> findTransform(const gltf::Animation::Channel& channel, const std::optional<gltf::AnimationPointer>& pointer);
+    [[nodiscard]] static gltf::GltfAccessor3D::Type getAccessorType(animation3d::Track3D::Type type);
+    [[nodiscard]] static std::optional<Transform> findTransform(const gltf::GltfAnimation3D::Channel& channel, const std::optional<gltf::GltfAnimationPointer3D>& pointer);
 
     GltfRepacker& repacker;
-    const gltf::Document& document;
+    const gltf::GltfDocument3D& document;
     const Options& options;
     std::map<std::vector<float>, std::size_t> writtenTimes;
 };

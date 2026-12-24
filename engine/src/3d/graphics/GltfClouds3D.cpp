@@ -13,13 +13,13 @@
 
 namespace haylen::graphics3d {
 
-GltfClouds3D::Result GltfClouds3D::read(const gltf::Document& document, std::size_t mesh, bool skinned, std::span<const ModelData3D::Material> materials) {
+GltfClouds3D::Result GltfClouds3D::read(const gltf::GltfDocument3D& document, std::size_t mesh, bool skinned, std::span<const ModelData3D::Material> materials) {
     if (skinned) {
         return {.skipped = count(document, mesh)};
     }
 
     Result result;
-    for (const gltf::Mesh::Primitive& primitive : document.meshes.at(mesh).primitives) {
+    for (const gltf::GltfMesh3D::Primitive& primitive : document.meshes.at(mesh).primitives) {
         if (primitive.octree) {
             result.clouds.push_back(readCloud(document, primitive, materials));
         }
@@ -28,13 +28,13 @@ GltfClouds3D::Result GltfClouds3D::read(const gltf::Document& document, std::siz
     return result;
 }
 
-std::size_t GltfClouds3D::count(const gltf::Document& document, std::size_t mesh) {
-    return static_cast<std::size_t>(std::ranges::count_if(document.meshes.at(mesh).primitives, [](const gltf::Mesh::Primitive& primitive) { return primitive.octree.has_value(); }));
+std::size_t GltfClouds3D::count(const gltf::GltfDocument3D& document, std::size_t mesh) {
+    return static_cast<std::size_t>(std::ranges::count_if(document.meshes.at(mesh).primitives, [](const gltf::GltfMesh3D::Primitive& primitive) { return primitive.octree.has_value(); }));
 }
 
 // The points that the document holds, such as those of a compressed file, pack into memory at once.
-std::shared_ptr<const PointCloudData3D> GltfClouds3D::readCloud(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::span<const ModelData3D::Material> materials) {
-    const gltf::Mesh::Primitive::PointOctree& stored = *primitive.octree;
+std::shared_ptr<const PointCloudData3D> GltfClouds3D::readCloud(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, std::span<const ModelData3D::Material> materials) {
+    const gltf::GltfMesh3D::Primitive::PointOctree& stored = *primitive.octree;
     const std::size_t count = static_cast<std::size_t>(document.accessors.at(*primitive.findAttribute("POSITION")).count);
     PointOctree3D octree = PointOctree3D::read(document.getViewBytes(stored.bufferView), count, stored.corner, stored.size, document.file);
 

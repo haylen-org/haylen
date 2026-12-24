@@ -12,7 +12,7 @@
 
 namespace haylen::tools::model {
 
-ModelSurfaces::ModelSurfaces(const gltf::Document& source, const graphics3d::ModelData3D& model, std::string_view node) : document(source) {
+ModelSurfaces::ModelSurfaces(const gltf::GltfDocument3D& source, const graphics3d::ModelData3D& model, std::string_view node) : document(source) {
     const graphics3d::ModelShape3D shape(model, node);
     mesh = shape.join(false);
     collectTriangles();
@@ -83,7 +83,7 @@ ModelSurfaces::Slot ModelSurfaces::readSlot(const graphics3d::ModelData3D& model
 
     Slot slot{.options = model.materials[*material].options};
     const graphics3d::Material3D::Options& options = slot.options;
-    const gltf::Material& source = document.materials[*material];
+    const gltf::GltfMaterial3D& source = document.materials[*material];
     slot.baseColor = readMap(source.baseColorTexture, options.baseColorTransform, Content::Colors);
     if (options.model == graphics3d::Material3D::Model::Unlit) {
         return slot;
@@ -97,12 +97,12 @@ ModelSurfaces::Slot ModelSurfaces::readSlot(const graphics3d::ModelData3D& model
 }
 
 // A texture without an image, such as one that a graph paints or a video plays, leaves the value of its material as it is.
-std::optional<ModelSurfaces::Map> ModelSurfaces::readMap(const std::optional<gltf::Material::TextureInfo>& info, const graphics3d::Material3D::TextureTransform& transform, Content content) {
+std::optional<ModelSurfaces::Map> ModelSurfaces::readMap(const std::optional<gltf::GltfMaterial3D::TextureInfo>& info, const graphics3d::Material3D::TextureTransform& transform, Content content) {
     if (!info) {
         return std::nullopt;
     }
 
-    const gltf::Texture& texture = document.textures[info->index];
+    const gltf::GltfTexture3D& texture = document.textures[info->index];
     const std::optional<std::size_t> image = texture.getImage();
     if (!image) {
         return std::nullopt;
@@ -285,12 +285,12 @@ std::array<float, 4> ModelSurfaces::readTexel(const Map& map, const TextureLevel
     return {values[0], values[1], values[2], values[3]};
 }
 
-int ModelSurfaces::wrap(int place, int size, gltf::Sampler::Wrap wrap) noexcept {
-    if (wrap == gltf::Sampler::Wrap::ClampToEdge) {
+int ModelSurfaces::wrap(int place, int size, gltf::GltfSampler3D::Wrap wrap) noexcept {
+    if (wrap == gltf::GltfSampler3D::Wrap::ClampToEdge) {
         return std::clamp(place, 0, size - 1);
     }
 
-    const int span = wrap == gltf::Sampler::Wrap::MirroredRepeat ? size * 2 : size;
+    const int span = wrap == gltf::GltfSampler3D::Wrap::MirroredRepeat ? size * 2 : size;
     const int inside = (place % span + span) % span;
     return inside < size ? inside : span - 1 - inside;
 }

@@ -1,6 +1,6 @@
 # 📖 `haylen.gltf`
 
-The module `haylen.gltf` reads glTF 2.0 files of the package into a read-only `Document`, without making anything to draw, and writes a document as one GLB file. Use it in tools and in apps that read what a model holds, such as its node names, its animations or its `extras`. The [glTF guide](../3d/gltf.md) explains the two forms of a file, where their resources come from, the rules that the reader checks and its limits.
+The module `haylen.gltf` reads glTF 2.0 files of the package into a read-only `GltfDocument3D`, without making anything to draw, and writes a document as one GLB file. Use it in tools and in apps that read what a model holds, such as its node names, its animations or its `extras`. The [glTF guide](../3d/gltf.md) explains the two forms of a file, where their resources come from, the rules that the reader checks and its limits.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -17,7 +17,7 @@ Adds an extension of glTF that the code of the app reads itself and returns its 
 | `owner` | table or userdata | the [default owner](events.md#owners) | The owner that the extension ends with. |
 | `read` | function or nil | `nil` | The reader `function(data, object, document)` of the extension, which runs after every read of a document that uses it. |
 
-The reader runs once for each object that carries the extension, before `gltf.read` returns and before the promise of `gltf.readAsync` resolves: first the document itself, then the objects of the lists of the [document](#document) in the alphabetical order of the lists, from `accessors` to `videos`, each followed by the objects inside it, such as its texture slots, its primitives or its channels and samplers. It receives the data of the extension, the object, which is the document for the extensions of the document, and the document. A value that it returns takes the place of the data in the table of extensions, and `nil` keeps the data. The `pbrExtensions` of a material and the `targetExtensions` of a channel count as tables of extensions too. An error of the reader is the error of `gltf.read`, or the rejection of the promise of `gltf.readAsync`, whose awaiters all receive the one document that the readers read. A reader that unpacks bytes reads them with [`document:readBufferView`](#documentreadbufferviewbufferview) and hands them to the document with [`document:addBufferView`](#documentaddbufferviewbytes-options) and [`document:setAccessorView`](#documentsetaccessorviewaccessor-bufferview-byteoffset).
+The reader runs once for each object that carries the extension, before `gltf.read` returns and before the promise of `gltf.readAsync` resolves: first the document itself, then the objects of the lists of the [document](#gltfdocument3d) in the alphabetical order of the lists, from `accessors` to `videos`, each followed by the objects inside it, such as its texture slots, its primitives or its channels and samplers. It receives the data of the extension, the object, which is the document for the extensions of the document, and the document. A value that it returns takes the place of the data in the table of extensions, and `nil` keeps the data. The `pbrExtensions` of a material and the `targetExtensions` of a channel count as tables of extensions too. An error of the reader is the error of `gltf.read`, or the rejection of the promise of `gltf.readAsync`, whose awaiters all receive the one document that the readers read. A reader that unpacks bytes reads them with [`document:readBufferView`](#documentreadbufferviewbufferview) and hands them to the document with [`document:addBufferView`](#documentaddbufferviewbytes-options) and [`document:setAccessorView`](#documentsetaccessorviewaccessor-bufferview-byteoffset).
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -32,7 +32,7 @@ print(wind.node, wind.strength)
 
 ### gltf.read(path, limits)
 
-Reads the `.glb` or `.gltf` file at a path of the content folder, with the files beside it, and returns its `Document`. It runs on the frame thread, so it suits small files and tools. It fails for a file that is not on the device yet, and so does it for a file beside the document, since a synchronous read never waits for a download. The optional table `limits` bounds what one file may ask the reader to hold, as [limits](#limits) lists.
+Reads the `.glb` or `.gltf` file at a path of the content folder, with the files beside it, and returns its `GltfDocument3D`. It runs on the frame thread, so it suits small files and tools. It fails for a file that is not on the device yet, and so does it for a file beside the document, since a synchronous read never waits for a download. The optional table `limits` bounds what one file may ask the reader to hold, as [limits](#limits) lists.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -45,7 +45,7 @@ end
 
 ### gltf.readAsync(path, options)
 
-Reads the same as `gltf.read` off the frame thread and returns a promise of the `Document`. It first brings the file onto the device, then the files beside it that the document names, opens and loads them on the I/O pool and checks the data on the task pool. A file that could not be brought or read rejects the promise with a code of [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options), such as `missing`, `download` or `unreadable`, and a document that the reader refuses with the code `failed` and the sentence of the reader.
+Reads the same as `gltf.read` off the frame thread and returns a promise of the `GltfDocument3D`. It first brings the file onto the device, then the files beside it that the document names, opens and loads them on the I/O pool and checks the data on the task pool. A file that could not be brought or read rejects the promise with a code of [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options), such as `missing`, `download` or `unreadable`, and a document that the reader refuses with the code `failed` and the sentence of the reader.
 
 The optional table `options` takes:
 
@@ -72,7 +72,7 @@ end)
 
 ### gltf.decode(name, bytes, limits)
 
-Reads a document from bytes that the app holds, such as a model that the app downloaded or that the person picked, and returns its `Document`. The bytes are a string, a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md) or a float buffer, and they hold a GLB file or a `.gltf` file whose buffers and images are `data:` URIs, since bytes in memory have no files beside them. The `name` stands for the path of the file in the messages and in the `file` of the document. Bytes from outside the app may be hostile, so the optional table `limits` bounds them, as [limits](#limits) lists.
+Reads a document from bytes that the app holds, such as a model that the app downloaded or that the person picked, and returns its `GltfDocument3D`. The bytes are a string, a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md) or a float buffer, and they hold a GLB file or a `.gltf` file whose buffers and images are `data:` URIs, since bytes in memory have no files beside them. The `name` stands for the path of the file in the messages and in the `file` of the document. Bytes from outside the app may be hostile, so the optional table `limits` bounds them, as [limits](#limits) lists.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -84,7 +84,7 @@ print(document.file, #document.meshes)
 
 ### gltf.decodeAsync(name, bytes, options)
 
-Reads the same as `gltf.decode` on the task pool and returns a promise of the `Document`. The bytes are copied once, so the app may change its own bytes at once. The options take the `owner` and the `cancel` of [`gltf.readAsync`](#gltfreadasyncpath-options) and the keys of [limits](#limits).
+Reads the same as `gltf.decode` on the task pool and returns a promise of the `GltfDocument3D`. The bytes are copied once, so the app may change its own bytes at once. The options take the `owner` and the `cancel` of [`gltf.readAsync`](#gltfreadasyncpath-options) and the keys of [limits](#limits).
 
 ```lua
 local async = require('async')
@@ -100,7 +100,7 @@ end)
 
 ### gltf.encode(document)
 
-Returns the bytes of a [document](#document) as one GLB file, in a string. The file holds the buffers, the images and the light profiles of the document, also those that came from files beside it, while a video or a sound that lies in a file of its own stays there, and the file names it. The [glTF guide](../3d/gltf.md#writing-files) explains what the file keeps. It runs on the frame thread, so it suits small files and tools.
+Returns the bytes of a [document](#gltfdocument3d) as one GLB file, in a string. The file holds the buffers, the images and the light profiles of the document, also those that came from files beside it, while a video or a sound that lies in a file of its own stays there, and the file names it. The [glTF guide](../3d/gltf.md#writing-files) explains what the file keeps. It runs on the frame thread, so it suits small files and tools.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -203,7 +203,7 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `mode` of the `compression` of a buffer view | `'attributes'`, `'triangles'`, `'indices'` |
 | `filter` | `'none'`, `'octahedral'`, `'quaternion'`, `'exponential'`, `'color'` |
 
-## Document
+## GltfDocument3D
 
 A read-only glTF document. Its properties are Lua tables that form one graph: a reference between objects is the table of the object itself, so `document.nodes[1].mesh.primitives[1].material` is a material table of `document.materials`. The graph builds once, the first time a property is read, and every read returns the same tables. Every object table holds `index`, its place in its list of the file counted from zero, as the file and the messages of the reader count it, so `document.nodes[1].index` is `0`. Objects keep the `name`, the `extras` and the `extensions` that the file gives them, as Lua values, and a field the file leaves out is nil. Enums are the names that the [enum names](#enum-names) list.
 

@@ -22,7 +22,7 @@ void Canvases2DService::beginScreen(const Canvases2DClient::Canvas& canvas) {
 
 void Canvases2DService::beginWorld(const Canvases2DClient::Camera& camera, const Canvases2DClient::Canvas& canvas) {
     const Renderer2D::CanvasOptions options = toOptions(canvas);
-    const Camera view = toCamera(camera);
+    const Camera2D view = toCamera(camera);
     try {
         renderer.beginWorld(view, options);
     } catch (const std::logic_error& error) {
@@ -32,7 +32,7 @@ void Canvases2DService::beginWorld(const Canvases2DClient::Camera& camera, const
 
 void Canvases2DService::beginTarget(HaylenHandle target, const Canvases2DClient::Canvas& canvas) {
     const graphics::RenderTarget drawn = graphics::ContractTextures::getTarget(*engine, target);
-    Camera view;
+    Camera2D view;
     view.position = drawn.getSize() * 0.5F;
     beginTarget(drawn, view, canvas);
 }
@@ -41,7 +41,7 @@ void Canvases2DService::beginTargetWorld(HaylenHandle target, const Canvases2DCl
     beginTarget(graphics::ContractTextures::getTarget(*engine, target), toCamera(camera), canvas);
 }
 
-void Canvases2DService::beginTarget(const graphics::RenderTarget& target, const Camera& camera, const Canvases2DClient::Canvas& canvas) {
+void Canvases2DService::beginTarget(const graphics::RenderTarget& target, const Camera2D& camera, const Canvases2DClient::Canvas& canvas) {
     const Renderer2D::CanvasOptions options = toOptions(canvas);
     try {
         renderer.beginTarget(target, camera, options);
@@ -60,7 +60,7 @@ void Canvases2DService::draw(HaylenHandle list) {
 }
 
 void Canvases2DService::drawLight(const Canvases2DClient::Light& light) {
-    const lighting2d::Light shone = ContractLights2D::toLight(*engine, light);
+    const lighting2d::Light2D shone = ContractLights2D::toLight(*engine, light);
     try {
         renderer.drawLight(shone);
     } catch (const std::logic_error& error) {
@@ -90,12 +90,12 @@ Renderer2D::CanvasOptions Canvases2DService::toOptions(const Canvases2DClient::C
     return options;
 }
 
-Camera Canvases2DService::toCamera(const Canvases2DClient::Camera& camera) {
+Camera2D Canvases2DService::toCamera(const Canvases2DClient::Camera& camera) {
     if (!(camera.zoom > 0.0F)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The zoom of the camera of a canvas must be above 0.");
     }
 
-    Camera view;
+    Camera2D view;
     view.position = camera.position;
     view.rotation = camera.rotation;
     view.setZoom({camera.zoom, camera.zoom});

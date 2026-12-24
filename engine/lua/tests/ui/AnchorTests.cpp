@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -173,7 +173,7 @@ TEST_F(AnchorTest, KeepsWindowsInsideTheSafeAreaOnADeepShadow) {
     const float shadow = getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ShadowSize);
     float deepest = 0.0F;
     const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-    for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
+    for (const haylen::graphics2d::Shape2D& shape : drawn.shapes) {
         deepest = std::max(deepest, shape.softness);
     }
 

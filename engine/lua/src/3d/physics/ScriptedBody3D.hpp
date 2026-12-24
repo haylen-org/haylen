@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -11,8 +11,8 @@ namespace haylen::lua::physics3d {
 
 // A body held by Lua, which keeps its world alive. Its user value is the Lua world object, which keeps the data of the bodies, and the transform and velocities that tweens animate go through it.
 struct ScriptedBody3D {
-    std::shared_ptr<haylen::physics3d::World> world;
-    haylen::physics3d::Body body;
+    std::shared_ptr<haylen::physics3d::PhysicsWorld3D> world;
+    haylen::physics3d::Body3D body;
 
     [[nodiscard]] bool isValid() const noexcept {
         return body.isValid();

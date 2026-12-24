@@ -9,7 +9,7 @@
 #include "2d/physics/TileLayerCollision2D.hpp"
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 
 namespace haylen::physics2d {
@@ -47,14 +47,14 @@ class TileLayerCollision2DTest : public ::testing::Test {
     }
 
     box2d::Backend2D backend;
-    World2D world{{}, backend};
+    PhysicsWorld2D world{{}, backend};
     Body2D floor = world.addBody({.type = Body2D::Type::Static});
     TileLayerCollision2D collision{floor, 1, {}, {kCell, kCell}};
 };
 
 TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
     // A box sliding over a floor of one box per tile catches on the first joint, and over the merged floor it keeps its speed.
-    World2D separate{{}, backend};
+    PhysicsWorld2D separate{{}, backend};
     const std::shared_ptr<const CollisionShape2D> tile = CollisionShape2D::make(CollisionShape2D::Box{{kCell, kCell}});
     CollisionShape2D::Compound tiles;
     for (int column = -5; column < 100; ++column) {
@@ -66,7 +66,7 @@ TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
     collision.update();
 
     const std::shared_ptr<const CollisionShape2D> crate = CollisionShape2D::make(CollisionShape2D::Box{{30.0F, 30.0F}});
-    for (World2D* space : {&separate, &world}) {
+    for (PhysicsWorld2D* space : {&separate, &world}) {
         const Body2D box = space->addBody({.shape = crate, .material = {.friction = 0.0F}, .position = {0.0F, 10.0F * kCell - 15.0F}, .linearVelocity = {600.0F, 0.0F}, .locks = {.rotation = true}});
 
         for (int step = 0; step < 120; ++step) {
@@ -99,7 +99,7 @@ TEST_F(TileLayerCollision2DTest, MergesTouchingCellsAndTracesHoles) {
     }
 
     // The loop around the hole holds a ball thrown inside it.
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     Body2D ground = space.addBody({.type = Body2D::Type::Static});
     TileLayerCollision2D ring(ground, 1, {}, {kCell, kCell});
     for (int row = 0; row < 3; ++row) {

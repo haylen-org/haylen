@@ -15,9 +15,9 @@
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
-#include "3d/spatial/MeshBvhBinding.hpp"
+#include "3d/spatial/MeshBvh3DBinding.hpp"
 #include "3d/spatial/ScriptedIndex3D.hpp"
-#include "3d/spatial/ScriptedMesh3D.hpp"
+#include "3d/spatial/ScriptedMeshBvh3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -402,9 +402,9 @@ template <typename Scripted, auto Tree> bool DebugDraw3DBinding::drawTree(lua_St
 // Draws the boxes of a spatial tree with `draw:tree(structure, color[, {transform, maxDepth}])`.
 int DebugDraw3DBinding::tree(lua_State* L) {
     using lua::spatial3d::ScriptedIndex3D;
-    using lua::spatial3d::ScriptedMesh3D;
-    using ScriptedOctree = ScriptedIndex3D<haylen::spatial3d::Octree>;
-    using ScriptedBvh = ScriptedIndex3D<haylen::spatial3d::Bvh>;
+    using lua::spatial3d::ScriptedMeshBvh3D;
+    using ScriptedOctree = ScriptedIndex3D<haylen::spatial3d::Octree3D>;
+    using ScriptedBvh = ScriptedIndex3D<haylen::spatial3d::Bvh3D>;
     using ScriptedAabbTree = ScriptedIndex3D<haylen::spatial3d::AabbTree3D>;
     const Target& target = check(L);
     const math::Color color = lua::Stack::read<math::Color>(L, 3);
@@ -416,7 +416,7 @@ int DebugDraw3DBinding::tree(lua_State* L) {
     }
 
     const DebugDraw3D::Style style = readStyle(target, options);
-    const bool drawn = drawTree<ScriptedOctree, &ScriptedOctree::index>(L, *target.draw, boxes, color, style) || drawTree<ScriptedBvh, &ScriptedBvh::index>(L, *target.draw, boxes, color, style) || drawTree<ScriptedAabbTree, &ScriptedAabbTree::index>(L, *target.draw, boxes, color, style) || drawTree<ScriptedMesh3D, &ScriptedMesh3D::mesh>(L, *target.draw, boxes, color, style);
+    const bool drawn = drawTree<ScriptedOctree, &ScriptedOctree::index>(L, *target.draw, boxes, color, style) || drawTree<ScriptedBvh, &ScriptedBvh::index>(L, *target.draw, boxes, color, style) || drawTree<ScriptedAabbTree, &ScriptedAabbTree::index>(L, *target.draw, boxes, color, style) || drawTree<ScriptedMeshBvh3D, &ScriptedMeshBvh3D::mesh>(L, *target.draw, boxes, color, style);
     if (!drawn) {
         throw std::runtime_error("The drawing of a tree takes an octree, a BVH, an AABB tree or the BVH of a mesh of \"haylen.spatial3d\".");
     }

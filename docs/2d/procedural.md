@@ -81,11 +81,11 @@ The generators combine well. A cave can hold a scatter of crystals, a dungeon ca
 
 ## Maps are cell grids
 
-The map generators return a `CellGrid` of [`haylen.spatial2d`](../lua-api/spatial2d.md#cellgrid), one integer per cell, with walls as `1` and floors as `0`. The same grid goes into the other modules without a conversion:
+The map generators return a `CellGrid2D` of [`haylen.spatial2d`](../lua-api/spatial2d.md#cellgrid2d), one integer per cell, with walls as `1` and floors as `0`. The same grid goes into the other modules without a conversion:
 
 - The grid algorithms of `haylen.spatial2d` check and fix it. A [flood fill](../lua-api/spatial2d.md#spatial2dfloodfillgrid-x-y-options) finds what a start cell reaches, and [connected regions](../lua-api/spatial2d.md#spatial2dcomponentsgrid-options) find the pockets that nothing reaches.
 - A tile layer of [`haylen.tiled`](../lua-api/tiled.md#mapfilllayer-grid-firstgid-column-row) takes it in one call of `map:fill`, after autotiling picks the tile of each cell.
-- A [navigation grid](../lua-api/navigation2d.md#navgrid) takes its walls, so units find paths through the level.
+- A [navigation grid](../lua-api/navigation2d.md#navgrid2d) takes its walls, so units find paths through the level.
 - [Marching squares](../lua-api/math.md#marching-squares) of `haylen.math` trace its walls into outlines for physics bodies and for drawing.
 
 ## Recipe: a dungeon with rooms
@@ -288,7 +288,7 @@ Forbidden areas take the same shapes in map coordinates. A polygon can come from
 
 ## Recipe: a maze
 
-A maze generator returns a `Maze`, a grid of cells with walls between them. Draw it as tiles with `maze:toGrid`, which puts each cell and each wall on a tile of its own.
+A maze generator returns a `Maze2D`, a grid of cells with walls between them. Draw it as tiles with `maze:toGrid`, which puts each cell and each wall on a tile of its own.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -464,11 +464,11 @@ As a rule, run a generation on the frame when it is small and happens once, such
 
 ## Generators from plugins
 
-A plugin of any language makes the grids of maps through the service `haylen.procedural2d.Generators2D` of the plugin contract, which the [contract reference](../reference/contract.md#haylenprocedural2dgenerators2d) lists, such as a generator of levels written in another language. The functions `generateCave`, `generateWalk`, `generateDungeon` and `generateMaze` take their options with a seed, so the same seed makes the same grid, `collapse` fills a grid with the tiles of a sample, and `autotile` gives the cells of one terrain their variants. Each one answers a grid of cells by rows, whose cells stay valid until the next call of the service, and `generateDungeon` also writes its rooms into a sink of the plugin. The enums `procedural2d::DungeonMethod` and `procedural2d::MazeAlgorithm` of the contract are the methods of `Dungeon` and `Maze` in C++ too. Options that a generator refuses and a grid whose cells do not match its size fail with `invalid`, and a collapse whose every attempt ran into a contradiction fails with `failed`.
+A plugin of any language makes the grids of maps through the service `haylen.procedural2d.Generators2D` of the plugin contract, which the [contract reference](../reference/contract.md#haylenprocedural2dgenerators2d) lists, such as a generator of levels written in another language. The functions `generateCave`, `generateWalk`, `generateDungeon` and `generateMaze` take their options with a seed, so the same seed makes the same grid, `collapse` fills a grid with the tiles of a sample, and `autotile` gives the cells of one terrain their variants. Each one answers a grid of cells by rows, whose cells stay valid until the next call of the service, and `generateDungeon` also writes its rooms into a sink of the plugin. The enums `procedural2d::DungeonMethod2D` and `procedural2d::MazeAlgorithm2D` of the contract are the methods of `Dungeon2D` and `Maze2D` in C++ too. Options that a generator refuses and a grid whose cells do not match its size fail with `invalid`, and a collapse whose every attempt ran into a contradiction fails with `failed`.
 
 ```cpp
 const auto generators = engine.getClient<haylen::procedural2d::Generators2DClient>();
-const haylen::procedural2d::Generators2DClient::Grid maze = generators.generateMaze({.columns = 8, .rows = 6, .algorithm = haylen::procedural2d::MazeAlgorithm::Backtracker, .seed = 42});
+const haylen::procedural2d::Generators2DClient::Grid maze = generators.generateMaze({.columns = 8, .rows = 6, .algorithm = haylen::procedural2d::MazeAlgorithm2D::Backtracker, .seed = 42});
 haylen::core::Log::info("The maze has {} by {} cells.", maze.width, maze.height);
 ```
 
@@ -476,4 +476,4 @@ The contract describes the generators of grids. The scatter, the placement of sh
 
 ## C++
 
-The C++ types live in `haylen/2d/procedural/` in the namespace `haylen::procedural2d`: `Region`, `Scatter`, `Placement`, `CellularAutomaton`, `DrunkardWalk`, `Dungeon`, `Maze`, `WaveFunctionCollapse` and `Autotile`. The Delaunay triangulation, the Voronoi diagram and the even sampling of a polygon that a region uses are math of their own, `Delaunay2D`, `Voronoi2D` and `PolygonSampler2D` of `haylen/math/` in the namespace `haylen::math`, which the fracture of 2D physics uses too.
+The C++ types live in `haylen/2d/procedural/` in the namespace `haylen::procedural2d`: `Region2D`, `Scatter2D`, `Placement2D`, `CellularAutomaton2D`, `DrunkardWalk2D`, `Dungeon2D`, `Maze2D`, `WaveFunctionCollapse2D` and `Autotile2D`. The Delaunay triangulation, the Voronoi diagram and the even sampling of a polygon that a region uses are math of their own, `Delaunay2D`, `Voronoi2D` and `PolygonSampler2D` of `haylen/math/` in the namespace `haylen::math`, which the fracture of 2D physics uses too.

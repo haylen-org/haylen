@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "3d/animation/VertexBuffers3D.hpp"
-#include "3d/gltf/GltfBinding.hpp"
+#include "3d/gltf/Gltf3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -83,8 +83,8 @@ int MorphTargets3DBinding::create(lua_State* L) {
 }
 
 int MorphTargets3DBinding::fromGltf(lua_State* L) {
-    const haylen::gltf::Document& document = lua::Userdata::check<haylen::gltf::Document>(L, 1);
-    const std::size_t mesh = lua::gltf::GltfBinding::checkObject(L, 2, "meshes", document.meshes.size());
+    const haylen::gltf::GltfDocument3D& document = lua::Userdata::check<haylen::gltf::GltfDocument3D>(L, 1);
+    const std::size_t mesh = lua::gltf::Gltf3DBinding::checkObject(L, 2, "meshes", document.meshes.size());
     lua_Integer primitive = 1;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);

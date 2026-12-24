@@ -11,13 +11,13 @@
 #include <zlib.h>
 #include <zstd.h>
 
-#include "haylen/2d/spatial/CellGrid.hpp"
+#include "haylen/2d/spatial/CellGrid2D.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
-#include "haylen/2d/tiled/MapQuery.hpp"
-#include "haylen/2d/tiled/MapWriter.hpp"
-#include "haylen/2d/tiled/ObjectFactories.hpp"
-#include "haylen/2d/tiled/PropertyTypes.hpp"
-#include "haylen/2d/tiled/World.hpp"
+#include "haylen/2d/tiled/MapQuery2D.hpp"
+#include "haylen/2d/tiled/MapWriter2D.hpp"
+#include "haylen/2d/tiled/ObjectFactories2D.hpp"
+#include "haylen/2d/tiled/PropertyTypes2D.hpp"
+#include "haylen/2d/tiled/TiledWorld2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/TestFiles.hpp"
@@ -49,7 +49,7 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     EXPECT_EQ(map.properties.getNumber("missing", 4.0), 4.0);
 
     ASSERT_EQ(map.tilesets.size(), 2U);
-    const Tileset& terrain = *map.tilesets[0].tileset;
+    const Tileset2D& terrain = *map.tilesets[0].tileset;
     EXPECT_EQ(terrain.path, "maps/tiles/terrain.tsj");
     EXPECT_EQ(terrain.image, "maps/images/terrain.png");
     EXPECT_EQ(terrain.getSource(5), (haylen::math::Rect2D{16.0F, 16.0F, 16.0F, 16.0F}));
@@ -64,7 +64,7 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     EXPECT_EQ(terrain.properties.getString("theme", ""), "grass");
     EXPECT_EQ(terrain.findTile(7), nullptr);
 
-    const Tileset& props = *map.tilesets[1].tileset;
+    const Tileset2D& props = *map.tilesets[1].tileset;
     EXPECT_EQ(test::TiledHelper::tile(props, 0).image, "maps/props/tree.png");
     EXPECT_EQ(props.getSource(0), (haylen::math::Rect2D{0.0F, 0.0F, 16.0F, 32.0F}));
     EXPECT_EQ(test::TiledHelper::tileset(map, 101).firstGid, 100U);
@@ -73,7 +73,7 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     EXPECT_EQ(map.findTileset(102), nullptr);
     EXPECT_EQ(map.findTileset(0), nullptr);
 
-    const Layer& ground = test::TiledHelper::layer(map, "ground");
+    const Layer2D& ground = test::TiledHelper::layer(map, "ground");
     EXPECT_EQ(ground.getGid(1, 0), 2U);
     EXPECT_EQ(ground.getGid(3, 2), 5U);
     EXPECT_EQ(ground.getGid(9, 9), 0U);
@@ -82,18 +82,18 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     EXPECT_EQ(map.findLayer("missing"), nullptr);
     EXPECT_EQ(test::TiledHelper::layer(map, "group").opacity, 0.5F);
 
-    const Layer& things = test::TiledHelper::layer(map, "things");
+    const Layer2D& things = test::TiledHelper::layer(map, "things");
     ASSERT_EQ(things.objects.size(), 9U);
-    EXPECT_EQ(things.objects[0].shape, Object::Shape::Point);
+    EXPECT_EQ(things.objects[0].shape, Object2D::Shape::Point);
     EXPECT_NEAR(things.objects[1].rotation, haylen::math::Math::kPi / 2.0F, 0.0001F);
-    EXPECT_EQ(things.objects[2].shape, Object::Shape::Ellipse);
+    EXPECT_EQ(things.objects[2].shape, Object2D::Shape::Ellipse);
     EXPECT_EQ(things.objects[3].points.size(), 3U);
-    EXPECT_EQ(things.objects[4].shape, Object::Shape::Polyline);
-    EXPECT_EQ(things.objects[5].text.horizontalAlign, Object::HorizontalAlign::Center);
+    EXPECT_EQ(things.objects[4].shape, Object2D::Shape::Polyline);
+    EXPECT_EQ(things.objects[5].text.horizontalAlign, Object2D::HorizontalAlign::Center);
     EXPECT_EQ(things.objects[5].text.color, haylen::math::Color::fromHex(0x00FF00FFU));
-    EXPECT_EQ(things.objects[6].shape, Object::Shape::Tile);
+    EXPECT_EQ(things.objects[6].shape, Object2D::Shape::Tile);
 
-    const Object& rock = things.objects[7];
+    const Object2D& rock = things.objects[7];
     EXPECT_EQ(rock.name, "rock");
     EXPECT_EQ(rock.gid, 5U);
     EXPECT_EQ(rock.templatePath, "maps/templates/rock.tj");
@@ -102,8 +102,8 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     EXPECT_EQ(things.objects[8].properties.getNumber("size", 0.0), 3.0);
     EXPECT_TRUE(things.objects[8].properties.getBool("hard", false));
 
-    const Layer& sky = test::TiledHelper::layer(map, "sky");
-    EXPECT_EQ(sky.kind, Layer::Kind::Image);
+    const Layer2D& sky = test::TiledHelper::layer(map, "sky");
+    EXPECT_EQ(sky.kind, Layer2D::Kind::Image);
     EXPECT_EQ(sky.transparentColor, haylen::math::Color::fromHex(0xFF00FFFFU));
     EXPECT_EQ(sky.parallax, haylen::math::Vec2(0.5F, 0.5F));
 
@@ -266,15 +266,15 @@ TEST(MapTest, RejectsBrokenData) {
 
     EXPECT_EQ(failure(map), "The tile layers of the Tiled map \"maps/broken.tmj\" hold more than the 67108864 cells that a map holds in all.");
 
-    Layer layer{.width = 2, .height = 2, .gids = std::vector<std::uint32_t>(4, 0)};
+    Layer2D layer{.width = 2, .height = 2, .gids = std::vector<std::uint32_t>(4, 0)};
     EXPECT_THROW(layer.setGid(2, 0, 1), std::out_of_range);
-    Layer chunked{.chunks = {{.x = 0, .y = 0, .width = 1, .height = 1, .gids = {0}}}, .infinite = true};
+    Layer2D chunked{.chunks = {{.x = 0, .y = 0, .width = 1, .height = 1, .gids = {0}}}, .infinite = true};
     chunked.setGid(0, 0, 3);
     EXPECT_EQ(chunked.getGid(0, 0), 3U);
     EXPECT_THROW(chunked.setGid(5, 5, 1), std::out_of_range);
-    EXPECT_THROW(static_cast<void>(Tileset{}.getSource(0)), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(Tileset2D{}.getSource(0)), std::out_of_range);
 
-    const Properties titled({{.name = "title", .type = "string", .value = "Island"}});
+    const Properties2D titled({{.name = "title", .type = "string", .value = "Island"}});
     try {
         static_cast<void>(titled.getBool("title", false));
         FAIL() << "A text was read as true or false.";
@@ -297,7 +297,7 @@ TEST(MapTest, FindsTheTilesOfImageCollectionsPastTheirTileCount) {
     EXPECT_THROW(map.setTile("inner", 0, 0, 101), std::invalid_argument);
 
     // A tileset that joins leaves the ids of the rock alone.
-    auto joined = std::make_shared<Tileset>();
+    auto joined = std::make_shared<Tileset2D>();
     joined->tileSize = {16.0F, 16.0F};
     joined->image = "joined.png";
     joined->tileCount = 4;
@@ -345,8 +345,8 @@ TEST(MapTest, ConvertsCellsForEveryOrientation) {
     EXPECT_EQ(core::EnumNames<Map2D::RenderOrder>::name(Map2D::RenderOrder::RightUp), "rightUp");
     EXPECT_EQ(core::EnumNames<Map2D::RenderOrder>::name(Map2D::RenderOrder::LeftDown), "leftDown");
     EXPECT_EQ(core::EnumNames<Map2D::RenderOrder>::name(Map2D::RenderOrder::LeftUp), "leftUp");
-    EXPECT_EQ(Layer::kindName(Layer::Kind::Group), "group");
-    EXPECT_EQ(Object::shapeName(Object::Shape::Polyline), "polyline");
+    EXPECT_EQ(Layer2D::kindName(Layer2D::Kind::Group), "group");
+    EXPECT_EQ(Object2D::shapeName(Object2D::Shape::Polyline), "polyline");
 }
 
 TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
@@ -359,11 +359,11 @@ TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     EXPECT_EQ(test::TiledHelper::layer(map, "things").blend, haylen::graphics::BlendMode::Type::Screen);
     EXPECT_EQ(test::TiledHelper::layer(map, "inner").blend, haylen::graphics::BlendMode::Type::Alpha);
 
-    const std::vector<Object>& objects = test::TiledHelper::layer(map, "things").objects;
+    const std::vector<Object2D>& objects = test::TiledHelper::layer(map, "things").objects;
     EXPECT_EQ(objects[6].opacity, 0.25F);
     EXPECT_EQ(objects[0].opacity, 1.0F);
-    EXPECT_EQ(objects[9].shape, Object::Shape::Capsule);
-    EXPECT_EQ(Object::shapeName(Object::Shape::Capsule), "capsule");
+    EXPECT_EQ(objects[9].shape, Object2D::Shape::Capsule);
+    EXPECT_EQ(Object2D::shapeName(Object2D::Shape::Capsule), "capsule");
 
     // Rows slide right by the horizontal skew and columns slide down by the vertical skew.
     EXPECT_EQ(map.cellToWorld(2, 3), haylen::math::Vec2(56.0F, 56.0F));
@@ -419,7 +419,7 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
     EXPECT_EQ(test::TiledHelper::layer(infinite, "ground").getGid(5, 5), 0U);
 
     const std::vector<std::string> files{"maps/world/level_0_0.tmj", "maps/world/level_1_0.tmj", "maps/world/notes.txt", "maps/other/level_9_9.tmj"};
-    const World world = World::parse(haylen::core::Json::parse(test::TiledMaps::packageFiles().at("content/maps/world/level.world")), "maps/world/level.world", files);
+    const TiledWorld2D world = TiledWorld2D::parse(haylen::core::Json::parse(test::TiledMaps::packageFiles().at("content/maps/world/level.world")), "maps/world/level.world", files);
     ASSERT_EQ(world.maps.size(), 3U);
     EXPECT_EQ(world.maps[0].path, "maps/island.tmj");
     EXPECT_EQ(world.maps[0].bounds, (haylen::math::Rect2D{-64.0F, 0.0F, 64.0F, 48.0F}));
@@ -428,7 +428,7 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
 
     const haylen::core::Json named = haylen::core::Json::parse(R"({"patterns": [{"regexp": "level_(\\w+)_(\\d+)\\.tmj"}]})");
     try {
-        static_cast<void>(World::parse(named, "maps/world/level.world", {"maps/world/level_east_0.tmj"}));
+        static_cast<void>(TiledWorld2D::parse(named, "maps/world/level.world", {"maps/world/level_east_0.tmj"}));
         FAIL() << "A capture that is not a number was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), R"(The pattern "level_(\w+)_(\d+)\.tmj" of the Tiled world "maps/world/level.world" captures "east", which is not a number.)");
@@ -436,7 +436,7 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
 
     const haylen::core::Json unclosed = haylen::core::Json::parse(R"({"patterns": [{"regexp": "level_("}]})");
     try {
-        static_cast<void>(World::parse(unclosed, "maps/world/level.world", {}));
+        static_cast<void>(TiledWorld2D::parse(unclosed, "maps/world/level.world", {}));
         FAIL() << "A pattern that is no regular expression was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), R"(The key "patterns[0].regexp" of "maps/world/level.world" needs a regular expression, not "level_(".)");
@@ -456,7 +456,7 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
     EXPECT_EQ(map.getTile("ground", 0, 1), 1U);
     map.setLayerVisible("ground", false);
     EXPECT_FALSE(test::TiledHelper::layer(map, "ground").visible);
-    map.fill("ground", spatial2d::CellGrid(2, 2, 0), 1, 1, 1);
+    map.fill("ground", spatial2d::CellGrid2D(2, 2, 0), 1, 1, 1);
     const std::optional<std::span<const Map2D::Change>> edits = map.getChangesSince(0);
     ASSERT_TRUE(edits.has_value());
     ASSERT_EQ(edits->size(), 2U);
@@ -468,13 +468,13 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
     EXPECT_EQ(map.getChangesSince(1)->size(), 1U);
 
     // A fill that fails changes no cell, so what follows the map misses nothing.
-    spatial2d::CellGrid broken(2, 1, 1);
+    spatial2d::CellGrid2D broken(2, 1, 1);
     broken.set({1, 0}, 5000);
     EXPECT_THROW(map.fill("ground", broken, 1, 1, 1), std::invalid_argument);
     EXPECT_EQ(map.getTile("ground", 1, 1), 1U);
 
     // A layer that joins records itself, and one that leaves records every layer it groups.
-    Layer added{.name = "added", .kind = Layer::Kind::Tile};
+    Layer2D added{.name = "added", .kind = Layer2D::Kind::Tile};
     const std::uint32_t id = map.addLayer(std::move(added)).id;
     EXPECT_EQ(map.getChangesSince(2)->front().kind, Map2D::Change::Kind::Layer);
     EXPECT_EQ(map.getChangesSince(2)->front().layer, id);
@@ -494,18 +494,18 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
 
     // A chunk that takes the place of a larger one records the cells that the larger one held too.
     Map2D endless = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
-    endless.setChunk("ground", 32, 32, spatial2d::CellGrid(4, 3, 0), 1);
-    endless.setChunk("ground", 32, 32, spatial2d::CellGrid(2, 2, 0), 1);
+    endless.setChunk("ground", 32, 32, spatial2d::CellGrid2D(4, 3, 0), 1);
+    endless.setChunk("ground", 32, 32, spatial2d::CellGrid2D(2, 2, 0), 1);
     EXPECT_EQ(endless.getChangesSince(1)->front().width, 4);
     EXPECT_EQ(endless.getChangesSince(1)->front().height, 3);
 
     // A chunk over parts of others takes the cells that it covers from them, and one that it covers whole leaves.
     Map2D streamed = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
-    streamed.setChunk("ground", 100, 0, spatial2d::CellGrid(4, 4, 0), 1);
-    streamed.setChunk("ground", 104, 0, spatial2d::CellGrid(4, 4, 0), 1);
-    streamed.setChunk("ground", 103, 1, spatial2d::CellGrid(1, 1, 0), 1);
+    streamed.setChunk("ground", 100, 0, spatial2d::CellGrid2D(4, 4, 0), 1);
+    streamed.setChunk("ground", 104, 0, spatial2d::CellGrid2D(4, 4, 0), 1);
+    streamed.setChunk("ground", 103, 1, spatial2d::CellGrid2D(1, 1, 0), 1);
     const std::size_t chunks = test::TiledHelper::layer(streamed, "ground").chunks.size();
-    streamed.setChunk("ground", 102, 0, spatial2d::CellGrid(4, 4, 2), 1);
+    streamed.setChunk("ground", 102, 0, spatial2d::CellGrid2D(4, 4, 2), 1);
     EXPECT_EQ(test::TiledHelper::layer(streamed, "ground").chunks.size(), chunks);
     EXPECT_EQ(streamed.getTile("ground", 101, 0), 1U);
     EXPECT_EQ(streamed.getTile("ground", 102, 0), 3U);
@@ -530,24 +530,24 @@ TEST(MapTest, FindsALayerByItsNameAndItsKind) {
     map.width = 2;
     map.height = 2;
     map.tileSize = {16.0F, 16.0F};
-    map.addTileset(std::make_shared<Tileset>(Tileset{.image = "trees.png", .tileSize = {16.0F, 16.0F}, .columns = 2, .tileCount = 2}));
-    map.layers = {{.id = 1, .name = "trees", .kind = Layer::Kind::Object, .objects = {{.id = 4, .position = {8.0F, 8.0F}}}}, {.id = 2, .name = "trees", .width = 2, .height = 2, .gids = {0, 0, 0, 0}}};
+    map.addTileset(std::make_shared<Tileset2D>(Tileset2D{.image = "trees.png", .tileSize = {16.0F, 16.0F}, .columns = 2, .tileCount = 2}));
+    map.layers = {{.id = 1, .name = "trees", .kind = Layer2D::Kind::Object, .objects = {{.id = 4, .position = {8.0F, 8.0F}}}}, {.id = 2, .name = "trees", .width = 2, .height = 2, .gids = {0, 0, 0, 0}}};
 
     map.setTile("trees", 1, 0, 2);
     EXPECT_EQ(map.getTile("trees", 1, 0), 2U);
     int visited = 0;
-    map.forEachObject("trees", [&visited](const Object& object, haylen::math::Vec2) { visited += object.id == 4 ? 1 : 0; });
+    map.forEachObject("trees", [&visited](const Object2D& object, haylen::math::Vec2) { visited += object.id == 4 ? 1 : 0; });
     EXPECT_EQ(visited, 1);
-    const std::optional<MapQuery::TileHit> hit = MapQuery(map).castTiles("trees", haylen::math::Ray2D::between({0.0F, 8.0F}, {32.0F, 8.0F}));
+    const std::optional<MapQuery2D::TileHit> hit = MapQuery2D(map).castTiles("trees", haylen::math::Ray2D::between({0.0F, 8.0F}, {32.0F, 8.0F}));
     ASSERT_TRUE(hit.has_value());
     EXPECT_EQ(hit->column, 1);
 }
 
 // Painting changes the tiles whose colors it changes and no other, so tiles of other sets and chosen variants beside it stay.
 TEST(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
-    WangSet paths{.name = "path", .kind = "edge", .colors = {{.name = "stone"}}};
+    WangSet2D paths{.name = "path", .kind = "edge", .colors = {{.name = "stone"}}};
     for (std::uint32_t id = 0; id < 16; ++id) {
-        WangSet::Tile tile{.tileId = id};
+        WangSet2D::Tile tile{.tileId = id};
         for (std::uint32_t edge = 0; edge < 4; ++edge) {
             tile.wangId[edge * 2] = static_cast<std::uint8_t>((id >> edge) & 1U);
         }
@@ -561,9 +561,9 @@ TEST(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
     map.width = 3;
     map.height = 3;
     map.tileSize = {16.0F, 16.0F};
-    map.addTileset(std::make_shared<Tileset>(Tileset{.image = "cave.png", .tileSize = {16.0F, 16.0F}, .columns = 8, .tileCount = 64, .wangSets = {paths}}));
+    map.addTileset(std::make_shared<Tileset2D>(Tileset2D{.image = "cave.png", .tileSize = {16.0F, 16.0F}, .columns = 8, .tileCount = 64, .wangSets = {paths}}));
     map.addLayer({.name = "ground"});
-    map.fill("ground", spatial2d::CellGrid(3, 3, 40), 1);
+    map.fill("ground", spatial2d::CellGrid2D(3, 3, 40), 1);
 
     map.paintTerrain("ground", "path", 1, 1, 0);
     EXPECT_EQ(map.getTile("ground", 1, 1), 0U);
@@ -581,7 +581,7 @@ TEST(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
 TEST(MapTest, TurnsTheTilesOfHexagonalMaps) {
     Map2D map = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
     map.orientation = Map2D::Orientation::Hexagonal;
-    Tileset tileset;
+    Tileset2D tileset;
     tileset.tileSize = {32.0F, 28.0F};
     tileset.columns = 1;
     tileset.tileCount = 1;
@@ -602,12 +602,12 @@ TEST(MapTest, SpawnsObjectsThroughFactories) {
     const Map2D map = Map2D::parse(document, "maps/island.tmj", test::TiledMaps::reader());
 
     std::vector<std::pair<std::string, haylen::math::Vec2>> spawned;
-    ObjectFactories factories;
-    factories.add("player", [&spawned](const Object& object, haylen::math::Vec2 position) { spawned.emplace_back("player " + object.name, position); });
-    factories.add("rock", [&spawned](const Object& object, haylen::math::Vec2 position) { spawned.emplace_back("rock " + object.name, position); });
+    ObjectFactories2D factories;
+    factories.add("player", [&spawned](const Object2D& object, haylen::math::Vec2 position) { spawned.emplace_back("player " + object.name, position); });
+    factories.add("rock", [&spawned](const Object2D& object, haylen::math::Vec2 position) { spawned.emplace_back("rock " + object.name, position); });
     EXPECT_TRUE(factories.has("rock"));
-    EXPECT_THROW(factories.add("rock", [](const Object&, haylen::math::Vec2) {}), std::invalid_argument);
-    EXPECT_THROW(factories.add("", [](const Object&, haylen::math::Vec2) {}), std::invalid_argument);
+    EXPECT_THROW(factories.add("rock", [](const Object2D&, haylen::math::Vec2) {}), std::invalid_argument);
+    EXPECT_THROW(factories.add("", [](const Object2D&, haylen::math::Vec2) {}), std::invalid_argument);
 
     // The nested layer adds its own offset to the one of its group.
     EXPECT_EQ(factories.spawn(map), 4U);
@@ -628,7 +628,7 @@ TEST(MapTest, SpawnsObjectsThroughFactories) {
     // A factory may remove itself while it runs, which leaves the later objects of its class alone.
     spawned.clear();
     // clang-format off
-    factories.add("rock", [&spawned, &factories](const Object& object, haylen::math::Vec2 position) {
+    factories.add("rock", [&spawned, &factories](const Object2D& object, haylen::math::Vec2 position) {
         factories.remove("rock");
         spawned.emplace_back("once " + object.name, position);
     });
@@ -640,7 +640,7 @@ TEST(MapTest, SpawnsObjectsThroughFactories) {
 
 TEST(MapTest, WritesMapsThatReadBackUnchanged) {
     const Map2D original = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
-    const haylen::core::Json written = MapWriter::write(original, "maps/copies/island.tmj");
+    const haylen::core::Json written = MapWriter2D::write(original, "maps/copies/island.tmj");
     EXPECT_EQ(written.at("tilesets")[0].at("image"), "../images/terrain.png");
     EXPECT_FALSE(written.at("tilesets")[0].contains("source"));
 
@@ -660,8 +660,8 @@ TEST(MapTest, WritesMapsThatReadBackUnchanged) {
     ASSERT_EQ(copy.tilesets.size(), original.tilesets.size());
 
     for (std::size_t index = 0; index < copy.tilesets.size(); ++index) {
-        const Tileset& from = *original.tilesets[index].tileset;
-        const Tileset& to = *copy.tilesets[index].tileset;
+        const Tileset2D& from = *original.tilesets[index].tileset;
+        const Tileset2D& to = *copy.tilesets[index].tileset;
         EXPECT_EQ(copy.tilesets[index].firstGid, original.tilesets[index].firstGid);
         EXPECT_EQ(to.image, from.image);
         EXPECT_EQ(to.tileCount, from.tileCount);
@@ -681,8 +681,8 @@ TEST(MapTest, WritesMapsThatReadBackUnchanged) {
     EXPECT_EQ(test::TiledHelper::layer(copy, "sky").image, "maps/backgrounds/sky.png");
     EXPECT_EQ(test::TiledHelper::layer(copy, "sky").parallax, haylen::math::Vec2(0.5F, 0.5F));
 
-    const Layer& things = test::TiledHelper::layer(copy, "things");
-    const Layer& before = test::TiledHelper::layer(original, "things");
+    const Layer2D& things = test::TiledHelper::layer(copy, "things");
+    const Layer2D& before = test::TiledHelper::layer(original, "things");
     ASSERT_EQ(things.objects.size(), before.objects.size());
 
     for (std::size_t index = 0; index < things.objects.size(); ++index) {
@@ -702,20 +702,20 @@ TEST(MapTest, WritesMapsThatReadBackUnchanged) {
     EXPECT_TRUE(copy.tilesets[0].tileset->transformations.preferUntransformed);
     EXPECT_FALSE(copy.tilesets[0].tileset->transformations.flipVertical);
     EXPECT_EQ(copy.tilesets[1].tileset->grid.size, copy.tilesets[1].tileset->tileSize);
-    const auto sign = std::ranges::find(things.objects, std::string("sign"), &Object::name);
+    const auto sign = std::ranges::find(things.objects, std::string("sign"), &Object2D::name);
     ASSERT_NE(sign, things.objects.end());
     EXPECT_TRUE(sign->text.underline && sign->text.strikeout);
     EXPECT_FALSE(sign->text.kerning);
 
-    const Map2D infinite = Map2D::parse(MapWriter::write(Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader()), "maps/infinite.tmj"), "maps/infinite.tmj", test::TiledMaps::reader());
+    const Map2D infinite = Map2D::parse(MapWriter2D::write(Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader()), "maps/infinite.tmj"), "maps/infinite.tmj", test::TiledMaps::reader());
     EXPECT_TRUE(infinite.infinite);
     EXPECT_EQ(test::TiledHelper::layer(infinite, "ground").getGid(-1, 1), 4U);
     EXPECT_EQ(test::TiledHelper::layer(infinite, "ground").getGid(1, 0), 6U);
 
     // The Tiled editor gives a cell to the last chunk that holds it, so every chunk over one cell writes the same tile.
     Map2D streamed = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
-    streamed.setChunk("ground", 1, 1, spatial2d::CellGrid(2, 2, 2), 1);
-    const haylen::core::Json chunks = MapWriter::write(streamed, "maps/infinite.tmj")["layers"][0]["chunks"];
+    streamed.setChunk("ground", 1, 1, spatial2d::CellGrid2D(2, 2, 2), 1);
+    const haylen::core::Json chunks = MapWriter2D::write(streamed, "maps/infinite.tmj")["layers"][0]["chunks"];
     ASSERT_EQ(chunks.size(), 3U);
     EXPECT_EQ(chunks[0]["data"], haylen::core::Json({3, 3, 3, 3}));
     EXPECT_EQ(chunks[2]["data"], haylen::core::Json({5, 6, 7, 3}));
@@ -724,7 +724,7 @@ TEST(MapTest, WritesMapsThatReadBackUnchanged) {
 // A project fills in the members the map leaves at their defaults, in the properties of its class and in class values, nested classes and the class items of lists alike, and keeps what the map sets.
 TEST(MapTest, FillsInTheClassMembersOfItsProject) {
     Map2D map = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
-    map.applyPropertyTypes(PropertyTypes::parse(test::TiledMaps::gameProject(), "maps/game.tiled-project"));
+    map.applyPropertyTypes(PropertyTypes2D::parse(test::TiledMaps::gameProject(), "maps/game.tiled-project"));
     EXPECT_EQ(map.properties.getNumber("difficulty", 0.0), 1.0);
     EXPECT_EQ(map.properties.getString("title", ""), "Island");
     const haylen::core::Json& spawn = test::TiledHelper::property(map.properties, "spawn").value;
@@ -736,17 +736,17 @@ TEST(MapTest, FillsInTheClassMembersOfItsProject) {
     EXPECT_EQ(bat.at("kind"), "bat");
     EXPECT_EQ(bat.at("count"), 1);
 
-    const PropertyTypes types = PropertyTypes::parse(test::TiledMaps::gameProject(), "maps/game.tiled-project");
+    const PropertyTypes2D types = PropertyTypes2D::parse(test::TiledMaps::gameProject(), "maps/game.tiled-project");
     EXPECT_EQ(types.getClasses().size(), 3U);
     EXPECT_EQ(types.findClass("Kind"), nullptr);
-    const PropertyTypes looping = PropertyTypes::parse(haylen::core::Json::parse(R"({"propertyTypes": [{"name": "Node", "type": "class", "members": [{"name": "next", "type": "class", "propertyType": "Node", "value": {}}]}]})"), "maps/game.tiled-project");
-    EXPECT_THROW(static_cast<void>(looping.complete(Properties({{.name = "head", .type = "class", .propertyType = "Node", .value = haylen::core::Json::object()}}), "")), std::invalid_argument);
+    const PropertyTypes2D looping = PropertyTypes2D::parse(haylen::core::Json::parse(R"({"propertyTypes": [{"name": "Node", "type": "class", "members": [{"name": "next", "type": "class", "propertyType": "Node", "value": {}}]}]})"), "maps/game.tiled-project");
+    EXPECT_THROW(static_cast<void>(looping.complete(Properties2D({{.name = "head", .type = "class", .propertyType = "Node", .value = haylen::core::Json::object()}}), "")), std::invalid_argument);
 
     // A damaged project names its file and the key.
     // clang-format off
     const auto failure = [](std::string_view project) {
         try {
-            static_cast<void>(PropertyTypes::parse(haylen::core::Json::parse(project), "maps/game.tiled-project"));
+            static_cast<void>(PropertyTypes2D::parse(haylen::core::Json::parse(project), "maps/game.tiled-project"));
         } catch (const std::invalid_argument& error) {
             return std::string(error.what());
         }

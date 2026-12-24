@@ -239,15 +239,15 @@ template <typename Tree> void DebugShapes3D::drawNodes(DebugDraw3D& target, cons
     // clang-format on
 }
 
-void DebugShapes3D::drawTree(DebugDraw3D& target, const spatial3d::Octree& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style) {
+void DebugShapes3D::drawTree(DebugDraw3D& target, const spatial3d::Octree3D& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style) {
     drawNodes(target, tree, options, color, style);
 }
 
-void DebugShapes3D::drawTree(DebugDraw3D& target, const spatial3d::Bvh& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style) {
+void DebugShapes3D::drawTree(DebugDraw3D& target, const spatial3d::Bvh3D& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style) {
     drawNodes(target, tree, options, color, style);
 }
 
-void DebugShapes3D::drawTree(DebugDraw3D& target, const spatial3d::MeshBvh& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style) {
+void DebugShapes3D::drawTree(DebugDraw3D& target, const spatial3d::MeshBvh3D& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style) {
     drawNodes(target, tree, options, color, style);
 }
 

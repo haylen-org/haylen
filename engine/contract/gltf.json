@@ -3,7 +3,7 @@
   "documentation": "The files of glTF that the engine reads: the extensions of the format that a plugin reads itself, such as the compression of a studio, with the readers that turn their data into the values that the document of a file holds.",
   "interfaces": [
     {
-      "name": "ExtensionDocument",
+      "name": "ExtensionDocument3D",
       "documentation": "The document of a file while a reader reads one use of its extension, which the reader reads the packed bytes and the accessors from and hands what it unpacked. It is valid during the call that received it, on the thread of that call alone.",
       "lua": {
         "reason": "A document that is being read lives on a thread of the workers, where Lua never runs, and the reader of a script gets the document of `haylen.gltf` with the same functions."
@@ -258,7 +258,7 @@
       ]
     },
     {
-      "name": "ExtensionReader",
+      "name": "ExtensionReader3D",
       "documentation": "Reads the data of an extension of glTF in every file that uses it, before the engine checks the data of the accessors, so what the reader unpacks is checked like the data of the file. Several files read at once call it from several threads, so it keeps no state of a file.",
       "lua": {
         "reason": "A reader runs on the threads of the workers that read a file, where Lua never runs, and a script adds a reader of its own with `gltf.addExtension`, which runs on the frame thread."
@@ -304,7 +304,7 @@
             },
             {
               "name": "document",
-              "type": "object<ExtensionDocument>",
+              "type": "object<ExtensionDocument3D>",
               "documentation": "The document, during the call alone."
             }
           ]
@@ -314,7 +314,7 @@
   ],
   "services": [
     {
-      "name": "Extensions",
+      "name": "Extensions3D",
       "kind": "registry",
       "documentation": "The extensions of glTF that plugins and the app read themselves, besides those that the engine knows. A file that requires one of them reads instead of failing, through `haylen.gltf`, as the mesh of an emitter of particles and as a model from bytes in memory.",
       "lua": {
@@ -337,7 +337,7 @@
             },
             {
               "name": "reader",
-              "type": "object<ExtensionReader>",
+              "type": "object<ExtensionReader3D>",
               "optional": true,
               "documentation": "The reader of its data, which stays valid while it is added and until the reads that began before its end are over, or none for an extension whose data the app reads from the document."
             },
@@ -348,7 +348,7 @@
             }
           ],
           "returns": {
-            "type": "handle<ExtensionReader>",
+            "type": "handle<ExtensionReader3D>",
             "documentation": "The handle of the extension, which `remove` takes."
           }
         },
@@ -362,7 +362,7 @@
           "parameters": [
             {
               "name": "extension",
-              "type": "handle<ExtensionReader>",
+              "type": "handle<ExtensionReader3D>",
               "documentation": "The handle of the extension."
             }
           ]

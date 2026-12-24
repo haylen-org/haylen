@@ -29,22 +29,22 @@
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/2d/graphics/Material.hpp"
+#include "haylen/2d/graphics/Glass2D.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
-#include "haylen/2d/graphics/PostProcess.hpp"
+#include "haylen/2d/graphics/PostProcess2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/2d/graphics/SpriteData.hpp"
-#include "haylen/2d/graphics/SpriteInstance.hpp"
-#include "haylen/2d/graphics/TileLayer.hpp"
-#include "haylen/2d/lighting/Light.hpp"
-#include "haylen/2d/lighting/Occluder.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/2d/graphics/SpriteData2D.hpp"
+#include "haylen/2d/graphics/SpriteInstance2D.hpp"
+#include "haylen/2d/graphics/TileLayer2D.hpp"
+#include "haylen/2d/lighting/Light2D.hpp"
+#include "haylen/2d/lighting/Occluder2D.hpp"
 #include "haylen/2d/particles/GpuSimulation2D.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -192,9 +192,9 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
     }
 
     // A camera that shows the target with the world origin at its top-left corner.
-    [[nodiscard]] static graphics2d::Camera topLeft() {
-        graphics2d::Camera camera;
-        camera.anchor = graphics2d::Camera::Anchor::TopLeft;
+    [[nodiscard]] static graphics2d::Camera2D topLeft() {
+        graphics2d::Camera2D camera;
+        camera.anchor = graphics2d::Camera2D::Anchor::TopLeft;
         return camera;
     }
 
@@ -492,10 +492,10 @@ TEST_P(GpuRenderer2DTest, DrawsATextureOfDisplayP3AsTheSameColorsOfSrgb) {
 
 // Batches of every number of textures, each in one draw call, where the last texture of the largest takes slot 31. The Metal device binds that slot at a compact index, since the Apple TV 4K of the first generation binds only the texture indices 0 to 30.
 TEST_P(GpuRenderer2DTest, DrawsBatchesThatReachEveryTextureOfTheBatch) {
-    const std::array<math::Color, graphics2d::SpriteData::kMaxTextures> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU), math::Color::fromHex(0xFFFF00FFU), math::Color::fromHex(0xFF00FFFFU), math::Color::fromHex(0x00FFFFFFU), math::Color::fromHex(0xFFFFFFFFU), math::Color::fromHex(0xFF8000FFU)};
+    const std::array<math::Color, graphics2d::SpriteData2D::kMaxTextures> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU), math::Color::fromHex(0xFFFF00FFU), math::Color::fromHex(0xFF00FFFFU), math::Color::fromHex(0x00FFFFFFU), math::Color::fromHex(0xFFFFFFFFU), math::Color::fromHex(0xFF8000FFU)};
     std::vector<graphics::Texture> textures;
-    std::vector<graphics2d::SpriteInstance> sprites;
-    std::vector<graphics2d::SpriteData> data;
+    std::vector<graphics2d::SpriteInstance2D> sprites;
+    std::vector<graphics2d::SpriteData2D> data;
     for (std::size_t index = 0; index < colors.size(); ++index) {
         textures.push_back(fixture->engine().getGraphics().createTexture(graphics::Image(2, 2, colors[index]), {.filter = graphics::Texture::Filter::Nearest}));
         sprites.push_back({.position = cellCenter(index), .size = {24.0F, 24.0F}});
@@ -526,14 +526,14 @@ TEST_P(GpuRenderer2DTest, DrawsTilesWithoutLinesBetweenThem) {
     const math::Color tile{0.0F, 1.0F, 0.0F, 1.0F};
     graphics::Image sheet(16, 8, math::Color{0.0F, 0.0F, 1.0F, 1.0F});
     sheet.fill({0, 0, 8, 8}, tile);
-    graphics2d::TileLayer layer({fixture->engine().getGraphics().createTexture(std::move(sheet), {.filter = graphics::Texture::Filter::Linear, .mipmaps = false})}, {.cellSize = {kCell, kCell}, .chunkSize = 8});
+    graphics2d::TileLayer2D layer({fixture->engine().getGraphics().createTexture(std::move(sheet), {.filter = graphics::Texture::Filter::Linear, .mipmaps = false})}, {.cellSize = {kCell, kCell}, .chunkSize = 8});
     layer.defineFrame(1, {.source = {0.0F, 0.0F, kCell, kCell}});
     const std::vector<float> cells(static_cast<std::size_t>(kCells * kCells), 1.0F);
     layer.setCells(0, 0, kCells, cells);
 
     for (const float zoom : {0.73F, 1.0F, 1.37F, 2.61F}) {
         for (const float turn : {0.0F, 0.3F}) {
-            graphics2d::Camera camera;
+            graphics2d::Camera2D camera;
             camera.position = {static_cast<float>(kCells) * kCell * 0.5F + 0.37F, static_cast<float>(kCells) * kCell * 0.5F + 0.61F};
             camera.setZoom({zoom, zoom});
             camera.rotation = turn;
@@ -584,8 +584,8 @@ TEST_P(GpuRenderer2DTest, DrawsPixelArtEvenAtAnyScale) {
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("pixel art", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        const std::array<graphics2d::SpriteInstance, 1> sprites{{{.position = {kLeft, 64.0F}, .size = size, .pivot = {}}}};
-        const std::array<graphics2d::SpriteData, 1> data{};
+        const std::array<graphics2d::SpriteInstance2D, 1> sprites{{{.position = {kLeft, 64.0F}, .size = size, .pivot = {}}}};
+        const std::array<graphics2d::SpriteData2D, 1> data{};
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
         renderer.draw({.texture = textures[0], .position = {kLeft, 8.0F}, .size = size, .pivot = {}});
         renderer.drawBatch(textures, sprites, data);
@@ -666,7 +666,7 @@ TEST_P(GpuRenderer2DTest, DrawsLightsAndShadows) {
         renderer.drawRect({56.0F, 56.0F, 16.0F, 16.0F}, math::Color::fromHex(0x6B4F3AFFU));
         renderer.drawOccluder({.points = {{56.0F, 56.0F}, {72.0F, 56.0F}, {72.0F, 72.0F}, {56.0F, 72.0F}}});
         renderer.drawLight({.position = {32.0F, 40.0F}, .radius = 96.0F, .color = math::Color::fromHex(0xFFE2A8FFU), .intensity = 1.2F, .castsShadows = true});
-        renderer.drawLight({.type = lighting2d::Light::Type::Spot, .position = {112.0F, 112.0F}, .radius = 72.0F, .color = math::Color::fromHex(0x6FA8FFFFU), .rotation = -2.4F, .innerConeAngle = 0.15F, .outerConeAngle = 0.3F});
+        renderer.drawLight({.type = lighting2d::Light2D::Type::Spot, .position = {112.0F, 112.0F}, .radius = 72.0F, .color = math::Color::fromHex(0x6FA8FFFFU), .rotation = -2.4F, .innerConeAngle = 0.15F, .outerConeAngle = 0.3F});
     });
     // clang-format on
 }
@@ -674,7 +674,7 @@ TEST_P(GpuRenderer2DTest, DrawsLightsAndShadows) {
 // Particles of an emitter with a fixed seed, after a second of simulation, drawn additively.
 TEST_P(GpuRenderer2DTest, DrawsParticles) {
     const graphics::Texture dot = fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
-    particles2d::Emitter emitter({.texture = dot, .rate = 60.0F, .maxParticles = 64, .lifetime = {1.5F, 1.5F}, .speed = {40.0F, 60.0F}, .direction = -std::numbers::pi_v<float> / 2.0F, .spread = 0.8F, .gravity = {0.0F, 30.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFD166FFU), math::Color::fromHex(0xEF476F80U)}, .order = {.blend = graphics::BlendMode::Type::Additive}}, 7);
+    particles2d::ParticleEmitter2D emitter({.texture = dot, .rate = 60.0F, .maxParticles = 64, .lifetime = {1.5F, 1.5F}, .speed = {40.0F, 60.0F}, .direction = -std::numbers::pi_v<float> / 2.0F, .spread = 0.8F, .gravity = {0.0F, 30.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFD166FFU), math::Color::fromHex(0xEF476F80U)}, .order = {.blend = graphics::BlendMode::Type::Additive}}, 7);
     emitter.position = {64.0F, 112.0F};
     for (int step = 0; step < 60; ++step) {
         emitter.update(1.0F / 60.0F);
@@ -698,14 +698,14 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     ASSERT_TRUE(fixture->frameUntil([&plugin] { return plugin.getGpuSimulation()->getPrograms().isReady(); }, std::chrono::seconds(60))) << "The programs of the simulation never compiled.";
 
     const graphics::Texture dot = fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
-    const particles2d::EmitterConfig config{.texture = dot, .rate = 0.0F, .maxParticles = 64, .lifetime = {2.0F, 2.0F}, .speed = {30.0F, 30.0F}, .direction = 0.0F, .spread = 0.0F, .gravity = {0.0F, 20.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFD166FFU), math::Color::fromHex(0xEF476FFFU)}};
-    particles2d::EmitterConfig onGpu = config;
-    onGpu.simulation = particles2d::EmitterConfig::Simulation::Gpu;
-    particles2d::Emitter cpu(config, 7);
-    particles2d::Emitter gpu(onGpu, 7, plugin.getGpuSimulation());
+    const particles2d::EmitterConfig2D config{.texture = dot, .rate = 0.0F, .maxParticles = 64, .lifetime = {2.0F, 2.0F}, .speed = {30.0F, 30.0F}, .direction = 0.0F, .spread = 0.0F, .gravity = {0.0F, 20.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFD166FFU), math::Color::fromHex(0xEF476FFFU)}};
+    particles2d::EmitterConfig2D onGpu = config;
+    onGpu.simulation = particles2d::EmitterConfig2D::Simulation::Gpu;
+    particles2d::ParticleEmitter2D cpu(config, 7);
+    particles2d::ParticleEmitter2D gpu(onGpu, 7, plugin.getGpuSimulation());
     cpu.position = {16.0F, 64.0F};
     gpu.position = {80.0F, 64.0F};
-    for (particles2d::Emitter* emitter : {&cpu, &gpu}) {
+    for (particles2d::ParticleEmitter2D* emitter : {&cpu, &gpu}) {
         emitter->burst(12);
         for (int step = 0; step < 30; ++step) {
             emitter->update(1.0F / 60.0F);
@@ -719,13 +719,13 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
         sides.setPixel(1, y, math::Color::black());
     }
 
-    particles2d::EmitterConfig swapped{.texture = fixture->engine().getGraphics().createTexture(sides), .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {40.0F, 40.0F}, .direction = 0.3F, .spread = 0.0F, .gravity = {20.0F, 10.0F}, .tangentialAcceleration = {20.0F, 20.0F}, .startSize = {24.0F, 24.0F}, .endSize = {24.0F, 24.0F}, .rotation = {0.4F, 0.4F}, .spin = {1.0F, 1.0F}, .localSpace = true};
-    particles2d::Emitter mirroredCpu(swapped, 7);
-    swapped.simulation = particles2d::EmitterConfig::Simulation::Gpu;
-    particles2d::Emitter mirroredGpu(swapped, 7, plugin.getGpuSimulation());
+    particles2d::EmitterConfig2D swapped{.texture = fixture->engine().getGraphics().createTexture(sides), .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {40.0F, 40.0F}, .direction = 0.3F, .spread = 0.0F, .gravity = {20.0F, 10.0F}, .tangentialAcceleration = {20.0F, 20.0F}, .startSize = {24.0F, 24.0F}, .endSize = {24.0F, 24.0F}, .rotation = {0.4F, 0.4F}, .spin = {1.0F, 1.0F}, .localSpace = true};
+    particles2d::ParticleEmitter2D mirroredCpu(swapped, 7);
+    swapped.simulation = particles2d::EmitterConfig2D::Simulation::Gpu;
+    particles2d::ParticleEmitter2D mirroredGpu(swapped, 7, plugin.getGpuSimulation());
     mirroredCpu.position = {48.0F, 24.0F};
     mirroredGpu.position = {112.0F, 24.0F};
-    for (particles2d::Emitter* emitter : {&mirroredCpu, &mirroredGpu}) {
+    for (particles2d::ParticleEmitter2D* emitter : {&mirroredCpu, &mirroredGpu}) {
         emitter->mirrored = true;
         emitter->rotation = 0.2F;
         emitter->burst(1);
@@ -735,13 +735,13 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     }
 
     // A pair that comes back on the other side of its bounds starts its trail again there, so no ribbon runs across them.
-    particles2d::EmitterConfig wrapping{.texture = dot, .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {75.0F, 75.0F}, .direction = 0.0F, .spread = 0.0F, .bounds = math::Rect2D{-24.0F, -12.0F, 48.0F, 24.0F}, .boundsMode = particles2d::EmitterConfig::BoundsMode::Wrap, .startSize = {6.0F, 6.0F}, .endSize = {6.0F, 6.0F}, .trail = {.length = 8, .lifetime = 0.25F, .widthStart = 12.0F, .widthEnd = 12.0F}};
-    particles2d::Emitter wrappingCpu(wrapping, 7);
-    wrapping.simulation = particles2d::EmitterConfig::Simulation::Gpu;
-    particles2d::Emitter wrappingGpu(wrapping, 7, plugin.getGpuSimulation());
+    particles2d::EmitterConfig2D wrapping{.texture = dot, .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {75.0F, 75.0F}, .direction = 0.0F, .spread = 0.0F, .bounds = math::Rect2D{-24.0F, -12.0F, 48.0F, 24.0F}, .boundsMode = particles2d::EmitterConfig2D::BoundsMode::Wrap, .startSize = {6.0F, 6.0F}, .endSize = {6.0F, 6.0F}, .trail = {.length = 8, .lifetime = 0.25F, .widthStart = 12.0F, .widthEnd = 12.0F}};
+    particles2d::ParticleEmitter2D wrappingCpu(wrapping, 7);
+    wrapping.simulation = particles2d::EmitterConfig2D::Simulation::Gpu;
+    particles2d::ParticleEmitter2D wrappingGpu(wrapping, 7, plugin.getGpuSimulation());
     wrappingCpu.position = {32.0F, 104.0F};
     wrappingGpu.position = {96.0F, 104.0F};
-    for (particles2d::Emitter* emitter : {&wrappingCpu, &wrappingGpu}) {
+    for (particles2d::ParticleEmitter2D* emitter : {&wrappingCpu, &wrappingGpu}) {
         emitter->burst(1);
         for (int step = 0; step < 30; ++step) {
             emitter->update(1.0F / 60.0F);
@@ -781,7 +781,7 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
 TEST_P(GpuRenderer2DTest, PostProcessesCanvases) {
     // clang-format off
     expectScene("post-process", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.postProcess = graphics2d::PostProcess{.tint = math::Color::fromHex(0xFFF0D8FFU), .saturation = 0.6F, .contrast = 1.2F, .vignetteStrength = 0.6F}, .clear = math::Color::fromHex(0x3A86FFFFU)});
+        renderer.beginTarget(into, topLeft(), {.postProcess = graphics2d::PostProcess2D{.tint = math::Color::fromHex(0xFFF0D8FFU), .saturation = 0.6F, .contrast = 1.2F, .vignetteStrength = 0.6F}, .clear = math::Color::fromHex(0x3A86FFFFU)});
 
         for (int index = 0; index < 4; ++index) {
             const float x = 16.0F + static_cast<float>(index) * 28.0F;
@@ -953,7 +953,7 @@ TEST_P(GpuRenderer2DTest, ReadsTexturesAtThePixelFootprintWherePointsJump) {
     }
 
     const graphics::Texture texture = fixture->engine().getGraphics().createTexture(checker, {.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
-    const graphics2d::Material material(graphics::Shader::parse(core::EmbeddedFiles::getScatteredSamplingShader()));
+    const graphics2d::Material2D material(graphics::Shader::parse(core::EmbeddedFiles::getScatteredSamplingShader()));
 
     // Every texel of the draw reads a texel at an even column and row, which is red, so a smaller level of the checker would show purple.
     std::optional<graphics::Image> image;
@@ -989,7 +989,7 @@ TEST_P(GpuRenderer2DTest, DrawsGlassOverWhatLiesBehindIt) {
         renderer.drawGlass({.bounds = {8.0F, 8.0F, 52.0F, 36.0F}, .radii = {8.0F, 8.0F, 8.0F, 8.0F}}, {.blur = 6.0F});
         renderer.drawGlass({.bounds = {68.0F, 8.0F, 52.0F, 52.0F}, .radii = {14.0F, 14.0F, 14.0F, 14.0F}, .borderWidth = 1.0F, .borderColor = math::Color(1.0F, 1.0F, 1.0F, 0.5F)}, {.blur = 10.0F, .saturation = 1.6F, .tint = math::Color(1.0F, 1.0F, 1.0F, 0.25F), .rim = 0.7F, .refraction = 6.0F});
         renderer.drawGlass({.bounds = {14.0F, 70.0F, 56.0F, 34.0F}, .radii = {10.0F, 10.0F, 10.0F, 10.0F}, .rotation = 0.35F}, {.blur = 16.0F, .brightness = 0.8F, .refraction = 4.0F});
-        renderer.drawGlass({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = {74.0F, 72.0F, 44.0F, 40.0F}}, {.blur = 3.0F, .rim = 0.4F});
+        renderer.drawGlass({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = {74.0F, 72.0F, 44.0F, 40.0F}}, {.blur = 3.0F, .rim = 0.4F});
     });
     // clang-format on
 }
@@ -997,7 +997,7 @@ TEST_P(GpuRenderer2DTest, DrawsGlassOverWhatLiesBehindIt) {
 // A glass whose colors hold their alpha already looks as the same glass of straight colors does, as a shape and as a polygon, over a target that is transparent between half transparent stripes.
 TEST_P(GpuRenderer2DTest, DrawsAPremultipliedGlassAsTheStraightOne) {
     const auto star = std::make_shared<graphics2d::PolygonShape2D>(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Star, .points = 5, .innerRadius = 0.5F, .rounding = 0.2F, .innerRounding = 0.3F}));
-    const graphics2d::Glass look{.blur = 3.0F, .tint = math::Color(0.2F, 0.4F, 1.0F, 0.3F), .rim = 0.5F, .rimWidth = 4.0F};
+    const graphics2d::Glass2D look{.blur = 3.0F, .tint = math::Color(0.2F, 0.4F, 1.0F, 0.3F), .rim = 0.5F, .rimWidth = 4.0F};
     // clang-format off
     const auto drawGlasses = [&star, &look](bool premultiplied) {
         return [&star, &look, premultiplied](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
@@ -1005,7 +1005,7 @@ TEST_P(GpuRenderer2DTest, DrawsAPremultipliedGlassAsTheStraightOne) {
             const math::Color straightBorder(1.0F, 1.0F, 1.0F, 0.5F);
             const math::Color fill = premultiplied ? straightFill.getPremultiplied() : straightFill;
             const math::Color border = premultiplied ? straightBorder.getPremultiplied() : straightBorder;
-            const graphics2d::DrawOrder order{.blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha};
+            const graphics2d::DrawOrder2D order{.blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha};
 
             renderer.beginTarget(into, topLeft(), {.clear = math::Color::transparent()});
             for (int stripe = 0; stripe < 4; ++stripe) {
@@ -1087,7 +1087,7 @@ TEST_P(GpuRenderer2DTest, DrawsGlassFramesWithoutAllocating) {
         renderer.drawCircle({96.0F, 92.0F}, 22.0F, math::Color::fromHex(0xE9C46AFFU));
         renderer.drawGlass({.bounds = {8.0F, 8.0F, 52.0F, 36.0F}, .radii = {8.0F, 8.0F, 8.0F, 8.0F}}, {.blur = 6.0F});
         renderer.drawGlass({.bounds = {68.0F, 8.0F, 52.0F, 52.0F}, .radii = {14.0F, 14.0F, 14.0F, 14.0F}}, {.blur = 10.0F, .saturation = 1.6F, .tint = math::Color(1.0F, 1.0F, 1.0F, 0.25F), .rim = 0.7F, .refraction = 6.0F});
-        renderer.drawGlass({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = {74.0F, 72.0F, 44.0F, 40.0F}}, {.blur = 16.0F});
+        renderer.drawGlass({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = {74.0F, 72.0F, 44.0F, 40.0F}}, {.blur = 16.0F});
     }));
     // clang-format on
     fixture->frames(30);
@@ -1099,7 +1099,7 @@ TEST_P(GpuRenderer2DTest, DrawsGlassFramesWithoutAllocating) {
 
 // A material of a glass reads what lies behind it through `haylen_backdrop`, here 24 pixels to the left, which the refraction of the glass keeps ready past its edge.
 TEST_P(GpuRenderer2DTest, ShadesGlassWithAMaterialThatReadsWhatLiesBehind) {
-    const graphics2d::Material shift(graphics::Shader::parse(core::EmbeddedFiles::getBackdropShiftShader()));
+    const graphics2d::Material2D shift(graphics::Shader::parse(core::EmbeddedFiles::getBackdropShiftShader()));
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("glass material", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
@@ -1202,7 +1202,7 @@ TEST_P(GpuRenderer2DTest, MasksAndGroupsInAWorldCanvasWithAViewport) {
         renderer.beginScreen();
         renderer.drawRect(visible, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
 
-        graphics2d::Camera camera = topLeft();
+        graphics2d::Camera2D camera = topLeft();
         camera.viewport = stage;
         renderer.beginWorld(camera);
         renderer.drawRect({0.0F, 0.0F, stage.width, stage.height}, math::Color(0.0F, 0.0F, 1.0F, 1.0F));
@@ -1248,13 +1248,13 @@ TEST_P(GpuRenderer2DTest, KeepsTheDrawsOfALitWorldCanvasInsideItsViewport) {
         renderer.beginScreen();
         renderer.drawRect(visible, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
 
-        graphics2d::Camera camera = topLeft();
+        graphics2d::Camera2D camera = topLeft();
         camera.viewport = stage;
         renderer.beginWorld(camera, {.ambientLight = math::Color(0.2F, 0.2F, 0.2F, 1.0F)});
         renderer.drawRect({0.0F, 0.0F, stage.width, stage.height}, math::Color(0.0F, 0.0F, 1.0F, 1.0F), {.layer = -2, .unshaded = true});
         renderer.drawRect({0.0F, -stage.height, stage.width * 0.5F, stage.height * 1.5F}, math::Color(0.0F, 1.0F, 0.0F, 1.0F), {.layer = -1, .blend = graphics::BlendMode::Type::Additive, .unshaded = true});
         renderer.drawRect({stage.width * 0.5F, -stage.height, stage.width * 0.5F, stage.height * 1.5F}, math::Color(0.0F, 1.0F, 0.0F, 1.0F), {.unshaded = true});
-        renderer.drawLight({.type = lighting2d::Light::Type::Directional, .color = math::Color::white()});
+        renderer.drawLight({.type = lighting2d::Light2D::Type::Directional, .color = math::Color::white()});
         engine.getFrameComposer().endCapture();
     }, image);
     // clang-format on

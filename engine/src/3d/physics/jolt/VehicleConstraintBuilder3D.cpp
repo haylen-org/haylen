@@ -4,7 +4,7 @@
 
 #include <memory>
 
-#include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
 #include "3d/physics/jolt/VehicleGround3D.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -66,12 +66,12 @@ VehicleWheelState3D VehicleConstraintBuilder3D::readWheel(const JPH::VehicleCons
     const auto wheelIndex = static_cast<JPH::uint>(index);
     const JPH::Wheel& wheel = *constraint.GetWheel(wheelIndex);
     const JPH::RMat44 transform = constraint.GetWheelWorldTransform(wheelIndex, JPH::Vec3::sAxisX(), JPH::Vec3::sAxisY());
-    VehicleWheelState3D state{.transform = {.position = Converter::fromJolt(transform.GetTranslation()), .rotation = Converter::fromJolt(transform.GetQuaternion())}};
+    VehicleWheelState3D state{.transform = {.position = Converter3D::fromJolt(transform.GetTranslation()), .rotation = Converter3D::fromJolt(transform.GetQuaternion())}};
     state.contact = wheel.HasContact();
     if (state.contact) {
-        state.groundId = Converter::fromJoltBody(wheel.GetContactBodyID());
-        state.contactPoint = Converter::fromJolt(wheel.GetContactPosition());
-        state.contactNormal = Converter::fromJolt(wheel.GetContactNormal());
+        state.groundId = Converter3D::fromJoltBody(wheel.GetContactBodyID());
+        state.contactPoint = Converter3D::fromJolt(wheel.GetContactPosition());
+        state.contactNormal = Converter3D::fromJolt(wheel.GetContactNormal());
     }
 
     state.suspensionLength = wheel.GetSuspensionLength();

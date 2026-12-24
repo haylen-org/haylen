@@ -13,7 +13,7 @@
 
 #include "3d/graphics/LightmapRegion3D.hpp"
 #include "3d/graphics/LightmapTexels3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/io/Package.hpp"
@@ -117,14 +117,14 @@ class LightmapBaker final {
     LightmapBaker(const Request& bakeRequest, const LightmapCopies& bakeCopies, const BakeScene& scene, std::span<const ShadowChannels::Light> mixedLights);
 
     static void checkRequest(const Request& request);
-    static void checkSource(const gltf::Document& document);
+    static void checkSource(const gltf::GltfDocument3D& document);
     [[nodiscard]] static ProbeBaker::Options getProbeOptions(const Options& options) noexcept;
     [[nodiscard]] static unsigned getThreads(const Options& options) noexcept;
 
     // Marks the nodes of the names in a list of every node of the file.
-    [[nodiscard]] static std::vector<bool> findLights(const gltf::Document& document, const std::vector<std::string>& names);
-    [[nodiscard]] static Lights collectLights(const gltf::Document& document, const graphics3d::ModelData3D& model, const StillNodes& still, const Request& request);
-    [[nodiscard]] static BakedSky readSky(const io::Package& package, const gltf::Document& document, const Request& request);
+    [[nodiscard]] static std::vector<bool> findLights(const gltf::GltfDocument3D& document, const std::vector<std::string>& names);
+    [[nodiscard]] static Lights collectLights(const gltf::GltfDocument3D& document, const graphics3d::ModelData3D& model, const StillNodes& still, const Request& request);
+    [[nodiscard]] static BakedSky readSky(const io::Package& package, const gltf::GltfDocument3D& document, const Request& request);
     [[nodiscard]] static BakedSky::Image readPanorama(const io::Package& package, const std::string& path);
     [[nodiscard]] static BakedSky::Image makeImage(int width, int height, const std::vector<float>& light);
 

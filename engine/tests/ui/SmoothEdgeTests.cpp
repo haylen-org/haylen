@@ -8,7 +8,7 @@
 #include <span>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -23,7 +23,7 @@ namespace haylen::ui {
 class SmoothEdgeTest : public ::testing::Test, public test::UiFixture {
   protected:
     // The last shape of the frame that matches, or nothing.
-    template <typename Match> [[nodiscard]] std::optional<graphics2d::Shape> findShape(Match&& match) {
+    template <typename Match> [[nodiscard]] std::optional<graphics2d::Shape2D> findShape(Match&& match) {
         const DrawListPlayer::Drawn drawn = inspect(getUi());
         const auto found = std::find_if(drawn.shapes.rbegin(), drawn.shapes.rend(), match);
         return found != drawn.shapes.rend() ? std::optional(*found) : std::nullopt;
@@ -46,7 +46,7 @@ TEST_F(SmoothEdgeTest, ClipsTheFocusRingOfAScaledControlAroundItsShape) {
     frames(2);
 
     const math::Color focus = getColor(Theme::Color::Focus);
-    const std::optional<graphics2d::Shape> ring = findShape([&focus](const graphics2d::Shape& shape) { return shape.borderColor == focus; });
+    const std::optional<graphics2d::Shape2D> ring = findShape([&focus](const graphics2d::Shape2D& shape) { return shape.borderColor == focus; });
     ASSERT_TRUE(ring.has_value());
     const DrawListPlayer::Drawn drawn = inspect(getUi());
     const bool clippedAround = std::ranges::any_of(drawn.clips, [&ring](const math::Rect2D& clip) { return clip.contains(ring->bounds); });
@@ -58,7 +58,7 @@ TEST_F(SmoothEdgeTest, DrawsDividersInsideTheirBounds) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "label", "text": "Above"}, {"kind": "divider", "id": "rule"}, {"kind": "label", "text": "Below"}]})");
     frames(2);
     const math::Color border = getColor(Theme::Color::Border);
-    const std::optional<graphics2d::Shape> line = findShape([&border](const graphics2d::Shape& shape) { return shape.color == border; });
+    const std::optional<graphics2d::Shape2D> line = findShape([&border](const graphics2d::Shape2D& shape) { return shape.color == border; });
     ASSERT_TRUE(line.has_value());
     const math::Rect2D bounds = getBounds(*gui, "rule");
     EXPECT_TRUE(bounds.contains(line->bounds)) << line->bounds.x << " " << line->bounds.y << " " << line->bounds.width << " " << line->bounds.height;
@@ -70,7 +70,7 @@ TEST_F(SmoothEdgeTest, CentersTheLineOfASplitterBetweenItsPanes) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "splitter", "height": 100, "children": [{"kind": "label", "id": "left", "text": "Left"}, {"kind": "label", "id": "right", "text": "Right"}]}]})");
     frames(2);
     const math::Color strong = getColor(Theme::Color::BorderStrong);
-    const std::optional<graphics2d::Shape> line = findShape([&strong](const graphics2d::Shape& shape) { return shape.color == strong; });
+    const std::optional<graphics2d::Shape2D> line = findShape([&strong](const graphics2d::Shape2D& shape) { return shape.color == strong; });
     ASSERT_TRUE(line.has_value());
     const math::Rect2D left = getBounds(*gui, "left");
     EXPECT_FLOAT_EQ(line->bounds.getCenter().x, (left.getRight() + getBounds(*gui, "right").x) * 0.5F);
@@ -82,8 +82,8 @@ TEST_F(SmoothEdgeTest, CentersTheSeparatorsOfASegmentedControlOnTheirEdges) {
     frames(2);
     const math::Color accent = getColor(Theme::Color::Accent);
     const math::Color border = getColor(Theme::Color::Border);
-    const std::optional<graphics2d::Shape> chosen = findShape([&accent](const graphics2d::Shape& shape) { return shape.color == accent; });
-    const std::optional<graphics2d::Shape> separator = findShape([&border](const graphics2d::Shape& shape) { return shape.color == border; });
+    const std::optional<graphics2d::Shape2D> chosen = findShape([&accent](const graphics2d::Shape2D& shape) { return shape.color == accent; });
+    const std::optional<graphics2d::Shape2D> separator = findShape([&border](const graphics2d::Shape2D& shape) { return shape.color == border; });
     ASSERT_TRUE(chosen.has_value() && separator.has_value());
     EXPECT_FLOAT_EQ(separator->bounds.getCenter().x, std::floor(chosen->bounds.x + chosen->bounds.width * 2.0F));
 }
@@ -93,7 +93,7 @@ TEST_F(SmoothEdgeTest, InsetsThePickedSegmentAsAPillConcentricWithTheTrack) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "segmentedControl", "id": "view", "width": 600, "items": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}, {"id": "c", "text": "C"}], "selected": "b"}]})");
     frames(2);
     const math::Color accent = getColor(Theme::Color::Accent);
-    const std::optional<graphics2d::Shape> chosen = findShape([&accent](const graphics2d::Shape& shape) { return shape.color == accent; });
+    const std::optional<graphics2d::Shape2D> chosen = findShape([&accent](const graphics2d::Shape2D& shape) { return shape.color == accent; });
     ASSERT_TRUE(chosen.has_value());
     const math::Rect2D track = getBounds(*gui, "view");
     const float inset = getMetric(Theme::Metric::BorderWidth) + getMetric(Theme::Metric::ToggleKnobInset);
@@ -107,7 +107,7 @@ TEST_F(SmoothEdgeTest, DrawsTheBackdropOfACooldownAsItsDial) {
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "circularProgress", "id": "cooldown", "variant": "cooldown", "value": 0.5, "size": 96, "width": 200}]})");
     frames(2);
     const math::Color backdrop = getColor(Theme::Color::AccentBackground);
-    const std::optional<graphics2d::Shape> dial = findShape([&backdrop](const graphics2d::Shape& shape) { return shape.color == backdrop; });
+    const std::optional<graphics2d::Shape2D> dial = findShape([&backdrop](const graphics2d::Shape2D& shape) { return shape.color == backdrop; });
     ASSERT_TRUE(dial.has_value());
     EXPECT_EQ(dial->bounds.width, dial->bounds.height);
     EXPECT_EQ(dial->bounds.getCenter(), getBounds(*gui, "cooldown").getCenter());
@@ -123,7 +123,7 @@ TEST_F(SmoothEdgeTest, RoundsTheCornersOfARowConcentricWithTheCardAroundIt) {
     const auto selectedRadii = [&](const std::string& json) {
         auto gui = mount(json);
         frames(2);
-        const std::optional<graphics2d::Shape> shape = findShape([&selection](const graphics2d::Shape& drawn) { return drawn.color == selection; });
+        const std::optional<graphics2d::Shape2D> shape = findShape([&selection](const graphics2d::Shape2D& drawn) { return drawn.color == selection; });
         getUi().unmount(*gui);
         return shape ? shape->radii : std::array<float, 4>{};
     };
@@ -167,7 +167,7 @@ TEST_F(SmoothEdgeTest, PaintsTheFillAndTheBorderOfASurfaceInOneShape) {
     const std::shared_ptr<Gui> gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "button", "id": "play", "text": "Play"}]})");
     frames(2);
     const math::Rect2D bounds = getBounds(*gui, "play");
-    const std::optional<graphics2d::Shape> surface = findShape([&bounds](const graphics2d::Shape& shape) { return shape.bounds == bounds; });
+    const std::optional<graphics2d::Shape2D> surface = findShape([&bounds](const graphics2d::Shape2D& shape) { return shape.bounds == bounds; });
     ASSERT_TRUE(surface.has_value());
     EXPECT_EQ(surface->radii, round(std::min(getMetric(Theme::Metric::ControlRadius), bounds.height * 0.5F)));
     EXPECT_EQ(surface->color, getColor(Theme::Color::Raised));
@@ -181,7 +181,7 @@ TEST_F(SmoothEdgeTest, RoundsTheFocusRingAroundTheCornersOfItsControl) {
     key(input::Key::Right);
     frames(1);
     const math::Color focus = getColor(Theme::Color::Focus);
-    const std::optional<graphics2d::Shape> ring = findShape([focus](const graphics2d::Shape& shape) { return shape.borderColor == focus; });
+    const std::optional<graphics2d::Shape2D> ring = findShape([focus](const graphics2d::Shape2D& shape) { return shape.borderColor == focus; });
     ASSERT_TRUE(ring.has_value());
     const float reach = getMetric(Theme::Metric::FocusGap) + getMetric(Theme::Metric::FocusWidth);
     EXPECT_EQ(ring->bounds, getBounds(*gui, "play").expanded(reach));
@@ -195,7 +195,7 @@ TEST_F(SmoothEdgeTest, CastsOneSoftShadowUnderFloatingSurfaces) {
     const std::shared_ptr<Gui> gui = mount(R"({"kind": "dialog", "id": "quit", "title": "Quit?", "message": "Progress is saved.", "buttons": [{"id": "no", "text": "Stay"}]})");
     frames(30);
     const float size = getMetric(Theme::Metric::ShadowSize);
-    const std::optional<graphics2d::Shape> shadow = findShape([size](const graphics2d::Shape& shape) { return shape.softness == size * 2.0F; });
+    const std::optional<graphics2d::Shape2D> shadow = findShape([size](const graphics2d::Shape2D& shape) { return shape.softness == size * 2.0F; });
     ASSERT_TRUE(shadow.has_value());
     EXPECT_EQ(shadow->color, getColor(Theme::Color::Shadow));
     EXPECT_EQ(shadow->bounds, getBounds(*gui, "quit").translated({0.0F, getMetric(Theme::Metric::ShadowOffset)}));
@@ -207,10 +207,10 @@ TEST_F(SmoothEdgeTest, CastsALowShadowUnderAMessage) {
     static_cast<void>(getUi().getNavigation().showMessage({{"text", "Saved"}, {"duration", 0}}));
     frames(30);
     const float softness = getMetric(Theme::Metric::ShadowSize) * 2.0F;
-    const std::optional<graphics2d::Shape> shadow = findShape([softness](const graphics2d::Shape& shape) { return shape.softness > 0.0F && shape.softness < softness; });
+    const std::optional<graphics2d::Shape2D> shadow = findShape([softness](const graphics2d::Shape2D& shape) { return shape.softness > 0.0F && shape.softness < softness; });
     ASSERT_TRUE(shadow.has_value());
     EXPECT_LT(shadow->color.a, getColor(Theme::Color::Shadow).a);
-    EXPECT_FALSE(findShape([softness](const graphics2d::Shape& shape) { return shape.softness == softness; }).has_value());
+    EXPECT_FALSE(findShape([softness](const graphics2d::Shape2D& shape) { return shape.softness == softness; }).has_value());
 }
 
 // A switch shades its track the way buttons shade their fill: with the hover color under the pointer and with the pressed color while it is held, in both of its states.
@@ -227,7 +227,7 @@ TEST_F(SmoothEdgeTest, ShadesTheTrackOfAHeldSwitchWithThePressedColor) {
     const math::Vec2 knob = getBounds(*gui, "sound").getMin() + math::Vec2{20.0F, getBounds(*gui, "sound").height * 0.5F};
     // clang-format off
     const auto drawn = [this](math::Color color) {
-        return findShape([&color](const graphics2d::Shape& shape) {
+        return findShape([&color](const graphics2d::Shape2D& shape) {
             return std::fabs(shape.color.r - color.r) < 1e-4F && std::fabs(shape.color.g - color.g) < 1e-4F && std::fabs(shape.color.b - color.b) < 1e-4F && std::fabs(shape.color.a - color.a) < 1e-4F;
         }).has_value();
     };

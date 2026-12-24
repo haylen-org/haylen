@@ -6,7 +6,7 @@
 #include <vector>
 
 namespace haylen::gltf {
-struct Document;
+struct GltfDocument3D;
 }
 
 namespace haylen::animation3d {
@@ -20,8 +20,8 @@ class SkinWeights3D final {
     // Throws `std::invalid_argument` for influences other than 4 or 8, lists whose sizes do not match, a joint past `jointCount`, a joint named twice with weight by one vertex, and weights that are negative, not finite or that do not add up to one.
     SkinWeights3D(std::size_t influences, std::vector<std::uint16_t> joints, std::vector<float> weights, std::size_t jointCount);
 
-    // Packs the joints and weights of a primitive of a glTF mesh, every set of `JOINTS_n` and `WEIGHTS_n` together: each vertex keeps its `influences` largest weights, in the order of their size, which add up to one again, and the rest of its places hold joint 0 with a weight of zero. Throws `std::out_of_range` for a mesh or a primitive the document lacks, `std::invalid_argument` for influences other than 4 or 8, a count of joints outside the limit of a skin and a primitive without joints and weights, and `gltf::ReadError` with a sentence that names the file and the vertex for joints and weights that break the rules.
-    [[nodiscard]] static SkinWeights3D fromGltf(const gltf::Document& document, std::size_t mesh, std::size_t primitive, std::size_t jointCount, std::size_t influences);
+    // Packs the joints and weights of a primitive of a glTF mesh, every set of `JOINTS_n` and `WEIGHTS_n` together: each vertex keeps its `influences` largest weights, in the order of their size, which add up to one again, and the rest of its places hold joint 0 with a weight of zero. Throws `std::out_of_range` for a mesh or a primitive the document lacks, `std::invalid_argument` for influences other than 4 or 8, a count of joints outside the limit of a skin and a primitive without joints and weights, and `gltf::GltfReadError3D` with a sentence that names the file and the vertex for joints and weights that break the rules.
+    [[nodiscard]] static SkinWeights3D fromGltf(const gltf::GltfDocument3D& document, std::size_t mesh, std::size_t primitive, std::size_t jointCount, std::size_t influences);
 
     // Returns the skin weights of a mesh made from the vertices of this one, whose vertex at each place has the joints and weights of the vertex that `sources` names there, such as a mesh that splits its vertices for its normals. Throws `std::invalid_argument` for a source past the vertices.
     [[nodiscard]] SkinWeights3D gather(std::span<const std::uint32_t> sources) const;

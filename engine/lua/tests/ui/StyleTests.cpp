@@ -9,7 +9,7 @@
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -45,7 +45,7 @@ class StyleTest : public ::testing::Test, public test::LuaUiFixture {
     [[nodiscard]] bool drawsColor(haylen::math::Color color) {
         const std::uint32_t packed = color.toRgba8();
         const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-        const bool shape = std::ranges::any_of(drawn.shapes, [packed](const haylen::graphics2d::Shape& candidate) { return candidate.color.toRgba8() == packed; });
+        const bool shape = std::ranges::any_of(drawn.shapes, [packed](const haylen::graphics2d::Shape2D& candidate) { return candidate.color.toRgba8() == packed; });
         const bool text = std::ranges::any_of(drawn.texts, [packed](const haylen::ui::DrawListPlayer::DrawnText& candidate) { return candidate.style.color.toRgba8() == packed; });
         const bool image = std::ranges::any_of(drawn.images, [packed](const haylen::graphics2d::DrawList2D::Image& candidate) { return candidate.tint.toRgba8() == packed; });
         return shape || text || image;

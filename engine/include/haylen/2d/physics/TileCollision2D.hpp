@@ -10,22 +10,22 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/tiled/Layer.hpp"
+#include "haylen/2d/tiled/Layer2D.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
-#include "haylen/2d/tiled/Object.hpp"
+#include "haylen/2d/tiled/Object2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
 
 class TileLayerCollision2D;
-class World2D;
+class PhysicsWorld2D;
 
 // The static bodies of the collision of a Tiled map in a world: one for each tile layer whose `collision` property is not `false` and one for each object layer with collision objects. Tile layers take the collision shapes of their tiles, and on orthogonal maps the solid closed shapes of touching tiles merge into chain loops around each solid region. Object layers or objects whose class is `collision` become shapes, with tile objects covering their image. Objects whose `sensor` property is `true` become sensors, and objects whose `oneWay` property is `true` become platforms that only block bodies from above. Before each step of its world it catches up with the edits of the map, tracing again only around the cells an edit changed, until its `destroy`, which its destructor also calls, so it must go before its world.
 class TileCollision2D final {
   public:
     // Throws `std::invalid_argument` when a layer gives its `category` or `mask` property a value that is no whole number of 32 bits.
-    TileCollision2D(World2D& owner, std::shared_ptr<const tiled::Map2D> source);
+    TileCollision2D(PhysicsWorld2D& owner, std::shared_ptr<const tiled::Map2D> source);
     ~TileCollision2D();
 
     TileCollision2D(const TileCollision2D&) = delete;
@@ -54,19 +54,19 @@ class TileCollision2D final {
     };
 
     // Adds the outline of one Tiled object as children of a compound, segments for polylines and a polygon for closed shapes.
-    static void addOutline(const tiled::Object& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children);
-    static void addShapes(const tiled::Object& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children);
+    static void addOutline(const tiled::Object2D& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children);
+    static void addShapes(const tiled::Object2D& object, std::span<const math::Vec2> points, std::vector<CollisionShape2D::Child>& children);
     // Reads the `sensor` and `oneWay` properties of a collision object into the settings of its children.
-    [[nodiscard]] static CollisionShape2D::Child readChild(const tiled::Object& object);
+    [[nodiscard]] static CollisionShape2D::Child readChild(const tiled::Object2D& object);
     // Reads the `category` and `mask` properties of a layer, which hold collision bits as whole numbers of 32 bits.
-    [[nodiscard]] static CollisionFilter2D layerFilter(const tiled::Layer& layer);
-    [[nodiscard]] static std::uint32_t readCollisionBits(const tiled::Layer& layer, std::string_view name, std::uint32_t fallback);
-    [[nodiscard]] static bool isFullCell(const tiled::Object& object, math::Vec2 imageSize) noexcept;
+    [[nodiscard]] static CollisionFilter2D layerFilter(const tiled::Layer2D& layer);
+    [[nodiscard]] static std::uint32_t readCollisionBits(const tiled::Layer2D& layer, std::string_view name, std::uint32_t fallback);
+    [[nodiscard]] static bool isFullCell(const tiled::Object2D& object, math::Vec2 imageSize) noexcept;
 
     // Calls `visit(layer, origin)` for every layer of the map in map order, with the offsets of its groups and its own in the origin.
     template <typename Visit> void forEachLayer(Visit&& visit) const;
 
-    void build(const tiled::Layer& layer, math::Vec2 origin);
+    void build(const tiled::Layer2D& layer, math::Vec2 origin);
     void buildAll();
     // Returns whether somebody else destroyed the body of the layer.
     [[nodiscard]] bool isTakenAway(std::uint32_t id) const;
@@ -78,7 +78,7 @@ class TileCollision2D final {
     // Places the collision shapes of the tile in a cell: the solid closed shapes of orthogonal maps as outlines that merge, and the others as shapes of the body.
     void fillCell(TileLayerCollision2D& tiles, int column, int row, std::uint32_t gid) const;
 
-    World2D& world;
+    PhysicsWorld2D& world;
     std::shared_ptr<const tiled::Map2D> map;
     std::map<std::uint32_t, Entry> entries;
     std::uint64_t revision = 0;

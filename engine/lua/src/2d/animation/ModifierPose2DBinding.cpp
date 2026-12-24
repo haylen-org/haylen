@@ -17,13 +17,13 @@
 namespace haylen::lua::animation2d {
 
 using haylen::animation2d::ModifierPose2D;
-using haylen::nodes2d::Placement2D;
+using haylen::nodes2d::NodePlacement2D;
 
 void ModifierPose2DBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedModifierPose2D>(L).property("boneCount", &lua::Binding::native<&boneCount>).property("deltaSeconds", &lua::Binding::native<&deltaSeconds>).property("world", &lua::Binding::native<&world>).property("target", &lua::Binding::native<&target>).function("findBone", &lua::Binding::native<&findBone>).function("boneLength", &lua::Binding::native<&boneLength>).function("transform", &lua::Binding::native<&transform>).function("setTransform", &lua::Binding::native<&setTransform>).function("modelTransform", &lua::Binding::native<&modelTransform>).function("setModelTransform", &lua::Binding::native<&setModelTransform>).function("rotateModel", &lua::Binding::native<&rotateModel>).install();
 }
 
-void ModifierPose2DBinding::pushPlacement(lua_State* L, const Placement2D& value) {
+void ModifierPose2DBinding::pushPlacement(lua_State* L, const NodePlacement2D& value) {
     lua_createtable(L, 0, static_cast<int>(kPlacementFields.size()));
     lua::Stack::push(L, value.position.x);
     lua_setfield(L, -2, "x");
@@ -37,9 +37,9 @@ void ModifierPose2DBinding::pushPlacement(lua_State* L, const Placement2D& value
     lua_setfield(L, -2, "scaleY");
 }
 
-Placement2D ModifierPose2DBinding::readPlacement(lua_State* L, int index, const Placement2D& base) {
+NodePlacement2D ModifierPose2DBinding::readPlacement(lua_State* L, int index, const NodePlacement2D& base) {
     const lua::Options fields(L, index, {kPlacementFields});
-    Placement2D value = base;
+    NodePlacement2D value = base;
     fields.read("x", value.position.x);
     fields.read("y", value.position.y);
     fields.read("rotation", value.rotation);

@@ -54,7 +54,7 @@ class TileMapBake3D final {
 
     [[nodiscard]] Source makeSource(const Tileset3D& tileset, std::int32_t number);
     [[nodiscard]] std::uint32_t addMaterial(const graphics3d::Material3D& material);
-    [[nodiscard]] TileMap3D::ChunkPlace getPiecePlace(const spatial3d::Cell& cell) const noexcept;
+    [[nodiscard]] TileMap3D::ChunkPlace getPiecePlace(const spatial3d::Cell3D& cell) const noexcept;
     [[nodiscard]] Piece makePiece(std::span<const Placed> cells) const;
 
     Options options;

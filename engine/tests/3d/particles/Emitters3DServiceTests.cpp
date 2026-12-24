@@ -8,10 +8,10 @@
 #include "SparksPlugin.h"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/Emitters3DClient.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
+#include "haylen/3d/particles/ParticleSystem3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
-#include "haylen/3d/particles/System3D.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -62,9 +62,9 @@ TEST_F(Emitters3DServiceTest, APluginPlaysAnEffectOfItsOwnAndSteersItsEmitters) 
     ASSERT_EQ(strike(count), HAYLEN_RESULT_OK) << message;
     EXPECT_EQ(count, 9U);
 
-    const std::shared_ptr<System3D> system = app.engine().getService<Particles3DPlugin>().getSystem(component);
+    const std::shared_ptr<ParticleSystem3D> system = app.engine().getService<Particles3DPlugin>().getSystem(component);
     ASSERT_TRUE(system);
-    const std::shared_ptr<Emitter3D> flash = system->findEmitter("flash");
+    const std::shared_ptr<ParticleEmitter3D> flash = system->findEmitter("flash");
     ASSERT_TRUE(flash);
     ASSERT_EQ(flash->getPositions().size(), 7U);
     EXPECT_EQ(flash->getPositions().front(), node.getPosition());

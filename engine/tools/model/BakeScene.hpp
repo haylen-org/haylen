@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "haylen/3d/lighting/Light3D.hpp"
-#include "haylen/3d/spatial/MeshBvh.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -92,7 +92,7 @@ class BakeScene final {
     // The most surfaces that one ray goes through before the next one stops it.
     static constexpr int kMaxLayers = 32;
 
-    [[nodiscard]] static spatial3d::MeshBvh makeTree(const ModelSurfaces& model);
+    [[nodiscard]] static spatial3d::MeshBvh3D makeTree(const ModelSurfaces& model);
     void collectGlow();
     [[nodiscard]] bool isSolid(const ModelSurfaces::Triangle& triangle) const noexcept;
     [[nodiscard]] math::Vec3 getCorner(std::size_t triangle, std::size_t corner) const noexcept;
@@ -100,7 +100,7 @@ class BakeScene final {
     const ModelSurfaces& surfaces;
     std::vector<Light> lights;
     BakedSky sky;
-    spatial3d::MeshBvh tree;
+    spatial3d::MeshBvh3D tree;
 
     // Whether every surface stops every ray, so a ray only has to meet one.
     bool solid = true;

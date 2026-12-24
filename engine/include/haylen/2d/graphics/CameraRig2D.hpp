@@ -9,8 +9,8 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
+#include "haylen/2d/graphics/DrawOrder2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -81,12 +81,12 @@ class CameraRig2D final {
     float maxLookAhead = 200.0F;
     float lookAheadSmoothingSpeed = 4.0F;
 
-    CameraRig2D(Kind value, Camera& rigCamera) noexcept : kind(value), camera(&rigCamera) {}
+    CameraRig2D(Kind value, Camera2D& rigCamera) noexcept : kind(value), camera(&rigCamera) {}
 
     [[nodiscard]] Kind getKind() const noexcept {
         return kind;
     }
-    [[nodiscard]] Camera& getCamera() const noexcept {
+    [[nodiscard]] Camera2D& getCamera() const noexcept {
         return *camera;
     }
 
@@ -106,7 +106,7 @@ class CameraRig2D final {
     void align(const math::Rect2D& screen) noexcept;
 
     // Draws the area where the target moves without moving the view and a cross on the target, in world coordinates with lines two units of the destination thick, so a world canvas of any camera shows them.
-    void drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder& order = {}) const;
+    void drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order = {}) const;
 
     // Adds a zone to a zones rig, in place of the zone of the same name. Throws `std::invalid_argument` for a zone without a name or an area and `std::logic_error` on a rig that is not a zones rig.
     void addZone(Zone zone);
@@ -161,7 +161,7 @@ class CameraRig2D final {
     void moveGoal(math::Vec2 target, math::Vec2 worldView) noexcept;
 
     Kind kind;
-    Camera* camera;
+    Camera2D* camera;
 
     // The goal is where the view heads before smoothing and limits, and the lead is how far the look-ahead puts it ahead of the last target.
     math::Vec2 goal{};

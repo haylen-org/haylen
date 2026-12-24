@@ -135,7 +135,7 @@ std::unique_ptr<nodes::ComponentPool> BehaviorComponent3D::createPool(nodes::Nod
     return std::make_unique<Pool>(*this, shared);
 }
 
-std::shared_ptr<const nodes3d::BehaviorGraph3D> BehaviorComponent3D::Shared::compile(const std::shared_ptr<const gltf::Document>& objects, std::size_t index) {
+std::shared_ptr<const nodes3d::BehaviorGraph3D> BehaviorComponent3D::Shared::compile(const std::shared_ptr<const gltf::GltfDocument3D>& objects, std::size_t index) {
     std::erase_if(compiled, [](const Compiled& entry) { return entry.graph.expired() || entry.objects.expired(); });
     for (const Compiled& entry : compiled) {
         if (entry.objects.lock() == objects && entry.index == index && entry.version == operations.getVersion()) {

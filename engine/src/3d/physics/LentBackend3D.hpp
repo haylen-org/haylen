@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "haylen/3d/physics/Backend.hpp"
+#include "haylen/3d/physics/Backend3D.hpp"
 #include "haylen/3d/physics/Backend3DProvider.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 
@@ -15,7 +15,7 @@ namespace haylen::physics3d {
 // A backend of the engine lent through `haylen.physics3d.Backends3D`, such as the built-in `jolt` that a backend of a plugin wraps, whose simulations step on the job system of the engine and whose shapes cross as lent objects.
 class LentBackend3D final : public Backend3DProvider {
   public:
-    LentBackend3D(Backend& value, core::JobSystem* jobSystem) noexcept : backend(value), jobs(jobSystem) {}
+    LentBackend3D(Backend3D& value, core::JobSystem* jobSystem) noexcept : backend(value), jobs(jobSystem) {}
 
     [[nodiscard]] std::string_view getName() noexcept override;
     [[nodiscard]] Simulation3DClient createSimulation(const Simulation3DClient::Settings& options) override;
@@ -23,7 +23,7 @@ class LentBackend3D final : public Backend3DProvider {
     [[nodiscard]] SoftBodyShape3DClient createSoftBodyShape(const Backend3DClient::SoftBodyShapeSettings& options) override;
 
   private:
-    Backend& backend;
+    Backend3D& backend;
     core::JobSystem* jobs;
 };
 

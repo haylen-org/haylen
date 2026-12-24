@@ -3,9 +3,9 @@
 #include <array>
 #include <cstdint>
 
-#include "2d/lighting/LightBinding.hpp"
-#include "2d/lighting/OccluderBinding.hpp"
-#include "haylen/2d/lighting/LightFlicker.hpp"
+#include "2d/lighting/Light2DBinding.hpp"
+#include "2d/lighting/Occluder2DBinding.hpp"
+#include "haylen/2d/lighting/LightFlicker2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -26,19 +26,19 @@ int Lighting2DBinding::flicker(lua_State* L) {
         fields.read("seed", seed);
     }
 
-    lua::Stack::push(L, haylen::lighting2d::LightFlicker::intensity(time, speed, amount, static_cast<std::uint64_t>(seed)));
+    lua::Stack::push(L, haylen::lighting2d::LightFlicker2D::intensity(time, speed, amount, static_cast<std::uint64_t>(seed)));
     return 1;
 }
 
 int Lighting2DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"flicker", &lua::Binding::native<&flicker>},
-        {"newLight", &lua::Binding::native<&LightBinding::newLight>},
-        {"illuminate", &lua::Binding::native<&LightBinding::illuminate>},
-        {"illuminateNodes", &lua::Binding::native<&LightBinding::illuminateNodes>},
-        {"falloff", &lua::Binding::native<&LightBinding::falloff>},
-        {"newOccluder", &lua::Binding::native<&OccluderBinding::newOccluder>},
-        {"occludersFromMap", &lua::Binding::native<&OccluderBinding::fromMap>},
+        {"newLight", &lua::Binding::native<&Light2DBinding::newLight>},
+        {"illuminate", &lua::Binding::native<&Light2DBinding::illuminate>},
+        {"illuminateNodes", &lua::Binding::native<&Light2DBinding::illuminateNodes>},
+        {"falloff", &lua::Binding::native<&Light2DBinding::falloff>},
+        {"newOccluder", &lua::Binding::native<&Occluder2DBinding::newOccluder>},
+        {"occludersFromMap", &lua::Binding::native<&Occluder2DBinding::fromMap>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
@@ -46,8 +46,8 @@ int Lighting2DBinding::open(lua_State* L) {
 }
 
 void Lighting2DBinding::install(lua_State* L) {
-    LightBinding::install(L);
-    OccluderBinding::install(L);
+    Light2DBinding::install(L);
+    Occluder2DBinding::install(L);
     lua::Binding::preload(L, "haylen.lighting2d", &lua::Binding::native<&open>);
 }
 

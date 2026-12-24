@@ -11,7 +11,7 @@
 #include "haylen/2d/spatial/HashGrid2D.hpp"
 #include "haylen/2d/spatial/Indexes2DProvider.hpp"
 #include "haylen/2d/spatial/KdTree2D.hpp"
-#include "haylen/2d/spatial/QuadTree.hpp"
+#include "haylen/2d/spatial/QuadTree2D.hpp"
 #include "haylen/2d/spatial/SpatialRayHit2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
@@ -50,7 +50,7 @@ class Indexes2DService final : public Indexes2DProvider {
   private:
     // An index with the owner that ends it and the lists that its queries fill, which keep their room between calls.
     struct Index {
-        std::variant<AabbTree2D, HashGrid2D, KdTree2D, QuadTree> structure;
+        std::variant<AabbTree2D, HashGrid2D, KdTree2D, QuadTree2D> structure;
         core::Lifetime owner;
         std::vector<std::uint64_t> ids{};
         std::vector<math::Rect2D> rects{};
@@ -59,7 +59,7 @@ class Indexes2DService final : public Indexes2DProvider {
     };
 
     // Makes the structure that the options name, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for options that it refuses.
-    [[nodiscard]] static std::variant<AabbTree2D, HashGrid2D, KdTree2D, QuadTree> make(const Indexes2DClient::Options& options);
+    [[nodiscard]] static std::variant<AabbTree2D, HashGrid2D, KdTree2D, QuadTree2D> make(const Indexes2DClient::Options& options);
 
     // Returns the index of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended. A query holds its index until its last answer crossed, since the sink that takes them may release it.
     [[nodiscard]] std::shared_ptr<Index> find(HaylenHandle index);

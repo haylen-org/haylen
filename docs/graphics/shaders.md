@@ -1,6 +1,6 @@
 # ✨ Shaders
 
-This guide explains how an app shades its draws with fragment shaders of its own. It is for developers who want effects that the built-in options lack, such as a ripple, a palette swap or a screen filter. It covers the Haylen shader language, compiling for every graphics API, the shader library, uniforms and textures, post-processing, the game shaders of the test project and what loading a shader costs. The [`Material` reference](../lua-api/graphics2d.md#material) and the [`Shader` reference](../lua-api/graphics.md#shader) list the Lua API.
+This guide explains how an app shades its draws with fragment shaders of its own. It is for developers who want effects that the built-in options lack, such as a ripple, a palette swap or a screen filter. It covers the Haylen shader language, compiling for every graphics API, the shader library, uniforms and textures, post-processing, the game shaders of the test project and what loading a shader costs. The [`Material2D` reference](../lua-api/graphics2d.md#material2d) and the [`Shader` reference](../lua-api/graphics.md#shader) list the Lua API.
 
 ## How custom shaders work
 
@@ -39,7 +39,7 @@ void main() {
 @program ripple haylen_vs ripple_fs
 ```
 
-The tooling compiles it into the package `content/shaders/ripple.shader` whenever the app runs or builds. In Lua, [`haylen.assets`](../lua-api/assets.md#assetsshaderpath) loads the file and [`graphics2d.newMaterial`](../lua-api/graphics2d.md#material) makes a material of it:
+The tooling compiles it into the package `content/shaders/ripple.shader` whenever the app runs or builds. In Lua, [`haylen.assets`](../lua-api/assets.md#assetsshaderpath) loads the file and [`graphics2d.newMaterial`](../lua-api/graphics2d.md#material2d) makes a material of it:
 
 ```lua
 local assets = require('haylen.assets')
@@ -878,7 +878,7 @@ A material fills the uniform blocks and textures that the fragment shader declar
 - A texture that a material leaves unset draws as white, through a white texture of the kind that the shader declares.
 - A sampler that the shader declares but never pairs with a texture, such as `sprite_sampler` in a shader that only computes its colors, takes the sampler of the texture at its own binding, so a material that never samples draws like any other.
 
-The method `material:set(name, value)` takes the value that fits the type, as the [`Material` reference](../lua-api/graphics2d.md#materialsetname-value) lists. A draw copies the values of its material when it is made. The properties `shader.uniforms` and `shader.textures` list what a shader offers.
+The method `material:set(name, value)` takes the value that fits the type, as the [`Material2D` reference](../lua-api/graphics2d.md#materialsetname-value) lists. A draw copies the values of its material when it is made. The properties `shader.uniforms` and `shader.textures` list what a shader offers.
 
 ```glsl
 // The file `content/shaders/palette.glsl`.
@@ -1126,10 +1126,10 @@ return level
 
 ## C++
 
-In C++, `assets::Manager::load<graphics::Shader>("shader", path)` loads a `graphics::Shader` (`engine/include/haylen/graphics/Shader.hpp`). A `graphics2d::Material` (`engine/include/haylen/2d/graphics/Material.hpp`) sets its values and goes into the `material` of a `graphics2d::DrawOrder` or the `materials` of a `graphics2d::PostProcess`:
+In C++, `assets::Manager::load<graphics::Shader>("shader", path)` loads a `graphics::Shader` (`engine/include/haylen/graphics/Shader.hpp`). A `graphics2d::Material2D` (`engine/include/haylen/2d/graphics/Material2D.hpp`) sets its values and goes into the `material` of a `graphics2d::DrawOrder2D` or the `materials` of a `graphics2d::PostProcess2D`:
 
 ```cpp
-#include "haylen/2d/graphics/Material.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -1146,12 +1146,12 @@ class RippleScene final : public haylen::core::Scene {
     void render(haylen::core::Engine& engine) override {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         ripple.set("time", static_cast<float>(engine.getClock().getElapsed()));
-        renderer.beginWorld(camera, {.postProcess = haylen::graphics2d::PostProcess{.materials = {ripple}}});
+        renderer.beginWorld(camera, {.postProcess = haylen::graphics2d::PostProcess2D{.materials = {ripple}}});
         renderer.drawRect({-100.0F, -100.0F, 200.0F, 200.0F}, haylen::math::Color::white(), {.material = ripple});
     }
 
   private:
-    haylen::graphics2d::Material ripple;
-    haylen::graphics2d::Camera camera;
+    haylen::graphics2d::Material2D ripple;
+    haylen::graphics2d::Camera2D camera;
 };
 ```

@@ -13,12 +13,12 @@
 
 namespace haylen::navigation3d::recast {
 
-struct NavMeshState;
+struct NavMeshState3D;
 
 // The part of a navigation mesh that the backend `recast` holds: the tiles of Detour with their stored layers, links and obstacles, which rebuild on the task pool.
 class NavMeshBackend3D final : public navigation3d::NavMeshBackend3D {
   public:
-    explicit NavMeshBackend3D(std::shared_ptr<NavMeshState> value);
+    explicit NavMeshBackend3D(std::shared_ptr<NavMeshState3D> value);
     ~NavMeshBackend3D() override;
 
     NavMeshBackend3D(const NavMeshBackend3D&) = delete;
@@ -66,7 +66,7 @@ class NavMeshBackend3D final : public navigation3d::NavMeshBackend3D {
     // The polygons that a query keeps, never more than the most that a search visits.
     [[nodiscard]] static std::size_t getPolygonRoom(const NavMesh3D::QueryOptions& options) noexcept;
 
-    std::shared_ptr<NavMeshState> state;
+    std::shared_ptr<NavMeshState3D> state;
 };
 
 } // namespace haylen::navigation3d::recast

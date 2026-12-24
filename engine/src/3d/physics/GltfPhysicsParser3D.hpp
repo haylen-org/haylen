@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
@@ -56,8 +56,8 @@ class GltfPhysicsParser3D final {
         float staticFriction = 0.6F;
         float dynamicFriction = 0.6F;
         float restitution = 0.0F;
-        std::optional<Body::CombineRule> frictionCombine{};
-        std::optional<Body::CombineRule> restitutionCombine{};
+        std::optional<Body3D::CombineRule> frictionCombine{};
+        std::optional<Body3D::CombineRule> restitutionCombine{};
     };
 
     struct Filter {
@@ -148,7 +148,7 @@ class GltfPhysicsParser3D final {
         std::vector<std::optional<NodePhysics>> nodes{};
     };
 
-    explicit GltfPhysicsParser3D(const gltf::Document& source) : document(source) {}
+    explicit GltfPhysicsParser3D(const gltf::GltfDocument3D& source) : document(source) {}
 
     [[nodiscard]] Description parse() const;
 
@@ -178,10 +178,10 @@ class GltfPhysicsParser3D final {
     [[nodiscard]] std::optional<math::Vec3> readVec3(const core::Json& object, std::string_view key, const std::string& owner) const;
     [[nodiscard]] std::optional<std::vector<std::string>> readNames(const core::Json& object, std::string_view key, const std::string& owner) const;
     [[nodiscard]] std::vector<int> readAxes(const core::Json& object, std::string_view key, const std::string& owner) const;
-    [[nodiscard]] std::optional<Body::CombineRule> readCombine(const core::Json& object, std::string_view key, const std::string& owner) const;
+    [[nodiscard]] std::optional<Body3D::CombineRule> readCombine(const core::Json& object, std::string_view key, const std::string& owner) const;
     [[noreturn]] void wrong(std::string_view key, const std::string& owner, std::string_view expected) const;
 
-    const gltf::Document& document;
+    const gltf::GltfDocument3D& document;
 };
 
 } // namespace haylen::physics3d

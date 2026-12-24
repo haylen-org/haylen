@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/nodes/Component.hpp"
 
 namespace haylen::physics3d {
@@ -42,7 +42,7 @@ class Vehicle3D final {
     [[nodiscard]] TrackedVehicle3D* getTracked() const;
 
     // The chassis of the built vehicle, or nothing before it builds.
-    [[nodiscard]] std::optional<Body> getBody() const;
+    [[nodiscard]] std::optional<Body3D> getBody() const;
 
     friend bool operator==(const Vehicle3D& lhs, const Vehicle3D& rhs) noexcept {
         return lhs.component == rhs.component;

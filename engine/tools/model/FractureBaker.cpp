@@ -6,9 +6,9 @@
 #include <optional>
 #include <stdexcept>
 
-#include "3d/gltf/NodeNames.hpp"
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "3d/gltf/NodeNames3D.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/GltfRepacker.hpp"
@@ -26,15 +26,15 @@ void FractureBaker::Options::describe(core::TypeBuilder<Options>& type) {
 
 FractureBaker::Result FractureBaker::bake(const std::filesystem::path& app, std::string_view model, std::string_view output, std::string_view node, const Options& options) {
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app);
-    const gltf::Document document = gltf::Reader::read(*package, model);
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, model);
     const std::size_t target = findNode(document, node);
-    for (const gltf::Scene& scene : document.scenes) {
+    for (const gltf::GltfScene3D& scene : document.scenes) {
         if (scene.extras.is_object() && scene.extras.contains("fracture") && scene.extras["fracture"].is_object() && scene.extras["fracture"].value("node", std::numeric_limits<std::size_t>::max()) == target) {
             throw std::invalid_argument(std::format("The glTF file \"{}\" already holds the pieces of the node \"{}\". Bake the file as it was before its pieces.", document.file, node));
         }
     }
 
-    const physics3d::jolt::Backend backend;
+    const physics3d::jolt::Backend3D backend;
     const std::shared_ptr<const physics3d::CollisionShape3D> hull = backend.createShape({.geometry = physics3d::CollisionShape3D::ConvexHull::fromGltf(document, target), .density = 1000.0F});
     const float thinnest = static_cast<float>(options.minPieceMillimeters) / 1000.0F;
     const std::vector<physics3d::Fracture3D::Piece> pieces = physics3d::Fracture3D::splitVoronoi(backend, *hull, options.pieces, options.seed, thinnest);
@@ -48,8 +48,8 @@ FractureBaker::Result FractureBaker::bake(const std::filesystem::path& app, std:
     return {.node = target, .pieces = pieces.size()};
 }
 
-std::size_t FractureBaker::findNode(const gltf::Document& document, std::string_view name) {
-    const std::size_t node = gltf::NodeNames::find(document.nodes, name, document.file);
+std::size_t FractureBaker::findNode(const gltf::GltfDocument3D& document, std::string_view name) {
+    const std::size_t node = gltf::NodeNames3D::find(document.nodes, name, document.file);
     if (!document.nodes[node].mesh) {
         throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" has no mesh to break into pieces.", name, document.file));
     }
@@ -58,10 +58,10 @@ std::size_t FractureBaker::findNode(const gltf::Document& document, std::string_
 }
 
 // Each triangle of a piece takes three vertices of its own with the normal of its face, so the faces of the cuts look flat.
-void FractureBaker::writePieces(GltfFileWriter& writer, const gltf::Document& document, std::size_t node, const std::vector<physics3d::Fracture3D::Piece>& pieces) {
+void FractureBaker::writePieces(GltfFileWriter& writer, const gltf::GltfDocument3D& document, std::size_t node, const std::vector<physics3d::Fracture3D::Piece>& pieces) {
     core::Json& json = writer.getJson();
     const std::string& name = document.nodes[node].name;
-    const gltf::Mesh& mesh = document.meshes[*document.nodes[node].mesh];
+    const gltf::GltfMesh3D& mesh = document.meshes[*document.nodes[node].mesh];
     const std::optional<std::size_t> material = mesh.primitives.empty() ? std::nullopt : mesh.primitives.front().material;
     core::Json roots = core::Json::array();
     for (std::size_t index = 0; index < pieces.size(); ++index) {

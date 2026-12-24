@@ -15,8 +15,8 @@
 #include <vector>
 
 #include "graphics/KtxWriter.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
@@ -44,10 +44,10 @@ class ModelBenchmark final {
         BenchmarkTable::printTitles("Step");
         BenchmarkTable::printValue("File size in MiB", std::format("{:.1f}", static_cast<double>(file.size()) / (1024.0 * 1024.0)));
 
-        BenchmarkTable::measure("Open: container, JSON, shape and links", 10, [&file] { static_cast<void>(gltf::Reader::open(file, "grid.glb")); });
+        BenchmarkTable::measure("Open: container, JSON, shape and links", 10, [&file] { static_cast<void>(gltf::GltfReader3D::open(file, "grid.glb")); });
         // clang-format off
         BenchmarkTable::measure("Open and load the buffers", 10, [&file] {
-            gltf::Reader reader = gltf::Reader::open(file, "grid.glb");
+            gltf::GltfReader3D reader = gltf::GltfReader3D::open(file, "grid.glb");
             reader.loadResources();
         });
         // clang-format on
@@ -55,9 +55,9 @@ class ModelBenchmark final {
         // The rules of the data run on a reader that already loaded, so their time stands alone.
         std::vector<double> rules;
         constexpr int kRuns = 10;
-        gltf::Document document;
+        gltf::GltfDocument3D document;
         for (int run = 0; run < kRuns; ++run) {
-            gltf::Reader reader = gltf::Reader::open(file, "grid.glb");
+            gltf::GltfReader3D reader = gltf::GltfReader3D::open(file, "grid.glb");
             reader.loadResources();
             const auto start = std::chrono::steady_clock::now();
             document = reader.finish();
@@ -65,7 +65,7 @@ class ModelBenchmark final {
         }
 
         BenchmarkTable::addRow("Rules of the data, one pass over 1M vertices", rules);
-        BenchmarkTable::measure("Read the positions as floats", 10, [&document] { static_cast<void>(gltf::AccessorReader::readFloats(document, 0)); });
+        BenchmarkTable::measure("Read the positions as floats", 10, [&document] { static_cast<void>(gltf::AccessorReader3D::readFloats(document, 0)); });
         const bool loaded = measureLoads(file);
         measureMeshTools();
         return loaded ? 0 : 1;

@@ -5,7 +5,7 @@
 #include <memory>
 
 #include "core/OwnedEntries.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/Paths2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Rect2D.hpp"
@@ -35,7 +35,7 @@ class Paths2DService final : public Paths2DProvider {
     }
 
     // Returns the path of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended.
-    [[nodiscard]] const std::shared_ptr<Path>& getPath(HaylenHandle path) const;
+    [[nodiscard]] const std::shared_ptr<Path2D>& getPath(HaylenHandle path) const;
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const Paths2DClient::Commands& options) override;
     void release(HaylenHandle path) override;
@@ -45,19 +45,19 @@ class Paths2DService final : public Paths2DProvider {
     void readOutlines(HaylenHandle path, float tolerance, HaylenSink outlines) override;
 
   private:
-    // The points that each command takes, in the order of `Path::Verb`.
+    // The points that each command takes, in the order of `Path2D::Verb`.
     static constexpr std::array<std::size_t, 6> kPoints{1, 1, 2, 3, 0, 0};
 
     // Turns the commands of a call into the drafted path, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for commands that make none.
     void draft(const Paths2DClient::Commands& commands);
-    void draftCommand(Path::Verb verb, const HaylenVec2* points, const HaylenGraphics2DPaths2DArc* arc);
+    void draftCommand(Path2D::Verb verb, const HaylenVec2* points, const HaylenGraphics2DPaths2DArc* arc);
 
     const PolygonShapes2DService* polygons;
     core::Engine* engine = nullptr;
-    core::OwnedEntries<std::shared_ptr<Path>> paths{[](const std::shared_ptr<Path>&) {}};
+    core::OwnedEntries<std::shared_ptr<Path2D>> paths{[](const std::shared_ptr<Path2D>&) {}};
 
     // The path that a call makes before another one takes its commands, which keeps its storage between calls.
-    Path drafted;
+    Path2D drafted;
 };
 
 } // namespace haylen::graphics2d

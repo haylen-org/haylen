@@ -10,13 +10,13 @@
 
 namespace haylen::navigation3d::recast {
 
-struct CrowdState;
-struct NavMeshState;
+struct CrowdState3D;
+struct NavMeshState3D;
 
 // The part of a crowd that the backend `recast` holds, which steers its agents along the corridors of Detour and keeps them clear of each other.
 class CrowdBackend3D final : public navigation3d::CrowdBackend3D {
   public:
-    CrowdBackend3D(std::shared_ptr<NavMeshState> mesh, const Crowd3D::Options& options);
+    CrowdBackend3D(std::shared_ptr<NavMeshState3D> mesh, const Crowd3D::Options& options);
     ~CrowdBackend3D() override;
 
     CrowdBackend3D(const CrowdBackend3D&) = delete;
@@ -54,7 +54,7 @@ class CrowdBackend3D final : public navigation3d::CrowdBackend3D {
     // A move over the mesh that ends within this of where it goes, in meters, got there.
     static constexpr float kReachedDistance = 0.01F;
 
-    std::unique_ptr<CrowdState> state;
+    std::unique_ptr<CrowdState3D> state;
 };
 
 } // namespace haylen::navigation3d::recast

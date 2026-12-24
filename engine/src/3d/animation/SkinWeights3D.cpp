@@ -10,8 +10,8 @@
 
 #include "3d/animation/GltfAccessors3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
 
 namespace haylen::animation3d {
 
@@ -53,8 +53,8 @@ SkinWeights3D::SkinWeights3D(std::size_t vertexInfluences, std::vector<std::uint
 }
 
 // Each vertex gathers the joints of every set with a weight, keeps the largest, the joint of the lower index first between equal weights, and spreads their sum back to one.
-SkinWeights3D SkinWeights3D::fromGltf(const gltf::Document& document, std::size_t mesh, std::size_t primitive, std::size_t jointCount, std::size_t influences) {
-    const gltf::Mesh::Primitive& source = document.meshes.at(mesh).primitives.at(primitive);
+SkinWeights3D SkinWeights3D::fromGltf(const gltf::GltfDocument3D& document, std::size_t mesh, std::size_t primitive, std::size_t jointCount, std::size_t influences) {
+    const gltf::GltfMesh3D::Primitive& source = document.meshes.at(mesh).primitives.at(primitive);
     const std::string owner = std::format("primitive {} of mesh {} of the glTF file \"{}\"", primitive, mesh, document.file);
     if (influences != 4 && influences != 8) {
         throw std::invalid_argument(std::format("A vertex takes 4 or 8 influences, while {} were asked for.", influences));
@@ -76,7 +76,7 @@ SkinWeights3D SkinWeights3D::fromGltf(const gltf::Document& document, std::size_
         jointSets.push_back(GltfAccessors3D::readUnsigned(document, *jointAccessor, owner));
         weightSets.push_back(GltfAccessors3D::readFloats(document, *weightAccessor, owner));
         if (jointSets.back().size() != jointSets.front().size() || weightSets.back().size() != jointSets.front().size() || jointSets.back().size() % 4 != 0) {
-            throw gltf::ReadError(gltf::ReadError::Problem::VertexCount, std::format("The joints and weights of {} hold different numbers of vertices. Export the model again from the tool that made it, so it follows glTF 2.0.", owner));
+            throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::VertexCount, std::format("The joints and weights of {} hold different numbers of vertices. Export the model again from the tool that made it, so it follows glTF 2.0.", owner));
         }
     }
 
@@ -95,8 +95,8 @@ SkinWeights3D SkinWeights3D::fromGltf(const gltf::Document& document, std::size_
                 const float weight = weightSets[set][vertex * 4 + component];
                 const std::uint32_t joint = jointSets[set][vertex * 4 + component];
                 if (!std::isfinite(weight) || weight < 0.0F || joint >= jointCount) {
-                    const gltf::ReadError::Problem problem = joint >= jointCount ? gltf::ReadError::Problem::InvalidJoint : gltf::ReadError::Problem::InvalidWeights;
-                    throw gltf::ReadError(problem, std::format("Vertex {} of {} names joint {} with the weight {} of a skin with {} joints. Export the model again from the tool that made it, so it follows glTF 2.0.", vertex, owner, joint, weight, jointCount));
+                    const gltf::GltfReadError3D::Problem problem = joint >= jointCount ? gltf::GltfReadError3D::Problem::InvalidJoint : gltf::GltfReadError3D::Problem::InvalidWeights;
+                    throw gltf::GltfReadError3D(problem, std::format("Vertex {} of {} names joint {} with the weight {} of a skin with {} joints. Export the model again from the tool that made it, so it follows glTF 2.0.", vertex, owner, joint, weight, jointCount));
                 }
 
                 if (weight > 0.0F) {
@@ -113,7 +113,7 @@ SkinWeights3D SkinWeights3D::fromGltf(const gltf::Document& document, std::size_
         }
 
         if (sum == 0.0F) {
-            throw gltf::ReadError(gltf::ReadError::Problem::InvalidWeights, std::format("Vertex {} of {} has no weight, while the weights of a vertex add up to one. Export the model again from the tool that made it, so it follows glTF 2.0.", vertex, owner));
+            throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidWeights, std::format("Vertex {} of {} has no weight, while the weights of a vertex add up to one. Export the model again from the tool that made it, so it follows glTF 2.0.", vertex, owner));
         }
 
         for (std::size_t place = 0; place < kept; ++place) {
@@ -126,7 +126,7 @@ SkinWeights3D SkinWeights3D::fromGltf(const gltf::Document& document, std::size_
     try {
         return SkinWeights3D(influences, std::move(packedJoints), std::move(packedWeights), jointCount);
     } catch (const std::invalid_argument& error) {
-        throw gltf::ReadError(gltf::ReadError::Problem::InvalidJoint, std::format("The joints and weights of {} do not make skin weights. {} Export the model again from the tool that made it, so it follows glTF 2.0.", owner, error.what()));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidJoint, std::format("The joints and weights of {} do not make skin weights. {} Export the model again from the tool that made it, so it follows glTF 2.0.", owner, error.what()));
     }
 }
 

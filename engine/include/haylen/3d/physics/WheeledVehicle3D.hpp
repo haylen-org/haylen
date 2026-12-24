@@ -6,7 +6,7 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
@@ -22,7 +22,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 class WheeledVehicleMotion3D;
 
 // A car or a motorcycle of a 3D world: a dynamic body, its chassis, held up by wheels on springs that cast down to the ground in every step, driven by an engine through a gearbox and differentials, steered by its front wheels, which turn toward the steering of the driver at a speed and less far as the vehicle goes faster, and kept from rolling by its anti-roll bars. With `lean`, it is a motorcycle of two wheels, front wheel first, which leans into its turns and stays upright as it rides. The vehicle drives every step of its world until it or its world is destroyed, and the object of the world must outlive it.
@@ -106,7 +106,7 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
     };
 
     // Throws `std::invalid_argument` with a sentence that names the option for a missing shape or one without a volume, no wheels, a wheel, a differential or an anti-roll bar out of range, a motorcycle without two wheels and values that are not finite, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
-    WheeledVehicle3D(World& owner, Options settings);
+    WheeledVehicle3D(PhysicsWorld3D& owner, Options settings);
     ~WheeledVehicle3D();
 
     WheeledVehicle3D(const WheeledVehicle3D&) = delete;
@@ -126,7 +126,7 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
     }
 
     // The world of the vehicle, which an ended vehicle may have outlived.
-    [[nodiscard]] World& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld3D& getWorld() const noexcept {
         return world;
     }
 
@@ -149,7 +149,7 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
     [[nodiscard]] VehicleWheelState3D getWheel(std::size_t index) const;
 
     // The chassis, a dynamic body of the world, whose events, data, friction and filters change through it, and which goes with the vehicle.
-    [[nodiscard]] Body getBody() const;
+    [[nodiscard]] Body3D getBody() const;
 
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
@@ -165,13 +165,13 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
     void requireLive() const;
     void steer(float deltaSeconds);
 
-    World& world;
+    PhysicsWorld3D& world;
     Options options;
     core::LifetimeSource lifetime;
     core::Connection ending;
     core::Connection steering;
     std::unique_ptr<WheeledVehicleMotion3D> motion;
-    Body body;
+    Body3D body;
     Input input{};
 
     // The steering that the motion drives the wheels with, as a share of their lock, and the largest lock of the wheels in radians.

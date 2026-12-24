@@ -20,27 +20,27 @@
 #include "3d/graphics/LightClusters3D.hpp"
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
-#include "haylen/2d/navigation/FlowField.hpp"
-#include "haylen/2d/navigation/Grid.hpp"
-#include "haylen/2d/navigation/GridSearch.hpp"
-#include "haylen/2d/navigation/HierarchicalPathfinder.hpp"
+#include "haylen/2d/navigation/FlowField2D.hpp"
+#include "haylen/2d/navigation/GridSearch2D.hpp"
+#include "haylen/2d/navigation/HierarchicalPathfinder2D.hpp"
+#include "haylen/2d/navigation/NavGrid2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/2d/navigation/NavMeshSettings2D.hpp"
 #include "haylen/2d/navigation/NavObstacle2D.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/spatial/AabbTree2D.hpp"
 #include "haylen/2d/spatial/KdTree2D.hpp"
 #include "haylen/2d/spatial/SpatialRayHit2D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/spatial/AabbTree3D.hpp"
-#include "haylen/3d/spatial/Bvh.hpp"
+#include "haylen/3d/spatial/Bvh3D.hpp"
 #include "haylen/3d/spatial/HashGrid3D.hpp"
 #include "haylen/3d/spatial/KdTree3D.hpp"
-#include "haylen/3d/spatial/MeshBvh.hpp"
-#include "haylen/3d/spatial/Octree.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
+#include "haylen/3d/spatial/Octree3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
@@ -89,8 +89,8 @@ class AlgorithmBenchmark final {
     static constexpr int kPathPairs = 100;
 
     // Fills a grid with random walls, keeping every chosen start and goal open so each pair has a real search to do.
-    [[nodiscard]] static navigation2d::Grid mazeGrid(float wallChance, std::vector<std::pair<navigation2d::Grid::Cell, navigation2d::Grid::Cell>>& pairs) {
-        navigation2d::Grid grid(kGridSize, kGridSize);
+    [[nodiscard]] static navigation2d::NavGrid2D mazeGrid(float wallChance, std::vector<std::pair<navigation2d::NavGrid2D::Cell, navigation2d::NavGrid2D::Cell>>& pairs) {
+        navigation2d::NavGrid2D grid(kGridSize, kGridSize);
         math::Random random(11);
         for (int y = 0; y < kGridSize; ++y) {
             for (int x = 0; x < kGridSize; ++x) {
@@ -99,8 +99,8 @@ class AlgorithmBenchmark final {
         }
 
         for (int pair = 0; pair < kPathPairs; ++pair) {
-            const navigation2d::Grid::Cell start{random.range(0, 63), random.range(0, kGridSize - 1)};
-            const navigation2d::Grid::Cell goal{random.range(kGridSize - 64, kGridSize - 1), random.range(0, kGridSize - 1)};
+            const navigation2d::NavGrid2D::Cell start{random.range(0, 63), random.range(0, kGridSize - 1)};
+            const navigation2d::NavGrid2D::Cell goal{random.range(kGridSize - 64, kGridSize - 1), random.range(0, kGridSize - 1)};
             grid.setWalkable(start, true);
             grid.setWalkable(goal, true);
             pairs.emplace_back(start, goal);
@@ -110,11 +110,11 @@ class AlgorithmBenchmark final {
     }
 
     static void measureGridPaths() {
-        std::vector<std::pair<navigation2d::Grid::Cell, navigation2d::Grid::Cell>> sparsePairs;
-        const navigation2d::Grid sparse = mazeGrid(0.05F, sparsePairs);
-        std::vector<std::pair<navigation2d::Grid::Cell, navigation2d::Grid::Cell>> pairs;
-        const navigation2d::Grid grid = mazeGrid(0.25F, pairs);
-        navigation2d::GridSearch search;
+        std::vector<std::pair<navigation2d::NavGrid2D::Cell, navigation2d::NavGrid2D::Cell>> sparsePairs;
+        const navigation2d::NavGrid2D sparse = mazeGrid(0.05F, sparsePairs);
+        std::vector<std::pair<navigation2d::NavGrid2D::Cell, navigation2d::NavGrid2D::Cell>> pairs;
+        const navigation2d::NavGrid2D grid = mazeGrid(0.25F, pairs);
+        navigation2d::GridSearch2D search;
         // clang-format off
         BenchmarkTable::measure("A* 512x512, 5% walls, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
             static_cast<void>(search.findPath(sparse, sparsePairs[pair].first, sparsePairs[pair].second));
@@ -137,13 +137,13 @@ class AlgorithmBenchmark final {
             pair = (pair + 1) % pairs.size();
         });
         BenchmarkTable::measure("Flow field 512x512, 4 goals", 10, [&grid, &pairs] {
-            navigation2d::FlowField field;
-            field.compute(grid, std::vector<navigation2d::Grid::Cell>{pairs.front().second, {0, 0}, {511, 511}, {256, 256}});
+            navigation2d::FlowField2D field;
+            field.compute(grid, std::vector<navigation2d::NavGrid2D::Cell>{pairs.front().second, {0, 0}, {511, 511}, {256, 256}});
         });
         // clang-format on
 
-        BenchmarkTable::measure("HPA* build 512x512, clusters of 16", 3, [&grid] { navigation2d::HierarchicalPathfinder hierarchy(grid, {.clusterSize = 16}); });
-        navigation2d::HierarchicalPathfinder hierarchy(grid, {.clusterSize = 16});
+        BenchmarkTable::measure("HPA* build 512x512, clusters of 16", 3, [&grid] { navigation2d::HierarchicalPathfinder2D hierarchy(grid, {.clusterSize = 16}); });
+        navigation2d::HierarchicalPathfinder2D hierarchy(grid, {.clusterSize = 16});
         // clang-format off
         BenchmarkTable::measure("HPA* 512x512, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
             static_cast<void>(hierarchy.findPath(grid, pairs[pair].first, pairs[pair].second));
@@ -353,9 +353,9 @@ class AlgorithmBenchmark final {
 
         const SpatialQueries queries = spatialQueries(random);
         spatial3d::HashGrid3D grid(4.0F);
-        spatial3d::Octree octree({{-512.0F, -64.0F, -512.0F}, {512.0F, 64.0F, 512.0F}}, {.maxEntries = 16, .maxDepth = 10});
+        spatial3d::Octree3D octree({{-512.0F, -64.0F, -512.0F}, {512.0F, 64.0F, 512.0F}}, {.maxEntries = 16, .maxDepth = 10});
         spatial3d::AabbTree3D tree;
-        spatial3d::Bvh bvh;
+        spatial3d::Bvh3D bvh;
         spatial3d::KdTree3D points;
         // clang-format off
         BenchmarkTable::measureCold("3D hash grid, set 100000 boxes", 1, [&] { grid.setAll(ids, boxes); });
@@ -436,7 +436,7 @@ class AlgorithmBenchmark final {
             }
         }
 
-        std::optional<spatial3d::MeshBvh> mesh;
+        std::optional<spatial3d::MeshBvh3D> mesh;
         BenchmarkTable::measureCold("Mesh BVH, build 200000 triangles", 1, [&] { mesh.emplace(positions, indices); });
         const auto side = static_cast<float>(kSide);
         std::vector<math::Ray3D> rays;
@@ -472,8 +472,8 @@ class AlgorithmBenchmark final {
 
     static void measureRaycasts(core::JobSystem& jobs) {
         physics2d::box2d::Backend2D backend;
-        physics2d::World2D alone({.gravity = {}}, backend);
-        physics2d::World2D shared({.gravity = {}}, backend, &jobs);
+        physics2d::PhysicsWorld2D alone({.gravity = {}}, backend);
+        physics2d::PhysicsWorld2D shared({.gravity = {}}, backend, &jobs);
         math::Random random(15);
         for (int box = 0; box < 2000; ++box) {
             const math::Vec2 position{random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)};

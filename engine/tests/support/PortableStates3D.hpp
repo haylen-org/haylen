@@ -6,11 +6,11 @@
 #include <span>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/PortableStateError3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 
 namespace haylen::test {
 
@@ -23,13 +23,13 @@ class PortableStates3D final {
 
     void run(int steps);
 
-    [[nodiscard]] physics3d::World& getWorld() noexcept {
+    [[nodiscard]] physics3d::PhysicsWorld3D& getWorld() noexcept {
         return world;
     }
-    [[nodiscard]] const std::vector<physics3d::Body>& getBodies() const noexcept {
+    [[nodiscard]] const std::vector<physics3d::Body3D>& getBodies() const noexcept {
         return bodies;
     }
-    [[nodiscard]] const std::vector<physics3d::Joint>& getJoints() const noexcept {
+    [[nodiscard]] const std::vector<physics3d::Joint3D>& getJoints() const noexcept {
         return joints;
     }
 
@@ -44,11 +44,11 @@ class PortableStates3D final {
     [[nodiscard]] static std::vector<std::byte> makeState();
     [[nodiscard]] static const std::vector<std::byte>& getState();
 
-    static inline physics3d::jolt::Backend backend;
+    static inline physics3d::jolt::Backend3D backend;
 
-    physics3d::World world;
-    std::vector<physics3d::Body> bodies;
-    std::vector<physics3d::Joint> joints;
+    physics3d::PhysicsWorld3D world;
+    std::vector<physics3d::Body3D> bodies;
+    std::vector<physics3d::Joint3D> joints;
 };
 
 } // namespace haylen::test

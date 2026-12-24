@@ -2,8 +2,8 @@
 
 #include <stdexcept>
 
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::nodes2d {
@@ -234,7 +234,7 @@ void Node2D::setWorldPosition(math::Vec2 value) {
 }
 
 float Node2D::getWorldRotation() const {
-    return Placement2D::of(getWorldTransform()).rotation;
+    return NodePlacement2D::of(getWorldTransform()).rotation;
 }
 
 void Node2D::setWorldRotation(float value) {
@@ -244,7 +244,7 @@ void Node2D::setWorldRotation(float value) {
 }
 
 math::Vec2 Node2D::getWorldScale() const {
-    return Placement2D::of(getWorldTransform()).scale;
+    return NodePlacement2D::of(getWorldTransform()).scale;
 }
 
 math::Color Node2D::getWorldColor() const {

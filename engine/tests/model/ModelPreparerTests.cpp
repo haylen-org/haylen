@@ -15,9 +15,9 @@
 
 #include "3d/graphics/PointOctree3D.hpp"
 #include "graphics/KtxTexture.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
-#include "haylen/3d/gltf/Material.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
+#include "haylen/3d/gltf/GltfMaterial3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
@@ -85,9 +85,9 @@ class ModelPreparerTest : public ::testing::Test {
         return ModelTool(output, errors).run(arguments);
     }
 
-    [[nodiscard]] gltf::Document read(std::string_view model = "models/grid.glb") const {
+    [[nodiscard]] gltf::GltfDocument3D read(std::string_view model = "models/grid.glb") const {
         const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-        return gltf::Reader::read(*package, model);
+        return gltf::GltfReader3D::read(*package, model);
     }
 
     [[nodiscard]] std::string getPath(const std::string& asset) const {
@@ -111,18 +111,18 @@ class ModelPreparerTest : public ::testing::Test {
 TEST_F(ModelPreparerTest, WeldsAndQuantizesTheMeshesAndKeepsAMeshOfLinesWithTheReason) {
     ASSERT_EQ(run({"--weld", "--optimize", "--quantize"}), 0) << errors.str();
 
-    const gltf::Document document = read();
-    const gltf::Mesh::Primitive& primitive = document.meshes[0].primitives.front();
-    const gltf::Accessor& normals = document.accessors[*primitive.findAttribute("NORMAL")];
-    const gltf::Accessor& uvs = document.accessors[*primitive.findAttribute("TEXCOORD_0")];
+    const gltf::GltfDocument3D document = read();
+    const gltf::GltfMesh3D::Primitive& primitive = document.meshes[0].primitives.front();
+    const gltf::GltfAccessor3D& normals = document.accessors[*primitive.findAttribute("NORMAL")];
+    const gltf::GltfAccessor3D& uvs = document.accessors[*primitive.findAttribute("TEXCOORD_0")];
     EXPECT_EQ(document.accessors[*primitive.findAttribute("POSITION")].count, kWelded);
-    EXPECT_EQ((std::pair{normals.componentType, normals.normalized}), (std::pair{gltf::Accessor::ComponentType::Byte, true}));
-    EXPECT_EQ(uvs.componentType, gltf::Accessor::ComponentType::UnsignedShort);
+    EXPECT_EQ((std::pair{normals.componentType, normals.normalized}), (std::pair{gltf::GltfAccessor3D::ComponentType::Byte, true}));
+    EXPECT_EQ(uvs.componentType, gltf::GltfAccessor3D::ComponentType::UnsignedShort);
     EXPECT_NE(std::ranges::find(document.extensionsRequired, "KHR_mesh_quantization"), document.extensionsRequired.end());
     EXPECT_EQ(primitive.material, 0U);
-    EXPECT_EQ(document.meshes[1].primitives.front().mode, gltf::Mesh::Primitive::Mode::Lines);
+    EXPECT_EQ(document.meshes[1].primitives.front().mode, gltf::GltfMesh3D::Primitive::Mode::Lines);
 
-    const std::vector<float> normal = gltf::AccessorReader::readFloats(document, *primitive.findAttribute("NORMAL"));
+    const std::vector<float> normal = gltf::AccessorReader3D::readFloats(document, *primitive.findAttribute("NORMAL"));
     EXPECT_FLOAT_EQ(normal[1], 1.0F);
     EXPECT_NE(output.str().find("Prepared the mesh 0 from " + std::to_string(kVertices) + " to " + std::to_string(kWelded) + " vertices and from 128 to 128 triangles.\n"), std::string::npos) << output.str();
     EXPECT_NE(output.str().find("Kept the mesh 1 as it is, since it draws points or lines.\n"), std::string::npos) << output.str();
@@ -133,8 +133,8 @@ TEST_F(ModelPreparerTest, WeldsAMeshSmallerThanAMillimeterWithoutLosingItsTriang
     save(makeGrid(0.0004F));
     ASSERT_EQ(run({"--weld"}), 0) << errors.str();
 
-    const gltf::Document document = read();
-    const gltf::Mesh::Primitive& primitive = document.meshes[0].primitives.front();
+    const gltf::GltfDocument3D document = read();
+    const gltf::GltfMesh3D::Primitive& primitive = document.meshes[0].primitives.front();
     EXPECT_EQ(document.accessors[*primitive.findAttribute("POSITION")].count, kWelded);
     EXPECT_EQ(document.accessors[*primitive.indices].count, kCells * kCells * 6U);
 }
@@ -150,7 +150,7 @@ TEST_F(ModelPreparerTest, LeavesOutAPrimitiveWhoseTrianglesHaveNoArea) {
     save(file);
     ASSERT_EQ(run({"--weld"}), 0) << errors.str();
 
-    const gltf::Document document = read();
+    const gltf::GltfDocument3D document = read();
     ASSERT_EQ(document.meshes[0].primitives.size(), 1U);
     EXPECT_EQ(document.accessors[*document.meshes[0].primitives.front().indices].count, kCells * kCells * 6U);
 }
@@ -160,8 +160,8 @@ TEST_F(ModelPreparerTest, GivesAMeshWithoutTextureCoordinatesTheFirstSetBesideTh
     take("icosphere.glb", "models/ball.glb");
     ASSERT_EQ(run({"--weld", "--lightmap-uvs"}, "models/ball.glb"), 0) << errors.str();
 
-    const gltf::Document document = read("models/ball.glb");
-    const gltf::Mesh::Primitive& primitive = document.meshes.at(0).primitives.front();
+    const gltf::GltfDocument3D document = read("models/ball.glb");
+    const gltf::GltfMesh3D::Primitive& primitive = document.meshes.at(0).primitives.front();
     ASSERT_TRUE(primitive.findAttribute("TEXCOORD_0"));
     ASSERT_TRUE(primitive.findAttribute("TEXCOORD_1"));
     const std::size_t vertices = document.accessors[*primitive.findAttribute("POSITION")].count;
@@ -172,8 +172,8 @@ TEST_F(ModelPreparerTest, GivesAMeshWithoutTextureCoordinatesTheFirstSetBesideTh
 TEST_F(ModelPreparerTest, AddsLevelsOfDetailThatTheReaderReadsAsTheLevelsOfTheNode) {
     ASSERT_EQ(run({"--weld", "--levels", "0.5,0.25"}), 0) << errors.str();
 
-    const gltf::Document document = read();
-    const gltf::Node& node = document.nodes[0];
+    const gltf::GltfDocument3D document = read();
+    const gltf::GltfNode3D& node = document.nodes[0];
     ASSERT_EQ(node.lods.size(), 2U);
     EXPECT_EQ(node.lodCoverages, (std::vector<float>{0.25F, 0.0625F}));
     const std::size_t base = document.accessors[*document.meshes[0].primitives.front().indices].count;
@@ -186,9 +186,9 @@ TEST_F(ModelPreparerTest, AddsLevelsOfDetailThatTheReaderReadsAsTheLevelsOfTheNo
 TEST_F(ModelPreparerTest, GivesTheLevelsOfAModelThatStreamsVerticesOfTheirOwn) {
     ASSERT_EQ(run({"--weld", "--levels", "0.5", "--stream"}), 0) << errors.str();
 
-    const gltf::Document document = read();
-    const gltf::Mesh::Primitive& fine = document.meshes[0].primitives.front();
-    const gltf::Mesh::Primitive& coarse = document.meshes[*document.nodes[document.nodes[0].lods.at(0)].mesh].primitives.front();
+    const gltf::GltfDocument3D document = read();
+    const gltf::GltfMesh3D::Primitive& fine = document.meshes[0].primitives.front();
+    const gltf::GltfMesh3D::Primitive& coarse = document.meshes[*document.nodes[document.nodes[0].lods.at(0)].mesh].primitives.front();
     EXPECT_EQ(document.accessors[*fine.findAttribute("POSITION")].count, kWelded);
     EXPECT_LT(document.accessors[*coarse.findAttribute("POSITION")].count, kWelded);
     EXPECT_GT(document.accessors[*coarse.indices].count, 0U);
@@ -199,12 +199,12 @@ TEST_F(ModelPreparerTest, CompressesTheBuffersIntoAFileThatReadsTheSamePositions
     ASSERT_EQ(run({"--weld", "--compress", "meshopt"}), 0) << errors.str();
 
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-    const gltf::Document plain = gltf::Reader::read(*package, "models/plain.glb");
-    const gltf::Document compressed = read();
+    const gltf::GltfDocument3D plain = gltf::GltfReader3D::read(*package, "models/plain.glb");
+    const gltf::GltfDocument3D compressed = read();
     EXPECT_NE(std::ranges::find(compressed.extensionsRequired, "KHR_meshopt_compression"), compressed.extensionsRequired.end());
     const std::size_t plainPositions = *plain.meshes[0].primitives.front().findAttribute("POSITION");
     const std::size_t compressedPositions = *compressed.meshes[0].primitives.front().findAttribute("POSITION");
-    EXPECT_EQ(gltf::AccessorReader::readFloats(compressed, compressedPositions), gltf::AccessorReader::readFloats(plain, plainPositions));
+    EXPECT_EQ(gltf::AccessorReader3D::readFloats(compressed, compressedPositions), gltf::AccessorReader3D::readFloats(plain, plainPositions));
     EXPECT_LT(std::filesystem::file_size(app.getPath() / "content/models/grid.glb"), std::filesystem::file_size(app.getPath() / "content/models/plain.glb"));
 }
 
@@ -213,16 +213,16 @@ TEST_F(ModelPreparerTest, KeepsTheManifoldOfAMeshClosedThroughThePreparation) {
     take("manifold.glb", "models/block.glb");
     ASSERT_EQ(run({"--weld", "--optimize", "--quantize", "--compress", "meshopt", "--levels", "0.5"}, "models/block.glb"), 0) << errors.str();
 
-    const gltf::Document document = read("models/block.glb");
-    const gltf::Mesh& block = document.meshes.at(0);
+    const gltf::GltfDocument3D document = read("models/block.glb");
+    const gltf::GltfMesh3D& block = document.meshes.at(0);
     ASSERT_TRUE(block.manifold);
     ASSERT_EQ(block.primitives.size(), 2U);
     EXPECT_EQ(document.accessors[*block.primitives[0].indices].bufferView, document.accessors[*block.primitives[1].indices].bufferView);
     EXPECT_EQ(block.manifold->primitive.findAttribute("POSITION"), block.primitives[0].findAttribute("POSITION"));
-    const std::vector<std::uint32_t> corners = gltf::AccessorReader::readUnsigned(document, *block.manifold->primitive.indices);
+    const std::vector<std::uint32_t> corners = gltf::AccessorReader3D::readUnsigned(document, *block.manifold->primitive.indices);
     EXPECT_EQ(corners.size(), 36U);
     EXPECT_EQ(std::set<std::uint32_t>(corners.begin(), corners.end()).size(), 8U);
-    for (const gltf::Mesh& mesh : document.meshes) {
+    for (const gltf::GltfMesh3D& mesh : document.meshes) {
         EXPECT_EQ(mesh.manifold.has_value(), &mesh == &block);
     }
 }
@@ -233,7 +233,7 @@ TEST_F(ModelPreparerTest, KeepsTheCompressedSplatsOfAScan) {
     app.write("content/models/scan.glb", std::string(glb.begin(), glb.end()));
     ASSERT_EQ(run({"--weld", "--compress", "meshopt"}, "models/scan.glb"), 0) << errors.str();
 
-    const gltf::Document document = read("models/scan.glb");
+    const gltf::GltfDocument3D document = read("models/scan.glb");
     const auto& splatting = document.meshes.at(0).primitives.at(0).gaussianSplatting;
     ASSERT_TRUE(splatting && splatting->spzBufferView);
     EXPECT_TRUE(std::ranges::equal(document.getViewBytes(*splatting->spzBufferView), spz));
@@ -274,21 +274,21 @@ TEST_F(ModelPreparerTest, SplitsLargeCloudsOfPointsIntoOctrees) {
     EXPECT_EQ(output.str().find("Kept the mesh 0"), std::string::npos) << output.str();
     EXPECT_NE(output.str().find("Kept the mesh 1"), std::string::npos) << output.str();
 
-    const gltf::Document document = read("models/scan.glb");
-    for (const gltf::Mesh& mesh : document.meshes) {
-        const gltf::Mesh::Primitive& cloud = mesh.primitives.front();
+    const gltf::GltfDocument3D document = read("models/scan.glb");
+    for (const gltf::GltfMesh3D& mesh : document.meshes) {
+        const gltf::GltfMesh3D::Primitive& cloud = mesh.primitives.front();
         ASSERT_TRUE(cloud.octree);
         const std::size_t count = document.accessors[*cloud.findAttribute("POSITION")].count;
 
         // The reader refuses a node with more points than a node may hold and a table that leaves a point of the file out or names it twice.
         const graphics3d::PointOctree3D octree = graphics3d::PointOctree3D::read(document.getViewBytes(cloud.octree->bufferView), count, cloud.octree->corner, cloud.octree->size, document.file);
-        for (const gltf::Mesh::Attribute& attribute : cloud.attributes) {
+        for (const gltf::GltfMesh3D::Attribute& attribute : cloud.attributes) {
             EXPECT_FALSE(document.bufferViews[*document.accessors[attribute.accessor].bufferView].compression) << attribute.name;
         }
 
-        const std::vector<float> places = gltf::AccessorReader::readFloats(document, *cloud.findAttribute("POSITION"));
-        const std::vector<float> tints = gltf::AccessorReader::readFloats(document, *cloud.findAttribute("COLOR_0"));
-        const std::vector<float> facings = gltf::AccessorReader::readFloats(document, *cloud.findAttribute("NORMAL"));
+        const std::vector<float> places = gltf::AccessorReader3D::readFloats(document, *cloud.findAttribute("POSITION"));
+        const std::vector<float> tints = gltf::AccessorReader3D::readFloats(document, *cloud.findAttribute("COLOR_0"));
+        const std::vector<float> facings = gltf::AccessorReader3D::readFloats(document, *cloud.findAttribute("NORMAL"));
         ASSERT_EQ(tints.size(), places.size());
 
         // Every place that a point of the scan had is there once.
@@ -332,7 +332,7 @@ TEST_F(ModelPreparerTest, WritesAGltfFileWithItsOneBufferBesideItAndKeepsTheImag
     EXPECT_EQ(std::filesystem::file_size(getPath("models/red cube/cube 1.gltf.bin")), json["buffers"][0]["byteLength"].get<std::size_t>());
 
     std::filesystem::remove(getPath("models/red cube/cube.bin"));
-    const gltf::Document document = read("models/red cube/cube 1.gltf");
+    const gltf::GltfDocument3D document = read("models/red cube/cube 1.gltf");
     EXPECT_EQ(document.images.at(0).path, "models/textures/checker-board.png");
     EXPECT_EQ(document.images.at(0).mimeType, "image/png");
     EXPECT_EQ(output.str().find("image"), std::string::npos) << output.str();
@@ -342,7 +342,7 @@ TEST_F(ModelPreparerTest, EncodesTheImagesInsideAFileByWhatItsMaterialsRead) {
     take("textured-materials.glb", "models/crate.glb");
     ASSERT_EQ(run({"--texture-formats", "none"}, "models/crate.glb"), 0) << errors.str();
 
-    const gltf::Document document = read("models/crate.glb");
+    const gltf::GltfDocument3D document = read("models/crate.glb");
     EXPECT_EQ(document.extensionsRequired, (std::vector<std::string>{"KHR_texture_basisu"}));
     ASSERT_EQ(document.images.size(), 3U);
     const std::vector<graphics::Texture::ColorSpace> spaces{graphics::Texture::ColorSpace::Srgb, graphics::Texture::ColorSpace::Linear, graphics::Texture::ColorSpace::Linear};
@@ -361,7 +361,7 @@ TEST_F(ModelPreparerTest, LeavesOutTheFallbackOfAnImageThatItEncoded) {
     take("texture-webp.glb", "models/sign.glb");
     ASSERT_EQ(run({"--texture-formats", "none"}, "models/sign.glb"), 0) << errors.str();
 
-    const gltf::Document document = read("models/sign.glb");
+    const gltf::GltfDocument3D document = read("models/sign.glb");
     EXPECT_EQ(document.images.size(), 1U);
     EXPECT_FALSE(document.textures.at(0).source);
     EXPECT_FALSE(document.textures.at(0).extensions.contains("EXT_texture_webp"));
@@ -372,14 +372,14 @@ TEST_F(ModelPreparerTest, LeavesOutTheFallbackOfAnImageThatItEncoded) {
 TEST_F(ModelPreparerTest, KeepsTheImagesAndTheProfilesOfLights) {
     take("image-light.glb", "models/studio.glb");
     take("light-profile.glb", "models/lamps.glb");
-    const gltf::Document studio = read("models/studio.glb");
-    const gltf::Document lamps = read("models/lamps.glb");
+    const gltf::GltfDocument3D studio = read("models/studio.glb");
+    const gltf::GltfDocument3D lamps = read("models/lamps.glb");
     ASSERT_EQ(run({"--weld", "--texture-formats", "none"}, "models/studio.glb"), 0) << errors.str();
     EXPECT_NE(output.str().find("Kept the image 0 as it is, since the engine reads its pixels for a layer of a material, a light, a procedural graph or the start of a video.\n"), std::string::npos) << output.str();
     ASSERT_EQ(run({"--compress", "meshopt"}, "models/lamps.glb"), 0) << errors.str();
 
-    const gltf::Document preparedStudio = read("models/studio.glb");
-    const gltf::Document preparedLamps = read("models/lamps.glb");
+    const gltf::GltfDocument3D preparedStudio = read("models/studio.glb");
+    const gltf::GltfDocument3D preparedLamps = read("models/lamps.glb");
     EXPECT_EQ(preparedStudio.imageLights.at(0).specularImages, studio.imageLights.at(0).specularImages);
     for (std::size_t image = 0; image < studio.images.size(); ++image) {
         EXPECT_TRUE(std::ranges::equal(preparedStudio.getImageBytes(image), studio.getImageBytes(image))) << image;
@@ -391,11 +391,11 @@ TEST_F(ModelPreparerTest, KeepsTheImagesAndTheProfilesOfLights) {
 
 TEST_F(ModelPreparerTest, KeepsTheVideosOfTexturesAndTheImageThatEachOneStartsFrom) {
     take("texture-video.glb", "models/screen.glb");
-    const gltf::Document screen = read("models/screen.glb");
+    const gltf::GltfDocument3D screen = read("models/screen.glb");
     ASSERT_EQ(run({"--weld", "--texture-formats", "none"}, "models/screen.glb"), 0) << errors.str();
     EXPECT_NE(output.str().find("Kept the image 0 as it is, "), std::string::npos) << output.str();
 
-    const gltf::Document prepared = read("models/screen.glb");
+    const gltf::GltfDocument3D prepared = read("models/screen.glb");
     ASSERT_EQ(prepared.videos.size(), screen.videos.size());
     for (std::size_t video = 0; video < screen.videos.size(); ++video) {
         EXPECT_TRUE(std::ranges::equal(prepared.getVideoBytes(video), screen.getVideoBytes(video))) << video;
@@ -410,8 +410,8 @@ TEST_F(ModelPreparerTest, TurnsTheProceduralGraphsOfAMaterialIntoAMaterialGraph)
     EXPECT_EQ(written, core::Json::parse(test::TestFiles::readText(test::TestPaths::getData() / "shaders" / "texture-procedural-wall.materialgraph"))) << written.dump(2);
 
     app.write("content/models/out.gltf.material-0.shader", "package");
-    const gltf::Document document = read("models/out.gltf");
-    const gltf::Material& tiles = document.materials.at(0);
+    const gltf::GltfDocument3D document = read("models/out.gltf");
+    const gltf::GltfMaterial3D& tiles = document.materials.at(0);
     ASSERT_TRUE(tiles.shader.has_value());
     EXPECT_EQ(tiles.shader->path, "models/out.gltf.material-0.shader");
     EXPECT_EQ(tiles.shader->data.size(), 7U);
@@ -436,7 +436,7 @@ TEST_F(ModelPreparerTest, KeepsTheOriginAndTheLicenseOfTheFileInItsMetadata) {
     const std::string first = test::TestFiles::readText(getPath("models/cube.glb"));
     ASSERT_EQ(run({}, "models/cube.glb"), 0) << errors.str();
 
-    const gltf::Document document = read("models/cube.glb");
+    const gltf::GltfDocument3D document = read("models/cube.glb");
     const core::Json* packet = document.findXmpPacket(document.asset.extensions);
     ASSERT_NE(packet, nullptr);
     EXPECT_EQ(packet->at("dc:source"), "models/cube.fbx");
@@ -455,7 +455,7 @@ TEST_F(ModelPreparerTest, KeepsAnUnknownExtensionWithoutNumbersAndLeavesOutAnoth
     save(file);
     ASSERT_EQ(run({"--weld"}), 0) << errors.str();
 
-    const gltf::Document document = read();
+    const gltf::GltfDocument3D document = read();
     EXPECT_NE(std::ranges::find(document.extensionsUsed, "VENDOR_label"), document.extensionsUsed.end());
     EXPECT_EQ(std::ranges::find(document.extensionsUsed, "KHR_xmp"), document.extensionsUsed.end());
     EXPECT_NE(output.str().find("Left out the extension \"KHR_xmp\", which Haylen does not read, since its data may name parts of the file that moved.\n"), std::string::npos) << output.str();

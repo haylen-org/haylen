@@ -5,29 +5,29 @@
 #include <format>
 #include <utility>
 
-#include "3d/graphics/GltfMesh3D.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
+#include "3d/graphics/GltfMeshReader3D.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 
 namespace haylen::graphics3d {
 
-template <typename Visit> void GltfVertices3D::visitAccessors(const gltf::Mesh::Primitive& primitive, Visit visit) {
-    for (const gltf::Mesh::Attribute& attribute : primitive.attributes) {
+template <typename Visit> void GltfVertices3D::visitAccessors(const gltf::GltfMesh3D::Primitive& primitive, Visit visit) {
+    for (const gltf::GltfMesh3D::Attribute& attribute : primitive.attributes) {
         visit(attribute.accessor);
     }
 
-    for (const std::vector<gltf::Mesh::Attribute>& target : primitive.targets) {
-        for (const gltf::Mesh::Attribute& attribute : target) {
+    for (const std::vector<gltf::GltfMesh3D::Attribute>& target : primitive.targets) {
+        for (const gltf::GltfMesh3D::Attribute& attribute : target) {
             visit(attribute.accessor);
         }
     }
 }
 
-GltfVertices3D::GltfVertices3D(const gltf::Document& source, std::span<const std::size_t> meshes) : document(source) {
+GltfVertices3D::GltfVertices3D(const gltf::GltfDocument3D& source, std::span<const std::size_t> meshes) : document(source) {
     for (const std::size_t mesh : meshes) {
-        for (const gltf::Mesh::Primitive& primitive : document.meshes.at(mesh).primitives) {
-            if (GltfMesh3D::isPart(primitive)) {
+        for (const gltf::GltfMesh3D::Primitive& primitive : document.meshes.at(mesh).primitives) {
+            if (GltfMeshReader3D::isPart(primitive)) {
                 visitAccessors(primitive, [this](std::size_t accessor) { ++uses[accessor]; });
             }
         }
@@ -35,11 +35,11 @@ GltfVertices3D::GltfVertices3D(const gltf::Document& source, std::span<const std
 }
 
 MeshData3D GltfVertices3D::read(std::size_t mesh, std::size_t primitive, std::array<std::uint32_t, 2> coordinateSets, std::size_t jointCount, Influences* influences) {
-    const gltf::Mesh& owner = document.meshes[mesh];
-    const gltf::Mesh::Primitive& source = owner.primitives[primitive];
+    const gltf::GltfMesh3D& owner = document.meshes[mesh];
+    const gltf::GltfMesh3D::Primitive& source = owner.primitives[primitive];
     const std::optional<std::size_t> positions = source.findAttribute("POSITION");
     if (!positions) {
-        throw gltf::ReadError(gltf::ReadError::Problem::MissingProperty, std::format("The primitive {} of mesh {} of the glTF file \"{}\" has no positions, so it draws nothing. Export the model again from the tool that made it, so it follows glTF 2.0.", primitive, mesh, document.file));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::MissingProperty, std::format("The primitive {} of mesh {} of the glTF file \"{}\" has no positions, so it draws nothing. Export the model again from the tool that made it, so it follows glTF 2.0.", primitive, mesh, document.file));
     }
 
     const auto vertices = static_cast<std::size_t>(document.accessors.at(*positions).count);
@@ -89,9 +89,9 @@ MeshData3D GltfVertices3D::read(std::size_t mesh, std::size_t primitive, std::ar
 }
 
 // Strips and fans become lists of triangles that keep the winding of their first triangle, as glTF orders their corners.
-std::vector<std::uint32_t> GltfVertices3D::readTriangles(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, std::size_t vertices) {
-    std::vector<std::uint32_t> corners = GltfMesh3D::readCorners(document, primitive, vertices);
-    if (primitive.mode == gltf::Mesh::Primitive::Mode::Triangles) {
+std::vector<std::uint32_t> GltfVertices3D::readTriangles(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, std::size_t vertices) {
+    std::vector<std::uint32_t> corners = GltfMeshReader3D::readCorners(document, primitive, vertices);
+    if (primitive.mode == gltf::GltfMesh3D::Primitive::Mode::Triangles) {
         corners.resize(corners.size() / 3 * 3);
         return corners;
     }
@@ -100,7 +100,7 @@ std::vector<std::uint32_t> GltfVertices3D::readTriangles(const gltf::Document& d
     const std::size_t count = corners.size() < 3 ? 0 : corners.size() - 2;
     triangles.reserve(count * 3);
     for (std::size_t triangle = 0; triangle < count; ++triangle) {
-        if (primitive.mode == gltf::Mesh::Primitive::Mode::TriangleFan) {
+        if (primitive.mode == gltf::GltfMesh3D::Primitive::Mode::TriangleFan) {
             triangles.insert(triangles.end(), {corners[triangle + 1], corners[triangle + 2], corners[0]});
         } else if (triangle % 2 == 0) {
             triangles.insert(triangles.end(), {corners[triangle], corners[triangle + 1], corners[triangle + 2]});
@@ -112,7 +112,7 @@ std::vector<std::uint32_t> GltfVertices3D::readTriangles(const gltf::Document& d
     return triangles;
 }
 
-bool GltfVertices3D::hasOneCount(const gltf::Mesh::Primitive& primitive, std::size_t vertices) const {
+bool GltfVertices3D::hasOneCount(const gltf::GltfMesh3D::Primitive& primitive, std::size_t vertices) const {
     bool one = true;
     visitAccessors(primitive, [this, vertices, &one](std::size_t accessor) { one = one && document.accessors.at(accessor).count == vertices; });
     return one;
@@ -146,7 +146,7 @@ std::vector<std::uint32_t> GltfVertices3D::selectVertices(std::vector<std::uint3
 
 template <typename Value, typename Make> std::vector<Value> GltfVertices3D::readValues(std::size_t accessor, std::span<const std::uint32_t> chosen, Make make) {
     const auto held = values.find(accessor);
-    std::vector<float> numbers = held == values.end() ? gltf::AccessorReader::readFloats(document, accessor) : std::move(held->second);
+    std::vector<float> numbers = held == values.end() ? gltf::AccessorReader3D::readFloats(document, accessor) : std::move(held->second);
     const std::size_t components = document.accessors[accessor].getComponentCount();
     std::vector<Value> result(chosen.empty() ? numbers.size() / components : chosen.size());
     for (std::size_t index = 0; index < result.size(); ++index) {
@@ -182,7 +182,7 @@ std::vector<math::Color> GltfVertices3D::readColors(std::size_t accessor, std::s
 
 const animation3d::SkinWeights3D& GltfVertices3D::getSkin(std::size_t mesh, std::size_t primitive, std::size_t jointCount, std::size_t influences) {
     std::vector<std::size_t> key{jointCount};
-    for (const gltf::Mesh::Attribute& attribute : document.meshes[mesh].primitives[primitive].attributes) {
+    for (const gltf::GltfMesh3D::Attribute& attribute : document.meshes[mesh].primitives[primitive].attributes) {
         if (attribute.name.starts_with("JOINTS_") || attribute.name.starts_with("WEIGHTS_")) {
             key.push_back(attribute.accessor);
         }
@@ -200,7 +200,7 @@ const animation3d::SkinWeights3D& GltfVertices3D::getSkin(std::size_t mesh, std:
 // A skin bends the vertices by their four largest weights, which add up to one again.
 void GltfVertices3D::readSkin(std::size_t mesh, std::size_t primitive, std::size_t jointCount, std::span<const std::uint32_t> chosen, MeshData3D& part) {
     if (!document.meshes[mesh].primitives[primitive].findAttribute("JOINTS_0")) {
-        throw gltf::ReadError(gltf::ReadError::Problem::SkinMesh, std::format("The primitive {} of mesh {} of the glTF file \"{}\" has no joints, while a skin bends its mesh. Export the model again from the tool that made it, so it follows glTF 2.0.", primitive, mesh, document.file));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::SkinMesh, std::format("The primitive {} of mesh {} of the glTF file \"{}\" has no joints, while a skin bends its mesh. Export the model again from the tool that made it, so it follows glTF 2.0.", primitive, mesh, document.file));
     }
 
     const animation3d::SkinWeights3D& skin = getSkin(mesh, primitive, jointCount, kNarrowInfluences);
@@ -216,12 +216,12 @@ void GltfVertices3D::readSkin(std::size_t mesh, std::size_t primitive, std::size
     }
 }
 
-void GltfVertices3D::readTargets(const gltf::Mesh& mesh, const gltf::Mesh::Primitive& primitive, std::span<const std::uint32_t> chosen, MeshData3D& part) {
+void GltfVertices3D::readTargets(const gltf::GltfMesh3D& mesh, const gltf::GltfMesh3D::Primitive& primitive, std::span<const std::uint32_t> chosen, MeshData3D& part) {
     const std::vector<std::string> names = readTargetNames(mesh);
     for (std::size_t index = 0; index < primitive.targets.size(); ++index) {
         MeshData3D::MorphTarget target;
         target.name = index < names.size() ? names[index] : std::string{};
-        for (const gltf::Mesh::Attribute& attribute : primitive.targets[index]) {
+        for (const gltf::GltfMesh3D::Attribute& attribute : primitive.targets[index]) {
             if (attribute.name == "POSITION") {
                 target.positions = readVec3(attribute.accessor, chosen);
             } else if (attribute.name == "NORMAL") {
@@ -236,7 +236,7 @@ void GltfVertices3D::readTargets(const gltf::Mesh& mesh, const gltf::Mesh::Primi
 }
 
 // The names of the morph targets that the `extras` of a mesh give, as the tools that write glTF agree on, or none unless it names every target.
-std::vector<std::string> GltfVertices3D::readTargetNames(const gltf::Mesh& mesh) {
+std::vector<std::string> GltfVertices3D::readTargetNames(const gltf::GltfMesh3D& mesh) {
     std::vector<std::string> names;
     const auto found = mesh.extras.is_object() ? mesh.extras.find("targetNames") : mesh.extras.end();
     if (found == mesh.extras.end() || !found->is_array() || found->size() != mesh.getTargetCount()) {

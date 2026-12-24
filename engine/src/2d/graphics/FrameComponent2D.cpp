@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/graphics/ComponentTextures.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -85,25 +85,25 @@ void FrameComponent2D::Pool::cut(Entry& entry) {
         return;
     }
 
-    NineSlice slice = settings.pieces.empty() ? cutBorders(entry.slice.texture, settings) : cutPieces(entry.slice.texture, settings);
+    NineSlice2D slice = settings.pieces.empty() ? cutBorders(entry.slice.texture, settings) : cutPieces(entry.slice.texture, settings);
     slice.fill = settings.fill;
     entry.slice = std::move(slice);
 }
 
-NineSlice FrameComponent2D::Pool::cutBorders(const graphics::Texture& texture, const Settings& settings) {
+NineSlice2D FrameComponent2D::Pool::cutBorders(const graphics::Texture& texture, const Settings& settings) {
     const math::Rect2D source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
     const math::Insets borders{.left = settings.borders.x, .top = settings.borders.y, .right = settings.borders.z, .bottom = settings.borders.w};
-    return NineSlice::fromBorders(texture, source, borders);
+    return NineSlice2D::fromBorders(texture, source, borders);
 }
 
-NineSlice FrameComponent2D::Pool::cutPieces(const graphics::Texture& texture, const Settings& settings) {
+NineSlice2D FrameComponent2D::Pool::cutPieces(const graphics::Texture& texture, const Settings& settings) {
     std::array<math::Rect2D, kPieces> regions{};
     for (std::size_t piece = 0; piece < kPieces; ++piece) {
         const math::Vec4& region = settings.pieces[piece];
         regions[piece] = math::Rect2D{region.x, region.y, region.z, region.w};
     }
 
-    return NineSlice::fromPieces(texture, regions);
+    return NineSlice2D::fromPieces(texture, regions);
 }
 
 void FrameComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
@@ -142,9 +142,9 @@ void FrameComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const
     const math::Rect2D area{-settings.pivot.x * settings.size.x, -settings.pivot.y * settings.size.y, settings.size.x, settings.size.y};
     patches.clear();
     entry.slice.layout(area, settings.borderScale, patches);
-    const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world.transform);
+    const nodes2d::NodePlacement2D placement = nodes2d::NodePlacement2D::of(world.transform);
     pieces.clear();
-    for (const NineSlice::Patch& patch : patches) {
+    for (const NineSlice2D::Patch& patch : patches) {
         pieces.push_back({.position = world.transform.apply(patch.area.getCenter()), .size = patch.area.getSize() * placement.scale, .source = patch.source, .rotation = placement.rotation, .color = settings.color * world.color});
     }
 

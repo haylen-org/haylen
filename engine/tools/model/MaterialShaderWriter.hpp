@@ -10,8 +10,8 @@
 
 #include "3d/graphics/GltfTexturePrograms3D.hpp"
 #include "3d/procedural/TexturePicture3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Material.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfMaterial3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "model/ShaderGraphBuilder.hpp"
 
@@ -36,7 +36,7 @@ class MaterialShaderWriter final {
     };
 
     // Writes the graphs beside the file that the preparation writes, whose JSON names their packages, such as `ship.glb.material-0.materialgraph` for the first material of `ship.glb`.
-    [[nodiscard]] static std::vector<Material> write(core::Json& json, const gltf::Document& document, const std::filesystem::path& output);
+    [[nodiscard]] static std::vector<Material> write(core::Json& json, const gltf::GltfDocument3D& document, const std::filesystem::path& output);
 
   private:
     using Value = ShaderGraphBuilder::Value;
@@ -49,7 +49,7 @@ class MaterialShaderWriter final {
         core::Json samplers = core::Json::array();
     };
 
-    MaterialShaderWriter(core::Json& target, const gltf::Document& source, graphics3d::GltfTexturePrograms3D& compiled, std::size_t place);
+    MaterialShaderWriter(core::Json& target, const gltf::GltfDocument3D& source, graphics3d::GltfTexturePrograms3D& compiled, std::size_t place);
 
     [[nodiscard]] Material write(const std::filesystem::path& output);
     [[nodiscard]] static bool readsGraph(const core::Json& value);
@@ -61,8 +61,8 @@ class MaterialShaderWriter final {
     [[nodiscard]] static bool pointsAt(const core::Json& value, std::string_view material);
 
     void writeSurface();
-    [[nodiscard]] Value readSlot(const std::optional<gltf::Material::TextureInfo>& info, core::Json link, bool isColor, std::string_view slot);
-    [[nodiscard]] std::optional<Value> writeGraph(const gltf::Material::TextureInfo& info, std::string_view slot);
+    [[nodiscard]] Value readSlot(const std::optional<gltf::GltfMaterial3D::TextureInfo>& info, core::Json link, bool isColor, std::string_view slot);
+    [[nodiscard]] std::optional<Value> writeGraph(const gltf::GltfMaterial3D::TextureInfo& info, std::string_view slot);
 
     // The texture of a slot under the name of its parameter, which throws `std::invalid_argument` for one more than a material graph reads.
     [[nodiscard]] std::string addTexture(core::Json link, bool isColor);
@@ -75,8 +75,8 @@ class MaterialShaderWriter final {
     [[nodiscard]] static std::size_t place(const core::Json& held, core::Json& added, core::Json item);
 
     core::Json& json;
-    const gltf::Document& document;
-    const gltf::Material& material;
+    const gltf::GltfDocument3D& document;
+    const gltf::GltfMaterial3D& material;
     graphics3d::GltfTexturePrograms3D& programs;
     Draft made{};
     Material result{};

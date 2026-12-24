@@ -3,7 +3,7 @@
 #include <memory>
 #include <stdexcept>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/CharacterGround3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
@@ -36,7 +36,7 @@ RigidCharacter3D& RigidCharacter3DBinding::check(lua_State* L) {
 
 // Makes a rigid character with `world:addRigidCharacter({shape, position, rotation, up, maxSlopeAngle, mass, friction, gravityScale, category, mask})`. Its user value is the world object.
 int RigidCharacter3DBinding::addRigidCharacter(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kCharacterFields});
     Options options;
@@ -54,12 +54,12 @@ int RigidCharacter3DBinding::addRigidCharacter(lua_State* L) {
     fields.read("friction", options.friction);
     fields.read("gravityScale", options.gravityScale);
     if (lua_getfield(L, 2, "category") != LUA_TNIL) {
-        options.category = BodyBinding::readCategories(L, -1, "a 3D rigid character", "category");
+        options.category = Body3DBinding::readCategories(L, -1, "a 3D rigid character", "category");
     }
 
     lua_pop(L, 1);
     if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-        options.mask = BodyBinding::readCategories(L, -1, "a 3D rigid character", "mask");
+        options.mask = Body3DBinding::readCategories(L, -1, "a 3D rigid character", "mask");
     }
 
     lua_pop(L, 1);
@@ -140,7 +140,7 @@ int RigidCharacter3DBinding::getShape(lua_State* L) {
 }
 
 int RigidCharacter3DBinding::getBody(lua_State* L) {
-    const haylen::physics3d::Body body = check(L).getBody();
+    const haylen::physics3d::Body3D body = check(L).getBody();
     lua_getiuservalue(L, 1, 1);
     Physics3DBinding::pushBody(L, -1, body);
     lua_remove(L, -2);
@@ -163,7 +163,7 @@ template <auto Field, typename Value> int RigidCharacter3DBinding::setOption(lua
 void RigidCharacter3DBinding::install(lua_State* L) {
     using haylen::math::Vec3;
     lua::ClassBuilder<ScriptedCharacter>(L).function("switchShape", &lua::Binding::native<&switchShape>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("onGround", &lua::Binding::native<&isOnGround>).property("shape", &lua::Binding::native<&getShape>).property("body", &lua::Binding::native<&getBody>).property("up", &lua::Binding::native<&getOption<&Options::up>>, &lua::Binding::native<&setOption<&Options::up, Vec3>>).property("maxSlopeAngle", &lua::Binding::native<&getOption<&Options::maxSlopeAngle>>, &lua::Binding::native<&setOption<&Options::maxSlopeAngle, float>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedCharacter>>).install();
-    lua::physics::HelperObjects<haylen::physics3d::World, haylen::physics3d::RigidCharacter3D, Vehicle3DBinding>::add(L);
+    lua::physics::HelperObjects<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::RigidCharacter3D, Vehicle3DBinding>::add(L);
 }
 
 } // namespace haylen::lua::physics3d

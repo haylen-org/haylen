@@ -6,9 +6,9 @@
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/TopDownVehicle2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -21,7 +21,7 @@ class Vehicle2DTest : public ::testing::Test {
     }
 
     box2d::Backend2D backend;
-    World2D world{{}, backend};
+    PhysicsWorld2D world{{}, backend};
 };
 
 TEST_F(Vehicle2DTest, DrivesOnItsMotorsAndBrakes) {
@@ -98,7 +98,7 @@ TEST_F(Vehicle2DTest, StopsAtTheWallsOfAnOpenRoad) {
 
 TEST_F(Vehicle2DTest, TurnsItsNoseInTheAir) {
     // Without ground under the wheels the throttle lifts the nose, which turns the chassis counter-clockwise on screen.
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     Vehicle2D car(space, {.position = {0.0F, 0.0F}, .airControl = 6.0F});
     car.setForward(1.0F);
 
@@ -111,7 +111,7 @@ TEST_F(Vehicle2DTest, TurnsItsNoseInTheAir) {
 }
 
 TEST_F(Vehicle2DTest, TopDownCarsSteerGripAndDrift) {
-    World2D flat({.gravity = {}}, backend);
+    PhysicsWorld2D flat({.gravity = {}}, backend);
     TopDownVehicle2D car(flat, {.position = {0.0F, 0.0F}});
     car.setForward(1.0F);
 
@@ -176,7 +176,7 @@ TEST_F(Vehicle2DTest, RestsWhileItIsParked) {
 
 // The front tires of a parked car seen from above still turn while it sleeps, and a car that its throttle holds against its brake starts once the brake lets go.
 TEST_F(Vehicle2DTest, RestsATopDownCarOnlyWithoutAThrottle) {
-    World2D flat({.gravity = {}}, backend);
+    PhysicsWorld2D flat({.gravity = {}}, backend);
     TopDownVehicle2D car(flat, {});
     // clang-format off
     const auto simulateFlat = [&flat](int steps) {

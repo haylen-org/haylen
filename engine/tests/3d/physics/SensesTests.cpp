@@ -7,11 +7,11 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/Hearing3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Senses3D.hpp"
 #include "haylen/3d/physics/Sight3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "support/AllocationTracker.hpp"
 
@@ -28,16 +28,16 @@ class PhysicsSenses3DTest : public ::testing::Test {
     }
 
     // A guard of one meter at the origin, which looks along negative z by default.
-    [[nodiscard]] Body addGuard(World& world, math::Vec3 position = {}) const {
-        return world.addBody({.type = Body::Type::Kinematic, .shape = box({1.0F, 1.0F, 1.0F}), .position = position});
+    [[nodiscard]] Body3D addGuard(PhysicsWorld3D& world, math::Vec3 position = {}) const {
+        return world.addBody({.type = Body3D::Type::Kinematic, .shape = box({1.0F, 1.0F, 1.0F}), .position = position});
     }
 
-    [[nodiscard]] Body addPlayer(World& world, math::Vec3 position) const {
-        return world.addBody({.type = Body::Type::Kinematic, .shape = box({1.0F, 2.0F, 1.0F}), .position = position, .filter = {.category = kPlayers}});
+    [[nodiscard]] Body3D addPlayer(PhysicsWorld3D& world, math::Vec3 position) const {
+        return world.addBody({.type = Body3D::Type::Kinematic, .shape = box({1.0F, 2.0F, 1.0F}), .position = position, .filter = {.category = kPlayers}});
     }
 
-    [[nodiscard]] Body addWall(World& world, math::Vec3 position) const {
-        return world.addBody({.type = Body::Type::Static, .shape = box({6.0F, 4.0F, 0.5F}), .position = position});
+    [[nodiscard]] Body3D addWall(PhysicsWorld3D& world, math::Vec3 position) const {
+        return world.addBody({.type = Body3D::Type::Static, .shape = box({6.0F, 4.0F, 0.5F}), .position = position});
     }
 
     [[nodiscard]] static std::vector<ai::PerceptionChange> changesOf(const ai::Perception& perception) {
@@ -59,14 +59,14 @@ class PhysicsSenses3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(PhysicsSenses3DTest, SeesTheBodiesInItsConeWithAClearLine) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Senses3D senses(world);
-    const Body guard = addGuard(world);
-    Body player = addPlayer(world, {0.0F, 0.0F, -10.0F});
+    const Body3D guard = addGuard(world);
+    Body3D player = addPlayer(world, {0.0F, 0.0F, -10.0F});
     Sight3D sight(senses, {.body = guard, .angle = std::numbers::pi_v<float> * 0.5F, .range = 15.0F, .mask = kPlayers});
 
     world.step(kStep);
@@ -95,11 +95,11 @@ TEST_F(PhysicsSenses3DTest, SeesTheBodiesInItsConeWithAClearLine) {
 }
 
 TEST_F(PhysicsSenses3DTest, LosesSightBehindAWallAndPastTheLoseRange) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Senses3D senses(world);
-    const Body guard = addGuard(world);
-    Body player = addPlayer(world, {0.0F, 0.0F, -10.0F});
-    Body wall = addWall(world, {0.0F, 0.0F, -5.0F});
+    const Body3D guard = addGuard(world);
+    Body3D player = addPlayer(world, {0.0F, 0.0F, -10.0F});
+    Body3D wall = addWall(world, {0.0F, 0.0F, -5.0F});
     Sight3D sight(senses, {.body = guard, .range = 15.0F, .loseRange = 18.0F, .mask = kPlayers});
 
     world.step(kStep);
@@ -129,10 +129,10 @@ TEST_F(PhysicsSenses3DTest, LosesSightBehindAWallAndPastTheLoseRange) {
 }
 
 TEST_F(PhysicsSenses3DTest, HearsNoisesWithinItsRangeAndTheirs) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Senses3D senses(world);
-    const Body guard = addGuard(world);
-    Body player = addPlayer(world, {0.0F, 0.0F, 8.0F});
+    const Body3D guard = addGuard(world);
+    Body3D player = addPlayer(world, {0.0F, 0.0F, 8.0F});
     Hearing3D hearing(senses, {.body = guard, .range = 20.0F});
     const ai::Perception& perception = *hearing.getPerception();
 
@@ -162,10 +162,10 @@ TEST_F(PhysicsSenses3DTest, HearsNoisesWithinItsRangeAndTheirs) {
 }
 
 TEST_F(PhysicsSenses3DTest, MufflesAndBlocksNoisesBehindWalls) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Senses3D senses(world);
-    const Body guard = addGuard(world);
-    const Body player = addPlayer(world, {0.0F, 0.0F, -10.0F});
+    const Body3D guard = addGuard(world);
+    const Body3D player = addPlayer(world, {0.0F, 0.0F, -10.0F});
     static_cast<void>(addWall(world, {0.0F, 0.0F, -5.0F}));
     Hearing3D hearing(senses, {.body = guard, .range = 30.0F, .occlusion = 0.5F});
     const ai::Perception& perception = *hearing.getPerception();
@@ -182,10 +182,10 @@ TEST_F(PhysicsSenses3DTest, MufflesAndBlocksNoisesBehindWalls) {
 }
 
 TEST_F(PhysicsSenses3DTest, SharesOnePerceptionAndForgetsWithTheTimeOfTheWorld) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Senses3D senses(world);
-    const Body guard = addGuard(world);
-    const Body player = addPlayer(world, {0.0F, 0.0F, -10.0F});
+    const Body3D guard = addGuard(world);
+    const Body3D player = addPlayer(world, {0.0F, 0.0F, -10.0F});
     auto memory = std::make_shared<ai::Perception>(ai::Perception::Options{.forgetAfter = 0.5F, .maxRecords = 8});
     Sight3D sight(senses, {.body = guard, .perception = memory, .mask = kPlayers});
     Hearing3D hearing(senses, {.body = guard, .perception = memory});
@@ -208,12 +208,12 @@ TEST_F(PhysicsSenses3DTest, SharesOnePerceptionAndForgetsWithTheTimeOfTheWorld) 
 
 TEST_F(PhysicsSenses3DTest, LooksWithAThousandSightsInEveryStepWithoutAllocating) {
     core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
-    World world({}, backend, &jobs);
+    PhysicsWorld3D world({}, backend, &jobs);
     Senses3D senses(world);
     std::vector<std::unique_ptr<Sight3D>> sights;
     for (int row = 0; row < 25; ++row) {
         for (int column = 0; column < 40; ++column) {
-            const Body body = addGuard(world, {static_cast<float>(column) * 3.0F, 0.0F, static_cast<float>(row) * 3.0F});
+            const Body3D body = addGuard(world, {static_cast<float>(column) * 3.0F, 0.0F, static_cast<float>(row) * 3.0F});
             sights.push_back(std::make_unique<Sight3D>(senses, Sight3D::Options{.body = body, .range = 10.0F}));
         }
     }
@@ -227,9 +227,9 @@ TEST_F(PhysicsSenses3DTest, LooksWithAThousandSightsInEveryStepWithoutAllocating
 }
 
 TEST_F(PhysicsSenses3DTest, DrawsTheConeAndRefusesOptionsOutOfTheirRange) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Senses3D senses(world);
-    const Body guard = addGuard(world);
+    const Body3D guard = addGuard(world);
     static_cast<void>(addPlayer(world, {0.0F, 0.0F, -5.0F}));
     Sight3D sight(senses, {.body = guard, .angle = std::numbers::pi_v<float> * 0.5F, .range = 10.0F});
     world.step(kStep);
@@ -244,8 +244,8 @@ TEST_F(PhysicsSenses3DTest, DrawsTheConeAndRefusesOptionsOutOfTheirRange) {
     EXPECT_EQ(refusal<std::invalid_argument>([&] { sight.setForward({}); }), "The forward direction of a 3D sight must be a vector of finite numbers that is not zero.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { senses.reportNoise({.position = {}, .range = 0.0F, .loudness = 1.0F, .source = std::nullopt, .team = std::nullopt}); }), "The range of a noise must be a finite number of meters above zero.");
 
-    World other({}, backend);
-    const Body stranger = addGuard(other);
+    PhysicsWorld3D other({}, backend);
+    const Body3D stranger = addGuard(other);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { Hearing3D hearing(senses, {.body = stranger}); }), "The body of a 3D hearing must be a live body of the world of its senses.");
 
     senses.destroy();

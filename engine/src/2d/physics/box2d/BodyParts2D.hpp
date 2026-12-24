@@ -48,8 +48,8 @@ class BodyParts2D final {
 
     void buildParts();
     void destroyParts(std::span<const b2ShapeId> parts);
-    void buildPart(const CollisionShape2D& shape, math::Vec2 position, float rotation, const Material2D& material, const CollisionFilter2D& filter, bool sensor, std::optional<std::uint32_t> child);
-    void applyOneWay(b2ShapeId part, const Material2D& material, float rotation);
+    void buildPart(const CollisionShape2D& shape, math::Vec2 position, float rotation, const PhysicsMaterial2D& material, const CollisionFilter2D& filter, bool sensor, std::optional<std::uint32_t> child);
+    void applyOneWay(b2ShapeId part, const PhysicsMaterial2D& material, float rotation);
     void buildPolygon(const CollisionShape2D& shape, math::Vec2 position, float rotation, const b2ShapeDef& def, std::vector<b2ShapeId>& parts);
     void buildChain(const CollisionShape2D::Chain& chain, math::Vec2 position, float rotation, const b2ShapeDef& shape, std::vector<b2ShapeId>& parts);
     [[nodiscard]] static Body2D::Outline getPartOutline(b2ShapeId part, const b2Transform& transform, float scale);

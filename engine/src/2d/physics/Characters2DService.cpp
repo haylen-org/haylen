@@ -12,7 +12,7 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CharacterGround2D.hpp"
 #include "haylen/2d/physics/Characters2DClient.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -36,7 +36,7 @@ Simulation2DClient::CharacterOptions Characters2DService::getDefaultOptions() no
 }
 
 HaylenHandle Characters2DService::create(HaylenHandle world, HaylenOwner owner, const Simulation2DClient::CharacterOptions& options) {
-    const std::shared_ptr<World2D> holder = worlds.require(world);
+    const std::shared_ptr<PhysicsWorld2D> holder = worlds.require(world);
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     const auto made = physics::WorldCalls::run([&] { return std::make_shared<Character2D>(*holder, ContractTypes2D::fromContract(options)); });
     const HaylenHandle handle = characters.getHandle(world, made.get());

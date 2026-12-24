@@ -19,7 +19,7 @@
 #include "3d/graphics/ImpostorMaterial3D.hpp"
 #include "3d/graphics/MeshStream3D.hpp"
 #include "3d/graphics/StreamedMesh3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -56,7 +56,7 @@ struct Model3D::State {
     std::size_t skippedPrimitives = 0;
     std::size_t skippedChannels = 0;
     std::optional<lighting3d::Environment3D> environment;
-    std::shared_ptr<const gltf::Document> objects;
+    std::shared_ptr<const gltf::GltfDocument3D> objects;
     std::vector<std::string> behaviors;
 };
 
@@ -153,7 +153,7 @@ Material3D Model3D::Upload::makeSurface(graphics::Device& device, const Material
         const graphics::Texture texture = read.texture ? made->textures[*read.texture] : graphics::Texture{};
         auto [across, down] = read.transform.getRows();
         across[3] = texture.isValid() && texture.isSampledEncoded() ? 1.0F : 0.0F;
-        for (const auto& [end, row] : {std::pair{gltf::Material::Shader::kAcross, across}, std::pair{gltf::Material::Shader::kDown, down}}) {
+        for (const auto& [end, row] : {std::pair{gltf::GltfMaterial3D::Shader::kAcross, across}, std::pair{gltf::GltfMaterial3D::Shader::kDown, down}}) {
             const std::string name = read.name + std::string(end);
             if (surface.shader.findUniform(name) != nullptr) {
                 material.set(name, row);
@@ -540,7 +540,7 @@ std::size_t Model3D::getBehavior() const {
     return held.objects ? held.objects->behavior : 0;
 }
 
-const std::shared_ptr<const gltf::Document>& Model3D::getObjects() const {
+const std::shared_ptr<const gltf::GltfDocument3D>& Model3D::getObjects() const {
     return getState().objects;
 }
 

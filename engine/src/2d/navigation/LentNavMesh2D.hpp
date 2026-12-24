@@ -45,7 +45,7 @@ class LentNavMesh2D final : public NavMesh2DProvider {
     [[nodiscard]] std::uint32_t addLink(const Link2D& link) override;
     [[nodiscard]] bool removeLink(std::uint32_t id) override;
     [[nodiscard]] NavMesh2DClient::FoundLink getLink(std::uint32_t id) override;
-    void rebuild(const Geometry2D& geometry, math::Rect2D area) override;
+    void rebuild(const NavGeometry2D& geometry, math::Rect2D area) override;
     void update() override;
     void whenUpToDate(HaylenCallback done) noexcept override;
     void readTriangles(HaylenSink triangles) noexcept override;

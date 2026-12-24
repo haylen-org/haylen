@@ -30,18 +30,18 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.popFade()`](#graphics2dpopfade) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.pushLayerOffset(offset)`](#graphics2dpushlayeroffsetoffset) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.popLayerOffset()`](#graphics2dpoplayeroffset) | Nothing | [Canvases](#canvases) |
-| [`graphics2d.newCamera()`](#graphics2dnewcamera) | A camera | [Camera](#camera) |
-| [`graphics2d.blendCameras(from, to, amount)`](#graphics2dblendcamerasfrom-to-amount) | A camera between two views | [Camera](#camera) |
+| [`graphics2d.newCamera()`](#graphics2dnewcamera) | A camera | [Camera](#camera2d) |
+| [`graphics2d.blendCameras(from, to, amount)`](#graphics2dblendcamerasfrom-to-amount) | A camera between two views | [Camera](#camera2d) |
 | [`graphics2d.newCameraRig(kind, camera, options)`](#graphics2dnewcamerarigkind-camera-options) | A camera rig | [CameraRig2D](#camerarig2d) |
-| [`graphics2d.newPixelCanvas(width, height, options)`](#graphics2dnewpixelcanvaswidth-height-options) | A pixel canvas | [PixelCanvas](#pixelcanvas) |
-| [`graphics2d.newParallax(texture, properties)`](#graphics2dnewparallaxtexture-properties) | A parallax layer | [Parallax](#parallax) |
-| [`graphics2d.draw(texture, x, y, options)`](#graphics2ddrawtexture-x-y-options) | Nothing | [Sprite](#sprite) |
-| [`graphics2d.newSprite(texture, properties)`](#graphics2dnewspritetexture-properties) | A sprite | [Sprite](#sprite) |
-| [`graphics2d.newSpriteBatch(texture)`](#graphics2dnewspritebatchtexture) | A sprite batch | [SpriteBatch](#spritebatch) |
-| [`graphics2d.drawBatch(texture, sprites, order)`](#graphics2ddrawbatchtexture-sprites-order) | Nothing | [SpriteBatch](#spritebatch) |
-| [`graphics2d.drawBatch(texture, buffer, layout, order)`](#graphics2ddrawbatchtexture-buffer-layout-order) | Nothing | [SpriteBatch](#spritebatch) |
-| [`graphics2d.drawStatic(batch, x, y, order)`](#graphics2ddrawstaticbatch-x-y-order) | Nothing | [StaticSpriteBatch](#staticspritebatch) |
-| [`graphics2d.newTileLayer(textures, options)`](#graphics2dnewtilelayertextures-options) | A tile layer | [TileLayer](#tilelayer) |
+| [`graphics2d.newPixelCanvas(width, height, options)`](#graphics2dnewpixelcanvaswidth-height-options) | A pixel canvas | [PixelCanvas](#pixelcanvas2d) |
+| [`graphics2d.newParallax(texture, properties)`](#graphics2dnewparallaxtexture-properties) | A parallax layer | [Parallax](#parallax2d) |
+| [`graphics2d.draw(texture, x, y, options)`](#graphics2ddrawtexture-x-y-options) | Nothing | [Sprite](#sprite2d) |
+| [`graphics2d.newSprite(texture, properties)`](#graphics2dnewspritetexture-properties) | A sprite | [Sprite](#sprite2d) |
+| [`graphics2d.newSpriteBatch(texture)`](#graphics2dnewspritebatchtexture) | A sprite batch | [SpriteBatch](#spritebatch2d) |
+| [`graphics2d.drawBatch(texture, sprites, order)`](#graphics2ddrawbatchtexture-sprites-order) | Nothing | [SpriteBatch](#spritebatch2d) |
+| [`graphics2d.drawBatch(texture, buffer, layout, order)`](#graphics2ddrawbatchtexture-buffer-layout-order) | Nothing | [SpriteBatch](#spritebatch2d) |
+| [`graphics2d.drawStatic(batch, x, y, order)`](#graphics2ddrawstaticbatch-x-y-order) | Nothing | [StaticSpriteBatch](#staticspritebatch2d) |
+| [`graphics2d.newTileLayer(textures, options)`](#graphics2dnewtilelayertextures-options) | A tile layer | [TileLayer](#tilelayer2d) |
 | [`graphics2d.newTileMapRenderer(map)`](#graphics2dnewtilemaprenderermap) | A renderer of a Tiled map | [TileMapRenderer2D](#tilemaprenderer2d) |
 | [`graphics2d.drawRect(rect, color, order)`](#graphics2ddrawrectrect-color-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawRectOutline(rect, thickness, color, order)`](#graphics2ddrawrectoutlinerect-thickness-color-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
@@ -57,10 +57,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.drawPolygon(points, color, order)`](#graphics2ddrawpolygonpoints-color-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawPolyline(points, thickness, color, closed, order)`](#graphics2ddrawpolylinepoints-thickness-color-closed-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawStroke(points, options)`](#graphics2ddrawstrokepoints-options) | Nothing | [Shapes and lines](#shapes-and-lines) |
-| [`graphics2d.drawMesh(texture, vertices, indices, order)`](#graphics2ddrawmeshtexture-vertices-indices-order) | Nothing | [Mesh](#mesh) |
-| [`graphics2d.newMesh(texture, vertices, indices)`](#graphics2dnewmeshtexture-vertices-indices) | A mesh | [Mesh](#mesh) |
-| [`graphics2d.newGridMesh(texture, columns, rows, options)`](#graphics2dnewgridmeshtexture-columns-rows-options) | A mesh of a grid of cells | [Mesh](#mesh) |
-| [`graphics2d.newPath()`](#graphics2dnewpath) | An empty path | [Path](#path) |
+| [`graphics2d.drawMesh(texture, vertices, indices, order)`](#graphics2ddrawmeshtexture-vertices-indices-order) | Nothing | [Mesh](#mesh2d) |
+| [`graphics2d.newMesh(texture, vertices, indices)`](#graphics2dnewmeshtexture-vertices-indices) | A mesh | [Mesh](#mesh2d) |
+| [`graphics2d.newGridMesh(texture, columns, rows, options)`](#graphics2dnewgridmeshtexture-columns-rows-options) | A mesh of a grid of cells | [Mesh](#mesh2d) |
+| [`graphics2d.newPath()`](#graphics2dnewpath) | An empty path | [Path](#path2d) |
 | [`graphics2d.newPolygon(options)`](#graphics2dnewpolygonoptions) | The shape of a rounded polygon | [PolygonShape2D](#polygonshape2d) |
 | [`graphics2d.newMorph(start, finish)`](#graphics2dnewmorphstart-finish) | The shape of a morph between two polygons | [PolygonShape2D](#polygonshape2d) |
 | [`graphics2d.drawText(font, text, x, y, style)`](#graphics2ddrawtextfont-text-x-y-style) | Nothing | [Text](#text) |
@@ -77,12 +77,12 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.addTextEffect(name, effect, options)`](#graphics2daddtexteffectname-effect-options) | A connection that removes the effect | [RichText](#richtext) |
 | [`graphics2d.addTextIcon(name, texture, options)`](#graphics2daddtexticonname-texture-options) | A connection that removes the icon | [RichText](#richtext) |
 | [`graphics2d.textEffectNames()`](#graphics2dtexteffectnames) | The names of the registered text effects | [RichText](#richtext) |
-| [`graphics2d.newNineSlice(texture, options)`](#graphics2dnewnineslicetexture-options) | A nine-slice | [NineSlice](#nineslice) |
+| [`graphics2d.newNineSlice(texture, options)`](#graphics2dnewnineslicetexture-options) | A nine-slice | [NineSlice](#nineslice2d) |
 | [`graphics2d.sprite(component)`](#graphics2dspritecomponent) | A copy of the sprite of a node | [Components of nodes](#components-of-nodes) |
 | [`graphics2d.setSprite(component, sprite)`](#graphics2dsetspritecomponent-sprite) | Nothing | [Components of nodes](#components-of-nodes) |
 | [`graphics2d.setTexture(component, texture)`](#graphics2dsettexturecomponent-texture) | Nothing | [Components of nodes](#components-of-nodes) |
 | [`graphics2d.setFont(component, font)`](#graphics2dsetfontcomponent-font) | Nothing | [Components of nodes](#components-of-nodes) |
-| [`graphics2d.drawNineSlice(slice, rect, color, options)`](#graphics2ddrawninesliceslice-rect-color-options) | Nothing | [NineSlice](#nineslice) |
+| [`graphics2d.drawNineSlice(slice, rect, color, options)`](#graphics2ddrawninesliceslice-rect-color-options) | Nothing | [NineSlice](#nineslice2d) |
 | [`graphics2d.drawVector(image, x, y, options)`](#graphics2ddrawvectorimage-x-y-options) | Nothing | [Vector images](#vector-images) |
 | [`graphics2d.beginGroup(options)`](#graphics2dbegingroupoptions) | Nothing | [Groups and masks](#groups-and-masks) |
 | [`graphics2d.endGroup()`](#graphics2dendgroup) | Nothing | [Groups and masks](#groups-and-masks) |
@@ -103,7 +103,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.packMeshVertex(vertex)`](#graphics2dpackmeshvertexvertex) | The bytes of a vertex of a mesh | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
 | [`graphics2d.packLight(light)`](#graphics2dpacklightlight) | The bytes of the record of a light | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
 | [`graphics2d.pixelSize()`](#graphics2dpixelsize) | The length of a pixel of the destination | [Buffers that the GPU writes](#buffers-that-the-gpu-writes) |
-| [`graphics2d.newMaterial(shader, uniforms)`](#graphics2dnewmaterialshader-uniforms) | A material | [Material](#material) |
+| [`graphics2d.newMaterial(shader, uniforms)`](#graphics2dnewmaterialshader-uniforms) | A material | [Material](#material2d) |
 | [`graphics2d.setDebugView(name)`](#graphics2dsetdebugviewname) | Nothing | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.debugView()`](#graphics2ddebugview) | A string | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.stats()`](#graphics2dstats) | The counters of the renderer | [Statistics and inspection](#statistics-and-inspection) |
@@ -151,7 +151,7 @@ Every draw that takes an `order` table, and every options table that lists `laye
 | `sortId` | integer | `0` | Orders the draws that sort the same, lowest first, such as characters on one row of a canvas sorted by `'y'`. |
 | `visibility` | integer | `1` | Bits of the draw. A canvas whose `visibilityMask` shares no bit with them skips the draw. |
 | `blend` | string | `'alpha'` | The [blend mode](#blend-modes) of the draw. |
-| `material` | Material | none | A [custom shader material](#material) that shades the pixels of the draw. Sprites, batches, static batches, nine-slices, rectangles, lines, shapes, meshes and text take materials. Image blends, metaballs and distance fields raise `Image blends, metaballs and distance fields do not take a material.`. |
+| `material` | Material | none | A [custom shader material](#material2d) that shades the pixels of the draw. Sprites, batches, static batches, nine-slices, rectangles, lines, shapes, meshes and text take materials. Image blends, metaballs and distance fields raise `Image blends, metaballs and distance fields do not take a material.`. |
 | `partMask` | Texture | none | Recolors sprites and sprite batches by parts, as [recoloring by parts](#recoloring-by-parts) explains. Vector images and baked batches raise an error with it, and other draws ignore it. |
 | `normalMap` | Texture | none | In lit canvases, the normal map of a sprite, with the layout of its texture. |
 | `specular` | number | `0` | In lit canvases, the strength of the highlights of a normal-mapped sprite, scaled by the alpha of its normal map. It must be zero or more. |
@@ -769,7 +769,7 @@ scene.push({
 
 A sprite batch draws from up to 8 textures in one draw call. So sprites of separate images that mix in one layer, such as heroes, rocks and trees that a world sorted by y interleaves, need no atlas to share a batch. The functions `graphics2d.newSpriteBatch` and `graphics2d.drawBatch` take a list of textures. Each sprite names the one it draws from with its `texture` key, counted from 1, or with the `texture` field of a float buffer. A sprite without a size takes the size of its own texture.
 
-Every sprite also has `data`, four numbers that the [material](#material) of the draw reads in its shader as `haylen_data`. So one material and one draw call give every sprite its own phase, strength, color or frame, as the [shader guide](../graphics/shaders.md#sprite-data) describes. A batch with several textures, or with data and a material, draws with the batch program, which reads a second record for each sprite. The data of a batch of one texture without a material changes nothing and costs nothing.
+Every sprite also has `data`, four numbers that the [material](#material2d) of the draw reads in its shader as `haylen_data`. So one material and one draw call give every sprite its own phase, strength, color or frame, as the [shader guide](../graphics/shaders.md#sprite-data) describes. A batch with several textures, or with data and a material, draws with the batch program, which reads a second record for each sprite. The data of a batch of one texture without a material changes nothing and costs nothing.
 
 The textures of a batch draw with one sampler, so they share their filter, wrap and mipmaps. A batch with several textures draws without a part mask, a normal map or a distortion, and it does not bake. These errors stop such a batch:
 
@@ -982,7 +982,7 @@ Draws a rectangle with rounded corners or an ellipse, turned around its center, 
 | `borderColor` | Color | `'#00000000'` | The color of the border. A clear fill with a border draws an outline. |
 | `softness` | number | `0` | Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow. |
 
-The edge fades over one pixel of the destination, or over the softness when it is wider. A shape thinner than a pixel covers only the share of the pixels it crosses. A shape without a positive width and height draws nothing. The border of an ellipse follows its edge closely: it stays as wide as `borderWidth` on a round ellipse and within a few percent of it on a flat one. Shapes draw with the white texture through their own program, so neighbouring shapes merge into one draw call, and a shape with a `texture` draws in a call of that texture. A [material](#material) shades them through its `shape` program, where `uv` goes from 0 to 1 across the rectangle of the shape.
+The edge fades over one pixel of the destination, or over the softness when it is wider. A shape thinner than a pixel covers only the share of the pixels it crosses. A shape without a positive width and height draws nothing. The border of an ellipse follows its edge closely: it stays as wide as `borderWidth` on a round ellipse and within a few percent of it on a flat one. Shapes draw with the white texture through their own program, so neighbouring shapes merge into one draw call, and a shape with a `texture` draws in a call of that texture. A [material](#material2d) shades them through its `shape` program, where `uv` goes from 0 to 1 across the rectangle of the shape.
 
 A negative radius, border width or softness raises `A shape needs corner radii, a border width and a softness of zero or more.`. A radius table of another length raises `The option "radius" of a shape takes one radius for every corner or four, from the top-left corner clockwise.`.
 
@@ -1130,7 +1130,7 @@ Draws a surface of glass in a shape over what lies behind it: what the canvas dr
 
 The `color` of the shape multiplies the glass, and its alpha fades the whole glass. With the [blend](#blend-modes) `'premultiplied'` the `color` and the `borderColor` hold their alpha already, as those of any draw do, while the `tint` stays a straight color. Its `borderWidth` and `borderColor` draw a border over the glass along the edge. Its `kind`, `polygon`, `radius`, `rotation`, `startAngle`, `sweep` and `softness` shape it like any shape, and the edge fades over one pixel of the destination.
 
-A [material](#material) in the options replaces the look of the glass with a shader of the app. The shader runs as its `shape` program and reads the image behind the glass with `haylen_backdrop(shift)`, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The image behind is ready up to `refraction` units past the edge of the shape, so a material that reads farther sets `refraction` to how far it reads.
+A [material](#material2d) in the options replaces the look of the glass with a shader of the app. The shader runs as its `shape` program and reads the image behind the glass with `haylen_backdrop(shift)`, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The image behind is ready up to `refraction` units past the edge of the shape, so a material that reads farther sets `refraction` to how far it reads.
 
 Each glass ends the pass of its destination, renders what lies behind it into smaller images and draws in a new pass, so it costs a few passes over its own area whatever its blur, and nothing over the rest of the screen. A screen whose canvases hold glass draws into an image of its own, which reaches the swapchain at the end of the frame. A glass in a [group or mask](#groups-and-masks) reads what the group drew before it. A glass in a canvas with ambient light raises `A glass draws in a canvas without ambient light. Draw it in a canvas that begins after the lit one.`.
 
@@ -1648,11 +1648,11 @@ The components `sprite2d`, `text2d`, `frame2d` and `light2d` of [2D nodes](nodes
 
 #### graphics2d.sprite(component)
 
-Returns a copy of the [`Sprite`](#sprite) that a `sprite2d` component shows.
+Returns a copy of the [`Sprite2D`](#sprite2d) that a `sprite2d` component shows.
 
 #### graphics2d.setSprite(component, sprite)
 
-Shows a copy of the [`Sprite`](#sprite) in a `sprite2d` component, with what its properties do not describe, such as its effect or its material.
+Shows a copy of the [`Sprite2D`](#sprite2d) in a `sprite2d` component, with what its properties do not describe, such as its effect or its material.
 
 #### graphics2d.setTexture(component, texture)
 
@@ -1774,7 +1774,7 @@ Lights and occluders draw only in lit canvases, world or render target canvases 
 
 #### graphics2d.drawLight(light)
 
-Draws a light into the light map of the open lit canvas, over the lights drawn before it. The argument `light` is a [`Light`](lighting2d.md#light) from `lighting2d.newLight`, which a scene makes once, or a table with the same keys. The keys are such as `type`, `x`, `y`, `radius`, `color`, `intensity`, `rotation`, `innerConeAngle`, `outerConeAngle`, `height`, `blend`, `itemMask`, `layerMin`, `layerMax` and the shadow settings. A light whose `visible` is `false` draws nothing. Lights drawn one after another with the same blend mode and texture draw in one call, so draw the lights of one kind together.
+Draws a light into the light map of the open lit canvas, over the lights drawn before it. The argument `light` is a [`Light2D`](lighting2d.md#light2d) from `lighting2d.newLight`, which a scene makes once, or a table with the same keys. The keys are such as `type`, `x`, `y`, `radius`, `color`, `intensity`, `rotation`, `innerConeAngle`, `outerConeAngle`, `height`, `blend`, `itemMask`, `layerMin`, `layerMax` and the shadow settings. A light whose `visible` is `false` draws nothing. Lights drawn one after another with the same blend mode and texture draw in one call, so draw the lights of one kind together.
 
 Drawing a light in any other canvas raises `Lights can only be drawn in a lit canvas, a world or render target canvas with ambient light.`. A value out of its range raises an error such as `A light intensity must be zero or positive.`.
 
@@ -1799,7 +1799,7 @@ scene.push({
 
 #### graphics2d.drawOccluder(occluder)
 
-Draws an outline that blocks the lights with shadows of the open lit canvas. The argument `occluder` is an [`Occluder`](lighting2d.md#occluder) from `lighting2d.newOccluder`, or a table with its keys `points`, `closed`, `cull`, `mask`, `x`, `y`, `rotation`, `scaleX` and `scaleY`. Drawing an occluder outside a lit canvas raises `Occluders can only be drawn in a lit canvas, a world or render target canvas with ambient light.`, and too few points raise `An occluder needs at least 2 points, and 3 when it is closed.`.
+Draws an outline that blocks the lights with shadows of the open lit canvas. The argument `occluder` is an [`Occluder2D`](lighting2d.md#occluder2d) from `lighting2d.newOccluder`, or a table with its keys `points`, `closed`, `cull`, `mask`, `x`, `y`, `rotation`, `scaleX` and `scaleY`. Drawing an occluder outside a lit canvas raises `Occluders can only be drawn in a lit canvas, a world or render target canvas with ambient light.`, and too few points raise `An occluder needs at least 2 points, and 3 when it is closed.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1920,7 +1920,7 @@ Draws the lights of a buffer into the light map of the open lit canvas in one dr
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `light` | [`Light`](lighting2d.md#light) or table | a point light | The light whose blend, texture, item mask and layers every record shares, which a point or spot light without shadows is. |
+| `light` | [`Light2D`](lighting2d.md#light2d) or table | a point light | The light whose blend, texture, item mask and layers every record shares, which a point or spot light without shadows is. |
 | `lights` | `Buffer` | required | The records of the lights, each 144 bytes as `graphics2d.packLight` writes it, in a buffer of the usage `'vertex'`. |
 | `arguments` | `Buffer` | required | A buffer of the usage `'indirect'` that holds the draw record: four 32-bit counts, 4 corners, the count of lights, 0 and 0. |
 | `offset` | integer | `0` | Where the draw record starts in `arguments`, a multiple of 4. |
@@ -1965,7 +1965,7 @@ print(#vertex)
 
 #### graphics2d.packLight(light)
 
-Returns the 144 bytes of the record of a point or spot light as a string, from a [`Light`](lighting2d.md#light) or a table with its keys. A directional light or a light with shadows raises `A light of a light buffer is a point or spot light without shadows, since a canvas places directional lights and shadows for each light it draws.`.
+Returns the 144 bytes of the record of a point or spot light as a string, from a [`Light2D`](lighting2d.md#light2d) or a table with its keys. A directional light or a light with shadows raises `A light of a light buffer is a point or spot light without shadows, since a canvas places directional lights and shadows for each light it draws.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2017,7 +2017,7 @@ Returns a table with the counters of the renderer for the current frame. The dra
 | `instances` | Sprite instances uploaded to the GPU. |
 | `vertices` | Mesh and polygon vertices uploaded. |
 | `indices` | Mesh and polygon indices uploaded. |
-| `pathBuilds` | Fills and strokes of [paths](#path) whose triangles were built, which is 0 in a frame whose paths draw as they did before. |
+| `pathBuilds` | Fills and strokes of [paths](#path2d) whose triangles were built, which is 0 in a frame whose paths draw as they did before. |
 | `lights` | Lights drawn. |
 | `occluders` | Occluders drawn. |
 | `shadows` | Shadow maps cast, one per light with shadows. |
@@ -2107,15 +2107,15 @@ scene.push({
 })
 ```
 
-## Camera
+## Camera2D
 
-A `Camera` shows a part of the world for `graphics2d.beginWorld` and `graphics2d.beginTarget`. Its `position` is the point of the world it shows. A [camera rig](#camerarig2d) moves that position after a target, and `camera:update` advances the shake and the rotation smoothing. The [rendering guide](../2d/graphics.md#cameras-and-parallax) explains how following works. Vector and rectangle properties return copies, so assign a new value instead of changing a field of the returned one.
+A `Camera2D` shows a part of the world for `graphics2d.beginWorld` and `graphics2d.beginTarget`. Its `position` is the point of the world it shows. A [camera rig](#camerarig2d) moves that position after a target, and `camera:update` advances the shake and the rotation smoothing. The [rendering guide](../2d/graphics.md#cameras-and-parallax) explains how following works. Vector and rectangle properties return copies, so assign a new value instead of changing a field of the returned one.
 
 The methods measure the view with the screen, the visible design area of `viewport.visibleRect()`, and a `viewport` is a rectangle of that screen in design coordinates. Screen points, such as the pointer positions of [`haylen.input`](input.md), are in the same design coordinates. A render target canvas measures the view with the target instead, so for a camera used with `graphics2d.beginTarget` the methods describe the screen view unless the camera has a viewport.
 
 ### graphics2d.newCamera()
 
-Returns a new `Camera` at 0, 0 with zoom 1. Without a viewport, its view always follows the current visible design area, so it stays right when the window is resized.
+Returns a new `Camera2D` at 0, 0 with zoom 1. Without a viewport, its view always follows the current visible design area, so it stays right when the window is resized.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2134,7 +2134,7 @@ scene.push({
 
 ### graphics2d.blendCameras(from, to, amount)
 
-Returns a new `Camera` between the views of `from` and `to`, where an `amount` of 0 gives the view of `from` and 1 the view of `to`. The position, offset, rotation and viewport move in a straight line, and the zoom changes at a steady rate. The result takes the other settings of `to`. Tween `amount` for a smooth cut between two cameras, such as from the player to a boss.
+Returns a new `Camera2D` between the views of `from` and `to`, where an `amount` of 0 gives the view of `from` and 1 the view of `to`. The position, offset, rotation and viewport move in a straight line, and the zoom changes at a steady rate. The result takes the other settings of `to`. Tween `amount` for a smooth cut between two cameras, such as from the player to a boss.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2890,13 +2890,13 @@ local rig = graphics2d.newCameraRig('rail', graphics2d.newCamera(), {rail = {0, 
 print(rig:project(500, 100))
 ```
 
-## PixelCanvas
+## PixelCanvas2D
 
-A `PixelCanvas` renders pixel art at a low resolution and draws it scaled up, scrolling smoothly while every pixel stays whole, as the [rendering guide](../2d/graphics.md#cameras-and-parallax) explains.
+A `PixelCanvas2D` renders pixel art at a low resolution and draws it scaled up, scrolling smoothly while every pixel stays whole, as the [rendering guide](../2d/graphics.md#cameras-and-parallax) explains.
 
 ### graphics2d.newPixelCanvas(width, height, options)
 
-Returns a new `PixelCanvas` of `width` by `height` pixels. The option `smooth`, `true` by default, shifts the image by the part of a pixel that the camera lies between. A size under one pixel raises `A pixel canvas needs a width and a height of one pixel or more.`, a side longer than the largest texture of the device less a border of one pixel on each side raises `A pixel canvas has at most <largest> pixels on a side on this device, and <width> by <height> pixels is larger.`, and a size that is not a 32-bit integer raises a `bad argument` error that ends with `integer out of range`.
+Returns a new `PixelCanvas2D` of `width` by `height` pixels. The option `smooth`, `true` by default, shifts the image by the part of a pixel that the camera lies between. A size under one pixel raises `A pixel canvas needs a width and a height of one pixel or more.`, a side longer than the largest texture of the device less a border of one pixel on each side raises `A pixel canvas has at most <largest> pixels on a side on this device, and <width> by <height> pixels is larger.`, and a size that is not a 32-bit integer raises a `bad argument` error that ends with `integer out of range`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2983,13 +2983,13 @@ local pixels = graphics2d.newPixelCanvas(160, 90)
 print(pixels:fraction())
 ```
 
-## Parallax
+## Parallax2D
 
-A `Parallax` is a layer that scrolls at its own rate as the camera moves, which suggests depth, for any texture and outside Tiled maps too. It draws its texture at its position moved by its offset, and repeats it on the axes that repeat until it covers the part of the world that the camera shows. Vector and rectangle properties return copies.
+A `Parallax2D` is a layer that scrolls at its own rate as the camera moves, which suggests depth, for any texture and outside Tiled maps too. It draws its texture at its position moved by its offset, and repeats it on the axes that repeat until it covers the part of the world that the camera shows. Vector and rectangle properties return copies.
 
 ### graphics2d.newParallax(texture, properties)
 
-Returns a new `Parallax` that draws `texture`. The table `properties` is optional and holds properties of the layer from the table below, each assigned through its setter, so a misspelled key raises `The type "haylen.Parallax" has no writable property "<key>".`.
+Returns a new `Parallax2D` that draws `texture`. The table `properties` is optional and holds properties of the layer from the table below, each assigned through its setter, so a misspelled key raises `The type "haylen.Parallax2D" has no writable property "<key>".`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -3141,9 +3141,9 @@ scene.push({
 })
 ```
 
-## Sprite
+## Sprite2D
 
-A sprite is one textured quad. Draw a texture once with `graphics2d.draw`, or keep a `Sprite` value that describes the quad and draws it with `sprite:draw()`.
+A sprite is one textured quad. Draw a texture once with `graphics2d.draw`, or keep a `Sprite2D` value that describes the quad and draws it with `sprite:draw()`.
 
 ### graphics2d.draw(texture, x, y, options)
 
@@ -3206,7 +3206,7 @@ scene.push({
 
 ### graphics2d.newSprite(texture, properties)
 
-Returns a new `Sprite` of `texture`. The table `properties` is optional and holds properties of the sprite from the table below, each assigned through its setter, so a misspelled key raises `The type "haylen.Sprite" has no writable property "<key>".`.
+Returns a new `Sprite2D` of `texture`. The table `properties` is optional and holds properties of the sprite from the table below, each assigned through its setter, so a misspelled key raises `The type "haylen.Sprite2D" has no writable property "<key>".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -3259,7 +3259,7 @@ Vector and color properties return copies, so assign a new value instead of chan
 | `normalMap`, `specular`, `shininess`, `emission`, `lightMask`, `unshaded` | | `nil`, `0`, `32`, `0`, `1`, `false` | The lighting in lit canvases, as the [draw order](#draw-order) describes. |
 | `distortion` | number | `0` | Bends the image of the canvas instead of drawing colors, as [distortion](#distortion) explains. |
 
-Reading or writing any other key raises `The type "haylen.Sprite" has no member "<key>".` or `The type "haylen.Sprite" has no writable property "<key>".`.
+Reading or writing any other key raises `The type "haylen.Sprite2D" has no member "<key>".` or `The type "haylen.Sprite2D" has no writable property "<key>".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -3312,13 +3312,13 @@ scene.push({
 })
 ```
 
-## SpriteBatch
+## SpriteBatch2D
 
-A `SpriteBatch` holds many sprites that share one texture, or up to 8 textures, and draws them in one call. The sprites live in C++, and scripts change only the sprites that move. Indices count from 1. The [rendering guide](../2d/graphics.md#sprites-sprite-batches-and-static-batches) compares batches with single sprites and static batches.
+A `SpriteBatch2D` holds many sprites that share one texture, or up to 8 textures, and draws them in one call. The sprites live in C++, and scripts change only the sprites that move. Indices count from 1. The [rendering guide](../2d/graphics.md#sprites-sprite-batches-and-static-batches) compares batches with single sprites and static batches.
 
 ### graphics2d.newSpriteBatch(texture)
 
-Returns a new `SpriteBatch` of `texture`. The argument may also be a list of up to 8 textures, whose sprites still draw in one call, as [batches of several textures](#batches-of-several-textures) explain. An empty list raises `A sprite batch needs a texture.`.
+Returns a new `SpriteBatch2D` of `texture`. The argument may also be a list of up to 8 textures, whose sprites still draw in one call, as [batches of several textures](#batches-of-several-textures) explain. An empty list raises `A sprite batch needs a texture.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -3374,7 +3374,7 @@ An unknown name raises an error that ends with `(unknown value '<name>')`, an em
 
 ### graphics2d.drawBatch(texture, sprites, order)
 
-Draws a list of sprite tables that share `texture` as one batch, without keeping them in a `SpriteBatch`. The argument `texture` may also be a list of textures, which each sprite picks from with its `texture` key. Each sprite table takes the keys of [sprite tables](#sprite-tables). The table `order` is an optional [draw order](#draw-order). An empty list draws nothing. Use a `SpriteBatch` instead when most sprites stay the same from frame to frame.
+Draws a list of sprite tables that share `texture` as one batch, without keeping them in a `SpriteBatch2D`. The argument `texture` may also be a list of textures, which each sprite picks from with its `texture` key. Each sprite table takes the keys of [sprite tables](#sprite-tables). The table `order` is an optional [draw order](#draw-order). An empty list draws nothing. Use a `SpriteBatch2D` instead when most sprites stay the same from frame to frame.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -3611,7 +3611,7 @@ scene.push({
 
 ### batch:bake()
 
-Copies the sprites into a [`StaticSpriteBatch`](#staticspritebatch) on the GPU, which draws every frame without uploading sprite data again. Later changes to the batch do not reach the baked copy. An empty batch raises `A static batch needs a texture and at least one sprite.`. A batch with several textures or with sprite data raises `A sprite batch with several textures or sprite data does not bake. Draw it as a sprite batch instead.`.
+Copies the sprites into a [`StaticSpriteBatch2D`](#staticspritebatch2d) on the GPU, which draws every frame without uploading sprite data again. Later changes to the batch do not reach the baked copy. An empty batch raises `A static batch needs a texture and at least one sprite.`. A batch with several textures or with sprite data raises `A sprite batch with several textures or sprite data does not bake. Draw it as a sprite batch instead.`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -3632,9 +3632,9 @@ scene.push({
 })
 ```
 
-## StaticSpriteBatch
+## StaticSpriteBatch2D
 
-A `StaticSpriteBatch` is the copy on the GPU that `batch:bake()` makes. It draws in one draw call without uploading anything, and its offset moves it without baking again.
+A `StaticSpriteBatch2D` is the copy on the GPU that `batch:bake()` makes. It draws in one draw call without uploading anything, and its offset moves it without baking again.
 
 ### graphics2d.drawStatic(batch, x, y, order)
 
@@ -3699,13 +3699,13 @@ batch:add({x = 100, y = 100, width = 50, height = 50})
 print(batch:bake():texture() == graphics.whiteTexture())
 ```
 
-## TileLayer
+## TileLayer2D
 
-A `TileLayer` shows a frame in each of its cells: a region of one of its textures named by an id from 1, where 0 is an empty cell. Cells are kept in chunks of `chunkSize` by `chunkSize` cells in a hash map, so negative cells work, and a sparse or endless world costs memory only where cells were set. Each chunk bakes into one static batch for each texture its cells use, the first time it draws after one of its cells changed. So changing a cell bakes only its chunk again, and a draw leaves out the chunks outside the area the open canvas shows. Chunks draw row by row from the top. Maps made in the Tiled editor draw through a [`TileMapRenderer2D`](#tilemaprenderer2d) instead, which adds orientations, animated tiles and objects.
+A `TileLayer2D` shows a frame in each of its cells: a region of one of its textures named by an id from 1, where 0 is an empty cell. Cells are kept in chunks of `chunkSize` by `chunkSize` cells in a hash map, so negative cells work, and a sparse or endless world costs memory only where cells were set. Each chunk bakes into one static batch for each texture its cells use, the first time it draws after one of its cells changed. So changing a cell bakes only its chunk again, and a draw leaves out the chunks outside the area the open canvas shows. Chunks draw row by row from the top. Maps made in the Tiled editor draw through a [`TileMapRenderer2D`](#tilemaprenderer2d) instead, which adds orientations, animated tiles and objects.
 
 ### graphics2d.newTileLayer(textures, options)
 
-Returns a new `TileLayer`, a grid of cells that code fills, such as a generated cave or a streamed world. The argument `textures` is a texture or a list of them, and `options` is an optional table:
+Returns a new `TileLayer2D`, a grid of cells that code fills, such as a generated cave or a streamed world. The argument `textures` is a texture or a list of them, and `options` is an optional table:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3996,9 +3996,9 @@ scene.push({
 })
 ```
 
-## Mesh
+## Mesh2D
 
-A mesh is a set of textured triangles. Draw triangles once with `graphics2d.drawMesh`, or keep a `Mesh` with its texture, its vertices and its triangles between draws. A deformation reads the rest positions once with `mesh:readPositions`. Then it writes the moved ones every frame with `mesh:setPositions`, one call each across the Lua boundary. A draw copies the vertices into the streaming buffer of the renderer without building anything again.
+A mesh is a set of textured triangles. Draw triangles once with `graphics2d.drawMesh`, or keep a `Mesh2D` with its texture, its vertices and its triangles between draws. A deformation reads the rest positions once with `mesh:readPositions`. Then it writes the moved ones every frame with `mesh:setPositions`, one call each across the Lua boundary. A draw copies the vertices into the streaming buffer of the renderer without building anything again.
 
 ### graphics2d.drawMesh(texture, vertices, indices, order)
 
@@ -4028,7 +4028,7 @@ scene.push({
 
 ### graphics2d.newMesh(texture, vertices, indices)
 
-Returns a new `Mesh` that keeps its triangles in C++ between draws, with the vertices and indices that [`graphics2d.drawMesh`](#graphics2ddrawmeshtexture-vertices-indices-order) takes. The argument `texture` can be `nil` for solid colors. A count of indices that is not a multiple of three raises `A mesh lists its triangles as three indices each, and <count> is not a multiple of three.`, and an index past the last vertex raises `Mesh index refers to a vertex that does not exist.`.
+Returns a new `Mesh2D` that keeps its triangles in C++ between draws, with the vertices and indices that [`graphics2d.drawMesh`](#graphics2ddrawmeshtexture-vertices-indices-order) takes. The argument `texture` can be `nil` for solid colors. A count of indices that is not a multiple of three raises `A mesh lists its triangles as three indices each, and <count> is not a multiple of three.`, and an index past the last vertex raises `Mesh index refers to a vertex that does not exist.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -4039,7 +4039,7 @@ print(triangle.vertexCount, triangle.indexCount)
 
 ### graphics2d.newGridMesh(texture, columns, rows, options)
 
-Returns a new `Mesh` of `columns` by `rows` cells, the start of a free-form deformation such as a waving flag or a squashed jelly. The table `options` is optional:
+Returns a new `Mesh2D` of `columns` by `rows` cells, the start of a free-form deformation such as a waving flag or a squashed jelly. The table `options` is optional:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -4173,15 +4173,15 @@ scene.push({
 })
 ```
 
-## Path
+## Path2D
 
-A `Path` is a shape made of lines, curves and arcs, which fills and strokes with edges that fade over one pixel of the destination. Its outlines can cross themselves, overlap each other and cut holes, and the fill rule decides what lies inside. The [rendering guide](../2d/graphics.md#paths) explains how a path is tessellated and kept. A path keeps its triangles between draws, so a path that draws again at the same scale only copies them. That holds also when its commands are cleared and given again unchanged, so a path built every frame costs no more than a kept one while it stays the same.
+A `Path2D` is a shape made of lines, curves and arcs, which fills and strokes with edges that fade over one pixel of the destination. Its outlines can cross themselves, overlap each other and cut holes, and the fill rule decides what lies inside. The [rendering guide](../2d/graphics.md#paths) explains how a path is tessellated and kept. A path keeps its triangles between draws, so a path that draws again at the same scale only copies them. That holds also when its commands are cleared and given again unchanged, so a path built every frame costs no more than a kept one while it stays the same.
 
 Every command returns the path, so calls chain, such as `path:moveTo(0, 0):lineTo(100, 0):close()`. Angles are in radians, measured clockwise on the screen from the x axis, where y grows downward.
 
 ### graphics2d.newPath()
 
-Returns a new empty `Path`.
+Returns a new empty `Path2D`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -4428,7 +4428,7 @@ Returns whether the point lies inside the shape that fills `rect`, such as for a
 
 ### polygon:trace(rect, path)
 
-Adds the outline of the shape that fills `rect` to the [`Path`](#path) `path` as one closed outline of curves, and returns the path, which fills, strokes and carries text like any path.
+Adds the outline of the shape that fills `rect` to the [`Path2D`](#path2d) `path` as one closed outline of curves, and returns the path, which fills, strokes and carries text like any path.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -4444,7 +4444,7 @@ A `TextPath2D` is a line that text follows, such as the curve of a banner, the r
 
 ### graphics2d.newTextPath(source, options)
 
-Returns a new `TextPath2D` that follows the source: a list of points, a [`Path`](#path) with one outline, or a `Spline2D` of [`haylen.math`](math.md). The curves and arcs of a path or a spline turn into lines within `tolerance` of them.
+Returns a new `TextPath2D` that follows the source: a list of points, a [`Path2D`](#path2d) with one outline, or a `Spline2D` of [`haylen.math`](math.md). The curves and arcs of a path or a spline turn into lines within `tolerance` of them.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4921,13 +4921,13 @@ end
 print(#laid.links, laid.links[1].link)
 ```
 
-## NineSlice
+## NineSlice2D
 
-A `NineSlice` is a frame made of nine regions of a texture, which draws at any size while its corners keep their shape. Make one with `graphics2d.newNineSlice` or with `atlas:slice(name)` of [`haylen.animation2d`](animation2d.md), and draw it with `graphics2d.drawNineSlice`. The [rendering guide](../2d/graphics.md#nine-slices) gives every rule of how the pieces lay out. Vector and rectangle properties return copies, so assign a new value instead of changing a returned one.
+A `NineSlice2D` is a frame made of nine regions of a texture, which draws at any size while its corners keep their shape. Make one with `graphics2d.newNineSlice` or with `atlas:slice(name)` of [`haylen.animation2d`](animation2d.md), and draw it with `graphics2d.drawNineSlice`. The [rendering guide](../2d/graphics.md#nine-slices) gives every rule of how the pieces lay out. Vector and rectangle properties return copies, so assign a new value instead of changing a returned one.
 
 ### graphics2d.newNineSlice(texture, options)
 
-Returns a new `NineSlice` of `texture`. The table `options` is required. Give either `borders`, which cut `source` into nine regions, or `pieces`, which lists the nine regions directly:
+Returns a new `NineSlice2D` of `texture`. The table `options` is required. Give either `borders`, which cut `source` into nine regions, or `pieces`, which lists the nine regions directly:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -5018,13 +5018,13 @@ for _, patch in ipairs(panel:layout({0, 0, 300, 120}, 0.5)) do
 end
 ```
 
-## Material
+## Material2D
 
-A `Material` shades draws with a custom shader and holds values for the uniforms and textures of the shader, which it sets by the names the shader declares them with. The `material` key of a [draw order](#draw-order), of a sprite and of the `materials` of a post-process applies it. A draw copies the values when it is made. The [shader guide](../graphics/shaders.md) explains how to write and compile shaders. Materials compare equal with `==` when they are the same material.
+A `Material2D` shades draws with a custom shader and holds values for the uniforms and textures of the shader, which it sets by the names the shader declares them with. The `material` key of a [draw order](#draw-order), of a sprite and of the `materials` of a post-process applies it. A draw copies the values when it is made. The [shader guide](../graphics/shaders.md) explains how to write and compile shaders. Materials compare equal with `==` when they are the same material.
 
 ### graphics2d.newMaterial(shader, uniforms)
 
-Returns a new `Material` that shades draws with `shader`, a `Shader` that [`haylen.assets`](assets.md#assetsshaderpath) loads from a `.shader` file compiled by the tooling. The table `uniforms` is optional and holds first values by name, which `material:set` takes one by one. A key of it that is not a string raises a `bad argument` error that ends with `uniform names must be strings`. A shader without the variants that the draws of a material ask for raises `The shader "<name>" holds no variant of one program for every kind of draw. Compile it from a source that declares one "@program" and includes "haylen/material.glsl".`, and no shader raises `A material needs a shader.`.
+Returns a new `Material2D` that shades draws with `shader`, a `Shader` that [`haylen.assets`](assets.md#assetsshaderpath) loads from a `.shader` file compiled by the tooling. The table `uniforms` is optional and holds first values by name, which `material:set` takes one by one. A key of it that is not a string raises a `bad argument` error that ends with `uniform names must be strings`. A shader without the variants that the draws of a material ask for raises `The shader "<name>" holds no variant of one program for every kind of draw. Compile it from a source that declares one "@program" and includes "haylen/material.glsl".`, and no shader raises `A material needs a shader.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -5139,7 +5139,7 @@ print(field.columns, field.cellSize.x)
 | `area` | Rect | read | The rectangle of the world that the field covers. |
 | `columns`, `rows` | integer | read | The cells across and down the area. |
 | `cellSize` | Vec2 | read | The size of one cell in world units. |
-| `texture` | Texture | read | The distances of the last build, one half float channel in world units that blends between the cells, or an invalid texture before the first build. A custom shader of a [material](#material) reads it at `(point - area.xy) / area.zw`. |
+| `texture` | Texture | read | The distances of the last build, one half float channel in world units that blends between the cells, or an invalid texture before the first build. A custom shader of a [material](#material2d) reads it at `(point - area.xy) / area.zw`. |
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -5155,7 +5155,7 @@ Measures the shapes and writes the texture, replacing what the field held. The t
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `occluders` | list of Occluder | [Occluders](lighting2d.md#occluder), or tables of their properties, through their position, rotation and scale. A closed occluder has an inside and an open one is only its edges. |
+| `occluders` | list of Occluder | [Occluders](lighting2d.md#occluder2d), or tables of their properties, through their position, rotation and scale. A closed occluder has an inside and an open one is only its edges. |
 | `circles` | list of Circle | Circles, such as `{center = {x, y}, radius = r}`. |
 | `boxes` | list of Rect | Rectangles. |
 

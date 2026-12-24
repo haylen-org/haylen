@@ -29,7 +29,7 @@ Haylen has several ways to draw 2D objects. Pick the one that fits what you draw
 | Need | Use |
 | --- | --- |
 | Things that change shape every frame, such as a debug line or an aiming arc. | The draw functions of [`haylen.graphics2d`](../lua-api/graphics2d.md), called in every frame. |
-| Many separate sprites of one texture, such as bullets, coins or grass. | A [sprite batch](../lua-api/graphics2d.md#spritebatch), or an animated batch of [`haylen.animation2d`](animation.md) when they animate. |
+| Many separate sprites of one texture, such as bullets, coins or grass. | A [sprite batch](../lua-api/graphics2d.md#spritebatch2d), or an animated batch of [`haylen.animation2d`](animation.md) when they animate. |
 | Objects made of parts that move together, such as vehicles, characters with equipment and units with labels. | A node tree. |
 
 A tree keeps its objects from one frame to the next. You change only what moved, and the tree does the rest in C++. However many nodes it holds, a tree costs one call from Lua per frame: `tree:draw()`.
@@ -628,7 +628,7 @@ The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hp
 ```cpp
 #include <memory>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -658,6 +658,6 @@ class Garage final : public haylen::core::Scene {
   private:
     std::shared_ptr<haylen::nodes2d::NodeTree2D> tree;
     haylen::nodes2d::Node2D turret;
-    haylen::graphics2d::Camera camera;
+    haylen::graphics2d::Camera2D camera;
 };
 ```

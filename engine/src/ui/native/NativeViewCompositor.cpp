@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -293,8 +293,8 @@ void NativeViewCompositor::drawOverlay(std::size_t index, std::uint32_t layer, c
     }
 
     Overlay& overlay = overlays[index];
-    graphics2d::Camera camera;
-    camera.anchor = graphics2d::Camera::Anchor::TopLeft;
+    graphics2d::Camera2D camera;
+    camera.anchor = graphics2d::Camera2D::Anchor::TopLeft;
     camera.position = {(area.x - mapping.origin.x) / mapping.scale.x, (area.y - mapping.origin.y) / mapping.scale.y};
     camera.setZoom(mapping.scale);
     renderer.beginTarget(overlay.target, camera, {.clear = math::Color::transparent(), .debugDrawings = false});

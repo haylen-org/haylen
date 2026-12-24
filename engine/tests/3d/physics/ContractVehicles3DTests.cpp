@@ -7,12 +7,12 @@
 #include "RacerPlugin.h"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Vehicles3DClient.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Names.hpp"
@@ -34,7 +34,7 @@ class ContractVehicles3DTest : public ::testing::Test {
         nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
         world = physics().getWorld(*nodesWorld);
         tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
-        static_cast<void>(world->addBody({.type = Body::Type::Static, .shape = makeBox({400.0F, 1.0F, 400.0F}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F}));
+        static_cast<void>(world->addBody({.type = Body3D::Type::Static, .shape = makeBox({400.0F, 1.0F, 400.0F}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F}));
         racerObject = app.engine().findObject(core::Names::intern(TEST_RACER_SERVICE));
     }
 
@@ -92,7 +92,7 @@ class ContractVehicles3DTest : public ::testing::Test {
 
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-racer", .entry = &haylen_plugin_c_racer}}}};
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World> world;
+    std::shared_ptr<PhysicsWorld3D> world;
     std::shared_ptr<nodes3d::NodeTree3D> tree;
     HaylenObject racerObject{};
 };

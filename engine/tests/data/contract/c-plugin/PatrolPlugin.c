@@ -210,7 +210,7 @@ static HaylenResult patrolsBake3D(PatrolsState* state, HaylenError* error) {
     const HaylenNavigation3DBackends3DTable* backends = (const HaylenNavigation3DBackends3DTable*)state->backends3d.table;
     const HaylenString ground = patrolsText("ground");
     HaylenObject recast;
-    HaylenNavigation3DGeometry3D geometry;
+    HaylenNavigation3DNavGeometry3D geometry;
     HaylenNavigation3DBakeSettings3D settings;
     HaylenResult result = backends->find(state->backends3d.self, patrolsText("recast"), &recast, error);
     if (result != HAYLEN_RESULT_OK) {
@@ -218,7 +218,7 @@ static HaylenResult patrolsBake3D(PatrolsState* state, HaylenError* error) {
     }
 
     memset(&geometry, 0, sizeof geometry);
-    geometry.header.type = HAYLEN_NAVIGATION3D_GEOMETRY3D_TYPE;
+    geometry.header.type = HAYLEN_NAVIGATION3D_NAV_GEOMETRY3D_TYPE;
     geometry.areas = &ground;
     geometry.areasCount = 1;
     geometry.vertices = vertices;

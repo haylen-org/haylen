@@ -406,15 +406,15 @@ The compute programs move the cloth and write the vertices of its mesh on a devi
 
 ## Modules of plugins
 
-A plugin of any language adds a module of particles to the registry `haylen.particles3d.Modules`, and an emitter or an effect file runs it by its name in `modules`. The module gets the particles of an update as data views that share their memory, the positions, velocities, ages and lifetimes, and changes them in place, such as a wind of the app that blows every effect alike. The [plugin contract](../reference/contract.md) lists its functions.
+A plugin of any language adds a module of particles to the registry `haylen.particles3d.Modules3D`, and an emitter or an effect file runs it by its name in `modules`. The module gets the particles of an update as data views that share their memory, the positions, velocities, ages and lifetimes, and changes them in place, such as a wind of the app that blows every effect alike. The [plugin contract](../reference/contract.md) lists its functions.
 
 ```cpp
-#include "haylen/3d/particles/ModuleProvider.hpp"
+#include "haylen/3d/particles/Module3DProvider.hpp"
 #include "varn/dataview/DataView.h"
 
-class Wind final : public haylen::particles3d::ModuleProvider {
+class Wind final : public haylen::particles3d::Module3DProvider {
   public:
-    void update(const haylen::particles3d::ModuleClient::Step& step) override {
+    void update(const haylen::particles3d::Module3DClient::Step& step) override {
         const auto velocities = varn::dataview::DataView::share(step.velocities);
         for (haylen::math::Vec3& velocity : std::span(reinterpret_cast<haylen::math::Vec3*>(velocities.data()), step.count)) {
             velocity.x += 2.0F * step.deltaSeconds;
@@ -475,7 +475,7 @@ This class of an engine part hangs a sail from its upper edge and tells where it
 #include <cstring>
 
 #include "haylen/3d/particles/Cloths3DClient.hpp"
-#include "haylen/3d/particles/Simulation3D.hpp"
+#include "haylen/3d/particles/SimulationMode3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/platform/DataViewsClient.hpp"
 
@@ -488,7 +488,7 @@ class Sail final {
         options.mesh = sheet;
         options.hasPinnedBox = true;
         options.pinnedBox = edge;
-        options.simulation = haylen::particles3d::Simulation3D::Cpu;
+        options.simulation = haylen::particles3d::SimulationMode3D::Cpu;
         cloth = cloths.create(owner, options);
         places = views.allocate(sizeof(haylen::math::Vec3) * cloths.describe(cloth).vertexCount);
     }
@@ -658,14 +658,14 @@ A cloth costs its points times its `substeps` times its `iterations` in each ste
 
 ## From C++
 
-The classes live in `engine/include/haylen/3d/particles/`. The plugin `Particles3DPlugin` makes what draws and what simulates on the GPU, whose support `getSupport` tells, and an `Emitter3D` made without it only simulates on the CPU.
+The classes live in `engine/include/haylen/3d/particles/`. The plugin `Particles3DPlugin` makes what draws and what simulates on the GPU, whose support `getSupport` tells, and an `ParticleEmitter3D` made without it only simulates on the CPU.
 
 ```cpp
-#include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 
-std::shared_ptr<haylen::particles3d::Emitter3D> addDust(haylen::core::Engine& engine, haylen::graphics3d::RenderWorld3D& world) {
+std::shared_ptr<haylen::particles3d::ParticleEmitter3D> addDust(haylen::core::Engine& engine, haylen::graphics3d::RenderWorld3D& world) {
     haylen::particles3d::EmitterConfig3D config;
     config.shape = haylen::particles3d::EmitterConfig3D::Shape::Hemisphere;
     config.shapeSize.x = 2.0F;

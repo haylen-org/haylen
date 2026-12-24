@@ -2,9 +2,9 @@
 
 #include <utility>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -19,8 +19,8 @@ void PixelReads::add(const graphics::Texture& texture, const math::Rect2D& sourc
 
 // The pixel draws alone over a cleared target, so the target holds its color and alpha as the picture does.
 void PixelReads::render(graphics2d::Renderer2D& renderer, graphics::Device& device) {
-    graphics2d::Camera camera;
-    camera.anchor = graphics2d::Camera::Anchor::TopLeft;
+    graphics2d::Camera2D camera;
+    camera.anchor = graphics2d::Camera2D::Anchor::TopLeft;
     for (Read& read : waiting) {
         if (read.owner.isEnded()) {
             continue;

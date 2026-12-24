@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -56,7 +56,7 @@ class SpriteAnimator2D final : public std::enable_shared_from_this<SpriteAnimato
     void step(std::uint32_t ticks);
 
     // The frame the current animation shows, or nothing without a current animation.
-    [[nodiscard]] const SpriteFrame* getShownFrame() const;
+    [[nodiscard]] const SpriteFrame2D* getShownFrame() const;
 
     [[nodiscard]] const std::string& getCurrent() const noexcept {
         return current;

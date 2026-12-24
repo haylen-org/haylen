@@ -42,7 +42,7 @@ TrackedVehicle3D* Vehicle3D::getTracked() const {
     return tracked != nullptr && tracked->isValid() ? tracked.get() : nullptr;
 }
 
-std::optional<Body> Vehicle3D::getBody() const {
+std::optional<Body3D> Vehicle3D::getBody() const {
     if (const WheeledVehicle3D* wheeled = getWheeled()) {
         return wheeled->getBody();
     }

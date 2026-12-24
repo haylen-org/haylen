@@ -6,7 +6,7 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
@@ -15,7 +15,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // Muffles the voices of a mixer that obstacles of a 3D world hide from the listener, like a sound behind a wall or a pillar. After every step the world casts, in one batch, five rays from the listener to each voice it follows: one to the voice and four to points `spread` meters around it, so an obstacle that hides part of the voice blocks part of its sound. The share of the rays that hit a body moves the occlusion of the voice toward that share times `direct` for its direct sound and times `reverb` for what it sends to reverb buses, over about `smoothing` seconds, so a voice that passes behind a pillar fades instead of snapping. Rays ignore the bodies of `ignore`, such as the body of the player and the bodies that make the sounds, the bodies outside `mask` and sensors unless `sensors` is true. A voice that ends leaves on its own, and a voice that leaves or that the occlusion still follows when it is destroyed hears no obstacle again. The occlusion acts every step of its world until it is destroyed, which the end of its world does too.
 class SoundOcclusion3D final {
@@ -27,14 +27,14 @@ class SoundOcclusion3D final {
         float smoothing = 0.1F;
         std::uint32_t mask = ~std::uint32_t{0};
         bool sensors = false;
-        std::vector<Body> ignore{};
+        std::vector<Body3D> ignore{};
     };
 
     // The rays that the occlusion casts for each voice.
     static constexpr std::size_t kRaysPerVoice = 5;
 
     // Throws `std::invalid_argument` with a sentence that names the option for a `direct` or `reverb` outside 0 to 1 and a negative or infinite `spread` or `smoothing` and a body to ignore that is not a live body of the world, and `std::logic_error` for a destroyed world.
-    SoundOcclusion3D(World& owner, audio::MixerClient sounds, Options settings);
+    SoundOcclusion3D(PhysicsWorld3D& owner, audio::MixerClient sounds, Options settings);
     ~SoundOcclusion3D();
 
     SoundOcclusion3D(const SoundOcclusion3D&) = delete;
@@ -87,7 +87,7 @@ class SoundOcclusion3D final {
     // Returns the emitter of a voice that plays in the world, or nothing for a voice that ended or plays elsewhere.
     [[nodiscard]] std::optional<audio::SpatializerClient::Emitter> findWorldEmitter(HaylenHandle voice) const;
 
-    World& world;
+    PhysicsWorld3D& world;
     audio::MixerClient mixer;
     Options options;
     core::Connection hook;

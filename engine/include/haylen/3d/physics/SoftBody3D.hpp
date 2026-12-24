@@ -6,8 +6,8 @@
 #include <span>
 #include <string_view>
 
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/CollisionFilter.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -17,7 +17,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // Handle to a soft body of a 3D world, a cloth, a rope or a soft volume whose vertices the world moves in every step, in meters, kilograms and seconds. Its vertices collide with the rigid bodies of the world and push them, while the queries of the world, sensors and virtual characters find rigid bodies alone. Handles stay cheap to copy, report `false` from `isValid` once the soft body or its world is destroyed, and throw `std::logic_error` when used after that. Every vertex goes by its index in the template.
 class SoftBody3D final {
@@ -37,13 +37,13 @@ class SoftBody3D final {
         float vertexRadius = 0.0F;
         bool sleepEnabled = true;
         bool doubleSided = false;
-        CollisionFilter filter{};
+        CollisionFilter3D filter{};
 
         // Throws `std::invalid_argument` with a sentence that names the option for a missing template or one of another backend than `backend`, a rotation that is not of length one, values that are not finite, iterations outside 1 to `kMaxIterations` and values below zero.
         void validate(std::string_view backend) const;
     };
 
-    // The numbers of a soft body that `Simulation` reads and writes. The volume of a closed surface only reads.
+    // The numbers of a soft body that `Simulation3D` reads and writes. The volume of a closed surface only reads.
     enum class Value : std::uint8_t {
         Pressure,
         LinearDamping,
@@ -66,7 +66,7 @@ class SoftBody3D final {
 
     SoftBody3D() = default;
     // A handle names its world by the key of its slot and generation and its soft body by the id of the simulation.
-    SoftBody3D(World* owner, std::uint64_t worldKey, std::uint64_t softBodyId) noexcept : world(owner), key(worldKey), id(softBodyId) {}
+    SoftBody3D(PhysicsWorld3D* owner, std::uint64_t worldKey, std::uint64_t softBodyId) noexcept : world(owner), key(worldKey), id(softBodyId) {}
 
     static void describe(core::TypeBuilder<SoftBody3D>& type);
 
@@ -107,8 +107,8 @@ class SoftBody3D final {
     // The volume that a closed surface holds, in cubic meters.
     [[nodiscard]] float getVolume() const;
 
-    [[nodiscard]] CollisionFilter getFilter() const;
-    void setFilter(const CollisionFilter& value);
+    [[nodiscard]] CollisionFilter3D getFilter() const;
+    void setFilter(const CollisionFilter3D& value);
 
     // Copies the positions, velocities or normals of every vertex into `values`, three floats for each vertex in order, which updates the mesh that draws the soft body in one call. Throws `std::invalid_argument` when the values hold fewer than three floats for each vertex.
     void readVertices(VertexData which, std::span<float> values) const;
@@ -124,7 +124,7 @@ class SoftBody3D final {
     void moveVertices(std::span<const std::uint32_t> vertices, std::span<const float> targets, float seconds);
 
     // Pins the vertex to the body where the vertex stands in the body now, so the vertex follows the body in every step, such as a flag on a moving pole or a rope tied to a crate. The body drags the soft body and feels none of its pull. Attaching an attached vertex moves it to the new body, and the attachment ends with the body. Throws `std::out_of_range` for a vertex past the last one, and `std::invalid_argument` for a body that is not a live body of this world.
-    void attach(std::uint32_t vertex, const Body& body);
+    void attach(std::uint32_t vertex, const Body3D& body);
 
     // Ends the attachment of the vertex, which stays pinned where it is. Detaching a vertex without an attachment does nothing.
     void detach(std::uint32_t vertex);
@@ -141,7 +141,7 @@ class SoftBody3D final {
     [[nodiscard]] std::uint64_t getWorldKey() const noexcept {
         return key;
     }
-    [[nodiscard]] World* getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld3D* getWorld() const noexcept {
         return world;
     }
     [[nodiscard]] friend bool operator==(const SoftBody3D& lhs, const SoftBody3D& rhs) noexcept {
@@ -150,14 +150,14 @@ class SoftBody3D final {
 
   private:
     // Returns the world of a live soft body. Throws `std::logic_error` once the world or the soft body is destroyed.
-    [[nodiscard]] World& checkedWorld() const;
+    [[nodiscard]] PhysicsWorld3D& checkedWorld() const;
 
     [[nodiscard]] float getValue(Value which) const;
     void setValue(Value which, std::string_view name, float value);
     void requireVertex(std::uint32_t vertex) const;
     void requireValues(std::size_t count) const;
 
-    World* world = nullptr;
+    PhysicsWorld3D* world = nullptr;
     std::uint64_t key = 0;
     std::uint64_t id = 0;
 };

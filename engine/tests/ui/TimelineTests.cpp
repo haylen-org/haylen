@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
@@ -55,7 +55,7 @@ class TimelineKindTest : public ::testing::Test, public test::UiFixture {
             throw std::logic_error("The color of the clip does not parse.");
         }
 
-        for (const graphics2d::Shape& shape : inspect(getUi()).shapes) {
+        for (const graphics2d::Shape2D& shape : inspect(getUi()).shapes) {
             if (shape.color == *color) {
                 return shape.bounds;
             }

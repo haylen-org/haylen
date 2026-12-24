@@ -11,9 +11,9 @@
 
 #include "3d/graphics/MeshData3DBinding.hpp"
 #include "3d/graphics/MeshTools3DBinding.hpp"
-#include "haylen/3d/gltf/Extensions.hpp"
-#include "haylen/3d/gltf/GltfPlugin.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/Gltf3DPlugin.hpp"
+#include "haylen/3d/gltf/GltfExtensions3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/AsyncJob.hpp"
@@ -56,11 +56,11 @@ int VertexAnimationData3DBinding::bakeAsync(lua_State* L) {
     std::vector<std::uint8_t> bytes(given.begin(), given.end());
     std::string name = "model.glb";
     VertexAnimationBaker3D::Options options = readBake(L, 2, name);
-    std::shared_ptr<const haylen::gltf::ExtensionSet> extensions = lua::Runtime::getEngine(L).getService<haylen::gltf::GltfPlugin>().getExtensions().getSet();
+    std::shared_ptr<const haylen::gltf::ExtensionSet3D> extensions = lua::Runtime::getEngine(L).getService<haylen::gltf::Gltf3DPlugin>().getExtensions().getSet();
 
     // clang-format off
     return lua::AsyncJob::share<VertexAnimationData3D>(L, 2, "graphics3d.bakeVertexAnimationAsync", [bytes = std::move(bytes), name = std::move(name), options = std::move(options), extensions = std::move(extensions)] {
-        return VertexAnimationBaker3D::bake(haylen::graphics3d::ModelData3D::fromGltfWithoutImages(haylen::gltf::Reader::read(bytes, name, {}, extensions)), options);
+        return VertexAnimationBaker3D::bake(haylen::graphics3d::ModelData3D::fromGltfWithoutImages(haylen::gltf::GltfReader3D::read(bytes, name, {}, extensions)), options);
     });
     // clang-format on
 }

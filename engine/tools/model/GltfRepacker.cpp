@@ -8,18 +8,18 @@
 #include <string>
 #include <utility>
 
-#include "3d/gltf/AccessorView.hpp"
-#include "3d/gltf/FormatNames.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
-#include "haylen/3d/gltf/Writer.hpp"
+#include "3d/gltf/AccessorView3D.hpp"
+#include "3d/gltf/FormatNames3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
+#include "haylen/3d/gltf/GltfWriter3D.hpp"
 #include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
 
 // The reader refuses a file that requires an extension it does not know, so such an extension only adds to what the file shows without it.
-GltfRepacker::GltfRepacker(const gltf::Document& source, core::Json text) : document(source), json(std::move(text)) {
+GltfRepacker::GltfRepacker(const gltf::GltfDocument3D& source, core::Json text) : document(source), json(std::move(text)) {
     for (const std::string& extension : document.extensionsUsed) {
-        const bool known = std::ranges::find(gltf::Reader::kSupportedExtensions, extension) != gltf::Reader::kSupportedExtensions.end();
+        const bool known = std::ranges::find(gltf::GltfReader3D::kSupportedExtensions, extension) != gltf::GltfReader3D::kSupportedExtensions.end();
         if (!known && holdsNumbers(json, extension)) {
             eraseExtension(json, extension);
             unmarkExtension(json, extension);
@@ -157,14 +157,14 @@ GltfRepacker::File GltfRepacker::write(const std::set<std::size_t>& written, boo
         json["buffers"].push_back({{"byteLength", file.binary.size()}});
     }
     if (fallback > 0) {
-        json["buffers"].push_back({{"byteLength", fallback}, {"extensions", {{gltf::MeshoptEncoder::kExtension, {{"fallback", true}}}}}});
+        json["buffers"].push_back({{"byteLength", fallback}, {"extensions", {{gltf::MeshoptEncoder3D::kExtension, {{"fallback", true}}}}}});
     }
 
     for (const std::string_view extension : kDecodedExtensions) {
         unmarkExtension(json, extension);
     }
     if (fallback > 0) {
-        markExtension(json, gltf::MeshoptEncoder::kExtension, true);
+        markExtension(json, gltf::MeshoptEncoder3D::kExtension, true);
     }
 
     // The format takes no empty lists of these.
@@ -185,7 +185,7 @@ std::size_t GltfRepacker::keep(std::size_t accessor, Use use) {
     }
 
     // An accessor without data, such as those of compressed splats, tells its count and its bounds alone.
-    const gltf::Accessor& source = document.accessors.at(accessor);
+    const gltf::GltfAccessor3D& source = document.accessors.at(accessor);
     std::size_t index = describedAccessors.size();
     if (source.bufferView || source.sparse) {
         index = add(readAccessor(accessor, use));
@@ -203,7 +203,7 @@ std::size_t GltfRepacker::keepResource(std::size_t view) {
         return found->second;
     }
 
-    const gltf::BufferView& source = document.bufferViews.at(view);
+    const gltf::GltfBufferView3D& source = document.bufferViews.at(view);
     const std::vector<std::uint8_t>& data = document.buffers.at(source.buffer).data;
     const auto first = data.begin() + static_cast<std::ptrdiff_t>(source.byteOffset);
     const std::size_t index = addResource({first, first + static_cast<std::ptrdiff_t>(source.byteLength)});
@@ -237,7 +237,7 @@ void GltfRepacker::renameMeshes(const std::set<std::size_t>& written) {
 // The points of an octree and compressed splats keep the buffer view that they take whole beside their attributes.
 void GltfRepacker::renamePrimitive(core::Json& primitive, bool manifold) {
     core::Json extensions = primitive.value("extensions", core::Json::object());
-    const bool octree = extensions.contains(gltf::FormatNames::kPointOctree);
+    const bool octree = extensions.contains(gltf::FormatNames3D::kPointOctree);
     const Use use = octree ? Use::Points : Use::Vertices;
     renameAttributes(primitive["attributes"], use);
     if (primitive.contains("targets")) {
@@ -256,10 +256,10 @@ void GltfRepacker::renamePrimitive(core::Json& primitive, bool manifold) {
     }
 
     if (octree) {
-        renameView(extensions[gltf::FormatNames::kPointOctree]);
+        renameView(extensions[gltf::FormatNames3D::kPointOctree]);
     }
 
-    const core::Json::json_pointer spz = core::Json::json_pointer() / std::string(gltf::FormatNames::kGaussianSplatting) / "extensions" / std::string(gltf::FormatNames::kSpzCompression);
+    const core::Json::json_pointer spz = core::Json::json_pointer() / std::string(gltf::FormatNames3D::kGaussianSplatting) / "extensions" / std::string(gltf::FormatNames3D::kSpzCompression);
     if (extensions.contains(spz)) {
         renameView(extensions[spz]);
     }
@@ -275,10 +275,10 @@ void GltfRepacker::renameView(core::Json& holder) {
 // The indices of the primitives of a manifold mesh lie in one buffer view, in the widest component type among them, in the exact order that the merges of its manifold name, and the manifold names the positions that its primitives share.
 void GltfRepacker::renameManifold(core::Json& mesh) {
     std::vector<Data> parts;
-    gltf::Accessor::ComponentType widest = gltf::Accessor::ComponentType::UnsignedByte;
+    gltf::GltfAccessor3D::ComponentType widest = gltf::GltfAccessor3D::ComponentType::UnsignedByte;
     for (const core::Json& primitive : mesh["primitives"]) {
         parts.push_back(readAccessor(primitive["indices"].get<std::size_t>(), Use::OrderedIndices));
-        if (gltf::Accessor::getComponentSize(parts.back().componentType) > gltf::Accessor::getComponentSize(widest)) {
+        if (gltf::GltfAccessor3D::getComponentSize(parts.back().componentType) > gltf::GltfAccessor3D::getComponentSize(widest)) {
             widest = parts.back().componentType;
         }
     }
@@ -349,7 +349,7 @@ void GltfRepacker::renameProbes() {
             continue;
         }
 
-        core::Json& probes = json["nodes"][node]["extensions"][gltf::FormatNames::kLightProbes];
+        core::Json& probes = json["nodes"][node]["extensions"][gltf::FormatNames3D::kLightProbes];
         probes["harmonics"] = keep(probes["harmonics"].get<std::size_t>(), Use::Other);
         if (probes.contains("weights")) {
             probes["weights"] = keep(probes["weights"].get<std::size_t>(), Use::Other);
@@ -387,7 +387,7 @@ void GltfRepacker::renameImages() {
             texture["source"] = places[texture["source"].get<std::size_t>()];
         }
 
-        for (const gltf::FormatNames::ImageSource& kind : gltf::FormatNames::kImageSources) {
+        for (const gltf::FormatNames3D::ImageSource& kind : gltf::FormatNames3D::kImageSources) {
             const std::string extension(kind.extension);
             if (texture.contains("extensions") && texture["extensions"].contains(extension)) {
                 core::Json& source = texture["extensions"][extension]["source"];
@@ -415,7 +415,7 @@ void GltfRepacker::renameFaces(const std::vector<std::size_t>& places) {
 
     for (std::size_t node = 0; node < document.nodes.size(); ++node) {
         if (document.nodes[node].reflectionProbe) {
-            rename(json["nodes"][node]["extensions"][gltf::FormatNames::kReflectionProbe]["faces"]);
+            rename(json["nodes"][node]["extensions"][gltf::FormatNames3D::kReflectionProbe]["faces"]);
         }
     }
 }
@@ -440,11 +440,11 @@ void GltfRepacker::renameAttributes(core::Json& attributes, Use use) {
 
 // Each element keeps the numbers it stores, so integers stay exact, and the values of a sparse part take their places.
 GltfRepacker::Data GltfRepacker::readAccessor(std::size_t accessor, Use use) const {
-    const gltf::AccessorView view(document, accessor);
-    const gltf::Accessor& source = view.getAccessor();
-    const std::size_t size = gltf::Accessor::getComponentSize(source.componentType);
+    const gltf::AccessorView3D view(document, accessor);
+    const gltf::GltfAccessor3D& source = view.getAccessor();
+    const std::size_t size = gltf::GltfAccessor3D::getComponentSize(source.componentType);
     const std::size_t components = view.getComponents();
-    const bool matrix = source.type == gltf::Accessor::Type::Mat2 || source.type == gltf::Accessor::Type::Mat3 || source.type == gltf::Accessor::Type::Mat4;
+    const bool matrix = source.type == gltf::GltfAccessor3D::Type::Mat2 || source.type == gltf::GltfAccessor3D::Type::Mat3 || source.type == gltf::GltfAccessor3D::Type::Mat4;
     if (matrix && size < 4) {
         throw std::invalid_argument(std::format("The glTF file \"{}\" holds matrices of small integers in accessor {}, which a preparation does not write.", document.file, accessor));
     }
@@ -452,7 +452,7 @@ GltfRepacker::Data GltfRepacker::readAccessor(std::size_t accessor, Use use) con
     Data data{.componentType = source.componentType, .type = source.type, .normalized = source.normalized, .count = source.count, .bytes = std::vector<std::uint8_t>(source.count * components * size), .min = source.min, .max = source.max, .use = use};
     std::uint8_t* out = data.bytes.data();
     // clang-format off
-    view.forEach([&](std::uint64_t, const std::array<double, gltf::AccessorView::kMaxComponents>& values) {
+    view.forEach([&](std::uint64_t, const std::array<double, gltf::AccessorView3D::kMaxComponents>& values) {
         for (std::size_t component = 0; component < components; ++component) {
             storeComponent(source.componentType, values[component], out);
             out += size;
@@ -462,27 +462,27 @@ GltfRepacker::Data GltfRepacker::readAccessor(std::size_t accessor, Use use) con
     return data;
 }
 
-void GltfRepacker::storeComponent(gltf::Accessor::ComponentType componentType, double value, std::uint8_t* out) {
+void GltfRepacker::storeComponent(gltf::GltfAccessor3D::ComponentType componentType, double value, std::uint8_t* out) {
     switch (componentType) {
-    case gltf::Accessor::ComponentType::Byte:
+    case gltf::GltfAccessor3D::ComponentType::Byte:
         storeAs<std::int8_t>(value, out);
         return;
-    case gltf::Accessor::ComponentType::UnsignedByte:
+    case gltf::GltfAccessor3D::ComponentType::UnsignedByte:
         storeAs<std::uint8_t>(value, out);
         return;
-    case gltf::Accessor::ComponentType::Short:
+    case gltf::GltfAccessor3D::ComponentType::Short:
         storeAs<std::int16_t>(value, out);
         return;
-    case gltf::Accessor::ComponentType::UnsignedShort:
+    case gltf::GltfAccessor3D::ComponentType::UnsignedShort:
         storeAs<std::uint16_t>(value, out);
         return;
-    case gltf::Accessor::ComponentType::UnsignedInt:
+    case gltf::GltfAccessor3D::ComponentType::UnsignedInt:
         storeAs<std::uint32_t>(value, out);
         return;
-    case gltf::Accessor::ComponentType::Float:
+    case gltf::GltfAccessor3D::ComponentType::Float:
         storeAs<float>(value, out);
         return;
-    case gltf::Accessor::ComponentType::Double:
+    case gltf::GltfAccessor3D::ComponentType::Double:
         storeAs<double>(value, out);
         return;
     }
@@ -498,7 +498,7 @@ core::Json GltfRepacker::describe(const Data& data, std::size_t view, std::size_
 }
 
 core::Json GltfRepacker::describe(const Data& data) {
-    core::Json described{{"componentType", gltf::FormatNames::getComponentTypeCode(data.componentType)}, {"count", data.count}, {"type", gltf::FormatNames::AccessorTypes::name(data.type)}};
+    core::Json described{{"componentType", gltf::FormatNames3D::getComponentTypeCode(data.componentType)}, {"count", data.count}, {"type", gltf::FormatNames3D::AccessorTypes::name(data.type)}};
     if (data.normalized) {
         described["normalized"] = true;
     }
@@ -510,9 +510,9 @@ core::Json GltfRepacker::describe(const Data& data) {
 }
 
 // The elements of unsigned integers keep their values in a wider component type.
-GltfRepacker::Data GltfRepacker::widen(Data data, gltf::Accessor::ComponentType componentType) {
-    const std::size_t from = gltf::Accessor::getComponentSize(data.componentType);
-    const std::size_t to = gltf::Accessor::getComponentSize(componentType);
+GltfRepacker::Data GltfRepacker::widen(Data data, gltf::GltfAccessor3D::ComponentType componentType) {
+    const std::size_t from = gltf::GltfAccessor3D::getComponentSize(data.componentType);
+    const std::size_t to = gltf::GltfAccessor3D::getComponentSize(componentType);
     if (from == to) {
         return data;
     }
@@ -533,7 +533,7 @@ GltfRepacker::Data GltfRepacker::widen(Data data, gltf::Accessor::ComponentType 
 
 // Every element of the attribute of a vertex starts on four bytes, as the format asks of the views of vertices, and the elements of every other accessor lie tightly.
 std::uint32_t GltfRepacker::getStride(const Data& data) {
-    const auto size = static_cast<std::uint32_t>(gltf::Accessor::getComponentSize(data.componentType) * gltf::Accessor::getComponentCount(data.type));
+    const auto size = static_cast<std::uint32_t>(gltf::GltfAccessor3D::getComponentSize(data.componentType) * gltf::GltfAccessor3D::getComponentCount(data.type));
     return data.use == Use::Vertices || data.use == Use::Points ? (size + 3U) / 4U * 4U : size;
 }
 
@@ -550,23 +550,23 @@ std::vector<std::uint8_t> GltfRepacker::spread(const Data& data, std::uint32_t s
     return bytes;
 }
 
-gltf::MeshoptEncoder::Mode GltfRepacker::getMode(Use use) noexcept {
+gltf::MeshoptEncoder3D::Mode GltfRepacker::getMode(Use use) noexcept {
     switch (use) {
     case Use::Triangles:
-        return gltf::MeshoptEncoder::Mode::Triangles;
+        return gltf::MeshoptEncoder3D::Mode::Triangles;
     case Use::OrderedIndices:
-        return gltf::MeshoptEncoder::Mode::Indices;
+        return gltf::MeshoptEncoder3D::Mode::Indices;
     case Use::Vertices:
     case Use::Points:
     case Use::Other:
         break;
     }
 
-    return gltf::MeshoptEncoder::Mode::Attributes;
+    return gltf::MeshoptEncoder3D::Mode::Attributes;
 }
 
 bool GltfRepacker::compresses(const View& view) noexcept {
-    return !view.resource && view.use != Use::Points && gltf::MeshoptEncoder::accepts(getMode(view.use), view.count, view.stride);
+    return !view.resource && view.use != Use::Points && gltf::MeshoptEncoder3D::accepts(getMode(view.use), view.count, view.stride);
 }
 
 // A compressed view keeps its plain bytes at their place in the fallback buffer, which holds none, and its stream in the binary chunk, and every view starts on four bytes.
@@ -575,9 +575,9 @@ core::Json GltfRepacker::writeViews(bool compress, std::vector<std::uint8_t>& bi
     for (const View& view : views) {
         core::Json entry{{"buffer", 0}};
         if (compress && compresses(view)) {
-            const std::vector<std::uint8_t> encoded = gltf::MeshoptEncoder::encode(getMode(view.use), view.bytes, view.stride);
+            const std::vector<std::uint8_t> encoded = gltf::MeshoptEncoder3D::encode(getMode(view.use), view.bytes, view.stride);
             entry = {{"buffer", 1}, {"byteOffset", fallback}, {"byteLength", view.bytes.size()}};
-            entry["extensions"][gltf::MeshoptEncoder::kExtension] = {{"buffer", 0}, {"byteOffset", binary.size()}, {"byteLength", encoded.size()}, {"byteStride", view.stride}, {"count", view.count}, {"mode", gltf::FormatNames::CompressionModes::name(getMode(view.use))}};
+            entry["extensions"][gltf::MeshoptEncoder3D::kExtension] = {{"buffer", 0}, {"byteOffset", binary.size()}, {"byteLength", encoded.size()}, {"byteStride", view.stride}, {"count", view.count}, {"mode", gltf::FormatNames3D::CompressionModes::name(getMode(view.use))}};
             binary.insert(binary.end(), encoded.begin(), encoded.end());
             fallback += (view.bytes.size() + 3U) / 4U * 4U;
         } else {
@@ -611,7 +611,7 @@ void GltfRepacker::markExtension(core::Json& json, std::string_view extension, b
     }
 }
 
-void GltfRepacker::nameScene(core::Json& json, const gltf::Document& document) {
+void GltfRepacker::nameScene(core::Json& json, const gltf::GltfDocument3D& document) {
     if (!document.scenes.empty()) {
         return;
     }
@@ -646,7 +646,7 @@ void GltfRepacker::pad(std::vector<std::uint8_t>& bytes, std::uint8_t value) {
 // The buffer is whole on the disk before the file that names it.
 std::size_t GltfRepacker::save(GltfRepacker::File file, const std::filesystem::path& output) {
     if (output.extension() == ".glb") {
-        const std::vector<std::uint8_t> bytes = gltf::Writer::pack(file.json, file.binary);
+        const std::vector<std::uint8_t> bytes = gltf::GltfWriter3D::pack(file.json, file.binary);
         OutputFile::write(output, bytes);
         return bytes.size();
     }

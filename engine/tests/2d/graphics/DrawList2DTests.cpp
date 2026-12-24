@@ -12,10 +12,10 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -88,17 +88,17 @@ class DrawList2DTest : public ::testing::Test {
         renderer.drawPolygon(triangle, math::Color::black());
         renderer.popClip();
         renderer.pushFade(area, edges);
-        renderer.drawStroke(triangle, {.width = 2.0F, .color = math::Color::white(), .join = Stroke::Join::Round, .cap = Stroke::Cap::Round});
+        renderer.drawStroke(triangle, {.width = 2.0F, .color = math::Color::white(), .join = Stroke2D::Join::Round, .cap = Stroke2D::Cap::Round});
         renderer.popFade();
         renderer.beginGroup({.filter = {.colors = grade}});
-        renderer.draw(Sprite{.texture = texture, .source = {0.0F, 0.0F, 4.0F, 4.0F}, .position = area.getMin(), .size = area.getSize(), .pivot = {}});
+        renderer.draw(Sprite2D{.texture = texture, .source = {0.0F, 0.0F, 4.0F, 4.0F}, .position = area.getMin(), .size = area.getSize(), .pivot = {}});
         renderer.endGroup();
     }
 
     test::EngineFixture fixture;
     graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4));
     math::Rect2D area{10.0F, 10.0F, 64.0F, 48.0F};
-    Shape shape{.bounds = {0.0F, 0.0F, 32.0F, 32.0F}, .radii = {16.0F, 16.0F, 16.0F, 16.0F}, .color = math::Color::white()};
+    Shape2D shape{.bounds = {0.0F, 0.0F, 32.0F, 32.0F}, .radii = {16.0F, 16.0F, 16.0F, 16.0F}, .color = math::Color::white()};
     std::array<math::Vec2, 3> triangle{math::Vec2{12.0F, 12.0F}, math::Vec2{60.0F, 20.0F}, math::Vec2{30.0F, 50.0F}};
     Renderer2D::Fade edges{.length = 8.0F, .left = 1.0F, .right = 1.0F};
     Filter2D::ColorMatrix grade{.values = {0.3F, 0.6F, 0.1F, 0.0F, 0.0F, 0.3F, 0.6F, 0.1F, 0.0F, 0.0F, 0.3F, 0.6F, 0.1F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F}};
@@ -163,7 +163,7 @@ TEST_F(DrawList2DTest, ReplaysTheRangesBetweenItsMarks) {
 
 // The bounds of a list hold its paths where their transforms place them, a stroke by half its width around the path, and leave out a path without an outline.
 TEST_F(DrawList2DTest, MeasuresThePathsWhereTheyDraw) {
-    const auto path = std::make_shared<Path>();
+    const auto path = std::make_shared<Path2D>();
     path->moveTo({0.0F, 0.0F});
     path->lineTo({30.0F, 10.0F});
     DrawList2D list;
@@ -172,7 +172,7 @@ TEST_F(DrawList2DTest, MeasuresThePathsWhereTheyDraw) {
 
     list.clear();
     list.add<DrawList2D::PathStroke>() = {.path = path, .stroke = {.width = 4.0F}, .transform = math::Transform2D::scaling({2.0F, 2.0F})};
-    list.add<DrawList2D::PathStroke>() = {.path = std::make_shared<Path>(), .stroke = {.width = 400.0F}};
+    list.add<DrawList2D::PathStroke>() = {.path = std::make_shared<Path2D>(), .stroke = {.width = 400.0F}};
     EXPECT_EQ(list.getBounds(), math::Rect2D(-4.0F, -4.0F, 68.0F, 28.0F));
 }
 

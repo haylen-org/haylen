@@ -11,7 +11,7 @@
 
 #include "3d/physics/RagdollModifier3D.hpp"
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Mat3.hpp"
 
 namespace haylen::physics3d {
@@ -25,7 +25,7 @@ void Ragdoll3D::describe(core::TypeBuilder<Ragdoll3D>& type) {
     type.property<&Ragdoll3D::getPartCount>("partCount", {.flags = shown});
 }
 
-Ragdoll3D::Ragdoll3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+Ragdoll3D::Ragdoll3D(PhysicsWorld3D& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
@@ -34,7 +34,7 @@ Ragdoll3D::Ragdoll3D(World& owner, Options settings) : world(owner), options(std
     build();
     modifier = std::make_shared<RagdollModifier3D>(*this);
     ending = world.addDestroyHook([this] { destroy(); });
-    hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { followGoals(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { followGoals(deltaSeconds); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
     world.ragdolls.push_back(this);
 }
@@ -91,11 +91,11 @@ void Ragdoll3D::check() const {
     }
 }
 
-Body::Transform Ragdoll3D::toBody(const math::Transform3D& value) noexcept {
+Body3D::Transform Ragdoll3D::toBody(const math::Transform3D& value) noexcept {
     return {.position = value.position, .rotation = value.rotation.getNormalized()};
 }
 
-math::Transform3D Ragdoll3D::toTransform(const Body::Transform& value) noexcept {
+math::Transform3D Ragdoll3D::toTransform(const Body3D::Transform& value) noexcept {
     return {.position = value.position, .rotation = value.rotation};
 }
 
@@ -145,7 +145,7 @@ void Ragdoll3D::build() {
         for (std::size_t index = 0; index < parts.size(); ++index) {
             Built& built = parts[index];
             const Part& part = options.parts[index];
-            const Body::Transform placed = toBody(worlds[built.bone] * built.offset);
+            const Body3D::Transform placed = toBody(worlds[built.bone] * built.offset);
             built.body = world.addBody({.shape = part.shape, .position = placed.position, .rotation = placed.rotation, .mass = part.mass, .linearDamping = options.linearDamping, .angularDamping = options.angularDamping, .filter = options.filter});
         }
 
@@ -166,7 +166,7 @@ void Ragdoll3D::build() {
             const Built& parent = parts[*built.parent];
             built.frameInParent = parent.body.getRotation().getInverse() * frame;
             built.frameInChild = built.body.getRotation().getInverse() * frame;
-            built.joint = world.addJoint(Joint::Type::SwingTwist, parent.body, built.body, {.point = bone.position, .axis = axis, .normal = normal, .lower = part.twistLower, .upper = part.twistUpper, .halfConeAngle = part.swingLimit, .planeHalfConeAngle = part.swingLimit});
+            built.joint = world.addJoint(Joint3D::Type::SwingTwist, parent.body, built.body, {.point = bone.position, .axis = axis, .normal = normal, .lower = part.twistLower, .upper = part.twistUpper, .halfConeAngle = part.swingLimit, .planeHalfConeAngle = part.swingLimit});
         }
     } catch (...) {
         destroy();
@@ -221,11 +221,11 @@ std::optional<std::size_t> Ragdoll3D::findPart(std::string_view bone) const {
     return found ? partOfBone[*found] : std::nullopt;
 }
 
-Body Ragdoll3D::getBody(std::size_t part) const {
+Body3D Ragdoll3D::getBody(std::size_t part) const {
     return parts.at(part).body;
 }
 
-std::optional<Joint> Ragdoll3D::getJoint(std::size_t part) const {
+std::optional<Joint3D> Ragdoll3D::getJoint(std::size_t part) const {
     return parts.at(part).joint;
 }
 
@@ -233,7 +233,7 @@ std::shared_ptr<animation3d::SkeletonModifier3D> Ragdoll3D::getModifier() const 
     return modifier;
 }
 
-void Ragdoll3D::setPose(const animation3d::Pose3D& pose, const Body::Transform& placement) {
+void Ragdoll3D::setPose(const animation3d::Pose3D& pose, const Body3D::Transform& placement) {
     requirePose(pose);
     placeParts(pose.getLocalTransforms(), toTransform(placement));
 }
@@ -252,7 +252,7 @@ void Ragdoll3D::placeParts(std::span<const math::Transform3D> local, const math:
     }
 }
 
-void Ragdoll3D::moveToPose(const animation3d::Pose3D& pose, const Body::Transform& placement, float seconds) {
+void Ragdoll3D::moveToPose(const animation3d::Pose3D& pose, const Body3D::Transform& placement, float seconds) {
     requirePose(pose);
     if (!kinematic) {
         throw std::logic_error("Only a kinematic 3D ragdoll moves along a pose. Make it kinematic first, or drive a dynamic one with its motors.");
@@ -285,8 +285,8 @@ void Ragdoll3D::followGoals(float deltaSeconds) {
 
     const float seconds = std::max(goalSeconds, deltaSeconds);
     for (std::size_t index = 0; index < parts.size(); ++index) {
-        Body& body = parts[index].body;
-        if (body.isValid() && body.getType() != Body::Type::Static) {
+        Body3D& body = parts[index].body;
+        if (body.isValid() && body.getType() != Body3D::Type::Static) {
             body.moveTo(goals[index], seconds);
         }
     }
@@ -299,7 +299,7 @@ void Ragdoll3D::followGoals(float deltaSeconds) {
 }
 
 void Ragdoll3D::shift(math::Vec3 offset) {
-    for (Body::Transform& goal : goals) {
+    for (Body3D::Transform& goal : goals) {
         goal.position -= offset;
     }
 }
@@ -336,7 +336,7 @@ void Ragdoll3D::setKinematic(bool value) {
     goals.clear();
     for (Built& built : parts) {
         if (built.body.isValid()) {
-            built.body.setType(value ? Body::Type::Kinematic : Body::Type::Dynamic);
+            built.body.setType(value ? Body3D::Type::Kinematic : Body3D::Type::Dynamic);
         }
     }
 }
@@ -352,17 +352,17 @@ void Ragdoll3D::setMotorStrength(float value) {
 }
 
 void Ragdoll3D::applyMotors() {
-    const Joint::Motor motor{.state = motorStrength > 0.0F ? Joint::MotorState::Position : Joint::MotorState::Off, .maxTorque = motorStrength * options.maxMotorTorque, .spring = {.mode = Joint::SpringMode::Frequency, .frequency = options.motorFrequency, .damping = options.motorDamping}};
+    const Joint3D::Motor motor{.state = motorStrength > 0.0F ? Joint3D::MotorState::Position : Joint3D::MotorState::Off, .maxTorque = motorStrength * options.maxMotorTorque, .spring = {.mode = Joint3D::SpringMode::Frequency, .frequency = options.motorFrequency, .damping = options.motorDamping}};
     for (Built& built : parts) {
         if (built.joint && built.joint->isValid()) {
-            built.joint->setMotor(motor, Joint::MotorSlot::Main);
-            built.joint->setMotor(motor, Joint::MotorSlot::Swing);
+            built.joint->setMotor(motor, Joint3D::MotorSlot::Main);
+            built.joint->setMotor(motor, Joint3D::MotorSlot::Swing);
         }
     }
 }
 
 // The root part places the skeleton: the chain of local transforms from the root of the skeleton down to its bone stays as the pose has it, and every bone with a part takes the transform of its body.
-Body::Transform Ragdoll3D::readPose(animation3d::Pose3D& pose) const {
+Body3D::Transform Ragdoll3D::readPose(animation3d::Pose3D& pose) const {
     requirePose(pose);
     const std::span<const animation3d::Skeleton3D::Bone> bones = options.skeleton->getBones();
     const std::span<math::Transform3D> local = pose.getLocalTransforms();
@@ -373,7 +373,7 @@ Body::Transform Ragdoll3D::readPose(animation3d::Pose3D& pose) const {
     }
 
     const math::Transform3D rootWorld = toTransform(rootPart.body.getTransform()) * rootPart.offset.getInverse();
-    const Body::Transform placement = toBody(rootWorld * chain.getInverse());
+    const Body3D::Transform placement = toBody(rootWorld * chain.getInverse());
     readParts(local, toTransform(placement));
     return placement;
 }

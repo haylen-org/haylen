@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <memory>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/Connection.hpp"
@@ -16,7 +16,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 class RigidCharacterMotion3D;
 
 // A character of a 3D world that is a dynamic body whose rotation stays locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass, and it meets virtual characters through their bodies. After every step it finds the ground it stands on, as a virtual character does, and its velocity is the velocity of its body. It neither walks stairs nor sticks to the floor, which a `Character3D` does. The character lives until it or its world is destroyed, and the object of the world must outlive it.
@@ -37,7 +37,7 @@ class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacte
     };
 
     // Throws `std::invalid_argument` with a sentence that names the option for a missing shape, a shape without a volume or of another backend, an up direction that is not a unit vector, a position or rotation that a query refuses and a mass, friction or gravity scale that is negative or not finite, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
-    RigidCharacter3D(World& owner, Options settings);
+    RigidCharacter3D(PhysicsWorld3D& owner, Options settings);
     ~RigidCharacter3D();
 
     RigidCharacter3D(const RigidCharacter3D&) = delete;
@@ -57,7 +57,7 @@ class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacte
     }
 
     // The world of the character, which an ended character may have outlived.
-    [[nodiscard]] World& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld3D& getWorld() const noexcept {
         return world;
     }
 
@@ -66,8 +66,8 @@ class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacte
     void setVelocity(math::Vec3 value);
 
     // Teleports the character. Throws as the options do for the value.
-    [[nodiscard]] Body::Transform getTransform() const;
-    void setTransform(const Body::Transform& value);
+    [[nodiscard]] Body3D::Transform getTransform() const;
+    void setTransform(const Body3D::Transform& value);
 
     // The ground as the last step left it.
     [[nodiscard]] CharacterGround3D getGround() const;
@@ -77,7 +77,7 @@ class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacte
     bool setShape(std::shared_ptr<const CollisionShape3D> value);
 
     // The body of the character, a dynamic body of the world. Its category, mask, friction, events and data change through it, and it goes with the character.
-    [[nodiscard]] Body getBody() const;
+    [[nodiscard]] Body3D getBody() const;
 
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
@@ -87,18 +87,18 @@ class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacte
     void setOptions(const Options& value);
 
   private:
-    friend class World;
+    friend class PhysicsWorld3D;
 
     void check(const Options& value) const;
     void requireLive() const;
 
-    World& world;
+    PhysicsWorld3D& world;
     Options options;
     core::LifetimeSource lifetime;
     core::Connection hook;
     core::Connection ending;
     std::unique_ptr<RigidCharacterMotion3D> motion;
-    Body body;
+    Body3D body;
 };
 
 } // namespace haylen::physics3d

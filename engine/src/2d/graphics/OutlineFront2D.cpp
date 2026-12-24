@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <limits>
 
-#include "2d/graphics/FrameStorage.hpp"
+#include "2d/graphics/FrameStorage2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -11,8 +11,8 @@ void OutlineFront2D::start(std::span<const math::Vec2> points, std::span<const m
     const auto count = static_cast<std::uint32_t>(points.size());
     corners.clear();
     closings.clear();
-    FrameStorage::reserveFor(corners, count);
-    FrameStorage::reserveFor(closings, static_cast<std::size_t>(count) * 3);
+    FrameStorage2D::reserveFor(corners, count);
+    FrameStorage2D::reserveFor(closings, static_cast<std::size_t>(count) * 3);
     direction = side == Side::Outside ? 1.0F : -1.0F;
     current = 0.0F;
     limit = std::numeric_limits<float>::max();
@@ -69,7 +69,7 @@ math::Vec2 OutlineFront2D::getPosition(std::size_t point) noexcept {
 
 void OutlineFront2D::collectCorners(std::vector<std::uint32_t>& list) const {
     list.clear();
-    FrameStorage::reserveFor(list, alive);
+    FrameStorage2D::reserveFor(list, alive);
     std::uint32_t corner = head;
     for (std::uint32_t index = 0; index < alive; ++index) {
         list.push_back(corner);
@@ -102,7 +102,7 @@ void OutlineFront2D::measureClosing(std::uint32_t index) {
     }
 
     const float length = math::Vec2::dot(next.origin - corner.origin, along);
-    FrameStorage::append(closings, {.distance = std::max(-length / rate, current), .corner = index, .version = corner.version});
+    FrameStorage2D::append(closings, {.distance = std::max(-length / rate, current), .corner = index, .version = corner.version});
     std::ranges::push_heap(closings, std::ranges::greater{}, &Closing::distance);
 }
 

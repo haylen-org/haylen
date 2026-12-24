@@ -11,9 +11,9 @@
 #include <vector>
 
 #include "haylen/3d/spatial/AabbTree3D.hpp"
-#include "haylen/3d/spatial/Bvh.hpp"
+#include "haylen/3d/spatial/Bvh3D.hpp"
 #include "haylen/3d/spatial/HashGrid3D.hpp"
-#include "haylen/3d/spatial/Octree.hpp"
+#include "haylen/3d/spatial/Octree3D.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -31,12 +31,12 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
         template <typename Type> static std::string GetName(int) {
             if constexpr (std::is_same_v<Type, HashGrid3D>) {
                 return "HashGrid3D";
-            } else if constexpr (std::is_same_v<Type, Octree>) {
+            } else if constexpr (std::is_same_v<Type, Octree3D>) {
                 return "Octree";
             } else if constexpr (std::is_same_v<Type, AabbTree3D>) {
                 return "AabbTree3D";
             } else {
-                static_assert(std::is_same_v<Type, Bvh>);
+                static_assert(std::is_same_v<Type, Bvh3D>);
                 return "Bvh";
             }
         }
@@ -50,13 +50,13 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
         std::vector<math::Box3D> boxes;
     };
 
-    static constexpr bool kBuilds = std::is_same_v<Structure, Bvh>;
+    static constexpr bool kBuilds = std::is_same_v<Structure, Bvh3D>;
 
     [[nodiscard]] static Structure make() {
         if constexpr (std::is_same_v<Structure, HashGrid3D>) {
             return HashGrid3D(4.0F);
-        } else if constexpr (std::is_same_v<Structure, Octree>) {
-            return Octree({{-60.0F, -60.0F, -60.0F}, {60.0F, 60.0F, 60.0F}}, {.maxEntries = 4, .maxDepth = 6});
+        } else if constexpr (std::is_same_v<Structure, Octree3D>) {
+            return Octree3D({{-60.0F, -60.0F, -60.0F}, {60.0F, 60.0F, 60.0F}}, {.maxEntries = 4, .maxDepth = 6});
         } else {
             return Structure();
         }
@@ -204,7 +204,7 @@ template <typename Structure> class Spatial3DTest : public ::testing::Test {
     }
 };
 
-using Structures = ::testing::Types<HashGrid3D, Octree, AabbTree3D, Bvh>;
+using Structures = ::testing::Types<HashGrid3D, Octree3D, AabbTree3D, Bvh3D>;
 TYPED_TEST_SUITE(Spatial3DTest, Structures, Spatial3DTest<HashGrid3D>::Names);
 
 TYPED_TEST(Spatial3DTest, AnswersEveryQueryLikeASearchThroughEveryEntry) {
@@ -356,12 +356,12 @@ TEST(HashGrid3DTest, RefusesEntriesTooLargeOrTooFarForItsCells) {
 }
 
 TEST(Octree3DTest, SplitsByItsSettingsAndFoldsBackTogether) {
-    EXPECT_THROW(Octree({{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 1.0F}}), std::invalid_argument);
-    EXPECT_THROW(Octree({{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, {.maxEntries = 0}), std::invalid_argument);
-    EXPECT_THROW(Octree({{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, {.maxDepth = 17}), std::invalid_argument);
-    EXPECT_THROW(Octree({{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, {.looseness = 5.0F}), std::invalid_argument);
+    EXPECT_THROW(Octree3D({{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 1.0F}}), std::invalid_argument);
+    EXPECT_THROW(Octree3D({{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, {.maxEntries = 0}), std::invalid_argument);
+    EXPECT_THROW(Octree3D({{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, {.maxDepth = 17}), std::invalid_argument);
+    EXPECT_THROW(Octree3D({{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}}, {.looseness = 5.0F}), std::invalid_argument);
 
-    Octree tree({{0.0F, 0.0F, 0.0F}, {64.0F, 64.0F, 64.0F}}, {.maxEntries = 2, .maxDepth = 4, .looseness = 0.0F});
+    Octree3D tree({{0.0F, 0.0F, 0.0F}, {64.0F, 64.0F, 64.0F}}, {.maxEntries = 2, .maxDepth = 4, .looseness = 0.0F});
     for (std::uint64_t id = 0; id < 16; ++id) {
         const float place = static_cast<float>(id) * 4.0F;
         tree.set(id, {{place, place, place}, {place + 1.0F, place + 1.0F, place + 1.0F}});
@@ -391,7 +391,7 @@ TEST(AabbTree3DTest, StaysShallowAndSkipsMovesInsideItsMargin) {
 }
 
 TEST(Bvh3DTest, RefusesQueriesOnATreeThatChangedSinceItsBuild) {
-    Bvh tree;
+    Bvh3D tree;
     tree.set(1, {{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}});
     std::vector<std::uint64_t> found;
     EXPECT_FALSE(tree.isBuilt());

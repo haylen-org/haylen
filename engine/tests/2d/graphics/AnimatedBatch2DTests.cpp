@@ -98,7 +98,7 @@ TEST_F(AnimatedBatch2DTest, DrawsEverySpriteInOneCall) {
     }
 
     std::vector<float> places{1.0F, 2.0F, 3.0F, 4.0F};
-    batch.writeFields(places, SpriteLayout(std::array{SpriteLayout::Field::X, SpriteLayout::Field::Y}), 10);
+    batch.writeFields(places, SpriteLayout2D(std::array{SpriteLayout2D::Field::X, SpriteLayout2D::Field::Y}), 10);
     EXPECT_EQ(batch.get(11).position, math::Vec2(3.0F, 4.0F));
     batch.getAnimator().update(0.25F);
 

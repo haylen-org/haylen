@@ -7,13 +7,13 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/MeshVertex.hpp"
-#include "haylen/2d/graphics/PartColors.hpp"
+#include "haylen/2d/graphics/MeshVertex2D.hpp"
+#include "haylen/2d/graphics/PartColors2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/2d/graphics/SpriteData.hpp"
-#include "haylen/2d/graphics/SpriteInstance.hpp"
-#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/2d/graphics/SpriteData2D.hpp"
+#include "haylen/2d/graphics/SpriteInstance2D.hpp"
+#include "haylen/2d/lighting/Occluder2D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -59,7 +59,7 @@ class Graphics2DBinding final {
     static constexpr std::array<std::string_view, 15> kVectorFields{"x", "y", "width", "height", "scaleX", "scaleY", "pivotX", "pivotY", "rotation", "tilt", "color", "flash", "flipHorizontal", "flipVertical", "flipDiagonal"};
 
     [[nodiscard]] static haylen::graphics2d::Renderer2D& getRenderer(lua_State* L);
-    [[nodiscard]] static haylen::graphics2d::PostProcess readPostProcess(lua_State* L, int post);
+    [[nodiscard]] static haylen::graphics2d::PostProcess2D readPostProcess(lua_State* L, int post);
 
     // Reads the name of a color vision on top of the stack.
     [[nodiscard]] static haylen::graphics::ColorVision::Kind readColorVision(lua_State* L);
@@ -68,13 +68,13 @@ class Graphics2DBinding final {
     inline static std::vector<haylen::math::Vec2> pointScratch;
     inline static std::vector<haylen::math::Color> colorScratch;
     inline static std::vector<std::uint32_t> countScratch;
-    inline static std::vector<haylen::graphics2d::MeshVertex> meshVertices;
+    inline static std::vector<haylen::graphics2d::MeshVertex2D> meshVertices;
     inline static std::vector<std::uint32_t> meshIndices;
-    inline static std::vector<haylen::graphics2d::SpriteInstance> batchSprites;
-    inline static std::vector<haylen::graphics2d::PartColors> batchPartColors;
-    inline static std::vector<haylen::graphics2d::SpriteData> batchData;
+    inline static std::vector<haylen::graphics2d::SpriteInstance2D> batchSprites;
+    inline static std::vector<haylen::graphics2d::PartColors2D> batchPartColors;
+    inline static std::vector<haylen::graphics2d::SpriteData2D> batchData;
     inline static std::vector<haylen::text::ColorRun> colorRuns;
-    inline static haylen::lighting2d::Occluder occluderScratch;
+    inline static haylen::lighting2d::Occluder2D occluderScratch;
 
     // Returns the font at the index, or the default font of the engine where the argument is nil.
     [[nodiscard]] static haylen::text::Font& fontArgument(lua_State* L, int index);
@@ -150,7 +150,7 @@ class Graphics2DBinding final {
     static int canvasLit(lua_State* L);
     static int canvasKind(lua_State* L);
     static int canvasOptions(lua_State* L);
-    static void pushPostProcess(lua_State* L, const haylen::graphics2d::PostProcess& process);
+    static void pushPostProcess(lua_State* L, const haylen::graphics2d::PostProcess2D& process);
     static int lightTexture(lua_State* L);
     static int hdrLighting(lua_State* L);
     static int defaultFont(lua_State* L);

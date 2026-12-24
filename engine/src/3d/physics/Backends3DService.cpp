@@ -12,7 +12,7 @@
 
 namespace haylen::physics3d {
 
-Backends3DService::Backends3DService(BackendRegistry& registry, Worlds3DService& made) noexcept : backends(registry), worlds(made) {}
+Backends3DService::Backends3DService(BackendRegistry3D& registry, Worlds3DService& made) noexcept : backends(registry), worlds(made) {}
 
 Backends3DService::~Backends3DService() = default;
 
@@ -61,7 +61,7 @@ Backend3DClient Backends3DService::find(std::string_view name) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No 3D physics backend is named \"{}\". Add the plugin that adds it to the app.", name));
     }
 
-    Backend& backend = backends.get(name);
+    Backend3D& backend = backends.get(name);
     if (const auto* contracted = dynamic_cast<const ContractBackend3D*>(&backend)) {
         return contracted->getClient();
     }

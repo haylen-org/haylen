@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -39,7 +39,7 @@ class ImagePreparer final {
     };
 
     // Writes the encoded images into the file of the repacker and returns what became of each image inside the file that a material or a light reads. Throws the errors of `TextureEncoder::encode` for an image that is damaged or that no format holds.
-    [[nodiscard]] static std::vector<Image> prepare(GltfRepacker& repacker, const gltf::Document& document, const Options& options);
+    [[nodiscard]] static std::vector<Image> prepare(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Options& options);
 
   private:
     // What the materials and the lights of a file read an image as.
@@ -50,10 +50,10 @@ class ImagePreparer final {
         bool pixels = false;
     };
 
-    ImagePreparer(GltfRepacker& target, const gltf::Document& source) : repacker(target), document(source) {}
+    ImagePreparer(GltfRepacker& target, const gltf::GltfDocument3D& source) : repacker(target), document(source) {}
 
     void findUses();
-    void addUse(const std::optional<gltf::Material::TextureInfo>& map, bool Uses::* use);
+    void addUse(const std::optional<gltf::GltfMaterial3D::TextureInfo>& map, bool Uses::* use);
     void nameTextures(const std::set<std::size_t>& encoded);
     // Every image that the textures name, those of their fallbacks too.
     [[nodiscard]] std::set<std::size_t> findNamed() const;
@@ -61,7 +61,7 @@ class ImagePreparer final {
     [[nodiscard]] static std::optional<std::size_t> findImage(const core::Json& texture);
 
     GltfRepacker& repacker;
-    const gltf::Document& document;
+    const gltf::GltfDocument3D& document;
     std::map<std::size_t, Uses> uses;
 };
 

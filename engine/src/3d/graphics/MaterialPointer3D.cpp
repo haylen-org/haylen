@@ -8,8 +8,8 @@
 namespace haylen::graphics3d {
 
 // The options are those of a material or a copy of them that the track writes, so the transform it returns is as constant as they are.
-template <typename Options> auto& MaterialPointer3D::findTransform(Options& options, gltf::AnimationPointer::Texture texture) {
-    using Texture = gltf::AnimationPointer::Texture;
+template <typename Options> auto& MaterialPointer3D::findTransform(Options& options, gltf::GltfAnimationPointer3D::Texture texture) {
+    using Texture = gltf::GltfAnimationPointer3D::Texture;
     switch (texture) {
     case Texture::BaseColor:
         return options.baseColorTransform;
@@ -63,8 +63,8 @@ template <typename Options> auto& MaterialPointer3D::findTransform(Options& opti
 }
 
 // The inverse of `write`, which reads the colors of a material as the linear colors of glTF.
-math::Vec4 MaterialPointer3D::read(const Material3D::Options& options, const gltf::AnimationPointer& pointer) {
-    using Property = gltf::AnimationPointer::Property;
+math::Vec4 MaterialPointer3D::read(const Material3D::Options& options, const gltf::GltfAnimationPointer3D& pointer) {
+    using Property = gltf::GltfAnimationPointer3D::Property;
     const auto scalar = [](float value) { return math::Vec4{value, 0.0F, 0.0F, 0.0F}; };
     // clang-format off
     const auto linear = [](const math::Color& color) {
@@ -154,8 +154,8 @@ math::Vec4 MaterialPointer3D::read(const Material3D::Options& options, const glt
     }
 }
 
-void MaterialPointer3D::write(Material3D::Options& options, const gltf::AnimationPointer& pointer, math::Vec4 value) {
-    using Property = gltf::AnimationPointer::Property;
+void MaterialPointer3D::write(Material3D::Options& options, const gltf::GltfAnimationPointer3D& pointer, math::Vec4 value) {
+    using Property = gltf::GltfAnimationPointer3D::Property;
     const math::Color color = math::Color::fromLinear({.r = value.x, .g = value.y, .b = value.z, .a = 1.0F});
     switch (pointer.property) {
     case Property::BaseColorFactor:

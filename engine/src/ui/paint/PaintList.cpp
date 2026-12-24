@@ -34,8 +34,8 @@ void PaintList::play(PaintContext& paintContext, Painter& painter, const Resolve
     const math::Vec2 origin = paintContext.getContent().getPosition();
     std::size_t clips = 0;
     for (const Drawing& drawing : drawings) {
-        if (const auto* shape = std::get_if<graphics2d::Shape>(&drawing)) {
-            graphics2d::Shape moved = *shape;
+        if (const auto* shape = std::get_if<graphics2d::Shape2D>(&drawing)) {
+            graphics2d::Shape2D moved = *shape;
             moved.bounds = shape->bounds.translated(origin);
             painter.drawShape(moved);
         } else if (const auto* text = std::get_if<Text>(&drawing)) {

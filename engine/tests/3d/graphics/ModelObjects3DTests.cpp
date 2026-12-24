@@ -6,8 +6,8 @@
 #include <string_view>
 
 #include "3d/graphics/ModelObjects3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/nodes/BehaviorReference3D.hpp"
 #include "haylen/3d/nodes/BehaviorValue3D.hpp"
 #include "support/BehaviorModel.hpp"
@@ -28,7 +28,7 @@ class ModelObjects3DTest : public ::testing::Test {
         return Value::fromReference({.kind = kind, .id = index});
     }
 
-    gltf::Document document = gltf::Reader::read(test::GltfFiles::glb(test::BehaviorModel::file()), "house.glb");
+    gltf::GltfDocument3D document = gltf::GltfReader3D::read(test::GltfFiles::glb(test::BehaviorModel::file()), "house.glb");
 };
 
 TEST_F(ModelObjects3DTest, FindsTheListsOfTheFileAndTheirObjects) {

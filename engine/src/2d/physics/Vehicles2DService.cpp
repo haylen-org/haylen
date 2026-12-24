@@ -9,14 +9,14 @@
 #include "2d/physics/Worlds2DService.hpp"
 #include "core/ContractEnums.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::physics2d {
 
 Vehicles2DService::Vehicles2DService(Worlds2DService& worldsService) noexcept : VehiclesService(worldsService) {}
 
-void Vehicles2DService::collect(const World2D& world, std::vector<Vehicle>& vehicles) const {
+void Vehicles2DService::collect(const PhysicsWorld2D& world, std::vector<Vehicle>& vehicles) const {
     vehicles.insert(vehicles.end(), world.vehicles.begin(), world.vehicles.end());
     vehicles.insert(vehicles.end(), world.topDownVehicles.begin(), world.topDownVehicles.end());
 }

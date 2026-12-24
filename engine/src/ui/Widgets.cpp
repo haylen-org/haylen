@@ -7,7 +7,7 @@
 #include <numbers>
 #include <optional>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Style.hpp"

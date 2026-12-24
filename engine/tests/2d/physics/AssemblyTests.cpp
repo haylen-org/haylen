@@ -9,9 +9,9 @@
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Grabber2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Ragdoll2D.hpp"
 #include "haylen/2d/physics/Rope2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
@@ -29,7 +29,7 @@ class Assembly2DTest : public ::testing::Test {
     }
 
     box2d::Backend2D backend;
-    World2D world{{}, backend};
+    PhysicsWorld2D world{{}, backend};
 };
 
 TEST_F(Assembly2DTest, RopesChainTheirSegmentsAndHang) {
@@ -56,7 +56,7 @@ TEST_F(Assembly2DTest, RopesChainTheirSegmentsAndHang) {
     EXPECT_THROW(static_cast<void>(Rope2D::create(world, {.segments = 0})), std::invalid_argument);
 
     // A rope that fails halfway leaves no bodies behind.
-    World2D other{{}, backend};
+    PhysicsWorld2D other{{}, backend};
     const Body2D stranger = other.addBody();
     EXPECT_THROW(static_cast<void>(Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {100.0F, 0.0F}, .segments = 4, .endBody = stranger})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {100.0F, 0.0F}, .density = -1.0F, .pinStart = true})), std::invalid_argument);
@@ -174,7 +174,7 @@ TEST_F(Assembly2DTest, MaterialsReachBodiesAtRest) {
 TEST_F(Assembly2DTest, RopesWithALengthLimitHoldHeavyLoads) {
     // A load a hundred times the mass of a segment stretches a plain chain, and the length limit holds it at the length of the rope.
     for (const bool limited : {false, true}) {
-        World2D chain{{}, backend};
+        PhysicsWorld2D chain{{}, backend};
         const Body2D load = chain.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{20.0F}), .material = {.density = 40.0F}, .position = {0.0F, 400.0F}});
         const Rope2D rope = Rope2D::create(chain, {.start = {0.0F, 0.0F}, .end = {0.0F, 380.0F}, .segments = 20, .pinStart = true, .limitLength = limited, .endBody = load});
 
@@ -302,7 +302,7 @@ TEST_F(Assembly2DTest, OneWayPlatformsDoNotSnapBodiesUpFromInside) {
 TEST_F(Assembly2DTest, OneWayPlatformsCatchFastFalls) {
     // Bodies falling fast land on a thin static one-way platform and on a moving one, wherever they hit it.
     const std::shared_ptr<const CollisionShape2D> surface = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 8.0F}});
-    const Material2D oneWay{.oneWay = math::Vec2{0.0F, -1.0F}};
+    const PhysicsMaterial2D oneWay{.oneWay = math::Vec2{0.0F, -1.0F}};
     static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = surface, .material = oneWay, .position = {0.0F, 0.0F}}));
     static_cast<void>(world.addBody({.type = Body2D::Type::Kinematic, .shape = surface, .material = oneWay, .position = {1000.0F, 0.0F}, .linearVelocity = {0.0F, -40.0F}}));
     const std::shared_ptr<const CollisionShape2D> capsule = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, -10.0F}, {0.0F, 10.0F}, 8.0F});
@@ -322,7 +322,7 @@ TEST_F(Assembly2DTest, OneWayPlatformsCatchFastFalls) {
 
 TEST_F(Assembly2DTest, OneWayPlatformsHoldWhatLandsDeepInThem) {
     // A character that falls from the top of a jump onto a platform moves too little per step for continuous collision and lands several units deep, and the platform keeps holding it while the solver pushes it out, from every height.
-    World2D steep({.gravity = {0.0F, 2200.0F}}, backend);
+    PhysicsWorld2D steep({.gravity = {0.0F, 2200.0F}}, backend);
     const std::shared_ptr<const CollisionShape2D> platform = CollisionShape2D::make(CollisionShape2D::Box{{160.0F, 16.0F}});
     for (int drop = 0; drop < 12; ++drop) {
         const float x = static_cast<float>(drop) * 200.0F;

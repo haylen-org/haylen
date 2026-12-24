@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `c03c2a901d97b1cdfce866a1d0aad58dc97ca647dd8ebfab7dd691343f3ab4e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `598d27c1eac7ec95763c5c96b1b497ebbe55ef511ae6d14b1556b8ad2f3223d8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -788,7 +788,7 @@ typedef struct HaylenGraphics2DAnimatedBatches2DTable {
     HaylenResult (*makeStateGraphPlayer)(void* self, HaylenHandle batch, uint32_t sprite, HaylenHandle graph, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Returns a handle of the texture of a batch.
     HaylenResult (*getTexture)(void* self, HaylenHandle batch, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
-    // Returns a batch as an object of the registered type `AnimatedBatch2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `AnimatedBatch` of `haylen.animation2d`. The object is valid while the handle is.
+    // Returns a batch as an object of the registered type `AnimatedBatch2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `AnimatedBatch2D` of `haylen.animation2d`. The object is valid while the handle is.
     HaylenResult (*getInstance)(void* self, HaylenHandle batch, HaylenInstance* result, HaylenError* error);
     // Returns a handle of a batch that a script or C++ handed over as an object of the registered type `AnimatedBatch2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);

@@ -8,18 +8,18 @@
 #include <stdexcept>
 #include <unordered_map>
 
-#include "3d/physics/JointValidator.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "3d/physics/JointValidator3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::physics3d {
 
-void PortableState3D::save(const World& world, std::vector<std::byte>& bytes) {
+void PortableState3D::save(const PhysicsWorld3D& world, std::vector<std::byte>& bytes) {
     const Parts parts = collect(world.getSimulation());
     write(capture(world, parts), bytes);
 }
 
-void PortableState3D::restore(World& world, std::span<const std::byte> bytes) {
+void PortableState3D::restore(PhysicsWorld3D& world, std::span<const std::byte> bytes) {
     Contents contents = read(bytes);
     moveTo(world.getOrigin(), contents);
     const Parts parts = collect(world.getSimulation());
@@ -44,21 +44,21 @@ void PortableState3D::moveTo(math::DVec3 origin, Contents& contents) {
 }
 
 // Characters and vehicles own the bodies they made or took, so only the bodies of the app and the joints that hold them alone belong to the state.
-PortableState3D::Parts PortableState3D::collect(const Simulation& simulation) {
+PortableState3D::Parts PortableState3D::collect(const Simulation3D& simulation) {
     Parts parts;
-    std::vector<Simulation::BodyId> bodyIds;
+    std::vector<Simulation3D::BodyId> bodyIds;
     simulation.collectBodies(bodyIds);
-    std::unordered_map<Simulation::BodyId, std::uint32_t> places;
-    for (const Simulation::BodyId id : bodyIds) {
-        if (simulation.getBodyOwner(id) == Simulation::BodyOwner::World) {
+    std::unordered_map<Simulation3D::BodyId, std::uint32_t> places;
+    for (const Simulation3D::BodyId id : bodyIds) {
+        if (simulation.getBodyOwner(id) == Simulation3D::BodyOwner::World) {
             places.emplace(id, static_cast<std::uint32_t>(parts.bodies.size()));
             parts.bodies.push_back(id);
         }
     }
 
-    std::vector<Simulation::JointId> jointIds;
+    std::vector<Simulation3D::JointId> jointIds;
     simulation.collectJoints(jointIds);
-    for (const Simulation::JointId id : jointIds) {
+    for (const Simulation3D::JointId id : jointIds) {
         const auto [first, second] = simulation.getJointBodies(id);
         const auto firstPlace = places.find(first);
         const auto secondPlace = second ? places.find(*second) : places.end();
@@ -72,13 +72,13 @@ PortableState3D::Parts PortableState3D::collect(const Simulation& simulation) {
     return parts;
 }
 
-PortableState3D::Contents PortableState3D::capture(const World& world, const Parts& parts) {
-    const Simulation& simulation = world.getSimulation();
+PortableState3D::Contents PortableState3D::capture(const PhysicsWorld3D& world, const Parts& parts) {
+    const Simulation3D& simulation = world.getSimulation();
     Contents contents;
     contents.gravity = world.getGravity();
     contents.origin = world.getOrigin();
     contents.bodies.reserve(parts.bodies.size());
-    for (const Simulation::BodyId id : parts.bodies) {
+    for (const Simulation3D::BodyId id : parts.bodies) {
         contents.bodies.push_back(captureBody(simulation, id));
     }
 
@@ -91,57 +91,57 @@ PortableState3D::Contents PortableState3D::capture(const World& world, const Par
 }
 
 // The mass, the inertia and the center of mass move only a dynamic body, so the state holds them for dynamic bodies alone.
-PortableState3D::BodyEntry PortableState3D::captureBody(const Simulation& simulation, Simulation::BodyId id) {
+PortableState3D::BodyEntry PortableState3D::captureBody(const Simulation3D& simulation, Simulation3D::BodyId id) {
     BodyEntry body;
     body.type = simulation.getBodyType(id);
     body.motionQuality = simulation.getMotionQuality(id);
     body.locks = simulation.getMotionLocks(id);
     body.shape = simulation.getBodyShape(id)->getKind();
-    body.frictionCombine = simulation.getCombineRule(id, Body::Material::Friction);
-    body.restitutionCombine = simulation.getCombineRule(id, Body::Material::Restitution);
-    body.sleepEnabled = simulation.hasBodyFlag(id, Body::Flag::SleepEnabled);
-    body.awake = simulation.hasBodyFlag(id, Body::Flag::Awake);
-    body.sensor = simulation.hasBodyFlag(id, Body::Flag::Sensor);
-    body.collideWithStatic = simulation.hasBodyFlag(id, Body::Flag::CollideWithStatic);
-    body.enhancedInternalEdgeRemoval = simulation.hasBodyFlag(id, Body::Flag::EnhancedInternalEdgeRemoval);
-    body.enabled = simulation.hasBodyFlag(id, Body::Flag::Enabled);
+    body.frictionCombine = simulation.getCombineRule(id, Body3D::Material::Friction);
+    body.restitutionCombine = simulation.getCombineRule(id, Body3D::Material::Restitution);
+    body.sleepEnabled = simulation.hasBodyFlag(id, Body3D::Flag::SleepEnabled);
+    body.awake = simulation.hasBodyFlag(id, Body3D::Flag::Awake);
+    body.sensor = simulation.hasBodyFlag(id, Body3D::Flag::Sensor);
+    body.collideWithStatic = simulation.hasBodyFlag(id, Body3D::Flag::CollideWithStatic);
+    body.enhancedInternalEdgeRemoval = simulation.hasBodyFlag(id, Body3D::Flag::EnhancedInternalEdgeRemoval);
+    body.enabled = simulation.hasBodyFlag(id, Body3D::Flag::Enabled);
     body.events = simulation.getBodyEvents(id);
     body.filter = simulation.getBodyFilter(id);
     body.transform = simulation.getBodyTransform(id);
-    if (body.type != Body::Type::Static) {
-        body.linearVelocity = simulation.getBodyVector(id, Body::Vector::LinearVelocity);
-        body.angularVelocity = simulation.getBodyVector(id, Body::Vector::AngularVelocity);
+    if (body.type != Body3D::Type::Static) {
+        body.linearVelocity = simulation.getBodyVector(id, Body3D::Vector::LinearVelocity);
+        body.angularVelocity = simulation.getBodyVector(id, Body3D::Vector::AngularVelocity);
     }
 
-    if (body.type == Body::Type::Dynamic) {
-        body.mass = simulation.getBodyValue(id, Body::Value::Mass);
-        body.inertia = simulation.getBodyVector(id, Body::Vector::Inertia);
-        body.centerOfMass = simulation.getBodyVector(id, Body::Vector::CenterOfMass);
+    if (body.type == Body3D::Type::Dynamic) {
+        body.mass = simulation.getBodyValue(id, Body3D::Value::Mass);
+        body.inertia = simulation.getBodyVector(id, Body3D::Vector::Inertia);
+        body.centerOfMass = simulation.getBodyVector(id, Body3D::Vector::CenterOfMass);
     }
 
-    body.linearDamping = simulation.getBodyValue(id, Body::Value::LinearDamping);
-    body.angularDamping = simulation.getBodyValue(id, Body::Value::AngularDamping);
-    body.gravityScale = simulation.getBodyValue(id, Body::Value::GravityScale);
-    body.maxLinearSpeed = simulation.getBodyValue(id, Body::Value::MaxLinearSpeed);
-    body.maxAngularSpeed = simulation.getBodyValue(id, Body::Value::MaxAngularSpeed);
-    body.friction = simulation.getBodyValue(id, Body::Value::Friction);
-    body.restitution = simulation.getBodyValue(id, Body::Value::Restitution);
+    body.linearDamping = simulation.getBodyValue(id, Body3D::Value::LinearDamping);
+    body.angularDamping = simulation.getBodyValue(id, Body3D::Value::AngularDamping);
+    body.gravityScale = simulation.getBodyValue(id, Body3D::Value::GravityScale);
+    body.maxLinearSpeed = simulation.getBodyValue(id, Body3D::Value::MaxLinearSpeed);
+    body.maxAngularSpeed = simulation.getBodyValue(id, Body3D::Value::MaxAngularSpeed);
+    body.friction = simulation.getBodyValue(id, Body3D::Value::Friction);
+    body.restitution = simulation.getBodyValue(id, Body3D::Value::Restitution);
     return body;
 }
 
-PortableState3D::JointEntry PortableState3D::captureJoint(const World& world, const Simulation& simulation, const JointPlace& place) {
+PortableState3D::JointEntry PortableState3D::captureJoint(const PhysicsWorld3D& world, const Simulation3D& simulation, const JointPlace& place) {
     JointEntry joint;
     joint.type = simulation.getJointType(place.id);
     joint.first = place.first;
     joint.second = place.second;
     joint.enabled = simulation.isJointEnabled(place.id);
     joint.priority = simulation.getJointPriority(place.id);
-    const World::BreakLimits limits = world.getBreakLimits(place.id);
+    const PhysicsWorld3D::BreakLimits limits = world.getBreakLimits(place.id);
     joint.breakForce = limits.force;
     joint.breakTorque = limits.torque;
     if (hasLimits(joint.type)) {
-        joint.lower = simulation.getJointValue(place.id, Joint::Value::Lower);
-        joint.upper = simulation.getJointValue(place.id, Joint::Value::Upper);
+        joint.lower = simulation.getJointValue(place.id, Joint3D::Value::Lower);
+        joint.upper = simulation.getJointValue(place.id, Joint3D::Value::Upper);
     }
 
     if (hasLimitSpring(joint.type)) {
@@ -149,30 +149,30 @@ PortableState3D::JointEntry PortableState3D::captureJoint(const World& world, co
     }
 
     if (hasFriction(joint.type)) {
-        joint.friction = simulation.getJointValue(place.id, Joint::Value::Friction);
+        joint.friction = simulation.getJointValue(place.id, Joint3D::Value::Friction);
     }
 
     if (hasCone(joint.type)) {
-        joint.halfConeAngle = simulation.getJointValue(place.id, Joint::Value::HalfConeAngle);
+        joint.halfConeAngle = simulation.getJointValue(place.id, Joint3D::Value::HalfConeAngle);
     }
 
     if (hasMotor(joint.type)) {
-        joint.motor = simulation.getJointMotor(place.id, Joint::MotorSlot::Main);
+        joint.motor = simulation.getJointMotor(place.id, Joint3D::MotorSlot::Main);
     }
 
-    if (joint.type == Joint::Type::SwingTwist) {
-        joint.planeHalfConeAngle = simulation.getJointValue(place.id, Joint::Value::PlaneHalfConeAngle);
-        joint.swingMotor = simulation.getJointMotor(place.id, Joint::MotorSlot::Swing);
+    if (joint.type == Joint3D::Type::SwingTwist) {
+        joint.planeHalfConeAngle = simulation.getJointValue(place.id, Joint3D::Value::PlaneHalfConeAngle);
+        joint.swingMotor = simulation.getJointMotor(place.id, Joint3D::MotorSlot::Swing);
         joint.targetAngularVelocity = simulation.getTargetAngularVelocity(place.id);
     }
 
-    if (joint.type == Joint::Type::SwingTwist || joint.type == Joint::Type::SixDof) {
+    if (joint.type == Joint3D::Type::SwingTwist || joint.type == Joint3D::Type::SixDof) {
         joint.targetRotation = simulation.getTargetRotation(place.id);
     }
 
-    if (joint.type == Joint::Type::SixDof) {
+    if (joint.type == Joint3D::Type::SixDof) {
         for (std::size_t axis = 0; axis < joint.axes.size(); ++axis) {
-            joint.axes[axis] = simulation.getJointAxis(place.id, static_cast<Joint::Axis>(axis));
+            joint.axes[axis] = simulation.getJointAxis(place.id, static_cast<Joint3D::Axis>(axis));
         }
     }
 
@@ -198,10 +198,10 @@ void PortableState3D::write(const Contents& contents, std::vector<std::byte>& by
 }
 
 void PortableState3D::writeBody(Writer& writer, const BodyEntry& body) {
-    const Body::MotionLocks& locks = body.locks;
+    const Body3D::MotionLocks& locks = body.locks;
     const std::uint8_t lockBits = (locks.x ? 1U : 0U) | (locks.y ? 2U : 0U) | (locks.z ? 4U : 0U) | (locks.rotationX ? 8U : 0U) | (locks.rotationY ? 16U : 0U) | (locks.rotationZ ? 32U : 0U);
     const std::uint8_t switches = (body.sleepEnabled ? kSleepEnabled : 0U) | (body.awake ? kAwake : 0U) | (body.sensor ? kSensor : 0U) | (body.collideWithStatic ? kCollideWithStatic : 0U) | (body.enhancedInternalEdgeRemoval ? kEdgeRemoval : 0U) | (body.enabled ? kEnabled : 0U);
-    const Body::Events& events = body.events;
+    const Body3D::Events& events = body.events;
     const std::uint8_t eventBits = (events.contact ? 1U : 0U) | (events.persist ? 2U : 0U) | (events.hit ? 4U : 0U) | (events.sensor ? 8U : 0U) | (events.sleep ? 16U : 0U);
     writer.writeByte(static_cast<std::uint8_t>(body.type));
     writer.writeByte(static_cast<std::uint8_t>(body.motionQuality));
@@ -262,18 +262,18 @@ void PortableState3D::writeJoint(Writer& writer, const JointEntry& joint) {
         writer.writeMotor(joint.motor);
     }
 
-    if (joint.type == Joint::Type::SwingTwist) {
+    if (joint.type == Joint3D::Type::SwingTwist) {
         writer.writeFloat(joint.planeHalfConeAngle);
         writer.writeMotor(joint.swingMotor);
         writer.writeVector(joint.targetAngularVelocity);
     }
 
-    if (joint.type == Joint::Type::SwingTwist || joint.type == Joint::Type::SixDof) {
+    if (joint.type == Joint3D::Type::SwingTwist || joint.type == Joint3D::Type::SixDof) {
         writer.writeRotation(joint.targetRotation);
     }
 
-    if (joint.type == Joint::Type::SixDof) {
-        for (const Joint::AxisSettings& axis : joint.axes) {
+    if (joint.type == Joint3D::Type::SixDof) {
+        for (const Joint3D::AxisSettings& axis : joint.axes) {
             writer.writeByte(static_cast<std::uint8_t>(axis.mode));
             writer.writeFloat(axis.lower);
             writer.writeFloat(axis.upper);
@@ -323,13 +323,13 @@ PortableState3D::Contents PortableState3D::read(std::span<const std::byte> bytes
 
 PortableState3D::BodyEntry PortableState3D::readBody(Reader& reader) {
     BodyEntry body;
-    body.type = static_cast<Body::Type>(reader.readEnum(3));
-    body.motionQuality = static_cast<Body::MotionQuality>(reader.readEnum(2));
+    body.type = static_cast<Body3D::Type>(reader.readEnum(3));
+    body.motionQuality = static_cast<Body3D::MotionQuality>(reader.readEnum(2));
     const std::uint8_t lockBits = reader.readSwitches(kLockSwitches);
     const std::uint8_t switches = reader.readSwitches(kBodySwitches);
     const std::uint8_t eventBits = reader.readSwitches(kEventSwitches);
-    body.frictionCombine = static_cast<Body::CombineRule>(reader.readEnum(4));
-    body.restitutionCombine = static_cast<Body::CombineRule>(reader.readEnum(4));
+    body.frictionCombine = static_cast<Body3D::CombineRule>(reader.readEnum(4));
+    body.restitutionCombine = static_cast<Body3D::CombineRule>(reader.readEnum(4));
     body.shape = static_cast<CollisionShape3D::Kind>(reader.readEnum(static_cast<std::uint8_t>(core::EnumNames<CollisionShape3D::Kind>::kNames.size())));
     body.locks = {.x = (lockBits & 1U) != 0, .y = (lockBits & 2U) != 0, .z = (lockBits & 4U) != 0, .rotationX = (lockBits & 8U) != 0, .rotationY = (lockBits & 16U) != 0, .rotationZ = (lockBits & 32U) != 0};
     body.sleepEnabled = (switches & kSleepEnabled) != 0;
@@ -362,7 +362,7 @@ PortableState3D::BodyEntry PortableState3D::readBody(Reader& reader) {
 
 PortableState3D::JointEntry PortableState3D::readJoint(Reader& reader, std::size_t bodyCount) {
     JointEntry joint;
-    joint.type = static_cast<Joint::Type>(reader.readEnum(static_cast<std::uint8_t>(core::EnumNames<Joint::Type>::kNames.size())));
+    joint.type = static_cast<Joint3D::Type>(reader.readEnum(static_cast<std::uint8_t>(core::EnumNames<Joint3D::Type>::kNames.size())));
     const std::uint8_t switches = reader.readSwitches(kJointSwitches);
     joint.enabled = (switches & kJointEnabled) != 0;
     joint.first = reader.readUnsigned();
@@ -400,19 +400,19 @@ PortableState3D::JointEntry PortableState3D::readJoint(Reader& reader, std::size
         joint.motor = reader.readMotor();
     }
 
-    if (joint.type == Joint::Type::SwingTwist) {
+    if (joint.type == Joint3D::Type::SwingTwist) {
         joint.planeHalfConeAngle = reader.readFloat();
         joint.swingMotor = reader.readMotor();
         joint.targetAngularVelocity = reader.readVector();
     }
 
-    if (joint.type == Joint::Type::SwingTwist || joint.type == Joint::Type::SixDof) {
+    if (joint.type == Joint3D::Type::SwingTwist || joint.type == Joint3D::Type::SixDof) {
         joint.targetRotation = reader.readRotation();
     }
 
-    if (joint.type == Joint::Type::SixDof) {
-        for (Joint::AxisSettings& axis : joint.axes) {
-            axis.mode = static_cast<Joint::AxisMode>(reader.readEnum(3));
+    if (joint.type == Joint3D::Type::SixDof) {
+        for (Joint3D::AxisSettings& axis : joint.axes) {
+            axis.mode = static_cast<Joint3D::AxisMode>(reader.readEnum(3));
             axis.lower = reader.readFloat();
             axis.upper = reader.readFloat();
             axis.limitSpring = reader.readSpring();
@@ -424,12 +424,12 @@ PortableState3D::JointEntry PortableState3D::readJoint(Reader& reader, std::size
     return joint;
 }
 
-void PortableState3D::check(const World& world, const Parts& parts, const Contents& contents) {
+void PortableState3D::check(const PhysicsWorld3D& world, const Parts& parts, const Contents& contents) {
     if (contents.bodies.size() != parts.bodies.size() || contents.joints.size() != parts.joints.size()) {
         throw PortableStateError3D(PortableStateError3D::Problem::World);
     }
 
-    const Simulation& simulation = world.getSimulation();
+    const Simulation3D& simulation = world.getSimulation();
     for (std::size_t index = 0; index < parts.joints.size(); ++index) {
         const JointPlace& place = parts.joints[index];
         const JointEntry& joint = contents.joints[index];
@@ -452,21 +452,21 @@ void PortableState3D::check(const World& world, const Parts& parts, const Conten
 }
 
 // A body keeps its shape, so a state that gives it another kind of shape, or makes it dynamic around a shape without a volume, belongs to another world. Every other value goes through the checks of the options of a body, with velocities that only their finite values bound, since the physics holds each velocity within the max speed of its body itself.
-void PortableState3D::checkBody(const World& world, Simulation::BodyId id, const BodyEntry& body) {
+void PortableState3D::checkBody(const PhysicsWorld3D& world, Simulation3D::BodyId id, const BodyEntry& body) {
     const std::shared_ptr<const CollisionShape3D> shape = world.getSimulation().getBodyShape(id);
-    if (shape->getKind() != body.shape || (body.type == Body::Type::Dynamic && !shape->isSolid())) {
+    if (shape->getKind() != body.shape || (body.type == Body3D::Type::Dynamic && !shape->isSolid())) {
         throw PortableStateError3D(PortableStateError3D::Problem::World);
     }
 
-    const bool dynamic = body.type == Body::Type::Dynamic;
+    const bool dynamic = body.type == Body3D::Type::Dynamic;
     const bool still = body.linearVelocity.isZero() && body.angularVelocity.isZero();
     const bool weightless = body.mass == 0.0F && body.inertia.isZero() && body.centerOfMass.isZero();
     const bool finite = std::isfinite(body.linearVelocity.getLength()) && std::isfinite(body.angularVelocity.getLength());
-    if (!finite || (body.type == Body::Type::Static && !still) || (!dynamic && !weightless)) {
+    if (!finite || (body.type == Body3D::Type::Static && !still) || (!dynamic && !weightless)) {
         throw PortableStateError3D(PortableStateError3D::Problem::Value);
     }
 
-    const Body::Options options{
+    const Body3D::Options options{
         .type = body.type,
         .shape = shape,
         .position = body.transform.position,
@@ -493,23 +493,23 @@ void PortableState3D::checkBody(const World& world, Simulation::BodyId id, const
 
 void PortableState3D::checkJoint(const JointEntry& joint) {
     try {
-        JointValidator::requirePriority(joint.priority);
-        JointValidator::requireBreakLimit(joint.breakForce);
-        JointValidator::requireBreakLimit(joint.breakTorque);
+        JointValidator3D::requirePriority(joint.priority);
+        JointValidator3D::requireBreakLimit(joint.breakForce);
+        JointValidator3D::requireBreakLimit(joint.breakTorque);
         if (hasLimits(joint.type)) {
-            JointValidator::requireLimits(joint.type, joint.lower, joint.upper);
+            JointValidator3D::requireLimits(joint.type, joint.lower, joint.upper);
         }
 
-        JointValidator::requireSpring(joint.limitSpring);
-        JointValidator::requireNonNegative("friction", joint.friction);
-        JointValidator::requireConeAngle(joint.halfConeAngle);
-        JointValidator::requireConeAngle(joint.planeHalfConeAngle);
-        JointValidator::requireMotor(joint.type, joint.motor);
-        JointValidator::requireMotor(joint.type, joint.swingMotor);
-        JointValidator::requireRotation("target rotation", joint.targetRotation);
-        JointValidator::requireFinite("target angular velocity", joint.targetAngularVelocity);
+        JointValidator3D::requireSpring(joint.limitSpring);
+        JointValidator3D::requireNonNegative("friction", joint.friction);
+        JointValidator3D::requireConeAngle(joint.halfConeAngle);
+        JointValidator3D::requireConeAngle(joint.planeHalfConeAngle);
+        JointValidator3D::requireMotor(joint.type, joint.motor);
+        JointValidator3D::requireMotor(joint.type, joint.swingMotor);
+        JointValidator3D::requireRotation("target rotation", joint.targetRotation);
+        JointValidator3D::requireFinite("target angular velocity", joint.targetAngularVelocity);
         for (std::size_t axis = 0; axis < joint.axes.size(); ++axis) {
-            JointValidator::requireAxis(static_cast<Joint::Axis>(axis), joint.axes[axis]);
+            JointValidator3D::requireAxis(static_cast<Joint3D::Axis>(axis), joint.axes[axis]);
         }
     } catch (const std::invalid_argument&) {
         throw PortableStateError3D(PortableStateError3D::Problem::Value);
@@ -517,7 +517,7 @@ void PortableState3D::checkJoint(const JointEntry& joint) {
 }
 
 // The values of a joint wake the bodies that it holds, so the sleep of the bodies comes after every joint.
-void PortableState3D::apply(World& world, const Parts& parts, const Contents& contents) {
+void PortableState3D::apply(PhysicsWorld3D& world, const Parts& parts, const Contents& contents) {
     world.setGravity(contents.gravity);
     for (std::size_t index = 0; index < parts.bodies.size(); ++index) {
         applyBody(world, parts.bodies[index], contents.bodies[index]);
@@ -528,14 +528,14 @@ void PortableState3D::apply(World& world, const Parts& parts, const Contents& co
     }
 
     for (std::size_t index = 0; index < parts.bodies.size(); ++index) {
-        world.changeSimulation().setBodyFlag(parts.bodies[index], Body::Flag::Awake, contents.bodies[index].awake);
+        world.changeSimulation().setBodyFlag(parts.bodies[index], Body3D::Flag::Awake, contents.bodies[index].awake);
     }
 }
 
 // A dynamic body takes new locks before its type, and any other body after, so a body never stands dynamic without a free axis. Writing a mass, an inertia or a center of mass marks it as set by the app, so only one that differs from what the body has is written.
-void PortableState3D::applyBody(World& world, Simulation::BodyId id, const BodyEntry& body) {
-    Simulation& simulation = world.changeSimulation();
-    const bool dynamic = body.type == Body::Type::Dynamic;
+void PortableState3D::applyBody(PhysicsWorld3D& world, Simulation3D::BodyId id, const BodyEntry& body) {
+    Simulation3D& simulation = world.changeSimulation();
+    const bool dynamic = body.type == Body3D::Type::Dynamic;
     const bool relock = simulation.getMotionLocks(id) != body.locks;
     if (dynamic && relock) {
         simulation.setMotionLocks(id, body.locks);
@@ -553,44 +553,44 @@ void PortableState3D::applyBody(World& world, Simulation::BodyId id, const BodyE
     simulation.setBodyTransform(id, {.position = body.transform.position, .rotation = body.transform.rotation.getNormalized()});
     world.forgetMotion(id);
 
-    simulation.setCombineRule(id, Body::Material::Friction, body.frictionCombine);
-    simulation.setCombineRule(id, Body::Material::Restitution, body.restitutionCombine);
-    simulation.setBodyFlag(id, Body::Flag::SleepEnabled, body.sleepEnabled);
-    simulation.setBodyFlag(id, Body::Flag::Sensor, body.sensor);
-    simulation.setBodyFlag(id, Body::Flag::CollideWithStatic, body.collideWithStatic);
-    simulation.setBodyFlag(id, Body::Flag::EnhancedInternalEdgeRemoval, body.enhancedInternalEdgeRemoval);
+    simulation.setCombineRule(id, Body3D::Material::Friction, body.frictionCombine);
+    simulation.setCombineRule(id, Body3D::Material::Restitution, body.restitutionCombine);
+    simulation.setBodyFlag(id, Body3D::Flag::SleepEnabled, body.sleepEnabled);
+    simulation.setBodyFlag(id, Body3D::Flag::Sensor, body.sensor);
+    simulation.setBodyFlag(id, Body3D::Flag::CollideWithStatic, body.collideWithStatic);
+    simulation.setBodyFlag(id, Body3D::Flag::EnhancedInternalEdgeRemoval, body.enhancedInternalEdgeRemoval);
     simulation.setBodyEvents(id, body.events);
     simulation.setBodyFilter(id, body.filter);
-    simulation.setBodyValue(id, Body::Value::LinearDamping, body.linearDamping);
-    simulation.setBodyValue(id, Body::Value::AngularDamping, body.angularDamping);
-    simulation.setBodyValue(id, Body::Value::GravityScale, body.gravityScale);
-    simulation.setBodyValue(id, Body::Value::MaxLinearSpeed, body.maxLinearSpeed);
-    simulation.setBodyValue(id, Body::Value::MaxAngularSpeed, body.maxAngularSpeed);
-    simulation.setBodyValue(id, Body::Value::Friction, body.friction);
-    simulation.setBodyValue(id, Body::Value::Restitution, body.restitution);
+    simulation.setBodyValue(id, Body3D::Value::LinearDamping, body.linearDamping);
+    simulation.setBodyValue(id, Body3D::Value::AngularDamping, body.angularDamping);
+    simulation.setBodyValue(id, Body3D::Value::GravityScale, body.gravityScale);
+    simulation.setBodyValue(id, Body3D::Value::MaxLinearSpeed, body.maxLinearSpeed);
+    simulation.setBodyValue(id, Body3D::Value::MaxAngularSpeed, body.maxAngularSpeed);
+    simulation.setBodyValue(id, Body3D::Value::Friction, body.friction);
+    simulation.setBodyValue(id, Body3D::Value::Restitution, body.restitution);
 
-    if (dynamic && simulation.getBodyValue(id, Body::Value::Mass) != body.mass) {
-        simulation.setBodyValue(id, Body::Value::Mass, body.mass);
+    if (dynamic && simulation.getBodyValue(id, Body3D::Value::Mass) != body.mass) {
+        simulation.setBodyValue(id, Body3D::Value::Mass, body.mass);
     }
 
-    if (dynamic && simulation.getBodyVector(id, Body::Vector::Inertia) != body.inertia) {
-        simulation.setBodyVector(id, Body::Vector::Inertia, body.inertia);
+    if (dynamic && simulation.getBodyVector(id, Body3D::Vector::Inertia) != body.inertia) {
+        simulation.setBodyVector(id, Body3D::Vector::Inertia, body.inertia);
     }
 
-    if (dynamic && simulation.getBodyVector(id, Body::Vector::CenterOfMass) != body.centerOfMass) {
-        simulation.setBodyVector(id, Body::Vector::CenterOfMass, body.centerOfMass);
+    if (dynamic && simulation.getBodyVector(id, Body3D::Vector::CenterOfMass) != body.centerOfMass) {
+        simulation.setBodyVector(id, Body3D::Vector::CenterOfMass, body.centerOfMass);
     }
 
-    if (body.type != Body::Type::Static) {
-        simulation.setBodyVector(id, Body::Vector::LinearVelocity, body.linearVelocity);
-        simulation.setBodyVector(id, Body::Vector::AngularVelocity, body.angularVelocity);
+    if (body.type != Body3D::Type::Static) {
+        simulation.setBodyVector(id, Body3D::Vector::LinearVelocity, body.linearVelocity);
+        simulation.setBodyVector(id, Body3D::Vector::AngularVelocity, body.angularVelocity);
     }
 
-    simulation.setBodyFlag(id, Body::Flag::Enabled, body.enabled);
+    simulation.setBodyFlag(id, Body3D::Flag::Enabled, body.enabled);
 }
 
-void PortableState3D::applyJoint(World& world, Simulation::JointId id, const JointEntry& joint) {
-    Simulation& simulation = world.changeSimulation();
+void PortableState3D::applyJoint(PhysicsWorld3D& world, Simulation3D::JointId id, const JointEntry& joint) {
+    Simulation3D& simulation = world.changeSimulation();
     simulation.setJointEnabled(id, joint.enabled);
     simulation.setJointPriority(id, joint.priority);
     world.setBreakLimits(id, {.force = joint.breakForce, .torque = joint.breakTorque});
@@ -603,52 +603,52 @@ void PortableState3D::applyJoint(World& world, Simulation::JointId id, const Joi
     }
 
     if (hasFriction(joint.type)) {
-        simulation.setJointValue(id, Joint::Value::Friction, joint.friction);
+        simulation.setJointValue(id, Joint3D::Value::Friction, joint.friction);
     }
 
     if (hasCone(joint.type)) {
-        simulation.setJointValue(id, Joint::Value::HalfConeAngle, joint.halfConeAngle);
+        simulation.setJointValue(id, Joint3D::Value::HalfConeAngle, joint.halfConeAngle);
     }
 
     if (hasMotor(joint.type)) {
-        simulation.setJointMotor(id, Joint::MotorSlot::Main, joint.motor);
+        simulation.setJointMotor(id, Joint3D::MotorSlot::Main, joint.motor);
     }
 
-    if (joint.type == Joint::Type::SwingTwist) {
-        simulation.setJointValue(id, Joint::Value::PlaneHalfConeAngle, joint.planeHalfConeAngle);
-        simulation.setJointMotor(id, Joint::MotorSlot::Swing, joint.swingMotor);
+    if (joint.type == Joint3D::Type::SwingTwist) {
+        simulation.setJointValue(id, Joint3D::Value::PlaneHalfConeAngle, joint.planeHalfConeAngle);
+        simulation.setJointMotor(id, Joint3D::MotorSlot::Swing, joint.swingMotor);
         simulation.setTargetAngularVelocity(id, joint.targetAngularVelocity);
     }
 
-    if (joint.type == Joint::Type::SwingTwist || joint.type == Joint::Type::SixDof) {
+    if (joint.type == Joint3D::Type::SwingTwist || joint.type == Joint3D::Type::SixDof) {
         simulation.setTargetRotation(id, joint.targetRotation.getNormalized());
     }
 
-    if (joint.type == Joint::Type::SixDof) {
+    if (joint.type == Joint3D::Type::SixDof) {
         for (std::size_t axis = 0; axis < joint.axes.size(); ++axis) {
-            simulation.setJointAxis(id, static_cast<Joint::Axis>(axis), joint.axes[axis]);
+            simulation.setJointAxis(id, static_cast<Joint3D::Axis>(axis), joint.axes[axis]);
         }
     }
 }
 
-bool PortableState3D::hasLimits(Joint::Type type) noexcept {
-    return type == Joint::Type::Hinge || type == Joint::Type::Slider || type == Joint::Type::Distance || type == Joint::Type::SwingTwist || type == Joint::Type::Pulley;
+bool PortableState3D::hasLimits(Joint3D::Type type) noexcept {
+    return type == Joint3D::Type::Hinge || type == Joint3D::Type::Slider || type == Joint3D::Type::Distance || type == Joint3D::Type::SwingTwist || type == Joint3D::Type::Pulley;
 }
 
-bool PortableState3D::hasLimitSpring(Joint::Type type) noexcept {
-    return type == Joint::Type::Hinge || type == Joint::Type::Slider || type == Joint::Type::Distance;
+bool PortableState3D::hasLimitSpring(Joint3D::Type type) noexcept {
+    return type == Joint3D::Type::Hinge || type == Joint3D::Type::Slider || type == Joint3D::Type::Distance;
 }
 
-bool PortableState3D::hasFriction(Joint::Type type) noexcept {
-    return type == Joint::Type::Hinge || type == Joint::Type::Slider || type == Joint::Type::SwingTwist || type == Joint::Type::Path;
+bool PortableState3D::hasFriction(Joint3D::Type type) noexcept {
+    return type == Joint3D::Type::Hinge || type == Joint3D::Type::Slider || type == Joint3D::Type::SwingTwist || type == Joint3D::Type::Path;
 }
 
-bool PortableState3D::hasCone(Joint::Type type) noexcept {
-    return type == Joint::Type::Cone || type == Joint::Type::SwingTwist;
+bool PortableState3D::hasCone(Joint3D::Type type) noexcept {
+    return type == Joint3D::Type::Cone || type == Joint3D::Type::SwingTwist;
 }
 
-bool PortableState3D::hasMotor(Joint::Type type) noexcept {
-    return type == Joint::Type::Hinge || type == Joint::Type::Slider || type == Joint::Type::Path || type == Joint::Type::SwingTwist;
+bool PortableState3D::hasMotor(Joint3D::Type type) noexcept {
+    return type == Joint3D::Type::Hinge || type == Joint3D::Type::Slider || type == Joint3D::Type::Path || type == Joint3D::Type::SwingTwist;
 }
 
 void PortableState3D::Writer::writeByte(std::uint8_t value) {
@@ -686,14 +686,14 @@ void PortableState3D::Writer::writeRotation(const math::Quat& value) {
     writeFloat(value.w);
 }
 
-void PortableState3D::Writer::writeSpring(const Joint::Spring& value) {
+void PortableState3D::Writer::writeSpring(const Joint3D::Spring& value) {
     writeByte(static_cast<std::uint8_t>(value.mode));
     writeFloat(value.frequency);
     writeFloat(value.stiffness);
     writeFloat(value.damping);
 }
 
-void PortableState3D::Writer::writeMotor(const Joint::Motor& value) {
+void PortableState3D::Writer::writeMotor(const Joint3D::Motor& value) {
     writeByte(static_cast<std::uint8_t>(value.state));
     writeFloat(value.targetVelocity);
     writeFloat(value.targetPosition);
@@ -763,18 +763,18 @@ math::Quat PortableState3D::Reader::readRotation() {
     return {x, y, z, w};
 }
 
-Joint::Spring PortableState3D::Reader::readSpring() {
-    Joint::Spring spring;
-    spring.mode = static_cast<Joint::SpringMode>(readEnum(3));
+Joint3D::Spring PortableState3D::Reader::readSpring() {
+    Joint3D::Spring spring;
+    spring.mode = static_cast<Joint3D::SpringMode>(readEnum(3));
     spring.frequency = readFloat();
     spring.stiffness = readFloat();
     spring.damping = readFloat();
     return spring;
 }
 
-Joint::Motor PortableState3D::Reader::readMotor() {
-    Joint::Motor motor;
-    motor.state = static_cast<Joint::MotorState>(readEnum(3));
+Joint3D::Motor PortableState3D::Reader::readMotor() {
+    Joint3D::Motor motor;
+    motor.state = static_cast<Joint3D::MotorState>(readEnum(3));
     motor.targetVelocity = readFloat();
     motor.targetPosition = readFloat();
     motor.maxForce = readFloat();

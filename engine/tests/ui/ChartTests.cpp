@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
@@ -47,7 +47,7 @@ class ChartTest : public ::testing::Test, public test::UiFixture {
         }
 
         std::vector<math::Rect2D> bars;
-        for (const graphics2d::Shape& shape : inspect(getUi()).shapes) {
+        for (const graphics2d::Shape2D& shape : inspect(getUi()).shapes) {
             if (shape.color == *color) {
                 bars.push_back(shape.bounds);
             }

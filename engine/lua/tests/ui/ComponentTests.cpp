@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -58,7 +58,7 @@ class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {
     // The bounds of the shape that the GUIs drew last in a color, as `0xRRGGBBAA`.
     std::optional<haylen::math::Rect2D> findShape(std::uint32_t color) {
         const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
-        const auto shape = std::ranges::find_if(drawn.shapes, [color](const haylen::graphics2d::Shape& candidate) { return candidate.color == haylen::math::Color::fromHex(color); });
+        const auto shape = std::ranges::find_if(drawn.shapes, [color](const haylen::graphics2d::Shape2D& candidate) { return candidate.color == haylen::math::Color::fromHex(color); });
         return shape != drawn.shapes.end() ? std::optional(shape->bounds) : std::nullopt;
     }
 };
@@ -814,7 +814,7 @@ TEST_F(ComponentTest, DrawsAFlatStickWithARaisedKnob) {
     int rims = 0;
     int rings = 0;
     const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
-    for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
+    for (const haylen::graphics2d::Shape2D& shape : drawn.shapes) {
         rims += shape.borderColor == theme.getColor(haylen::ui::Theme::Color::Accent) && shape.bounds.width == 90.0F ? 1 : 0;
         rings += shape.borderWidth > 0.0F && shape.bounds.width == 110.0F ? 1 : 0;
     }
@@ -1623,7 +1623,7 @@ TEST_F(ComponentTest, PaintsTheNodesOfAKindOfAScriptFromAListOfDrawings) {
     frames();
     const haylen::math::Rect2D meter = getBounds(*gui, "meter");
     const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
-    const auto bar = std::ranges::find_if(drawn.shapes, [](const haylen::graphics2d::Shape& shape) { return shape.color == haylen::math::Color::fromHex(0xFF3366FF); });
+    const auto bar = std::ranges::find_if(drawn.shapes, [](const haylen::graphics2d::Shape2D& shape) { return shape.color == haylen::math::Color::fromHex(0xFF3366FF); });
     ASSERT_NE(bar, drawn.shapes.end());
     EXPECT_EQ(bar->bounds, haylen::math::Rect2D(meter.x, meter.y, 100.0F, 40.0F));
     ASSERT_EQ(drawn.polylines.size(), 1U);

@@ -1347,7 +1347,7 @@ fracture:add(pane, {energy = 20, pieces = shards})
 
 ### physics3d.piecesFromGltf(document, node, options)
 
-Returns the pieces of a node of a glTF `Document` that `haylen app bake fracture` wrote into the file, as convex hulls of their meshes, made with the selected backend unless the `backend` of the table `options`, which is optional, names another. A file without pieces of the node raises `The glTF file "<file>" holds no pieces of the node <index>. Bake them with "haylen app bake fracture".`.
+Returns the pieces of a node of a glTF `GltfDocument3D` that `haylen app bake fracture` wrote into the file, as convex hulls of their meshes, made with the selected backend unless the `backend` of the table `options`, which is optional, names another. A file without pieces of the node raises `The glTF file "<file>" holds no pieces of the node <index>. Bake them with "haylen app bake fracture".`.
 
 ```lua
 local pieces = physics3d.piecesFromGltf(document, document.nodes[4])
@@ -2744,7 +2744,7 @@ local rock = physics3d.newConvexHull(document, document.nodes[1])
 
 ### physics3d.newMesh(positions, indices, options)
 
-Makes a triangle mesh from the positions and the optional indices that [`spatial3d.newMeshBvh`](spatial3d.md) takes, or from a `MeshBvh` itself with `physics3d.newMesh(meshBvh, options)`. The table `options`, which is optional, takes only `backend`, since a mesh has no mass, and follows the indices, or `nil` in their place, such as `physics3d.newMesh(positions, nil, {backend = 'jolt'})`. The positions are a `FloatBuffer` of three numbers for each vertex or a list of `Vec3` values, and the indices name three vertices for each triangle, counted from 1. Without indices, the positions list every triangle in turn. The corners of a triangle run counter-clockwise on its front. Triangles without area are left out. A mesh is the shape of a level or a building that never moves.
+Makes a triangle mesh from the positions and the optional indices that [`spatial3d.newMeshBvh`](spatial3d.md) takes, or from a `MeshBvh3D` itself with `physics3d.newMesh(meshBvh, options)`. The table `options`, which is optional, takes only `backend`, since a mesh has no mass, and follows the indices, or `nil` in their place, such as `physics3d.newMesh(positions, nil, {backend = 'jolt'})`. The positions are a `FloatBuffer` of three numbers for each vertex or a list of `Vec3` values, and the indices name three vertices for each triangle, counted from 1. Without indices, the positions list every triangle in turn. The corners of a triangle run counter-clockwise on its front. Triangles without area are left out. A mesh is the shape of a level or a building that never moves.
 
 ```lua
 local ground = physics3d.newMesh({{-50, 0, -50}, {50, 0, -50}, {50, 0, 50}, {-50, 0, 50}}, {1, 3, 2, 1, 4, 3})

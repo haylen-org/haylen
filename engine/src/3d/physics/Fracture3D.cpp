@@ -8,19 +8,19 @@
 #include <tuple>
 #include <utility>
 
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/physics/Backend.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/physics/Backend3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
-Fracture3D::Fracture3D(World& owner, const Options& settings) : world(owner), options(settings), random(settings.seed) {
+Fracture3D::Fracture3D(PhysicsWorld3D& owner, const Options& settings) : world(owner), options(settings), random(settings.seed) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
 
     check(options);
-    hook = world.addStepHook(World::StepPhase::After, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float deltaSeconds) { update(deltaSeconds); });
 }
 
 Fracture3D::~Fracture3D() {
@@ -71,8 +71,8 @@ void Fracture3D::checkCuttable(const CollisionShape3D& shape) {
     throw std::invalid_argument(std::format("A body breaks into cut pieces only with a solid convex shape, and a shape of the kind \"{}\" is not one. Give the body its pieces, such as those of \"haylen app bake fracture\".", core::EnumNames<CollisionShape3D::Kind>::name(shape.getKind())));
 }
 
-void Fracture3D::add(const Body& body, Breakable breakable) {
-    if (body.getWorldKey() != world.getKey() || !body.isValid() || body.getType() != Body::Type::Dynamic) {
+void Fracture3D::add(const Body3D& body, Breakable breakable) {
+    if (body.getWorldKey() != world.getKey() || !body.isValid() || body.getType() != Body3D::Type::Dynamic) {
         throw std::invalid_argument("A 3D fracture breaks live dynamic bodies of its own world.");
     }
 
@@ -100,9 +100,9 @@ void Fracture3D::add(const Body& body, Breakable breakable) {
         checkCuttable(*body.getShape());
     }
 
-    Body::Events events = body.getEvents();
+    Body3D::Events events = body.getEvents();
     events.hit = true;
-    Body changed = body;
+    Body3D changed = body;
     changed.setEvents(events);
     if (const std::optional<std::size_t> found = find(body)) {
         entries[*found].breakable = std::move(breakable);
@@ -112,20 +112,20 @@ void Fracture3D::add(const Body& body, Breakable breakable) {
     entries.push_back({.body = body, .breakable = std::move(breakable)});
 }
 
-void Fracture3D::remove(const Body& body) noexcept {
+void Fracture3D::remove(const Body3D& body) noexcept {
     std::erase_if(entries, [&body](const Entry& entry) { return entry.body == body; });
 }
 
-bool Fracture3D::contains(const Body& body) const noexcept {
+bool Fracture3D::contains(const Body3D& body) const noexcept {
     return find(body).has_value();
 }
 
-std::optional<std::size_t> Fracture3D::find(const Body& body) const noexcept {
+std::optional<std::size_t> Fracture3D::find(const Body3D& body) const noexcept {
     const auto found = std::ranges::find(entries, body, &Entry::body);
     return found != entries.end() ? std::optional(static_cast<std::size_t>(found - entries.begin())) : std::nullopt;
 }
 
-std::vector<Body> Fracture3D::shatter(const Body& body, math::Vec3 point) {
+std::vector<Body3D> Fracture3D::shatter(const Body3D& body, math::Vec3 point) {
     const std::optional<std::size_t> found = find(body);
     if (!found || !body.isValid()) {
         throw std::invalid_argument("A 3D fracture shatters only the live bodies that it holds.");
@@ -149,12 +149,12 @@ void Fracture3D::update(float deltaSeconds) {
             continue;
         }
 
-        const float firstMass = contact.first.getType() == Body::Type::Dynamic ? contact.first.getMass() : 0.0F;
-        const float secondMass = contact.second.getType() == Body::Type::Dynamic ? contact.second.getMass() : 0.0F;
+        const float firstMass = contact.first.getType() == Body3D::Type::Dynamic ? contact.first.getMass() : 0.0F;
+        const float secondMass = contact.second.getType() == Body3D::Type::Dynamic ? contact.second.getMass() : 0.0F;
         const float together = firstMass > 0.0F && secondMass > 0.0F ? firstMass * secondMass / (firstMass + secondMass) : std::max(firstMass, secondMass);
         const float energy = 0.5F * together * contact.speed * contact.speed;
         const math::Vec3 point = contact.pointCount > 0 ? contact.points[0].point : contact.first.getWorldCenter();
-        for (const Body& body : {contact.first, contact.second}) {
+        for (const Body3D& body : {contact.first, contact.second}) {
             const std::optional<std::size_t> found = find(body);
             if (!found || energy < entries[*found].breakable.energy) {
                 continue;
@@ -180,9 +180,9 @@ void Fracture3D::update(float deltaSeconds) {
 
 // The pieces take the velocity of the body at their own centers of mass, so a spinning body flies apart as it spun. A failure halfway, such as a world that holds no more bodies, leaves the body whole and breakable.
 void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
-    Body body = entries[entry].body;
+    Body3D body = entries[entry].body;
     const Breakable breakable = entries[entry].breakable;
-    const Body::Transform transform = body.getTransform();
+    const Body3D::Transform transform = body.getTransform();
     const std::shared_ptr<const CollisionShape3D> shape = body.getShape();
     std::vector<Piece> parts = breakable.pieces;
     if (parts.empty()) {
@@ -190,7 +190,7 @@ void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
         parts = cut(world.getBackend(), *shape, local, breakable.cuts, random.nextU64(), options.minPieceSize);
     }
 
-    Body::Options made{
+    Body3D::Options made{
         .motionQuality = body.getMotionQuality(),
         .locks = body.getMotionLocks(),
         .linearDamping = body.getLinearDamping(),
@@ -222,13 +222,13 @@ void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
             made.rotation = transform.rotation * part.rotation;
             made.angularVelocity = body.getAngularVelocity();
             made.mass = part.shape->getVolume() * density;
-            Body& piece = broken.pieces.emplace_back(world.addBody(made));
+            Body3D& piece = broken.pieces.emplace_back(world.addBody(made));
             const math::Vec3 velocity = body.getVelocityAt(piece.getWorldCenter());
             const float speed = velocity.getLength();
             piece.setLinearVelocity(speed > made.maxLinearSpeed ? velocity * (kSpeedShare * made.maxLinearSpeed / speed) : velocity);
         }
     } catch (...) {
-        for (Body& piece : broken.pieces) {
+        for (Body3D& piece : broken.pieces) {
             piece.destroy();
         }
 
@@ -237,7 +237,7 @@ void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
 
     entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(entry));
     body.destroy();
-    for (const Body& piece : broken.pieces) {
+    for (const Body3D& piece : broken.pieces) {
         pieces.push_back({.body = piece});
     }
 
@@ -300,7 +300,7 @@ std::vector<math::Vec3> Fracture3D::clip(std::span<const math::Vec3> triangles, 
 }
 
 // The hull is centered on the middle of its corners, which keeps its points near its origin as a hull needs.
-std::shared_ptr<const CollisionShape3D> Fracture3D::makeHull(const Backend& backend, std::vector<math::Vec3> points, math::Vec3& middle) {
+std::shared_ptr<const CollisionShape3D> Fracture3D::makeHull(const Backend3D& backend, std::vector<math::Vec3> points, math::Vec3& middle) {
     math::Vec3 sum{};
     for (const math::Vec3& point : points) {
         sum = sum + point;
@@ -314,7 +314,7 @@ std::shared_ptr<const CollisionShape3D> Fracture3D::makeHull(const Backend& back
     return backend.createShape({.geometry = CollisionShape3D::ConvexHull{.points = std::move(points), .convexRadius = 0.0F}});
 }
 
-std::vector<Fracture3D::Piece> Fracture3D::cut(const Backend& backend, const CollisionShape3D& shape, math::Vec3 point, int cuts, std::uint64_t seed, float minPieceSize) {
+std::vector<Fracture3D::Piece> Fracture3D::cut(const Backend3D& backend, const CollisionShape3D& shape, math::Vec3 point, int cuts, std::uint64_t seed, float minPieceSize) {
     checkCuttable(shape);
     if (!point.isFinite()) {
         throw std::invalid_argument("A shape is cut through a point of finite numbers.");
@@ -374,7 +374,7 @@ std::vector<Fracture3D::Piece> Fracture3D::cut(const Backend& backend, const Col
 }
 
 // The cell of each point is the shape clipped by the plane halfway to every other point, and a point whose cell turns too thin gives no piece.
-std::vector<Fracture3D::Piece> Fracture3D::splitVoronoi(const Backend& backend, const CollisionShape3D& shape, std::size_t count, std::uint64_t seed, float minPieceSize) {
+std::vector<Fracture3D::Piece> Fracture3D::splitVoronoi(const Backend3D& backend, const CollisionShape3D& shape, std::size_t count, std::uint64_t seed, float minPieceSize) {
     checkCuttable(shape);
     if (count < 2 || count > kMaxVoronoiPieces) {
         throw std::invalid_argument(std::format("A shape splits into 2 to {} pieces.", kMaxVoronoiPieces));
@@ -434,16 +434,16 @@ std::vector<Fracture3D::Piece> Fracture3D::splitVoronoi(const Backend& backend, 
     return made;
 }
 
-std::vector<Fracture3D::Piece> Fracture3D::piecesFromGltf(const Backend& backend, const gltf::Document& document, std::size_t node) {
+std::vector<Fracture3D::Piece> Fracture3D::piecesFromGltf(const Backend3D& backend, const gltf::GltfDocument3D& document, std::size_t node) {
     std::vector<Piece> made;
-    for (const gltf::Scene& scene : document.scenes) {
+    for (const gltf::GltfScene3D& scene : document.scenes) {
         const bool ofNode = scene.extras.is_object() && scene.extras.contains("fracture") && scene.extras["fracture"].is_object() && scene.extras["fracture"].value("node", std::numeric_limits<std::size_t>::max()) == node;
         if (!ofNode) {
             continue;
         }
 
         for (const std::size_t root : scene.nodes) {
-            const gltf::Node& piece = document.nodes[root];
+            const gltf::GltfNode3D& piece = document.nodes[root];
             made.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::ConvexHull::fromGltf(document, root)}), .position = piece.translation, .rotation = piece.rotation});
         }
     }

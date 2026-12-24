@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/physics/Fracture3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/ModelTool.hpp"
@@ -60,20 +60,20 @@ TEST_F(FractureBakerTest, WritesThePiecesOfANodeIntoASceneOfTheirOwnThatTheRunti
     ASSERT_EQ(run({"fracture", "--app", folder, "--model", "models/slab.glb", "--node", "Slab", "--pieces", "6", "--seed", "4"}), 0) << errors.str();
 
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-    const gltf::Document document = gltf::Reader::read(*package, "models/slab.glb");
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, "models/slab.glb");
     ASSERT_EQ(document.scenes.size(), 2U);
-    const gltf::Scene& pieces = document.scenes[1];
+    const gltf::GltfScene3D& pieces = document.scenes[1];
     EXPECT_EQ(pieces.name, "Slab pieces");
     EXPECT_EQ(pieces.extras.at("fracture").at("node"), 0);
     EXPECT_EQ(output.str(), "Split the node 0 into " + std::to_string(pieces.nodes.size()) + " pieces.\nWrote the pieces into \"models/slab.glb\".\n");
     ASSERT_GE(pieces.nodes.size(), 3U);
     for (const std::size_t root : pieces.nodes) {
-        const gltf::Mesh& mesh = document.meshes[*document.nodes[root].mesh];
+        const gltf::GltfMesh3D& mesh = document.meshes[*document.nodes[root].mesh];
         EXPECT_EQ(mesh.primitives.front().material, 0U);
         EXPECT_TRUE(mesh.primitives.front().findAttribute("NORMAL").has_value());
     }
 
-    const physics3d::jolt::Backend backend;
+    const physics3d::jolt::Backend3D backend;
     float volume = 0.0F;
     for (const physics3d::Fracture3D::Piece& piece : physics3d::Fracture3D::piecesFromGltf(backend, document, 0)) {
         volume += piece.shape->getVolume();
@@ -90,7 +90,7 @@ TEST_F(FractureBakerTest, KeepsShowingAModelWhoseFileHoldsNoScenes) {
     ASSERT_EQ(run({"fracture", "--app", app.getPath().generic_string(), "--model", "models/plain.glb", "--output", "broken/plain.glb", "--node", "Slab"}), 0) << errors.str();
 
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-    const gltf::Document document = gltf::Reader::read(*package, "broken/plain.glb");
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, "broken/plain.glb");
     ASSERT_EQ(document.scenes.size(), 2U);
     EXPECT_EQ(document.scenes[document.scene.value_or(0)].nodes, (std::vector<std::size_t>{0, 1}));
     EXPECT_EQ(document.scenes[1].name, "Slab pieces");

@@ -84,12 +84,12 @@ TEST_F(VoxelMesher3DTest, DiggingTellsWhichChunksToBuildAgain) {
 
     const std::optional<VoxelVolume3D::Hit> hit = volume.raycast({{-0.5F, 20.0F, -0.5F}, {0.0F, -1.0F, 0.0F}});
     ASSERT_TRUE(hit.has_value());
-    EXPECT_EQ(hit->cell, (spatial3d::Cell{-1, 2, -1}));
+    EXPECT_EQ(hit->cell, (spatial3d::Cell3D{-1, 2, -1}));
     EXPECT_FLOAT_EQ(hit->distance, 17.0F);
     volume.setBlock(hit->cell, VoxelVolume3D::kAir);
     EXPECT_EQ(volume.takeChanges().size(), 4U);
     volume.setBlock({5, 40, 5}, kStone);
-    EXPECT_EQ(volume.takeChanges(), (std::vector<spatial3d::Cell>{{0, 2, 0}}));
+    EXPECT_EQ(volume.takeChanges(), (std::vector<spatial3d::Cell3D>{{0, 2, 0}}));
 }
 
 // A camera far out in space still points at a block at once, and the ray stops once it left the world.
@@ -100,7 +100,7 @@ TEST_F(VoxelMesher3DTest, ARayFromFarAwayHitsTheWorld) {
     volume.setBlock({3, 60, 3}, VoxelVolume3D::kAir);
     const std::optional<VoxelVolume3D::Hit> hit = volume.raycast({{1.6F, 1e12F, 1.6F}, {0.0F, -1.0F, 0.0F}});
     ASSERT_TRUE(hit.has_value());
-    EXPECT_EQ(hit->cell, (spatial3d::Cell{3, 0, 3}));
+    EXPECT_EQ(hit->cell, (spatial3d::Cell3D{3, 0, 3}));
     EXPECT_EQ(hit->normal, (math::Vec3{0.0F, 1.0F, 0.0F}));
     EXPECT_FLOAT_EQ(hit->point.y, 10.5F);
     EXPECT_FLOAT_EQ(hit->distance, 1e12F);

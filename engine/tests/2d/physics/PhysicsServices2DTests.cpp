@@ -21,10 +21,10 @@
 #include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/StatePiece2D.hpp"
 #include "haylen/2d/physics/StepHook2DProvider.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/WorldHelper2DProvider.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -190,7 +190,7 @@ class PhysicsServices2DTest : public ::testing::Test {
     }
 
     // Stacks of crates, balls that fall through a sensor, a chain whose heavy end breaks off, a car, crates in water, a body that drops through a platform and a character that walks, then a save in the middle that the world restores and steps again.
-    [[nodiscard]] static Outcome play(World2D& world) {
+    [[nodiscard]] static Outcome play(PhysicsWorld2D& world) {
         SlipperyListener listener;
         world.addContactListener(listener);
         static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .material = {.friction = 1.0F}, .position = {400.0F, 420.0F}}));
@@ -225,7 +225,7 @@ class PhysicsServices2DTest : public ::testing::Test {
         Character2D walker(world, {.position = {-300.0F, 360.0F}});
 
         Outcome outcome;
-        World2D::State saved;
+        PhysicsWorld2D::State saved;
         std::uint64_t hashAtSave = 0;
         for (int step = 0; step < kSteps; ++step) {
             car.setForward(step < 30 ? 0.0F : 1.0F);
@@ -268,13 +268,13 @@ class PhysicsServices2DTest : public ::testing::Test {
         return fixture.engine().getService<Physics2DPlugin>();
     }
 
-    [[nodiscard]] std::shared_ptr<World2D> createWorld() {
+    [[nodiscard]] std::shared_ptr<PhysicsWorld2D> createWorld() {
         const std::shared_ptr<nodes::World> made = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
         nodesWorlds.push_back(made);
         return physics().createWorld(*made, physics().getDefaultSettings());
     }
 
-    [[nodiscard]] std::shared_ptr<World2D> createWorld(std::string_view backend) {
+    [[nodiscard]] std::shared_ptr<PhysicsWorld2D> createWorld(std::string_view backend) {
         const std::shared_ptr<nodes::World> made = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
         nodesWorlds.push_back(made);
         return physics().createWorld(*made, physics().getDefaultSettings(), physics().getBackends().get(backend));
@@ -301,8 +301,8 @@ TEST_F(PhysicsServices2DTest, TheBackendOfAPluginThatTheAppPicksStepsEverySceneT
     EXPECT_EQ(physics().getBackends().getSelected().getName(), "relay");
     EXPECT_EQ(physics().getBackends().getNames(), (std::vector<std::string>{"box2d", "relay"}));
 
-    const std::shared_ptr<World2D> relayed = createWorld();
-    const std::shared_ptr<World2D> direct = createWorld("box2d");
+    const std::shared_ptr<PhysicsWorld2D> relayed = createWorld();
+    const std::shared_ptr<PhysicsWorld2D> direct = createWorld("box2d");
     EXPECT_EQ(relayed->getBackendName(), "relay");
     EXPECT_EQ(relay->backend->simulations, 1);
 
@@ -325,7 +325,7 @@ TEST_F(PhysicsServices2DTest, TheBackendOfAPluginThatTheAppPicksStepsEverySceneT
 TEST_F(PhysicsServices2DTest, ABackendRefusesAChainedStructThatItDoesNotKnowOnlyWhenItIsRequired) {
     const HaylenStruct optional{.type = 0x7465737400000001ULL, .flags = 0, .next = nullptr};
     const HaylenStruct required{.type = 0x7465737400000002ULL, .flags = HAYLEN_STRUCT_REQUIRED, .next = &optional};
-    for (const std::shared_ptr<World2D>& world : {createWorld(), createWorld("box2d")}) {
+    for (const std::shared_ptr<PhysicsWorld2D>& world : {createWorld(), createWorld("box2d")}) {
         const Body2D body = world->addBody({.shape = box({10.0F, 10.0F}), .next = &optional});
         EXPECT_TRUE(body.isValid());
         try {
@@ -340,7 +340,7 @@ TEST_F(PhysicsServices2DTest, ABackendRefusesAChainedStructThatItDoesNotKnowOnly
 }
 
 TEST_F(PhysicsServices2DTest, ASinkThatAsksTheSimulationAgainStillReceivesEveryItemOfItsOwnQuery) {
-    const std::shared_ptr<World2D> world = createWorld();
+    const std::shared_ptr<PhysicsWorld2D> world = createWorld();
     std::vector<HaylenHandle> near;
     for (int index = 0; index < 3; ++index) {
         near.push_back(world->addBody({.shape = box({10.0F, 10.0F}), .position = {100.0F * static_cast<float>(index), 0.0F}}).getId());
@@ -358,7 +358,7 @@ TEST_F(PhysicsServices2DTest, AddsTheStepHooksAndHelpersOfAPluginToAWorldUntilTh
     const Worlds2DClient worlds = fixture.engine().getClient<Worlds2DClient>();
     std::vector<std::string> earlier;
     worlds.listWorlds(HaylenSink{.write = &PhysicsServices2DTest::collectWorld, .user = &earlier});
-    const std::shared_ptr<World2D> world = createWorld("box2d");
+    const std::shared_ptr<PhysicsWorld2D> world = createWorld("box2d");
     std::vector<std::string> listed;
     worlds.listWorlds(HaylenSink{.write = &PhysicsServices2DTest::collectWorld, .user = &listed});
     ASSERT_EQ(listed.size(), earlier.size() + 1);
@@ -379,7 +379,7 @@ TEST_F(PhysicsServices2DTest, AddsTheStepHooksAndHelpersOfAPluginToAWorldUntilTh
     EXPECT_EQ(hook.seconds, kStep);
 
     // The counter joins the state hash, and a restore takes it back.
-    World2D::State saved;
+    PhysicsWorld2D::State saved;
     world->save(saved);
     const std::uint64_t before = world->computeStateHash();
     helper.counter = 7;
@@ -405,8 +405,8 @@ TEST_F(PhysicsServices2DTest, AddsTheStepHooksAndHelpersOfAPluginToAWorldUntilTh
 }
 
 TEST_F(PhysicsServices2DTest, ABackendThatLeavesDestroysItsWorldsAndKeepsNewWorldsFromAnotherBackend) {
-    const std::shared_ptr<World2D> relayed = createWorld();
-    const std::shared_ptr<World2D> direct = createWorld("box2d");
+    const std::shared_ptr<PhysicsWorld2D> relayed = createWorld();
+    const std::shared_ptr<PhysicsWorld2D> direct = createWorld("box2d");
     relay->leave();
     EXPECT_TRUE(relayed->isDestroyed());
     EXPECT_FALSE(direct->isDestroyed());

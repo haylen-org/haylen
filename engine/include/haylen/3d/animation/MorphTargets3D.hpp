@@ -15,7 +15,7 @@
 #include "haylen/xr/Face.hpp"
 
 namespace haylen::gltf {
-struct Document;
+struct GltfDocument3D;
 }
 
 namespace haylen::animation3d {
@@ -48,8 +48,8 @@ class MorphTargets3D final {
     // Makes the targets of a file, whose names several of them may share. `findTarget` finds the first target of a name, and the others by their place alone. Throws as the constructor does for the rest.
     [[nodiscard]] static MorphTargets3D withSharedNames(std::size_t vertexCount, std::vector<Target> targets);
 
-    // Reads the morph targets of a primitive of a glTF mesh, keeping the vertices that each target moves, with the names that the `targetNames` of the `extras` of the mesh give them when it names every target. Throws `std::out_of_range` for a mesh or a primitive the document lacks and `gltf::ReadError` with a sentence that names the file for targets that break the rules.
-    [[nodiscard]] static MorphTargets3D fromGltf(const gltf::Document& document, std::size_t mesh, std::size_t primitive);
+    // Reads the morph targets of a primitive of a glTF mesh, keeping the vertices that each target moves, with the names that the `targetNames` of the `extras` of the mesh give them when it names every target. Throws `std::out_of_range` for a mesh or a primitive the document lacks and `gltf::GltfReadError3D` with a sentence that names the file for targets that break the rules.
+    [[nodiscard]] static MorphTargets3D fromGltf(const gltf::GltfDocument3D& document, std::size_t mesh, std::size_t primitive);
 
     // Returns the targets of a mesh made from the vertices of this one, whose vertex at each place moves as the vertex that `sources` names there, such as a mesh that splits its vertices for its normals. Throws `std::invalid_argument` for a source past the vertices.
     [[nodiscard]] MorphTargets3D gather(std::span<const std::uint32_t> sources) const;

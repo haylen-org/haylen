@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
@@ -267,7 +267,7 @@ TEST_F(PlayAreaTest, CoversTheCornersOfARoundedPlayArea) {
     const haylen::math::Color corner = *parsed;
     bool covered = false;
     const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-    for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
+    for (const haylen::graphics2d::Shape2D& shape : drawn.shapes) {
         if (shape.borderColor == corner) {
             covered = true;
             const haylen::math::Rect2D inner = shape.bounds.inset(haylen::math::Insets::uniform(shape.borderWidth));
@@ -292,7 +292,7 @@ TEST_F(PlayAreaTest, CoversTheCornersWithTheBackgroundOfTheTheme) {
     ASSERT_TRUE(parsed.has_value());
     const haylen::math::Color background = *parsed;
     const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-    EXPECT_TRUE(std::ranges::any_of(drawn.shapes, [&background](const haylen::graphics2d::Shape& shape) { return shape.borderColor == background && shape.borderWidth == 16.0F; }));
+    EXPECT_TRUE(std::ranges::any_of(drawn.shapes, [&background](const haylen::graphics2d::Shape2D& shape) { return shape.borderColor == background && shape.borderWidth == 16.0F; }));
 }
 
 } // namespace haylen::lua::ui

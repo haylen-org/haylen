@@ -4,11 +4,11 @@
 #include <tuple>
 
 #include "haylen/3d/physics/Articulation3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
-void ArticulationIslands3D::step(World& world, std::span<Articulation3D* const> articulations, float deltaSeconds) {
+void ArticulationIslands3D::step(PhysicsWorld3D& world, std::span<Articulation3D* const> articulations, float deltaSeconds) {
     for (Articulation3D* articulation : articulations) {
         articulation->settle();
     }
@@ -85,7 +85,7 @@ void ArticulationIslands3D::join(std::size_t first, std::size_t second) {
 }
 
 // The trees split the step into the most substeps and solve them in the most iterations that one of them asks for.
-void ArticulationIslands3D::solve(World& world, float deltaSeconds) {
+void ArticulationIslands3D::solve(PhysicsWorld3D& world, float deltaSeconds) {
     contacts.clear(solver);
     int substeps = 1;
     int iterations = 1;

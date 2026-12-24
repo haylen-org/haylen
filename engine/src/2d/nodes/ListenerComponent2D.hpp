@@ -8,8 +8,8 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -58,7 +58,7 @@ class ListenerComponent2D final : public nodes::ComponentType {
 
       private:
         // The turn of a listener at the placement.
-        [[nodiscard]] static float getTurn(const Placement2D& placement) noexcept;
+        [[nodiscard]] static float getTurn(const NodePlacement2D& placement) noexcept;
 
         NodeTree2D& tree;
         audio::MixerClient mixer;

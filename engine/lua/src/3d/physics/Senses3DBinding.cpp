@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/ScriptedBody3D.hpp"
 #include "ai/PerceptionBinding.hpp"
@@ -29,7 +29,7 @@
 
 namespace haylen::lua::physics3d {
 
-using haylen::physics3d::Body;
+using haylen::physics3d::Body3D;
 using haylen::physics3d::Hearing3D;
 using haylen::physics3d::Sight3D;
 
@@ -51,7 +51,7 @@ std::shared_ptr<ScriptedSenses3D> Senses3DBinding::pushSenses(lua_State* L, int 
     }
 
     lua_pop(L, 1);
-    auto senses = std::make_shared<ScriptedSenses3D>(lua::Userdata::checkShared<haylen::physics3d::World>(L, world));
+    auto senses = std::make_shared<ScriptedSenses3D>(lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, world));
     lua::Userdata::emplace<ScriptedSenses3D>(L, senses);
 
     lua_pushvalue(L, -1);
@@ -75,9 +75,9 @@ std::shared_ptr<haylen::ai::Perception> Senses3DBinding::pushPerception(lua_Stat
 
 int Senses3DBinding::resolve(lua_State* L) {
     if (lua_isinteger(L, 1)) {
-        haylen::physics3d::World& world = lua::Userdata::check<haylen::physics3d::World>(L, lua_upvalueindex(1));
+        haylen::physics3d::PhysicsWorld3D& world = lua::Userdata::check<haylen::physics3d::PhysicsWorld3D>(L, lua_upvalueindex(1));
         const auto key = static_cast<std::uint64_t>(lua_tointeger(L, lua_upvalueindex(2)));
-        const Body body{&world, key, static_cast<std::uint32_t>(lua_tointeger(L, 1))};
+        const Body3D body{&world, key, static_cast<std::uint32_t>(lua_tointeger(L, 1))};
         if (!body.isValid()) {
             lua_pushnil(L);
             return 1;
@@ -87,7 +87,7 @@ int Senses3DBinding::resolve(lua_State* L) {
         return 1;
     }
 
-    const Body& body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
+    const Body3D& body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
     lua_pushinteger(L, static_cast<lua_Integer>(body.getId()));
     return 1;
 }
@@ -115,7 +115,7 @@ void Senses3DBinding::bindSense(lua_State* L, int world, int perception, std::ui
 // Makes a sight on a body with `body:addSight({perception, angle, range, loseRange, eye, forward, mask, occluders, enabled})`.
 int Senses3DBinding::addSight(lua_State* L) {
     lua_settop(L, 2);
-    const Body body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
+    const Body3D body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
     const std::shared_ptr<ScriptedSenses3D> senses = pushSenses(L, world);
@@ -136,11 +136,11 @@ int Senses3DBinding::addSight(lua_State* L) {
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-            options.mask = BodyBinding::readCategories(L, -1, "sight", "mask");
+            options.mask = Body3DBinding::readCategories(L, -1, "sight", "mask");
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 2, "occluders") != LUA_TNIL) {
-            options.occluders = BodyBinding::readCategories(L, -1, "sight", "occluders");
+            options.occluders = Body3DBinding::readCategories(L, -1, "sight", "occluders");
         }
         lua_pop(L, 1);
     }
@@ -156,7 +156,7 @@ int Senses3DBinding::addSight(lua_State* L) {
 // Makes a hearing on a body with `body:addHearing({perception, range, ear, mask, occlusion, occluders, enabled})`.
 int Senses3DBinding::addHearing(lua_State* L) {
     lua_settop(L, 2);
-    const Body body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
+    const Body3D body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
     const std::shared_ptr<ScriptedSenses3D> senses = pushSenses(L, world);
@@ -172,11 +172,11 @@ int Senses3DBinding::addHearing(lua_State* L) {
         fields.read("occlusion", options.occlusion);
         fields.read("enabled", options.enabled);
         if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-            options.mask = BodyBinding::readCategories(L, -1, "hearing", "mask");
+            options.mask = Body3DBinding::readCategories(L, -1, "hearing", "mask");
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 2, "occluders") != LUA_TNIL) {
-            options.occluders = BodyBinding::readCategories(L, -1, "hearing", "occluders");
+            options.occluders = Body3DBinding::readCategories(L, -1, "hearing", "occluders");
         }
         lua_pop(L, 1);
     }
@@ -191,7 +191,7 @@ int Senses3DBinding::addHearing(lua_State* L) {
 
 // Reports a noise with `world:reportNoise(position, {range = 10, loudness = 1, source, team})`, which the hearings of the world hear in its next step.
 int Senses3DBinding::reportNoise(lua_State* L) {
-    static_cast<void>(lua::Userdata::check<haylen::physics3d::World>(L, 1));
+    static_cast<void>(lua::Userdata::check<haylen::physics3d::PhysicsWorld3D>(L, 1));
     haylen::physics3d::Senses3D::Noise noise;
     noise.position = lua::Stack::read<haylen::math::Vec3>(L, 2);
     if (!lua_isnoneornil(L, 3)) {
@@ -204,7 +204,7 @@ int Senses3DBinding::reportNoise(lua_State* L) {
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 3, "team") != LUA_TNIL) {
-            noise.team = BodyBinding::readCategories(L, -1, "noise", "team");
+            noise.team = Body3DBinding::readCategories(L, -1, "noise", "team");
         }
         lua_pop(L, 1);
     }
@@ -296,7 +296,7 @@ template <typename Sense> int Senses3DBinding::getMask(lua_State* L) {
 }
 
 template <typename Sense> int Senses3DBinding::setMask(lua_State* L) {
-    check<Sense>(L).sense.setMask(BodyBinding::readCategories(L, 3, "sense", "mask"));
+    check<Sense>(L).sense.setMask(Body3DBinding::readCategories(L, 3, "sense", "mask"));
     return 0;
 }
 
@@ -306,7 +306,7 @@ template <typename Sense> int Senses3DBinding::getOccluders(lua_State* L) {
 }
 
 template <typename Sense> int Senses3DBinding::setOccluders(lua_State* L) {
-    check<Sense>(L).sense.setOccluders(BodyBinding::readCategories(L, 3, "sense", "occluders"));
+    check<Sense>(L).sense.setOccluders(Body3DBinding::readCategories(L, 3, "sense", "occluders"));
     return 0;
 }
 
@@ -353,7 +353,7 @@ int Senses3DBinding::setForward(lua_State* L) {
 
 // Returns the bodies in view after the last step as a list.
 int Senses3DBinding::getVisible(lua_State* L) {
-    const std::span<const Body> visible = check<Sight>(L).sense.getVisible();
+    const std::span<const Body3D> visible = check<Sight>(L).sense.getVisible();
     lua::Userdata::pushField(L, 1, "world");
     const int world = lua_gettop(L);
     lua_createtable(L, static_cast<int>(visible.size()), 0);

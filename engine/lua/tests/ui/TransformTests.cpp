@@ -9,7 +9,7 @@
 #include <string>
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -47,7 +47,7 @@ class UiTransformTest : public ::testing::Test {
             drawn.green = std::max(drawn.green, (packed >> 8U) & 0xFFU);
         };
         // clang-format on
-        for (const haylen::graphics2d::Shape& shape : painted.shapes) {
+        for (const haylen::graphics2d::Shape2D& shape : painted.shapes) {
             for (const haylen::math::Color color : {shape.color, shape.borderColor}) {
                 add(shape.bounds, color);
             }
@@ -162,7 +162,7 @@ TEST_F(UiTransformTest, MirrorsANodeWithANegativeScale) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     const haylen::ui::DrawListPlayer::Drawn painted = test::LuaUiFixture::inspect(plugin);
     ASSERT_FALSE(painted.shapes.empty());
-    for (const haylen::graphics2d::Shape& shape : painted.shapes) {
+    for (const haylen::graphics2d::Shape2D& shape : painted.shapes) {
         EXPECT_TRUE(std::ranges::all_of(shape.radii, [](float radius) { return radius >= 0.0F; }));
     }
 

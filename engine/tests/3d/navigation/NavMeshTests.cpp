@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "3d/navigation/recast/NavMeshFile.hpp"
+#include "3d/navigation/recast/NavMeshFile3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -306,26 +306,26 @@ TEST_F(NavMesh3DTest, RefusesEveryCutOfAFileWithTheSentenceOfADamagedFile) {
 TEST_F(NavMesh3DTest, RefusesAPolygonWhoseDetailMarksNoEdgeOfItsOutline) {
     // The closest point of a polygon follows the edges of its outline, so a file whose detail triangles mark none of them would leave that search without an edge.
     const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), splitRoom(2.0F), settings());
-    recast::NavMeshFile::Contents contents = recast::NavMeshFile::decode(mesh.encode(), "levels/room.navmesh");
+    recast::NavMeshFile3D::Contents contents = recast::NavMeshFile3D::decode(mesh.encode(), "levels/room.navmesh");
     ASSERT_FALSE(contents.meshes.empty());
-    recast::TileMesh& tile = contents.meshes.front();
+    recast::TileMesh3D& tile = contents.meshes.front();
     const std::uint32_t first = tile.detailMeshes[2];
     const std::uint32_t count = tile.detailMeshes[3];
     for (std::uint32_t triangle = first; triangle < first + count; ++triangle) {
         tile.detailTriangles[static_cast<std::size_t>(triangle) * 4 + 3] = 0;
     }
 
-    const std::vector<std::uint8_t> bytes = recast::NavMeshFile::encode(contents);
+    const std::vector<std::uint8_t> bytes = recast::NavMeshFile3D::encode(contents);
     EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
 }
 
 TEST_F(NavMesh3DTest, RefusesPointsSoFarAwayThatTheirDistancesOverflow) {
     // The square of the distance to a point this far away is past the floats, so a search for the closest edge would find none.
     const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), splitRoom(2.0F), settings());
-    recast::NavMeshFile::Contents contents = recast::NavMeshFile::decode(mesh.encode(), "levels/room.navmesh");
+    recast::NavMeshFile3D::Contents contents = recast::NavMeshFile3D::decode(mesh.encode(), "levels/room.navmesh");
     ASSERT_FALSE(contents.meshes.empty());
     contents.meshes.front().min[0] = -1.0e30F;
-    const std::vector<std::uint8_t> bytes = recast::NavMeshFile::encode(contents);
+    const std::vector<std::uint8_t> bytes = recast::NavMeshFile3D::encode(contents);
     EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
 
     SourceGeometry3D far;

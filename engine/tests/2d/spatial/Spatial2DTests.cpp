@@ -12,7 +12,7 @@
 #include "haylen/2d/spatial/AabbTree2D.hpp"
 #include "haylen/2d/spatial/HashGrid2D.hpp"
 #include "haylen/2d/spatial/KdTree2D.hpp"
-#include "haylen/2d/spatial/QuadTree.hpp"
+#include "haylen/2d/spatial/QuadTree2D.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Raycast2D.hpp"
 
@@ -85,7 +85,7 @@ TEST(HashGrid2DTest, CastsEndlessRaysAndRejectsInvalidCellSizes) {
 }
 
 TEST(QuadTree2DTest, SplitsFullQuadrantsAndMergesEmptyOnes) {
-    QuadTree tree({0.0F, 0.0F, 100.0F, 100.0F}, {.maxEntries = 2, .maxDepth = 3});
+    QuadTree2D tree({0.0F, 0.0F, 100.0F, 100.0F}, {.maxEntries = 2, .maxDepth = 3});
     EXPECT_EQ(tree.getBounds(), (haylen::math::Rect2D{0.0F, 0.0F, 100.0F, 100.0F}));
     EXPECT_EQ(tree.getNodeCount(), 1U);
     tree.set(1, {10.0F, 10.0F, 1.0F, 1.0F});
@@ -107,12 +107,12 @@ TEST(QuadTree2DTest, SplitsFullQuadrantsAndMergesEmptyOnes) {
     tree.queryPoint({500.0F, 500.0F}, ids);
     EXPECT_EQ(ids, (Ids{6}));
 
-    EXPECT_THROW(QuadTree({0.0F, 0.0F, 0.0F, 10.0F}), std::invalid_argument);
-    EXPECT_THROW(QuadTree({0.0F, 0.0F, 10.0F, 10.0F}, {.maxEntries = 0}), std::invalid_argument);
+    EXPECT_THROW(QuadTree2D({0.0F, 0.0F, 0.0F, 10.0F}), std::invalid_argument);
+    EXPECT_THROW(QuadTree2D({0.0F, 0.0F, 10.0F, 10.0F}, {.maxEntries = 0}), std::invalid_argument);
 }
 
 TEST(QuadTree2DTest, StopsSplittingCoincidentEntriesAtTheDepthLimit) {
-    QuadTree tree({0.0F, 0.0F, 100.0F, 100.0F}, {.maxEntries = 1, .maxDepth = QuadTree::kMaxDepth});
+    QuadTree2D tree({0.0F, 0.0F, 100.0F, 100.0F}, {.maxEntries = 1, .maxDepth = QuadTree2D::kMaxDepth});
     for (std::uint64_t id = 1; id <= 3; ++id) {
         tree.set(id, {10.0F, 10.0F, 0.0F, 0.0F});
     }
@@ -123,8 +123,8 @@ TEST(QuadTree2DTest, StopsSplittingCoincidentEntriesAtTheDepthLimit) {
     EXPECT_EQ(ids, (Ids{1, 2, 3}));
 
     // Deeper limits are refused, since entries at one spot would split down to them.
-    EXPECT_THROW(QuadTree({0.0F, 0.0F, 10.0F, 10.0F}, {.maxDepth = 17}), std::invalid_argument);
-    EXPECT_THROW(QuadTree({0.0F, 0.0F, 10.0F, 10.0F}, {.maxDepth = 1000000}), std::invalid_argument);
+    EXPECT_THROW(QuadTree2D({0.0F, 0.0F, 10.0F, 10.0F}, {.maxDepth = 17}), std::invalid_argument);
+    EXPECT_THROW(QuadTree2D({0.0F, 0.0F, 10.0F, 10.0F}, {.maxDepth = 1000000}), std::invalid_argument);
 }
 
 TEST(AabbTree2DTest, StaysBalancedAndSkipsSmallMoves) {
@@ -272,7 +272,7 @@ template <typename Structure> class SpatialStructure2DTest : public ::testing::T
         template <typename Type> static std::string GetName(int) {
             if constexpr (std::is_same_v<Type, HashGrid2D>) {
                 return "HashGrid2D";
-            } else if constexpr (std::is_same_v<Type, QuadTree>) {
+            } else if constexpr (std::is_same_v<Type, QuadTree2D>) {
                 return "QuadTree";
             } else {
                 static_assert(std::is_same_v<Type, AabbTree2D>);
@@ -409,15 +409,15 @@ template <> HashGrid2D SpatialStructure2DTest<HashGrid2D>::makeStructure() {
     return HashGrid2D(24.0F);
 }
 
-template <> QuadTree SpatialStructure2DTest<QuadTree>::makeStructure() {
-    return QuadTree({-400.0F, -400.0F, 800.0F, 800.0F}, {.maxEntries = 4, .maxDepth = 6});
+template <> QuadTree2D SpatialStructure2DTest<QuadTree2D>::makeStructure() {
+    return QuadTree2D({-400.0F, -400.0F, 800.0F, 800.0F}, {.maxEntries = 4, .maxDepth = 6});
 }
 
 template <> AabbTree2D SpatialStructure2DTest<AabbTree2D>::makeStructure() {
     return AabbTree2D(3.0F);
 }
 
-using SpatialStructures = ::testing::Types<HashGrid2D, QuadTree, AabbTree2D>;
+using SpatialStructures = ::testing::Types<HashGrid2D, QuadTree2D, AabbTree2D>;
 
 TYPED_TEST_SUITE(SpatialStructure2DTest, SpatialStructures, SpatialStructure2DTest<HashGrid2D>::Names);
 

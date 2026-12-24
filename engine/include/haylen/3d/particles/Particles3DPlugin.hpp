@@ -6,14 +6,14 @@
 
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/particles/Cloth3D.hpp"
-#include "haylen/3d/particles/Effect3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Fluid3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
-#include "haylen/3d/particles/ModuleClient.hpp"
-#include "haylen/3d/particles/ModulesProvider.hpp"
-#include "haylen/3d/particles/System3D.hpp"
+#include "haylen/3d/particles/Module3DClient.hpp"
+#include "haylen/3d/particles/Modules3DProvider.hpp"
+#include "haylen/3d/particles/ParticleEffect3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
+#include "haylen/3d/particles/ParticleSystem3D.hpp"
 #include "haylen/3d/particles/Trail3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Json.hpp"
@@ -28,7 +28,7 @@ template <typename Provider, typename Client> class NamedRegistry;
 } // namespace haylen::core
 
 namespace haylen::gltf {
-class Extensions;
+class GltfExtensions3D;
 }
 
 namespace haylen::io {
@@ -43,7 +43,7 @@ class Fluids3DService;
 class ParticleKit3D;
 class ParticlesComponent3D;
 
-// Makes the emitters, the systems, the trails, the fluids and the cloths of 3D, whose particles draw in the render worlds of 3D and collide with the worlds of 3D physics. It registers the `particles3d` asset type for the effects of `.particles3d` files, whose textures, models and sounds load as assets of the cache and whose modules resolve before the effect is finalized, and the `particles3d` component type of 3D nodes, and provides the registry `haylen.particles3d.Modules` of the modules of particles that plugins add by name, the services `haylen.particles3d.Cloths3D` and `haylen.particles3d.Fluids3D`, which make their cloths and liquids, and the service `haylen.particles3d.Emitters3D`, through which they play effects in the nodes and steer their emitters. An app that redraws on change draws while one of its emitters, systems, trails, fluids or cloths lives.
+// Makes the emitters, the systems, the trails, the fluids and the cloths of 3D, whose particles draw in the render worlds of 3D and collide with the worlds of 3D physics. It registers the `particles3d` asset type for the effects of `.particles3d` files, whose textures, models and sounds load as assets of the cache and whose modules resolve before the effect is finalized, and the `particles3d` component type of 3D nodes, and provides the registry `haylen.particles3d.Modules3D` of the modules of particles that plugins add by name, the services `haylen.particles3d.Cloths3D` and `haylen.particles3d.Fluids3D`, which make their cloths and liquids, and the service `haylen.particles3d.Emitters3D`, through which they play effects in the nodes and steer their emitters. An app that redraws on change draws while one of its emitters, systems, trails, fluids or cloths lives.
 class Particles3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.particles3d.Particles3D";
@@ -75,8 +75,8 @@ class Particles3DPlugin final : public core::Plugin {
     [[nodiscard]] Support getSupport() const;
 
     // Makes an emitter, a system or a trail that draws once `graphics3d::RenderWorld3D::addPart` takes it. The same seed repeats the same particles. They throw as the constructors of their classes do, and `std::logic_error` while the plugin does not run.
-    [[nodiscard]] std::shared_ptr<Emitter3D> makeEmitter(EmitterConfig3D config, std::uint64_t seed = 0);
-    [[nodiscard]] std::shared_ptr<System3D> makeSystem(const Effect3D& effect, std::uint64_t seed = 0);
+    [[nodiscard]] std::shared_ptr<ParticleEmitter3D> makeEmitter(EmitterConfig3D config, std::uint64_t seed = 0);
+    [[nodiscard]] std::shared_ptr<ParticleSystem3D> makeSystem(const ParticleEffect3D& effect, std::uint64_t seed = 0);
     [[nodiscard]] std::shared_ptr<Trail3D> makeTrail(Trail3D::Options options);
 
     // Makes a liquid whose mesh draws as any other. Throws as the constructor of `Fluid3D` does, and `std::logic_error` while the plugin does not run.
@@ -86,24 +86,24 @@ class Particles3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<Cloth3D> makeCloth(const graphics3d::MeshData3D& data, const Cloth3D::Options& options);
 
     // Plays an effect made in code, or the particles of one emitter, in a `particles3d` component, which saving leaves out. Both throw `std::invalid_argument` for a component of another type or no effect.
-    void setEffect(const nodes::Component& component, std::shared_ptr<const Effect3D> effect) const;
+    void setEffect(const nodes::Component& component, std::shared_ptr<const ParticleEffect3D> effect) const;
     void setEmitter(const nodes::Component& component, const EmitterConfig3D& config) const;
 
-    // Finds the module of a plugin that `haylen.particles3d.Modules` holds under the name, for the `modules` of an emitter. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a name that no module holds.
+    // Finds the module of a plugin that `haylen.particles3d.Modules3D` holds under the name, for the `modules` of an emitter. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a name that no module holds.
     [[nodiscard]] EmitterConfig3D::Module findModule(std::string_view name) const;
 
     // The system that plays the effect of a `particles3d` component, or the emitter that plays its particles, of which one is set while it plays, placed at the node as it stands now. Throws `std::invalid_argument` for a component of another type.
-    [[nodiscard]] std::shared_ptr<System3D> getSystem(const nodes::Component& component) const;
-    [[nodiscard]] std::shared_ptr<Emitter3D> getEmitter(const nodes::Component& component) const;
+    [[nodiscard]] std::shared_ptr<ParticleSystem3D> getSystem(const nodes::Component& component) const;
+    [[nodiscard]] std::shared_ptr<ParticleEmitter3D> getEmitter(const nodes::Component& component) const;
 
   private:
     void addEffectType(core::Engine& engine);
 
     // Reads the shape of a mesh of a glTF file of the package, which builds none of its textures.
-    [[nodiscard]] static std::shared_ptr<MeshShape3D> readShape(const io::Package& package, const gltf::Extensions& extensions, const Effect3D::MeshFile& file, const MeshShape3D::Options& options);
+    [[nodiscard]] static std::shared_ptr<MeshShape3D> readShape(const io::Package& package, const gltf::GltfExtensions3D& extensions, const ParticleEffect3D::MeshFile& file, const MeshShape3D::Options& options);
 
     // The options of the load go to the textures of the effect alone, on top of those that the file gives them.
-    [[nodiscard]] static core::Json assetOptions(const Effect3D::AssetFile& file, const core::Json& loadOptions);
+    [[nodiscard]] static core::Json assetOptions(const ParticleEffect3D::AssetFile& file, const core::Json& loadOptions);
 
     // Throws `std::invalid_argument` unless the component is of the `particles3d` type.
     void requireType(const nodes::Component& component) const;
@@ -112,15 +112,15 @@ class Particles3DPlugin final : public core::Plugin {
     // Whether an emitter, a system, a trail, a fluid or a cloth lives, which its next update moves.
     [[nodiscard]] bool isMoving() const;
 
-    core::LiveObjects<Emitter3D> emitters;
-    core::LiveObjects<System3D> systems;
+    core::LiveObjects<ParticleEmitter3D> emitters;
+    core::LiveObjects<ParticleSystem3D> systems;
     core::LiveObjects<Trail3D> trails;
     core::LiveObjects<Fluid3D> fluids;
     core::LiveObjects<Cloth3D> cloths;
     core::JobSystem* jobs = nullptr;
     std::shared_ptr<ParticleKit3D> kit;
     std::shared_ptr<const ParticlesComponent3D> particles;
-    std::unique_ptr<core::NamedRegistry<ModulesProvider, ModuleClient>> modules;
+    std::unique_ptr<core::NamedRegistry<Modules3DProvider, Module3DClient>> modules;
     std::unique_ptr<Cloths3DService> clothsService;
     std::unique_ptr<Fluids3DService> fluidsService;
     std::unique_ptr<Emitters3DService> emittersService;

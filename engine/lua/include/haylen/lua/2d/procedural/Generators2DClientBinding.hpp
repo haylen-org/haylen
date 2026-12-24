@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `da75057625f96028bfaf2b4a52367a0a300771dbfe4614ab440945e8a027ec67`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `36dbf72f6d3cc809314323b7c1512589653c873159f6e4eacfce78fa32324507`.
 #pragma once
 
 #include <array>
@@ -6,9 +6,9 @@
 #include <lua.hpp>
 #include <span>
 
-#include "haylen/2d/procedural/DungeonMethod.hpp"
+#include "haylen/2d/procedural/DungeonMethod2D.hpp"
 #include "haylen/2d/procedural/Generators2DClient.hpp"
-#include "haylen/2d/procedural/MazeAlgorithm.hpp"
+#include "haylen/2d/procedural/MazeAlgorithm2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -199,7 +199,7 @@ class Generators2DClientBinding final {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::procedural2d::Generators2DClient::DungeonOptions result;
-        haylen::lua::ContractValues::readField(L, table, "method", [&] { result.method = haylen::lua::Stack::read<haylen::procedural2d::DungeonMethod>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "method", [&] { result.method = haylen::lua::Stack::read<haylen::procedural2d::DungeonMethod2D>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "minimumRoomSize", [&] { result.minimumRoomSize = haylen::lua::Stack::read<std::int32_t>(L, -1); });
@@ -228,7 +228,7 @@ class Generators2DClientBinding final {
         haylen::procedural2d::Generators2DClient::MazeOptions result;
         haylen::lua::ContractValues::readField(L, table, "columns", [&] { result.columns = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "rows", [&] { result.rows = haylen::lua::Stack::read<std::int32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "algorithm", [&] { result.algorithm = haylen::lua::Stack::read<haylen::procedural2d::MazeAlgorithm>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "algorithm", [&] { result.algorithm = haylen::lua::Stack::read<haylen::procedural2d::MazeAlgorithm2D>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "seed", [&] { result.seed = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }

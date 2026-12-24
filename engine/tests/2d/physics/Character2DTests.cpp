@@ -8,7 +8,7 @@
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/Character2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -29,7 +29,7 @@ class Character2DTest : public ::testing::Test {
     }
 
     box2d::Backend2D backend;
-    World2D world{{}, backend};
+    PhysicsWorld2D world{{}, backend};
     math::Vec2 velocity{};
 };
 

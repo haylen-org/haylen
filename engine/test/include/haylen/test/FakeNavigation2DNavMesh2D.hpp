@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `111047298cef23c58a39c1b8027f0d91e0273493a306e4dcf00d0c56fc1b1094`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `40efee7085efce168da441c072bc9bf8055eb6f5291fbb228cd3b02ddff6aa78`.
 #pragma once
 
 #include <functional>
@@ -32,7 +32,7 @@ class FakeNavigation2DNavMesh2D final : public haylen::navigation2d::NavMesh2DPr
         std::function<std::uint32_t(const haylen::navigation2d::Link2D& link)> addLink;
         std::function<bool(std::uint32_t id)> removeLink;
         std::function<haylen::navigation2d::NavMesh2DClient::FoundLink(std::uint32_t id)> getLink;
-        std::function<void(const haylen::navigation2d::Geometry2D& geometry, haylen::math::Rect2D area)> rebuild;
+        std::function<void(const haylen::navigation2d::NavGeometry2D& geometry, haylen::math::Rect2D area)> rebuild;
         std::function<void()> update;
         std::function<void(HaylenCallback done)> whenUpToDate;
         std::function<void(HaylenSink triangles)> readTriangles;
@@ -185,7 +185,7 @@ class FakeNavigation2DNavMesh2D final : public haylen::navigation2d::NavMesh2DPr
         return {};
     }
 
-    void rebuild(const haylen::navigation2d::Geometry2D& geometry, haylen::math::Rect2D area) override {
+    void rebuild(const haylen::navigation2d::NavGeometry2D& geometry, haylen::math::Rect2D area) override {
         calls.emplace_back("rebuild");
         if (answers.rebuild) {
             answers.rebuild(geometry, area);

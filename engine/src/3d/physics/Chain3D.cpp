@@ -6,12 +6,12 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::physics3d {
 
-Chain3D::Chain3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+Chain3D::Chain3D(PhysicsWorld3D& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
@@ -42,7 +42,7 @@ void Chain3D::check() const {
         throw std::invalid_argument("An end of a 3D chain hangs from a body or is pinned to the world, so give it \"startBody\" or \"pinStart\", and \"endBody\" or \"pinEnd\", but not both.");
     }
 
-    for (const std::optional<Body>* body : {&options.startBody, &options.endBody}) {
+    for (const std::optional<Body3D>* body : {&options.startBody, &options.endBody}) {
         if (*body && ((*body)->getWorldKey() != world.getKey() || !(*body)->isValid())) {
             throw std::invalid_argument("The \"startBody\" and \"endBody\" of a 3D chain must be live bodies of its world.");
         }
@@ -58,12 +58,12 @@ std::shared_ptr<const CollisionShape3D> Chain3D::linkShape() const {
     return world.getBackend().createShape({.geometry = CollisionShape3D::Capsule{.height = height, .radius = options.radius}});
 }
 
-Chain3D::Anchor Chain3D::anchorOn(const std::optional<Body>& body, math::Vec3 point) {
+Chain3D::Anchor Chain3D::anchorOn(const std::optional<Body3D>& body, math::Vec3 point) {
     if (!body) {
         return {.local = point};
     }
 
-    const Body::Transform transform = body->getTransform();
+    const Body3D::Transform transform = body->getTransform();
     return {.body = body, .local = transform.rotation.getInverse().rotate(point - transform.position)};
 }
 
@@ -72,13 +72,13 @@ math::Vec3 Chain3D::pointOf(const Anchor& anchor) {
         return anchor.local;
     }
 
-    const Body::Transform transform = anchor.body->getTransform();
+    const Body3D::Transform transform = anchor.body->getTransform();
     return transform.position + transform.rotation.rotate(anchor.local);
 }
 
 // The side is 1 for the end of a link toward the start of the chain and -1 for the one toward its end.
-math::Vec3 Chain3D::endOf(const Body& link, float side) const {
-    const Body::Transform transform = link.getTransform();
+math::Vec3 Chain3D::endOf(const Body3D& link, float side) const {
+    const Body3D::Transform transform = link.getTransform();
     return transform.position + transform.rotation.rotate({0.0F, side * linkLength * 0.5F, 0.0F});
 }
 
@@ -97,47 +97,47 @@ void Chain3D::build() {
         links.reserve(static_cast<std::size_t>(options.links));
         for (int index = 0; index < options.links; ++index) {
             const math::Vec3 center = options.start + direction * (linkLength * (static_cast<float>(index) + 0.5F));
-            const Body body = world.addBody({.shape = shape, .position = center, .rotation = rotation, .mass = options.mass, .linearDamping = options.linearDamping, .angularDamping = options.angularDamping, .filter = options.filter});
+            const Body3D body = world.addBody({.shape = shape, .position = center, .rotation = rotation, .mass = options.mass, .linearDamping = options.linearDamping, .angularDamping = options.angularDamping, .filter = options.filter});
             links.push_back({.body = body});
         }
 
-        const Joint::Options joint{.breakForce = options.breakForce};
+        const Joint3D::Options joint{.breakForce = options.breakForce};
         for (std::size_t index = 0; index < links.size(); ++index) {
             const math::Vec3 point = options.start + direction * (linkLength * static_cast<float>(index));
-            Joint::Options held = joint;
+            Joint3D::Options held = joint;
             held.point = point;
             if (index > 0) {
-                links[index].joint = world.addJoint(Joint::Type::Point, links[index - 1].body, links[index].body, held);
+                links[index].joint = world.addJoint(Joint3D::Type::Point, links[index - 1].body, links[index].body, held);
             } else if (options.startBody) {
-                links[index].joint = world.addJoint(Joint::Type::Point, *options.startBody, links[index].body, held);
+                links[index].joint = world.addJoint(Joint3D::Type::Point, *options.startBody, links[index].body, held);
             } else if (options.pinStart) {
-                links[index].joint = world.addJoint(Joint::Type::Point, links[index].body, std::nullopt, held);
+                links[index].joint = world.addJoint(Joint3D::Type::Point, links[index].body, std::nullopt, held);
             }
         }
 
-        Joint::Options ending = joint;
+        Joint3D::Options ending = joint;
         ending.point = options.end;
         if (options.endBody) {
-            endJoint = world.addJoint(Joint::Type::Point, links.back().body, *options.endBody, ending);
+            endJoint = world.addJoint(Joint3D::Type::Point, links.back().body, *options.endBody, ending);
         } else if (options.pinEnd) {
-            endJoint = world.addJoint(Joint::Type::Point, links.back().body, std::nullopt, ending);
+            endJoint = world.addJoint(Joint3D::Type::Point, links.back().body, std::nullopt, ending);
         }
 
         if (options.tethers && hangs) {
             for (std::size_t index = 0; index < links.size(); ++index) {
                 const float reach = linkLength * static_cast<float>(index + 1);
                 const math::Vec3 farEnd = options.start + direction * reach;
-                const Joint::Options limit{.point = farEnd, .secondPoint = options.start, .lower = 0.0F, .upper = reach};
-                links[index].tether = options.startBody ? world.addJoint(Joint::Type::Distance, links[index].body, *options.startBody, limit) : world.addJoint(Joint::Type::Distance, links[index].body, std::nullopt, limit);
+                const Joint3D::Options limit{.point = farEnd, .secondPoint = options.start, .lower = 0.0F, .upper = reach};
+                links[index].tether = options.startBody ? world.addJoint(Joint3D::Type::Distance, links[index].body, *options.startBody, limit) : world.addJoint(Joint3D::Type::Distance, links[index].body, std::nullopt, limit);
             }
 
             if (options.endBody) {
-                endTether = world.addJoint(Joint::Type::Distance, *options.endBody, first.body, {.point = options.end, .secondPoint = options.start, .lower = 0.0F, .upper = getLength()});
+                endTether = world.addJoint(Joint3D::Type::Distance, *options.endBody, first.body, {.point = options.end, .secondPoint = options.start, .lower = 0.0F, .upper = getLength()});
             }
 
             tethered = true;
             cut = links.size();
-            hook = world.addStepHook(World::StepPhase::After, [this](float) { cutBroken(); });
+            hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float) { cutBroken(); });
         }
     } catch (...) {
         destroy();
@@ -179,11 +179,11 @@ void Chain3D::requireLive() const {
     }
 }
 
-Body Chain3D::getLink(std::size_t index) const {
+Body3D Chain3D::getLink(std::size_t index) const {
     return links.at(index).body;
 }
 
-std::optional<Joint> Chain3D::getJoint(std::size_t index) const {
+std::optional<Joint3D> Chain3D::getJoint(std::size_t index) const {
     if (index == links.size()) {
         return endJoint;
     }

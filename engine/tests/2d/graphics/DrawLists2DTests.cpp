@@ -13,16 +13,16 @@
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/DrawLists2DClient.hpp"
-#include "haylen/2d/graphics/Material.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
 #include "haylen/2d/graphics/Materials2DClient.hpp"
-#include "haylen/2d/graphics/MeshVertex.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/MeshVertex2D.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/Paths2DClient.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/PolygonShapes2DClient.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/2d/graphics/Stroke2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -124,12 +124,12 @@ TEST_F(DrawLists2DTest, DrawsWithTheMaterialsOfPlugins) {
     // clang-format on
     const Recorded sent = record();
 
-    Material tint(graphics::Shader::parse(test::MaterialShaders::tint()));
+    Material2D tint(graphics::Shader::parse(test::MaterialShaders::tint()));
     tint.set("strength", 0.5F);
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&tint, &indices](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<Renderer2D>();
-        std::array<MeshVertex, 3> vertices{};
+        std::array<MeshVertex2D, 3> vertices{};
         for (std::size_t index = 0; index < vertices.size(); ++index) {
             vertices[index] = {.position = {kTriangle[index].x, kTriangle[index].y}, .color = math::Color::white()};
         }
@@ -168,7 +168,7 @@ TEST_F(DrawLists2DTest, DrawsTheSameFrameAsTheCommandsOfTheRenderer) {
     const Recorded sent = record();
 
     DrawList2D direct;
-    direct.add<DrawList2D::Shape>() = {.shape = {.kind = Shape::Kind::Ellipse, .bounds = kArea, .sweep = 6.283F, .color = math::Color::white()}, .blend = graphics::BlendMode::Type::Additive};
+    direct.add<DrawList2D::Shape>() = {.shape = {.kind = Shape2D::Kind::Ellipse, .bounds = kArea, .sweep = 6.283F, .color = math::Color::white()}, .blend = graphics::BlendMode::Type::Additive};
     direct.add<DrawList2D::PushClip>() = {.rect = kArea, .radius = 4.0F};
     DrawList2D::Box& box = direct.add<DrawList2D::Box>();
     box.rect = kArea;
@@ -180,7 +180,7 @@ TEST_F(DrawLists2DTest, DrawsTheSameFrameAsTheCommandsOfTheRenderer) {
     box.box.shadows = {{.offset = {0.0F, 2.0F}, .blur = 6.0F, .color = math::Color::black()}};
     direct.add<DrawList2D::Polygon>() = {.points = {{20.0F, 20.0F}, {60.0F, 20.0F}, {40.0F, 45.0F}}, .color = math::Color::black()};
     static_cast<void>(direct.add<DrawList2D::PopClip>());
-    direct.add<DrawList2D::Polyline>() = {.points = {{20.0F, 20.0F}, {60.0F, 20.0F}, {40.0F, 45.0F}}, .width = 2.0F, .color = math::Color::white(), .join = Stroke::Join::Miter, .cap = Stroke::Cap::Square, .closed = true};
+    direct.add<DrawList2D::Polyline>() = {.points = {{20.0F, 20.0F}, {60.0F, 20.0F}, {40.0F, 45.0F}}, .width = 2.0F, .color = math::Color::white(), .join = Stroke2D::Join::Miter, .cap = Stroke2D::Cap::Square, .closed = true};
 
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&direct](core::Engine& engine) {
@@ -367,22 +367,22 @@ TEST_F(DrawLists2DTest, ConvertsEveryValueOfTheContractEnums) {
         EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<graphics::BlendMode::Type>(value, "blend")));
     }
     for (const DrawLists2DClient::ShapeKind value : core::EnumNames<DrawLists2DClient::ShapeKind>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Shape::Kind>(value, "shape kind")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Shape2D::Kind>(value, "shape kind")));
     }
     for (const DrawLists2DClient::Join value : core::EnumNames<DrawLists2DClient::Join>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke::Join>(value, "join")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke2D::Join>(value, "join")));
     }
     for (const DrawLists2DClient::Cap value : core::EnumNames<DrawLists2DClient::Cap>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke::Cap>(value, "cap")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke2D::Cap>(value, "cap")));
     }
     for (const DrawLists2DClient::FillRule value : core::EnumNames<DrawLists2DClient::FillRule>::values()) {
         EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<math::Polygon2D::FillRule>(value, "fill rule")));
     }
     for (const DrawLists2DClient::TextureMode value : core::EnumNames<DrawLists2DClient::TextureMode>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke::TextureMode>(value, "texture mode")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke2D::TextureMode>(value, "texture mode")));
     }
     for (const Paths2DClient::Verb value : core::EnumNames<Paths2DClient::Verb>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Path::Verb>(value, "command of a path")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Path2D::Verb>(value, "command of a path")));
     }
     for (const DrawLists2DClient::CornerShape value : core::EnumNames<DrawLists2DClient::CornerShape>::values()) {
         EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Box2D::CornerShape>(value, "corner shape")));
@@ -400,7 +400,7 @@ TEST_F(DrawLists2DTest, ConvertsEveryValueOfTheContractEnums) {
         EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Renderer2D::SortMode>(value, "sort")));
     }
 
-    EXPECT_THROW(static_cast<void>(core::ContractEnums::convert<Shape::Kind>(static_cast<DrawLists2DClient::ShapeKind>(9), "shape kind")), core::ContractError);
+    EXPECT_THROW(static_cast<void>(core::ContractEnums::convert<Shape2D::Kind>(static_cast<DrawLists2DClient::ShapeKind>(9), "shape kind")), core::ContractError);
 }
 
 } // namespace haylen::graphics2d

@@ -3,7 +3,7 @@
 #include <numbers>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
@@ -53,7 +53,7 @@ class EmbeddingApp final : public haylen::core::Application {
             renderer.drawText(font, "A CMake project of its own adds the engine and draws with its renderer.", safe.getMin() + Vec2{64.0F, 132.0F}, {.size = 28.0F, .color = Color::fromHex(0x9AA3B8FFU)});
 
             // A soft glow sits behind the symbol, which floats a little above and below the middle, and the far half of the comet passes behind the symbol.
-            renderer.drawShape({.kind = haylen::graphics2d::Shape::Kind::Ellipse, .bounds = haylen::math::Rect2D::fromCenter(center, {300.0F, 300.0F}), .color = Color::fromHex(0x00D4E92EU), .softness = 220.0F});
+            renderer.drawShape({.kind = haylen::graphics2d::Shape2D::Kind::Ellipse, .bounds = haylen::math::Rect2D::fromCenter(center, {300.0F, 300.0F}), .color = Color::fromHex(0x00D4E92EU), .softness = 220.0F});
             drawComet(renderer, center, false);
             const float bob = std::sin(time * 1.6F) * 8.0F;
             renderer.drawVector(symbol, {.position = center + Vec2{0.0F, bob}, .size = {172.0F, 205.0F}});

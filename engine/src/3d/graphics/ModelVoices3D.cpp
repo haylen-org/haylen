@@ -193,23 +193,23 @@ std::shared_ptr<ModelSounds3D> ModelVoices3D::getSounds(const ModelRoot3D& root)
     return found != copies.end() ? found->second.sounds : nullptr;
 }
 
-bool ModelVoices3D::holds(const audio::SoundGraphState& state, const gltf::AnimationPointer& pointer) noexcept {
+bool ModelVoices3D::holds(const audio::SoundGraphState& state, const gltf::GltfAnimationPointer3D& pointer) noexcept {
     const audio::SoundGraphSet& set = state.getSet();
-    if (pointer.object == gltf::AnimationPointer::Object::AudioSource) {
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::AudioSource) {
         return pointer.index < set.sources.size();
     }
 
     return pointer.graph < set.graphs.size() && pointer.index < set.graphs[pointer.graph].nodes.size();
 }
 
-float ModelVoices3D::read(const ModelRoot3D& root, const gltf::AnimationPointer& pointer) const {
-    using Property = gltf::AnimationPointer::Property;
+float ModelVoices3D::read(const ModelRoot3D& root, const gltf::GltfAnimationPointer3D& pointer) const {
+    using Property = gltf::GltfAnimationPointer3D::Property;
     const std::shared_ptr<ModelSounds3D> sounds = getSounds(root);
     if (!sounds || !holds(*sounds->state, pointer)) {
         return 0.0F;
     }
 
-    if (pointer.object == gltf::AnimationPointer::Object::AudioNode) {
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::AudioNode) {
         const audio::SoundGraphState::Parameters node = sounds->state->getParameters({.graph = pointer.graph, .node = pointer.index});
         switch (pointer.property) {
         case Property::AudioBypass:
@@ -245,15 +245,15 @@ float ModelVoices3D::read(const ModelRoot3D& root, const gltf::AnimationPointer&
 }
 
 // The gain of a shelf or a peak filter counts in decibels and a detune in cents, which both go below 0.
-bool ModelVoices3D::write(const ModelRoot3D& root, const gltf::AnimationPointer& pointer, float value) {
-    using Property = gltf::AnimationPointer::Property;
+bool ModelVoices3D::write(const ModelRoot3D& root, const gltf::GltfAnimationPointer3D& pointer, float value) {
+    using Property = gltf::GltfAnimationPointer3D::Property;
     const std::shared_ptr<ModelSounds3D> sounds = getSounds(root);
     const bool negative = pointer.property == Property::AudioDetune || pointer.property == Property::AudioGain;
     if (!sounds || !holds(*sounds->state, pointer) || !std::isfinite(value) || (value < 0.0F && !negative)) {
         return false;
     }
 
-    if (pointer.object == gltf::AnimationPointer::Object::AudioNode) {
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::AudioNode) {
         const audio::SoundGraphState::NodePlace place{.graph = pointer.graph, .node = pointer.index};
         audio::SoundGraphState::Parameters node = sounds->state->getParameters(place);
         switch (pointer.property) {

@@ -7,8 +7,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/gltf/FormatNames.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
+#include "3d/gltf/FormatNames3D.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -23,7 +23,7 @@ void ClipPreparer::Options::describe(core::TypeBuilder<Options>& type) {
     type.defaults();
 }
 
-void ClipPreparer::prepare(GltfRepacker& repacker, const gltf::Document& document, const Options& options) {
+void ClipPreparer::prepare(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Options& options) {
     if (!options.clips.empty() && document.animations.size() != 1) {
         throw std::invalid_argument(std::format("The glTF file \"{}\" holds {} animations, while clips cut the one animation of a file. Export its animations as one, or leave the clips out of the preparation of the file.", document.file, document.animations.size()));
     }
@@ -62,57 +62,57 @@ void ClipPreparer::checkCut(const Cut& cut, double duration) const {
 
 std::vector<ClipPreparer::Channel> ClipPreparer::readChannels(std::size_t animation) const {
     using Track = animation3d::Track3D;
-    const gltf::Animation& source = document.animations[animation];
+    const gltf::GltfAnimation3D& source = document.animations[animation];
     std::vector<Channel> channels;
     for (std::size_t index = 0; index < source.channels.size(); ++index) {
-        const gltf::Animation::Channel& channel = source.channels[index];
-        const std::optional<gltf::AnimationPointer> pointer = channel.path == gltf::Animation::Path::Pointer ? gltf::AnimationPointer::parse(channel.pointer) : std::nullopt;
+        const gltf::GltfAnimation3D::Channel& channel = source.channels[index];
+        const std::optional<gltf::GltfAnimationPointer3D> pointer = channel.path == gltf::GltfAnimation3D::Path::Pointer ? gltf::GltfAnimationPointer3D::parse(channel.pointer) : std::nullopt;
         const std::optional<Transform> transform = findTransform(channel, pointer);
         if (transform && !options.tracks.empty() && std::ranges::find(options.tracks, *transform) == options.tracks.end()) {
             continue;
         }
 
-        const gltf::Animation::Sampler& sampler = source.samplers[channel.sampler];
-        const gltf::Accessor& values = document.accessors[sampler.output];
+        const gltf::GltfAnimation3D::Sampler& sampler = source.samplers[channel.sampler];
+        const gltf::GltfAccessor3D& values = document.accessors[sampler.output];
         Track::Type type = Track::Type::Weights;
         if (transform == Transform::Rotation) {
             type = Track::Type::Quat;
-        } else if (values.type == gltf::Accessor::Type::Vec2) {
+        } else if (values.type == gltf::GltfAccessor3D::Type::Vec2) {
             type = Track::Type::Vec2;
-        } else if (values.type == gltf::Accessor::Type::Vec3) {
+        } else if (values.type == gltf::GltfAccessor3D::Type::Vec3) {
             type = Track::Type::Vec3;
-        } else if (values.type == gltf::Accessor::Type::Vec4) {
+        } else if (values.type == gltf::GltfAccessor3D::Type::Vec4) {
             type = Track::Type::Vec4;
         }
 
-        const std::optional<std::size_t> node = pointer && pointer->object == gltf::AnimationPointer::Object::Node ? std::optional(pointer->index) : channel.node;
-        Track track({.target = std::format("channel {}", index), .property = "value", .type = type, .interpolation = sampler.interpolation, .times = gltf::AccessorReader::readFloats(document, sampler.input), .values = gltf::AccessorReader::readFloats(document, sampler.output)});
-        const bool weights = channel.path == gltf::Animation::Path::Weights || (pointer && pointer->property == gltf::AnimationPointer::Property::Weights);
+        const std::optional<std::size_t> node = pointer && pointer->object == gltf::GltfAnimationPointer3D::Object::Node ? std::optional(pointer->index) : channel.node;
+        Track track({.target = std::format("channel {}", index), .property = "value", .type = type, .interpolation = sampler.interpolation, .times = gltf::AccessorReader3D::readFloats(document, sampler.input), .values = gltf::AccessorReader3D::readFloats(document, sampler.output)});
+        const bool weights = channel.path == gltf::GltfAnimation3D::Path::Weights || (pointer && pointer->property == gltf::GltfAnimationPointer3D::Property::Weights);
         channels.push_back({.index = index, .node = node, .transform = transform, .boolean = pointer && pointer->isBoolean(), .normalizes = weights || transform == Transform::Rotation, .track = std::move(track)});
     }
 
     return channels;
 }
 
-gltf::Accessor::Type ClipPreparer::getAccessorType(animation3d::Track3D::Type type) {
+gltf::GltfAccessor3D::Type ClipPreparer::getAccessorType(animation3d::Track3D::Type type) {
     using Track = animation3d::Track3D;
     switch (type) {
     case Track::Type::Vec2:
-        return gltf::Accessor::Type::Vec2;
+        return gltf::GltfAccessor3D::Type::Vec2;
     case Track::Type::Vec3:
-        return gltf::Accessor::Type::Vec3;
+        return gltf::GltfAccessor3D::Type::Vec3;
     case Track::Type::Vec4:
     case Track::Type::Quat:
-        return gltf::Accessor::Type::Vec4;
+        return gltf::GltfAccessor3D::Type::Vec4;
     default:
-        return gltf::Accessor::Type::Scalar;
+        return gltf::GltfAccessor3D::Type::Scalar;
     }
 }
 
-std::optional<ClipPreparer::Transform> ClipPreparer::findTransform(const gltf::Animation::Channel& channel, const std::optional<gltf::AnimationPointer>& pointer) {
-    using Path = gltf::Animation::Path;
-    using Property = gltf::AnimationPointer::Property;
-    const bool node = pointer && pointer->object == gltf::AnimationPointer::Object::Node;
+std::optional<ClipPreparer::Transform> ClipPreparer::findTransform(const gltf::GltfAnimation3D::Channel& channel, const std::optional<gltf::GltfAnimationPointer3D>& pointer) {
+    using Path = gltf::GltfAnimation3D::Path;
+    using Property = gltf::GltfAnimationPointer3D::Property;
+    const bool node = pointer && pointer->object == gltf::GltfAnimationPointer3D::Object::Node;
     if (channel.path == Path::Translation || (node && pointer->property == Property::Translation)) {
         return Transform::Translation;
     }
@@ -242,7 +242,7 @@ std::set<std::size_t> ClipPreparer::findWalkers(const std::vector<Channel>& chan
     }
 
     std::set<std::size_t> walkers;
-    for (const gltf::Skin& skin : document.skins) {
+    for (const gltf::GltfSkin3D& skin : document.skins) {
         std::optional<std::size_t> walker;
         for (const std::size_t joint : skin.joints) {
             if (!moved.contains(joint)) {
@@ -322,15 +322,15 @@ core::Json ClipPreparer::writeSampler(const Channel& channel, const Edit& edited
         interpolation = animation::Interpolation::Linear;
     }
 
-    const gltf::Accessor::Type type = getAccessorType(track.getType());
-    GltfRepacker::Data data{.componentType = gltf::Accessor::ComponentType::Float, .type = type, .normalized = false, .count = values.size() / gltf::Accessor::getComponentCount(type), .bytes = {}, .min = {}, .max = {}, .use = GltfRepacker::Use::Other};
+    const gltf::GltfAccessor3D::Type type = getAccessorType(track.getType());
+    GltfRepacker::Data data{.componentType = gltf::GltfAccessor3D::ComponentType::Float, .type = type, .normalized = false, .count = values.size() / gltf::GltfAccessor3D::getComponentCount(type), .bytes = {}, .min = {}, .max = {}, .use = GltfRepacker::Use::Other};
     if (channel.boolean) {
-        data.componentType = gltf::Accessor::ComponentType::UnsignedByte;
+        data.componentType = gltf::GltfAccessor3D::ComponentType::UnsignedByte;
         for (const float value : values) {
             data.bytes.push_back(value == 0.0F ? 0 : 1);
         }
     } else if (edited.steps) {
-        data.componentType = gltf::Accessor::ComponentType::Short;
+        data.componentType = gltf::GltfAccessor3D::ComponentType::Short;
         data.normalized = true;
         data.bytes = toShorts(values);
     } else {
@@ -339,14 +339,14 @@ core::Json ClipPreparer::writeSampler(const Channel& channel, const Edit& edited
     }
 
     const std::size_t output = repacker.add(std::move(data));
-    return {{"input", writeTimes(track.getTimes())}, {"output", output}, {"interpolation", gltf::FormatNames::Interpolations::name(interpolation)}};
+    return {{"input", writeTimes(track.getTimes())}, {"output", output}, {"interpolation", gltf::FormatNames3D::Interpolations::name(interpolation)}};
 }
 
 // The tracks with keys at the same times share one accessor of times, which the format asks to name its bounds.
 std::size_t ClipPreparer::writeTimes(std::span<const float> times) {
     const auto [entry, added] = writtenTimes.try_emplace(std::vector<float>(times.begin(), times.end()), 0);
     if (added) {
-        GltfRepacker::Data data{.componentType = gltf::Accessor::ComponentType::Float, .type = gltf::Accessor::Type::Scalar, .normalized = false, .count = times.size(), .bytes = std::vector<std::uint8_t>(times.size_bytes()), .min = {times.front()}, .max = {times.back()}, .use = GltfRepacker::Use::Other};
+        GltfRepacker::Data data{.componentType = gltf::GltfAccessor3D::ComponentType::Float, .type = gltf::GltfAccessor3D::Type::Scalar, .normalized = false, .count = times.size(), .bytes = std::vector<std::uint8_t>(times.size_bytes()), .min = {times.front()}, .max = {times.back()}, .use = GltfRepacker::Use::Other};
         std::memcpy(data.bytes.data(), times.data(), data.bytes.size());
         entry->second = repacker.add(std::move(data));
     }

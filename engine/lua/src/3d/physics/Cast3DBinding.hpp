@@ -47,7 +47,7 @@ class Cast3DBinding final {
     template <typename Cast> [[nodiscard]] static Cast& check(lua_State* L);
 
     // Reads the body that the cast moves with, at the field `body` of the options at index.
-    [[nodiscard]] static std::optional<haylen::physics3d::Body> readBody(lua_State* L, int index);
+    [[nodiscard]] static std::optional<haylen::physics3d::Body3D> readBody(lua_State* L, int index);
 
     // A property that reads a field of the options of the cast.
     template <typename Cast, auto Field> static int getOption(lua_State* L);

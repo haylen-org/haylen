@@ -36,13 +36,13 @@ void ContractSimulation3D::forgetBody(BodyId id) noexcept {
 }
 
 // The events are read once after the step into storage that the next step reuses.
-Simulation::StepReport ContractSimulation3D::step(float deltaSeconds) {
+Simulation3D::StepReport ContractSimulation3D::step(float deltaSeconds) {
     const Simulation3DClient::StepReport report = client.step(deltaSeconds);
     readEvents();
     return ContractTypes3D::fromContract(report);
 }
 
-std::span<const Simulation::Event> ContractSimulation3D::getEvents() const noexcept {
+std::span<const Simulation3D::Event> ContractSimulation3D::getEvents() const noexcept {
     return events;
 }
 
@@ -59,11 +59,11 @@ void ContractSimulation3D::setContactHandler(ContactHandler* handler) {
     contactFilter = std::move(lent);
 }
 
-void ContractSimulation3D::configure(const WorldSettings& settings) {
+void ContractSimulation3D::configure(const WorldSettings3D& settings) {
     client.configure(ContractTypes3D::toContract(settings));
 }
 
-WorldStats ContractSimulation3D::getStats() const {
+WorldStats3D ContractSimulation3D::getStats() const {
     return ContractTypes3D::fromContract(client.getStats());
 }
 
@@ -94,7 +94,7 @@ std::uint64_t ContractSimulation3D::computeLayoutHash() const {
     return client.computeLayoutHash();
 }
 
-std::optional<Simulation::BodyId> ContractSimulation3D::addBody(const Body::Options& options) {
+std::optional<Simulation3D::BodyId> ContractSimulation3D::addBody(const Body3D::Options& options) {
     const Simulation3DClient::BodyOptions crossing = ContractTypes3D::toContract(options);
     const HaylenHandle id = core::ContractError::asInvalidArgument([this, &crossing] { return client.addBody(crossing); });
     if (id == 0) {
@@ -114,7 +114,7 @@ bool ContractSimulation3D::isBodyValid(BodyId id) const noexcept {
     return client.isBodyValid(id);
 }
 
-Simulation::BodyOwner ContractSimulation3D::getBodyOwner(BodyId id) const noexcept {
+Simulation3D::BodyOwner ContractSimulation3D::getBodyOwner(BodyId id) const noexcept {
     return ContractTypes3D::toEnum<BodyOwner>(client.getBodyOwner(id));
 }
 
@@ -126,39 +126,39 @@ std::size_t ContractSimulation3D::getBodySlot(BodyId id) const noexcept {
     return static_cast<std::size_t>(client.getBodySlot(id));
 }
 
-Body::Type ContractSimulation3D::getBodyType(BodyId id) const {
-    return ContractTypes3D::toEnum<Body::Type>(client.getBodyType(id));
+Body3D::Type ContractSimulation3D::getBodyType(BodyId id) const {
+    return ContractTypes3D::toEnum<Body3D::Type>(client.getBodyType(id));
 }
 
-void ContractSimulation3D::setBodyType(BodyId id, Body::Type value) {
+void ContractSimulation3D::setBodyType(BodyId id, Body3D::Type value) {
     client.setBodyType(id, ContractTypes3D::toEnum<Simulation3DClient::BodyType>(value));
 }
 
-Body::MotionQuality ContractSimulation3D::getMotionQuality(BodyId id) const {
-    return ContractTypes3D::toEnum<Body::MotionQuality>(client.getMotionQuality(id));
+Body3D::MotionQuality ContractSimulation3D::getMotionQuality(BodyId id) const {
+    return ContractTypes3D::toEnum<Body3D::MotionQuality>(client.getMotionQuality(id));
 }
 
-void ContractSimulation3D::setMotionQuality(BodyId id, Body::MotionQuality value) {
+void ContractSimulation3D::setMotionQuality(BodyId id, Body3D::MotionQuality value) {
     client.setMotionQuality(id, ContractTypes3D::toEnum<Simulation3DClient::MotionQuality>(value));
 }
 
-Body::MotionLocks ContractSimulation3D::getMotionLocks(BodyId id) const {
+Body3D::MotionLocks ContractSimulation3D::getMotionLocks(BodyId id) const {
     return ContractTypes3D::fromContract(client.getMotionLocks(id));
 }
 
-void ContractSimulation3D::setMotionLocks(BodyId id, const Body::MotionLocks& value) {
+void ContractSimulation3D::setMotionLocks(BodyId id, const Body3D::MotionLocks& value) {
     client.setMotionLocks(id, ContractTypes3D::toContract(value));
 }
 
-Body::Transform ContractSimulation3D::getBodyTransform(BodyId id) const {
+Body3D::Transform ContractSimulation3D::getBodyTransform(BodyId id) const {
     return ContractTypes3D::fromContract(client.getBodyTransform(id));
 }
 
-void ContractSimulation3D::setBodyTransform(BodyId id, const Body::Transform& value) {
+void ContractSimulation3D::setBodyTransform(BodyId id, const Body3D::Transform& value) {
     client.setBodyTransform(id, ContractTypes3D::toContract(value));
 }
 
-void ContractSimulation3D::moveBody(BodyId id, const Body::Transform& target, float seconds) {
+void ContractSimulation3D::moveBody(BodyId id, const Body3D::Transform& target, float seconds) {
     client.moveBody(id, ContractTypes3D::toContract(target), seconds);
 }
 
@@ -173,27 +173,27 @@ void ContractSimulation3D::writeBodyTransforms(std::span<const BodyId> ids, std:
     client.writeBodyTransforms(ids, view);
 }
 
-math::Vec3 ContractSimulation3D::getBodyVector(BodyId id, Body::Vector which) const {
+math::Vec3 ContractSimulation3D::getBodyVector(BodyId id, Body3D::Vector which) const {
     return client.getBodyVector(id, ContractTypes3D::toEnum<Simulation3DClient::BodyVector>(which));
 }
 
-void ContractSimulation3D::setBodyVector(BodyId id, Body::Vector which, math::Vec3 value) {
+void ContractSimulation3D::setBodyVector(BodyId id, Body3D::Vector which, math::Vec3 value) {
     client.setBodyVector(id, ContractTypes3D::toEnum<Simulation3DClient::BodyVector>(which), value);
 }
 
-float ContractSimulation3D::getBodyValue(BodyId id, Body::Value which) const {
+float ContractSimulation3D::getBodyValue(BodyId id, Body3D::Value which) const {
     return client.getBodyValue(id, ContractTypes3D::toEnum<Simulation3DClient::BodyValue>(which));
 }
 
-void ContractSimulation3D::setBodyValue(BodyId id, Body::Value which, float value) {
+void ContractSimulation3D::setBodyValue(BodyId id, Body3D::Value which, float value) {
     client.setBodyValue(id, ContractTypes3D::toEnum<Simulation3DClient::BodyValue>(which), value);
 }
 
-bool ContractSimulation3D::hasBodyFlag(BodyId id, Body::Flag which) const {
+bool ContractSimulation3D::hasBodyFlag(BodyId id, Body3D::Flag which) const {
     return client.hasBodyFlag(id, ContractTypes3D::toEnum<Simulation3DClient::BodyFlag>(which));
 }
 
-void ContractSimulation3D::setBodyFlag(BodyId id, Body::Flag which, bool value) {
+void ContractSimulation3D::setBodyFlag(BodyId id, Body3D::Flag which, bool value) {
     const auto flag = ContractTypes3D::toEnum<Simulation3DClient::BodyFlag>(which);
     if (value) {
         client.enableBodyFlag(id, flag);
@@ -203,11 +203,11 @@ void ContractSimulation3D::setBodyFlag(BodyId id, Body::Flag which, bool value) 
     client.disableBodyFlag(id, flag);
 }
 
-Body::CombineRule ContractSimulation3D::getCombineRule(BodyId id, Body::Material which) const {
-    return ContractTypes3D::toEnum<Body::CombineRule>(client.getCombineRule(id, ContractTypes3D::toEnum<Simulation3DClient::BodyMaterial>(which)));
+Body3D::CombineRule ContractSimulation3D::getCombineRule(BodyId id, Body3D::Material which) const {
+    return ContractTypes3D::toEnum<Body3D::CombineRule>(client.getCombineRule(id, ContractTypes3D::toEnum<Simulation3DClient::BodyMaterial>(which)));
 }
 
-void ContractSimulation3D::setCombineRule(BodyId id, Body::Material which, Body::CombineRule value) {
+void ContractSimulation3D::setCombineRule(BodyId id, Body3D::Material which, Body3D::CombineRule value) {
     client.setCombineRule(id, ContractTypes3D::toEnum<Simulation3DClient::BodyMaterial>(which), ContractTypes3D::toEnum<Simulation3DClient::CombineRule>(value));
 }
 
@@ -223,7 +223,7 @@ math::Mat3 ContractSimulation3D::getBodyInverseInertia(BodyId id) const {
     return client.getBodyInverseInertia(id);
 }
 
-void ContractSimulation3D::pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) {
+void ContractSimulation3D::pushBody(BodyId id, Body3D::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) {
     const Simulation3DClient::Push push{.kind = ContractTypes3D::toEnum<Simulation3DClient::PushKind>(which), .value = value, .hasPoint = point.has_value(), .point = point.value_or(math::Vec3{}), .wake = wake};
     client.pushBody(id, push);
 }
@@ -232,7 +232,7 @@ math::Box3D ContractSimulation3D::getBodyBounds(BodyId id) const {
     return client.getBodyBounds(id);
 }
 
-bool ContractSimulation3D::applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 gravity, float deltaSeconds, bool wake) {
+bool ContractSimulation3D::applyBuoyancy(BodyId id, const Body3D::Water& water, math::Vec3 gravity, float deltaSeconds, bool wake) {
     const Simulation3DClient::Water crossing{
         .surface = water.surface,
         .normal = water.normal,
@@ -247,7 +247,7 @@ bool ContractSimulation3D::applyBuoyancy(BodyId id, const Body::Water& water, ma
     return client.applyBuoyancy(id, crossing);
 }
 
-Simulation::Forces ContractSimulation3D::takeBodyForces(BodyId id) {
+Simulation3D::Forces ContractSimulation3D::takeBodyForces(BodyId id) {
     return ContractTypes3D::fromContract(client.takeBodyForces(id));
 }
 
@@ -268,19 +268,19 @@ void ContractSimulation3D::markJointSolved(JointId id, const Forces& load) {
     client.markJointSolved(id, ContractTypes3D::toContract(load));
 }
 
-Body::Events ContractSimulation3D::getBodyEvents(BodyId id) const {
+Body3D::Events ContractSimulation3D::getBodyEvents(BodyId id) const {
     return ContractTypes3D::fromContract(client.getBodyEvents(id));
 }
 
-void ContractSimulation3D::setBodyEvents(BodyId id, const Body::Events& value) {
+void ContractSimulation3D::setBodyEvents(BodyId id, const Body3D::Events& value) {
     client.setBodyEvents(id, ContractTypes3D::toContract(value));
 }
 
-CollisionFilter ContractSimulation3D::getBodyFilter(BodyId id) const {
+CollisionFilter3D ContractSimulation3D::getBodyFilter(BodyId id) const {
     return ContractTypes3D::fromContract(client.getBodyFilter(id));
 }
 
-void ContractSimulation3D::setBodyFilter(BodyId id, const CollisionFilter& value) {
+void ContractSimulation3D::setBodyFilter(BodyId id, const CollisionFilter3D& value) {
     client.setBodyFilter(id, ContractTypes3D::toContract(value));
 }
 
@@ -325,7 +325,7 @@ void ContractSimulation3D::removeChild(BodyId id, std::size_t index) {
     body.copy.reset();
 }
 
-void ContractSimulation3D::setChildTransform(BodyId id, std::size_t index, const Body::Transform& value) {
+void ContractSimulation3D::setChildTransform(BodyId id, std::size_t index, const Body3D::Transform& value) {
     client.setChildTransform(id, index, ContractTypes3D::toContract(value));
     BodyShape& body = bodies.at(id);
     body.children[index].position = value.position;
@@ -333,7 +333,7 @@ void ContractSimulation3D::setChildTransform(BodyId id, std::size_t index, const
     body.copy.reset();
 }
 
-Simulation::JointId ContractSimulation3D::addJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) {
+Simulation3D::JointId ContractSimulation3D::addJoint(Joint3D::Type type, BodyId first, std::optional<BodyId> second, const Joint3D::Options& options) {
     const Simulation3DClient::JointOptions crossing = ContractTypes3D::toContract(type, first, second, options, jointLists);
     return core::ContractError::asInvalidArgument([this, &crossing] { return client.addJoint(crossing); });
 }
@@ -346,11 +346,11 @@ bool ContractSimulation3D::isJointValid(JointId id) const noexcept {
     return client.isJointValid(id);
 }
 
-Joint::Type ContractSimulation3D::getJointType(JointId id) const {
-    return ContractTypes3D::toEnum<Joint::Type>(client.getJointType(id));
+Joint3D::Type ContractSimulation3D::getJointType(JointId id) const {
+    return ContractTypes3D::toEnum<Joint3D::Type>(client.getJointType(id));
 }
 
-std::pair<Simulation::BodyId, std::optional<Simulation::BodyId>> ContractSimulation3D::getJointBodies(JointId id) const {
+std::pair<Simulation3D::BodyId, std::optional<Simulation3D::BodyId>> ContractSimulation3D::getJointBodies(JointId id) const {
     const Simulation3DClient::JointBodies joined = client.getJointBodies(id);
     if (joined.second == 0) {
         return {joined.first, std::nullopt};
@@ -380,15 +380,15 @@ void ContractSimulation3D::setJointPriority(JointId id, int value) {
     client.setJointPriority(id, value);
 }
 
-Joint::Load ContractSimulation3D::getJointLoad(JointId id) const {
+Joint3D::Load ContractSimulation3D::getJointLoad(JointId id) const {
     return ContractTypes3D::fromContract(client.getJointLoad(id));
 }
 
-float ContractSimulation3D::getJointValue(JointId id, Joint::Value which) const {
+float ContractSimulation3D::getJointValue(JointId id, Joint3D::Value which) const {
     return client.getJointValue(id, ContractTypes3D::toEnum<Simulation3DClient::JointValue>(which));
 }
 
-void ContractSimulation3D::setJointValue(JointId id, Joint::Value which, float value) {
+void ContractSimulation3D::setJointValue(JointId id, Joint3D::Value which, float value) {
     client.setJointValue(id, ContractTypes3D::toEnum<Simulation3DClient::JointValue>(which), value);
 }
 
@@ -396,19 +396,19 @@ void ContractSimulation3D::setJointLimits(JointId id, float lower, float upper) 
     client.setJointLimits(id, lower, upper);
 }
 
-Joint::Spring ContractSimulation3D::getLimitSpring(JointId id) const {
+Joint3D::Spring ContractSimulation3D::getLimitSpring(JointId id) const {
     return ContractTypes3D::fromContract(client.getLimitSpring(id));
 }
 
-void ContractSimulation3D::setLimitSpring(JointId id, const Joint::Spring& value) {
+void ContractSimulation3D::setLimitSpring(JointId id, const Joint3D::Spring& value) {
     client.setLimitSpring(id, ContractTypes3D::toContract(value));
 }
 
-Joint::Motor ContractSimulation3D::getJointMotor(JointId id, Joint::MotorSlot slot) const {
+Joint3D::Motor ContractSimulation3D::getJointMotor(JointId id, Joint3D::MotorSlot slot) const {
     return ContractTypes3D::fromContract(client.getJointMotor(id, ContractTypes3D::toEnum<Simulation3DClient::MotorSlot>(slot)));
 }
 
-void ContractSimulation3D::setJointMotor(JointId id, Joint::MotorSlot slot, const Joint::Motor& value) {
+void ContractSimulation3D::setJointMotor(JointId id, Joint3D::MotorSlot slot, const Joint3D::Motor& value) {
     client.setJointMotor(id, ContractTypes3D::toEnum<Simulation3DClient::MotorSlot>(slot), ContractTypes3D::toContract(value));
 }
 
@@ -428,11 +428,11 @@ void ContractSimulation3D::setTargetAngularVelocity(JointId id, math::Vec3 value
     client.setTargetAngularVelocity(id, value);
 }
 
-Joint::AxisSettings ContractSimulation3D::getJointAxis(JointId id, Joint::Axis axis) const {
+Joint3D::AxisSettings ContractSimulation3D::getJointAxis(JointId id, Joint3D::Axis axis) const {
     return ContractTypes3D::fromContract(client.getJointAxis(id, ContractTypes3D::toEnum<Simulation3DClient::JointAxis>(axis)));
 }
 
-void ContractSimulation3D::setJointAxis(JointId id, Joint::Axis axis, const Joint::AxisSettings& value) {
+void ContractSimulation3D::setJointAxis(JointId id, Joint3D::Axis axis, const Joint3D::AxisSettings& value) {
     client.setJointAxis(id, ContractTypes3D::toEnum<Simulation3DClient::JointAxis>(axis), ContractTypes3D::toContract(value));
 }
 
@@ -462,7 +462,7 @@ std::unique_ptr<TrackedVehicleMotion3D> ContractSimulation3D::createTrackedVehic
     return std::make_unique<ContractTrackedVehicleMotion3D>(motion);
 }
 
-std::optional<Simulation::SoftBodyId> ContractSimulation3D::addSoftBody(const SoftBody3D::Options& options) {
+std::optional<Simulation3D::SoftBodyId> ContractSimulation3D::addSoftBody(const SoftBody3D::Options& options) {
     const Simulation3DClient::SoftBodyOptions crossing = ContractTypes3D::toContract(options);
     const HaylenHandle id = core::ContractError::asInvalidArgument([this, &crossing] { return client.addSoftBody(crossing); });
     if (id == 0) {
@@ -519,11 +519,11 @@ void ContractSimulation3D::setSoftBodyValue(SoftBodyId id, SoftBody3D::Value whi
     client.setSoftBodyValue(id, ContractTypes3D::toEnum<Simulation3DClient::SoftBodyValue>(which), value);
 }
 
-CollisionFilter ContractSimulation3D::getSoftBodyFilter(SoftBodyId id) const {
+CollisionFilter3D ContractSimulation3D::getSoftBodyFilter(SoftBodyId id) const {
     return ContractTypes3D::fromContract(client.getSoftBodyFilter(id));
 }
 
-void ContractSimulation3D::setSoftBodyFilter(SoftBodyId id, const CollisionFilter& value) {
+void ContractSimulation3D::setSoftBodyFilter(SoftBodyId id, const CollisionFilter3D& value) {
     client.setSoftBodyFilter(id, ContractTypes3D::toContract(value));
 }
 
@@ -593,7 +593,7 @@ math::Box3D ContractSimulation3D::getBounds() const {
     return client.getBounds();
 }
 
-std::optional<Simulation::Hit> ContractSimulation3D::castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const {
+std::optional<Simulation3D::Hit> ContractSimulation3D::castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const {
     const Simulation3DClient::Hit hit = client.castRay(ContractTypes3D::toContract(ray), ContractTypes3D::toEnum<Simulation3DClient::Collect>(collect), ContractTypes3D::toContract(filter));
     if (!hit.found) {
         return std::nullopt;
@@ -607,7 +607,7 @@ void ContractSimulation3D::castRayAll(const math::Ray3D& ray, const QueryFilter&
     client.castRayAll(ContractTypes3D::toContract(ray), ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::Hit>(hits));
 }
 
-std::optional<Simulation::Hit> ContractSimulation3D::castShape(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Collect collect, const QueryFilter& filter) const {
+std::optional<Simulation3D::Hit> ContractSimulation3D::castShape(const CollisionShape3D& shape, const Body3D::Transform& start, math::Vec3 motion, Collect collect, const QueryFilter& filter) const {
     const Simulation3DClient::ShapeCast cast{.shape = ContractShape3D::clientOf(shape), .start = ContractTypes3D::toContract(start), .motion = motion};
     const Simulation3DClient::Hit hit = client.castShape(cast, ContractTypes3D::toEnum<Simulation3DClient::Collect>(collect), ContractTypes3D::toContract(filter));
     if (!hit.found) {
@@ -617,19 +617,19 @@ std::optional<Simulation::Hit> ContractSimulation3D::castShape(const CollisionSh
     return ContractTypes3D::fromContract(hit);
 }
 
-void ContractSimulation3D::castShapeAll(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const QueryFilter& filter, std::vector<Hit>& hits) const {
+void ContractSimulation3D::castShapeAll(const CollisionShape3D& shape, const Body3D::Transform& start, math::Vec3 motion, const QueryFilter& filter, std::vector<Hit>& hits) const {
     hits.clear();
     const Simulation3DClient::ShapeCast cast{.shape = ContractShape3D::clientOf(shape), .start = ContractTypes3D::toContract(start), .motion = motion};
     client.castShapeAll(cast, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::Hit>(hits));
 }
 
-void ContractSimulation3D::collideShape(const CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const {
+void ContractSimulation3D::collideShape(const CollisionShape3D& shape, const Body3D::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const {
     hits.clear();
     const Simulation3DClient::PlacedShape placed{.shape = ContractShape3D::clientOf(shape), .transform = ContractTypes3D::toContract(transform)};
     client.collideShape(placed, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::Hit>(hits));
 }
 
-void ContractSimulation3D::collideContacts(const CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const {
+void ContractSimulation3D::collideContacts(const CollisionShape3D& shape, const Body3D::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const {
     hits.clear();
     const Simulation3DClient::PlacedShape placed{.shape = ContractShape3D::clientOf(shape), .transform = ContractTypes3D::toContract(transform)};
     client.collideContacts(placed, ContractTypes3D::toContract(filter), ContractTypes3D::appendTo<Simulation3DClient::Hit>(hits));

@@ -81,13 +81,13 @@ void SelectionSurface::paint(ui::PaintContext& paintContext, ui::Painter& painte
         switch (mark.shape) {
         case Marks::Mark::Shape::Line:
         case Marks::Mark::Shape::ClosedLine:
-            painter.drawPolyline(through, {.width = mark.size, .color = mark.color, .join = graphics2d::Stroke::Join::Round, .cap = graphics2d::Stroke::Cap::Butt, .closed = mark.shape == Marks::Mark::Shape::ClosedLine});
+            painter.drawPolyline(through, {.width = mark.size, .color = mark.color, .join = graphics2d::Stroke2D::Join::Round, .cap = graphics2d::Stroke2D::Cap::Butt, .closed = mark.shape == Marks::Mark::Shape::ClosedLine});
             break;
         case Marks::Mark::Shape::Polygon:
             painter.drawPolygon(through, mark.color);
             break;
         case Marks::Mark::Shape::Disc:
-            painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(through.front(), {mark.size * 2.0F, mark.size * 2.0F}), .color = mark.color});
+            painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(through.front(), {mark.size * 2.0F, mark.size * 2.0F}), .color = mark.color});
             break;
         }
     }

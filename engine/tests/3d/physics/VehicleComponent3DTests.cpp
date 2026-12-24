@@ -10,14 +10,14 @@
 
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/BodyEvents3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -35,7 +35,7 @@ class VehicleComponent3DTest : public ::testing::Test {
     // Gives the world of the tree a physics world with a ground, in place of the one it had.
     void makeWorld() {
         world = physics().createWorld(*nodesWorld, physics().getDefaultSettings());
-        world->addBody({.type = Body::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {400.0F, 1.0F, 400.0F}}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
+        world->addBody({.type = Body3D::Type::Static, .shape = world->getBackend().createShape({.geometry = CollisionShape3D::Box{.size = {400.0F, 1.0F, 400.0F}}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
     }
 
     [[nodiscard]] physics3d::Physics3DPlugin& physics() {
@@ -90,7 +90,7 @@ class VehicleComponent3DTest : public ::testing::Test {
     test::EngineFixture app;
     std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
-    std::shared_ptr<World> world;
+    std::shared_ptr<PhysicsWorld3D> world;
 };
 
 TEST_F(VehicleComponent3DTest, DrivesACarOfNodesAndTurnsItsWheelModels) {
@@ -146,13 +146,13 @@ TEST_F(VehicleComponent3DTest, LeadsFromABodyBackToItsNode) {
     // clang-format off
     const auto hitFrom = [this](math::Vec3 origin) {
         const std::optional<RaycastHit3D> hit = world->raycast({.origin = origin, .direction = {0.0F, -1.0F, 0.0F}});
-        return hit ? hit->body : Body();
+        return hit ? hit->body : Body3D();
     };
     // clang-format on
-    const Body landed = hitFrom({0.0F, 10.0F, 0.0F});
+    const Body3D landed = hitFrom({0.0F, 10.0F, 0.0F});
     EXPECT_EQ(physics().findNode(landed), crate);
     EXPECT_EQ(physics().findNode(hitFrom({0.0F, 10.0F, 1.5F})), car);
-    const Body ground = hitFrom({20.0F, 10.0F, 0.0F});
+    const Body3D ground = hitFrom({20.0F, 10.0F, 0.0F});
     ASSERT_TRUE(ground.isValid());
     EXPECT_FALSE(physics().findNode(ground).isValid());
 
@@ -266,7 +266,7 @@ TEST_F(VehicleComponent3DTest, TurnsATankOfNodesOnTheSpot) {
     // The right track running backward spins the tank clockwise seen from above, a turn to its right, and its node turns with the chassis.
     vehicle.setInput({.forward = 1.0F, .leftRatio = 1.0F, .rightRatio = -1.0F});
     drive(60);
-    const Body chassis = *vehicle.getBody();
+    const Body3D chassis = *vehicle.getBody();
     EXPECT_LT(chassis.getAngularVelocity().y, -0.5F);
     EXPECT_GT(tank.getWorldRotation().rotate(math::Vec3::forward()).x, 0.1F);
     drive(60);

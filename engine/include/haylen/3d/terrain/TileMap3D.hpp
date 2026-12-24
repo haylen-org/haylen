@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "haylen/3d/procedural/TileGrid3D.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/3d/terrain/TileOrientation3D.hpp"
 #include "haylen/3d/terrain/Tileset3D.hpp"
 #include "haylen/core/Json.hpp"
@@ -38,7 +38,7 @@ class TileMap3D final : public std::enable_shared_from_this<TileMap3D> {
     // The cells along each side of a chunk, the most chunks of a map and the farthest a cell lies from the first one along each axis.
     static constexpr int kChunkCells = 16;
     static constexpr std::size_t kMaxChunks = std::size_t{1} << 14;
-    static constexpr int kMaxCoordinate = spatial3d::Cell::kMaxCoordinate;
+    static constexpr int kMaxCoordinate = spatial3d::Cell3D::kMaxCoordinate;
 
     // What a cell holds: the number of a tile of the tileset and how it stands, or `kEmpty`.
     struct Tile {
@@ -52,13 +52,13 @@ class TileMap3D final : public std::enable_shared_from_this<TileMap3D> {
 
     // A cell with its tile.
     struct Entry {
-        spatial3d::Cell cell{};
+        spatial3d::Cell3D cell{};
         Tile tile{};
     };
 
     // A box of cells, from the one of its smallest `x`, `y` and `z`, with its cells along each axis.
     struct Region {
-        spatial3d::Cell corner{};
+        spatial3d::Cell3D corner{};
         int width = 0;
         int height = 0;
         int depth = 0;
@@ -69,9 +69,9 @@ class TileMap3D final : public std::enable_shared_from_this<TileMap3D> {
 
     // Where a ray enters a cell that holds a tile: the cell, the side of the cell that it enters through as the map sees it, the empty or full cell at that side, such as where a person puts the next block, and the point, the normal of the side, the distance and the fraction of the ray, in the world.
     struct Hit {
-        spatial3d::Cell cell{};
+        spatial3d::Cell3D cell{};
         TileOrientation3D::Direction side = TileOrientation3D::Direction::Up;
-        spatial3d::Cell neighbor{};
+        spatial3d::Cell3D neighbor{};
         math::Vec3 point{};
         math::Vec3 normal{};
         float distance = 0.0F;
@@ -125,13 +125,13 @@ class TileMap3D final : public std::enable_shared_from_this<TileMap3D> {
     void setTransform(const math::Mat4& value);
 
     // The tile of a cell, empty for a cell that no chunk holds.
-    [[nodiscard]] Tile getTile(const spatial3d::Cell& cell) const noexcept;
+    [[nodiscard]] Tile getTile(const spatial3d::Cell3D& cell) const noexcept;
 
     // Puts a tile into a cell or empties it. Throws `std::out_of_range` for a number that the tileset lacks and `std::invalid_argument` for a cell past `kMaxCoordinate` and for more chunks than `kMaxChunks`, and changes nothing then.
-    void setTile(const spatial3d::Cell& cell, const Tile& tile);
+    void setTile(const spatial3d::Cell3D& cell, const Tile& tile);
 
     // Fills every cell of the box between two corners, both of them included, or empties it. Throws as `setTile` does.
-    void fill(const spatial3d::Cell& corner, const spatial3d::Cell& opposite, const Tile& tile);
+    void fill(const spatial3d::Cell3D& corner, const spatial3d::Cell3D& opposite, const Tile& tile);
 
     // Copies the tiles of every cell of a region, the empty ones too, along `x` first, then along `y` and then along `z`, the order that `writeCells` takes them back in, such as to keep a room before it changes. Throws `std::invalid_argument` for a region without cells, with more than `kMaxRegionCells` or past `kMaxCoordinate`. A caller that reads in every frame hands over the same list, whose storage the read reuses.
     [[nodiscard]] std::vector<Tile> readCells(const Region& region) const;
@@ -141,7 +141,7 @@ class TileMap3D final : public std::enable_shared_from_this<TileMap3D> {
     void writeCells(const Region& region, std::span<const Tile> cells);
 
     // Takes every cell of a grid, the empty ones too, with its first cell at the corner, such as the building that `procedural3d::WaveFunctionCollapse3D` made. Each tile stands as `procedural3d::TileGrid3D::getTransforms` places it. Throws as `setTile` does.
-    void setTiles(const procedural3d::TileGrid3D& grid, const spatial3d::Cell& corner);
+    void setTiles(const procedural3d::TileGrid3D& grid, const spatial3d::Cell3D& corner);
     void clear();
 
     // Takes the tileset, the size of the cells and every cell of another map and stays at its transform. Every revision grows, so whatever follows the map takes it again.
@@ -149,7 +149,7 @@ class TileMap3D final : public std::enable_shared_from_this<TileMap3D> {
 
     // How many cells hold a tile, and the lowest and the highest cell of the box around them, or nothing for an empty map.
     [[nodiscard]] std::size_t size() const noexcept;
-    [[nodiscard]] std::optional<std::pair<spatial3d::Cell, spatial3d::Cell>> getExtent() const;
+    [[nodiscard]] std::optional<std::pair<spatial3d::Cell3D, spatial3d::Cell3D>> getExtent() const;
 
     // Grows with every change of a cell.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
@@ -166,11 +166,11 @@ class TileMap3D final : public std::enable_shared_from_this<TileMap3D> {
     [[nodiscard]] math::Vec3 getCorner(const ChunkPlace& place) const noexcept;
 
     // Where the space of a tile lies in the space of the map when the tile stands in the cell.
-    [[nodiscard]] math::Mat4 getPlacement(const spatial3d::Cell& cell, const TileOrientation3D& orientation) const noexcept;
+    [[nodiscard]] math::Mat4 getPlacement(const spatial3d::Cell3D& cell, const TileOrientation3D& orientation) const noexcept;
 
     // The cell around a point of the world, and the center of a cell in the world. The first throws `std::invalid_argument` for a point that is not finite or lies past `kMaxCoordinate` cells and for a map that its transform flattens.
-    [[nodiscard]] spatial3d::Cell getCell(math::Vec3 point) const;
-    [[nodiscard]] math::Vec3 getCenter(const spatial3d::Cell& cell) const noexcept;
+    [[nodiscard]] spatial3d::Cell3D getCell(math::Vec3 point) const;
+    [[nodiscard]] math::Vec3 getCenter(const spatial3d::Cell3D& cell) const noexcept;
 
     // The first full cell that a ray of the world enters, whatever the shape of its tile, or nothing. A ray that starts inside one hits it at once, through the side that it comes from. Throws `std::invalid_argument` for a ray that is not finite or has no direction.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
@@ -189,23 +189,23 @@ class TileMap3D final : public std::enable_shared_from_this<TileMap3D> {
     static constexpr std::size_t kChunkSize = static_cast<std::size_t>(kChunkCells) * kChunkCells * kChunkCells;
     static constexpr std::size_t kRunNumbers = 6;
 
-    [[nodiscard]] static ChunkPlace getChunkPlace(const spatial3d::Cell& cell) noexcept;
-    [[nodiscard]] static std::size_t getIndex(const spatial3d::Cell& cell) noexcept;
+    [[nodiscard]] static ChunkPlace getChunkPlace(const spatial3d::Cell3D& cell) noexcept;
+    [[nodiscard]] static std::size_t getIndex(const spatial3d::Cell3D& cell) noexcept;
     [[nodiscard]] static std::uint32_t pack(const Tile& tile) noexcept;
     [[nodiscard]] static Tile unpack(std::uint32_t value) noexcept;
-    static void checkCell(const spatial3d::Cell& cell);
+    static void checkCell(const spatial3d::Cell3D& cell);
     static void checkCellSize(math::Vec3 value);
 
     // Refuses a region without cells, with too many or past the last cell, and returns its highest cell.
-    static spatial3d::Cell checkRegion(const Region& region);
+    static spatial3d::Cell3D checkRegion(const Region& region);
     void checkTile(const Tile& tile) const;
 
     // Refuses a box whose chunks do not fit into the map next to those that it has.
-    void checkRoom(const spatial3d::Cell& lowest, const spatial3d::Cell& highest) const;
+    void checkRoom(const spatial3d::Cell3D& lowest, const spatial3d::Cell3D& highest) const;
     [[nodiscard]] static bool contains(const ChunkPlace& first, const ChunkPlace& last, const ChunkPlace& place) noexcept;
 
     // Writes a cell that was checked, making its chunk or letting go of it once it is empty.
-    void write(const spatial3d::Cell& cell, std::uint32_t value);
+    void write(const spatial3d::Cell3D& cell, std::uint32_t value);
 
     // Reads the six numbers of a run from the place of the first one.
     [[nodiscard]] static std::array<std::int32_t, kRunNumbers> readRun(const core::JsonReader& runs, std::size_t first);

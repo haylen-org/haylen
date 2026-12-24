@@ -7,7 +7,7 @@
 
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
@@ -248,7 +248,7 @@ void TerrainComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         attached = std::move(world);
     }
 
-    const std::shared_ptr<physics3d::World> bodies = services.physics != nullptr ? services.physics->findTreeWorld(tree) : nullptr;
+    const std::shared_ptr<physics3d::PhysicsWorld3D> bodies = services.physics != nullptr ? services.physics->findTreeWorld(tree) : nullptr;
     for (std::size_t index = 0; index < entries.size(); ++index) {
         Entry& entry = entries[index];
         const bool active = batch.active[index] != 0;

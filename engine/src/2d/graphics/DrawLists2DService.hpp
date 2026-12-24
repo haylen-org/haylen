@@ -14,7 +14,7 @@
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/DrawLists2DProvider.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -100,7 +100,7 @@ class DrawLists2DService final : public DrawLists2DProvider {
 
     // Returns the map of a progressive blur, or nothing for one without stops.
     [[nodiscard]] std::optional<BlurMap2D> toBlurMap(const DrawLists2DClient::BlurMap& map) const;
-    [[nodiscard]] Shape toShape(const DrawLists2DClient::Shape& shape) const;
+    [[nodiscard]] Shape2D toShape(const DrawLists2DClient::Shape& shape) const;
     [[nodiscard]] Box2D toBox(const DrawLists2DClient::Box& box) const;
     [[nodiscard]] static Filter2D::ColorMatrix toMatrix(std::span<const float> colors);
 

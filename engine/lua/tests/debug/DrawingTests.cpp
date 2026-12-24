@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -55,7 +55,7 @@ class DebugDrawingTest : public ::testing::Test {
     std::size_t drawFrame(const haylen::graphics::Texture& texture) {
         // clang-format off
         fixture.engine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([texture](haylen::core::Engine& engine) {
-            haylen::graphics2d::Camera camera;
+            haylen::graphics2d::Camera2D camera;
             engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
             engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = texture, .position = {10.0F, 10.0F}});
             engine.getService<haylen::graphics2d::Renderer2D>().beginScreen();

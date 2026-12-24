@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -702,7 +702,7 @@ TEST_F(LayoutTest, LinesUpTheTracksOfSlidersThatShowTheirValues) {
     const Theme& theme = getUi().getTheme();
     std::vector<float> tracks;
     const DrawListPlayer::Drawn drawn = inspect(getUi());
-    for (const graphics2d::Shape& shape : drawn.shapes) {
+    for (const graphics2d::Shape2D& shape : drawn.shapes) {
         if (shape.color == theme.getColor(Theme::Color::BorderStrong) && shape.bounds.height == theme.getMetric(Theme::Metric::SliderTrackHeight)) {
             tracks.push_back(shape.bounds.width);
         }
@@ -757,7 +757,7 @@ TEST_F(LayoutTest, ShowsNumbersWithoutANegativeZeroAndDrawsTheSignsOfNumberField
     const math::Rect2D field = getBounds(*gui, "count");
     const math::Color ink = getUi().getTheme().getColor(Theme::Color::Text);
     int strokes = 0;
-    for (const graphics2d::Shape& shape : drawn.shapes) {
+    for (const graphics2d::Shape2D& shape : drawn.shapes) {
         strokes += shape.color == ink && field.contains(shape.bounds.getCenter()) ? 1 : 0;
     }
 

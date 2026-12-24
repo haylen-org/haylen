@@ -9,12 +9,12 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -29,8 +29,8 @@ class PhysicsVehicle3DTest : public ::testing::Test {
     }
 
     // A floor whose top lies at zero, a kilometer wide.
-    Body addFloor(World& world) const {
-        return world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {1000.0F, 1.0F, 1000.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
+    Body3D addFloor(PhysicsWorld3D& world) const {
+        return world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {1000.0F, 1.0F, 1000.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 1.0F});
     }
 
     // A car of four wheels that faces negative z, drives its front wheels, steers them, holds its rear wheels with the hand brake and keeps from rolling with two anti-roll bars.
@@ -85,7 +85,7 @@ class PhysicsVehicle3DTest : public ::testing::Test {
 
     // Drives the car straight up to the speed in meters per second, then holds the full lock to the right with the throttle for five seconds.
     [[nodiscard]] Turn turnHard(const WheeledVehicle3D::Options& options, float speed, float throttle) {
-        World world({}, backend);
+        PhysicsWorld3D world({}, backend);
         addFloor(world);
         WheeledVehicle3D vehicle(world, options);
         drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
@@ -99,11 +99,11 @@ class PhysicsVehicle3DTest : public ::testing::Test {
     }
 
     // Steps the world and records how the vehicle takes the turn it is in.
-    template <typename Vehicle> [[nodiscard]] static Turn follow(World& world, const Vehicle& vehicle, int steps) {
+    template <typename Vehicle> [[nodiscard]] static Turn follow(PhysicsWorld3D& world, const Vehicle& vehicle, int steps) {
         Turn turn;
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
-            const Body body = vehicle.getBody();
+            const Body3D body = vehicle.getBody();
             const math::Vec3 velocity = body.getLinearVelocity();
             const float along = math::Vec3::dot(velocity, body.getRotation().rotate(math::Vec3::forward()));
             const float across = math::Vec3::dot(velocity, body.getRotation().rotate({1.0F, 0.0F, 0.0F}));
@@ -145,15 +145,15 @@ class PhysicsVehicle3DTest : public ::testing::Test {
     }
 
     // A static ramp that rises toward negative z by the angle, whose surface passes through the origin.
-    Body addRamp(World& world, float angle) const {
+    Body3D addRamp(PhysicsWorld3D& world, float angle) const {
         const math::Quat tilt = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, angle);
         const math::Vec3 normal = tilt.rotate({0.0F, 1.0F, 0.0F});
-        return world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 80.0F}}), .position = normal * -0.5F, .rotation = tilt, .friction = 1.0F});
+        return world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 80.0F}}), .position = normal * -0.5F, .rotation = tilt, .friction = 1.0F});
     }
 
     // Drives a vehicle of 4000 kilograms up a ramp of the angle with the throttle open for five seconds, and returns how far up the ramp it went.
     template <typename Vehicle> [[nodiscard]] float climb(typename Vehicle::Options options, float angle) {
-        World world({}, backend);
+        PhysicsWorld3D world({}, backend);
         addRamp(world, angle);
         const math::Quat tilt = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, angle);
         options.mass = 4000.0F;
@@ -165,7 +165,7 @@ class PhysicsVehicle3DTest : public ::testing::Test {
         return math::Vec3::dot(vehicle.getBody().getPosition() - options.position, uphill);
     }
 
-    template <typename Vehicle, typename Input> static void drive(World& world, Vehicle& vehicle, Input input, int steps) {
+    template <typename Vehicle, typename Input> static void drive(PhysicsWorld3D& world, Vehicle& vehicle, Input input, int steps) {
         vehicle.setInput(input);
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
@@ -174,7 +174,7 @@ class PhysicsVehicle3DTest : public ::testing::Test {
 
     // Rolls the car at rest on the floor by a steady torque around its forward axis for six seconds, with anti-roll bars of the stiffness, and returns the angle it settles at.
     [[nodiscard]] float roll(float barStiffness, float torque) {
-        World world({}, backend);
+        PhysicsWorld3D world({}, backend);
         addFloor(world);
         WheeledVehicle3D::Options options = car();
         for (WheeledVehicle3D::AntiRollBar& bar : options.antiRollBars) {
@@ -206,12 +206,12 @@ class PhysicsVehicle3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(PhysicsVehicle3DTest, AcceleratesStraightAlongItsForwardDirectionAndShiftsUp) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
     WheeledVehicle3D vehicle(world, car());
     drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
     ASSERT_TRUE(vehicle.getWheel(0).contact);
@@ -228,7 +228,7 @@ TEST_F(PhysicsVehicle3DTest, AcceleratesStraightAlongItsForwardDirectionAndShift
 }
 
 TEST_F(PhysicsVehicle3DTest, BrakesToAStopWithoutTurningOrTipping) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     WheeledVehicle3D vehicle(world, car());
     drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
@@ -244,7 +244,7 @@ TEST_F(PhysicsVehicle3DTest, BrakesToAStopWithoutTurningOrTipping) {
 
 // Steering right at a moderate speed turns the car clockwise as seen from above, while its anti-roll bars keep it upright.
 TEST_F(PhysicsVehicle3DTest, CornersStablyWhereItSteers) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     WheeledVehicle3D vehicle(world, car());
     drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
@@ -278,7 +278,7 @@ TEST_F(PhysicsVehicle3DTest, HoldsTheRollWithTheStiffnessOfItsAntiRollBars) {
 
 // At rest the steered wheels turn toward a full right at the steering speed, 1.5 radians a second over a lock of 0.5 radians, so they reach the half of the lock in ten steps, the whole lock in twenty and come back the same way, within the lock that the last motion of the chassis as it settles leaves.
 TEST_F(PhysicsVehicle3DTest, TurnsItsWheelsTowardTheSteeringAtTheSteeringSpeed) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     WheeledVehicle3D vehicle(world, car());
     drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
@@ -299,7 +299,7 @@ TEST_F(PhysicsVehicle3DTest, TurnsItsWheelsTowardTheSteeringAtTheSteeringSpeed) 
 
 // A full right at speed turns the wheels only as far as the lock of that speed, which shrinks from the whole lock at rest to the high speed lock at the high speed.
 TEST_F(PhysicsVehicle3DTest, NarrowsItsLockAsItGoesFaster) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     WheeledVehicle3D::Options options = car();
     options.highSpeed = 10.0F;
@@ -319,7 +319,7 @@ TEST_F(PhysicsVehicle3DTest, NarrowsItsLockAsItGoesFaster) {
 // A car at full throttle that a person steers to a full lock on flat ground at every speed it reaches stays on its wheels: the eased steering and the lock that narrows with the speed keep it from rolling, so only a ramp or a hit tips it.
 TEST_F(PhysicsVehicle3DTest, StaysOnItsWheelsAtFullThrottleAndAFullLock) {
     for (const int straight : {60, 180, 420}) {
-        World world({}, backend);
+        PhysicsWorld3D world({}, backend);
         addFloor(world);
         WheeledVehicle3D vehicle(world, car());
         drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
@@ -388,7 +388,7 @@ TEST_F(PhysicsVehicle3DTest, HoldsTheRearOfARearWheelDriveCarOnRearTiresThatGrip
 }
 
 TEST_F(PhysicsVehicle3DTest, RidesAMotorcycleUprightAndLeansIntoItsTurns) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     WheeledVehicle3D bike(world, motorcycle());
     drive(world, bike, WheeledVehicle3D::Input{}, 60);
@@ -404,7 +404,7 @@ TEST_F(PhysicsVehicle3DTest, RidesAMotorcycleUprightAndLeansIntoItsTurns) {
 
 // Two differentials whose shares of the engine add up to 1 only within a rounding drive all four wheels.
 TEST_F(PhysicsVehicle3DTest, DrivesAllFourWheelsThroughDifferentialsThatShareTheEngine) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     WheeledVehicle3D::Options options = car();
     options.differentials = {{.leftWheel = 0, .rightWheel = 1, .engineTorqueRatio = 1.0F / 3.0F}, {.leftWheel = 2, .rightWheel = 3, .engineTorqueRatio = 2.0F / 3.0F}};
@@ -417,7 +417,7 @@ TEST_F(PhysicsVehicle3DTest, DrivesAllFourWheelsThroughDifferentialsThatShareThe
 }
 
 TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsChassis) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     WheeledVehicle3D::Options bare = car();
     bare.wheels.clear();
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, bare)); }), "A 3D vehicle needs at least one wheel.");
@@ -473,7 +473,7 @@ TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsCh
     auto vehicle = std::make_unique<WheeledVehicle3D>(world, car());
     EXPECT_EQ(refusal<std::invalid_argument>([&] { vehicle->setInput({.forward = 2.0F}); }), "The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { vehicle->setGear(9); }), "The gearbox of the 3D vehicle has no such gear.");
-    Body chassis = vehicle->getBody();
+    Body3D chassis = vehicle->getBody();
     EXPECT_EQ(refusal<std::logic_error>([&] { chassis.destroy(); }), "The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.");
     EXPECT_EQ(world.getStats().bodies, 1);
     vehicle.reset();
@@ -482,8 +482,8 @@ TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsCh
 }
 
 TEST_F(PhysicsVehicle3DTest, DrivesATrackedVehicleStraightAndShiftsUp) {
-    World world({}, backend);
-    const Body floor = addFloor(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D floor = addFloor(world);
     TrackedVehicle3D vehicle(world, tank());
     drive(world, vehicle, TrackedVehicle3D::Input{}, 60);
     ASSERT_TRUE(vehicle.getWheel(2).contact);
@@ -500,7 +500,7 @@ TEST_F(PhysicsVehicle3DTest, DrivesATrackedVehicleStraightAndShiftsUp) {
 
 // Running the left track forward and the right track backward turns the tank clockwise as seen from above, where it stands.
 TEST_F(PhysicsVehicle3DTest, TurnsATrackedVehicleOnTheSpotWhenItsTracksRunOppositeWays) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     TrackedVehicle3D vehicle(world, tank());
     drive(world, vehicle, TrackedVehicle3D::Input{}, 60);
@@ -521,7 +521,7 @@ TEST_F(PhysicsVehicle3DTest, TurnsATrackedVehicleOnTheSpotWhenItsTracksRunOpposi
 
 // A tank at its top speed that slows one track and then runs it backward turns hard on the friction of its tracks, sliding across the ground instead of rolling over.
 TEST_F(PhysicsVehicle3DTest, TurnsATrackedVehicleHardAtSpeedWithoutRolling) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     TrackedVehicle3D vehicle(world, tank());
     drive(world, vehicle, TrackedVehicle3D::Input{}, 60);
@@ -544,7 +544,7 @@ TEST_F(PhysicsVehicle3DTest, ClimbsASlopeOnTracksThatACarOfTheSameMassCannot) {
 }
 
 TEST_F(PhysicsVehicle3DTest, RefusesTracksWithSentencesThatNameThem) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     TrackedVehicle3D::Options stray = tank();
     stray.leftTrack.wheels.pop_back();
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(TrackedVehicle3D(world, stray)); }), "Each track of a 3D tracked vehicle needs its wheels, by their places in the list of wheels, with its \"drivenWheel\" among them.");
@@ -568,10 +568,10 @@ TEST_F(PhysicsVehicle3DTest, RefusesTracksWithSentencesThatNameThem) {
 // The chassis of a parked car touches nothing, since its wheels alone hold it, so the car must notice by itself that its ground went.
 TEST_F(PhysicsVehicle3DTest, FallsWhenTheGroundUnderAParkedCarGoesOrTheCarStopsMeetingIt) {
     for (const bool filtered : {false, true}) {
-        World world({}, backend);
-        Body floor = addFloor(world);
+        PhysicsWorld3D world({}, backend);
+        Body3D floor = addFloor(world);
         WheeledVehicle3D vehicle(world, car());
-        Body chassis = vehicle.getBody();
+        Body3D chassis = vehicle.getBody();
         for (int step = 0; step < 900 && chassis.isAwake(); ++step) {
             world.step(kStep);
         }
@@ -590,7 +590,7 @@ TEST_F(PhysicsVehicle3DTest, FallsWhenTheGroundUnderAParkedCarGoesOrTheCarStopsM
 }
 
 TEST_F(PhysicsVehicle3DTest, MovesThePointsWhereItsWheelsMeetTheGroundWithTheOrigin) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     const WheeledVehicle3D vehicle(world, car());
     for (int step = 0; step < 120; ++step) {
@@ -607,7 +607,7 @@ TEST_F(PhysicsVehicle3DTest, MovesThePointsWhereItsWheelsMeetTheGroundWithTheOri
 
 // The vehicles and characters of a world let go of their part of the simulation when the world ends, so a helper that outlives the end of its world turns invalid instead of reaching into a simulation that is gone.
 TEST_F(PhysicsVehicle3DTest, LetsGoOfItsVehiclesAndCharactersWhenTheWorldEnds) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     WheeledVehicle3D vehicle(world, car());
     TrackedVehicle3D tracked(world, tank());

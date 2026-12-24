@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <utility>
 
-#include "3d/physics/BodyBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
+#include "3d/physics/PhysicsWorld3DBinding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -15,7 +15,7 @@ namespace haylen::lua::physics3d {
 using haylen::physics3d::ContactRules3D;
 
 int ContactRules3DBinding::getContactRules(lua_State* L) {
-    const ContactRules3D& rules = WorldBinding::check(L).getContactRules();
+    const ContactRules3D& rules = PhysicsWorld3DBinding::check(L).getContactRules();
     lua_createtable(L, 0, 3);
 
     lua_createtable(L, static_cast<int>(rules.ignoredCategories.size()), 0);
@@ -62,7 +62,7 @@ int ContactRules3DBinding::setContactRules(lua_State* L) {
     readIgnored(L, 3, rules);
     readGroups(L, 3, rules);
     readMaterials(L, 3, rules);
-    WorldBinding::check(L).setContactRules(std::move(rules));
+    PhysicsWorld3DBinding::check(L).setContactRules(std::move(rules));
     return 0;
 }
 
@@ -82,7 +82,7 @@ std::uint32_t ContactRules3DBinding::readSide(lua_State* L, int index, const cha
         return fallback;
     }
 
-    const std::uint32_t categories = BodyBinding::readCategories(L, -1, kSubject, side);
+    const std::uint32_t categories = Body3DBinding::readCategories(L, -1, kSubject, side);
     lua_pop(L, 1);
     return categories;
 }

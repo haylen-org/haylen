@@ -7,9 +7,9 @@
 
 #include "core/SharedEntries.hpp"
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
-#include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/animation/SpriteAtlas2D.hpp"
 #include "haylen/2d/animation/SpriteAtlases2DProvider.hpp"
-#include "haylen/2d/animation/SpriteFrame.hpp"
+#include "haylen/2d/animation/SpriteFrame2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 
 namespace haylen::core {
@@ -31,15 +31,15 @@ class SpriteAtlases2DService final : public SpriteAtlases2DProvider {
     void release(HaylenHandle atlas) override;
 
   private:
-    using NamedFrames = std::vector<std::pair<std::string, SpriteFrame>>;
+    using NamedFrames = std::vector<std::pair<std::string, SpriteFrame2D>>;
 
-    [[nodiscard]] static SpriteFrame toFrame(const SpriteAtlases2DClient::Frame& given);
+    [[nodiscard]] static SpriteFrame2D toFrame(const SpriteAtlases2DClient::Frame& given);
 
     // Makes an animation over the frames of the atlas. Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for one without frames or with a frame that the atlas lacks, and `std::invalid_argument` for a frame that lasts no time.
     [[nodiscard]] static SpriteAnimation2D toAnimation(const SpriteAtlases2DClient::Animation& given, const NamedFrames& frames);
 
     core::Engine* engine = nullptr;
-    core::SharedEntries<SpriteAtlas> atlases{"sprite atlas"};
+    core::SharedEntries<SpriteAtlas2D> atlases{"sprite atlas"};
 };
 
 } // namespace haylen::animation2d

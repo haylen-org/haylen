@@ -11,7 +11,7 @@
 
 namespace haylen::graphics2d {
 
-class Path;
+class Path2D;
 class PolygonTessellation2D;
 
 // A rounded polygon, or the morph from one rounded polygon to another, that shapes, boxes and glass draw as, that a node of the UI takes as its form and that clips an image. The progress of a morph is read when it draws, so what holds the shape follows it without being built again. The shape keeps its triangles between draws, so one that draws again at the same sizes copies them, and one whose progress changes in every frame builds them again in the same storage.
@@ -51,7 +51,7 @@ class PolygonShape2D final {
     void traceEnds(math::Vec2 size, math::RoundedPolygon2D::Outline& startOutline, math::RoundedPolygon2D::Outline& finishOutline) const;
 
     // Adds the outline of the shape that fills the area to a path, as one closed outline of curves.
-    void trace(const math::Rect2D& area, Path& path) const;
+    void trace(const math::Rect2D& area, Path2D& path) const;
 
     // The triangles that the renderer keeps for the shape between draws.
     [[nodiscard]] PolygonTessellation2D& getTessellation() const noexcept {

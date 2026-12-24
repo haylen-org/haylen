@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/NineSlice2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -383,7 +383,7 @@ class Theme final {
 
     // A nine-slice image drawn in place of a flat surface. Borders keep their texture size times the scale, and the padding moves content away from thick borders. An SVG document takes the place of the texture through `vector`, with its regions in the units of the document, and the whole document cut by `borders` when `whole` is set, since its size is known only once it loads.
     struct Image {
-        graphics2d::NineSlice slice;
+        graphics2d::NineSlice2D slice;
         float scale = 1.0F;
         math::Insets padding;
         math::Color tint = math::Color::white();

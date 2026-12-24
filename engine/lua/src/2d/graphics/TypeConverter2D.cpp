@@ -15,7 +15,7 @@
 
 namespace haylen::lua {
 
-void Converter<haylen::graphics2d::PartColors>::push(lua_State* L, const haylen::graphics2d::PartColors& value) {
+void Converter<haylen::graphics2d::PartColors2D>::push(lua_State* L, const haylen::graphics2d::PartColors2D& value) {
     lua_createtable(L, 0, 4);
     Stack::push(L, value.red);
     lua_setfield(L, -2, "red");
@@ -27,11 +27,11 @@ void Converter<haylen::graphics2d::PartColors>::push(lua_State* L, const haylen:
     lua_setfield(L, -2, "yellow");
 }
 
-haylen::graphics2d::PartColors Converter<haylen::graphics2d::PartColors>::read(lua_State* L, int index) {
+haylen::graphics2d::PartColors2D Converter<haylen::graphics2d::PartColors2D>::read(lua_State* L, int index) {
     ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     const Options fields(L, table, {TypeConverter2D::kPartColorFields});
-    haylen::graphics2d::PartColors colors;
+    haylen::graphics2d::PartColors2D colors;
     fields.read("red", colors.red);
     fields.read("green", colors.green);
     fields.read("blue", colors.blue);
@@ -39,7 +39,7 @@ haylen::graphics2d::PartColors Converter<haylen::graphics2d::PartColors>::read(l
     return colors;
 }
 
-void Converter<haylen::graphics2d::SpriteEffect>::push(lua_State* L, const haylen::graphics2d::SpriteEffect& value) {
+void Converter<haylen::graphics2d::SpriteEffect2D>::push(lua_State* L, const haylen::graphics2d::SpriteEffect2D& value) {
     lua_createtable(L, 0, 8);
     Stack::push(L, value.dissolve);
     lua_setfield(L, -2, "dissolve");
@@ -59,11 +59,11 @@ void Converter<haylen::graphics2d::SpriteEffect>::push(lua_State* L, const hayle
     lua_setfield(L, -2, "glowColor");
 }
 
-haylen::graphics2d::SpriteEffect Converter<haylen::graphics2d::SpriteEffect>::read(lua_State* L, int index) {
+haylen::graphics2d::SpriteEffect2D Converter<haylen::graphics2d::SpriteEffect2D>::read(lua_State* L, int index) {
     ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     const Options fields(L, table, {TypeConverter2D::kSpriteEffectFields});
-    haylen::graphics2d::SpriteEffect effect;
+    haylen::graphics2d::SpriteEffect2D effect;
     fields.read("dissolve", effect.dissolve);
     fields.read("dissolveEdge", effect.dissolveEdge);
     fields.read("dissolveSize", effect.dissolveSize);
@@ -88,8 +88,8 @@ haylen::graphics2d::SpriteEffect Converter<haylen::graphics2d::SpriteEffect>::re
     return effect;
 }
 
-haylen::graphics2d::DrawOrder TypeConverter2D::readDrawOrder(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields) {
-    haylen::graphics2d::DrawOrder order;
+haylen::graphics2d::DrawOrder2D TypeConverter2D::readDrawOrder(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields) {
+    haylen::graphics2d::DrawOrder2D order;
     if (lua_isnoneornil(L, index)) {
         return order;
     }
@@ -133,7 +133,7 @@ haylen::graphics2d::DrawOrder TypeConverter2D::readDrawOrder(lua_State* L, int i
     return order;
 }
 
-haylen::graphics2d::SpriteInstance TypeConverter2D::readSpriteInstance(lua_State* L, int index, const haylen::graphics::Texture& texture, haylen::graphics2d::SpriteInstance base, std::initializer_list<Table::FieldNames> extraFields) {
+haylen::graphics2d::SpriteInstance2D TypeConverter2D::readSpriteInstance(lua_State* L, int index, const haylen::graphics::Texture& texture, haylen::graphics2d::SpriteInstance2D base, std::initializer_list<Table::FieldNames> extraFields) {
     ValueCheck::requireType(L, index, LUA_TTABLE);
     // clang-format off
     Table::readFields(L, index, kSpriteInstanceFields, extraFields, [L, &base](std::string_view key) {
@@ -202,7 +202,7 @@ std::shared_ptr<const haylen::graphics2d::PolygonShape2D> TypeConverter2D::readP
     return Userdata::checkShared<haylen::graphics2d::PolygonShape2D>(L, -1);
 }
 
-void TypeConverter2D::readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape& shape) {
+void TypeConverter2D::readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape2D& shape) {
     if (key == "kind") {
         Table::readValue(L, key, shape.kind);
     } else if (key == "polygon") {

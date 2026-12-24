@@ -5,19 +5,19 @@
 #include <algorithm>
 
 #include "3d/physics/jolt/CollisionShape3D.hpp"
-#include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
 #include "3d/physics/jolt/GroundReader3D.hpp"
-#include "3d/physics/jolt/QueryFilter.hpp"
+#include "3d/physics/jolt/QueryFilter3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
 // Every contact below the character may hold it, so the slope alone decides whether it stands. Jolt makes the inner body with the character, or none when the physics system is full, which the character tells from the missing id.
-VirtualCharacter3D::VirtualCharacter3D(Simulation& owner, StepAllocator& memory, JPH::CharacterVsCharacterCollisionSimple& others, const Character3D::Options& options) : simulation(owner), system(owner.getSystem()), layers(owner.getLayers()), allocator(memory), characters(others), shape(options.shape), innerFollowsShape(options.innerBody && options.innerShape == nullptr) {
+VirtualCharacter3D::VirtualCharacter3D(Simulation3D& owner, StepAllocator3D& memory, JPH::CharacterVsCharacterCollisionSimple& others, const Character3D::Options& options) : simulation(owner), system(owner.getSystem()), layers(owner.getLayers()), allocator(memory), characters(others), shape(options.shape), innerFollowsShape(options.innerBody && options.innerShape == nullptr) {
     const std::shared_ptr<const physics3d::CollisionShape3D>& innerShape = options.innerShape != nullptr ? options.innerShape : options.shape;
     JPH::CharacterVirtualSettings settings;
     settings.SetEmbedded();
     settings.mShape = &CollisionShape3D::of(*options.shape);
-    settings.mUp = Converter::toJolt(options.up);
+    settings.mUp = Converter3D::toJolt(options.up);
     settings.mSupportingVolume = JPH::Plane(settings.mUp, -1.0e10F);
     settings.mMaxSlopeAngle = options.maxSlopeAngle;
     settings.mMass = options.mass;
@@ -27,10 +27,10 @@ VirtualCharacter3D::VirtualCharacter3D(Simulation& owner, StepAllocator& memory,
     settings.mPredictiveContactDistance = options.predictiveDistance;
     if (options.innerBody) {
         settings.mInnerBodyShape = &CollisionShape3D::of(*innerShape);
-        settings.mInnerBodyLayer = owner.getLayers().getLayer({.category = options.category, .mask = options.mask, .group = 0}, Layers::Part::Moving);
+        settings.mInnerBodyLayer = owner.getLayers().getLayer({.category = options.category, .mask = options.mask, .group = 0}, Layers3D::Part::Moving);
     }
 
-    const JPH::Ref<JPH::CharacterVirtual> made = new JPH::CharacterVirtual(&settings, Converter::toJolt(options.position), Converter::toJolt(options.rotation), &system);
+    const JPH::Ref<JPH::CharacterVirtual> made = new JPH::CharacterVirtual(&settings, Converter3D::toJolt(options.position), Converter3D::toJolt(options.rotation), &system);
     character = made;
     const JPH::BodyID inner = character->GetInnerBodyID();
     if (!inner.IsInvalid()) {
@@ -51,17 +51,17 @@ VirtualCharacter3D::~VirtualCharacter3D() {
     characters.Remove(character);
     const JPH::BodyID inner = character->GetInnerBodyID();
     if (!inner.IsInvalid()) {
-        simulation.releaseCharacterBody(Converter::fromJoltBody(inner));
+        simulation.releaseCharacterBody(Converter3D::fromJoltBody(inner));
     }
 }
 
 std::optional<std::uint64_t> VirtualCharacter3D::getBodyId() const {
     const JPH::BodyID inner = character->GetInnerBodyID();
-    return inner.IsInvalid() ? std::nullopt : std::optional(Converter::fromJoltBody(inner));
+    return inner.IsInvalid() ? std::nullopt : std::optional(Converter3D::fromJoltBody(inner));
 }
 
 void VirtualCharacter3D::configure(const Character3D::Options& value) {
-    const JPH::Vec3 up = Converter::toJolt(value.up);
+    const JPH::Vec3 up = Converter3D::toJolt(value.up);
     character->SetUp(up);
     character->SetSupportingVolume(JPH::Plane(up, -1.0e10F));
     character->SetMaxSlopeAngle(value.maxSlopeAngle);
@@ -94,7 +94,7 @@ void VirtualCharacter3D::restoreState(JPH::StreamIn& stream) {
 }
 
 void VirtualCharacter3D::refreshContacts() {
-    const QueryFilter layerFilter(layers, mask, false);
+    const QueryFilter3D layerFilter(layers, mask, false);
     character->RefreshContacts({}, layerFilter, innerBodies, {}, allocator);
 }
 
@@ -105,12 +105,12 @@ math::Vec3 VirtualCharacter3D::move(math::Vec3 velocity, math::Vec3 gravity, flo
     const bool stood = character->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
     update.mStickToFloorStepDown = stood ? -up * floorDistance : JPH::Vec3::sZero();
     update.mWalkStairsStepUp = up * stepHeight;
-    const QueryFilter layerFilter(layers, mask, false);
+    const QueryFilter3D layerFilter(layers, mask, false);
     const JPH::RVec3 from = character->GetPosition();
-    character->SetLinearVelocity(Converter::toJolt(velocity));
-    character->ExtendedUpdate(deltaSeconds, Converter::toJolt(gravity), update, {}, layerFilter, innerBodies, {}, allocator);
+    character->SetLinearVelocity(Converter3D::toJolt(velocity));
+    character->ExtendedUpdate(deltaSeconds, Converter3D::toJolt(gravity), update, {}, layerFilter, innerBodies, {}, allocator);
     character->SetLinearVelocity(readKeptVelocity(from, deltaSeconds));
-    return Converter::fromJolt(character->GetLinearVelocity());
+    return Converter3D::fromJolt(character->GetLinearVelocity());
 }
 
 // Jolt leaves the velocity of a character as it was given. A wall takes the sideways part toward it and a ceiling the part that rises, each down to the speed that the character reached that way, so a character that arrives in this step or steps up a stair keeps what it made of it. A dynamic body beside the character takes nothing, since the character goes on pushing it.
@@ -151,13 +151,13 @@ void VirtualCharacter3D::refreshGround() {
     character->UpdateGroundVelocity();
 }
 
-Body::Transform VirtualCharacter3D::getTransform() const {
-    return {.position = Converter::fromJolt(character->GetPosition()), .rotation = Converter::fromJolt(character->GetRotation())};
+Body3D::Transform VirtualCharacter3D::getTransform() const {
+    return {.position = Converter3D::fromJolt(character->GetPosition()), .rotation = Converter3D::fromJolt(character->GetRotation())};
 }
 
-void VirtualCharacter3D::setTransform(const Body::Transform& value) {
-    character->SetPosition(Converter::toJolt(value.position));
-    character->SetRotation(Converter::toJolt(value.rotation));
+void VirtualCharacter3D::setTransform(const Body3D::Transform& value) {
+    character->SetPosition(Converter3D::toJolt(value.position));
+    character->SetRotation(Converter3D::toJolt(value.rotation));
     refreshContacts();
 }
 
@@ -167,7 +167,7 @@ CharacterGround3D::Found VirtualCharacter3D::getGround() const {
 
 // The new shape may overlap the geometry by a little more than the padding, which the next move resolves, as standing up from a crouch next to a wall does.
 bool VirtualCharacter3D::setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) {
-    const QueryFilter layerFilter(layers, mask, false);
+    const QueryFilter3D layerFilter(layers, mask, false);
     if (!character->SetShape(&CollisionShape3D::of(*value), 1.5F * padding, {}, layerFilter, innerBodies, {}, allocator)) {
         return false;
     }

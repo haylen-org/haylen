@@ -7,9 +7,9 @@
 
 #include "3d/animation/Skeleton3DBinding.hpp"
 #include "3d/animation/SkeletonModifier3DBinding.hpp"
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
-#include "3d/physics/JointBinding.hpp"
+#include "3d/physics/Joint3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/Vehicle3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -57,8 +57,8 @@ Ragdoll3DBinding::Ragdoll::Part Ragdoll3DBinding::readPart(lua_State* L, int ind
     return part;
 }
 
-haylen::physics3d::Body::Transform Ragdoll3DBinding::readPlacement(lua_State* L, int index) {
-    haylen::physics3d::Body::Transform placement;
+haylen::physics3d::Body3D::Transform Ragdoll3DBinding::readPlacement(lua_State* L, int index) {
+    haylen::physics3d::Body3D::Transform placement;
     if (lua_isnoneornil(L, index)) {
         return placement;
     }
@@ -78,7 +78,7 @@ std::size_t Ragdoll3DBinding::readPartIndex(lua_State* L, int index, const Ragdo
 
 // Makes a ragdoll with `world:addRagdoll(options)`, whose parts are a list of tables, and which keeps its world alive.
 int Ragdoll3DBinding::addRagdoll(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kOptionFields});
     Ragdoll::Options options;
@@ -108,12 +108,12 @@ int Ragdoll3DBinding::addRagdoll(lua_State* L) {
     fields.read("linearDamping", options.linearDamping);
     fields.read("angularDamping", options.angularDamping);
     if (lua_getfield(L, 2, "category") != LUA_TNIL) {
-        options.filter.category = BodyBinding::readCategories(L, -1, "a 3D ragdoll", "category");
+        options.filter.category = Body3DBinding::readCategories(L, -1, "a 3D ragdoll", "category");
     }
 
     lua_pop(L, 1);
     if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
-        options.filter.mask = BodyBinding::readCategories(L, -1, "a 3D ragdoll", "mask");
+        options.filter.mask = Body3DBinding::readCategories(L, -1, "a 3D ragdoll", "mask");
     }
 
     lua_pop(L, 1);
@@ -128,7 +128,7 @@ int Ragdoll3DBinding::addRagdoll(lua_State* L) {
 // Returns the body of a part with `ragdoll:body(part)`.
 int Ragdoll3DBinding::getBody(lua_State* L) {
     const Ragdoll& ragdoll = check(L);
-    const haylen::physics3d::Body body = ragdoll.getBody(readPartIndex(L, 2, ragdoll));
+    const haylen::physics3d::Body3D body = ragdoll.getBody(readPartIndex(L, 2, ragdoll));
     lua_getiuservalue(L, 1, 1);
     Physics3DBinding::pushBody(L, -1, body);
     return 1;
@@ -137,14 +137,14 @@ int Ragdoll3DBinding::getBody(lua_State* L) {
 // Returns the joint of a part to its parent part with `ragdoll:joint(part)`, or `nil` for the root part.
 int Ragdoll3DBinding::getJoint(lua_State* L) {
     const Ragdoll& ragdoll = check(L);
-    const std::optional<haylen::physics3d::Joint> joint = ragdoll.getJoint(readPartIndex(L, 2, ragdoll));
+    const std::optional<haylen::physics3d::Joint3D> joint = ragdoll.getJoint(readPartIndex(L, 2, ragdoll));
     if (!joint) {
         lua_pushnil(L);
         return 1;
     }
 
     lua_getiuservalue(L, 1, 1);
-    JointBinding::push(L, -1, *joint);
+    Joint3DBinding::push(L, -1, *joint);
     return 1;
 }
 
@@ -163,7 +163,7 @@ int Ragdoll3DBinding::findPart(lua_State* L) {
 // Places the parts at a pose with `ragdoll:setPose(pose[, {position, rotation}])`.
 int Ragdoll3DBinding::setPose(lua_State* L) {
     Ragdoll& ragdoll = check(L);
-    const haylen::physics3d::Body::Transform placement = readPlacement(L, 3);
+    const haylen::physics3d::Body3D::Transform placement = readPlacement(L, 3);
     ragdoll.setPose(lua::animation3d::Skeleton3DBinding::checkPose(L, 2).pose, placement);
     return 0;
 }
@@ -172,7 +172,7 @@ int Ragdoll3DBinding::setPose(lua_State* L) {
 int Ragdoll3DBinding::moveToPose(lua_State* L) {
     Ragdoll& ragdoll = check(L);
     const auto seconds = lua::Stack::read<float>(L, 3);
-    const haylen::physics3d::Body::Transform placement = readPlacement(L, 4);
+    const haylen::physics3d::Body3D::Transform placement = readPlacement(L, 4);
     ragdoll.moveToPose(lua::animation3d::Skeleton3DBinding::checkPose(L, 2).pose, placement, seconds);
     return 0;
 }
@@ -187,7 +187,7 @@ int Ragdoll3DBinding::driveToPose(lua_State* L) {
 // Writes the pose of the bodies into a pose with `ragdoll:readPose(pose)`, and returns the position and the rotation of the placement.
 int Ragdoll3DBinding::readPose(lua_State* L) {
     const Ragdoll& ragdoll = check(L);
-    const haylen::physics3d::Body::Transform placement = ragdoll.readPose(lua::animation3d::Skeleton3DBinding::checkPose(L, 2).pose);
+    const haylen::physics3d::Body3D::Transform placement = ragdoll.readPose(lua::animation3d::Skeleton3DBinding::checkPose(L, 2).pose);
     lua::Stack::push(L, placement.position);
     lua::Stack::push(L, placement.rotation);
     return 2;
@@ -238,7 +238,7 @@ int Ragdoll3DBinding::destroy(lua_State* L) {
 
 void Ragdoll3DBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedRagdoll>(L).function("body", &lua::Binding::native<&getBody>).function("joint", &lua::Binding::native<&getJoint>).function("findPart", &lua::Binding::native<&findPart>).function("setPose", &lua::Binding::native<&setPose>).function("moveToPose", &lua::Binding::native<&moveToPose>).function("driveToPose", &lua::Binding::native<&driveToPose>).function("readPose", &lua::Binding::native<&readPose>).function("destroy", &lua::Binding::native<&destroy>).property("partCount", &lua::Binding::native<&getPartCount>).property("kinematic", &lua::Binding::native<&isKinematic>, &lua::Binding::native<&setKinematic>).property("motorStrength", &lua::Binding::native<&getMotorStrength>, &lua::Binding::native<&setMotorStrength>).property("modifier", &lua::Binding::native<&getModifier>).property("valid", &lua::Binding::native<&isValid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedRagdoll>>).install();
-    lua::physics::HelperObjects<haylen::physics3d::World, haylen::physics3d::Ragdoll3D, Vehicle3DBinding>::add(L);
+    lua::physics::HelperObjects<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::Ragdoll3D, Vehicle3DBinding>::add(L);
 }
 
 } // namespace haylen::lua::physics3d

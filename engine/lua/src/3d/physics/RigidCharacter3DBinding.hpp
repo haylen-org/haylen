@@ -11,9 +11,9 @@
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::RigidCharacter3D>> {
+template <> struct Type<lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::RigidCharacter3D>> {
     static constexpr const char* kName = "haylen.RigidCharacter3D";
-    using Storage = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::RigidCharacter3D>;
+    using Storage = lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::RigidCharacter3D>;
 };
 
 } // namespace haylen::lua
@@ -29,7 +29,7 @@ class RigidCharacter3DBinding final {
     static int addRigidCharacter(lua_State* L);
 
   private:
-    using ScriptedCharacter = lua::physics::SharedHelper<haylen::physics3d::World, haylen::physics3d::RigidCharacter3D>;
+    using ScriptedCharacter = lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::RigidCharacter3D>;
     using Options = haylen::physics3d::RigidCharacter3D::Options;
 
     static constexpr std::array<std::string_view, 10> kCharacterFields{"shape", "position", "rotation", "up", "maxSlopeAngle", "mass", "friction", "gravityScale", "category", "mask"};

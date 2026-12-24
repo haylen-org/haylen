@@ -4,7 +4,7 @@
   "luaModules": ["haylen.procedural2d"],
   "enums": [
     {
-      "name": "DungeonMethod",
+      "name": "DungeonMethod2D",
       "documentation": "How a dungeon lays out its rooms.",
       "values": [
         {"name": "bsp", "documentation": "Splits the map in two again and again and puts one room in each part."},
@@ -12,7 +12,7 @@
       ]
     },
     {
-      "name": "MazeAlgorithm",
+      "name": "MazeAlgorithm2D",
       "documentation": "How a maze carves its passages. Every maze is perfect, so exactly one path joins any two cells.",
       "values": [
         {"name": "backtracker", "documentation": "The recursive backtracker, which makes long winding corridors."},
@@ -67,7 +67,7 @@
           "name": "DungeonOptions",
           "documentation": "How a dungeon lays out rooms joined by corridors, so every room reaches every other one.",
           "fields": [
-            {"name": "method", "type": "enum<DungeonMethod>", "documentation": "How the rooms are laid out."},
+            {"name": "method", "type": "enum<DungeonMethod2D>", "documentation": "How the rooms are laid out."},
             {"name": "width", "type": "i32", "documentation": "The columns of the map."},
             {"name": "height", "type": "i32", "documentation": "The rows of the map."},
             {"name": "minimumRoomSize", "type": "i32", "documentation": "The smallest side of a room."},
@@ -95,7 +95,7 @@
           "fields": [
             {"name": "columns", "type": "i32", "documentation": "The columns of cells of the maze, at least 1."},
             {"name": "rows", "type": "i32", "documentation": "The rows of cells of the maze, at least 1."},
-            {"name": "algorithm", "type": "enum<MazeAlgorithm>", "documentation": "How the passages are carved."},
+            {"name": "algorithm", "type": "enum<MazeAlgorithm2D>", "documentation": "How the passages are carved."},
             {"name": "seed", "type": "u64", "documentation": "The seed of the random numbers."}
           ]
         },

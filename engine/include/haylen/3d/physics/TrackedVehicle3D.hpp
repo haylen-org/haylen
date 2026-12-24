@@ -6,7 +6,7 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
@@ -21,7 +21,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 class TrackedVehicleMotion3D;
 
 // A vehicle of a 3D world that runs on two tracks, such as a tank or a bulldozer: a dynamic body, its chassis, held up by the wheels of its tracks on springs that cast down to the ground in every step, and driven by an engine through a gearbox into the driven wheel of each track, which moves every wheel of its track. It steers by running its tracks at different speeds, and turns on the spot when they run opposite ways. The vehicle drives every step of its world until it or its world is destroyed, and the object of the world must outlive it.
@@ -81,7 +81,7 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
     };
 
     // Throws `std::invalid_argument` with a sentence that names the option for a missing shape or one without a volume, no wheels, a wheel without a track or in both, a track without wheels or whose driven wheel is not one of them, values out of range or not finite, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
-    TrackedVehicle3D(World& owner, Options settings);
+    TrackedVehicle3D(PhysicsWorld3D& owner, Options settings);
     ~TrackedVehicle3D();
 
     TrackedVehicle3D(const TrackedVehicle3D&) = delete;
@@ -101,7 +101,7 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
     }
 
     // The world of the vehicle, which an ended vehicle may have outlived.
-    [[nodiscard]] World& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld3D& getWorld() const noexcept {
         return world;
     }
 
@@ -121,7 +121,7 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
     [[nodiscard]] VehicleWheelState3D getWheel(std::size_t index) const;
 
     // The chassis, a dynamic body of the world, whose events, data, friction and filters change through it, and which goes with the vehicle.
-    [[nodiscard]] Body getBody() const;
+    [[nodiscard]] Body3D getBody() const;
 
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
@@ -131,12 +131,12 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
     void check(const Options& value) const;
     void requireLive() const;
 
-    World& world;
+    PhysicsWorld3D& world;
     Options options;
     core::LifetimeSource lifetime;
     core::Connection ending;
     std::unique_ptr<TrackedVehicleMotion3D> motion;
-    Body body;
+    Body3D body;
     Input input{};
 };
 

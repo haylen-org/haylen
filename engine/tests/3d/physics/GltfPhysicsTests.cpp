@@ -13,12 +13,12 @@
 #include <string_view>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
-#include "haylen/3d/physics/CollisionCategories.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
+#include "haylen/3d/physics/CollisionCategories3D.hpp"
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/SensorEvent3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/io/Package.hpp"
 #include "support/GltfFiles.hpp"
 
@@ -39,7 +39,7 @@ class PhysicsGltf3DTest : public ::testing::Test {
     }
 
     // Reads the file after the change to its JSON.
-    [[nodiscard]] static gltf::Document read(const std::function<void(core::Json&)>& change = {}) {
+    [[nodiscard]] static gltf::GltfDocument3D read(const std::function<void(core::Json&)>& change = {}) {
         core::Json document = core::Json::parse(source());
         if (change) {
             change(document);
@@ -47,21 +47,21 @@ class PhysicsGltf3DTest : public ::testing::Test {
 
         const std::string text = document.dump();
         const std::vector<std::uint8_t> bytes(text.begin(), text.end());
-        return gltf::Reader::read(bytes, "models/physics.gltf");
+        return gltf::GltfReader3D::read(bytes, "models/physics.gltf");
     }
 
     [[nodiscard]] static core::Json& physicsOf(core::Json& document, std::size_t node) {
         return document["nodes"][node]["extensions"]["KHR_physics_rigid_bodies"];
     }
 
-    static void run(World& world, int steps) {
+    static void run(PhysicsWorld3D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
     }
 
     // Returns the message of the `std::invalid_argument` that adding the physics of the document throws, or an empty text when it throws none.
-    [[nodiscard]] std::string refusal(World& world, const gltf::Document& document) {
+    [[nodiscard]] std::string refusal(PhysicsWorld3D& world, const gltf::GltfDocument3D& document) {
         try {
             GltfPhysics3D physics(world, document, {.categories = &categories});
         } catch (const std::invalid_argument& error) {
@@ -71,13 +71,13 @@ class PhysicsGltf3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
-    CollisionCategories categories;
+    jolt::Backend3D backend;
+    CollisionCategories3D categories;
 };
 
 TEST_F(PhysicsGltf3DTest, MakesTheBodiesOfTheNodesWithTheirShapesMaterialsAndFilters) {
-    World world({}, backend);
-    const gltf::Document document = read();
+    PhysicsWorld3D world({}, backend);
+    const gltf::GltfDocument3D document = read();
     GltfPhysics3D physics(world, document, {.categories = &categories});
     std::vector<std::size_t> nodes;
     for (const GltfPhysics3D::NodeBody& each : physics.getBodies()) {
@@ -86,20 +86,20 @@ TEST_F(PhysicsGltf3DTest, MakesTheBodiesOfTheNodesWithTheirShapesMaterialsAndFil
 
     EXPECT_EQ(nodes, (std::vector<std::size_t>{0, 1, 2, 4, 5, 7, 8, 9, 10, 11}));
     ASSERT_TRUE(physics.findBody(1));
-    const Body ball = *physics.findBody(1);
-    EXPECT_EQ(ball.getType(), Body::Type::Dynamic);
+    const Body3D ball = *physics.findBody(1);
+    EXPECT_EQ(ball.getType(), Body3D::Type::Dynamic);
     EXPECT_NEAR(ball.getMass(), 2.0F, 1.0e-4F);
     EXPECT_NEAR(ball.getLinearVelocity().x, 1.0F, 1.0e-4F);
     EXPECT_NEAR(ball.getFriction(), 0.1F, 1.0e-6F);
     EXPECT_EQ(ball.getFilter().category, 1U);
     EXPECT_EQ(ball.getFilter().mask, ~std::uint32_t{2});
 
-    const Body ground = *physics.findBody(0);
-    EXPECT_EQ(ground.getType(), Body::Type::Static);
+    const Body3D ground = *physics.findBody(0);
+    EXPECT_EQ(ground.getType(), Body3D::Type::Static);
     EXPECT_NEAR(ground.getRestitution(), 0.3F, 1.0e-6F);
-    EXPECT_EQ(ground.getFrictionCombine(), Body::CombineRule::Maximum);
+    EXPECT_EQ(ground.getFrictionCombine(), Body3D::CombineRule::Maximum);
     EXPECT_EQ(physics.findBody(2)->getShape()->getKind(), CollisionShape3D::Kind::StaticCompound);
-    EXPECT_EQ(physics.findBody(7)->getType(), Body::Type::Kinematic);
+    EXPECT_EQ(physics.findBody(7)->getType(), Body3D::Type::Kinematic);
     EXPECT_EQ(physics.findBody(7)->getFilter().category, 2U);
     EXPECT_EQ(physics.findBody(8)->getShape()->getKind(), CollisionShape3D::Kind::TaperedCylinder);
     EXPECT_EQ(physics.findBody(10)->getShape()->getKind(), CollisionShape3D::Kind::ConvexHull);
@@ -107,7 +107,7 @@ TEST_F(PhysicsGltf3DTest, MakesTheBodiesOfTheNodesWithTheirShapesMaterialsAndFil
     EXPECT_NEAR(physics.findBody(5)->getShape()->getBounds().max.y, 1.0F, 1.0e-4F);
     EXPECT_NEAR(physics.findBody(5)->getShape()->getBounds().max.z, 0.1F, 1.0e-4F);
     EXPECT_TRUE(physics.findBody(9)->isSensor());
-    EXPECT_EQ(physics.findBody(9)->getType(), Body::Type::Static);
+    EXPECT_EQ(physics.findBody(9)->getType(), Body3D::Type::Static);
     EXPECT_NEAR(physics.findBody(9)->getShape()->getBounds().max.x, 2.0F, 1.0e-4F);
     EXPECT_FALSE(physics.findBody(3));
 
@@ -119,17 +119,17 @@ TEST_F(PhysicsGltf3DTest, MakesTheBodiesOfTheNodesWithTheirShapesMaterialsAndFil
 
 // The cart lands on the ground on its box and its wheel, and the trigger that rides it stays a meter above its middle.
 TEST_F(PhysicsGltf3DTest, MovesATriggerWithTheBodyItRides) {
-    World world({}, backend);
-    const gltf::Document document = read();
+    PhysicsWorld3D world({}, backend);
+    const gltf::GltfDocument3D document = read();
     GltfPhysics3D physics(world, document, {.categories = &categories});
-    Body cart = *physics.findBody(2);
-    const Body rider = *physics.findBody(4);
+    Body3D cart = *physics.findBody(2);
+    const Body3D rider = *physics.findBody(4);
     EXPECT_TRUE(rider.isSensor());
-    EXPECT_EQ(rider.getType(), Body::Type::Kinematic);
+    EXPECT_EQ(rider.getType(), Body3D::Type::Kinematic);
 
     cart.applyImpulse({6000.0F, 0.0F, 0.0F});
     run(world, 90);
-    const Body::Transform carried = cart.getTransform();
+    const Body3D::Transform carried = cart.getTransform();
     const math::Vec3 expected = carried.position + carried.rotation.rotate({0.0F, 1.0F, 0.0F});
     EXPECT_GT(carried.position.x, 3.5F);
     EXPECT_NEAR((rider.getPosition() - expected).getLength(), 0.0F, 1.0e-3F);
@@ -137,14 +137,14 @@ TEST_F(PhysicsGltf3DTest, MovesATriggerWithTheBodyItRides) {
 
 // The trigger around the cart shares its node, as the reach of an enemy does.
 TEST_F(PhysicsGltf3DTest, ReportsWhatEntersTheTriggerOfABodyAndNeverThatBody) {
-    World world({}, backend);
-    const gltf::Document document = read([](core::Json& changed) { physicsOf(changed, 2)["trigger"] = physicsOf(changed, 4)["trigger"]; });
+    PhysicsWorld3D world({}, backend);
+    const gltf::GltfDocument3D document = read([](core::Json& changed) { physicsOf(changed, 2)["trigger"] = physicsOf(changed, 4)["trigger"]; });
     GltfPhysics3D physics(world, document, {.categories = &categories});
     ASSERT_TRUE(physics.findBody(2));
-    const Body cart = *physics.findBody(2);
+    const Body3D cart = *physics.findBody(2);
     EXPECT_FALSE(cart.isSensor());
 
-    const Body visitor = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}}), .position = cart.getPosition()});
+    const Body3D visitor = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}}), .position = cart.getPosition()});
     bool visited = false;
     for (int step = 0; step < 3; ++step) {
         world.step(kStep);
@@ -159,13 +159,13 @@ TEST_F(PhysicsGltf3DTest, ReportsWhatEntersTheTriggerOfABodyAndNeverThatBody) {
 
 // The hinge holds the edge of the door where the hinge is, lets the door turn around the vertical axis alone and stops it at one radian. The damping of its drive brings the 400 kilograms of the door toward two radians a second with at most 1000 newton meters, as the formula of the extension says.
 TEST_F(PhysicsGltf3DTest, HangsTheDoorOnItsHingeWithItsLimitsAndItsDrive) {
-    World world({}, backend);
-    const gltf::Document document = read();
+    PhysicsWorld3D world({}, backend);
+    const gltf::GltfDocument3D document = read();
     GltfPhysics3D physics(world, document, {.categories = &categories});
     ASSERT_TRUE(physics.findJoint(6));
-    EXPECT_EQ(physics.findJoint(6)->getType(), Joint::Type::SixDof);
+    EXPECT_EQ(physics.findJoint(6)->getType(), Joint3D::Type::SixDof);
     EXPECT_FALSE(physics.findJoint(6)->getSecond());
-    const Body door = *physics.findBody(5);
+    const Body3D door = *physics.findBody(5);
 
     constexpr int kParts = 2000;
     constexpr float kPart = 20.0F * kStep / static_cast<float>(kParts);
@@ -212,9 +212,9 @@ TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
         const bool inDoor = index % 2 == 1;
         const float way = inDoor ? -1.0F : 1.0F;
         SCOPED_TRACE(std::format("{} {}", each.drive, inDoor ? "in the door" : "in the world"));
-        World world({}, backend);
+        PhysicsWorld3D world({}, backend);
         // clang-format off
-        const gltf::Document document = read([&each, inDoor, way](core::Json& file) {
+        const gltf::GltfDocument3D document = read([&each, inDoor, way](core::Json& file) {
             // The cart stands aside, since a door that no drive brakes slides into the place that the file gives it.
             file["nodes"][2]["translation"] = {3, 1, 5};
 
@@ -235,7 +235,7 @@ TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
         });
         // clang-format on
         GltfPhysics3D physics(world, document, {.categories = &categories});
-        const Body door = *physics.findBody(5);
+        const Body3D door = *physics.findBody(5);
         const float from = door.getPosition().x;
         run(world, 60);
 
@@ -254,7 +254,7 @@ TEST_F(PhysicsGltf3DTest, DrivesByTheStiffnessAndTheDampingOfTheFile) {
 }
 
 TEST_F(PhysicsGltf3DTest, RefusesWhatABodyCannotHoldWithSentencesThatNameTheNodeAndLeavesNothing) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     EXPECT_EQ(refusal(world, read([](core::Json& document) { physicsOf(document, 7).erase("collider"); })), "The node 7 of the glTF file \"models/physics.gltf\" moves as a body without a collider in it or in the children that move with it, which a body needs. Give it a collider.");
     EXPECT_EQ(refusal(world, read([](core::Json& document) { document["nodes"][1]["scale"] = {1, 2, 1}; })), "The node 1 of the glTF file \"models/physics.gltf\" scales its sphere unevenly, which a sphere does not take. Give the node the same scale on every axis.");
     EXPECT_EQ(refusal(world, read([](core::Json& document) { physicsOf(document, 10)["collider"]["geometry"]["convexHull"] = false; })), "The node 10 of the glTF file \"models/physics.gltf\" is a triangle mesh in a body that moves, which only static and kinematic bodies take. Set \"convexHull\" on its geometry, or make the body kinematic.");

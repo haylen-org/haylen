@@ -8,7 +8,7 @@
 
 #include "2d/procedural/Procedural2DPlugin.hpp"
 #include "2d/spatial/Spatial2DPlugin.hpp"
-#include "2d/tiled/TiledPlugin.hpp"
+#include "2d/tiled/Tiled2DPlugin.hpp"
 #include "3d/spatial/Spatial3DPlugin.hpp"
 #include "content/ContentPlugin.hpp"
 #include "content/HttpTransportPlugin.hpp"
@@ -104,7 +104,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<spatial2d::Spatial2DPlugin>());
     set.addBuiltIn(std::make_unique<spatial3d::Spatial3DPlugin>());
     set.addBuiltIn(std::make_unique<procedural2d::Procedural2DPlugin>());
-    set.addBuiltIn(std::make_unique<tiled::TiledPlugin>());
+    set.addBuiltIn(std::make_unique<tiled::Tiled2DPlugin>());
     addLinked(set, linked, "haylen.gltf");
     if (std::ranges::find(added, "haylen.gltf.draco") != added.end()) {
         addLinked(set, linked, "haylen.gltf.draco");

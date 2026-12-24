@@ -1,11 +1,11 @@
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Terrain2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
-#include "haylen/2d/procedural/Region.hpp"
-#include "haylen/2d/procedural/Scatter.hpp"
-#include "haylen/2d/procedural/WaveFunctionCollapse.hpp"
+#include "haylen/2d/procedural/Region2D.hpp"
+#include "haylen/2d/procedural/Scatter2D.hpp"
+#include "haylen/2d/procedural/WaveFunctionCollapse2D.hpp"
 #include "haylen/math/Delaunay2D.hpp"
 #include "haylen/math/MarchingSquares.hpp"
 #include "haylen/math/Noise2D.hpp"
@@ -22,11 +22,11 @@ class ProceduralBenchmark final {
     static int run() {
         BenchmarkTable::printTitles("Algorithm");
 
-        const procedural2d::WaveFunctionCollapse::Rules coast = coastRules();
+        const procedural2d::WaveFunctionCollapse2D::Rules coast = coastRules();
         // clang-format off
         BenchmarkTable::measure("Wave function collapse 64x64, 3 tiles", 10, [&coast] {
             math::Random random(1);
-            static_cast<void>(procedural2d::WaveFunctionCollapse::generate(coast, {.width = 64, .height = 64}, random));
+            static_cast<void>(procedural2d::WaveFunctionCollapse2D::generate(coast, {.width = 64, .height = 64}, random));
         });
         BenchmarkTable::measure("Poisson disk 2048x2048, distance 16", 10, [] {
             math::Random random(2);
@@ -40,7 +40,7 @@ class ProceduralBenchmark final {
         });
         BenchmarkTable::measure("Scatter random 4096x4096, 0.001 per unit", 10, [] {
             math::Random random(4);
-            static_cast<void>(procedural2d::Scatter::generate(procedural2d::Region::rect({0.0F, 0.0F, 4096.0F, 4096.0F}), {.density = 0.001F, .weights = {1.0F, 2.0F, 3.0F}}, random));
+            static_cast<void>(procedural2d::Scatter2D::generate(procedural2d::Region2D::rect({0.0F, 0.0F, 4096.0F, 4096.0F}), {.density = 0.001F, .weights = {1.0F, 2.0F, 3.0F}}, random));
         });
         // clang-format on
 
@@ -55,9 +55,9 @@ class ProceduralBenchmark final {
     }
 
   private:
-    [[nodiscard]] static procedural2d::WaveFunctionCollapse::Rules coastRules() {
-        procedural2d::WaveFunctionCollapse::Rules rules(3);
-        for (const auto direction : {procedural2d::WaveFunctionCollapse::Direction::Right, procedural2d::WaveFunctionCollapse::Direction::Down}) {
+    [[nodiscard]] static procedural2d::WaveFunctionCollapse2D::Rules coastRules() {
+        procedural2d::WaveFunctionCollapse2D::Rules rules(3);
+        for (const auto direction : {procedural2d::WaveFunctionCollapse2D::Direction::Right, procedural2d::WaveFunctionCollapse2D::Direction::Down}) {
             rules.allow(0, 0, direction);
             rules.allow(1, 1, direction);
             rules.allow(2, 2, direction);
@@ -97,7 +97,7 @@ class ProceduralBenchmark final {
     // Builds a 2048 by 1024 terrain once, then carves one crater at a time and rebuilds the chunks it touched, the way an explosion does.
     static void measureTerrain() {
         physics2d::box2d::Backend2D backend;
-        physics2d::World2D world({}, backend);
+        physics2d::PhysicsWorld2D world({}, backend);
         physics2d::Terrain2D terrain(world, {.columns = 513, .rows = 257, .cellSize = 4.0F, .chunkSize = 32});
         const std::vector<math::Vec2> ground{{0.0F, 300.0F}, {2048.0F, 300.0F}, {2048.0F, 1024.0F}, {0.0F, 1024.0F}};
 

@@ -13,7 +13,7 @@
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
-#include "haylen/3d/spatial/MeshBvh.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
 #include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -64,10 +64,10 @@ class MeshPicking3D final {
     void bendByDualQuaternions(std::size_t vertex);
 
     // Where the ray meets a triangle of the pose, or nothing.
-    [[nodiscard]] std::optional<spatial3d::MeshBvh::Hit> meetBent(const math::Ray3D& ray, std::size_t triangle) const;
+    [[nodiscard]] std::optional<spatial3d::MeshBvh3D::Hit> meetBent(const math::Ray3D& ray, std::size_t triangle) const;
 
     // Completes a hit of a triangle with the submesh and what the normals and the texture coordinates give at the weights of its corners.
-    [[nodiscard]] Mesh3D::Hit describe(const spatial3d::MeshBvh::Hit& found, std::span<const math::Vec3> shownNormals) const;
+    [[nodiscard]] Mesh3D::Hit describe(const spatial3d::MeshBvh3D::Hit& found, std::span<const math::Vec3> shownNormals) const;
 
     // Fills `hits` with the hits that the last ray met, each completed.
     void describeAll(std::span<const math::Vec3> shownNormals, std::vector<Mesh3D::Hit>& hits) const;
@@ -80,10 +80,10 @@ class MeshPicking3D final {
     // The submesh and the first corner of each triangle of the first level.
     std::vector<std::uint32_t> triangleSubmeshes;
     std::vector<std::uint32_t> triangleCorners;
-    std::unique_ptr<spatial3d::MeshBvh> tree;
+    std::unique_ptr<spatial3d::MeshBvh3D> tree;
 
     // The hits of the last ray that asked for all of them, whose storage the next one reuses.
-    std::vector<spatial3d::MeshBvh::Hit> met;
+    std::vector<spatial3d::MeshBvh3D::Hit> met;
     std::optional<animation3d::SkinWeights3D> skin;
     std::optional<animation3d::MorphTargets3D> morphs;
     Posed posed;

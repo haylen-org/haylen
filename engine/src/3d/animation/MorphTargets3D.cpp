@@ -9,8 +9,8 @@
 
 #include "3d/animation/GltfAccessors3D.hpp"
 #include "3d/animation/VertexHelper3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
 
 namespace haylen::animation3d {
 
@@ -52,17 +52,17 @@ MorphTargets3D MorphTargets3D::withSharedNames(std::size_t vertexCount, std::vec
 }
 
 // Each target keeps the vertices that any of its attributes moves, so a target that moves the corner of a mouth holds that corner alone.
-MorphTargets3D MorphTargets3D::fromGltf(const gltf::Document& document, std::size_t mesh, std::size_t primitive) {
-    const gltf::Mesh& source = document.meshes.at(mesh);
-    const gltf::Mesh::Primitive& shape = source.primitives.at(primitive);
+MorphTargets3D MorphTargets3D::fromGltf(const gltf::GltfDocument3D& document, std::size_t mesh, std::size_t primitive) {
+    const gltf::GltfMesh3D& source = document.meshes.at(mesh);
+    const gltf::GltfMesh3D::Primitive& shape = source.primitives.at(primitive);
     const std::string owner = std::format("primitive {} of mesh {} of the glTF file \"{}\"", primitive, mesh, document.file);
     // Every attribute of a primitive holds one value for each vertex, so the first of them counts the vertices.
     if (shape.attributes.empty()) {
-        throw gltf::ReadError(gltf::ReadError::Problem::AttributeCount, std::format("The {} has no attributes for its morph targets to move. Export the model again from the tool that made it, so it follows glTF 2.0.", owner));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::AttributeCount, std::format("The {} has no attributes for its morph targets to move. Export the model again from the tool that made it, so it follows glTF 2.0.", owner));
     }
 
     if (shape.attributes.front().accessor >= document.accessors.size()) {
-        throw gltf::ReadError(gltf::ReadError::Problem::InvalidIndex, std::format("The attribute \"{}\" of the {} names accessor {}, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.", shape.attributes.front().name, owner, shape.attributes.front().accessor));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidIndex, std::format("The attribute \"{}\" of the {} names accessor {}, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.", shape.attributes.front().name, owner, shape.attributes.front().accessor));
     }
 
     const auto vertices = static_cast<std::size_t>(document.accessors[shape.attributes.front().accessor].count);
@@ -79,18 +79,18 @@ MorphTargets3D MorphTargets3D::fromGltf(const gltf::Document& document, std::siz
     for (std::size_t index = 0; index < shape.targets.size(); ++index) {
         std::vector<std::vector<float>> attributes(kAttributes.size());
         for (std::size_t attribute = 0; attribute < kAttributes.size(); ++attribute) {
-            const auto found = std::ranges::find(shape.targets[index], kAttributes[attribute], &gltf::Mesh::Attribute::name);
+            const auto found = std::ranges::find(shape.targets[index], kAttributes[attribute], &gltf::GltfMesh3D::Attribute::name);
             if (found == shape.targets[index].end()) {
                 continue;
             }
 
-            if (found->accessor < document.accessors.size() && document.accessors[found->accessor].type != gltf::Accessor::Type::Vec3) {
-                throw gltf::ReadError(gltf::ReadError::Problem::AccessorFormat, std::format("Morph target {} of {} moves \"{}\" by an accessor that is not of 3D vectors. Export the model again from the tool that made it, so it follows glTF 2.0.", index, owner, kAttributes[attribute]));
+            if (found->accessor < document.accessors.size() && document.accessors[found->accessor].type != gltf::GltfAccessor3D::Type::Vec3) {
+                throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::AccessorFormat, std::format("Morph target {} of {} moves \"{}\" by an accessor that is not of 3D vectors. Export the model again from the tool that made it, so it follows glTF 2.0.", index, owner, kAttributes[attribute]));
             }
 
             attributes[attribute] = GltfAccessors3D::readFloats(document, found->accessor, owner);
             if (attributes[attribute].size() != vertices * 3) {
-                throw gltf::ReadError(gltf::ReadError::Problem::VertexCount, std::format("Morph target {} of {} moves \"{}\" of a number of vertices other than the primitive's. Export the model again from the tool that made it, so it follows glTF 2.0.", index, owner, kAttributes[attribute]));
+                throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::VertexCount, std::format("Morph target {} of {} moves \"{}\" of a number of vertices other than the primitive's. Export the model again from the tool that made it, so it follows glTF 2.0.", index, owner, kAttributes[attribute]));
             }
         }
 
@@ -119,7 +119,7 @@ MorphTargets3D MorphTargets3D::fromGltf(const gltf::Document& document, std::siz
     try {
         return withSharedNames(vertices, std::move(readTargets));
     } catch (const std::invalid_argument& error) {
-        throw gltf::ReadError(gltf::ReadError::Problem::MorphTargets, std::format("The morph targets of {} do not make morph targets. {} Export the model again from the tool that made it, so it follows glTF 2.0.", owner, error.what()));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::MorphTargets, std::format("The morph targets of {} do not make morph targets. {} Export the model again from the tool that made it, so it follows glTF 2.0.", owner, error.what()));
     }
 }
 

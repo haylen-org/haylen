@@ -5,18 +5,18 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
-ForceField3D::ForceField3D(World& owner, const Options& settings) : world(owner), options(settings) {
+ForceField3D::ForceField3D(PhysicsWorld3D& owner, const Options& settings) : world(owner), options(settings) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
 
     check(options);
     options.rotation = options.rotation.getNormalized();
-    hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
     wake();
 }
@@ -142,12 +142,12 @@ math::Obb3D ForceField3D::placeExclusion(const Exclusion& exclusion) {
         return {.center = exclusion.position, .rotation = exclusion.rotation, .halfExtents = half};
     }
 
-    const Body::Transform carrier = exclusion.body->getTransform();
+    const Body3D::Transform carrier = exclusion.body->getTransform();
     return {.center = carrier.position + carrier.rotation.rotate(exclusion.position), .rotation = carrier.rotation * exclusion.rotation, .halfExtents = half};
 }
 
 // A box of a body moves with the body and never keeps the water from that body itself.
-bool ForceField3D::isExcluded(const Body& body, math::Vec3 center) const {
+bool ForceField3D::isExcluded(const Body3D& body, math::Vec3 center) const {
     for (const Exclusion& exclusion : options.exclusions) {
         if (exclusion.body && (!exclusion.body->isValid() || *exclusion.body == body)) {
             continue;
@@ -176,7 +176,7 @@ void ForceField3D::readExclusionBoxes(std::vector<math::Obb3D>& boxes) const {
 }
 
 // The surface at the center and at the four ends of the footprint of the body along the axes of the box gives the plane through the mean height, tilted by the slope from end to end, and the mean velocity of the water there.
-ForceField3D::Surface ForceField3D::getSurfaceUnder(const Body& body, math::Vec3 center) const {
+ForceField3D::Surface ForceField3D::getSurfaceUnder(const Body3D& body, math::Vec3 center) const {
     const math::Box3D bounds = body.getBounds();
     const math::Vec3 half = (bounds.max - bounds.min) * 0.5F;
     const math::Vec3 up = options.rotation.rotate({0.0F, 1.0F, 0.0F});
@@ -261,7 +261,7 @@ float ForceField3D::fade(float distance) const {
     return ratio * ratio;
 }
 
-math::Vec3 ForceField3D::getPush(const Body& body, math::Vec3 center) const {
+math::Vec3 ForceField3D::getPush(const Body3D& body, math::Vec3 center) const {
     const math::Vec3 offset = center - options.position;
     const float distance = offset.getLength();
     const math::Vec3 axis = options.rotation.rotate(options.direction.getNormalized());
@@ -284,7 +284,7 @@ math::Vec3 ForceField3D::getPush(const Body& body, math::Vec3 center) const {
     return (air - body.getVelocityAt(center)) * (options.airDrag * fade(distance));
 }
 
-void ForceField3D::actOn(Body& body, float deltaSeconds) {
+void ForceField3D::actOn(Body3D& body, float deltaSeconds) {
     if (options.kind == Kind::Buoyancy) {
         const math::Vec3 center = body.getWorldCenter();
         if (isExcluded(body, center)) {
@@ -295,7 +295,7 @@ void ForceField3D::actOn(Body& body, float deltaSeconds) {
         const float volume = body.getShape()->getVolume();
         const float bodyDensity = volume > 0.0F ? body.getMass() / volume : 0.0F;
         const float buoyancy = bodyDensity > 0.0F ? options.density / bodyDensity : 0.0F;
-        const Body::Water water{.surface = surface.point, .normal = surface.normal, .buoyancy = buoyancy, .linearDrag = options.linearDrag, .angularDrag = options.angularDrag, .flow = surface.velocity};
+        const Body3D::Water water{.surface = surface.point, .normal = surface.normal, .buoyancy = buoyancy, .linearDrag = options.linearDrag, .angularDrag = options.angularDrag, .flow = surface.velocity};
         bodyCount += body.applyBuoyancy(water, deltaSeconds, false) ? 1U : 0U;
         return;
     }
@@ -331,8 +331,8 @@ void ForceField3D::update(float deltaSeconds) {
     }
 
     world.queryBox(getBounds(), nearby, {.mask = options.mask});
-    for (Body& body : nearby) {
-        if (body.getType() != Body::Type::Dynamic || !body.isAwake()) {
+    for (Body3D& body : nearby) {
+        if (body.getType() != Body3D::Type::Dynamic || !body.isAwake()) {
             continue;
         }
 
@@ -365,8 +365,8 @@ void ForceField3D::blow(float deltaSeconds) {
 
 void ForceField3D::wake() {
     world.queryBox(getBounds(), nearby, {.mask = options.mask});
-    for (Body& body : nearby) {
-        if (body.getType() == Body::Type::Dynamic) {
+    for (Body3D& body : nearby) {
+        if (body.getType() == Body3D::Type::Dynamic) {
             body.setAwake(true);
         }
     }

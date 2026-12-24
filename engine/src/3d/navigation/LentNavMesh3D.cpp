@@ -153,7 +153,7 @@ NavMesh3DClient::FoundLink LentNavMesh3D::getLink(std::uint32_t id) {
     return {.found = true, .link = ContractTypes3D::toContract(answeredLink)};
 }
 
-void LentNavMesh3D::rebuild(const Geometry3D& geometry, math::Box3D area) {
+void LentNavMesh3D::rebuild(const NavGeometry3D& geometry, math::Box3D area) {
     // clang-format off
     core::ContractError::asInvalidResult([this, &geometry, area] {
         std::shared_ptr<const SourceGeometry3D> source = ContractTypes3D::fromContract(geometry);

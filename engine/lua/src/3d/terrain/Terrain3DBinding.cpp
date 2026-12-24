@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "3d/graphics/Mesh3DBinding.hpp"
-#include "3d/navigation/GeometryBinding.hpp"
+#include "3d/navigation/SourceGeometry3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/terrain/TerrainComponent3DBinding.hpp"
@@ -26,7 +26,7 @@
 #include "3d/terrain/Tileset3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
-#include "haylen/3d/physics/Backend.hpp"
+#include "haylen/3d/physics/Backend3D.hpp"
 #include "haylen/3d/terrain/TerrainScatter3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
@@ -438,7 +438,7 @@ int Terrain3DBinding::newCollisionShape(lua_State* L) {
         lua::Table::checkFields(L, 2, {lua::physics3d::Physics3DBinding::kBackendFields});
     }
 
-    const haylen::physics3d::Backend& backend = lua::physics3d::Physics3DBinding::readBackend(L, 2);
+    const haylen::physics3d::Backend3D& backend = lua::physics3d::Physics3DBinding::readBackend(L, 2);
     const haylen::physics3d::CollisionShape3D::Settings settings{.geometry = terrain.toHeightField()};
     lua::physics3d::CollisionShape3DBinding::push(L, backend.createShape(settings));
     return 1;

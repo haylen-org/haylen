@@ -17,15 +17,15 @@
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
-#include "haylen/2d/animation/AtlasBuilder.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/DrawOrder.hpp"
-#include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/2d/graphics/Material.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/animation/AtlasBuilder2D.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
+#include "haylen/2d/graphics/DrawOrder2D.hpp"
+#include "haylen/2d/graphics/Glass2D.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/SpriteData.hpp"
-#include "haylen/2d/graphics/SpriteInstance.hpp"
+#include "haylen/2d/graphics/SpriteData2D.hpp"
+#include "haylen/2d/graphics/SpriteInstance2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Utf8.hpp"
@@ -147,7 +147,7 @@ class RenderBenchmark final {
             textures[index] = engine.getGraphics().createTexture(graphics::Image(32, 32, math::Color{0.25F * static_cast<float>(index + 1), 0.5F, 0.8F, 1.0F}));
         }
 
-        const graphics2d::Camera camera;
+        const graphics2d::Camera2D camera;
         for (const bool alternate : {false, true}) {
             // clang-format off
             frames.measure(alternate ? "Sprites, 10000 alternating 4 textures" : "Sprites, 10000 in runs of 4 textures", [&textures, &camera, alternate](core::Engine& current) {
@@ -163,14 +163,14 @@ class RenderBenchmark final {
         }
 
         // The same alternating sprites cut from one atlas that packs the four images at run time.
-        animation2d::AtlasBuilder builder;
+        animation2d::AtlasBuilder2D builder;
         for (std::size_t index = 0; index < textures.size(); ++index) {
             builder.add(std::to_string(index), std::make_shared<graphics::Image>(32, 32, math::Color{0.25F * static_cast<float>(index + 1), 0.5F, 0.8F, 1.0F}));
         }
 
-        animation2d::AtlasBuilder::Packed packed = builder.pack({});
+        animation2d::AtlasBuilder2D::Packed packed = builder.pack({});
         graphics::Texture image = engine.getGraphics().createTexture(packed.image);
-        const animation2d::SpriteAtlas atlas = animation2d::AtlasBuilder::finish(std::move(packed), image);
+        const animation2d::SpriteAtlas2D atlas = animation2d::AtlasBuilder2D::finish(std::move(packed), image);
         // clang-format off
         frames.measure("Sprites, 10000 alternating 4 atlas frames", [&atlas, &camera](core::Engine& current) {
             graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
@@ -202,24 +202,24 @@ class RenderBenchmark final {
             {"Layers, 8 full screens from 2 textures, material", 2, 2, true},
         }};
         std::vector<graphics::Texture> textures;
-        for (std::size_t index = 0; index < graphics2d::SpriteData::kMaxTextures; ++index) {
+        for (std::size_t index = 0; index < graphics2d::SpriteData2D::kMaxTextures; ++index) {
             textures.push_back(engine.getGraphics().createTexture(graphics::Image(128, 128, math::Color{0.125F * static_cast<float>(index + 1), 0.5F, 0.8F, 1.0F})));
         }
 
-        graphics2d::Material material(graphics::Shader::parse(core::EmbeddedFiles::getBenchmarkLayerShader(), "benchmark-layer"));
+        graphics2d::Material2D material(graphics::Shader::parse(core::EmbeddedFiles::getBenchmarkLayerShader(), "benchmark-layer"));
         material.set("tint", math::Color{0.9F, 1.0F, 0.8F, 1.0F});
 
-        const graphics2d::Camera camera;
+        const graphics2d::Camera2D camera;
         for (const Layers& row : kRows) {
-            std::vector<graphics2d::SpriteInstance> sprites(kLayerSprites * 8);
-            std::vector<graphics2d::SpriteData> data(sprites.size());
+            std::vector<graphics2d::SpriteInstance2D> sprites(kLayerSprites * 8);
+            std::vector<graphics2d::SpriteData2D> data(sprites.size());
             for (std::size_t index = 0; index < sprites.size(); ++index) {
                 const std::size_t place = index % kLayerSprites;
                 sprites[index] = {.position = {static_cast<float>(place % 16) * 120.0F - 900.0F, static_cast<float>(place / 16) * 120.0F - 480.0F}, .size = {120.0F, 120.0F}, .color = {1.0F, 1.0F, 1.0F, 0.5F}};
                 data[index].texture = static_cast<std::uint8_t>(index % row.used);
             }
 
-            graphics2d::DrawOrder order;
+            graphics2d::DrawOrder2D order;
             if (row.shaded) {
                 order.material = material;
             }
@@ -251,19 +251,19 @@ class RenderBenchmark final {
             gem->fill({128 - half, row, half * 2, 1}, math::Color::white());
         }
 
-        const graphics2d::Camera camera;
+        const graphics2d::Camera2D camera;
         for (const std::size_t corners : {std::size_t{0}, std::size_t{8}}) {
-            animation2d::AtlasBuilder builder;
+            animation2d::AtlasBuilder2D builder;
             builder.add("gem", gem);
-            animation2d::AtlasBuilder::Packed packed = builder.pack({.outlineCorners = corners});
+            animation2d::AtlasBuilder2D::Packed packed = builder.pack({.outlineCorners = corners});
             graphics::Texture image = engine.getGraphics().createTexture(packed.image);
-            const auto atlas = std::make_shared<const animation2d::SpriteAtlas>(animation2d::AtlasBuilder::finish(std::move(packed), image));
+            const auto atlas = std::make_shared<const animation2d::SpriteAtlas2D>(animation2d::AtlasBuilder2D::finish(std::move(packed), image));
             const std::string_view name = corners == 0 ? "Overdraw, 400 gems of 256 pixels as rectangles" : "Overdraw, 400 gems of 256 pixels through outlines";
             // clang-format off
             frames.measure(name, [atlas, &camera](core::Engine& current) {
                 graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
                 renderer.beginWorld(camera);
-                const animation2d::SpriteFrame& frame = atlas->getFrame("gem");
+                const animation2d::SpriteFrame2D& frame = atlas->getFrame("gem");
                 for (int index = 0; index < 400; ++index) {
                     renderer.draw({.texture = atlas->getTexture(), .source = frame.source, .position = {static_cast<float>(index % 20) * 96.0F - 912.0F, static_cast<float>(index / 20) * 54.0F - 513.0F}, .color = {1.0F, 1.0F, 1.0F, 0.5F}, .outline = frame.outline});
                 }
@@ -307,7 +307,7 @@ class RenderBenchmark final {
 
     // Packs 400 images of 8 to 72 pixels a side, trimmed, padded and extruded, as a game packs its art when it starts. The packing repeats after a few runs that warm it up, as the frames of the other rows do, so its time is that of the packing and not of the state that the rows before left the processor in, which a single run of a few milliseconds takes in.
     static void measurePacking() {
-        animation2d::AtlasBuilder builder;
+        animation2d::AtlasBuilder2D builder;
         for (int index = 0; index < 400; ++index) {
             const int width = 8 + (index * 37) % 65;
             const int height = 8 + (index * 53) % 65;
@@ -316,13 +316,13 @@ class RenderBenchmark final {
             builder.add(std::to_string(index), std::move(image));
         }
 
-        const animation2d::AtlasBuilder::Options options{.texture = {.filter = graphics::Texture::Filter::Linear}};
+        const animation2d::AtlasBuilder2D::Options options{.texture = {.filter = graphics::Texture::Filter::Linear}};
         for (int run = 0; run < kPackingWarmups; ++run) {
             static_cast<void>(builder.pack(options));
         }
 
         BenchmarkTable::measureCold("Packing 400 images into a linear atlas", kPackingRuns, [&builder, &options] { static_cast<void>(builder.pack(options)); });
-        const animation2d::AtlasBuilder::Packed packed = builder.pack(options);
+        const animation2d::AtlasBuilder2D::Packed packed = builder.pack(options);
         BenchmarkTable::printValue("Size of the atlas in pixels", std::format("{} by {}", packed.image.getWidth(), packed.image.getHeight()));
     }
 
@@ -358,7 +358,7 @@ class RenderBenchmark final {
                     return;
                 }
 
-                const graphics2d::Glass look{.blur = 24.0F, .saturation = 1.6F, .tint = math::Color{1.0F, 1.0F, 1.0F, 0.2F}, .rim = 0.6F, .refraction = 12.0F};
+                const graphics2d::Glass2D look{.blur = 24.0F, .saturation = 1.6F, .tint = math::Color{1.0F, 1.0F, 1.0F, 0.2F}, .rim = 0.6F, .refraction = 12.0F};
                 renderer.drawGlass({.bounds = {60.0F, 40.0F, 1800.0F, 140.0F}, .radii = {70.0F, 70.0F, 70.0F, 70.0F}}, look);
                 renderer.drawGlass({.bounds = {660.0F, 300.0F, 600.0F, 360.0F}, .radii = {40.0F, 40.0F, 40.0F, 40.0F}}, look);
                 renderer.drawGlass({.bounds = {0.0F, 680.0F, 1920.0F, 400.0F}, .radii = {40.0F, 40.0F, 0.0F, 0.0F}}, look);
@@ -381,9 +381,9 @@ class RenderBenchmark final {
 
     // Two hundred kept paths of curves, arcs and a hole, filled by the even-odd rule and stroked with round joins, and then one path whose commands change every frame, which tessellates every frame.
     static void measurePaths(BenchmarkFrames& frames) {
-        std::vector<graphics2d::Path> paths(200);
+        std::vector<graphics2d::Path2D> paths(200);
         for (std::size_t index = 0; index < paths.size(); ++index) {
-            graphics2d::Path& path = paths[index];
+            graphics2d::Path2D& path = paths[index];
             const float bend = 10.0F + static_cast<float>(index % 7) * 4.0F;
             path.moveTo({0.0F, -40.0F});
             path.cubicTo({bend + 30.0F, -40.0F}, {40.0F, -bend}, {40.0F, 0.0F});
@@ -402,12 +402,12 @@ class RenderBenchmark final {
             for (std::size_t index = 0; index < paths.size(); ++index) {
                 const math::Transform2D place = math::Transform2D::compose({static_cast<float>(index % 20) * 92.0F + 50.0F, static_cast<float>(index / 20) * 100.0F + 60.0F}, 0.0F, {1.0F, 1.0F});
                 renderer.fillPath(paths[index], {.color = math::Color{0.3F, 0.5F, 0.9F, 1.0F}, .rule = math::Polygon2D::FillRule::EvenOdd}, {}, place);
-                renderer.strokePath(paths[index], {.width = 3.0F, .color = math::Color::white(), .join = graphics2d::Stroke::Join::Round}, {}, place);
+                renderer.strokePath(paths[index], {.width = 3.0F, .color = math::Color::white(), .join = graphics2d::Stroke2D::Join::Round}, {}, place);
             }
         });
         // clang-format on
 
-        graphics2d::Path wave;
+        graphics2d::Path2D wave;
         float time = 0.0F;
         // clang-format off
         frames.measure("Paths, 1 changing every frame", [&wave, &time](core::Engine& current) {
@@ -426,7 +426,7 @@ class RenderBenchmark final {
             graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
             renderer.fillPath(wave, {.color = math::Color{0.2F, 0.7F, 0.5F, 1.0F}});
-            renderer.strokePath(wave, {.width = 4.0F, .color = math::Color::white(), .join = graphics2d::Stroke::Join::Round});
+            renderer.strokePath(wave, {.width = 4.0F, .color = math::Color::white(), .join = graphics2d::Stroke2D::Join::Round});
         });
         // clang-format on
     }

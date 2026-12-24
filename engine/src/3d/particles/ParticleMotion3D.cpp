@@ -7,12 +7,12 @@
 
 #include "3d/particles/ParticleLook3D.hpp"
 #include "haylen/3d/particles/HeightField3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 
 namespace haylen::particles3d {
 
-void ParticleMotion3D::setCollisionWorld(std::shared_ptr<physics3d::World> world, std::uint32_t mask) noexcept {
+void ParticleMotion3D::setCollisionWorld(std::shared_ptr<physics3d::PhysicsWorld3D> world, std::uint32_t mask) noexcept {
     collisionWorld = std::move(world);
     collisionMask = mask;
 }

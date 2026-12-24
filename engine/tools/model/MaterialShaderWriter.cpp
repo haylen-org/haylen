@@ -9,14 +9,14 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/gltf/FormatNames.hpp"
+#include "3d/gltf/FormatNames3D.hpp"
 #include "model/GltfRepacker.hpp"
 #include "model/OutputFile.hpp"
 #include "model/ProceduralGraphWriter.hpp"
 
 namespace haylen::tools::model {
 
-std::vector<MaterialShaderWriter::Material> MaterialShaderWriter::write(core::Json& json, const gltf::Document& document, const std::filesystem::path& output) {
+std::vector<MaterialShaderWriter::Material> MaterialShaderWriter::write(core::Json& json, const gltf::GltfDocument3D& document, const std::filesystem::path& output) {
     std::vector<Material> results;
     graphics3d::GltfTexturePrograms3D programs(document);
     for (std::size_t index = 0; index < document.materials.size(); ++index) {
@@ -28,7 +28,7 @@ std::vector<MaterialShaderWriter::Material> MaterialShaderWriter::write(core::Js
     return results;
 }
 
-MaterialShaderWriter::MaterialShaderWriter(core::Json& target, const gltf::Document& source, graphics3d::GltfTexturePrograms3D& compiled, std::size_t place) : json(target), document(source), material(source.materials[place]), programs(compiled), result({.material = place}) {}
+MaterialShaderWriter::MaterialShaderWriter(core::Json& target, const gltf::GltfDocument3D& source, graphics3d::GltfTexturePrograms3D& compiled, std::size_t place) : json(target), document(source), material(source.materials[place]), programs(compiled), result({.material = place}) {}
 
 MaterialShaderWriter::Material MaterialShaderWriter::write(const std::filesystem::path& output) {
     result.kept = findReason();
@@ -57,7 +57,7 @@ MaterialShaderWriter::Material MaterialShaderWriter::write(const std::filesystem
         textures.push_back({{"name", texture.name}, {"color", texture.isColor}, {"texture", texture.info}});
     }
 
-    const std::string extension(gltf::FormatNames::kMaterialShader);
+    const std::string extension(gltf::FormatNames3D::kMaterialShader);
     json["materials"][result.material]["extensions"][extension] = {{"uri", GltfRepacker::toUri(name + ".shader")}, {"textures", std::move(textures)}};
     GltfRepacker::markExtension(json, extension, false);
     for (const auto& [list, added] : {std::pair{"textures", &made.textures}, std::pair{"samplers", &made.samplers}}) {
@@ -151,7 +151,7 @@ void MaterialShaderWriter::writeSurface() {
     const core::Json& source = json["materials"][result.material];
     const core::Json metallicRoughness = source.value("pbrMetallicRoughness", core::Json::object());
     const auto& [red, green, blue, opacity] = material.baseColorFactor;
-    const bool hasAlpha = material.alphaMode != gltf::Material::AlphaMode::Opaque;
+    const bool hasAlpha = material.alphaMode != gltf::GltfMaterial3D::AlphaMode::Opaque;
     // clang-format off
     const auto constant = [](float value) { return ShaderGraphBuilder::constant(value); };
     const auto scale = [this](const Value& value, const Value& factor, std::size_t lanes) { return made.builder.call("multiply", {value, factor}, lanes); };
@@ -213,7 +213,7 @@ void MaterialShaderWriter::writeSurface() {
     static_cast<void>(builder.getGraph().addNode("surface", {.inputs = std::move(inputs)}));
 }
 
-MaterialShaderWriter::Value MaterialShaderWriter::readSlot(const std::optional<gltf::Material::TextureInfo>& info, core::Json link, bool isColor, std::string_view slot) {
+MaterialShaderWriter::Value MaterialShaderWriter::readSlot(const std::optional<gltf::GltfMaterial3D::TextureInfo>& info, core::Json link, bool isColor, std::string_view slot) {
     if (std::optional<Value> value = writeGraph(*info, slot)) {
         return std::move(*value);
     }
@@ -223,7 +223,7 @@ MaterialShaderWriter::Value MaterialShaderWriter::readSlot(const std::optional<g
 }
 
 // The value of a graph shows as the texture that the engine would paint: held between 0 and 1, one number as gray, two as red and green, and only a fourth one as an alpha.
-std::optional<MaterialShaderWriter::Value> MaterialShaderWriter::writeGraph(const gltf::Material::TextureInfo& info, std::string_view slot) {
+std::optional<MaterialShaderWriter::Value> MaterialShaderWriter::writeGraph(const gltf::GltfMaterial3D::TextureInfo& info, std::string_view slot) {
     const std::optional<std::size_t> graph = graphics3d::GltfTexturePrograms3D::findGraph(info);
     if (!graph) {
         return std::nullopt;

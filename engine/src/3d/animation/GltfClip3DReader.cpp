@@ -7,19 +7,19 @@
 #include <vector>
 
 #include "3d/animation/GltfAccessors3D.hpp"
-#include "3d/gltf/FormatNames.hpp"
+#include "3d/gltf/FormatNames3D.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::animation3d {
 
-GltfClip3DReader::GltfClip3DReader(const gltf::Document& file, std::size_t index) : document(file), animation(index), source(file.animations[index]), names(GltfNodeNames3D::of(file)), keyedWeights(file.nodes.size(), false) {}
+GltfClip3DReader::GltfClip3DReader(const gltf::GltfDocument3D& file, std::size_t index) : document(file), animation(index), source(file.animations[index]), names(GltfNodeNames3D::of(file)), keyedWeights(file.nodes.size(), false) {}
 
-void GltfClip3DReader::fail(gltf::ReadError::Problem problem, const std::string& reason) const {
-    throw gltf::ReadError(problem, std::format("The animation {} of the glTF file \"{}\" does not make a clip, since {}. Export the model again from the tool that made it, so it follows glTF 2.0.", animation, document.file, reason));
+void GltfClip3DReader::fail(gltf::GltfReadError3D::Problem problem, const std::string& reason) const {
+    throw gltf::GltfReadError3D(problem, std::format("The animation {} of the glTF file \"{}\" does not make a clip, since {}. Export the model again from the tool that made it, so it follows glTF 2.0.", animation, document.file, reason));
 }
 
-Clip3D GltfClip3DReader::read(const gltf::Document& file, std::size_t index) {
+Clip3D GltfClip3DReader::read(const gltf::GltfDocument3D& file, std::size_t index) {
     if (index >= file.animations.size()) {
         throw std::out_of_range(std::format("The glTF file \"{}\" has {} animations, so it has no animation {}.", file.file, file.animations.size(), index));
     }
@@ -28,22 +28,22 @@ Clip3D GltfClip3DReader::read(const gltf::Document& file, std::size_t index) {
     return reader.read();
 }
 
-bool GltfClip3DReader::keys(const gltf::Animation::Channel& channel) {
-    if (channel.path != gltf::Animation::Path::Pointer) {
+bool GltfClip3DReader::keys(const gltf::GltfAnimation3D::Channel& channel) {
+    if (channel.path != gltf::GltfAnimation3D::Path::Pointer) {
         return channel.node.has_value();
     }
 
-    using Property = gltf::AnimationPointer::Property;
-    const std::optional<gltf::AnimationPointer> pointer = gltf::AnimationPointer::parse(channel.pointer);
+    using Property = gltf::GltfAnimationPointer3D::Property;
+    const std::optional<gltf::GltfAnimationPointer3D> pointer = gltf::GltfAnimationPointer3D::parse(channel.pointer);
     return pointer && pointer->property != Property::OrthographicXmag && pointer->property != Property::PerspectiveAspectRatio;
 }
 
 // The morph weights that a node keys itself win over those that a pointer gives its mesh, so the nodes that key their own are known before the tracks of the meshes.
 Clip3D GltfClip3DReader::read() {
-    for (const gltf::Animation::Channel& channel : source.channels) {
-        const std::optional<gltf::AnimationPointer> pointer = channel.path == gltf::Animation::Path::Pointer ? gltf::AnimationPointer::parse(channel.pointer) : std::nullopt;
-        const bool pointed = pointer && pointer->object == gltf::AnimationPointer::Object::Node && pointer->property == gltf::AnimationPointer::Property::Weights;
-        const std::optional<std::size_t> node = pointed ? std::optional(pointer->index) : channel.path == gltf::Animation::Path::Weights ? channel.node : std::nullopt;
+    for (const gltf::GltfAnimation3D::Channel& channel : source.channels) {
+        const std::optional<gltf::GltfAnimationPointer3D> pointer = channel.path == gltf::GltfAnimation3D::Path::Pointer ? gltf::GltfAnimationPointer3D::parse(channel.pointer) : std::nullopt;
+        const bool pointed = pointer && pointer->object == gltf::GltfAnimationPointer3D::Object::Node && pointer->property == gltf::GltfAnimationPointer3D::Property::Weights;
+        const std::optional<std::size_t> node = pointed ? std::optional(pointer->index) : channel.path == gltf::GltfAnimation3D::Path::Weights ? channel.node : std::nullopt;
         if (node && *node < keyedWeights.size()) {
             keyedWeights[*node] = true;
         }
@@ -58,50 +58,50 @@ Clip3D GltfClip3DReader::read() {
     try {
         return Clip3D({.name = source.name, .tracks = std::move(tracks)});
     } catch (const std::invalid_argument& error) {
-        throw gltf::ReadError(gltf::ReadError::Problem::AnimationTarget, std::format("The animation {} of the glTF file \"{}\" does not make a clip. {} Export the model again from the tool that made it, so it follows glTF 2.0.", animation, document.file, error.what()));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::AnimationTarget, std::format("The animation {} of the glTF file \"{}\" does not make a clip. {} Export the model again from the tool that made it, so it follows glTF 2.0.", animation, document.file, error.what()));
     }
 }
 
 void GltfClip3DReader::addChannel(std::size_t channel) {
-    const gltf::Animation::Channel& entry = source.channels[channel];
+    const gltf::GltfAnimation3D::Channel& entry = source.channels[channel];
     if (!keys(entry)) {
         return;
     }
 
-    if (entry.path == gltf::Animation::Path::Pointer) {
-        addPointer(channel, *gltf::AnimationPointer::parse(entry.pointer));
+    if (entry.path == gltf::GltfAnimation3D::Path::Pointer) {
+        addPointer(channel, *gltf::GltfAnimationPointer3D::parse(entry.pointer));
         return;
     }
 
     const std::size_t node = *entry.node;
     if (node >= document.nodes.size()) {
-        fail(gltf::ReadError::Problem::InvalidIndex, std::format("channel {} names node {}, which the file lacks", channel, node));
+        fail(gltf::GltfReadError3D::Problem::InvalidIndex, std::format("channel {} names node {}, which the file lacks", channel, node));
     }
 
     switch (entry.path) {
-    case gltf::Animation::Path::Translation:
-        tracks.push_back(readChannel(channel, {.target = names[node], .property = "position", .type = Track3D::Type::Vec3, .expected = gltf::Accessor::Type::Vec3}));
+    case gltf::GltfAnimation3D::Path::Translation:
+        tracks.push_back(readChannel(channel, {.target = names[node], .property = "position", .type = Track3D::Type::Vec3, .expected = gltf::GltfAccessor3D::Type::Vec3}));
         break;
-    case gltf::Animation::Path::Rotation:
-        tracks.push_back(readChannel(channel, {.target = names[node], .property = "rotation", .type = Track3D::Type::Quat, .expected = gltf::Accessor::Type::Vec4}));
+    case gltf::GltfAnimation3D::Path::Rotation:
+        tracks.push_back(readChannel(channel, {.target = names[node], .property = "rotation", .type = Track3D::Type::Quat, .expected = gltf::GltfAccessor3D::Type::Vec4}));
         break;
-    case gltf::Animation::Path::Scale:
-        tracks.push_back(readChannel(channel, {.target = names[node], .property = "scale", .type = Track3D::Type::Vec3, .expected = gltf::Accessor::Type::Vec3}));
+    case gltf::GltfAnimation3D::Path::Scale:
+        tracks.push_back(readChannel(channel, {.target = names[node], .property = "scale", .type = Track3D::Type::Vec3, .expected = gltf::GltfAccessor3D::Type::Vec3}));
         break;
-    case gltf::Animation::Path::Weights:
+    case gltf::GltfAnimation3D::Path::Weights:
         tracks.push_back(readChannel(channel, {.target = names[node], .property = "weights", .type = Track3D::Type::Weights, .morphTargets = getMorphTargets(channel, node)}));
         break;
-    case gltf::Animation::Path::Pointer:
+    case gltf::GltfAnimation3D::Path::Pointer:
         break;
     }
 }
 
 // A property of a camera or a light keys the component of every node that holds it, and a property of a material, of the video of a texture or of a source or a graph of sounds keys a track of the graphics of 3D, which finds what it changes in each copy of the model.
-void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPointer& pointer) {
-    using Object = gltf::AnimationPointer::Object;
-    using Property = gltf::AnimationPointer::Property;
+void GltfClip3DReader::addPointer(std::size_t channel, const gltf::GltfAnimationPointer3D& pointer) {
+    using Object = gltf::GltfAnimationPointer3D::Object;
+    using Property = gltf::GltfAnimationPointer3D::Property;
     if (pointer.object == Object::Node && pointer.index >= document.nodes.size()) {
-        fail(gltf::ReadError::Problem::InvalidIndex, std::format("channel {} names node {}, which the file lacks", channel, pointer.index));
+        fail(gltf::GltfReadError3D::Problem::InvalidIndex, std::format("channel {} names node {}, which the file lacks", channel, pointer.index));
     }
 
     switch (pointer.object) {
@@ -109,13 +109,13 @@ void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPoin
         const std::string& target = names[pointer.index];
         switch (pointer.property) {
         case Property::Translation:
-            tracks.push_back(readChannel(channel, {.target = target, .property = "position", .type = Track3D::Type::Vec3, .expected = gltf::Accessor::Type::Vec3}));
+            tracks.push_back(readChannel(channel, {.target = target, .property = "position", .type = Track3D::Type::Vec3, .expected = gltf::GltfAccessor3D::Type::Vec3}));
             return;
         case Property::Rotation:
-            tracks.push_back(readChannel(channel, {.target = target, .property = "rotation", .type = Track3D::Type::Quat, .expected = gltf::Accessor::Type::Vec4}));
+            tracks.push_back(readChannel(channel, {.target = target, .property = "rotation", .type = Track3D::Type::Quat, .expected = gltf::GltfAccessor3D::Type::Vec4}));
             return;
         case Property::Scale:
-            tracks.push_back(readChannel(channel, {.target = target, .property = "scale", .type = Track3D::Type::Vec3, .expected = gltf::Accessor::Type::Vec3}));
+            tracks.push_back(readChannel(channel, {.target = target, .property = "scale", .type = Track3D::Type::Vec3, .expected = gltf::GltfAccessor3D::Type::Vec3}));
             return;
         case Property::Weights:
             tracks.push_back(readChannel(channel, {.target = target, .property = "weights", .type = Track3D::Type::Weights, .morphTargets = getMorphTargets(channel, pointer.index)}));
@@ -175,17 +175,17 @@ void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPoin
             return;
         }
 
-        const gltf::Accessor::Type type = pointer.getType();
-        const Track3D::Type keyType = type == gltf::Accessor::Type::Vec4 ? Track3D::Type::Vec4 : type == gltf::Accessor::Type::Vec3 ? Track3D::Type::Vec3 : type == gltf::Accessor::Type::Vec2 ? Track3D::Type::Vec2 : Track3D::Type::Number;
-        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kMaterialTrack), .type = keyType, .expected = type, .range = gltf::PointerRange::find(pointer.property)}));
+        const gltf::GltfAccessor3D::Type type = pointer.getType();
+        const Track3D::Type keyType = type == gltf::GltfAccessor3D::Type::Vec4 ? Track3D::Type::Vec4 : type == gltf::GltfAccessor3D::Type::Vec3 ? Track3D::Type::Vec3 : type == gltf::GltfAccessor3D::Type::Vec2 ? Track3D::Type::Vec2 : Track3D::Type::Number;
+        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kMaterialTrack), .type = keyType, .expected = type, .range = gltf::PointerRange3D::find(pointer.property)}));
         return;
     }
     case Object::Texture:
-        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kVideoTrack), .type = pointer.isBoolean() ? Track3D::Type::Boolean : Track3D::Type::Number, .expected = gltf::Accessor::Type::Scalar}));
+        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kVideoTrack), .type = pointer.isBoolean() ? Track3D::Type::Boolean : Track3D::Type::Number, .expected = gltf::GltfAccessor3D::Type::Scalar}));
         return;
     case Object::AudioNode:
     case Object::AudioSource:
-        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kSoundTrack), .type = pointer.isBoolean() ? Track3D::Type::Boolean : Track3D::Type::Number, .expected = gltf::Accessor::Type::Scalar}));
+        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kSoundTrack), .type = pointer.isBoolean() ? Track3D::Type::Boolean : Track3D::Type::Number, .expected = gltf::GltfAccessor3D::Type::Scalar}));
         return;
     }
 }
@@ -198,10 +198,10 @@ void GltfClip3DReader::addMeshWeights(std::size_t channel, std::size_t mesh) {
     }
 }
 
-void GltfClip3DReader::addParts(std::size_t channel, const gltf::AnimationPointer& pointer, const std::string& property, Track3D::Type type, float scale) {
-    const bool camera = pointer.object == gltf::AnimationPointer::Object::Camera;
-    const gltf::Accessor::Type expected = type == Track3D::Type::Color ? gltf::Accessor::Type::Vec3 : gltf::Accessor::Type::Scalar;
-    const std::optional<gltf::PointerRange> range = gltf::PointerRange::find(pointer.property);
+void GltfClip3DReader::addParts(std::size_t channel, const gltf::GltfAnimationPointer3D& pointer, const std::string& property, Track3D::Type type, float scale) {
+    const bool camera = pointer.object == gltf::GltfAnimationPointer3D::Object::Camera;
+    const gltf::GltfAccessor3D::Type expected = type == Track3D::Type::Color ? gltf::GltfAccessor3D::Type::Vec3 : gltf::GltfAccessor3D::Type::Scalar;
+    const std::optional<gltf::PointerRange3D> range = gltf::PointerRange3D::find(pointer.property);
     bool reported = false;
     for (std::size_t node = 0; node < document.nodes.size(); ++node) {
         const std::optional<std::size_t> part = camera ? document.nodes[node].camera : document.nodes[node].light;
@@ -217,36 +217,36 @@ std::size_t GltfClip3DReader::getMorphTargets(std::size_t channel, std::size_t n
     const std::optional<std::size_t> mesh = document.nodes[node].mesh;
     const std::size_t targets = mesh && *mesh < document.meshes.size() ? document.meshes[*mesh].getTargetCount() : 0;
     if (targets == 0) {
-        fail(gltf::ReadError::Problem::AnimationTarget, std::format("channel {} animates the morph weights of node {}, whose mesh has no morph targets", channel, node));
+        fail(gltf::GltfReadError3D::Problem::AnimationTarget, std::format("channel {} animates the morph weights of node {}, whose mesh has no morph targets", channel, node));
     }
 
     return targets;
 }
 
 Track3D GltfClip3DReader::readChannel(std::size_t channel, const Binding& binding) const {
-    const gltf::Animation::Channel& entry = source.channels[channel];
+    const gltf::GltfAnimation3D::Channel& entry = source.channels[channel];
     if (entry.sampler >= source.samplers.size()) {
-        fail(gltf::ReadError::Problem::InvalidIndex, std::format("channel {} names sampler {}, which the animation lacks", channel, entry.sampler));
+        fail(gltf::GltfReadError3D::Problem::InvalidIndex, std::format("channel {} names sampler {}, which the animation lacks", channel, entry.sampler));
     }
 
-    const gltf::Animation::Sampler& sampler = source.samplers[entry.sampler];
+    const gltf::GltfAnimation3D::Sampler& sampler = source.samplers[entry.sampler];
     if (sampler.input >= document.accessors.size() || sampler.output >= document.accessors.size()) {
-        fail(gltf::ReadError::Problem::InvalidIndex, std::format("sampler {} names an accessor that the file lacks", entry.sampler));
+        fail(gltf::GltfReadError3D::Problem::InvalidIndex, std::format("sampler {} names an accessor that the file lacks", entry.sampler));
     }
 
-    if (document.accessors[sampler.input].type != gltf::Accessor::Type::Scalar) {
-        fail(gltf::ReadError::Problem::AccessorFormat, std::format("the times of sampler {} are not single numbers", entry.sampler));
+    if (document.accessors[sampler.input].type != gltf::GltfAccessor3D::Type::Scalar) {
+        fail(gltf::GltfReadError3D::Problem::AccessorFormat, std::format("the times of sampler {} are not single numbers", entry.sampler));
     }
 
     if (document.accessors[sampler.output].type != binding.expected) {
-        fail(gltf::ReadError::Problem::AccessorFormat, std::format("the values of sampler {} are not of the type that channel {} animates", entry.sampler, channel));
+        fail(gltf::GltfReadError3D::Problem::AccessorFormat, std::format("the values of sampler {} are not of the type that channel {} animates", entry.sampler, channel));
     }
 
     const std::string owner = std::format("sampler {} of animation {} of the glTF file \"{}\"", entry.sampler, animation, document.file);
     Track3D::Description description{.target = binding.target, .property = binding.property, .type = binding.type, .interpolation = sampler.interpolation};
     description.times = GltfAccessors3D::readFloats(document, sampler.input, owner);
     if (description.times.size() > Track3D::kMaxKeys) {
-        fail(gltf::ReadError::Problem::LimitExceeded, std::format("sampler {} has {} keys, while a track holds {} at most", entry.sampler, description.times.size(), Track3D::kMaxKeys));
+        fail(gltf::GltfReadError3D::Problem::LimitExceeded, std::format("sampler {} has {} keys, while a track holds {} at most", entry.sampler, description.times.size(), Track3D::kMaxKeys));
     }
 
     description.values = GltfAccessors3D::readFloats(document, sampler.output, owner);
@@ -272,22 +272,22 @@ Track3D GltfClip3DReader::readChannel(std::size_t channel, const Binding& bindin
     try {
         track.emplace(std::move(description));
     } catch (const std::invalid_argument& error) {
-        throw gltf::ReadError(gltf::ReadError::Problem::InvalidValue, std::format("The animation {} of the glTF file \"{}\" does not make a clip. {} Export the model again from the tool that made it, so it follows glTF 2.0.", animation, document.file, error.what()));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidValue, std::format("The animation {} of the glTF file \"{}\" does not make a clip. {} Export the model again from the tool that made it, so it follows glTF 2.0.", animation, document.file, error.what()));
     }
 
     if (binding.morphTargets != 0 && track->getComponentCount() != binding.morphTargets) {
-        fail(gltf::ReadError::Problem::AccessorFormat, std::format("channel {} gives {} weights to each key, while the mesh of \"{}\" has {} morph targets", channel, track->getComponentCount(), binding.target, binding.morphTargets));
+        fail(gltf::GltfReadError3D::Problem::AccessorFormat, std::format("channel {} gives {} weights to each key, while the mesh of \"{}\" has {} morph targets", channel, track->getComponentCount(), binding.target, binding.morphTargets));
     }
 
     // Values that the file keeps in 8 or 16 bits need no floats in memory either.
-    const gltf::Accessor::ComponentType stored = document.accessors[sampler.output].componentType;
-    const bool small = !gltf::FormatNames::isFloating(stored) && stored != gltf::Accessor::ComponentType::UnsignedInt;
+    const gltf::GltfAccessor3D::ComponentType stored = document.accessors[sampler.output].componentType;
+    const bool small = !gltf::FormatNames3D::isFloating(stored) && stored != gltf::GltfAccessor3D::ComponentType::UnsignedInt;
     return small && binding.type != Track3D::Type::Boolean ? track->quantized() : std::move(*track);
 }
 
 // The track keeps every value inside the range, so the file plays, and its author hears of the key.
 void GltfClip3DReader::reportKeys(std::size_t channel, std::span<const float> values, animation::Interpolation interpolation, const Binding& binding) const {
-    const std::size_t components = gltf::Accessor::getComponentCount(binding.expected);
+    const std::size_t components = gltf::GltfAccessor3D::getComponentCount(binding.expected);
     const std::optional<float> outside = binding.range->findOutside(values, components, interpolation == animation::Interpolation::CubicSpline);
     if (outside) {
         core::Log::warning("The animation {} of the glTF file \"{}\" keys \"{}\" with the value {}, which must {}, so the clip plays the nearest value that the property takes. Correct the key in the tool that made the file.", animation, document.file, source.channels[channel].pointer, *outside, binding.range->words);

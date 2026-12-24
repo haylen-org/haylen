@@ -18,14 +18,14 @@
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Fluid2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Ragdoll2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -132,7 +132,7 @@ class PhysicsBenchmark final {
     }
 
     // Runs `warmup` steps, then times `steps` steps and reports the average.
-    static void measureSteps(const std::string& name, physics2d::World2D& world, int warmup, int steps) {
+    static void measureSteps(const std::string& name, physics2d::PhysicsWorld2D& world, int warmup, int steps) {
         for (int step = 0; step < warmup; ++step) {
             world.step(kStep);
         }
@@ -145,7 +145,7 @@ class PhysicsBenchmark final {
         BenchmarkTable::addRow(name, milliseconds);
     }
 
-    [[nodiscard]] static double timeStep(physics2d::World2D& world, float seconds) {
+    [[nodiscard]] static double timeStep(physics2d::PhysicsWorld2D& world, float seconds) {
         const auto start = std::chrono::steady_clock::now();
         world.step(seconds);
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
@@ -176,7 +176,7 @@ class PhysicsBenchmark final {
         constexpr float kSpacing = kSize * 1.4F;
         const int columns = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(count))));
         const float width = static_cast<float>(columns) * kSpacing;
-        physics2d::World2D world({.threads = threads, .sleepEnabled = false}, backend, &jobs);
+        physics2d::PhysicsWorld2D world({.threads = threads, .sleepEnabled = false}, backend, &jobs);
         addDrum(world, width);
 
         const std::shared_ptr<const physics2d::CollisionShape2D> box = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{kSize, kSize}});
@@ -203,7 +203,7 @@ class PhysicsBenchmark final {
     }
 
     // Four walls around a square of the width, as one kinematic body that makes a turn in 12 seconds.
-    static void addDrum(physics2d::World2D& world, float width) {
+    static void addDrum(physics2d::PhysicsWorld2D& world, float width) {
         constexpr float kWall = 100.0F;
         const float middle = (width + kWall) * 0.5F;
         const std::shared_ptr<const physics2d::CollisionShape2D> floor = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{width + kWall * 2.0F, kWall}});
@@ -216,7 +216,7 @@ class PhysicsBenchmark final {
         static_cast<void>(world.addBody({.type = physics2d::Body2D::Type::Kinematic, .shape = physics2d::CollisionShape2D::make(std::move(walls)), .angularVelocity = std::numbers::pi_v<float> / 6.0F}));
     }
 
-    static void addPit(physics2d::World2D& world, float width, float depth) {
+    static void addPit(physics2d::PhysicsWorld2D& world, float width, float depth) {
         const std::shared_ptr<const physics2d::CollisionShape2D> wall = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{40.0F, depth}});
         physics2d::CollisionShape2D::Compound pit;
         pit.children.push_back({.shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{width, 40.0F}}), .position = {0.0F, 20.0F}});
@@ -225,7 +225,7 @@ class PhysicsBenchmark final {
         static_cast<void>(world.addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(std::move(pit))}));
     }
 
-    static std::vector<physics2d::Body2D> addBoxes(physics2d::World2D& world, int count, float width, float size) {
+    static std::vector<physics2d::Body2D> addBoxes(physics2d::PhysicsWorld2D& world, int count, float width, float size) {
         const std::shared_ptr<const physics2d::CollisionShape2D> box = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{size, size}});
         std::vector<physics2d::Body2D> bodies;
         const int columns = static_cast<int>(width / (size * 1.5F));
@@ -239,7 +239,7 @@ class PhysicsBenchmark final {
     }
 
     static void measurePile(physics2d::Backend2D& backend, core::JobSystem& jobs, int threads) {
-        physics2d::World2D world({.threads = threads}, backend, &jobs);
+        physics2d::PhysicsWorld2D world({.threads = threads}, backend, &jobs);
         addPit(world, 2400.0F, 3000.0F);
         static_cast<void>(addBoxes(world, 4000, 2300.0F, 20.0F));
         measureSteps("Pile of 4000 boxes falling, " + threadCount(threads), world, 0, 240);
@@ -248,14 +248,14 @@ class PhysicsBenchmark final {
     // A settled pile costs almost nothing while it sleeps, and the whole solve without sleeping.
     static void measureSleeping(physics2d::Backend2D& backend, core::JobSystem& jobs) {
         for (const bool sleeping : {true, false}) {
-            physics2d::World2D world({.threads = 4, .sleepEnabled = sleeping}, backend, &jobs);
+            physics2d::PhysicsWorld2D world({.threads = 4, .sleepEnabled = sleeping}, backend, &jobs);
             addPit(world, 2400.0F, 3000.0F);
             static_cast<void>(addBoxes(world, 4000, 2300.0F, 20.0F));
             measureSteps(std::string("Pile of 4000 boxes at rest, sleeping ") + (sleeping ? "on" : "off"), world, 600, 120);
         }
     }
 
-    static void buildPyramid(physics2d::World2D& world, int rows) {
+    static void buildPyramid(physics2d::PhysicsWorld2D& world, int rows) {
         addPit(world, 4000.0F, 100.0F);
         constexpr float kSize = 32.0F;
         const std::shared_ptr<const physics2d::CollisionShape2D> box = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{kSize, kSize}});
@@ -268,21 +268,21 @@ class PhysicsBenchmark final {
     }
 
     static void measurePyramid(physics2d::Backend2D& backend, core::JobSystem& jobs, int threads) {
-        physics2d::World2D world({.threads = threads}, backend, &jobs);
+        physics2d::PhysicsWorld2D world({.threads = threads}, backend, &jobs);
         buildPyramid(world, 60);
         measureSteps("Pyramid of 60 rows (1830 boxes), " + threadCount(threads), world, 60, 240);
     }
 
     static void measureSubSteps(physics2d::Backend2D& backend, core::JobSystem& jobs) {
         for (const int subSteps : {2, 4, 8}) {
-            physics2d::World2D world({.subSteps = subSteps, .threads = 4}, backend, &jobs);
+            physics2d::PhysicsWorld2D world({.subSteps = subSteps, .threads = 4}, backend, &jobs);
             buildPyramid(world, 40);
             measureSteps("Pyramid of 40 rows, " + std::to_string(subSteps) + " sub-steps", world, 60, 240);
         }
     }
 
     static void measureChain(physics2d::Backend2D& backend, core::JobSystem& jobs) {
-        physics2d::World2D world({.threads = 4}, backend, &jobs);
+        physics2d::PhysicsWorld2D world({.threads = 4}, backend, &jobs);
         physics2d::Body2D anchor = world.addBody({.type = physics2d::Body2D::Type::Static});
         physics2d::Body2D previous = anchor;
         constexpr int kLinks = 300;
@@ -299,7 +299,7 @@ class PhysicsBenchmark final {
     }
 
     static void measureRagdolls(physics2d::Backend2D& backend, core::JobSystem& jobs) {
-        physics2d::World2D world({.threads = 4}, backend, &jobs);
+        physics2d::PhysicsWorld2D world({.threads = 4}, backend, &jobs);
         physics2d::CollisionShape2D::Compound stairs;
         for (int step = 0; step < 10; ++step) {
             const float top = static_cast<float>(step) * 60.0F;
@@ -318,7 +318,7 @@ class PhysicsBenchmark final {
 
     // The fluid steps inside the world, so the time of the fluid pass comes from the fluid itself.
     static void measureFluid(physics2d::Backend2D& backend, core::JobSystem& jobs, std::size_t particles) {
-        physics2d::World2D world({.threads = 4}, backend, &jobs);
+        physics2d::PhysicsWorld2D world({.threads = 4}, backend, &jobs);
         const std::shared_ptr<const physics2d::CollisionShape2D> wall = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{40.0F, 900.0F}});
         physics2d::CollisionShape2D::Compound tank;
         tank.children.push_back({.shape = wall, .position = {-660.0F, -50.0F}});
@@ -350,7 +350,7 @@ class PhysicsBenchmark final {
     }
 
     static void measureQueries(physics2d::Backend2D& backend) {
-        physics2d::World2D world({}, backend);
+        physics2d::PhysicsWorld2D world({}, backend);
         addPit(world, 2400.0F, 3000.0F);
         static_cast<void>(addBoxes(world, 2000, 2300.0F, 24.0F));
 
@@ -385,7 +385,7 @@ class PhysicsBenchmark final {
 
     static void measureSync(physics2d::Backend2D& backend) {
         for (const bool blended : {false, true}) {
-            physics2d::World2D world({.interpolate = blended}, backend);
+            physics2d::PhysicsWorld2D world({.interpolate = blended}, backend);
             addPit(world, 2400.0F, 3000.0F);
             const std::vector<physics2d::Body2D> bodies = addBoxes(world, 5000, 2300.0F, 16.0F);
             world.step(kStep);
@@ -396,11 +396,11 @@ class PhysicsBenchmark final {
     }
 
     static void measureDebugDraw(core::Engine& engine, BenchmarkGpu& gpu) {
-        physics2d::World2D world({}, engine.getService<physics2d::Physics2DPlugin>().getBackends().getSelected());
+        physics2d::PhysicsWorld2D world({}, engine.getService<physics2d::Physics2DPlugin>().getBackends().getSelected());
         addPit(world, 2400.0F, 3000.0F);
         static_cast<void>(addBoxes(world, 2000, 2300.0F, 24.0F));
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        const graphics2d::Camera camera;
+        const graphics2d::Camera2D camera;
         constexpr int kRuns = 60;
         std::vector<double> milliseconds;
         gpu.resetFrames();

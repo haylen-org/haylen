@@ -11,20 +11,20 @@
 
 #include <vector>
 
-#include "3d/physics/jolt/Converter.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
 // Gathers the bodies of the hits of a point, a shape or the broad phase, which a query takes for the list of bodies it finds. The broad phase takes no filter of bodies, so the collector skips the bodies that the filter ignores.
 template <typename Base> class BodyCollector3D final : public Base {
   public:
-    BodyCollector3D(const JPH::BodyFilter& bodyFilter, std::vector<Simulation::BodyId>& list) noexcept : filter(bodyFilter), bodies(list) {}
+    BodyCollector3D(const JPH::BodyFilter& bodyFilter, std::vector<Simulation3D::BodyId>& list) noexcept : filter(bodyFilter), bodies(list) {}
 
     void AddHit(const typename Base::ResultType& result) override {
         const JPH::BodyID body = bodyOf(result);
         if (filter.ShouldCollide(body)) {
-            bodies.push_back(Converter::fromJoltBody(body));
+            bodies.push_back(Converter3D::fromJoltBody(body));
         }
     }
 
@@ -40,7 +40,7 @@ template <typename Base> class BodyCollector3D final : public Base {
     }
 
     const JPH::BodyFilter& filter;
-    std::vector<Simulation::BodyId>& bodies;
+    std::vector<Simulation3D::BodyId>& bodies;
 };
 
 } // namespace haylen::physics3d::jolt

@@ -15,8 +15,8 @@ std::string_view LentBackend3D::getName() noexcept {
 }
 
 Simulation3DClient LentBackend3D::createSimulation(const Simulation3DClient::Settings& options) {
-    const WorldSettings settings = ContractTypes3D::fromContract(options);
-    std::unique_ptr<Simulation> simulation = core::ContractError::asInvalidResult([this, &settings] { return backend.createSimulation(settings, jobs); });
+    const WorldSettings3D settings = ContractTypes3D::fromContract(options);
+    std::unique_ptr<Simulation3D> simulation = core::ContractError::asInvalidResult([this, &settings] { return backend.createSimulation(settings, jobs); });
     return LentSimulation3D::lend(std::move(simulation));
 }
 

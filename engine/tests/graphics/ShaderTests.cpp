@@ -23,7 +23,7 @@
 #include "graphics/ShaderPackage.hpp"
 #include "graphics/ShaderPackageWriter.hpp"
 #include "graphics/ShaderResource.hpp"
-#include "haylen/2d/graphics/Material.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -230,8 +230,8 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
     EXPECT_EQ(shader.getVersion(), 1U);
 
     EXPECT_EQ(shader.getSourcePrograms(), std::vector<std::string>{"tint"});
-    for (std::size_t variant = 0; variant < graphics2d::Material::kVariants.size(); ++variant) {
-        EXPECT_TRUE(shader.findVariant("tint", graphics2d::Material::getFeatures(variant)).has_value()) << variant;
+    for (std::size_t variant = 0; variant < graphics2d::Material2D::kVariants.size(); ++variant) {
+        EXPECT_TRUE(shader.findVariant("tint", graphics2d::Material2D::getFeatures(variant)).has_value()) << variant;
     }
 
     EXPECT_TRUE(shader.hasProgram("tint_batch_lit"));

@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "haylen/3d/animation/Clip3D.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Quat.hpp"
 #include "model/ModelTool.hpp"
@@ -49,19 +49,19 @@ class ClipPreparerTest : public ::testing::Test {
         return ModelTool(output, errors).run(arguments);
     }
 
-    [[nodiscard]] gltf::Document read(const std::string& model = "models/walker.glb") const {
+    [[nodiscard]] gltf::GltfDocument3D read(const std::string& model = "models/walker.glb") const {
         const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
-        return gltf::Reader::read(*package, model);
+        return gltf::GltfReader3D::read(*package, model);
     }
 
-    static std::vector<float> readTimes(const gltf::Document& document, std::size_t animation, std::size_t channel) {
-        const gltf::Animation& source = document.animations.at(animation);
-        return gltf::AccessorReader::readFloats(document, source.samplers.at(source.channels.at(channel).sampler).input);
+    static std::vector<float> readTimes(const gltf::GltfDocument3D& document, std::size_t animation, std::size_t channel) {
+        const gltf::GltfAnimation3D& source = document.animations.at(animation);
+        return gltf::AccessorReader3D::readFloats(document, source.samplers.at(source.channels.at(channel).sampler).input);
     }
 
-    static std::vector<float> readValues(const gltf::Document& document, std::size_t animation, std::size_t channel) {
-        const gltf::Animation& source = document.animations.at(animation);
-        return gltf::AccessorReader::readFloats(document, source.samplers.at(source.channels.at(channel).sampler).output);
+    static std::vector<float> readValues(const gltf::GltfDocument3D& document, std::size_t animation, std::size_t channel) {
+        const gltf::GltfAnimation3D& source = document.animations.at(animation);
+        return gltf::AccessorReader3D::readFloats(document, source.samplers.at(source.channels.at(channel).sampler).output);
     }
 
     static std::vector<float> sample(const animation3d::Clip3D& clip, float time) {
@@ -79,7 +79,7 @@ class ClipPreparerTest : public ::testing::Test {
 TEST_F(ClipPreparerTest, CutsTheOneAnimationIntoNamedClipsThatStartAtZero) {
     ASSERT_EQ(run({"--clips", "walk:0:1,turn: left:0.5:2"}), 0) << errors.str();
 
-    const gltf::Document document = read();
+    const gltf::GltfDocument3D document = read();
     ASSERT_EQ(document.animations.size(), 2U);
     EXPECT_EQ(document.animations[0].name, "walk");
     EXPECT_EQ(document.animations[1].name, "turn: left");
@@ -103,9 +103,9 @@ TEST_F(ClipPreparerTest, PlaysTheClipsInPlaceAndKeepsTheirHeight) {
 
 TEST_F(ClipPreparerTest, KeepsTheTracksOfTheNamedTransformsAlone) {
     ASSERT_EQ(run({"--tracks", "rotation"}), 0) << errors.str();
-    const gltf::Document document = read();
+    const gltf::GltfDocument3D document = read();
     ASSERT_EQ(document.animations.at(0).channels.size(), 1U);
-    EXPECT_EQ(document.animations[0].channels[0].path, gltf::Animation::Path::Rotation);
+    EXPECT_EQ(document.animations[0].channels[0].path, gltf::GltfAnimation3D::Path::Rotation);
 
     ASSERT_EQ(run({"--tracks", "scale"}), 0) << errors.str();
     EXPECT_TRUE(read().animations.empty());
@@ -116,7 +116,7 @@ TEST_F(ClipPreparerTest, ResamplesAtAFixedRateAndDropsTheKeysThatTheOthersBringB
     EXPECT_EQ(readTimes(read(), 0, 0).size(), 21U);
 
     ASSERT_EQ(run({"--max-error", "0.001"}), 0) << errors.str();
-    const gltf::Document document = read();
+    const gltf::GltfDocument3D document = read();
     EXPECT_EQ(readTimes(document, 0, 0).size(), 3U);
     EXPECT_FLOAT_EQ(document.getDuration(0), 2.0F);
 }
@@ -126,12 +126,12 @@ TEST_F(ClipPreparerTest, KeepsRotationsInStepsOfSixteenBitsWithinTheError) {
     const animation3d::Clip3D before = animation3d::Clip3D::fromGltf(read(), 0);
     ASSERT_EQ(run({"--sample-rate", "30", "--max-error", "0.001", "--quantize-clips"}), 0) << errors.str();
 
-    const gltf::Document document = read();
-    const gltf::Animation& animation = document.animations.at(0);
-    const gltf::Accessor& turns = document.accessors.at(animation.samplers.at(animation.channels.at(1).sampler).output);
-    EXPECT_EQ(turns.componentType, gltf::Accessor::ComponentType::Short);
+    const gltf::GltfDocument3D document = read();
+    const gltf::GltfAnimation3D& animation = document.animations.at(0);
+    const gltf::GltfAccessor3D& turns = document.accessors.at(animation.samplers.at(animation.channels.at(1).sampler).output);
+    EXPECT_EQ(turns.componentType, gltf::GltfAccessor3D::ComponentType::Short);
     EXPECT_TRUE(turns.normalized);
-    EXPECT_EQ(document.accessors.at(animation.samplers.at(animation.channels.at(0).sampler).output).componentType, gltf::Accessor::ComponentType::Float);
+    EXPECT_EQ(document.accessors.at(animation.samplers.at(animation.channels.at(0).sampler).output).componentType, gltf::GltfAccessor3D::ComponentType::Float);
 
     const animation3d::Clip3D after = animation3d::Clip3D::fromGltf(document, 0);
     EXPECT_EQ(after.getTracks()[0].getStorage(), animation3d::Track3D::Storage::Float);
@@ -155,11 +155,11 @@ TEST_F(ClipPreparerTest, KeepsMorphWeightsInStepsAndTheOtherTracksAsTheyWere) {
     for (const char* file : {"morph.glb", "animation-pointer.glb", "character.glb"}) {
         app.write(std::string("content/models/") + file, test::TestFiles::readText(test::GltfFiles::getFolder() / "content" / file));
         const std::string model = std::string("models/") + file;
-        const gltf::Document original = read(model);
+        const gltf::GltfDocument3D original = read(model);
         const animation3d::Clip3D before = animation3d::Clip3D::fromGltf(original, 0);
         ASSERT_EQ(run({"--quantize-clips"}, model), 0) << errors.str();
 
-        const gltf::Document document = read(model);
+        const gltf::GltfDocument3D document = read(model);
         const animation3d::Clip3D after = animation3d::Clip3D::fromGltf(document, 0);
         ASSERT_EQ(after.getTracks().size(), before.getTracks().size()) << file;
         for (std::size_t track = 0; track < before.getTracks().size(); ++track) {
@@ -187,10 +187,10 @@ TEST_F(ClipPreparerTest, KeepsThePropertiesThatPointersNameAndCubicSplines) {
     for (const char* file : {"animation-pointer.glb", "character.glb"}) {
         app.write(std::string("content/models/") + file, test::TestFiles::readText(test::GltfFiles::getFolder() / "content" / file));
         const std::string model = std::string("models/") + file;
-        const gltf::Document before = read(model);
+        const gltf::GltfDocument3D before = read(model);
         ASSERT_EQ(run({"--clips", "half:0:0.5"}, model), 0) << errors.str();
 
-        const gltf::Document document = read(model);
+        const gltf::GltfDocument3D document = read(model);
         ASSERT_EQ(document.animations.size(), 1U) << file;
         ASSERT_EQ(document.animations[0].channels.size(), before.animations[0].channels.size()) << file;
         EXPECT_FLOAT_EQ(document.getDuration(0), 0.5F) << file;

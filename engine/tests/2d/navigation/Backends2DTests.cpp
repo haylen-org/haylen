@@ -20,7 +20,7 @@
 #include "haylen/2d/navigation/BakeSettings2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 #include "haylen/2d/navigation/Crowd2DClient.hpp"
-#include "haylen/2d/navigation/Geometry2D.hpp"
+#include "haylen/2d/navigation/NavGeometry2D.hpp"
 #include "haylen/2d/navigation/NavLink2D.hpp"
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
@@ -52,7 +52,7 @@ class Backends2DTest : public ::testing::Test {
             return "relay";
         }
 
-        [[nodiscard]] NavMesh2DClient bake(const Geometry2D& geometry, const BakeSettings2D& settings) override {
+        [[nodiscard]] NavMesh2DClient bake(const NavGeometry2D& geometry, const BakeSettings2D& settings) override {
             ++bakes;
             return delaunay.bake(geometry, settings);
         }

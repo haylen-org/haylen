@@ -2,9 +2,9 @@
 
 #include <vector>
 
-#include "2d/lighting/ShadowMap.hpp"
+#include "2d/lighting/ShadowMap2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
-#include "haylen/2d/lighting/Light.hpp"
+#include "haylen/2d/lighting/Light2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -20,8 +20,8 @@ class NodeLights2D final {
     // Gathers the lights and the edges of the occluders of the nodes that show, in the order of the tree.
     void gather(nodes2d::NodeTree2D& tree, bool shadows);
 
-    std::vector<lighting2d::Light> lights;
-    std::vector<lighting2d::ShadowMap::Segment> segments;
+    std::vector<lighting2d::Light2D> lights;
+    std::vector<lighting2d::ShadowMap2D::Segment> segments;
 };
 
 } // namespace haylen::graphics2d

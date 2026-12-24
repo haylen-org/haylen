@@ -6,8 +6,8 @@
 #include <vector>
 
 #include "2d/physics/ValueValidator2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
@@ -24,7 +24,7 @@ void Character2D::describe(core::TypeBuilder<Character2D>& type) {
 }
 
 // The capsule that collides runs from the top of the character down to the step height above its feet, and its body follows the motion that the simulation makes for it.
-Character2D::Character2D(World2D& owner, const Options& settings) : world(owner), options(settings), position(settings.position) {
+Character2D::Character2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings), position(settings.position) {
     if (!(options.radius / world.getPixelsPerMeter() > kMinRadiusMeters) || !(options.stepHeight >= 0.0F) || !(options.height - options.stepHeight >= options.radius * 2.0F)) {
         throw std::invalid_argument("A character needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.");
     }
@@ -49,7 +49,7 @@ Character2D::Character2D(World2D& owner, const Options& settings) : world(owner)
 
     applyState(motion->setPosition(position));
     ending = world.addDestroyHook([this] { destroy(); });
-    following = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { moveBody(deltaSeconds); });
+    following = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { moveBody(deltaSeconds); });
     world.addHelper(*this);
     world.characters.push_back(this);
 }

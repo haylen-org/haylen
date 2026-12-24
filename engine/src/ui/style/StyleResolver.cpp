@@ -238,7 +238,7 @@ void StyleResolver::writeEffects(const Context& context, const Effects& effects,
 
     const Effects::Backdrop& backdrop = *effects.backdrop;
     if (backdrop.glass) {
-        graphics2d::Glass& glass = out.backdrop.emplace(*backdrop.glass);
+        graphics2d::Glass2D& glass = out.backdrop.emplace(*backdrop.glass);
         glass.tint = backdrop.tint ? toColor(context, *backdrop.tint) : glass.tint;
         out.backdropBlurImage = backdrop.blurImage;
         return;
@@ -252,7 +252,7 @@ void StyleResolver::writeEffects(const Context& context, const Effects& effects,
         }
     }
 
-    out.backdrop = graphics2d::Glass{.blur = filter.blur, .blurMap = filter.blurMap, .colors = filter.colors};
+    out.backdrop = graphics2d::Glass2D{.blur = filter.blur, .blurMap = filter.blurMap, .colors = filter.colors};
 }
 
 // The color layers blend from the bottom one up, each over the color below it by its alpha, the first one as it is, and the first surface layer splits them. The image of a theme surface frames the box when the theme has one, the top one that it has, the colors under the surface layers fill the box or tint that image, and the colors over them paint over the image and paint nothing without one. The tint of the elevation lays the color `surfaceTint` over the colors under the surface layers by its share, and a gradient layer paints over the color of the box.

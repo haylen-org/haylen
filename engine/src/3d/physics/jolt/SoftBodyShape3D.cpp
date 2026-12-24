@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/Converter3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
@@ -162,7 +162,7 @@ bool SoftBodyShape3D::joinSources(std::vector<std::uint32_t>& into, const std::v
 // Jolt reads the weights of a skinned vertex up to the first one of zero, so the weights above zero come first.
 void SoftBodyShape3D::addSkin(JPH::SoftBodySharedSettings& shared, const Settings& settings) {
     for (std::size_t joint = 0; joint < settings.inverseBinds.size(); ++joint) {
-        shared.mInvBindMatrices.emplace_back(static_cast<JPH::uint32>(joint), Converter::toJolt(settings.inverseBinds[joint]));
+        shared.mInvBindMatrices.emplace_back(static_cast<JPH::uint32>(joint), Converter3D::toJolt(settings.inverseBinds[joint]));
     }
 
     for (const SkinnedVertex& vertex : settings.skinned) {

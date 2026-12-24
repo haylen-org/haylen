@@ -2,7 +2,7 @@
 
 namespace haylen::physics3d {
 
-bool ContactListener3D::validate(const Body&, const Body&) {
+bool ContactListener3D::validate(const Body3D&, const Body3D&) {
     return true;
 }
 

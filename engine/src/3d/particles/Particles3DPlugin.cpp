@@ -12,9 +12,9 @@
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "3d/particles/ParticleKit3D.hpp"
 #include "3d/particles/ParticlesComponent3D.hpp"
-#include "haylen/3d/gltf/Extensions.hpp"
-#include "haylen/3d/gltf/GltfPlugin.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/Gltf3DPlugin.hpp"
+#include "haylen/3d/gltf/GltfExtensions3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Meshes3DClient.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -22,7 +22,7 @@
 #include "haylen/3d/particles/Cloths3DClient.hpp"
 #include "haylen/3d/particles/Emitters3DClient.hpp"
 #include "haylen/3d/particles/Fluids3DClient.hpp"
-#include "haylen/3d/particles/ModulesClient.hpp"
+#include "haylen/3d/particles/Modules3DClient.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/MixerClient.hpp"
@@ -40,7 +40,7 @@
 
 namespace haylen::particles3d {
 
-Particles3DPlugin::Particles3DPlugin() : modules(std::make_unique<core::NamedRegistry<ModulesProvider, ModuleClient>>("particle module", "weather.wind", ModulesClient::kName)), clothsService(std::make_unique<Cloths3DService>(*this)), fluidsService(std::make_unique<Fluids3DService>(*this)), emittersService(std::make_unique<Emitters3DService>(*this)) {}
+Particles3DPlugin::Particles3DPlugin() : modules(std::make_unique<core::NamedRegistry<Modules3DProvider, Module3DClient>>("particle module", "weather.wind", Modules3DClient::kName)), clothsService(std::make_unique<Cloths3DService>(*this)), fluidsService(std::make_unique<Fluids3DService>(*this)), emittersService(std::make_unique<Emitters3DService>(*this)) {}
 
 Particles3DPlugin::~Particles3DPlugin() = default;
 
@@ -48,12 +48,12 @@ void Particles3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.particles3d");
     definition.setName("3D particles");
     definition.provide(*this);
-    definition.provide(ModulesClient::kName, modules->getObject());
+    definition.provide(Modules3DClient::kName, modules->getObject());
     definition.provide(Cloths3DClient::kName, clothsService->getObject());
     definition.provide(Fluids3DClient::kName, fluidsService->getObject());
     definition.provide(Emitters3DClient::kName, emittersService->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
-    definition.require(gltf::GltfPlugin::kService, gltfObject);
+    definition.require(gltf::Gltf3DPlugin::kService, gltfObject);
     definition.require(graphics3d::Graphics3DPlugin::kService, graphicsObject);
     definition.require(graphics3d::Meshes3DClient::kName, meshesObject);
     definition.require(physics3d::Physics3DPlugin::kService, physicsObject);
@@ -79,7 +79,7 @@ void Particles3DPlugin::start(core::Engine& engine) {
     }
 
     emittersService->start(engine, particles);
-    engine.getAssets().addKind<std::shared_ptr<Effect3D>, Effect3D>(kType, engine.getTypes(), [](Effect3D& effect, const assets::Manager::Request&) { return effect.shared_from_this(); });
+    engine.getAssets().addKind<std::shared_ptr<ParticleEffect3D>, ParticleEffect3D>(kType, engine.getTypes(), [](ParticleEffect3D& effect, const assets::Manager::Request&) { return effect.shared_from_this(); });
 }
 
 void Particles3DPlugin::stop(core::Engine&) {
@@ -97,7 +97,7 @@ void Particles3DPlugin::stop(core::Engine&) {
 
 void Particles3DPlugin::addEffectType(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<Effect3D>, std::shared_ptr<Effect3D>, Effect3D>({
+    engine.getAssets().addType<std::shared_ptr<ParticleEffect3D>, std::shared_ptr<ParticleEffect3D>, ParticleEffect3D>({
         .name = std::string(kType),
         .extensions = {".particles3d"},
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
@@ -105,14 +105,14 @@ void Particles3DPlugin::addEffectType(core::Engine& engine) {
             static_cast<void>(graphics::TextureAssetOptions::read(options));
             return options;
         },
-        .decode = [&extensions = engine.getService<gltf::GltfPlugin>().getExtensions()](assets::Manager::Request& request) {
+        .decode = [&extensions = engine.getService<gltf::Gltf3DPlugin>().getExtensions()](assets::Manager::Request& request) {
             const io::Package& package = *request.package;
             const std::string text(request.bytes.begin(), request.bytes.end());
-            const Effect3D::Reader read = [&package](const std::string& path) { return package.readAsset(path); };
-            const Effect3D::ShapeReader readShapes = [&package, &extensions](const Effect3D::MeshFile& file, const MeshShape3D::Options& options) { return readShape(package, extensions, file, options); };
-            return std::make_shared<Effect3D>(Effect3D::parse(text, request.path, read, readShapes));
+            const ParticleEffect3D::Reader read = [&package](const std::string& path) { return package.readAsset(path); };
+            const ParticleEffect3D::ShapeReader readShapes = [&package, &extensions](const ParticleEffect3D::MeshFile& file, const MeshShape3D::Options& options) { return readShape(package, extensions, file, options); };
+            return std::make_shared<ParticleEffect3D>(ParticleEffect3D::parse(text, request.path, read, readShapes));
         },
-        .finalize = [this, &manager = engine.getAssets()](std::shared_ptr<Effect3D> effect, const assets::Manager::Request& request) {
+        .finalize = [this, &manager = engine.getAssets()](std::shared_ptr<ParticleEffect3D> effect, const assets::Manager::Request& request) {
             effect->resolveModules([this](std::string_view name) { return findModule(name); });
             effect->applyAssets({
                 .texture = [&](const std::string& path, const core::Json& options) {
@@ -123,9 +123,9 @@ void Particles3DPlugin::addEffectType(core::Engine& engine) {
             });
             return effect;
         },
-        .dependencies = [](const std::shared_ptr<Effect3D>& effect, const assets::Manager::Request& request) {
+        .dependencies = [](const std::shared_ptr<ParticleEffect3D>& effect, const assets::Manager::Request& request) {
             std::vector<assets::Manager::Dependency> needed;
-            for (const Effect3D::AssetFile& file : effect->getAssetFiles()) {
+            for (const ParticleEffect3D::AssetFile& file : effect->getAssetFiles()) {
                 needed.push_back({.type = file.type, .path = file.path, .options = assetOptions(file, request.options)});
             }
 
@@ -135,9 +135,9 @@ void Particles3DPlugin::addEffectType(core::Engine& engine) {
     // clang-format on
 }
 
-std::shared_ptr<MeshShape3D> Particles3DPlugin::readShape(const io::Package& package, const gltf::Extensions& extensions, const Effect3D::MeshFile& file, const MeshShape3D::Options& options) {
+std::shared_ptr<MeshShape3D> Particles3DPlugin::readShape(const io::Package& package, const gltf::GltfExtensions3D& extensions, const ParticleEffect3D::MeshFile& file, const MeshShape3D::Options& options) {
     const std::vector<std::uint8_t> bytes = package.readAsset(file.path);
-    const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltfWithoutImages(gltf::Reader::read(package, file.path, bytes, {}, extensions.getSet()));
+    const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltfWithoutImages(gltf::GltfReader3D::read(package, file.path, bytes, {}, extensions.getSet()));
     if (file.mesh >= model.meshes.size()) {
         throw std::invalid_argument(std::format("The model \"{}\" has no mesh {}, because its meshes number {} and count from 0.", file.path, file.mesh, model.meshes.size()));
     }
@@ -146,7 +146,7 @@ std::shared_ptr<MeshShape3D> Particles3DPlugin::readShape(const io::Package& pac
     return std::make_shared<MeshShape3D>(mesh.data, options, mesh.skinWeights ? &*mesh.skinWeights : nullptr);
 }
 
-core::Json Particles3DPlugin::assetOptions(const Effect3D::AssetFile& file, const core::Json& loadOptions) {
+core::Json Particles3DPlugin::assetOptions(const ParticleEffect3D::AssetFile& file, const core::Json& loadOptions) {
     core::Json options = file.options;
     if (file.type == "texture") {
         options.update(loadOptions);
@@ -185,17 +185,17 @@ Particles3DPlugin::Support Particles3DPlugin::getSupport() const {
 }
 
 bool Particles3DPlugin::isMoving() const {
-    return emitters.any([](const Emitter3D& emitter) { return emitter.isAlive(); }) || systems.any([](const System3D& system) { return system.isAlive(); }) || trails.any([](const Trail3D& trail) { return trail.isAlive(); }) || fluids.any([](const Fluid3D& fluid) { return fluid.getCount() > 0; }) || cloths.any([](const Cloth3D&) { return true; });
+    return emitters.any([](const ParticleEmitter3D& emitter) { return emitter.isAlive(); }) || systems.any([](const ParticleSystem3D& system) { return system.isAlive(); }) || trails.any([](const Trail3D& trail) { return trail.isAlive(); }) || fluids.any([](const Fluid3D& fluid) { return fluid.getCount() > 0; }) || cloths.any([](const Cloth3D&) { return true; });
 }
 
-std::shared_ptr<Emitter3D> Particles3DPlugin::makeEmitter(EmitterConfig3D config, std::uint64_t seed) {
-    auto emitter = std::make_shared<Emitter3D>(std::move(config), seed, requireKit());
+std::shared_ptr<ParticleEmitter3D> Particles3DPlugin::makeEmitter(EmitterConfig3D config, std::uint64_t seed) {
+    auto emitter = std::make_shared<ParticleEmitter3D>(std::move(config), seed, requireKit());
     emitters.add(emitter);
     return emitter;
 }
 
-std::shared_ptr<System3D> Particles3DPlugin::makeSystem(const Effect3D& effect, std::uint64_t seed) {
-    auto system = std::make_shared<System3D>(effect, seed, requireKit());
+std::shared_ptr<ParticleSystem3D> Particles3DPlugin::makeSystem(const ParticleEffect3D& effect, std::uint64_t seed) {
+    auto system = std::make_shared<ParticleSystem3D>(effect, seed, requireKit());
     systems.add(system);
     return system;
 }
@@ -220,7 +220,7 @@ std::shared_ptr<Cloth3D> Particles3DPlugin::makeCloth(const graphics3d::MeshData
     return cloth;
 }
 
-void Particles3DPlugin::setEffect(const nodes::Component& component, std::shared_ptr<const Effect3D> effect) const {
+void Particles3DPlugin::setEffect(const nodes::Component& component, std::shared_ptr<const ParticleEffect3D> effect) const {
     requireType(component);
     ParticlesComponent3D::setEffect(component, std::move(effect));
 }
@@ -230,12 +230,12 @@ void Particles3DPlugin::setEmitter(const nodes::Component& component, const Emit
     ParticlesComponent3D::setEmitter(component, config);
 }
 
-std::shared_ptr<System3D> Particles3DPlugin::getSystem(const nodes::Component& component) const {
+std::shared_ptr<ParticleSystem3D> Particles3DPlugin::getSystem(const nodes::Component& component) const {
     requireType(component);
     return ParticlesComponent3D::getEntry(component).system;
 }
 
-std::shared_ptr<Emitter3D> Particles3DPlugin::getEmitter(const nodes::Component& component) const {
+std::shared_ptr<ParticleEmitter3D> Particles3DPlugin::getEmitter(const nodes::Component& component) const {
     requireType(component);
     return ParticlesComponent3D::getEntry(component).emitter;
 }

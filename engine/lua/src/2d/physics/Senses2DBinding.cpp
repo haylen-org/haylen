@@ -10,7 +10,7 @@
 
 #include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
-#include "2d/physics/ScriptedHandle.hpp"
+#include "2d/physics/ScriptedHandle2D.hpp"
 #include "ai/PerceptionBinding.hpp"
 #include "ai/SensedPerceptions.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
@@ -51,7 +51,7 @@ std::shared_ptr<ScriptedSenses2D> Senses2DBinding::pushSenses(lua_State* L, int 
     }
 
     lua_pop(L, 1);
-    auto senses = std::make_shared<ScriptedSenses2D>(lua::Userdata::checkShared<haylen::physics2d::World2D>(L, world));
+    auto senses = std::make_shared<ScriptedSenses2D>(lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, world));
     lua::Userdata::emplace<ScriptedSenses2D>(L, senses);
 
     lua_pushvalue(L, -1);
@@ -75,7 +75,7 @@ std::shared_ptr<haylen::ai::Perception> Senses2DBinding::pushPerception(lua_Stat
 
 int Senses2DBinding::resolve(lua_State* L) {
     if (lua_isinteger(L, 1)) {
-        haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, lua_upvalueindex(1));
+        haylen::physics2d::PhysicsWorld2D& world = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, lua_upvalueindex(1));
         const Body2D body{&world, static_cast<std::uint64_t>(lua_tointeger(L, 1))};
         if (world.isDestroyed() || !body.isValid()) {
             lua_pushnil(L);
@@ -86,7 +86,7 @@ int Senses2DBinding::resolve(lua_State* L) {
         return 1;
     }
 
-    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<ScriptedHandle<Body2D>>(L, 1).handle.getId()));
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<ScriptedHandle2D<Body2D>>(L, 1).handle.getId()));
     return 1;
 }
 
@@ -113,7 +113,7 @@ void Senses2DBinding::bindSense(lua_State* L, int world, int perception, std::ui
 int Senses2DBinding::addSight(lua_State* L) {
     lua_settop(L, 2);
     Sight2D::Options options;
-    options.body = lua::Userdata::check<ScriptedHandle<Body2D>>(L, 1).handle;
+    options.body = lua::Userdata::check<ScriptedHandle2D<Body2D>>(L, 1).handle;
     const std::uint64_t body = options.body.getId();
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
@@ -154,7 +154,7 @@ int Senses2DBinding::addSight(lua_State* L) {
 int Senses2DBinding::addHearing(lua_State* L) {
     lua_settop(L, 2);
     Hearing2D::Options options;
-    options.body = lua::Userdata::check<ScriptedHandle<Body2D>>(L, 1).handle;
+    options.body = lua::Userdata::check<ScriptedHandle2D<Body2D>>(L, 1).handle;
     const std::uint64_t body = options.body.getId();
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
@@ -188,7 +188,7 @@ int Senses2DBinding::addHearing(lua_State* L) {
 
 // Reports a noise with `world:reportNoise(position, {range = 300, loudness = 1, source, team})`, which the hearings of the world hear in its next step.
 int Senses2DBinding::reportNoise(lua_State* L) {
-    static_cast<void>(lua::Userdata::check<haylen::physics2d::World2D>(L, 1));
+    static_cast<void>(lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1));
     haylen::physics2d::Senses2D::Noise noise;
     noise.position = lua::Stack::read<haylen::math::Vec2>(L, 2);
     if (!lua_isnoneornil(L, 3)) {
@@ -197,7 +197,7 @@ int Senses2DBinding::reportNoise(lua_State* L) {
         fields.read("range", noise.range);
         fields.read("loudness", noise.loudness);
         if (lua_getfield(L, 3, "source") != LUA_TNIL) {
-            noise.source = lua::Userdata::check<ScriptedHandle<Body2D>>(L, -1).handle;
+            noise.source = lua::Userdata::check<ScriptedHandle2D<Body2D>>(L, -1).handle;
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 3, "team") != LUA_TNIL) {

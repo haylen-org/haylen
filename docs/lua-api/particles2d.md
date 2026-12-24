@@ -12,11 +12,11 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`particles2d.newEmitter(options)`](#particles2dnewemitteroptions) | An emitter of emitter options | [ParticleEmitter](#particleemitter) |
-| [`particles2d.newEmitter(effect, overrides)`](#particles2dnewemittereffect-overrides) | An emitter of an effect of one emitter | [ParticleEmitter](#particleemitter) |
-| [`particles2d.newSystem(effect, options)`](#particles2dnewsystemeffect-options) | A system of the emitters of an effect | [ParticleSystem](#particlesystem) |
-| [`particles2d.newTrail(options)`](#particles2dnewtrailoptions) | A ribbon that follows a point | [Trail](#trail) |
-| [`particles2d.support()`](#particles2dsupport) | Whether the particles that ask for the GPU run on it | [ParticleEmitter](#particleemitter) |
+| [`particles2d.newEmitter(options)`](#particles2dnewemitteroptions) | An emitter of emitter options | [ParticleEmitter](#particleemitter2d) |
+| [`particles2d.newEmitter(effect, overrides)`](#particles2dnewemittereffect-overrides) | An emitter of an effect of one emitter | [ParticleEmitter](#particleemitter2d) |
+| [`particles2d.newSystem(effect, options)`](#particles2dnewsystemeffect-options) | A system of the emitters of an effect | [ParticleSystem](#particlesystem2d) |
+| [`particles2d.newTrail(options)`](#particles2dnewtrailoptions) | A ribbon that follows a point | [Trail](#trail2d) |
+| [`particles2d.support()`](#particles2dsupport) | Whether the particles that ask for the GPU run on it | [ParticleEmitter](#particleemitter2d) |
 | [`particles2d.setEffect(component, effect)`](#particles2dseteffectcomponent-effect) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles2d.setEmitter(component, options)`](#particles2dsetemittercomponent-options) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles2d.system(component)`](#particles2dsystemcomponent) | The system that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
@@ -247,7 +247,7 @@ scene.push({
 
 ### Effect files
 
-A `.particles` file is a JSON object with the [emitter options](#emitter-options). Load it with [`haylen.assets`](assets.md), which maps the extension to the `particles2d` asset type and returns a [`ParticleEffect`](#particleeffect). The file names the `filter` and `wrap` of its textures, `'nearest'` and `'clamp'` by default. The optional third argument of `assets.load` and `assets.loadAsync` replaces the keys it names, as in `assets.load('effects/sparks.particles', nil, {filter = 'nearest'})`. The textures share the texture cache with `assets.texture`.
+A `.particles` file is a JSON object with the [emitter options](#emitter-options). Load it with [`haylen.assets`](assets.md), which maps the extension to the `particles2d` asset type and returns a [`ParticleEffect2D`](#particleeffect2d). The file names the `filter` and `wrap` of its textures, `'nearest'` and `'clamp'` by default. The optional third argument of `assets.load` and `assets.loadAsync` replaces the keys it names, as in `assets.load('effects/sparks.particles', nil, {filter = 'nearest'})`. The textures share the texture cache with `assets.texture`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -365,7 +365,7 @@ The `particles2d` component of [2D nodes](nodes2d.md#particles2d) plays the part
 
 #### particles2d.setEffect(component, effect)
 
-Plays the emitters of a [`ParticleEffect`](#particleeffect) in the component.
+Plays the emitters of a [`ParticleEffect2D`](#particleeffect2d) in the component.
 
 #### particles2d.setEmitter(component, options)
 
@@ -373,11 +373,11 @@ Plays one emitter of the [emitter options](#emitter-options) in the component.
 
 #### particles2d.system(component)
 
-Returns the [`ParticleSystem`](#particlesystem) that the component plays for an effect, or `nil` while it plays none. It stands where the node stands now, so a burst right after leaves from there.
+Returns the [`ParticleSystem2D`](#particlesystem2d) that the component plays for an effect, or `nil` while it plays none. It stands where the node stands now, so a burst right after leaves from there.
 
 #### particles2d.emitter(component)
 
-Returns the [`ParticleEmitter`](#particleemitter) that the component plays for emitter options, or `nil` while it plays none. It stands where the node stands now, so a burst right after leaves from there.
+Returns the [`ParticleEmitter2D`](#particleemitter2d) that the component plays for emitter options, or `nil` while it plays none. It stands where the node stands now, so a burst right after leaves from there.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -392,13 +392,13 @@ particles2d.setEmitter(flame, {texture = require('haylen.graphics').whiteTexture
 print(particles2d.emitter(flame).count)
 ```
 
-## ParticleEmitter
+## ParticleEmitter2D
 
-A `ParticleEmitter` spawns, moves and draws particles. It comes from `particles2d.newEmitter`, or from `system:emitter` and `system:emitters`. Two emitter values compare equal with `==` when they are the same emitter.
+A `ParticleEmitter2D` spawns, moves and draws particles. It comes from `particles2d.newEmitter`, or from `system:emitter` and `system:emitters`. Two emitter values compare equal with `==` when they are the same emitter.
 
 ### particles2d.newEmitter(options)
 
-Creates a [`ParticleEmitter`](#particleemitter) from a table of [emitter options](#emitter-options). The emitter starts emitting at once, after its delay.
+Creates a [`ParticleEmitter2D`](#particleemitter2d) from a table of [emitter options](#emitter-options). The emitter starts emitting at once, after its delay.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -409,7 +409,7 @@ local sparkle = particles2d.newEmitter({texture = graphics.whiteTexture(), rate 
 
 ### particles2d.newEmitter(effect, overrides)
 
-Creates a [`ParticleEmitter`](#particleemitter) from a loaded [`ParticleEffect`](#particleeffect) of one emitter. The optional table `overrides` takes the keys of the [emitter options](#emitter-options) and replaces only the values it names, so the draw order and every other value it leaves out come from the effect. A composite effect raises `The particle effect holds several emitters, so create it with "particles2d.newSystem".`
+Creates a [`ParticleEmitter2D`](#particleemitter2d) from a loaded [`ParticleEffect2D`](#particleeffect2d) of one emitter. The optional table `overrides` takes the keys of the [emitter options](#emitter-options) and replaces only the values it names, so the draw order and every other value it leaves out come from the effect. A composite effect raises `The particle effect holds several emitters, so create it with "particles2d.newSystem".`
 
 ```lua
 local assets = require('haylen.assets')
@@ -678,9 +678,9 @@ scene.push({
 })
 ```
 
-## ParticleEffect
+## ParticleEffect2D
 
-A `ParticleEffect` is a loaded `.particles` file, the template of new emitters and systems. Two effect values compare equal with `==` when they are the same effect.
+A `ParticleEffect2D` is a loaded `.particles` file, the template of new emitters and systems. Two effect values compare equal with `==` when they are the same effect.
 
 ### Properties
 
@@ -701,13 +701,13 @@ for _, part in ipairs(explosion.parts) do
 end
 ```
 
-## ParticleSystem
+## ParticleSystem2D
 
-A `ParticleSystem` holds the emitters of an effect, which update, draw, move, scale, turn and restart together. It comes from `particles2d.newSystem`. Every emitter sits at its offset from the position of the system, turned and scaled with it, and draws in the order the effect lists it.
+A `ParticleSystem2D` holds the emitters of an effect, which update, draw, move, scale, turn and restart together. It comes from `particles2d.newSystem`. Every emitter sits at its offset from the position of the system, turned and scaled with it, and draws in the order the effect lists it.
 
 ### particles2d.newSystem(effect, options)
 
-Creates a [`ParticleSystem`](#particlesystem) from a loaded [`ParticleEffect`](#particleeffect). It makes one emitter for each entry of a composite effect, or one emitter for an effect of one emitter. The optional table `options` takes `seed`, the seed of the first emitter, from which the seeds of the others count up. Any other key raises `Unknown option "<key>".`
+Creates a [`ParticleSystem2D`](#particlesystem2d) from a loaded [`ParticleEffect2D`](#particleeffect2d). It makes one emitter for each entry of a composite effect, or one emitter for an effect of one emitter. The optional table `options` takes `seed`, the seed of the first emitter, from which the seeds of the others count up. Any other key raises `Unknown option "<key>".`
 
 ```lua
 local assets = require('haylen.assets')
@@ -747,7 +747,7 @@ Removes the live particles of every emitter.
 
 ### system:emitter(name)
 
-Returns the `ParticleEmitter` with the `name` of its entry in the composite file, or `nil`.
+Returns the `ParticleEmitter2D` with the `name` of its entry in the composite file, or `nil`.
 
 ### system:emitters()
 
@@ -784,13 +784,13 @@ scene.push({
 })
 ```
 
-## Trail
+## Trail2D
 
-A `Trail` is a ribbon from `particles2d.newTrail` that follows its position. It adds a point whenever its position moves `minDistance` away from the last point and drops the points older than its lifetime. While it emits, its head follows the position.
+A `Trail2D` is a ribbon from `particles2d.newTrail` that follows its position. It adds a point whenever its position moves `minDistance` away from the last point and drops the points older than its lifetime. While it emits, its head follows the position.
 
 ### particles2d.newTrail(options)
 
-Creates a [`Trail`](#trail), a ribbon that follows a moving point. The table `options` takes these keys, and any other key raises `Unknown option "<key>".`:
+Creates a [`Trail2D`](#trail2d), a ribbon that follows a moving point. The table `options` takes these keys, and any other key raises `Unknown option "<key>".`:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -885,9 +885,9 @@ scene.push({
 })
 ```
 
-## ImageShape
+## ImageShape2D
 
-An `ImageShape` holds the visible pixels of an image, which the `image` shape spawns on. Load it from an image file with `assets.load(path, 'imageShape2d', options)`, or decode it on a worker thread with `assets.loadAsync`. Two values compare equal with `==` when they are the same shape. The table `options` takes:
+An `ImageShape2D` holds the visible pixels of an image, which the `image` shape spawns on. Load it from an image file with `assets.load(path, 'imageShape2d', options)`, or decode it on a worker thread with `assets.loadAsync`. Two values compare equal with `==` when they are the same shape. The table `options` takes:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -931,6 +931,6 @@ dissolve:burst(400)
 | `The particle effect holds several emitters, so create it with "particles2d.newSystem".` | Raised by `particles2d.newEmitter`, as its section explains. |
 | `Unknown option "seed".` | Raised by `emitter:configure`, as its section explains. |
 | `This call needs a component of the type "particles2d".` | Raised by [Particles of nodes](#particles-of-nodes), as its section explains. |
-| `An image shape needs at least one pixel whose alpha reaches the threshold.` | Raised by [ImageShape](#imageshape), as its section explains. |
-| `The source of an image shape must lie inside the image.` | Raised by [ImageShape](#imageshape), as its section explains. |
+| `An image shape needs at least one pixel whose alpha reaches the threshold.` | Raised by [ImageShape](#imageshape2d), as its section explains. |
+| `The source of an image shape must lie inside the image.` | Raised by [ImageShape](#imageshape2d), as its section explains. |
 | `A sub-emitter cannot take as its overrides an options table that holds it.` | The `overrides` of a [sub-emitter](#sub-emitters) hold the table that the sub-emitter belongs to. |

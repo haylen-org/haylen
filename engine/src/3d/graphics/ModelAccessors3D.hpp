@@ -6,12 +6,12 @@
 #include <span>
 #include <string_view>
 
-#include "3d/gltf/MeshoptEncoder.hpp"
-#include "haylen/3d/gltf/Accessor.hpp"
-#include "haylen/3d/gltf/BufferView.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/DracoEncoder.hpp"
-#include "haylen/3d/gltf/Mesh.hpp"
+#include "3d/gltf/MeshoptEncoder3D.hpp"
+#include "haylen/3d/gltf/DracoEncoder3D.hpp"
+#include "haylen/3d/gltf/GltfAccessor3D.hpp"
+#include "haylen/3d/gltf/GltfBufferView3D.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfMesh3D.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 
 namespace haylen::graphics3d {
@@ -29,14 +29,14 @@ class ModelAccessors3D final {
     };
 
     // Gives the document its buffers. The encoder compresses the triangles of an export with Draco, and is null in every other one.
-    ModelAccessors3D(gltf::Document& target, const ModelExport3D& options, const gltf::DracoEncoder* encoder);
+    ModelAccessors3D(gltf::GltfDocument3D& target, const ModelExport3D& options, const gltf::DracoEncoder3D* encoder);
 
     [[nodiscard]] bool isQuantized() const noexcept {
         return quantize;
     }
 
     // Each returns the accessor of the data. The bounds are the least and the greatest value of each component, which glTF asks of positions and of the times of keys.
-    std::size_t addFloats(std::span<const float> values, gltf::Accessor::Type type, Use use, bool bounds = false);
+    std::size_t addFloats(std::span<const float> values, gltf::GltfAccessor3D::Type type, Use use, bool bounds = false);
     std::size_t addJoints(std::span<const std::uint16_t> values);
     std::size_t addWeights(std::span<const std::uint8_t> values);
     std::size_t addFlags(std::span<const std::uint8_t> values);
@@ -48,7 +48,7 @@ class ModelAccessors3D final {
     std::size_t addBytes(std::span<const std::byte> bytes);
 
     // Compresses the triangles of a primitive whose attributes, targets and indices stand in the document, in an export with Draco.
-    void compressTriangles(gltf::Mesh::Primitive& primitive);
+    void compressTriangles(gltf::GltfMesh3D::Primitive& primitive);
 
   private:
     static constexpr std::size_t kMaxShortVertices = 65535;
@@ -65,20 +65,20 @@ class ModelAccessors3D final {
         Values,
     };
 
-    [[nodiscard]] static gltf::Accessor makeAccessor(gltf::Accessor::ComponentType componentType, gltf::Accessor::Type type, std::size_t count);
-    std::size_t addNormalized(gltf::Accessor::ComponentType componentType, gltf::Accessor::Type type, std::size_t count, std::span<const std::byte> bytes);
-    std::size_t addAccessor(gltf::Accessor accessor, std::span<const std::byte> bytes, Part part);
-    gltf::BufferView& addView(std::span<const std::byte> bytes, std::size_t buffer);
-    gltf::BufferView& addStream(std::span<const std::byte> bytes, gltf::MeshoptEncoder::Mode mode, std::uint32_t stride);
+    [[nodiscard]] static gltf::GltfAccessor3D makeAccessor(gltf::GltfAccessor3D::ComponentType componentType, gltf::GltfAccessor3D::Type type, std::size_t count);
+    std::size_t addNormalized(gltf::GltfAccessor3D::ComponentType componentType, gltf::GltfAccessor3D::Type type, std::size_t count, std::span<const std::byte> bytes);
+    std::size_t addAccessor(gltf::GltfAccessor3D accessor, std::span<const std::byte> bytes, Part part);
+    gltf::GltfBufferView3D& addView(std::span<const std::byte> bytes, std::size_t buffer);
+    gltf::GltfBufferView3D& addStream(std::span<const std::byte> bytes, gltf::MeshoptEncoder3D::Mode mode, std::uint32_t stride);
 
     // Puts bytes on the next boundary of four bytes of a buffer and returns where they start.
     std::uint64_t append(std::size_t buffer, std::span<const std::uint8_t> bytes);
     void requireExtension(std::string_view name);
 
-    gltf::Document& document;
+    gltf::GltfDocument3D& document;
     bool quantize = false;
     bool streams = false;
-    const gltf::DracoEncoder* draco = nullptr;
+    const gltf::DracoEncoder3D* draco = nullptr;
 };
 
 } // namespace haylen::graphics3d

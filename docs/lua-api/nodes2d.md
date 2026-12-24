@@ -87,7 +87,7 @@ A block of text in a font at its node, whose world color multiplies the colors o
 
 #### frame2d
 
-A nine-slice frame of a size around its pivot, whose pieces turn and scale with its node. A size below `0` or a border scale that is not positive raises `A frame component needs a size of at least 0 and a positive border scale.`, borders that do not fit the source raise the error of [`graphics2d.newNineSlice`](graphics2d.md#nineslice), and pieces that are not nine raise `The pieces of a frame component are nine rectangles, row by row from the top-left corner.`.
+A nine-slice frame of a size around its pivot, whose pieces turn and scale with its node. A size below `0` or a border scale that is not positive raises `A frame component needs a size of at least 0 and a positive border scale.`, borders that do not fit the source raise the error of [`graphics2d.newNineSlice`](graphics2d.md#nineslice2d), and pieces that are not nine raise `The pieces of a frame component are nine rectangles, row by row from the top-left corner.`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -122,7 +122,7 @@ The particles of an effect or of one emitter, born at the place of their node, t
 
 #### light2d
 
-A light at its node, which `tree:draw()` draws into a [lit canvas](../2d/lighting.md#a-lit-canvas) and leaves out of any other canvas. The world transform of the node places and turns it, the size of the world scale stretches it, and the world color of the node multiplies its color. A node keeps its light next to what it shows, such as a torch with its sprite. A light whose reach is outside the view is left out. The properties have the meanings of a [`Light`](lighting2d.md#light), and a value out of its range raises the errors of a [`Light`](lighting2d.md#errors).
+A light at its node, which `tree:draw()` draws into a [lit canvas](../2d/lighting.md#a-lit-canvas) and leaves out of any other canvas. The world transform of the node places and turns it, the size of the world scale stretches it, and the world color of the node multiplies its color. A node keeps its light next to what it shows, such as a torch with its sprite. A light whose reach is outside the view is left out. The properties have the meanings of a [`Light2D`](lighting2d.md#light2d), and a value out of its range raises the errors of a [`Light2D`](lighting2d.md#errors).
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ An outline that blocks the lights with `castsShadows` of the lit canvas that `tr
 | --- | --- | --- | --- |
 | `points` | list of Vec2 | `{}` | The points of the outline in the space of the node. |
 | `closed` | boolean | `true` | Whether an edge joins the last point to the first one. |
-| `cull` | string | `'disabled'` | The edges that cast no shadow, as in an [`Occluder`](lighting2d.md#occluder). |
+| `cull` | string | `'disabled'` | The edges that cast no shadow, as in an [`Occluder2D`](lighting2d.md#occluder2d). |
 | `mask` | integer | `1` | The lights that the occluder blocks, by their `shadowMask`. |
 
 The occluders of visible nodes always draw, also outside the view, because a wall outside the view still shades what the view shows. So the count of drawn components does not fall for them.

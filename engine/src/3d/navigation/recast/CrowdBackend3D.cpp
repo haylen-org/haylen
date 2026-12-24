@@ -7,14 +7,14 @@
 #include <utility>
 
 #include "3d/navigation/NavigationDrawing3D.hpp"
-#include "3d/navigation/recast/CrowdState.hpp"
-#include "3d/navigation/recast/DetourVector.hpp"
+#include "3d/navigation/recast/CrowdState3D.hpp"
+#include "3d/navigation/recast/DetourVector3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 
 namespace haylen::navigation3d::recast {
 
-CrowdBackend3D::CrowdBackend3D(std::shared_ptr<NavMeshState> mesh, const Crowd3D::Options& options) : state(std::make_unique<CrowdState>(std::move(mesh), options)) {}
+CrowdBackend3D::CrowdBackend3D(std::shared_ptr<NavMeshState3D> mesh, const Crowd3D::Options& options) : state(std::make_unique<CrowdState3D>(std::move(mesh), options)) {}
 
 CrowdBackend3D::~CrowdBackend3D() = default;
 
@@ -24,7 +24,7 @@ std::size_t CrowdBackend3D::addFilter(const NavQueryFilter3D& filter) {
 }
 
 void CrowdBackend3D::setFilter(std::size_t index, const NavQueryFilter3D& filter) {
-    state->filters[index] = AreaFilter(filter);
+    state->filters[index] = AreaFilter3D(filter);
 }
 
 Crowd3D::AgentId CrowdBackend3D::addAgent(const Crowd3D::AgentOptions& options) {
@@ -33,10 +33,10 @@ Crowd3D::AgentId CrowdBackend3D::addAgent(const Crowd3D::AgentOptions& options) 
         ++slot;
     }
 
-    CrowdState::Agent& agent = state->agents[slot];
+    CrowdState3D::Agent& agent = state->agents[slot];
     agent.options = options;
 
-    const AreaFilter& filter = state->getFilter(agent);
+    const AreaFilter3D& filter = state->getFilter(agent);
     const auto [polygon, nearest] = state->findPlace(*state->getMainWorkspace().query, options.position, filter);
 
     agent.corridor.reset(polygon, nearest.data());
@@ -52,7 +52,7 @@ Crowd3D::AgentId CrowdBackend3D::addAgent(const Crowd3D::AgentOptions& options) 
     agent.position = nearest;
     agent.desiredSpeed = 0.0F;
     agent.state = polygon != 0 ? Crowd3D::AgentState::Walking : Crowd3D::AgentState::Invalid;
-    agent.target = CrowdState::Target::None;
+    agent.target = CrowdState3D::Target::None;
     agent.crossing = {};
     agent.generation = static_cast<std::uint16_t>(agent.generation + 1);
     if (agent.generation == 0) {
@@ -61,16 +61,16 @@ Crowd3D::AgentId CrowdBackend3D::addAgent(const Crowd3D::AgentOptions& options) 
     agent.active = true;
 
     state->rebuildIds();
-    return CrowdState::makeId(slot, agent.generation);
+    return CrowdState3D::makeId(slot, agent.generation);
 }
 
 // The walls near the agent are looked for again in its new range, and another filter plans the way to its target again.
 void CrowdBackend3D::setAgent(Crowd3D::AgentId id, const Crowd3D::AgentOptions& options) {
-    CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
+    CrowdState3D::Agent& agent = state->agents[state->requireSlot(id)];
     const bool replan = agent.options.filter != options.filter;
     agent.options = options;
     agent.boundary.reset();
-    if (replan && agent.target != CrowdState::Target::None && agent.target != CrowdState::Target::Velocity && agent.targetPolygon != 0) {
+    if (replan && agent.target != CrowdState3D::Target::None && agent.target != CrowdState3D::Target::Velocity && agent.targetPolygon != 0) {
         state->requestTarget(agent, agent.targetPolygon, agent.targetPosition, true);
     }
 }
@@ -95,7 +95,7 @@ const std::vector<Crowd3D::AgentId>& CrowdBackend3D::getAgents() const noexcept 
 }
 
 bool CrowdBackend3D::setTarget(Crowd3D::AgentId id, math::Vec3 target) {
-    CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
+    CrowdState3D::Agent& agent = state->agents[state->requireSlot(id)];
     const auto [polygon, nearest] = state->findPlace(*state->getMainWorkspace().query, target, state->getFilter(agent));
     if (polygon == 0) {
         return false;
@@ -106,20 +106,20 @@ bool CrowdBackend3D::setTarget(Crowd3D::AgentId id, math::Vec3 target) {
 }
 
 void CrowdBackend3D::setVelocity(Crowd3D::AgentId id, math::Vec3 velocity) {
-    CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
+    CrowdState3D::Agent& agent = state->agents[state->requireSlot(id)];
     agent.targetPolygon = 0;
-    agent.targetPosition = DetourVector::of(velocity);
+    agent.targetPosition = DetourVector3D::of(velocity);
     agent.pathRequest = DT_PATHQ_INVALID;
     agent.replan = false;
-    agent.target = CrowdState::Target::Velocity;
+    agent.target = CrowdState3D::Target::Velocity;
 }
 
 void CrowdBackend3D::clearTarget(Crowd3D::AgentId id) {
-    CrowdState::clearTarget(state->agents[state->requireSlot(id)]);
+    CrowdState3D::clearTarget(state->agents[state->requireSlot(id)]);
 }
 
 bool CrowdBackend3D::setPosition(Crowd3D::AgentId id, math::Vec3 position) {
-    CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
+    CrowdState3D::Agent& agent = state->agents[state->requireSlot(id)];
     const auto [polygon, nearest] = state->findPlace(*state->getMainWorkspace().query, position, state->getFilter(agent));
     if (polygon == 0) {
         return false;
@@ -139,14 +139,14 @@ bool CrowdBackend3D::setPosition(Crowd3D::AgentId id, math::Vec3 position) {
     agent.velocity = {};
     agent.crossing = {};
     agent.state = Crowd3D::AgentState::Walking;
-    if (agent.target != CrowdState::Target::None && agent.target != CrowdState::Target::Velocity && agent.targetPolygon != 0) {
+    if (agent.target != CrowdState3D::Target::None && agent.target != CrowdState3D::Target::Velocity && agent.targetPolygon != 0) {
         state->requestTarget(agent, agent.targetPolygon, agent.targetPosition, false);
     }
     return true;
 }
 
 bool CrowdBackend3D::completeLink(Crowd3D::AgentId id) {
-    CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
+    CrowdState3D::Agent& agent = state->agents[state->requireSlot(id)];
     if (!agent.crossing.active || !agent.crossing.waiting) {
         return false;
     }
@@ -168,37 +168,37 @@ void CrowdBackend3D::step(float deltaSeconds, core::JobSystem* jobs) {
         }
     }
 
-    state->forEachAgent(jobs, &CrowdState::checkPath, deltaSeconds);
+    state->forEachAgent(jobs, &CrowdState3D::checkPath, deltaSeconds);
     state->updateRequests();
     state->optimizeTopology(deltaSeconds);
 
     state->grid->clear();
     for (std::size_t index = 0; index < state->active.size(); ++index) {
-        const CrowdState::Agent& agent = state->agents[state->active[index]];
+        const CrowdState3D::Agent& agent = state->agents[state->active[index]];
         const float radius = agent.options.radius;
         state->grid->addItem(static_cast<unsigned short>(index), agent.position[0] - radius, agent.position[2] - radius, agent.position[0] + radius, agent.position[2] + radius);
     }
 
-    state->forEachAgent(jobs, &CrowdState::findNeighbors, deltaSeconds);
-    state->forEachAgent(jobs, &CrowdState::findCorners, deltaSeconds);
+    state->forEachAgent(jobs, &CrowdState3D::findNeighbors, deltaSeconds);
+    state->forEachAgent(jobs, &CrowdState3D::findCorners, deltaSeconds);
     state->enterLinks();
-    state->forEachAgent(jobs, &CrowdState::steer, deltaSeconds);
-    state->forEachAgent(jobs, &CrowdState::plan, deltaSeconds);
-    state->forEachAgent(jobs, &CrowdState::integrate, deltaSeconds);
-    for (int iteration = 0; iteration < CrowdState::kCollisionIterations; ++iteration) {
-        state->forEachAgent(jobs, &CrowdState::separate, deltaSeconds);
-        state->forEachAgent(jobs, &CrowdState::displace, deltaSeconds);
+    state->forEachAgent(jobs, &CrowdState3D::steer, deltaSeconds);
+    state->forEachAgent(jobs, &CrowdState3D::plan, deltaSeconds);
+    state->forEachAgent(jobs, &CrowdState3D::integrate, deltaSeconds);
+    for (int iteration = 0; iteration < CrowdState3D::kCollisionIterations; ++iteration) {
+        state->forEachAgent(jobs, &CrowdState3D::separate, deltaSeconds);
+        state->forEachAgent(jobs, &CrowdState3D::displace, deltaSeconds);
     }
-    state->forEachAgent(jobs, &CrowdState::constrain, deltaSeconds);
+    state->forEachAgent(jobs, &CrowdState3D::constrain, deltaSeconds);
     state->crossLinks(deltaSeconds);
 }
 
 math::Vec3 CrowdBackend3D::getPosition(Crowd3D::AgentId id) const {
-    return DetourVector::toVec3(state->agents[state->requireSlot(id)].position.data());
+    return DetourVector3D::toVec3(state->agents[state->requireSlot(id)].position.data());
 }
 
 math::Vec3 CrowdBackend3D::getVelocity(Crowd3D::AgentId id) const {
-    return DetourVector::toVec3(state->agents[state->requireSlot(id)].velocity.data());
+    return DetourVector3D::toVec3(state->agents[state->requireSlot(id)].velocity.data());
 }
 
 Crowd3D::AgentState CrowdBackend3D::getState(Crowd3D::AgentId id) const {
@@ -206,29 +206,29 @@ Crowd3D::AgentState CrowdBackend3D::getState(Crowd3D::AgentId id) const {
 }
 
 bool CrowdBackend3D::isPartial(Crowd3D::AgentId id) const {
-    const CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
-    return agent.target == CrowdState::Target::Failed || (agent.target != CrowdState::Target::None && agent.target != CrowdState::Target::Velocity && agent.partial);
+    const CrowdState3D::Agent& agent = state->agents[state->requireSlot(id)];
+    return agent.target == CrowdState3D::Target::Failed || (agent.target != CrowdState3D::Target::None && agent.target != CrowdState3D::Target::Velocity && agent.partial);
 }
 
 std::optional<math::Vec3> CrowdBackend3D::getTarget(Crowd3D::AgentId id) const {
-    const CrowdState::Agent& agent = state->agents[state->requireSlot(id)];
-    if (agent.target == CrowdState::Target::None || agent.target == CrowdState::Target::Velocity) {
+    const CrowdState3D::Agent& agent = state->agents[state->requireSlot(id)];
+    if (agent.target == CrowdState3D::Target::None || agent.target == CrowdState3D::Target::Velocity) {
         return std::nullopt;
     }
 
-    return DetourVector::toVec3(agent.targetPosition.data());
+    return DetourVector3D::toVec3(agent.targetPosition.data());
 }
 
 void CrowdBackend3D::readPositions(std::span<float> values) const {
     for (std::size_t index = 0; index < state->ids.size(); ++index) {
-        const CrowdState::Agent& agent = state->agents[state->ids[index] & 0xFFFFU];
+        const CrowdState3D::Agent& agent = state->agents[state->ids[index] & 0xFFFFU];
         std::copy(agent.position.begin(), agent.position.end(), values.begin() + static_cast<std::ptrdiff_t>(index * 3));
     }
 }
 
 void CrowdBackend3D::readVelocities(std::span<float> values) const {
     for (std::size_t index = 0; index < state->ids.size(); ++index) {
-        const CrowdState::Agent& agent = state->agents[state->ids[index] & 0xFFFFU];
+        const CrowdState3D::Agent& agent = state->agents[state->ids[index] & 0xFFFFU];
         std::copy(agent.velocity.begin(), agent.velocity.end(), values.begin() + static_cast<std::ptrdiff_t>(index * 3));
     }
 }
@@ -240,12 +240,12 @@ const std::vector<Crowd3D::LinkEntry>& CrowdBackend3D::getLinkEntries() const no
 // The agents draw from the moment they join the crowd until they leave it, whether the crowd steps or not.
 void CrowdBackend3D::debugDraw(const debug::DebugDrawClient& target) const {
     const math::Vec3 lift{0.0F, NavigationDrawing3D::kLift, 0.0F};
-    for (const CrowdState::Agent& agent : state->agents) {
+    for (const CrowdState3D::Agent& agent : state->agents) {
         if (!agent.active) {
             continue;
         }
 
-        const math::Vec3 position = DetourVector::toVec3(agent.position.data());
+        const math::Vec3 position = DetourVector3D::toVec3(agent.position.data());
         math::Color color = NavigationDrawing3D::kWalking;
         if (agent.state == Crowd3D::AgentState::OnLink) {
             color = NavigationDrawing3D::kOnLink;
@@ -254,22 +254,22 @@ void CrowdBackend3D::debugDraw(const debug::DebugDrawClient& target) const {
         }
 
         NavigationDrawing3D::drawCylinder(target, position, agent.options.radius, agent.options.height, NavigationDrawing3D::kRegular, color);
-        target.drawLine(position + lift, position + lift + DetourVector::toVec3(agent.velocity.data()), NavigationDrawing3D::kRegular, NavigationDrawing3D::kVelocity);
-        if (agent.target == CrowdState::Target::None || agent.target == CrowdState::Target::Velocity) {
+        target.drawLine(position + lift, position + lift + DetourVector3D::toVec3(agent.velocity.data()), NavigationDrawing3D::kRegular, NavigationDrawing3D::kVelocity);
+        if (agent.target == CrowdState3D::Target::None || agent.target == CrowdState3D::Target::Velocity) {
             continue;
         }
 
         // The path runs from the agent through the corners ahead of it, and the target shows as a cross where the path should end.
         math::Vec3 previous = position + lift;
         for (std::size_t corner = 0; corner < agent.cornerCount; ++corner) {
-            const math::Vec3 next = DetourVector::toVec3(&agent.corners[corner * 3]) + lift;
+            const math::Vec3 next = DetourVector3D::toVec3(&agent.corners[corner * 3]) + lift;
             target.drawLine(previous, next, NavigationDrawing3D::kRegular, NavigationDrawing3D::kPath);
             previous = next;
         }
 
-        const bool partial = agent.target == CrowdState::Target::Failed || agent.partial;
+        const bool partial = agent.target == CrowdState3D::Target::Failed || agent.partial;
         const math::Color goal = partial ? NavigationDrawing3D::kInvalid : NavigationDrawing3D::kPath;
-        const math::Vec3 point = DetourVector::toVec3(agent.targetPosition.data()) + lift;
+        const math::Vec3 point = DetourVector3D::toVec3(agent.targetPosition.data()) + lift;
         const float size = agent.options.radius * 0.5F;
         target.drawLine(point - math::Vec3{size, 0.0F, size}, point + math::Vec3{size, 0.0F, size}, NavigationDrawing3D::kThick, goal);
         target.drawLine(point - math::Vec3{size, 0.0F, -size}, point + math::Vec3{size, 0.0F, -size}, NavigationDrawing3D::kThick, goal);

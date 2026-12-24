@@ -28,7 +28,7 @@ class GeneratorInputs3D final {
 
     // A box of blocks with what fills it: its lowest corner in the world, its layers and its veins, whose voxels lie in the box.
     struct BlockBox {
-        spatial3d::Cell first{};
+        spatial3d::Cell3D first{};
         int height = 0;
         std::vector<VoxelVolume3D::Layer> layers{};
         std::vector<VoxelVolume3D::Veins> veins{};

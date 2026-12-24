@@ -18,38 +18,38 @@
 namespace haylen::graphics3d {
 
 ModelParts3D::ModelParts3D(Model3D source, const ModelNodes3D& tree, const ModelInstancer3D::Types& kinds, ModelCopies3D& store, ModelMedia3D& playing) : model(std::move(source)), nodes(tree), types(kinds), copies(store), media(playing) {
-    const gltf::Document& objects = *model.getObjects();
+    const gltf::GltfDocument3D& objects = *model.getObjects();
     cameras = objects.cameras;
     lights = objects.lights;
     imageLights = objects.imageLights;
-    for (const gltf::Node& node : objects.nodes) {
+    for (const gltf::GltfNode3D& node : objects.nodes) {
         profileLights.push_back(node.profileLight);
     }
 }
 
-math::Vec4 ModelParts3D::read(const gltf::AnimationPointer& pointer) const {
-    using Property = gltf::AnimationPointer::Property;
-    if (pointer.object == gltf::AnimationPointer::Object::Material) {
+math::Vec4 ModelParts3D::read(const gltf::GltfAnimationPointer3D& pointer) const {
+    using Property = gltf::GltfAnimationPointer3D::Property;
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::Material) {
         return MaterialPointer3D::read(copies.getShownMaterial(ModelRoot3D::of(nodes.getRoot()), pointer.index).getOptions(), pointer);
     }
 
-    if (pointer.object == gltf::AnimationPointer::Object::Texture) {
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::Texture) {
         const ModelRoot3D root = ModelRoot3D::of(nodes.getRoot());
         const bool loop = pointer.property == Property::VideoLoop;
         const float value = loop ? (media.videos.isLooping(root, pointer.index) ? 1.0F : 0.0F) : static_cast<float>(media.videos.getPlayhead(root, pointer.index));
         return {value, 0.0F, 0.0F, 0.0F};
     }
 
-    if (pointer.object == gltf::AnimationPointer::Object::AudioSource || pointer.object == gltf::AnimationPointer::Object::AudioNode) {
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::AudioSource || pointer.object == gltf::GltfAnimationPointer3D::Object::AudioNode) {
         return {media.voices.read(ModelRoot3D::of(nodes.getRoot()), pointer), 0.0F, 0.0F, 0.0F};
     }
 
-    if (pointer.object == gltf::AnimationPointer::Object::Camera) {
-        gltf::Camera camera = cameras.at(pointer.index);
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::Camera) {
+        gltf::GltfCamera3D camera = cameras.at(pointer.index);
         return {findCameraValue(camera, pointer.property), 0.0F, 0.0F, 0.0F};
     }
 
-    const gltf::Light& light = lights.at(pointer.index);
+    const gltf::GltfLight3D& light = lights.at(pointer.index);
     switch (pointer.property) {
     case Property::Color:
         return {light.color.x, light.color.y, light.color.z, 0.0F};
@@ -64,20 +64,20 @@ math::Vec4 ModelParts3D::read(const gltf::AnimationPointer& pointer) const {
     }
 }
 
-bool ModelParts3D::write(const gltf::AnimationPointer& pointer, math::Vec4 value) {
-    if (pointer.object == gltf::AnimationPointer::Object::Material) {
+bool ModelParts3D::write(const gltf::GltfAnimationPointer3D& pointer, math::Vec4 value) {
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::Material) {
         return writeMaterial(pointer, value);
     }
 
-    if (pointer.object == gltf::AnimationPointer::Object::Texture) {
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::Texture) {
         return writeVideo(pointer, value.x);
     }
 
-    if (pointer.object == gltf::AnimationPointer::Object::AudioSource || pointer.object == gltf::AnimationPointer::Object::AudioNode) {
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::AudioSource || pointer.object == gltf::GltfAnimationPointer3D::Object::AudioNode) {
         return media.voices.write(ModelRoot3D::of(nodes.getRoot()), pointer, value.x);
     }
 
-    if (pointer.object == gltf::AnimationPointer::Object::Light) {
+    if (pointer.object == gltf::GltfAnimationPointer3D::Object::Light) {
         if (!writeLight(lights.at(pointer.index), pointer, value)) {
             return false;
         }
@@ -86,7 +86,7 @@ bool ModelParts3D::write(const gltf::AnimationPointer& pointer, math::Vec4 value
         return true;
     }
 
-    gltf::Camera& camera = cameras.at(pointer.index);
+    gltf::GltfCamera3D& camera = cameras.at(pointer.index);
     if (!fits(camera, pointer.property, value.x)) {
         return false;
     }
@@ -97,7 +97,7 @@ bool ModelParts3D::write(const gltf::AnimationPointer& pointer, math::Vec4 value
 }
 
 // A node with a punctual light besides holds the light of its profile on the child that the model places after the nodes of the file.
-bool ModelParts3D::setProfileLight(std::size_t node, const gltf::Node::ProfileLight& value) {
+bool ModelParts3D::setProfileLight(std::size_t node, const gltf::GltfNode3D::ProfileLight& value) {
     if (value.multiplier < 0.0F || std::min({value.color.x, value.color.y, value.color.z}) < 0.0F) {
         return false;
     }
@@ -133,10 +133,10 @@ bool ModelParts3D::setImageLight(std::size_t light, float intensity, math::Quat 
         return false;
     }
 
-    gltf::ImageLight& entry = imageLights.at(light);
+    gltf::GltfImageLight3D& entry = imageLights.at(light);
     entry.intensity = intensity;
     entry.rotation = rotation;
-    const gltf::Document& objects = *model.getObjects();
+    const gltf::GltfDocument3D& objects = *model.getObjects();
     const bool shows = !objects.scenes.empty() && objects.scenes[objects.scene.value_or(0)].imageLight == light;
     if (shows && model.getEnvironment()) {
         lighting3d::Environment3D environment = *model.getEnvironment();
@@ -151,8 +151,8 @@ bool ModelParts3D::setImageLight(std::size_t light, float intensity, math::Quat 
 }
 
 // A pointer names a property of the projection that its camera has, and the aspect ratio and the far plane of a perspective only where the file gives them.
-float& ModelParts3D::findCameraValue(gltf::Camera& camera, gltf::AnimationPointer::Property property) {
-    using Property = gltf::AnimationPointer::Property;
+float& ModelParts3D::findCameraValue(gltf::GltfCamera3D& camera, gltf::GltfAnimationPointer3D::Property property) {
+    using Property = gltf::GltfAnimationPointer3D::Property;
     switch (property) {
     case Property::OrthographicXmag:
         return camera.orthographic.xmag;
@@ -173,9 +173,9 @@ float& ModelParts3D::findCameraValue(gltf::Camera& camera, gltf::AnimationPointe
     }
 }
 
-bool ModelParts3D::fits(const gltf::Camera& camera, gltf::AnimationPointer::Property property, float value) noexcept {
-    using Property = gltf::AnimationPointer::Property;
-    if (camera.type == gltf::Camera::Type::Orthographic) {
+bool ModelParts3D::fits(const gltf::GltfCamera3D& camera, gltf::GltfAnimationPointer3D::Property property, float value) noexcept {
+    using Property = gltf::GltfAnimationPointer3D::Property;
+    if (camera.type == gltf::GltfCamera3D::Type::Orthographic) {
         const bool plane = property == Property::OrthographicZnear || property == Property::OrthographicZfar;
         return plane ? value >= 0.0F : value > 0.0F;
     }
@@ -183,8 +183,8 @@ bool ModelParts3D::fits(const gltf::Camera& camera, gltf::AnimationPointer::Prop
     return value > 0.0F && (property != Property::PerspectiveYfov || value < math::Math::kPi);
 }
 
-bool ModelParts3D::writeLight(gltf::Light& light, const gltf::AnimationPointer& pointer, math::Vec4 value) const {
-    using Property = gltf::AnimationPointer::Property;
+bool ModelParts3D::writeLight(gltf::GltfLight3D& light, const gltf::GltfAnimationPointer3D& pointer, math::Vec4 value) const {
+    using Property = gltf::GltfAnimationPointer3D::Property;
     switch (pointer.property) {
     case Property::Color:
         if (std::min({value.x, value.y, value.z}) < 0.0F) {
@@ -218,9 +218,9 @@ bool ModelParts3D::writeLight(gltf::Light& light, const gltf::AnimationPointer& 
     }
 }
 
-bool ModelParts3D::writeVideo(const gltf::AnimationPointer& pointer, float value) const {
+bool ModelParts3D::writeVideo(const gltf::GltfAnimationPointer3D& pointer, float value) const {
     const ModelRoot3D root = ModelRoot3D::of(nodes.getRoot());
-    if (pointer.property == gltf::AnimationPointer::Property::VideoLoop) {
+    if (pointer.property == gltf::GltfAnimationPointer3D::Property::VideoLoop) {
         media.videos.setLooping(root, pointer.index, value != 0.0F);
         return true;
     }
@@ -234,7 +234,7 @@ bool ModelParts3D::writeVideo(const gltf::AnimationPointer& pointer, float value
 }
 
 // The material of this copy alone takes the value, and what the material refuses leaves it as it was.
-bool ModelParts3D::writeMaterial(const gltf::AnimationPointer& pointer, math::Vec4 value) const {
+bool ModelParts3D::writeMaterial(const gltf::GltfAnimationPointer3D& pointer, math::Vec4 value) const {
     Material3D material = copies.getAnimatedMaterial(ModelRoot3D::of(nodes.getRoot()), pointer.index);
     Material3D::Options options = material.getOptions();
     MaterialPointer3D::write(options, pointer, value);
@@ -252,13 +252,13 @@ bool ModelParts3D::writeMaterial(const gltf::AnimationPointer& pointer, math::Ve
 }
 
 void ModelParts3D::showCamera(std::size_t camera) const {
-    const gltf::Camera& source = cameras[camera];
+    const gltf::GltfCamera3D& source = cameras[camera];
     const ModelData3D::Camera view = ModelData3D::readCamera(source);
     if (view.nearPlane >= view.farPlane) {
         return;
     }
 
-    const std::vector<gltf::Node>& all = model.getObjects()->nodes;
+    const std::vector<gltf::GltfNode3D>& all = model.getObjects()->nodes;
     for (std::size_t node = 0; node < all.size(); ++node) {
         const nodes3d::Node3D& placed = nodes.getPlaced(node);
         const nodes::Component component = all[node].camera == camera && placed.isValid() ? placed.findComponent(types.camera) : nodes::Component();
@@ -276,13 +276,13 @@ void ModelParts3D::showCamera(std::size_t camera) const {
 }
 
 void ModelParts3D::showLight(std::size_t light) const {
-    const gltf::Light& source = lights[light];
-    if (source.type == gltf::Light::Type::Spot && source.spot.innerConeAngle >= source.spot.outerConeAngle) {
+    const gltf::GltfLight3D& source = lights[light];
+    if (source.type == gltf::GltfLight3D::Type::Spot && source.spot.innerConeAngle >= source.spot.outerConeAngle) {
         return;
     }
 
     const lighting3d::Light3D made = ModelData3D::readLight(source);
-    const std::vector<gltf::Node>& all = model.getObjects()->nodes;
+    const std::vector<gltf::GltfNode3D>& all = model.getObjects()->nodes;
     for (std::size_t node = 0; node < all.size(); ++node) {
         const nodes3d::Node3D& placed = nodes.getPlaced(node);
         const nodes::Component component = all[node].light == light && placed.isValid() ? placed.findComponent(types.light) : nodes::Component();

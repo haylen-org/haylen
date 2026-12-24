@@ -5,10 +5,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/Boat3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
@@ -17,7 +17,7 @@ class PhysicsBoat3DTest : public ::testing::Test {
     static constexpr float kStep = 1.0F / 60.0F;
 
     // A hull of 2 by 1 by 5 meters of wood light enough to float with a third of it under the surface, which faces negative z.
-    Body addHull(World& world) const {
+    Body3D addHull(PhysicsWorld3D& world) const {
         const std::shared_ptr<const CollisionShape3D> hull = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 5.0F}}, .density = 300.0F});
         return world.addBody({.shape = hull, .position = {0.0F, 0.5F, 0.0F}});
     }
@@ -28,17 +28,17 @@ class PhysicsBoat3DTest : public ::testing::Test {
     }
 
     // A boat whose propeller sits under the stern.
-    static Boat3D::Options boatOptions(const Body& hull) {
+    static Boat3D::Options boatOptions(const Body3D& hull) {
         return {.body = hull, .thrustPoint = {0.0F, -0.4F, 2.4F}, .maxThrust = 12000.0F};
     }
 
-    static void run(World& world, int steps) {
+    static void run(PhysicsWorld3D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
     }
 
-    [[nodiscard]] static float uprightness(const Body& hull) {
+    [[nodiscard]] static float uprightness(const Body3D& hull) {
         return hull.getRotation().rotate({0.0F, 1.0F, 0.0F}).y;
     }
 
@@ -53,13 +53,13 @@ class PhysicsBoat3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 // The boat without input acts on nothing, so the hull settles level in still water and sleeps on.
 TEST_F(PhysicsBoat3DTest, FloatsLevelAtRestAndSleepsInStillWater) {
-    World world({}, backend);
-    const Body hull = addHull(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D hull = addHull(world);
     ForceField3D lake(world, water());
     Boat3D boat(world, lake, boatOptions(hull));
 
@@ -76,8 +76,8 @@ TEST_F(PhysicsBoat3DTest, FloatsLevelAtRestAndSleepsInStillWater) {
 
 // The propeller pushes the hull straight ahead, and the rudder turns it clockwise as seen from above when it steers right.
 TEST_F(PhysicsBoat3DTest, GoesWhereItPointsAndTurnsWhereItSteers) {
-    World world({}, backend);
-    const Body hull = addHull(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D hull = addHull(world);
     ForceField3D lake(world, water());
     Boat3D boat(world, lake, boatOptions(hull));
     run(world, 120);
@@ -102,8 +102,8 @@ TEST_F(PhysicsBoat3DTest, GoesWhereItPointsAndTurnsWhereItSteers) {
 
 // A hull moving as fast across as along loses its speed across at the rate of 2 a second and along at 0.1, while the drags of the water and of the body take the same share of both, so after a second the speed across is e^-1.9 of the speed along.
 TEST_F(PhysicsBoat3DTest, HoldsItsHullAcrossMoreThanAlongIt) {
-    World world({}, backend);
-    Body hull = addHull(world);
+    PhysicsWorld3D world({}, backend);
+    Body3D hull = addHull(world);
     ForceField3D lake(world, water());
     Boat3D boat(world, lake, boatOptions(hull));
     run(world, 120);
@@ -116,8 +116,8 @@ TEST_F(PhysicsBoat3DTest, HoldsItsHullAcrossMoreThanAlongIt) {
 
 // The drags of the hull hold it to the water that moves under it, so a boat without thrust drifts with the current of the flow map.
 TEST_F(PhysicsBoat3DTest, DriftsWithTheCurrentOfTheFlowMap) {
-    World world({}, backend);
-    const Body hull = addHull(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D hull = addHull(world);
     ForceField3D::Options options = water();
     options.flowMap = {{2.0F, 0.0F}};
     options.flowMapColumns = 1;
@@ -128,8 +128,8 @@ TEST_F(PhysicsBoat3DTest, DriftsWithTheCurrentOfTheFlowMap) {
 }
 
 TEST_F(PhysicsBoat3DTest, SlowsDownWhenTheThrustStops) {
-    World world({}, backend);
-    const Body hull = addHull(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D hull = addHull(world);
     ForceField3D lake(world, water());
     Boat3D boat(world, lake, boatOptions(hull));
     run(world, 120);
@@ -145,8 +145,8 @@ TEST_F(PhysicsBoat3DTest, SlowsDownWhenTheThrustStops) {
 
 // A propeller out of the water pushes nothing.
 TEST_F(PhysicsBoat3DTest, PushesOnlyWhileItsPropellerIsUnderTheSurface) {
-    World world({.gravity = {}}, backend);
-    const Body hull = addHull(world);
+    PhysicsWorld3D world({.gravity = {}}, backend);
+    const Body3D hull = addHull(world);
     ForceField3D lake(world, water());
     Boat3D::Options options = boatOptions(hull);
     options.thrustPoint = {0.0F, 2.0F, 2.4F};
@@ -158,11 +158,11 @@ TEST_F(PhysicsBoat3DTest, PushesOnlyWhileItsPropellerIsUnderTheSurface) {
 }
 
 TEST_F(PhysicsBoat3DTest, RefusesOptionsWithSentencesThatNameThem) {
-    World world({}, backend);
-    const Body hull = addHull(world);
+    PhysicsWorld3D world({}, backend);
+    const Body3D hull = addHull(world);
     ForceField3D lake(world, water());
     ForceField3D wind(world, {.kind = ForceField3D::Kind::Wind, .radius = 10.0F});
-    const Body pier = world.addBody({.type = Body::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}}), .position = {10.0F, 0.0F, 0.0F}});
+    const Body3D pier = world.addBody({.type = Body3D::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}}), .position = {10.0F, 0.0F, 0.0F}});
 
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(Boat3D(world, lake, boatOptions(pier))); }), "A 3D boat needs the option \"body\", a live dynamic body of its world.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(Boat3D(world, wind, boatOptions(hull))); }), "A 3D boat floats on water, a force field of the kind \"buoyancy\" of its world.");

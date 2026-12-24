@@ -8,8 +8,8 @@
 #include <utility>
 
 #include "3d/physics/VehicleHelper3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/TrackedVehicleMotion3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 
 namespace haylen::physics3d {
 
@@ -23,12 +23,12 @@ void TrackedVehicle3D::describe(core::TypeBuilder<TrackedVehicle3D>& type) {
 }
 
 // The chassis is a body of the world that the vehicle owns, so the world counts it and the vehicle takes it out again.
-TrackedVehicle3D::TrackedVehicle3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+TrackedVehicle3D::TrackedVehicle3D(PhysicsWorld3D& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
 
-    const Body::Options chassis = VehicleHelper3D::describeChassis(options);
+    const Body3D::Options chassis = VehicleHelper3D::describeChassis(options);
     check(options);
     options.rotation = chassis.rotation;
     body = world.addBody(chassis);
@@ -148,7 +148,7 @@ VehicleWheelState3D TrackedVehicle3D::getWheel(std::size_t index) const {
     return state;
 }
 
-Body TrackedVehicle3D::getBody() const {
+Body3D TrackedVehicle3D::getBody() const {
     requireLive();
     return body;
 }

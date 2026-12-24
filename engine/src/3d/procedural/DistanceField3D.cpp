@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/3d/spatial/MeshBvh.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Triangle3D.hpp"
@@ -104,7 +104,7 @@ class DistanceField3D::Probe final {
 // Where the rows of samples along x pass the triangles of a closed mesh. A row enters a closed part where a triangle shows it the front and leaves it where one shows it the back, so a sample lies inside while the row entered more parts than it left, however many of them overlap.
 class DistanceField3D::Crossings final {
   public:
-    Crossings(const spatial3d::MeshBvh& value, float spacing) : mesh(value), bounds(value.getBounds()), margin(spacing * 0.5F) {}
+    Crossings(const spatial3d::MeshBvh3D& value, float spacing) : mesh(value), bounds(value.getBounds()), margin(spacing * 0.5F) {}
 
     // Starts the row through the place, up to the end along x, before anything that it advances to.
     void startRow(math::Vec3 place, float end) {
@@ -167,7 +167,7 @@ class DistanceField3D::Crossings final {
         return isBeside ? (rises ? 1 : -1) : 0;
     }
 
-    const spatial3d::MeshBvh& mesh;
+    const spatial3d::MeshBvh3D& mesh;
     std::optional<math::Box3D> bounds;
     float margin = 0.0F;
     std::vector<std::uint32_t> triangles;
@@ -425,8 +425,8 @@ std::optional<math::Box3D> DistanceField3D::apply(const Edit& edit) {
 }
 
 void DistanceField3D::Changes::add(int x, int y, int z) noexcept {
-    highest = lowest ? spatial3d::Cell{std::max(highest.x, x), std::max(highest.y, y), std::max(highest.z, z)} : spatial3d::Cell{x, y, z};
-    lowest = lowest ? spatial3d::Cell{std::min(lowest->x, x), std::min(lowest->y, y), std::min(lowest->z, z)} : spatial3d::Cell{x, y, z};
+    highest = lowest ? spatial3d::Cell3D{std::max(highest.x, x), std::max(highest.y, y), std::max(highest.z, z)} : spatial3d::Cell3D{x, y, z};
+    lowest = lowest ? spatial3d::Cell3D{std::min(lowest->x, x), std::min(lowest->y, y), std::min(lowest->z, z)} : spatial3d::Cell3D{x, y, z};
 }
 
 std::optional<math::Box3D> DistanceField3D::finish(const Changes& changes) noexcept {
@@ -443,7 +443,7 @@ std::optional<math::Box3D> DistanceField3D::finish(const Changes& changes) noexc
     return math::Box3D{math::Vec3::max(changed.min, bounds.min), math::Vec3::min(changed.max, bounds.max)};
 }
 
-std::optional<math::Box3D> DistanceField3D::addMesh(const spatial3d::MeshBvh& mesh) {
+std::optional<math::Box3D> DistanceField3D::addMesh(const spatial3d::MeshBvh3D& mesh) {
     Crossings crossings(mesh, options.spacing);
     const Cells samples = getSamples();
     Changes changes;
@@ -453,7 +453,7 @@ std::optional<math::Box3D> DistanceField3D::addMesh(const spatial3d::MeshBvh& me
             for (int x = samples.first.x; x < samples.end.x; ++x) {
                 const math::Vec3 place = getPlace(x, y, z);
                 const bool isInside = crossings.advance(place.x);
-                const std::optional<spatial3d::MeshBvh::ClosestPoint> closest = mesh.closestPoint(place, options.band);
+                const std::optional<spatial3d::MeshBvh3D::ClosestPoint> closest = mesh.closestPoint(place, options.band);
                 const float distance = closest ? closest->distance : options.band;
                 float& value = values[getIndex(x, y, z)];
                 if (const float joined = std::min(value, clampToBand(isInside ? -distance : distance)); joined != value) {
@@ -547,7 +547,7 @@ float DistanceField3D::measure(math::Vec3 point) const noexcept {
 // The slope of the blend along each side of the cell, which the four edges of that side give.
 math::Vec3 DistanceField3D::getNormal(math::Vec3 point) const noexcept {
     const Corner corner = findCorner(point);
-    const spatial3d::Cell& cell = corner.cell;
+    const spatial3d::Cell3D& cell = corner.cell;
     const math::Vec3& share = corner.share;
 
     // clang-format off
@@ -615,8 +615,8 @@ std::optional<DistanceField3D> DistanceField3D::copyRegion(const math::Box3D& re
     }
 
     const Cells all = getSamples();
-    const spatial3d::Cell start{std::max(cells->first.x - kMargin, all.first.x), std::max(cells->first.y - kMargin, all.first.y), std::max(cells->first.z - kMargin, all.first.z)};
-    const spatial3d::Cell end{std::min(cells->end.x + 1 + kMargin, all.end.x), std::min(cells->end.y + 1 + kMargin, all.end.y), std::min(cells->end.z + 1 + kMargin, all.end.z)};
+    const spatial3d::Cell3D start{std::max(cells->first.x - kMargin, all.first.x), std::max(cells->first.y - kMargin, all.first.y), std::max(cells->first.z - kMargin, all.first.z)};
+    const spatial3d::Cell3D end{std::min(cells->end.x + 1 + kMargin, all.end.x), std::min(cells->end.y + 1 + kMargin, all.end.y), std::min(cells->end.z + 1 + kMargin, all.end.z)};
 
     Options part = options;
     part.width = end.x - start.x;

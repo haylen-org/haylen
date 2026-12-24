@@ -5,10 +5,10 @@
 #include <optional>
 #include <utility>
 
-#include "3d/gltf/Quantizer.hpp"
+#include "3d/gltf/Quantizer3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
-#include "haylen/3d/gltf/AnimationPointer.hpp"
-#include "haylen/3d/gltf/Material.hpp"
+#include "haylen/3d/gltf/GltfAnimationPointer3D.hpp"
+#include "haylen/3d/gltf/GltfMaterial3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 
@@ -44,12 +44,12 @@ void ModelMeshes3D::write(ModelPlan3D& plan, std::size_t mesh, ModelAccessors3D&
 // The attributes of a primitive go in the order of their names.
 void ModelMeshes3D::writeSubmesh(const MeshData3D::Submesh& submesh) {
     using Semantic = MeshData3D::Semantic;
-    using Type = gltf::Accessor::Type;
+    using Type = gltf::GltfAccessor3D::Type;
     using Use = ModelAccessors3D::Use;
     collectVertices(submesh);
 
     // A submesh past the last material draws with the last one.
-    gltf::Mesh::Primitive primitive;
+    gltf::GltfMesh3D::Primitive primitive;
     const std::size_t material = source.materials[std::min<std::size_t>(submesh.material, source.materials.size() - 1)];
     primitive.material = material;
     if (data.has(Semantic::Color)) {
@@ -70,7 +70,7 @@ void ModelMeshes3D::writeSubmesh(const MeshData3D::Submesh& submesh) {
     }
 
     addCoordinates(primitive, material);
-    std::ranges::sort(primitive.attributes, {}, &gltf::Mesh::Attribute::name);
+    std::ranges::sort(primitive.attributes, {}, &gltf::GltfMesh3D::Attribute::name);
     addTargets(primitive);
     primitive.indices = accessors.addIndices(indices, vertices.size());
     accessors.compressTriangles(primitive);
@@ -96,8 +96,8 @@ void ModelMeshes3D::collectVertices(const MeshData3D::Submesh& submesh) {
     }
 }
 
-void ModelMeshes3D::addAttribute(gltf::Mesh::Primitive& primitive, const Attribute& attribute) {
-    const std::size_t components = gltf::Accessor::getComponentCount(attribute.type);
+void ModelMeshes3D::addAttribute(gltf::GltfMesh3D::Primitive& primitive, const Attribute& attribute) {
+    const std::size_t components = gltf::GltfAccessor3D::getComponentCount(attribute.type);
     std::vector<float> values;
     values.reserve(vertices.size() * components);
     for (const std::uint32_t vertex : vertices) {
@@ -109,19 +109,19 @@ void ModelMeshes3D::addAttribute(gltf::Mesh::Primitive& primitive, const Attribu
 }
 
 // A mesh reads zeros for a set of texture coordinates that it lacks, while glTF needs every set that a material reads and no set without the ones before it.
-void ModelMeshes3D::addCoordinates(gltf::Mesh::Primitive& primitive, std::size_t material) {
+void ModelMeshes3D::addCoordinates(gltf::GltfMesh3D::Primitive& primitive, std::size_t material) {
     std::size_t sets = data.has(MeshData3D::Semantic::Uv1) ? 2 : data.has(MeshData3D::Semantic::Uv0) ? 1 : 0;
-    const gltf::Material& read = plan.document.materials[material];
-    const auto count = [&sets](const gltf::Material::TextureInfo& texture) { sets = std::max<std::size_t>(sets, texture.texCoord + 1); };
-    for (const gltf::AnimationPointer::Texture slot : core::EnumNames<gltf::AnimationPointer::Texture>::values()) {
-        if (const gltf::Material::TextureInfo* texture = gltf::AnimationPointer::getTexture(read, slot)) {
+    const gltf::GltfMaterial3D& read = plan.document.materials[material];
+    const auto count = [&sets](const gltf::GltfMaterial3D::TextureInfo& texture) { sets = std::max<std::size_t>(sets, texture.texCoord + 1); };
+    for (const gltf::GltfAnimationPointer3D::Texture slot : core::EnumNames<gltf::GltfAnimationPointer3D::Texture>::values()) {
+        if (const gltf::GltfMaterial3D::TextureInfo* texture = gltf::GltfAnimationPointer3D::getTexture(read, slot)) {
             count(*texture);
         }
     }
 
     if (read.lightMap) {
         count(read.lightMap->texture);
-        for (const std::optional<gltf::Material::TextureInfo>* texture : {&read.lightMap->directionTexture, &read.lightMap->shadowMaskTexture}) {
+        for (const std::optional<gltf::GltfMaterial3D::TextureInfo>* texture : {&read.lightMap->directionTexture, &read.lightMap->shadowMaskTexture}) {
             if (texture->has_value()) {
                 count(**texture);
             }
@@ -132,17 +132,17 @@ void ModelMeshes3D::addCoordinates(gltf::Mesh::Primitive& primitive, std::size_t
     for (std::size_t set = 0; set < std::min(sets, kSets.size()); ++set) {
         const std::string name = "TEXCOORD_" + std::to_string(set);
         if (data.has(kSets[set])) {
-            addAttribute(primitive, {.name = name, .semantic = kSets[set], .type = gltf::Accessor::Type::Vec2, .use = ModelAccessors3D::Use::Fractions});
+            addAttribute(primitive, {.name = name, .semantic = kSets[set], .type = gltf::GltfAccessor3D::Type::Vec2, .use = ModelAccessors3D::Use::Fractions});
             continue;
         }
 
         const std::vector<float> zeros(vertices.size() * 2, 0.0F);
-        primitive.attributes.push_back({.name = name, .accessor = accessors.addFloats(zeros, gltf::Accessor::Type::Vec2, ModelAccessors3D::Use::Fractions)});
+        primitive.attributes.push_back({.name = name, .accessor = accessors.addFloats(zeros, gltf::GltfAccessor3D::Type::Vec2, ModelAccessors3D::Use::Fractions)});
     }
 }
 
 // The weights of a vertex add up to one, and a joint without weight is joint 0, as glTF asks.
-void ModelMeshes3D::addWeights(gltf::Mesh::Primitive& primitive) {
+void ModelMeshes3D::addWeights(gltf::GltfMesh3D::Primitive& primitive) {
     const std::optional<animation3d::SkinWeights3D>& packed = source.kept->skinWeights;
     const std::size_t influences = packed ? packed->getInfluenceCount() : 4;
     std::vector<std::uint16_t> joints;
@@ -166,7 +166,7 @@ void ModelMeshes3D::addWeights(gltf::Mesh::Primitive& primitive) {
         joints.insert(joints.end(), names.begin(), names.end());
     }
 
-    const std::vector<std::uint8_t> bytes = accessors.isQuantized() ? gltf::Quantizer::toWeightBytes(weights, influences) : std::vector<std::uint8_t>();
+    const std::vector<std::uint8_t> bytes = accessors.isQuantized() ? gltf::Quantizer3D::toWeightBytes(weights, influences) : std::vector<std::uint8_t>();
     for (std::size_t place = 0; place < joints.size(); ++place) {
         const bool weighs = bytes.empty() ? weights[place] > 0.0F : bytes[place] > 0;
         joints[place] = weighs ? joints[place] : std::uint16_t{0};
@@ -174,18 +174,18 @@ void ModelMeshes3D::addWeights(gltf::Mesh::Primitive& primitive) {
 
     for (std::size_t set = 0; set < influences / 4; ++set) {
         primitive.attributes.push_back({.name = "JOINTS_" + std::to_string(set), .accessor = accessors.addJoints(getSet<std::uint16_t>(joints, influences, set))});
-        const std::size_t accessor = bytes.empty() ? accessors.addFloats(getSet<float>(weights, influences, set), gltf::Accessor::Type::Vec4, ModelAccessors3D::Use::Vertices) : accessors.addWeights(getSet<std::uint8_t>(bytes, influences, set));
+        const std::size_t accessor = bytes.empty() ? accessors.addFloats(getSet<float>(weights, influences, set), gltf::GltfAccessor3D::Type::Vec4, ModelAccessors3D::Use::Vertices) : accessors.addWeights(getSet<std::uint8_t>(bytes, influences, set));
         primitive.attributes.push_back({.name = "WEIGHTS_" + std::to_string(set), .accessor = accessor});
     }
 }
 
 // A target moves only attributes that the primitive holds.
-void ModelMeshes3D::addTargets(gltf::Mesh::Primitive& primitive) {
-    using Type = gltf::Accessor::Type;
+void ModelMeshes3D::addTargets(gltf::GltfMesh3D::Primitive& primitive) {
+    using Type = gltf::GltfAccessor3D::Type;
     const bool hasNormals = primitive.findAttribute("NORMAL").has_value();
     const bool hasTangents = primitive.findAttribute("TANGENT").has_value();
     for (const MeshData3D::MorphTarget& morph : data.morphTargets) {
-        std::vector<gltf::Mesh::Attribute> attributes;
+        std::vector<gltf::GltfMesh3D::Attribute> attributes;
         if (hasNormals && !morph.normals.empty()) {
             attributes.push_back({.name = "NORMAL", .accessor = accessors.addFloats(getDifferences(morph.normals), Type::Vec3, ModelAccessors3D::Use::Differences)});
         }

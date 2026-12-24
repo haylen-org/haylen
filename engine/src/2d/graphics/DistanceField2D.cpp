@@ -35,7 +35,7 @@ DistanceField2D::DistanceField2D(const Options& options) : area(options.area), c
 }
 
 void DistanceField2D::build(const Shapes& shapes) {
-    for (const lighting2d::Occluder& occluder : shapes.occluders) {
+    for (const lighting2d::Occluder2D& occluder : shapes.occluders) {
         occluder.validate();
         if (!std::ranges::all_of(occluder.points, [&occluder](math::Vec2 point) { return occluder.toWorld(point).isFinite(); })) {
             throw std::invalid_argument("An occluder of a distance field needs points of finite numbers.");
@@ -53,7 +53,7 @@ void DistanceField2D::build(const Shapes& shapes) {
     }
 
     std::ranges::fill(squared, std::numeric_limits<float>::infinity());
-    for (const lighting2d::Occluder& occluder : shapes.occluders) {
+    for (const lighting2d::Occluder2D& occluder : shapes.occluders) {
         const std::size_t count = occluder.points.size();
         const std::size_t edges = occluder.closed ? count : count - 1;
         for (std::size_t edge = 0; edge < edges; ++edge) {
@@ -281,7 +281,7 @@ void DistanceField2D::markInside(const Shapes& shapes) {
     std::ranges::fill(inside, std::uint8_t{0});
     for (int row = 0; row < rows; ++row) {
         const float y = area.y + (static_cast<float>(row) + 0.5F) * cellSize.y;
-        for (const lighting2d::Occluder& occluder : shapes.occluders) {
+        for (const lighting2d::Occluder2D& occluder : shapes.occluders) {
             if (!occluder.closed) {
                 continue;
             }

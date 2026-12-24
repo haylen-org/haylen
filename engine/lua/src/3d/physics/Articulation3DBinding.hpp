@@ -32,7 +32,7 @@ class Articulation3DBinding final {
   private:
     using ScriptedArticulation = ScriptedHelper3D<haylen::physics3d::Articulation3D>;
     using Articulation = haylen::physics3d::Articulation3D;
-    using Body = haylen::physics3d::Body;
+    using Body = haylen::physics3d::Body3D;
 
     static constexpr std::array<std::string_view, 8> kOptionFields{"links", "substeps", "iterations", "category", "mask", "group", "parent", "sleepEnabled"};
     static constexpr std::array<std::string_view, 14> kLinkFields{"parent", "joint", "shape", "position", "rotation", "mass", "point", "axis", "lower", "upper", "swingLimit", "damping", "stiffness", "friction"};

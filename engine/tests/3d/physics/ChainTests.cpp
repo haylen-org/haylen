@@ -7,12 +7,12 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/Chain3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
@@ -32,8 +32,8 @@ class Chain3DTest : public ::testing::Test {
 
     // Twelve links of 0.2 kilograms hang from the world and hold a weight a hundred times heavier, which a force of forty times its weight pulls down along the chain from the second second on, as a hand that yanks it does.
     [[nodiscard]] Run hang(bool tethers, bool pull) {
-        World world({}, backend);
-        Body weight = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = kRadius}}), .position = kBottom - math::Vec3{0.0F, kRadius, 0.0F}, .mass = 20.0F});
+        PhysicsWorld3D world({}, backend);
+        Body3D weight = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = kRadius}}), .position = kBottom - math::Vec3{0.0F, kRadius, 0.0F}, .mass = 20.0F});
         Chain3D chain(world, {.start = kTop, .end = kBottom, .links = 12, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.06F, 0.3F, 0.06F}}}), .mass = 0.2F, .pinStart = true, .endBody = weight, .tethers = tethers});
         std::vector<math::Vec3> last(chain.getLinkCount());
         Run run;
@@ -66,7 +66,7 @@ class Chain3DTest : public ::testing::Test {
     }
 
     // Returns the sentence that making a chain of the options throws, or an empty text when it makes one.
-    static std::string refusal(World& world, const Chain3D::Options& options) {
+    static std::string refusal(PhysicsWorld3D& world, const Chain3D::Options& options) {
         try {
             const Chain3D chain(world, options);
         } catch (const std::invalid_argument& error) {
@@ -76,7 +76,7 @@ class Chain3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(Chain3DTest, LightLinksThatHoldAHeavyWeightStretchAndTrembleWithoutTethers) {
@@ -98,7 +98,7 @@ TEST_F(Chain3DTest, TethersHoldLightLinksAtTheirLengthUnderAHeavyWeightAndAHardP
 }
 
 TEST_F(Chain3DTest, LaysItsLinksFromStartToEndAndTurnsItsTethersOffAndOn) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     Chain3D chain(world, {.start = {0.0F, 4.0F, 0.0F}, .end = {2.0F, 4.0F, 0.0F}, .links = 4, .radius = 0.05F, .pinStart = true});
     ASSERT_EQ(chain.getLinkCount(), 4U);
     EXPECT_FLOAT_EQ(chain.getLinkLength(), 0.5F);
@@ -123,12 +123,12 @@ TEST_F(Chain3DTest, LaysItsLinksFromStartToEndAndTurnsItsTethersOffAndOn) {
 }
 
 TEST_F(Chain3DTest, MeasuresItsStretchWithAMovedOriginAndPastAJointThatLeft) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     const Chain3D chain(world, {.start = kTop, .end = kBottom, .links = 6, .radius = 0.05F, .pinStart = true});
     world.shiftOrigin({1000.0F, 0.0F, 0.0F});
     EXPECT_NEAR(chain.getStretch(), 0.0F, 1.0e-3F);
 
-    std::optional<Joint> middle = chain.getJoint(3);
+    std::optional<Joint3D> middle = chain.getJoint(3);
     ASSERT_TRUE(middle);
     middle->destroy();
     for (int step = 0; step < 60; ++step) {
@@ -140,14 +140,14 @@ TEST_F(Chain3DTest, MeasuresItsStretchWithAMovedOriginAndPastAJointThatLeft) {
 }
 
 TEST_F(Chain3DTest, LetsThePiecesPastAJointThatBreaksFallApart) {
-    World world({}, backend);
-    const Body weight = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = kRadius}}), .position = kBottom - math::Vec3{0.0F, kRadius, 0.0F}, .mass = 20.0F});
+    PhysicsWorld3D world({}, backend);
+    const Body3D weight = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = kRadius}}), .position = kBottom - math::Vec3{0.0F, kRadius, 0.0F}, .mass = 20.0F});
     Chain3D chain(world, {.start = kTop, .end = kBottom, .links = 6, .radius = 0.05F, .mass = 1.0F, .pinStart = true, .endBody = weight});
     for (int step = 0; step < 30; ++step) {
         world.step(kStep);
     }
 
-    std::optional<Joint> middle = chain.getJoint(3);
+    std::optional<Joint3D> middle = chain.getJoint(3);
     ASSERT_TRUE(middle);
     middle->destroy();
     for (int step = 0; step < 90; ++step) {
@@ -159,11 +159,11 @@ TEST_F(Chain3DTest, LetsThePiecesPastAJointThatBreaksFallApart) {
 }
 
 TEST_F(Chain3DTest, RefusesOptionsWithSentencesThatNameThem) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     EXPECT_EQ(refusal(world, {.links = 0}), "A 3D chain needs from 1 to 4096 \"links\", and it has 0.");
     EXPECT_EQ(refusal(world, {.start = {}, .end = {}}), "A 3D chain needs a \"start\" and an \"end\" of finite numbers in two different places.");
     EXPECT_EQ(refusal(world, {.radius = 0.0F}), "A 3D chain without a \"shape\" needs a \"radius\" above zero for the capsules of its links.");
-    const Body anchor = world.addBody({.type = Body::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{}})});
+    const Body3D anchor = world.addBody({.type = Body3D::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{}})});
     EXPECT_EQ(refusal(world, {.pinStart = true, .startBody = anchor}), "An end of a 3D chain hangs from a body or is pinned to the world, so give it \"startBody\" or \"pinStart\", and \"endBody\" or \"pinEnd\", but not both.");
     EXPECT_EQ(world.getStats().bodies, 1);
 }

@@ -76,7 +76,7 @@ template <typename Field> class MarchingCubes3D final {
         return vertex;
     }
 
-    [[nodiscard]] std::uint32_t addVertex(const spatial3d::Cell& from, const spatial3d::Cell& to) {
+    [[nodiscard]] std::uint32_t addVertex(const spatial3d::Cell3D& from, const spatial3d::Cell3D& to) {
         const float start = field.getSample(from.x, from.y, from.z) - level;
         const float end = field.getSample(to.x, to.y, to.z) - level;
         const float share = start / (start - end);

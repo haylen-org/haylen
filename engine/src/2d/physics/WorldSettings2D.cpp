@@ -3,7 +3,7 @@
 #include <format>
 #include <limits>
 
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -11,8 +11,8 @@ void WorldSettings2D::readSection(const core::JsonReader& section) {
     section.requireObject(kSectionKeys);
     section.readInto("gravity", gravity);
     pixelsPerMeter = readPositive(section, "pixelsPerMeter", pixelsPerMeter);
-    subSteps = readWhole(section, "subSteps", subSteps, World2D::kMaxSubSteps);
-    threads = readWhole(section, "threads", threads, World2D::kMaxThreads);
+    subSteps = readWhole(section, "subSteps", subSteps, PhysicsWorld2D::kMaxSubSteps);
+    threads = readWhole(section, "threads", threads, PhysicsWorld2D::kMaxThreads);
     section.readInto("continuous", continuous);
     section.readInto("sleepEnabled", sleepEnabled);
     section.readInto("interpolate", interpolate);

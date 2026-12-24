@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
@@ -28,7 +28,7 @@ ParticlesComponent2D::Pool& ParticlesComponent2D::poolOf(const nodes::Component&
     return static_cast<Pool&>(place.pool);
 }
 
-void ParticlesComponent2D::setEffect(const nodes::Component& component, std::shared_ptr<const Effect> value) {
+void ParticlesComponent2D::setEffect(const nodes::Component& component, std::shared_ptr<const ParticleEffect2D> value) {
     if (!value) {
         throw std::invalid_argument("A particles component needs an effect.");
     }
@@ -37,7 +37,7 @@ void ParticlesComponent2D::setEffect(const nodes::Component& component, std::sha
     poolOf(component, index).setEffect(index, std::move(value));
 }
 
-void ParticlesComponent2D::setEmitter(const nodes::Component& component, const EmitterConfig& value) {
+void ParticlesComponent2D::setEmitter(const nodes::Component& component, const EmitterConfig2D& value) {
     std::size_t index = 0;
     poolOf(component, index).setEmitter(index, value);
 }
@@ -82,8 +82,8 @@ void ParticlesComponent2D::Pool::apply(std::size_t index) {
         return;
     }
 
-    std::shared_ptr<const Effect> effect = assets.load<std::shared_ptr<Effect>>("particles2d", path);
-    entry.system = std::make_shared<System>(*effect, made++, gpu);
+    std::shared_ptr<const ParticleEffect2D> effect = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", path);
+    entry.system = std::make_shared<ParticleSystem2D>(*effect, made++, gpu);
     entry.effect = std::move(effect);
     entry.emitter.reset();
     entry.loaded = path;
@@ -93,28 +93,28 @@ void ParticlesComponent2D::Pool::apply(std::size_t index) {
 void ParticlesComponent2D::Pool::copy(std::size_t index, const nodes::Node& node) {
     Entry copied{.node = nodes2d::Node2D::from(node), .settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect};
     if (copied.effect) {
-        copied.system = std::make_shared<System>(*copied.effect, made++, gpu);
+        copied.system = std::make_shared<ParticleSystem2D>(*copied.effect, made++, gpu);
     }
 
-    if (const std::shared_ptr<Emitter>& emitter = entries[index].emitter) {
-        copied.emitter = std::make_shared<Emitter>(emitter->getConfig(), made++, gpu);
+    if (const std::shared_ptr<ParticleEmitter2D>& emitter = entries[index].emitter) {
+        copied.emitter = std::make_shared<ParticleEmitter2D>(emitter->getConfig(), made++, gpu);
     }
 
     entries.push_back(std::move(copied));
 }
 
-void ParticlesComponent2D::Pool::setEffect(std::size_t index, std::shared_ptr<const Effect> value) {
+void ParticlesComponent2D::Pool::setEffect(std::size_t index, std::shared_ptr<const ParticleEffect2D> value) {
     Entry& entry = entries[index];
-    entry.system = std::make_shared<System>(*value, made++, gpu);
+    entry.system = std::make_shared<ParticleSystem2D>(*value, made++, gpu);
     entry.effect = std::move(value);
     entry.emitter.reset();
     entry.settings.effect.clear();
     entry.loaded.clear();
 }
 
-void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConfig& value) {
+void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConfig2D& value) {
     Entry& entry = entries[index];
-    entry.emitter = std::make_shared<Emitter>(value, made++, gpu);
+    entry.emitter = std::make_shared<ParticleEmitter2D>(value, made++, gpu);
     entry.effect.reset();
     entry.system.reset();
     entry.settings.effect.clear();
@@ -122,7 +122,7 @@ void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConf
 }
 
 void ParticlesComponent2D::Pool::place(const Entry& entry, const math::Transform2D& world, bool rested) {
-    const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world);
+    const nodes2d::NodePlacement2D placement = nodes2d::NodePlacement2D::of(world);
     const float scale = std::sqrt(std::fabs(world.getDeterminant()));
 
     // The placement keeps a mirror on its height, and an emitter swaps left and right, which is the same mirror half a turn further.

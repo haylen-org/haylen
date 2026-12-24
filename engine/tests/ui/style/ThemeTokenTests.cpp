@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Color.hpp"
@@ -43,7 +43,7 @@ class ThemeTokenTest : public ::testing::Test, public test::UiFixture {
     [[nodiscard]] std::vector<math::Rect2D> getSelectionBoxes() {
         const std::uint32_t selection = getUi().getTheme().getColor(Theme::Color::Selection).toRgba8();
         std::vector<math::Rect2D> boxes;
-        for (const graphics2d::Shape& shape : inspect(getUi()).shapes) {
+        for (const graphics2d::Shape2D& shape : inspect(getUi()).shapes) {
             if (shape.color.toRgba8() == selection) {
                 boxes.push_back(shape.bounds);
             }

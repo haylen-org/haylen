@@ -12,7 +12,7 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -52,7 +52,7 @@ Ragdolls2DClient::Options Ragdolls2DService::getDefaultOptions() noexcept {
 }
 
 HaylenHandle Ragdolls2DService::add(HaylenHandle world, HaylenOwner owner, const Ragdolls2DClient::Options& options) {
-    const std::shared_ptr<World2D> holder = worlds.require(world);
+    const std::shared_ptr<PhysicsWorld2D> holder = worlds.require(world);
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     const Ragdoll2D::Options settings{
         .position = options.position,

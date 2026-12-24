@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "2d/graphics/OutlineFront2D.hpp"
-#include "2d/graphics/PathTessellation.hpp"
+#include "2d/graphics/PathTessellation2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Morph2D.hpp"
 #include "haylen/math/RoundedPolygon2D.hpp"
@@ -43,10 +43,10 @@ class PolygonTessellation2D final {
     };
 
     // Returns the triangles of the bands of the shape in an area of the size, where `pixel` is the size of one pixel of the destination in the units of the area. The texture coordinates go from 0 to 1 over the area.
-    [[nodiscard]] const PathTessellation::Triangles& getBands(const PolygonShape2D& shape, math::Vec2 size, float pixel, const Bands& bands);
+    [[nodiscard]] const PathTessellation2D::Triangles& getBands(const PolygonShape2D& shape, math::Vec2 size, float pixel, const Bands& bands);
 
     // Returns the triangles of glass, which reach past the outline by the margin and in to the depth. The first texture coordinate of a vertex is its depth inside the outline, and its color holds the normal of the outline there, from 0 to 1 in its first two channels.
-    [[nodiscard]] const PathTessellation::Triangles& getGlass(const PolygonShape2D& shape, math::Vec2 size, float pixel, float margin, float depth);
+    [[nodiscard]] const PathTessellation2D::Triangles& getGlass(const PolygonShape2D& shape, math::Vec2 size, float pixel, float margin, float depth);
 
     // Returns the points of the outline moved by the distance, clockwise, which last until the next call.
     [[nodiscard]] std::span<const math::Vec2> getOutline(const PolygonShape2D& shape, math::Vec2 size, float pixel, float distance);
@@ -94,7 +94,7 @@ class PolygonTessellation2D final {
         bool glass = false;
         Bands bands;
         std::uint64_t used = 0;
-        PathTessellation::Triangles triangles;
+        PathTessellation2D::Triangles triangles;
     };
 
     [[nodiscard]] const math::Morph2D& getMorph(const PolygonShape2D& shape, math::Vec2 size);
@@ -109,9 +109,9 @@ class PolygonTessellation2D final {
     void addCorner(math::Vec2 point, math::Vec2 before, math::Vec2 after);
 
     // Writes the positions of the points at every edge of the bands into the vertices of the triangles, one run of points for each edge, and joins the runs.
-    void buildBands(const Bands& bands, math::Vec2 size, PathTessellation::Triangles& triangles);
-    void placeEdge(OutlineFront2D& front, const Edge& edge, std::size_t index, math::Vec2 size, PathTessellation::Triangles& triangles);
-    void fillInside(const OutlineFront2D& front, std::size_t edge, PathTessellation::Triangles& triangles);
+    void buildBands(const Bands& bands, math::Vec2 size, PathTessellation2D::Triangles& triangles);
+    void placeEdge(OutlineFront2D& front, const Edge& edge, std::size_t index, math::Vec2 size, PathTessellation2D::Triangles& triangles);
+    void fillInside(const OutlineFront2D& front, std::size_t edge, PathTessellation2D::Triangles& triangles);
 
     std::array<Morph, kMorphsKept> morphs;
     std::array<Build, kBuildsKept> builds;

@@ -9,7 +9,7 @@
 #include <variant>
 #include <vector>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -84,7 +84,7 @@ class PaintList final {
 
     struct Unclip {};
 
-    using Drawing = std::variant<graphics2d::Shape, Text, Image, Line, Polygon, Box, Clip, Unclip>;
+    using Drawing = std::variant<graphics2d::Shape2D, Text, Image, Line, Polygon, Box, Clip, Unclip>;
 
     void clear() noexcept {
         drawings.clear();

@@ -9,12 +9,12 @@
 #include "2d/physics/ValueValidator2D.hpp"
 #include "2d/physics/WorldSlots2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 
 namespace haylen::physics2d {
 
-Joint2D::Joint2D(World2D* owner, std::uint64_t handle) noexcept : world(owner), worldKey(owner != nullptr ? owner->key : 0), id(handle) {}
+Joint2D::Joint2D(PhysicsWorld2D* owner, std::uint64_t handle) noexcept : world(owner), worldKey(owner != nullptr ? owner->key : 0), id(handle) {}
 
 void Joint2D::describe(core::TypeBuilder<Joint2D>& type) {
     const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
@@ -42,7 +42,7 @@ void Joint2D::describe(core::TypeBuilder<Joint2D>& type) {
     type.property<&Joint2D::getAngularOffset, &Joint2D::setAngularOffset>("angularOffset", {.flags = animated, .unit = "radians"});
 }
 
-World2D& Joint2D::checkedWorld() const {
+PhysicsWorld2D& Joint2D::checkedWorld() const {
     if (world != nullptr && !WorldSlots2D::isLive(worldKey)) {
         throw std::logic_error("The physics world of the joint was destroyed.");
     }
@@ -54,8 +54,8 @@ World2D& Joint2D::checkedWorld() const {
     return *world;
 }
 
-World2D& Joint2D::checkedWorld(std::initializer_list<Type> types, const char* message) const {
-    World2D& owner = checkedWorld();
+PhysicsWorld2D& Joint2D::checkedWorld(std::initializer_list<Type> types, const char* message) const {
+    PhysicsWorld2D& owner = checkedWorld();
     if (std::ranges::find(types, getType()) == types.end()) {
         throw std::logic_error(message);
     }
@@ -78,12 +78,12 @@ Joint2D::Type Joint2D::getType() const {
 }
 
 Body2D Joint2D::getFirst() const {
-    World2D& owner = checkedWorld();
+    PhysicsWorld2D& owner = checkedWorld();
     return {&owner, owner.getSimulation().getJointBodies(id).first};
 }
 
 std::optional<Body2D> Joint2D::getSecond() const {
-    World2D& owner = checkedWorld();
+    PhysicsWorld2D& owner = checkedWorld();
     const std::optional<Simulation2D::BodyId> second = owner.getSimulation().getJointBodies(id).second;
     if (!second) {
         return std::nullopt;
@@ -150,7 +150,7 @@ math::Vec2 Joint2D::getTarget() const {
 }
 
 void Joint2D::setTarget(math::Vec2 value) {
-    World2D& owner = checkedWorld({Type::Target}, "Only target joints have a target.");
+    PhysicsWorld2D& owner = checkedWorld({Type::Target}, "Only target joints have a target.");
     ValueValidator2D::checkFinite(value, "A target joint needs a finite target.");
     owner.changeSimulation().setJointVector(id, Simulation2D::JointVector::Target, value);
 }
@@ -168,49 +168,49 @@ float Joint2D::getLength() const {
 }
 
 float Joint2D::getLower() const {
-    const World2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance}, "Only hinges, sliders, wheels and distance joints have limits.");
+    const PhysicsWorld2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance}, "Only hinges, sliders, wheels and distance joints have limits.");
     return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::Lower);
 }
 
 float Joint2D::getUpper() const {
-    const World2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance}, "Only hinges, sliders, wheels and distance joints have limits.");
+    const PhysicsWorld2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance}, "Only hinges, sliders, wheels and distance joints have limits.");
     return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::Upper);
 }
 
 void Joint2D::setLimits(float lower, float upper) {
-    World2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance}, "Only hinges, sliders, wheels and distance joints have limits.");
+    PhysicsWorld2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance}, "Only hinges, sliders, wheels and distance joints have limits.");
     JointValidator2D::checkLimits(getType(), lower, upper);
     owner.changeSimulation().setJointLimits(id, lower, upper);
 }
 
 Joint2D::Motor Joint2D::getMotor() const {
-    const World2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance, Type::Target, Type::Motor}, "Only hinges, sliders, wheels, distance joints, target joints and motor joints have a motor.");
+    const PhysicsWorld2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance, Type::Target, Type::Motor}, "Only hinges, sliders, wheels, distance joints, target joints and motor joints have a motor.");
     return owner.getSimulation().getJointMotor(id);
 }
 
 void Joint2D::setMotor(const Motor& value) {
-    World2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance, Type::Target, Type::Motor}, "Only hinges, sliders, wheels, distance joints, target joints and motor joints have a motor.");
+    PhysicsWorld2D& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Wheel, Type::Distance, Type::Target, Type::Motor}, "Only hinges, sliders, wheels, distance joints, target joints and motor joints have a motor.");
     JointValidator2D::checkMotor(getType(), value);
     owner.changeSimulation().setJointMotor(id, value);
 }
 
 float Joint2D::getMotorForce() const {
-    const World2D& owner = checkedWorld({Type::Slider, Type::Distance}, "Only sliders and distance joints report a motor force.");
+    const PhysicsWorld2D& owner = checkedWorld({Type::Slider, Type::Distance}, "Only sliders and distance joints report a motor force.");
     return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::MotorForce);
 }
 
 float Joint2D::getMotorTorque() const {
-    const World2D& owner = checkedWorld({Type::Hinge, Type::Wheel}, "Only hinges and wheels report a motor torque.");
+    const PhysicsWorld2D& owner = checkedWorld({Type::Hinge, Type::Wheel}, "Only hinges and wheels report a motor torque.");
     return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::MotorTorque);
 }
 
 Joint2D::Spring Joint2D::getSpring() const {
-    const World2D& owner = checkedWorld({Type::Fixed, Type::Distance, Type::Wheel, Type::Target, Type::Motor}, "Only fixed, distance, wheel, target and motor joints have a spring.");
+    const PhysicsWorld2D& owner = checkedWorld({Type::Fixed, Type::Distance, Type::Wheel, Type::Target, Type::Motor}, "Only fixed, distance, wheel, target and motor joints have a spring.");
     return owner.getSimulation().getJointSpring(id);
 }
 
 void Joint2D::setSpring(const Spring& value) {
-    World2D& owner = checkedWorld({Type::Fixed, Type::Distance, Type::Wheel, Type::Target, Type::Motor}, "Only fixed, distance, wheel, target and motor joints have a spring.");
+    PhysicsWorld2D& owner = checkedWorld({Type::Fixed, Type::Distance, Type::Wheel, Type::Target, Type::Motor}, "Only fixed, distance, wheel, target and motor joints have a spring.");
     JointValidator2D::checkSpring(value);
     owner.changeSimulation().setJointSpring(id, value);
 }
@@ -220,7 +220,7 @@ float Joint2D::getRestLength() const {
 }
 
 void Joint2D::setRestLength(float value) {
-    World2D& owner = checkedWorld({Type::Distance}, "Only distance joints have a rest length.");
+    PhysicsWorld2D& owner = checkedWorld({Type::Distance}, "Only distance joints have a rest length.");
     JointValidator2D::checkRestLength(value, owner.getPixelsPerMeter());
     owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::RestLength, value);
 }
@@ -230,7 +230,7 @@ math::Vec2 Joint2D::getLinearOffset() const {
 }
 
 void Joint2D::setLinearOffset(math::Vec2 value) {
-    World2D& owner = checkedWorld({Type::Motor}, "Only motor joints have offsets.");
+    PhysicsWorld2D& owner = checkedWorld({Type::Motor}, "Only motor joints have offsets.");
     ValueValidator2D::checkFinite(value, "A motor joint needs a finite linear offset.");
     owner.changeSimulation().setJointVector(id, Simulation2D::JointVector::LinearOffset, value);
 }
@@ -240,7 +240,7 @@ float Joint2D::getAngularOffset() const {
 }
 
 void Joint2D::setAngularOffset(float value) {
-    World2D& owner = checkedWorld({Type::Motor}, "Only motor joints have offsets.");
+    PhysicsWorld2D& owner = checkedWorld({Type::Motor}, "Only motor joints have offsets.");
     ValueValidator2D::checkFinite(value, "A motor joint needs a finite angular offset.");
     owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::AngularOffset, value);
 }

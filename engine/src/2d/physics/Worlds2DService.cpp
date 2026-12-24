@@ -7,7 +7,7 @@
 #include "2d/physics/Shapes2DService.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/2d/physics/QueryFilter2D.hpp"
+#include "haylen/2d/physics/PhysicsQueryFilter2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/nodes/Dimension.hpp"
@@ -38,19 +38,19 @@ void Worlds2DService::stop() noexcept {
 }
 
 void Worlds2DService::queryCircle(HaylenHandle world, math::Vec2 center, float radius, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) {
-    query(world, filter, bodies, [center, radius](World2D& asked, std::vector<Body2D>& found, const QueryFilter2D& resolved) { asked.queryCircle({.center = center, .radius = radius}, found, resolved); });
+    query(world, filter, bodies, [center, radius](PhysicsWorld2D& asked, std::vector<Body2D>& found, const PhysicsQueryFilter2D& resolved) { asked.queryCircle({.center = center, .radius = radius}, found, resolved); });
 }
 
 void Worlds2DService::queryRect(HaylenHandle world, math::Rect2D area, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) {
-    query(world, filter, bodies, [area](World2D& asked, std::vector<Body2D>& found, const QueryFilter2D& resolved) { asked.queryRect(area, found, resolved); });
+    query(world, filter, bodies, [area](PhysicsWorld2D& asked, std::vector<Body2D>& found, const PhysicsQueryFilter2D& resolved) { asked.queryRect(area, found, resolved); });
 }
 
 void Worlds2DService::pick(HaylenHandle world, math::Vec2 point, float radius, const Simulation2DClient::QueryFilter& filter, HaylenSink bodies) {
-    query(world, filter, bodies, [point, radius](World2D& asked, std::vector<Body2D>& found, const QueryFilter2D& resolved) { asked.pick(point, radius, found, resolved); });
+    query(world, filter, bodies, [point, radius](PhysicsWorld2D& asked, std::vector<Body2D>& found, const PhysicsQueryFilter2D& resolved) { asked.pick(point, radius, found, resolved); });
 }
 
 HaylenHandle Worlds2DService::addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) {
-    const std::shared_ptr<World2D> found = require(world);
+    const std::shared_ptr<PhysicsWorld2D> found = require(world);
     auto added = std::make_unique<ContractWorldHelper2D>(helper);
     const HaylenHandle handle = helperEntries->add(helper, owner);
     found->addHelper(*added);
@@ -62,7 +62,7 @@ void Worlds2DService::removeHelper(HaylenHandle helper) {
     helperEntries->remove(helper);
 }
 
-std::shared_ptr<World2D> Worlds2DService::getWorldOfTree(std::uint64_t tree) {
+std::shared_ptr<PhysicsWorld2D> Worlds2DService::getWorldOfTree(std::uint64_t tree) {
     return plugin.getWorld(*nodes::NodeKeys::requireWorld(getEngine(), tree, nodes::Dimension::TwoD));
 }
 
@@ -79,7 +79,7 @@ void Worlds2DService::dropHelper(HaylenHandle helper) noexcept {
 
     const Helper leaving = std::move(found->second);
     helpers.erase(found);
-    if (const std::shared_ptr<World2D> world = leaving.world.lock(); world != nullptr && !world->isDestroyed()) {
+    if (const std::shared_ptr<PhysicsWorld2D> world = leaving.world.lock(); world != nullptr && !world->isDestroyed()) {
         world->removeHelper(*leaving.helper);
     }
 }

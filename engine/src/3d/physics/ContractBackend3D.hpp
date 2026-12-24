@@ -4,10 +4,10 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/3d/physics/Backend.hpp"
+#include "haylen/3d/physics/Backend3D.hpp"
 #include "haylen/3d/physics/Backend3DClient.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
-#include "haylen/3d/physics/WorldSettings.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
+#include "haylen/3d/physics/WorldSettings3D.hpp"
 #include "haylen/core/PluginCalls.hpp"
 
 namespace haylen::core {
@@ -17,7 +17,7 @@ class JobSystem;
 namespace haylen::physics3d {
 
 // A backend that a plugin adds through `haylen.physics3d.Backends3D`, whose simulations reach the plugin through `haylen.physics3d.Simulation3D` and whose shapes keep the settings the engine made them of.
-class ContractBackend3D final : public Backend {
+class ContractBackend3D final : public Backend3D {
   public:
     // Throws `std::invalid_argument` for a backend without a name.
     explicit ContractBackend3D(Backend3DClient backend);
@@ -29,7 +29,7 @@ class ContractBackend3D final : public Backend {
     [[nodiscard]] std::string_view getName() const noexcept override;
 
     // The plugin runs the simulation on the jobs of the engine through `haylen.core.Jobs`, so the job system of the world does not cross. A plugin that answers `invalid` throws `std::invalid_argument`.
-    [[nodiscard]] std::unique_ptr<Simulation> createSimulation(const WorldSettings& settings, core::JobSystem* jobs) override;
+    [[nodiscard]] std::unique_ptr<Simulation3D> createSimulation(const WorldSettings3D& settings, core::JobSystem* jobs) override;
 
     // The calls of the workers inside the plugin, which its registry closes as the entry leaves.
     [[nodiscard]] const std::shared_ptr<core::PluginCalls>& getCalls() const noexcept {

@@ -13,13 +13,13 @@
 #include "3d/physics/ArticulationDynamics3D.hpp"
 #include "3d/physics/ArticulationIslands3D.hpp"
 #include "3d/physics/ArticulationSolver3D.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/math/Mat3.hpp"
 
 namespace haylen::physics3d {
 
-Articulation3D::Articulation3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+Articulation3D::Articulation3D(PhysicsWorld3D& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
@@ -53,7 +53,7 @@ void Articulation3D::check() const {
         return;
     }
 
-    const Body& parent = *options.parent;
+    const Body3D& parent = *options.parent;
     if (parent.getWorldKey() != world.getKey() || !parent.isValid()) {
         throw std::invalid_argument("The \"parent\" of a 3D articulation must be a live body of its world, which carries the root of the tree. A root that holds to the world needs no parent.");
     }
@@ -127,10 +127,10 @@ void Articulation3D::build() {
     try {
         links.reserve(options.links.size());
         for (const Link& link : options.links) {
-            const Body body = world.addBody({.type = Body::Type::Kinematic, .shape = link.shape, .position = link.position, .rotation = link.rotation.getNormalized(), .mass = link.mass, .friction = link.friction, .filter = options.filter});
-            Simulation& simulation = world.changeSimulation();
-            simulation.setBodyOwner(body.getId(), Simulation::BodyOwner::Articulation);
-            for (const Body& other : links) {
+            const Body3D body = world.addBody({.type = Body3D::Type::Kinematic, .shape = link.shape, .position = link.position, .rotation = link.rotation.getNormalized(), .mass = link.mass, .friction = link.friction, .filter = options.filter});
+            Simulation3D& simulation = world.changeSimulation();
+            simulation.setBodyOwner(body.getId(), Simulation3D::BodyOwner::Articulation);
+            for (const Body3D& other : links) {
                 simulation.addIgnoredPair(body.getId(), other.getId());
             }
 
@@ -149,7 +149,7 @@ void Articulation3D::build() {
         // A root that hangs from a parent joins it below a free joint that moves with the mass of the parent, so every joint of the tree moves one place down.
         std::vector<ArticulationDynamics3D::Joint> joints;
         joints.reserve(options.links.size() + 1);
-        std::optional<Body::Transform> top;
+        std::optional<Body3D::Transform> top;
         if (options.parent) {
             joints.push_back(ArticulationDynamics3D::describeBase(*options.parent));
             top = options.parent->getTransform();
@@ -157,16 +157,16 @@ void Articulation3D::build() {
 
         for (std::size_t index = 0; index < options.links.size(); ++index) {
             const Link& link = options.links[index];
-            const std::optional<Body::Transform> parent = link.parent ? std::optional(Body::Transform{.position = options.links[*link.parent].position, .rotation = options.links[*link.parent].rotation}) : top;
+            const std::optional<Body3D::Transform> parent = link.parent ? std::optional(Body3D::Transform{.position = options.links[*link.parent].position, .rotation = options.links[*link.parent].rotation}) : top;
             ArticulationDynamics3D::Joint joint = ArticulationDynamics3D::describe(link, parent, links[index]);
             joint.parent = link.parent ? std::optional(jointOf(*link.parent)) : (options.parent ? std::optional<std::size_t>(0) : std::nullopt);
             joints.push_back(joint);
         }
 
         const Link& root = options.links.front();
-        dynamics = std::make_unique<ArticulationDynamics3D>(std::move(joints), top.value_or(Body::Transform{.position = root.position, .rotation = root.rotation.getNormalized()}));
+        dynamics = std::make_unique<ArticulationDynamics3D>(std::move(joints), top.value_or(Body3D::Transform{.position = root.position, .rotation = root.rotation.getNormalized()}));
         if (options.parent) {
-            const Body& parent = *options.parent;
+            const Body3D& parent = *options.parent;
             givenLinear = parent.getLinearVelocity();
             givenAngular = parent.getAngularVelocity();
             dynamics->setFree(0, *top, givenAngular, parent.getVelocityAt(top->position));
@@ -197,7 +197,7 @@ void Articulation3D::destroy() noexcept {
     ending.disconnect();
     origin.disconnect();
     for (std::size_t index = 0; index < links.size(); ++index) {
-        const Body& link = links[index];
+        const Body3D& link = links[index];
         for (std::size_t other = 0; other < index; ++other) {
             world.changeSimulation().removeIgnoredPair(link.getId(), links[other].getId());
         }
@@ -245,7 +245,7 @@ void Articulation3D::requireSpherical(std::size_t index) const {
     }
 }
 
-Body Articulation3D::getLink(std::size_t index) const {
+Body3D Articulation3D::getLink(std::size_t index) const {
     requireLink(index);
     return links[index];
 }
@@ -389,12 +389,12 @@ void Articulation3D::requireFreeRoot() const {
     }
 }
 
-Body::Transform Articulation3D::getRootTransform() const {
+Body3D::Transform Articulation3D::getRootTransform() const {
     requireLive();
     return dynamics->getTransform(jointOf(0));
 }
 
-void Articulation3D::setRootTransform(const Body::Transform& value) {
+void Articulation3D::setRootTransform(const Body3D::Transform& value) {
     requireFreeRoot();
     const math::Quat& rotation = value.rotation;
     const bool turns = std::isfinite(rotation.x) && std::isfinite(rotation.y) && std::isfinite(rotation.z) && std::isfinite(rotation.w) && rotation.getLengthSquared() > 0.0F;
@@ -420,7 +420,7 @@ void Articulation3D::setRootLinearVelocity(math::Vec3 value) {
         throw std::invalid_argument("The linear velocity of the root of a 3D articulation must be a vector of finite numbers.");
     }
 
-    const Body::Transform transform = dynamics->getTransform(0);
+    const Body3D::Transform transform = dynamics->getTransform(0);
     const math::Vec3 angular = dynamics->getMotion(0).angular;
     dynamics->setFree(0, transform, angular, value - math::Vec3::cross(angular, dynamics->getCenter(0) - transform.position));
     dynamics->update();
@@ -438,7 +438,7 @@ void Articulation3D::setRootAngularVelocity(math::Vec3 value) {
         throw std::invalid_argument("The angular velocity of the root of a 3D articulation must be a vector of finite numbers.");
     }
 
-    const Body::Transform transform = dynamics->getTransform(0);
+    const Body3D::Transform transform = dynamics->getTransform(0);
     const math::Vec3 center = dynamics->getCenter(0);
     const math::Vec3 linear = dynamics->getPointVelocity(0, center);
     dynamics->setFree(0, transform, value, linear - math::Vec3::cross(value, center - transform.position));
@@ -477,7 +477,7 @@ void Articulation3D::stop() {
 }
 
 void Articulation3D::restLinks() {
-    for (Body& link : links) {
+    for (Body3D& link : links) {
         link.setAwake(false);
     }
 }
@@ -503,7 +503,7 @@ bool Articulation3D::prepare() {
 
 math::Box3D Articulation3D::getBounds() const {
     math::Box3D bounds = links.front().getBounds();
-    for (const Body& link : links) {
+    for (const Body3D& link : links) {
         bounds = bounds.merged(link.getBounds());
     }
 
@@ -632,19 +632,19 @@ bool Articulation3D::hasParent() const {
 }
 
 bool Articulation3D::isParentElsewhere() const {
-    const Body::Transform base = dynamics->getTransform(0);
-    const Body::Transform stands = options.parent->getTransform();
+    const Body3D::Transform base = dynamics->getTransform(0);
+    const Body3D::Transform stands = options.parent->getTransform();
     return math::Vec3::distance(base.position, stands.position) > kStillDistance || std::abs(math::Quat::dot(base.rotation, stands.rotation)) < 1.0F - kStillTurn;
 }
 
 bool Articulation3D::isParentDynamic() const {
-    return options.parent->getType() == Body::Type::Dynamic;
+    return options.parent->getType() == Body3D::Type::Dynamic;
 }
 
 // The tree keeps the velocity that it found for the base, and the parent keeps the velocity that the tree gave it unless something acts on it, so what the world and the app did to the parent since then, such as a push or the water it floats in, reaches the whole tree as a push at the center of mass of the parent. The forces of pushes for this step move from the parent to the tree, so the step of the world does not apply them a second time, and the gravity of the world reaches the parent through the solve with the share that its gravity scale adds or takes away.
 void Articulation3D::readDynamicParent(float deltaSeconds) {
-    const Body& parent = *options.parent;
-    const Body::Transform transform = parent.getTransform();
+    const Body3D& parent = *options.parent;
+    const Body3D::Transform transform = parent.getTransform();
     const math::Vec3 center = parent.getWorldCenter();
     const float mass = parent.getMass();
     const math::Vec3 inertia = parent.getInertia();
@@ -658,7 +658,7 @@ void Articulation3D::readDynamicParent(float deltaSeconds) {
     const math::Mat3 rotational = turn * math::Mat3::scaling(inertia) * turn.getTransposed();
     const math::Vec3 pushed = (parent.getLinearVelocity() - givenLinear) * (mass / deltaSeconds);
     const math::Vec3 turned = rotational * ((parent.getAngularVelocity() - givenAngular) / deltaSeconds);
-    const Simulation::Forces taken = world.changeSimulation().takeBodyForces(parent.getId());
+    const Simulation3D::Forces taken = world.changeSimulation().takeBodyForces(parent.getId());
     const math::Vec3 weight = world.getGravity() * ((parent.getGravityScale() - 1.0F) * mass);
     dynamics->applyForce(0, pushed + taken.force + weight, std::nullopt);
     dynamics->applyTorque(0, turned + taken.torque);
@@ -666,8 +666,8 @@ void Articulation3D::readDynamicParent(float deltaSeconds) {
 
 // The base keeps the velocities that it had until the first substep, which gives the tree the change to those of the parent.
 void Articulation3D::readCarrier() {
-    const Body& parent = *options.parent;
-    const Body::Transform transform = parent.getTransform();
+    const Body3D& parent = *options.parent;
+    const Body3D::Transform transform = parent.getTransform();
     const std::span<const float> current = dynamics->getVelocities();
     dynamics->setFree(0, transform, {current[0], current[1], current[2]}, {current[3], current[4], current[5]});
     dynamics->update();
@@ -680,7 +680,7 @@ void Articulation3D::readCarrier() {
 }
 
 // A body moves its center of mass along its velocity and turns around it by its angular velocity over a step of the world, so the base that stands where the parent does at the start of the step lands where the step of the world takes the parent, with the links that hang from it.
-void Articulation3D::placeBase(float deltaSeconds, const Body::Transform& start, math::Vec3 parentCenter, math::Vec3 angular, math::Vec3 linear) {
+void Articulation3D::placeBase(float deltaSeconds, const Body3D::Transform& start, math::Vec3 parentCenter, math::Vec3 angular, math::Vec3 linear) {
     const math::Vec3 center = parentCenter + linear * deltaSeconds;
     const math::Vec3 turn = angular * deltaSeconds;
     const float angle = turn.getLength();
@@ -691,7 +691,7 @@ void Articulation3D::placeBase(float deltaSeconds, const Body::Transform& start,
 
 // The step of the world adds the gravity of the parent to the velocity it holds before it moves it, so the parent lands where the tree put the base.
 void Articulation3D::moveParent(float deltaSeconds) {
-    Body& parent = *options.parent;
+    Body3D& parent = *options.parent;
     givenAngular = dynamics->getMotion(0).angular;
     givenLinear = dynamics->getPointVelocity(0, dynamics->getCenter(0));
     const math::Vec3 fall = world.getGravity() * (parent.getGravityScale() * deltaSeconds);
@@ -702,14 +702,14 @@ void Articulation3D::moveParent(float deltaSeconds) {
 
 // The world wakes the bodies that a body held once it leaves or changes, and the links are among them, so a tree that slept on the ground falls once the ground goes.
 bool Articulation3D::isDisturbed() {
-    const bool woken = std::ranges::any_of(links, [](const Body& link) { return link.isAwake(); });
+    const bool woken = std::ranges::any_of(links, [](const Body3D& link) { return link.isAwake(); });
     if (woken || (options.parent && (options.parent->isAwake() || isParentElsewhere()))) {
         return true;
     }
 
     world.queryBox(getBounds().expanded(world.getSpeculativeContactDistance()), nearby, {.mask = options.filter.mask, .ignore = ignored});
-    for (const Body& body : nearby) {
-        if (body.getType() != Body::Type::Static && body.isAwake() && options.filter.canCollide(body.getFilter())) {
+    for (const Body3D& body : nearby) {
+        if (body.getType() != Body3D::Type::Static && body.isAwake() && options.filter.canCollide(body.getFilter())) {
             return true;
         }
     }

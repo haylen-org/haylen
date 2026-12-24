@@ -1,8 +1,8 @@
 #include "haylen/2d/graphics/ScreenCanvas2D.hpp"
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/text/Style.hpp"
 
 namespace haylen::graphics2d {

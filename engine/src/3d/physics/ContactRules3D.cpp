@@ -40,7 +40,7 @@ void ContactRules3D::validate() const {
     }
 }
 
-bool ContactRules3D::ignores(const CollisionFilter& first, const CollisionFilter& second) const noexcept {
+bool ContactRules3D::ignores(const CollisionFilter3D& first, const CollisionFilter3D& second) const noexcept {
     for (const IgnoredCategories& rule : ignoredCategories) {
         if (matches(first.category, second.category, rule.first, rule.second)) {
             return true;
@@ -58,7 +58,7 @@ bool ContactRules3D::ignores(const CollisionFilter& first, const CollisionFilter
     return false;
 }
 
-void ContactRules3D::adjust(const CollisionFilter& first, const CollisionFilter& second, ContactListener3D::Settings& settings) const noexcept {
+void ContactRules3D::adjust(const CollisionFilter3D& first, const CollisionFilter3D& second, ContactListener3D::Settings& settings) const noexcept {
     for (const Material& rule : materials) {
         if (!matches(first.category, second.category, rule.first, rule.second)) {
             continue;

@@ -12,8 +12,8 @@
 #include "3d/graphics/GltfTexturePrograms3D.hpp"
 #include "3d/procedural/TexturePicture3D.hpp"
 #include "3d/procedural/TextureProgram3D.hpp"
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Material.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfMaterial3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -44,10 +44,10 @@ class GltfProcedurals3D final {
         std::array<bool, 2> repeats{true, true};
     };
 
-    GltfProcedurals3D(const gltf::Document& source, const graphics::ImageDecoders& imageDecoders, const Options& paintingOptions);
+    GltfProcedurals3D(const gltf::GltfDocument3D& source, const graphics::ImageDecoders& imageDecoders, const Options& paintingOptions);
 
     // The painting of a texture of a material in the color space of its slot, which lives as long as this object, or null for a texture without a graph and for a graph that keeps its image.
-    [[nodiscard]] const Painting* paint(const gltf::Material::TextureInfo& info, std::size_t material, graphics::Texture::ColorSpace colorSpace);
+    [[nodiscard]] const Painting* paint(const gltf::GltfMaterial3D::TextureInfo& info, std::size_t material, graphics::Texture::ColorSpace colorSpace);
 
     // One sentence for each graph that keeps the image of its textures or paints with fewer texels than the options ask for, each once.
     [[nodiscard]] std::vector<std::string> takeNotes() noexcept {
@@ -102,7 +102,7 @@ class GltfProcedurals3D final {
     [[nodiscard]] graphics::Image paintImage(const Program& program, const Pictures& pictures, const Painting& place, std::array<int, 2> sides, graphics::Texture::ColorSpace colorSpace) const;
     [[nodiscard]] static std::uint8_t encode(float value, bool isColor) noexcept;
 
-    const gltf::Document& document;
+    const gltf::GltfDocument3D& document;
     const graphics::ImageDecoders& decoders;
     Options options;
     GltfTexturePrograms3D programs;

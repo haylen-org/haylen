@@ -4,7 +4,7 @@
 #include <optional>
 #include <stdexcept>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/graphics/Video.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
@@ -310,7 +310,7 @@ void VideoView::paintHighlight(PaintContext& paintContext, Painter& painter) {
     const float round = kTrackHeight * 0.5F;
     const float middle = parts.track.getCenter().y;
     painter.drawShape({.bounds = {start, middle - round, std::max(0.0F, end - start), kTrackHeight}, .radii = {round, round, round, round}, .color = context.getColor(Theme::Color::Accent)});
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = {playhead - kKnobSize * 0.5F, middle - kKnobSize * 0.5F, kKnobSize, kKnobSize}, .color = math::Color::white()});
+    painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = {playhead - kKnobSize * 0.5F, middle - kKnobSize * 0.5F, kKnobSize, kKnobSize}, .color = math::Color::white()});
 
     const bool lit = buttonState.has(InteractionState::State::Hovered) || buttonState.has(InteractionState::State::Pressed);
     MediaControls::paintPlayButton(painter, parts.button, playing, context.getColor(lit ? Theme::Color::AccentHover : Theme::Color::Accent), context.getColor(Theme::Color::OnAccent));

@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/ai/Perception.hpp"
 #include "haylen/ai/PerceptionClock.hpp"
 #include "haylen/core/Connection.hpp"
@@ -15,7 +15,7 @@ namespace haylen::physics3d {
 
 class Hearing3D;
 class Sight3D;
-class World;
+class PhysicsWorld3D;
 
 // The senses of the agents of one 3D world, which look and listen after every step of the world in C++ and publish what they find into the perception of each agent. Every sight finds the bodies in reach of its eye with the broad phase and casts its rays of line of sight, and the sights of a step spread over the job system of the world. Every hearing hears the noises reported since the step before within its range and theirs. Then each perception that a sense ever published into updates once with the time of the step while somebody uses it, on the first senses that it serves, so its events are ready when the step returns and a target is lost once its last sense ended too. The senses act every step of their world until they are destroyed or their world ends, and must go before their world, and their sights and hearings before them.
 class Senses3D final {
@@ -25,12 +25,12 @@ class Senses3D final {
         math::Vec3 position;
         float range = 10.0F;
         float loudness = 1.0F;
-        std::optional<Body> source{};
+        std::optional<Body3D> source{};
         std::optional<std::uint32_t> team{};
     };
 
     // Throws `std::logic_error` for a destroyed world.
-    explicit Senses3D(World& owner);
+    explicit Senses3D(PhysicsWorld3D& owner);
     ~Senses3D();
 
     Senses3D(const Senses3D&) = delete;
@@ -45,7 +45,7 @@ class Senses3D final {
     // Takes a noise that the hearings hear in the next step. Throws `std::invalid_argument` for a position out of the range of a query, a range that is not a finite number above zero, a loudness out of 0 to 1 and a source that is not a live body of the world.
     void reportNoise(const Noise& noise);
 
-    [[nodiscard]] World& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld3D& getWorld() const noexcept {
         return world;
     }
     [[nodiscard]] std::size_t getSightCount() const noexcept {
@@ -85,7 +85,7 @@ class Senses3D final {
     void look();
     void listen();
 
-    World& world;
+    PhysicsWorld3D& world;
     core::Connection hook;
     core::Connection destroyHook;
     core::Connection originHook;

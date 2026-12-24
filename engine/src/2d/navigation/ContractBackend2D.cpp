@@ -22,7 +22,7 @@ std::string_view ContractBackend2D::getName() const noexcept {
 
 std::unique_ptr<NavMeshBackend2D> ContractBackend2D::bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings) const {
     ContractTypes2D::GeometryLists lists;
-    const Geometry2D geometry = ContractTypes2D::toContract(source, lists);
+    const NavGeometry2D geometry = ContractTypes2D::toContract(source, lists);
     const BakeSettings2D crossing = ContractTypes2D::toContract(settings);
     const NavMesh2DClient mesh = core::ContractError::asInvalidArgument([this, &geometry, &crossing] { return calls->run([&] { return client.bake(geometry, crossing); }); });
     return std::make_unique<ContractNavMesh2D>(mesh);

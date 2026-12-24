@@ -10,16 +10,16 @@
 #include <utility>
 #include <vector>
 
-#include "2d/graphics/GpuInstance.hpp"
+#include "2d/graphics/GpuInstance2D.hpp"
 #include "debug/StatsWindow.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/2d/graphics/SpriteInstance.hpp"
-#include "haylen/2d/graphics/StaticSpriteBatch.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/2d/graphics/SpriteInstance2D.hpp"
+#include "haylen/2d/graphics/StaticSpriteBatch2D.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
@@ -165,7 +165,7 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
     const std::uint64_t bodies = counted("PhysicsBody2D").alive;
     {
         const std::shared_ptr<haylen::nodes::World> nodesWorld = fixture.engine().getService<haylen::nodes::NodesPlugin>().createWorld();
-        const std::shared_ptr<haylen::physics2d::World2D> world = fixture.engine().getService<haylen::physics2d::Physics2DPlugin>().createWorld(*nodesWorld, {});
+        const std::shared_ptr<haylen::physics2d::PhysicsWorld2D> world = fixture.engine().getService<haylen::physics2d::Physics2DPlugin>().createWorld(*nodesWorld, {});
         haylen::physics2d::Body2D body = world->addBody();
         world->addBody();
         EXPECT_EQ(counted("PhysicsBody2D").alive, bodies + 2);
@@ -179,7 +179,7 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
     const std::uint64_t particles = counted("Particle").alive;
     const std::uint64_t emitters = counted("ParticleEmitter").alive;
     {
-        haylen::particles2d::Emitter emitter({.texture = device.getWhiteTexture(), .rate = 0.0F, .maxParticles = 32});
+        haylen::particles2d::ParticleEmitter2D emitter({.texture = device.getWhiteTexture(), .rate = 0.0F, .maxParticles = 32});
         emitter.burst(12);
         EXPECT_EQ(counted("Particle").alive, particles + 12);
         EXPECT_EQ(counted("ParticleEmitter").alive, emitters + 1);
@@ -270,13 +270,13 @@ TEST(StatsTest, ReportsTheGpuMemoryOfBatches) {
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     const std::int64_t before = plugin.captureStats(fixture.engine()).memory.batches;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4));
-    std::vector<haylen::graphics2d::SpriteInstance> sprites(1000);
-    haylen::graphics2d::StaticSpriteBatch batch = fixture.engine().getService<haylen::graphics2d::Renderer2D>().createStaticBatch(texture, sprites);
+    std::vector<haylen::graphics2d::SpriteInstance2D> sprites(1000);
+    haylen::graphics2d::StaticSpriteBatch2D batch = fixture.engine().getService<haylen::graphics2d::Renderer2D>().createStaticBatch(texture, sprites);
     fixture.runLua("local g = require('haylen.graphics2d') require('haylen.scene').push({render = function() g.beginScreen() g.drawRect({0, 0, 10, 10}, '#FFFFFFFF') end})");
     fixture.frames(2);
 
     const haylen::debug::Stats stats = plugin.captureStats(fixture.engine());
-    EXPECT_EQ(stats.memory.batches - before, static_cast<std::int64_t>(1000 * sizeof(haylen::graphics2d::GpuInstance)));
+    EXPECT_EQ(stats.memory.batches - before, static_cast<std::int64_t>(1000 * sizeof(haylen::graphics2d::GpuInstance2D)));
     EXPECT_GT(stats.memory.buffers, 0);
     EXPECT_EQ(fixture.lua("local memory = require('haylen.debug').stats().memory return tostring(memory.batches > 0 and memory.buffers > 0)"), "true");
 
@@ -786,7 +786,7 @@ TEST_F(StatsWindowTest, DrawsTheDebugWindowsInTheDebugThemeWhateverTheThemeOfThe
     };
     // clang-format on
 
-    EXPECT_TRUE(std::ranges::any_of(drawn.shapes, [&raised](const haylen::graphics2d::Shape& shape) { return shape.color == raised; }));
+    EXPECT_TRUE(std::ranges::any_of(drawn.shapes, [&raised](const haylen::graphics2d::Shape2D& shape) { return shape.color == raised; }));
     EXPECT_TRUE(written(text));
     EXPECT_FALSE(written(lightText));
 }

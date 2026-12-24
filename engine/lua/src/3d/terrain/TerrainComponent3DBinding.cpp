@@ -100,7 +100,7 @@ int TerrainComponent3DBinding::getTileMap(lua_State* L) {
 }
 
 int TerrainComponent3DBinding::getBodies(lua_State* L) {
-    const std::vector<haylen::physics3d::Body> bodies = getPlugin(L).getBodies(lua::Userdata::check<haylen::nodes::Component>(L, 1));
+    const std::vector<haylen::physics3d::Body3D> bodies = getPlugin(L).getBodies(lua::Userdata::check<haylen::nodes::Component>(L, 1));
     lua_createtable(L, static_cast<int>(bodies.size()), 0);
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         lua::physics3d::Vehicle3DBinding::pushBody(L, bodies[index]);

@@ -8,17 +8,17 @@
 #include <stdexcept>
 #include <string_view>
 
-#include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
 #include "haylen/math/Mat3.hpp"
 
 namespace haylen::physics3d {
 
-GltfGeometry3D::Source GltfGeometry3D::ofNode(const gltf::Document& document, std::size_t node) {
+GltfGeometry3D::Source GltfGeometry3D::ofNode(const gltf::GltfDocument3D& document, std::size_t node) {
     if (node >= document.nodes.size()) {
         throw std::invalid_argument(std::format("The glTF file \"{}\" has no node {}.", document.file, node));
     }
 
-    const gltf::Node& owner = document.nodes[node];
+    const gltf::GltfNode3D& owner = document.nodes[node];
     if (!owner.mesh) {
         throw std::invalid_argument(std::format("The node {} of the glTF file \"{}\" has no mesh to make a collision shape of.", node, document.file));
     }
@@ -28,25 +28,25 @@ GltfGeometry3D::Source GltfGeometry3D::ofNode(const gltf::Document& document, st
 }
 
 // Each target moves the positions by its weight, and the scale sizes them after.
-std::vector<math::Vec3> GltfGeometry3D::readPositions(const gltf::Document& document, const Source& source, const gltf::Mesh::Primitive& primitive) {
+std::vector<math::Vec3> GltfGeometry3D::readPositions(const gltf::GltfDocument3D& document, const Source& source, const gltf::GltfMesh3D::Primitive& primitive) {
     const std::optional<std::size_t> accessor = primitive.findAttribute("POSITION");
     if (!accessor) {
         return {};
     }
 
-    const std::vector<float> values = gltf::AccessorReader::readFloats(document, *accessor);
+    const std::vector<float> values = gltf::AccessorReader3D::readFloats(document, *accessor);
     std::vector<math::Vec3> positions(values.size() / 3);
     for (std::size_t vertex = 0; vertex < positions.size(); ++vertex) {
         positions[vertex] = {values[vertex * 3], values[vertex * 3 + 1], values[vertex * 3 + 2]};
     }
 
     for (std::size_t target = 0; target < primitive.targets.size() && target < source.weights.size(); ++target) {
-        const auto moved = std::ranges::find(primitive.targets[target], std::string_view("POSITION"), &gltf::Mesh::Attribute::name);
+        const auto moved = std::ranges::find(primitive.targets[target], std::string_view("POSITION"), &gltf::GltfMesh3D::Attribute::name);
         if (source.weights[target] == 0.0F || moved == primitive.targets[target].end()) {
             continue;
         }
 
-        const std::vector<float> offsets = gltf::AccessorReader::readFloats(document, moved->accessor);
+        const std::vector<float> offsets = gltf::AccessorReader3D::readFloats(document, moved->accessor);
         for (std::size_t vertex = 0; vertex < positions.size(); ++vertex) {
             positions[vertex] += math::Vec3{offsets[vertex * 3], offsets[vertex * 3 + 1], offsets[vertex * 3 + 2]} * source.weights[target];
         }
@@ -59,7 +59,7 @@ std::vector<math::Vec3> GltfGeometry3D::readPositions(const gltf::Document& docu
     return positions;
 }
 
-math::Mat4 GltfGeometry3D::getWorldMatrix(const gltf::Document& document, std::size_t node) {
+math::Mat4 GltfGeometry3D::getWorldMatrix(const gltf::GltfDocument3D& document, std::size_t node) {
     math::Mat4 world = document.nodes[node].getLocalMatrix();
     for (std::optional<std::size_t> parent = document.nodes[node].parent; parent; parent = document.nodes[*parent].parent) {
         world = document.nodes[*parent].getLocalMatrix() * world;
@@ -74,8 +74,8 @@ math::Vec3 GltfGeometry3D::getScale(const math::Mat4& matrix) {
 }
 
 // Strips and fans turn into lists of triangles that keep the winding of their first triangle.
-void GltfGeometry3D::appendTriangles(const gltf::Mesh::Primitive& primitive, const std::vector<std::uint32_t>& order, std::uint32_t base, std::vector<std::uint32_t>& indices) {
-    using Mode = gltf::Mesh::Primitive::Mode;
+void GltfGeometry3D::appendTriangles(const gltf::GltfMesh3D::Primitive& primitive, const std::vector<std::uint32_t>& order, std::uint32_t base, std::vector<std::uint32_t>& indices) {
+    using Mode = gltf::GltfMesh3D::Primitive::Mode;
     const std::size_t step = primitive.mode == Mode::Triangles ? 3 : 1;
     for (std::size_t corner = 0; corner + 2 < order.size(); corner += step) {
         std::array<std::uint32_t, 3> triangle{order[corner], order[corner + 1], order[corner + 2]};
@@ -91,10 +91,10 @@ void GltfGeometry3D::appendTriangles(const gltf::Mesh::Primitive& primitive, con
     }
 }
 
-GltfGeometry3D::Surface GltfGeometry3D::readTriangles(const gltf::Document& document, const Source& source) {
-    using Mode = gltf::Mesh::Primitive::Mode;
+GltfGeometry3D::Surface GltfGeometry3D::readTriangles(const gltf::GltfDocument3D& document, const Source& source) {
+    using Mode = gltf::GltfMesh3D::Primitive::Mode;
     Surface surface;
-    for (const gltf::Mesh::Primitive& primitive : document.meshes[source.mesh].primitives) {
+    for (const gltf::GltfMesh3D::Primitive& primitive : document.meshes[source.mesh].primitives) {
         if (primitive.mode != Mode::Triangles && primitive.mode != Mode::TriangleStrip && primitive.mode != Mode::TriangleFan) {
             continue;
         }
@@ -102,7 +102,7 @@ GltfGeometry3D::Surface GltfGeometry3D::readTriangles(const gltf::Document& docu
         const std::vector<math::Vec3> positions = readPositions(document, source, primitive);
         std::vector<std::uint32_t> order;
         if (primitive.indices) {
-            order = gltf::AccessorReader::readUnsigned(document, *primitive.indices);
+            order = gltf::AccessorReader3D::readUnsigned(document, *primitive.indices);
         } else {
             order.resize(positions.size());
             std::iota(order.begin(), order.end(), std::uint32_t{0});
@@ -120,9 +120,9 @@ GltfGeometry3D::Surface GltfGeometry3D::readTriangles(const gltf::Document& docu
     return surface;
 }
 
-std::vector<math::Vec3> GltfGeometry3D::readPoints(const gltf::Document& document, const Source& source) {
+std::vector<math::Vec3> GltfGeometry3D::readPoints(const gltf::GltfDocument3D& document, const Source& source) {
     std::vector<math::Vec3> points;
-    for (const gltf::Mesh::Primitive& primitive : document.meshes[source.mesh].primitives) {
+    for (const gltf::GltfMesh3D::Primitive& primitive : document.meshes[source.mesh].primitives) {
         const std::vector<math::Vec3> positions = readPositions(document, source, primitive);
         points.insert(points.end(), positions.begin(), positions.end());
     }

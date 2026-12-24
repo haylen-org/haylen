@@ -19,7 +19,7 @@
 
 namespace haylen::physics2d {
 
-class World2D;
+class PhysicsWorld2D;
 
 // A car seen from above on a world without gravity: a box body with a front and a rear axle whose tires grip sideways up to a limit, so it steers, drifts when a turn asks for more grip than the tires have, skids on the hand brake and slows down by rolling drag. It faces its positive x axis at rotation 0. The vehicle owns its body and acts on it every step of its world, and the end of its world destroys it.
 class TopDownVehicle2D final : public WorldHelper2D, public std::enable_shared_from_this<TopDownVehicle2D> {
@@ -54,7 +54,7 @@ class TopDownVehicle2D final : public WorldHelper2D, public std::enable_shared_f
     static void describe(core::TypeBuilder<TopDownVehicle2D>& type);
 
     // Throws `std::invalid_argument` for a car without size, an acceleration, speed, brake or grip that is not positive, a hand brake grip or high speed lock outside 0 to 1, a front axle that is not ahead of the rear one or an invalid material, and then leaves no body behind.
-    TopDownVehicle2D(World2D& owner, const Options& settings);
+    TopDownVehicle2D(PhysicsWorld2D& owner, const Options& settings);
     ~TopDownVehicle2D();
 
     TopDownVehicle2D(const TopDownVehicle2D&) = delete;
@@ -107,7 +107,7 @@ class TopDownVehicle2D final : public WorldHelper2D, public std::enable_shared_f
     }
 
     // The world of the vehicle, which an ended vehicle may have outlived.
-    [[nodiscard]] World2D& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld2D& getWorld() const noexcept {
         return world;
     }
 
@@ -126,7 +126,7 @@ class TopDownVehicle2D final : public WorldHelper2D, public std::enable_shared_f
     bool updateAxle(float distance, float angle, float grip, bool driven, float deltaSeconds);
     void update(float deltaSeconds);
 
-    World2D& world;
+    PhysicsWorld2D& world;
     Options options;
     Body2D body;
     float forward = 0.0F;

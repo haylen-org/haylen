@@ -7,12 +7,12 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/Grabber3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Obb3D.hpp"
@@ -25,19 +25,19 @@ class ForceField3DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
 
-    static void run(World& world, int steps) {
+    static void run(PhysicsWorld3D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
     }
 
     // A crate of wood half as dense as water, which floats with half of it under the surface.
-    [[nodiscard]] Body addCrate(World& world, math::Vec3 position) const {
+    [[nodiscard]] Body3D addCrate(PhysicsWorld3D& world, math::Vec3 position) const {
         return world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = position, .sleepEnabled = false});
     }
 
     // A boat with a floor of ballast between two tanks of air and two thin side walls, which floats with its floor under the water line and its tanks high above it.
-    [[nodiscard]] Body addBoat(World& world, math::Vec3 position) const {
+    [[nodiscard]] Body3D addBoat(PhysicsWorld3D& world, math::Vec3 position) const {
         CollisionShape3D::StaticCompound parts;
         parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.1F, 1.0F}}, .density = 2500.0F}), .position = {0.0F, -0.2F, 0.0F}});
         parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.7F, 1.0F}}, .density = 100.0F}), .position = {-0.85F, 0.1F, 0.0F}});
@@ -63,12 +63,12 @@ class ForceField3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(ForceField3DTest, BobsAFloatingCrateOnTheWaves) {
-    World world({}, backend);
-    const Body crate = addCrate(world, {0.0F, 0.0F, 0.0F});
+    PhysicsWorld3D world({}, backend);
+    const Body3D crate = addCrate(world, {0.0F, 0.0F, 0.0F});
     ForceField3D::Options options = sea();
     options.waves = math::GerstnerWaves3D({{.direction = {1.0F, 0.0F}, .wavelength = 20.0F, .amplitude = 0.6F, .steepness = 0.3F}});
     ForceField3D water(world, options);
@@ -94,8 +94,8 @@ TEST_F(ForceField3DTest, BobsAFloatingCrateOnTheWaves) {
 
 // A plank of four meters spans two waves of two meters, so it rides their average and stays level, where the slope of the water under its center alone would tip it by up to 17 degrees.
 TEST_F(ForceField3DTest, LevelsAPlankOverWavesShorterThanItself) {
-    World world({}, backend);
-    const Body plank = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {4.0F, 0.2F, 1.0F}}, .density = 500.0F}), .position = {0.0F, 0.0F, 0.0F}, .sleepEnabled = false});
+    PhysicsWorld3D world({}, backend);
+    const Body3D plank = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {4.0F, 0.2F, 1.0F}}, .density = 500.0F}), .position = {0.0F, 0.0F, 0.0F}, .sleepEnabled = false});
     ForceField3D::Options options = sea();
     options.waves = math::GerstnerWaves3D({{.direction = {1.0F, 0.0F}, .wavelength = 2.0F, .amplitude = 0.1F}});
     ForceField3D water(world, options);
@@ -114,9 +114,9 @@ TEST_F(ForceField3DTest, LevelsAPlankOverWavesShorterThanItself) {
 
 // A river runs faster in its middle than along its banks, which a flow map of three rows gives it.
 TEST_F(ForceField3DTest, CarriesBodiesAlongTheCurrentOfItsFlowMap) {
-    World world({}, backend);
-    const Body bank = addCrate(world, {-2.0F, 0.0F, -28.0F});
-    const Body middle = addCrate(world, {-2.0F, 0.0F, 0.0F});
+    PhysicsWorld3D world({}, backend);
+    const Body3D bank = addCrate(world, {-2.0F, 0.0F, -28.0F});
+    const Body3D middle = addCrate(world, {-2.0F, 0.0F, 0.0F});
     ForceField3D::Options river = sea();
     river.flowMap = {{0.0F, 0.0F}, {0.0F, 0.0F}, {0.0F, 0.0F}, {2.0F, 0.0F}, {0.0F, 0.0F}, {0.0F, 0.0F}};
     river.flowMapColumns = 2;
@@ -135,10 +135,10 @@ TEST_F(ForceField3DTest, CarriesBodiesAlongTheCurrentOfItsFlowMap) {
 
 // The hold of a boat keeps the water out, so a crate in it rides the hull instead of floating out of it, while the hull itself floats.
 TEST_F(ForceField3DTest, KeepsTheWaterOutOfItsExclusions) {
-    World world({}, backend);
-    const Body hull = addCrate(world, {10.0F, 0.0F, 0.0F});
-    const Body dry = addCrate(world, {0.0F, -1.0F, 0.0F});
-    const Body wet = addCrate(world, {-10.0F, -1.0F, 0.0F});
+    PhysicsWorld3D world({}, backend);
+    const Body3D hull = addCrate(world, {10.0F, 0.0F, 0.0F});
+    const Body3D dry = addCrate(world, {0.0F, -1.0F, 0.0F});
+    const Body3D wet = addCrate(world, {-10.0F, -1.0F, 0.0F});
     ForceField3D::Options harbor = sea();
     harbor.exclusions = {{.position = {0.0F, -2.0F, 0.0F}, .size = {4.0F, 4.0F, 4.0F}}, {.body = hull, .size = {2.0F, 2.0F, 2.0F}}};
     const ForceField3D water(world, harbor);
@@ -148,8 +148,8 @@ TEST_F(ForceField3DTest, KeepsTheWaterOutOfItsExclusions) {
     EXPECT_GT(wet.getPosition().y, -0.9F);
     EXPECT_GT(hull.getPosition().y, -0.5F);
 
-    World other({}, backend);
-    const Body stranger = addCrate(other, {});
+    PhysicsWorld3D other({}, backend);
+    const Body3D stranger = addCrate(other, {});
     ForceField3D::Options foreign = sea();
     foreign.exclusions = {{.body = stranger}};
     EXPECT_EQ(refusal([&] { static_cast<void>(ForceField3D(world, foreign)); }), "An exclusion of a 3D force field moves with a live body of its own world.");
@@ -157,9 +157,9 @@ TEST_F(ForceField3DTest, KeepsTheWaterOutOfItsExclusions) {
 
 // The boxes of the exclusions, which the water surface of the renderer cuts away, lie where the field keeps the water out: a fixed one where it was placed and one of a body moved and turned with that body, while the exclusion of a destroyed body leaves the list.
 TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
-    Body hull = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = {4.0F, 3.0F, 0.0F}, .rotation = turn, .gravityScale = 0.0F});
+    Body3D hull = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = {4.0F, 3.0F, 0.0F}, .rotation = turn, .gravityScale = 0.0F});
     ForceField3D::Options harbor = sea();
     harbor.exclusions = {{.position = {0.0F, -2.0F, 0.0F}, .size = {4.0F, 2.0F, 6.0F}}, {.body = hull, .position = {0.5F, 0.25F, 0.0F}, .size = {1.0F, 0.5F, 0.8F}}};
     ForceField3D water(world, harbor);
@@ -196,9 +196,9 @@ TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
 }
 
 TEST_F(ForceField3DTest, LetsWhatSleepsInItsWaterFallOnceItIsDestroyed) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     ForceField3D water(world, sea());
-    Body crate = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F})});
+    Body3D crate = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F})});
     run(world, 10);
     crate.setAwake(false);
     water.destroy();
@@ -209,8 +209,8 @@ TEST_F(ForceField3DTest, LetsWhatSleepsInItsWaterFallOnceItIsDestroyed) {
 // A hand that grabs a boat by the top of a tank and drags it two meters across the sea pulls it as calmly as on land: the boat follows the hand, stays upright with its dry hold over the waves and stops without a tremble once the hand holds still, so buoyancy and the spring of the hand never feed each other.
 TEST_F(ForceField3DTest, FollowsAHandThatDragsABoatAcrossTheWavesWithoutTrembling) {
     for (const float amplitude : {0.0F, 0.15F}) {
-        World world({}, backend);
-        const Body boat = addBoat(world, {0.0F, 0.0F, 0.0F});
+        PhysicsWorld3D world({}, backend);
+        const Body3D boat = addBoat(world, {0.0F, 0.0F, 0.0F});
         ForceField3D::Options harbor = sea();
         harbor.waves = math::GerstnerWaves3D({{.direction = {1.0F, 0.0F}, .wavelength = 8.0F, .amplitude = amplitude, .steepness = 0.3F}, {.direction = {-1.0F, 0.3F}, .wavelength = 2.5F, .amplitude = amplitude * 0.27F}});
         harbor.exclusions = {{.body = boat, .position = {0.0F, 0.1F, 0.0F}, .size = {1.4F, 0.5F, 0.9F}}};
@@ -249,9 +249,9 @@ TEST_F(ForceField3DTest, FollowsAHandThatDragsABoatAcrossTheWavesWithoutTremblin
 }
 
 TEST_F(ForceField3DTest, FloatsBodiesOnWavesCurrentsAndExclusionsWithoutAllocating) {
-    World world({}, backend);
-    const Body hull = addCrate(world, {0.0F, 0.0F, 0.0F});
-    const Body other = addCrate(world, {3.0F, 0.0F, 0.0F});
+    PhysicsWorld3D world({}, backend);
+    const Body3D hull = addCrate(world, {0.0F, 0.0F, 0.0F});
+    const Body3D other = addCrate(world, {3.0F, 0.0F, 0.0F});
     ForceField3D::Options options = sea();
     options.waves = math::GerstnerWaves3D({{.wavelength = 15.0F, .amplitude = 0.4F}, {.direction = {0.3F, 1.0F}, .wavelength = 6.0F, .amplitude = 0.1F}});
     options.flowMap = {{0.5F, 0.0F}, {1.0F, 0.0F}, {0.5F, 0.0F}, {1.0F, 0.0F}};

@@ -105,7 +105,7 @@ template <typename Provider, typename Client> class NamedRegistry;
 }
 
 namespace haylen::gltf {
-class Extensions;
+class GltfExtensions3D;
 }
 
 namespace haylen::graphics {
@@ -470,7 +470,7 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] static SplatOptions readSplatOptions(const core::Json& options);
     // Whether the options of a load stream the textures of the model, whose load then reads its file in ranges.
     [[nodiscard]] static bool readsInRanges(const core::Json& options);
-    [[nodiscard]] static gltf::Document readDocument(const assets::Manager::Request& request, const gltf::Extensions& extensions);
+    [[nodiscard]] static gltf::GltfDocument3D readDocument(const assets::Manager::Request& request, const gltf::GltfExtensions3D& extensions);
     static void warnOfSkippedParts(const ModelData3D& data);
     void checkCopy(const nodes3d::Node3D& root) const;
     void checkMeshComponent(const nodes::Component& component) const;

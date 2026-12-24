@@ -12,9 +12,9 @@
 #include <optional>
 
 #include "3d/physics/jolt/InnerBodies3D.hpp"
-#include "3d/physics/jolt/Layers.hpp"
-#include "3d/physics/jolt/Simulation.hpp"
-#include "3d/physics/jolt/StepAllocator.hpp"
+#include "3d/physics/jolt/Layers3D.hpp"
+#include "3d/physics/jolt/Simulation3D.hpp"
+#include "3d/physics/jolt/StepAllocator3D.hpp"
 #include "haylen/3d/physics/CharacterMotion3D.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -22,7 +22,7 @@ namespace haylen::physics3d::jolt {
 // The motion of a character by a virtual character of Jolt, which moves by the collision of its shape between the steps, in the temporary memory of the world, and joins the characters that block each other. Its inner body is a kinematic body of the simulation that Jolt moves with it, which the queries of virtual characters skip, since they meet each other as characters.
 class VirtualCharacter3D final : public CharacterMotion3D {
   public:
-    VirtualCharacter3D(Simulation& owner, StepAllocator& memory, JPH::CharacterVsCharacterCollisionSimple& others, const Character3D::Options& options);
+    VirtualCharacter3D(Simulation3D& owner, StepAllocator3D& memory, JPH::CharacterVsCharacterCollisionSimple& others, const Character3D::Options& options);
     ~VirtualCharacter3D() override;
 
     VirtualCharacter3D(const VirtualCharacter3D&) = delete;
@@ -30,8 +30,8 @@ class VirtualCharacter3D final : public CharacterMotion3D {
 
     [[nodiscard]] math::Vec3 move(math::Vec3 velocity, math::Vec3 gravity, float deltaSeconds) override;
     void refreshGround() override;
-    [[nodiscard]] Body::Transform getTransform() const override;
-    void setTransform(const Body::Transform& value) override;
+    [[nodiscard]] Body3D::Transform getTransform() const override;
+    void setTransform(const Body3D::Transform& value) override;
     [[nodiscard]] CharacterGround3D::Found getGround() const override;
     [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
     void configure(const Character3D::Options& value) override;
@@ -52,10 +52,10 @@ class VirtualCharacter3D final : public CharacterMotion3D {
     static constexpr float kFlat = 1.0e-6F;
     static constexpr float kCeiling = 0.01F;
 
-    Simulation& simulation;
+    Simulation3D& simulation;
     JPH::PhysicsSystem& system;
-    const Layers& layers;
-    StepAllocator& allocator;
+    const Layers3D& layers;
+    StepAllocator3D& allocator;
     JPH::CharacterVsCharacterCollisionSimple& characters;
     std::shared_ptr<const physics3d::CollisionShape3D> shape;
     JPH::Ref<JPH::CharacterVirtual> character;

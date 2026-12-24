@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/3d/physics/Fracture3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "model/GltfFileWriter.hpp"
@@ -35,8 +35,8 @@ class FractureBaker final {
     [[nodiscard]] static Result bake(const std::filesystem::path& app, std::string_view model, std::string_view output, std::string_view node, const Options& options);
 
   private:
-    [[nodiscard]] static std::size_t findNode(const gltf::Document& document, std::string_view name);
-    static void writePieces(GltfFileWriter& writer, const gltf::Document& document, std::size_t node, const std::vector<physics3d::Fracture3D::Piece>& pieces);
+    [[nodiscard]] static std::size_t findNode(const gltf::GltfDocument3D& document, std::string_view name);
+    static void writePieces(GltfFileWriter& writer, const gltf::GltfDocument3D& document, std::size_t node, const std::vector<physics3d::Fracture3D::Piece>& pieces);
 };
 
 } // namespace haylen::tools::model

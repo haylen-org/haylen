@@ -14,9 +14,9 @@
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/particles/Cloth3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Fluid3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -63,7 +63,7 @@ class Particle3DBenchmark final {
 
     // An emitter of 3D that keeps about 50 thousand particles alive in a fountain, updated on the CPU and written into the copies of its batch, sorted from the farthest to the nearest for an eye as blended particles draw.
     static void measureEmitter3D(core::Engine& engine) {
-        const std::shared_ptr<particles3d::Emitter3D> fountain = engine.getService<particles3d::Particles3DPlugin>().makeEmitter({.rate = 25000.0F, .maxParticles = 60000, .lifetime = {1.5F, 2.5F}, .speed = {2.0F, 5.0F}, .spread = 1.0F, .gravity = {0.0F, -9.81F, 0.0F}, .damping = 0.2F, .startSize = {0.05F, 0.1F}, .endSize = {0.01F, 0.02F}, .spin = {-1.0F, 1.0F}, .shape = particles3d::EmitterConfig3D::Shape::Cone, .shapeSize = {0.2F, 0.0F, 0.0F}});
+        const std::shared_ptr<particles3d::ParticleEmitter3D> fountain = engine.getService<particles3d::Particles3DPlugin>().makeEmitter({.rate = 25000.0F, .maxParticles = 60000, .lifetime = {1.5F, 2.5F}, .speed = {2.0F, 5.0F}, .spread = 1.0F, .gravity = {0.0F, -9.81F, 0.0F}, .damping = 0.2F, .startSize = {0.05F, 0.1F}, .endSize = {0.01F, 0.02F}, .spin = {-1.0F, 1.0F}, .shape = particles3d::EmitterConfig3D::Shape::Cone, .shapeSize = {0.2F, 0.0F, 0.0F}});
         for (int frame = 0; frame < 180; ++frame) {
             fountain->update(kStep);
         }
@@ -86,14 +86,14 @@ class Particle3DBenchmark final {
 
     // Five hundred small fountains, as a scene full of sparks and smoke holds, each updated by a call of its own.
     static void measureEmitters3D() {
-        std::vector<std::unique_ptr<particles3d::Emitter3D>> emitters;
+        std::vector<std::unique_ptr<particles3d::ParticleEmitter3D>> emitters;
         for (int index = 0; index < 500; ++index) {
-            emitters.push_back(std::make_unique<particles3d::Emitter3D>(particles3d::EmitterConfig3D{.rate = 60.0F, .maxParticles = 128, .lifetime = {1.0F, 2.0F}, .speed = {0.5F, 1.5F}, .startSize = {0.05F, 0.1F}, .endSize = {0.0F, 0.0F}, .shape = particles3d::EmitterConfig3D::Shape::Sphere}));
+            emitters.push_back(std::make_unique<particles3d::ParticleEmitter3D>(particles3d::EmitterConfig3D{.rate = 60.0F, .maxParticles = 128, .lifetime = {1.0F, 2.0F}, .speed = {0.5F, 1.5F}, .startSize = {0.05F, 0.1F}, .endSize = {0.0F, 0.0F}, .shape = particles3d::EmitterConfig3D::Shape::Sphere}));
         }
 
         // clang-format off
         const auto update = [&emitters] {
-            for (const std::unique_ptr<particles3d::Emitter3D>& emitter : emitters) {
+            for (const std::unique_ptr<particles3d::ParticleEmitter3D>& emitter : emitters) {
                 emitter->update(kStep);
             }
         };

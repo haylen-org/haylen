@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/2d/nodes/NodeProperties2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/2d/nodes/WorldState2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -133,14 +133,14 @@ class NodeTree2D final : public nodes::NodeTree {
     void updateNode(std::uint32_t index) noexcept;
 
     // The local placement of the node, and where it draws in the space of its parent.
-    [[nodiscard]] Placement2D getPlacement(std::uint32_t index) const noexcept;
-    [[nodiscard]] Placement2D getShownPlacement(std::uint32_t index) const noexcept;
+    [[nodiscard]] NodePlacement2D getPlacement(std::uint32_t index) const noexcept;
+    [[nodiscard]] NodePlacement2D getShownPlacement(std::uint32_t index) const noexcept;
     void setInterpolating(std::uint32_t index, bool value);
 
     std::vector<Slot> slots;
 
     // Where the nodes that interpolate draw between the fixed steps.
-    nodes::StepBlend<Placement2D> steps;
+    nodes::StepBlend<NodePlacement2D> steps;
 };
 
 } // namespace haylen::nodes2d

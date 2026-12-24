@@ -10,7 +10,7 @@
 #include <stdexcept>
 
 #include "3d/graphics/ImpostorViews3D.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
@@ -22,7 +22,7 @@ namespace haylen::tools::model {
 
 void ImpostorBaker::Options::describe(core::TypeBuilder<Options>& type) {
     type.name("ImpostorBake");
-    type.field<&Options::views>("views", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = gltf::Material::Impostor::kMinViews, .max = gltf::Material::Impostor::kMaxViews, .step = 1.0}, .unit = "views", .hint = "The views along each side of their square grid, where more views turn the model in smaller steps."});
+    type.field<&Options::views>("views", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = gltf::GltfMaterial3D::Impostor::kMinViews, .max = gltf::GltfMaterial3D::Impostor::kMaxViews, .step = 1.0}, .unit = "views", .hint = "The views along each side of their square grid, where more views turn the model in smaller steps."});
     type.field<&Options::viewSize>("viewSize", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 16.0, .max = 1024.0, .step = 1.0}, .unit = "pixels", .hint = "The pixels along each side of a view, about as many as the model spans on the screen where the impostor takes over."});
     type.field<&Options::hemisphere>("hemisphere", {.flags = {.serialize = true, .inspect = true}, .hint = "Whether the views look from above the horizon alone, for a model that no camera sees from below."});
     type.defaults();
@@ -37,7 +37,7 @@ ImpostorBaker::Result ImpostorBaker::bake(const Request& request) {
 
     const std::filesystem::path output = placeOutput(request);
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
-    const gltf::Document document = gltf::Reader::read(*package, request.model);
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, request.model);
     const graphics3d::ModelData3D data = graphics3d::ModelData3D::fromGltfWithoutImages(document);
     const ModelSurfaces model(document, data, request.node);
     ImpostorFile::Content content = drawViews(model, options);

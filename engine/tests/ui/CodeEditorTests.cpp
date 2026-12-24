@@ -84,14 +84,14 @@ class CodeEditorTest : public ::testing::Test, public test::UiFixture {
         const math::Color muted = getColor(Theme::Color::TextMuted);
         const math::Color shade = muted.withAlpha(muted.a * 0.18F);
         const DrawListPlayer::Drawn drawn = inspect(getUi());
-        const auto box = std::ranges::find_if(drawn.shapes, [&](const graphics2d::Shape& shape) { return shape.color == shade; });
+        const auto box = std::ranges::find_if(drawn.shapes, [&](const graphics2d::Shape2D& shape) { return shape.color == shade; });
         return box == drawn.shapes.end() ? std::nullopt : std::optional<math::Rect2D>(box->bounds);
     }
 
     // The shapes of the last frame that fill in a color, or that only outline in it.
     [[nodiscard]] std::size_t countShapes(math::Color color, bool outlined) {
         const DrawListPlayer::Drawn drawn = inspect(getUi());
-        return static_cast<std::size_t>(std::ranges::count_if(drawn.shapes, [&](const graphics2d::Shape& shape) { return outlined ? shape.borderColor == color && shape.color.a == 0.0F : shape.color == color; }));
+        return static_cast<std::size_t>(std::ranges::count_if(drawn.shapes, [&](const graphics2d::Shape2D& shape) { return outlined ? shape.borderColor == color && shape.color.a == 0.0F : shape.color == color; }));
     }
 };
 

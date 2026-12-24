@@ -10,7 +10,7 @@
 
 namespace haylen::physics2d {
 
-class World2D;
+class PhysicsWorld2D;
 
 // Drags dynamic bodies with a mouse, a finger or a cursor alike. It takes the body nearest to a point within its pick radius, holds it by the point it took, and pulls that point toward a target with a soft spring whose force grows with everything joined to the body, so one hand of a ragdoll drags the whole figure and a heavy chain follows as well as a pebble. It holds the body with a target joint to the world and must go before its world.
 class Grabber2D final {
@@ -25,7 +25,7 @@ class Grabber2D final {
     };
 
     // Throws `std::invalid_argument` for a negative pick radius, or a strength, stiffness or damping that is not positive.
-    Grabber2D(World2D& owner, const Options& settings);
+    Grabber2D(PhysicsWorld2D& owner, const Options& settings);
     ~Grabber2D();
 
     Grabber2D(const Grabber2D&) = delete;
@@ -60,7 +60,7 @@ class Grabber2D final {
     [[nodiscard]] float getConnectedMass(const Body2D& body) const;
     [[nodiscard]] float getPull(const Body2D& body) const;
 
-    World2D& world;
+    PhysicsWorld2D& world;
     Options options;
     Body2D held;
     Joint2D joint;

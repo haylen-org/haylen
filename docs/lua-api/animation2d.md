@@ -15,7 +15,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation2d.fromGrid(texture, options)`](#animation2dfromgridtexture-options) | A sprite animation cut from a grid | [SpriteAnimation2D](#spriteanimation2d) |
 | [`animation2d.fromFrames(texture, frames, options)`](#animation2dfromframestexture-frames-options) | A sprite animation of a list of frames | [SpriteAnimation2D](#spriteanimation2d) |
 | [`animation2d.newSpriteAnimator(sprite)`](#animation2dnewspriteanimatorsprite) | A sprite animator that shows its frames on a sprite | [SpriteAnimator2D](#spriteanimator2d) |
-| [`animation2d.newAnimatedBatch(texture, animations)`](#animation2dnewanimatedbatchtexture-animations) | A batch of animated sprites | [AnimatedBatch](#animatedbatch) |
+| [`animation2d.newAnimatedBatch(texture, animations)`](#animation2dnewanimatedbatchtexture-animations) | A batch of animated sprites | [AnimatedBatch](#animatedbatch2d) |
 | [`animation2d.newSkeleton(description, atlas)`](#animation2dnewskeletondescription-atlas) | A skeleton | [Skeleton2D](#skeleton2d) |
 | [`animation2d.newPose(skeleton, options)`](#animation2dnewposeskeleton-options) | A pose of a skeleton in its rest pose | [Pose2D](#pose2d) |
 | [`animation2d.animator(component)`](#animation2danimatorcomponent) | The handle of an animator component of a node | [Animator2D](#animator2d) |
@@ -23,8 +23,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation2d.newBoneMask(skeleton, weights)`](#animation2dnewbonemaskskeleton-weights) | A mask of the bones of a skeleton | [BoneMask2D](#bonemask2d) |
 | [`animation2d.addModifierKind(name, factory, options)`](#animation2daddmodifierkindname-factory-options) | The connection of a kind of skeleton modifier | [SkeletonModifier2D](#skeletonmodifier2d) |
 | [`animation2d.modifierKinds()`](#animation2dmodifierkinds) | The names of the kinds of skeleton modifiers | [SkeletonModifier2D](#skeletonmodifier2d) |
-| [`animation2d.newAtlasBuilder()`](#animation2dnewatlasbuilder) | An empty atlas builder | [AtlasBuilder](#atlasbuilder) |
-| [`animation2d.newChain(options)`](#animation2dnewchainoptions) | A chain of segments | [Chain](#chain) |
+| [`animation2d.newAtlasBuilder()`](#animation2dnewatlasbuilder) | An empty atlas builder | [AtlasBuilder](#atlasbuilder2d) |
+| [`animation2d.newChain(options)`](#animation2dnewchainoptions) | A chain of segments | [Chain](#chain2d) |
 
 ### Frame data
 
@@ -44,7 +44,7 @@ The `loop` of a sprite animation and of the options of a clip player and an anim
 
 ### Atlas files
 
-A sprite atlas is a JSON file in the hash or array layout, with frame tags and slices, together with the image it describes. Load it with the `spriteAtlas2d` asset type of [`haylen.assets`](assets.md). The type has no file extension of its own, so always name it. The result is a [`SpriteAtlas`](#spriteatlas).
+A sprite atlas is a JSON file in the hash or array layout, with frame tags and slices, together with the image it describes. Load it with the `spriteAtlas2d` asset type of [`haylen.assets`](assets.md). The type has no file extension of its own, so always name it. The result is a [`SpriteAtlas2D`](#spriteatlas2d).
 
 The optional options table takes the texture options `filter` (`'nearest'`, `'linear'` or `'pixelArt'`, default `'nearest'`), `wrap` (`'clamp'`, `'repeat'` or `'mirror'`, default `'clamp'`) and `mipmaps` (default `false`). Mipmaps keep smaller copies of the image for frames drawn far smaller than they are painted, such as a crowd. Any other key raises `Unknown option "<key>".` The atlas image shares the texture cache, so `atlas.texture` is the same texture that `assets.texture` returns for that image with the same options. The call `assets.loadAsync('ui/hero.json', 'spriteAtlas2d'):await()` loads it without blocking, inside a coroutine.
 
@@ -253,7 +253,7 @@ A `SpriteAnimator2D` plays named sprite animations on one sprite. It shows the c
 
 ### animation2d.newSpriteAnimator(sprite)
 
-Creates a [`SpriteAnimator2D`](#spriteanimator2d) that shows its frames on `sprite`, a `Sprite` of [`haylen.graphics2d`](graphics2d.md#sprite) or the [`sprite2d` component](nodes2d.md#components-of-2d-nodes) of a node. A frame sets the texture, source, width, height and pivot of the sprite. The pivot is the pivot of the frame, or `pivotX` and `pivotY` in the untrimmed frame, so trimmed atlas frames stay in place, and it mirrors where the sprite flips, so a flipped character stays on its feet. Position, scale, rotation, color and flips stay as the app sets them. Any other argument raises an argument error.
+Creates a [`SpriteAnimator2D`](#spriteanimator2d) that shows its frames on `sprite`, a `Sprite2D` of [`haylen.graphics2d`](graphics2d.md#sprite2d) or the [`sprite2d` component](nodes2d.md#components-of-2d-nodes) of a node. A frame sets the texture, source, width, height and pivot of the sprite. The pivot is the pivot of the frame, or `pivotX` and `pivotY` in the untrimmed frame, so trimmed atlas frames stay in place, and it mirrors where the sprite flips, so a flipped character stays on its feet. Position, scale, rotation, color and flips stay as the app sets them. Any other argument raises an argument error.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -506,13 +506,13 @@ animator:play('attack')
 
 A [state graph](animation.md#stategraph) plays its states on a sprite animator with `graph:newPlayer(animator)`.
 
-## AnimatedBatch
+## AnimatedBatch2D
 
-An `AnimatedBatch` is a [sprite batch](graphics2d.md#spritebatch) whose sprites each play an animation of a shared set with their own time, speed and scale, advanced in C++. It comes from `animation2d.newAnimatedBatch`. Every update writes the source, the size and the pivot of the frame each sprite shows, mirrored where the sprite flips. Batches of 4096 sprites or more advance on the worker pool. Sprites are numbered from 1, and removing one renumbers the sprites after it. An index outside the batch raises an argument error that says `sprite index out of range`.
+An `AnimatedBatch2D` is a [sprite batch](graphics2d.md#spritebatch2d) whose sprites each play an animation of a shared set with their own time, speed and scale, advanced in C++. It comes from `animation2d.newAnimatedBatch`. Every update writes the source, the size and the pivot of the frame each sprite shows, mirrored where the sprite flips. Batches of 4096 sprites or more advance on the worker pool. Sprites are numbered from 1, and removing one renumbers the sprites after it. An index outside the batch raises an argument error that says `sprite index out of range`.
 
 ### animation2d.newAnimatedBatch(texture, animations)
 
-Creates an [`AnimatedBatch`](#animatedbatch) of `texture` that plays the animations of the table `animations`, which maps names to `SpriteAnimation2D` values of that texture. The animations all count seconds or all count ticks. An animation of another texture or without frames raises `An animation of an animated batch needs a name, at least one frame and the texture of the batch.`, and a mix of seconds and ticks raises `The animations of an animated batch all count seconds or all count ticks.`
+Creates an [`AnimatedBatch2D`](#animatedbatch2d) of `texture` that plays the animations of the table `animations`, which maps names to `SpriteAnimation2D` values of that texture. The animations all count seconds or all count ticks. An animation of another texture or without frames raises `An animation of an animated batch needs a name, at least one frame and the texture of the batch.`, and a mix of seconds and ticks raises `The animations of an animated batch all count seconds or all count ticks.`
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -689,7 +689,7 @@ A `Skeleton2D` is the shared, unchanging hierarchy of a `.skeleton` file: its bo
 
 ### animation2d.newSkeleton(description, atlas)
 
-Creates a [`Skeleton2D`](#skeleton2d) from a description table in the [`.skeleton` format](#skeleton-files), without its `atlas` key, and a `SpriteAtlas`. The function `assets.load(path)` loads `.skeleton` files with their atlas on a worker thread instead.
+Creates a [`Skeleton2D`](#skeleton2d) from a description table in the [`.skeleton` format](#skeleton-files), without its `atlas` key, and a `SpriteAtlas2D`. The function `assets.load(path)` loads `.skeleton` files with their atlas on a worker thread instead.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -1191,13 +1191,13 @@ scene.push({
 
 Returns the weight of the bone of the name, from 0 to 1. A name of no bone of the skeleton raises `The skeleton of the bone mask has no bone "<bone>".`
 
-## AtlasBuilder
+## AtlasBuilder2D
 
-An `AtlasBuilder` collects frames and packs them into one texture, as the [guide](../2d/animation.md#atlases-at-run-time) explains. It comes from `animation2d.newAtlasBuilder`.
+An `AtlasBuilder2D` collects frames and packs them into one texture, as the [guide](../2d/animation.md#atlases-at-run-time) explains. It comes from `animation2d.newAtlasBuilder`.
 
 ### animation2d.newAtlasBuilder()
 
-Returns an empty [`AtlasBuilder`](#atlasbuilder).
+Returns an empty [`AtlasBuilder2D`](#atlasbuilder2d).
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -1218,11 +1218,11 @@ Adds an [`Image`](graphics.md#image), or an area of it, as the frame `name`. A n
 
 ### builder:addAtlas(prefix, atlas, image)
 
-Adds every frame of a `SpriteAtlas` with its pivot, boxes, points and events, and every animation of it, each named with `prefix` in front. The frames are cut from `image`, the pixels of the texture of the atlas, such as `assets.loadAsync('hero.png', 'image')` gives. An image of another size than the texture raises `The image of an atlas added to an atlas builder has the size of the texture of the atlas.`
+Adds every frame of a `SpriteAtlas2D` with its pivot, boxes, points and events, and every animation of it, each named with `prefix` in front. The frames are cut from `image`, the pixels of the texture of the atlas, such as `assets.loadAsync('hero.png', 'image')` gives. An image of another size than the texture raises `The image of an atlas added to an atlas builder has the size of the texture of the atlas.`
 
 ### builder:build(options)
 
-Packs the frames into a `SpriteAtlas` on the frame thread and returns it. The optional table `options` takes:
+Packs the frames into a `SpriteAtlas2D` on the frame thread and returns it. The optional table `options` takes:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1237,7 +1237,7 @@ No frames raise `An atlas needs at least one image.`. A negative padding or an e
 
 ### builder:buildAsync(options)
 
-Packs the frames on the task pool and returns a promise of the `SpriteAtlas`, with the options and errors of `build`. Only the texture is made on the frame thread, and frames added while it packs stay out.
+Packs the frames on the task pool and returns a promise of the `SpriteAtlas2D`, with the options and errors of `build`. Only the texture is made on the frame thread, and frames added while it packs stay out.
 
 The options also take two keys of the call, which `builder:build` does not take:
 
@@ -1265,9 +1265,9 @@ async.spawn(function()
 end)
 ```
 
-## SpriteAtlas
+## SpriteAtlas2D
 
-A `SpriteAtlas` holds the named frames, animations and nine-slices of an atlas, from `assets.load(path, 'spriteAtlas2d')`, `builder:build` or `atlas:subset`. Two atlas values compare equal with `==` when they are the same atlas.
+A `SpriteAtlas2D` holds the named frames, animations and nine-slices of an atlas, from `assets.load(path, 'spriteAtlas2d')`, `builder:build` or `atlas:subset`. Two atlas values compare equal with `==` when they are the same atlas.
 
 ### Properties
 
@@ -1358,7 +1358,7 @@ animator:play('walk')
 
 ### atlas:slice(name)
 
-Returns the `NineSlice` made from the slice `name`, ready for `graphics2d.drawNineSlice`. An unknown name raises `The slice "<name>" does not exist in this atlas.`
+Returns the `NineSlice2D` made from the slice `name`, ready for `graphics2d.drawNineSlice`. An unknown name raises `The slice "<name>" does not exist in this atlas.`
 
 ```lua
 local assets = require('haylen.assets')
@@ -1403,7 +1403,7 @@ atlas:apply(sprite, 'hero 0')
 
 ### atlas:subset(prefix)
 
-Returns a `SpriteAtlas` of the frames, animations and slices whose names start with `prefix`, named without it, over the same texture, such as one character of an atlas that an [`AtlasBuilder`](#atlasbuilder) packed with many.
+Returns a `SpriteAtlas2D` of the frames, animations and slices whose names start with `prefix`, named without it, over the same texture, such as one character of an atlas that an [`AtlasBuilder2D`](#atlasbuilder2d) packed with many.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1425,13 +1425,13 @@ local blink = atlas:animationFromFrames({'hero 1', 'hero 2', 'hero 1'}, {framesP
 print(blink.duration)
 ```
 
-## Chain
+## Chain2D
 
-A `Chain` is a row of points joined by segments of fixed lengths, which procedural animation bends, as the [guide](../2d/animation.md#procedural-animation-with-chains) explains. It comes from [`animation2d.newChain`](#animation2dnewchainoptions). Points are numbered from 1 at the root to `chain.count` at the end, and segments from 1 to `chain.count - 1`, where a segment runs from its point to the next one.
+A `Chain2D` is a row of points joined by segments of fixed lengths, which procedural animation bends, as the [guide](../2d/animation.md#procedural-animation-with-chains) explains. It comes from [`animation2d.newChain`](#animation2dnewchainoptions). Points are numbered from 1 at the root to `chain.count` at the end, and segments from 1 to `chain.count - 1`, where a segment runs from its point to the next one.
 
 ### animation2d.newChain(options)
 
-Returns a [`Chain`](#chain) that lies straight from its root along `angle`. The table `options` takes these keys, and any other key raises `Unknown option "<key>".`:
+Returns a [`Chain2D`](#chain2d) that lies straight from its root along `angle`. The table `options` takes these keys, and any other key raises `Unknown option "<key>".`:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

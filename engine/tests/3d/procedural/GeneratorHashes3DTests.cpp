@@ -84,7 +84,7 @@ class GeneratorHashes3DTest : public ::testing::Test {
         volume.fillVeins({.low = {-4, 0, -4}, .high = {11, 9, 11}, .block = 2, .replaces = VoxelVolume3D::Block{1}, .level = 0.3F, .seed = 8, .frequency = 0.8F});
         const std::vector<VoxelMesher3D::Kind> kinds{{0, 1, 0, {0.4F, 0.35F, 0.3F, 1.0F}}, {2, 2, 2}};
         core::Fnv1a<std::uint64_t> hash;
-        for (const spatial3d::Cell& chunk : volume.takeChanges()) {
+        for (const spatial3d::Cell3D& chunk : volume.takeChanges()) {
             hash.mix(hashGeometry(VoxelMesher3D::build(volume.copySection(chunk), {.kinds = kinds})));
         }
         return hash.getValue();

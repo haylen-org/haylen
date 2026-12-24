@@ -8,9 +8,9 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Ragdoll2D.hpp"
 #include "haylen/2d/physics/Ragdolls2DClient.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/2d/physics/Worlds2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Names.hpp"
@@ -47,7 +47,7 @@ class ContractRagdolls2DTest : public ::testing::Test {
 
     test::EngineFixture app{{}, nullptr, {.appPlugins = {{.id = "c-tumble", .entry = &haylen_plugin_c_tumble}}}};
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World2D> world;
+    std::shared_ptr<PhysicsWorld2D> world;
     std::uint64_t tree = 0;
     Body2D ground;
     HaylenObject tumbleObject{};

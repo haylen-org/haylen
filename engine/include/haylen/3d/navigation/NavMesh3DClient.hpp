@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `17b34905665ae45818e87123d9d4cd8438ed8d56571ca4b991d61e3bc879c7b6`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `ee6ad34207cf404fa8018b49430980c28adf6266d1241ca4d5364ec003701a36`.
 #pragma once
 
 #include <array>
@@ -10,8 +10,8 @@
 #include "haylen/3d/navigation/AreaCosts3D.hpp"
 #include "haylen/3d/navigation/BakeSettings3D.hpp"
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
-#include "haylen/3d/navigation/Geometry3D.hpp"
 #include "haylen/3d/navigation/Link3D.hpp"
+#include "haylen/3d/navigation/NavGeometry3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation3D.h"
 #include "haylen/core/ContractGuard.hpp"
@@ -595,8 +595,8 @@ class NavMesh3DClient final {
         return NavMesh3DClient::FoundLink::fromC(result);
     }
 
-    void rebuild(const Geometry3D& geometry, haylen::math::Box3D area) const {
-        const HaylenNavigation3DGeometry3D geometryValue = Geometry3D::toC(geometry);
+    void rebuild(const NavGeometry3D& geometry, haylen::math::Box3D area) const {
+        const HaylenNavigation3DNavGeometry3D geometryValue = NavGeometry3D::toC(geometry);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->rebuild(self, &geometryValue, haylen::core::ContractValues::toC(area), failure.getError());
         failure.check(code, kName, "rebuild");

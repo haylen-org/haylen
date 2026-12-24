@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
@@ -115,8 +115,8 @@ class NodeBenchmark final {
         auto [tree, roots] = makeTree(engine, *world, texture);
         graphics2d::Graphics2DPlugin& graphics = engine.getService<graphics2d::Graphics2DPlugin>();
         graphics2d::Renderer2D& renderer = engine.getService<graphics2d::Renderer2D>();
-        graphics2d::Camera camera;
-        camera.anchor = graphics2d::Camera::Anchor::TopLeft;
+        graphics2d::Camera2D camera;
+        camera.anchor = graphics2d::Camera2D::Anchor::TopLeft;
         const math::Vec2 visible = engine.getService<graphics::Viewport>().getVisibleRect().getSize();
         const float zoom = culled ? visible.x / 2000.0F : std::min(visible.x, visible.y) / 33000.0F;
         camera.setMinZoom(0.01F);

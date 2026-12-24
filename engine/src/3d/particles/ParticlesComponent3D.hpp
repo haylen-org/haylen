@@ -12,10 +12,10 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/particles/Effect3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
-#include "haylen/3d/particles/System3D.hpp"
+#include "haylen/3d/particles/ParticleEffect3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
+#include "haylen/3d/particles/ParticleSystem3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -37,7 +37,7 @@ class Graphics3DPlugin;
 
 namespace haylen::physics3d {
 class Physics3DPlugin;
-class World;
+class PhysicsWorld3D;
 } // namespace haylen::physics3d
 
 namespace haylen::particles3d {
@@ -68,9 +68,9 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         nodes3d::Node3D node{};
         Settings settings{};
         std::string loaded{};
-        std::shared_ptr<const Effect3D> effect{};
-        std::shared_ptr<System3D> system{};
-        std::shared_ptr<Emitter3D> emitter{};
+        std::shared_ptr<const ParticleEffect3D> effect{};
+        std::shared_ptr<ParticleSystem3D> system{};
+        std::shared_ptr<ParticleEmitter3D> emitter{};
         std::vector<Surfaces> surfaces{};
         bool rested = false;
     };
@@ -111,7 +111,7 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         void run(nodes::Phase phase, const Batch& batch) override;
         [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
 
-        void setEffect(std::size_t index, std::shared_ptr<const Effect3D> value);
+        void setEffect(std::size_t index, std::shared_ptr<const ParticleEffect3D> value);
         void setEmitter(std::size_t index, const EmitterConfig3D& value);
 
         // Places what the entry plays at its node as it stands now, so a burst that comes before the next run leaves from there, and returns the entry.
@@ -120,12 +120,12 @@ class ParticlesComponent3D final : public nodes::ComponentType {
       private:
         // What one entry plays, which a run keeps alive while it advances.
         struct Playing {
-            std::shared_ptr<System3D> system{};
-            std::shared_ptr<Emitter3D> emitter{};
+            std::shared_ptr<ParticleSystem3D> system{};
+            std::shared_ptr<ParticleEmitter3D> emitter{};
         };
 
         // Gives the entry what it plays from now on, in place of what it played.
-        void play(Entry& entry, std::shared_ptr<System3D> system, std::shared_ptr<Emitter3D> emitter);
+        void play(Entry& entry, std::shared_ptr<ParticleSystem3D> system, std::shared_ptr<ParticleEmitter3D> emitter);
         [[nodiscard]] static std::shared_ptr<graphics3d::RenderWorld3D::Part> getPart(const Entry& entry);
         template <typename Visit> static void forEachEmitter(const Entry& entry, Visit&& visit);
 
@@ -146,7 +146,7 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         // The seed of the next particles that the pool makes, so two torches side by side never flicker alike.
         std::uint64_t made = 0;
         std::shared_ptr<graphics3d::RenderWorld3D> attached;
-        std::shared_ptr<physics3d::World> bodies;
+        std::shared_ptr<physics3d::PhysicsWorld3D> bodies;
 
         // The render world moves the particles that it holds as the origin of the tree moves, and the pool moves those of the nodes that are off.
         core::Connection shifted;
@@ -156,7 +156,7 @@ class ParticlesComponent3D final : public nodes::ComponentType {
     ParticlesComponent3D(core::TypeRegistry& types, Services shared);
 
     // Plays the particles of an effect or of one emitter in a component of this type, which saving leaves out, and the entry of a component with what plays in it. Throws as `nodes::ComponentStore::locate` does, and `std::invalid_argument` for no effect.
-    static void setEffect(const nodes::Component& component, std::shared_ptr<const Effect3D> value);
+    static void setEffect(const nodes::Component& component, std::shared_ptr<const ParticleEffect3D> value);
     static void setEmitter(const nodes::Component& component, const EmitterConfig3D& value);
     [[nodiscard]] static const Entry& getEntry(const nodes::Component& component);
 

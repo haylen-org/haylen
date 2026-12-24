@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <span>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 
 namespace haylen::physics3d {
 
@@ -11,7 +11,7 @@ namespace haylen::physics3d {
 struct PhysicsQueryFilter3D {
     std::uint32_t mask = ~std::uint32_t{0};
     bool sensors = false;
-    std::span<const Body> ignore{};
+    std::span<const Body3D> ignore{};
 };
 
 } // namespace haylen::physics3d

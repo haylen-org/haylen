@@ -6,8 +6,8 @@
 #include <stdexcept>
 
 #include "2d/physics/ValueValidator2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/StateBytes2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -26,7 +26,7 @@ void TopDownVehicle2D::describe(core::TypeBuilder<TopDownVehicle2D>& type) {
     type.property<&TopDownVehicle2D::isDrifting>("drifting", {.flags = shown});
 }
 
-TopDownVehicle2D::TopDownVehicle2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
+TopDownVehicle2D::TopDownVehicle2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings) {
     const bool sized = options.size.x > 0.0F && options.size.y > 0.0F && options.frontAxle > options.rearAxle;
     const bool driven = options.acceleration > 0.0F && options.reverseAcceleration > 0.0F && options.topSpeed > 0.0F && options.reverseSpeed > 0.0F && options.brakeAcceleration > 0.0F && options.grip > 0.0F;
     const bool shares = options.handBrakeGrip >= 0.0F && options.handBrakeGrip <= 1.0F && options.highSpeedLock >= 0.0F && options.highSpeedLock <= 1.0F;
@@ -35,7 +35,7 @@ TopDownVehicle2D::TopDownVehicle2D(World2D& owner, const Options& settings) : wo
     }
 
     body = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{.size = options.size}), .material = {.density = options.density, .friction = options.friction, .restitution = options.restitution}, .filter = options.filter, .position = options.position, .rotation = options.rotation, .angularDamping = options.angularDamping, .bullet = options.bullet});
-    hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     ending = world.addDestroyHook([this] { destroy(); });
     world.addHelper(*this);
     world.topDownVehicles.push_back(this);

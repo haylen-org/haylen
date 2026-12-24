@@ -5,20 +5,20 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/2d/tiled/Layer.hpp"
+#include "haylen/2d/tiled/Layer2D.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
-#include "haylen/2d/tiled/Properties.hpp"
-#include "haylen/2d/tiled/Property.hpp"
-#include "haylen/2d/tiled/Tile.hpp"
-#include "haylen/2d/tiled/Tileset.hpp"
+#include "haylen/2d/tiled/Properties2D.hpp"
+#include "haylen/2d/tiled/Property2D.hpp"
+#include "haylen/2d/tiled/Tile2D.hpp"
+#include "haylen/2d/tiled/Tileset2D.hpp"
 
 namespace haylen::test {
 
 // Finds the layers, tilesets, tiles and properties that a test expects a Tiled map to hold, and throws when one is missing, so a test never reads through an empty pointer.
 class TiledHelper final {
   public:
-    [[nodiscard]] static const tiled::Layer& layer(const tiled::Map2D& map, std::string_view name) {
-        const tiled::Layer* found = map.findLayer(name);
+    [[nodiscard]] static const tiled::Layer2D& layer(const tiled::Map2D& map, std::string_view name) {
+        const tiled::Layer2D* found = map.findLayer(name);
         if (found == nullptr) {
             throw std::runtime_error("The map has no layer named \"" + std::string(name) + "\".");
         }
@@ -35,8 +35,8 @@ class TiledHelper final {
         return *found;
     }
 
-    [[nodiscard]] static const tiled::Tile& tile(const tiled::Tileset& tileset, std::uint32_t id) {
-        const tiled::Tile* found = tileset.findTile(id);
+    [[nodiscard]] static const tiled::Tile2D& tile(const tiled::Tileset2D& tileset, std::uint32_t id) {
+        const tiled::Tile2D* found = tileset.findTile(id);
         if (found == nullptr) {
             throw std::runtime_error("The tileset has no tile " + std::to_string(id) + ".");
         }
@@ -44,8 +44,8 @@ class TiledHelper final {
         return *found;
     }
 
-    [[nodiscard]] static const tiled::Property& property(const tiled::Properties& properties, std::string_view name) {
-        const tiled::Property* found = properties.find(name);
+    [[nodiscard]] static const tiled::Property2D& property(const tiled::Properties2D& properties, std::string_view name) {
+        const tiled::Property2D* found = properties.find(name);
         if (found == nullptr) {
             throw std::runtime_error("The properties have no \"" + std::string(name) + "\".");
         }

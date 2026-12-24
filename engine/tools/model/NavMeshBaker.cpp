@@ -9,9 +9,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/gltf/NodeNames.hpp"
+#include "3d/gltf/NodeNames3D.hpp"
 #include "3d/navigation/recast/Backend3D.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/io/Package.hpp"
 #include "model/OutputFile.hpp"
@@ -50,7 +50,7 @@ void NavMeshBaker::Options::describe(core::TypeBuilder<Options>& type) {
 NavMeshBaker::Result NavMeshBaker::bake(const Request& request) {
     const std::filesystem::path target = placeOutput(request);
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
-    const gltf::Document document = gltf::Reader::read(*package, request.model);
+    const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, request.model);
     const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltfWithoutImages(document);
     const StillNodes still(document, model, request.moving);
 
@@ -73,7 +73,7 @@ NavMeshBaker::Result NavMeshBaker::bake(const Request& request) {
 // The geometry learns the areas in the order of the request first, so the one named later wins where two surfaces meet.
 NavMeshBaker::NavMeshBaker(const graphics3d::ModelData3D& source, const Request& request, const StillNodes& nodes) : model(source), still(nodes), areas(source.nodes.size()) {
     for (const Area& area : request.areas) {
-        areas[gltf::NodeNames::find(model.nodes, area.node, model.file)] = area.name;
+        areas[gltf::NodeNames3D::find(model.nodes, area.node, model.file)] = area.name;
         geometry.requireArea(area.name);
     }
 

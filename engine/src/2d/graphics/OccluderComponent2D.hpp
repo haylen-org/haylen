@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/LitPool2D.hpp"
-#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/2d/lighting/Occluder2D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -21,7 +21,7 @@ class OccluderComponent2D final : public nodes::ComponentType {
   public:
     // The options of the outline, whose place, turn and scale come from the node.
     struct Settings {
-        lighting2d::Occluder occluder{};
+        lighting2d::Occluder2D occluder{};
 
         static void describe(core::TypeBuilder<Settings>& type);
     };
@@ -42,7 +42,7 @@ class OccluderComponent2D final : public nodes::ComponentType {
             return &entries[index];
         }
 
-        // Throws as `lighting2d::Occluder::validate` does for points that make no outline, while an occluder without points blocks nothing.
+        // Throws as `lighting2d::Occluder2D::validate` does for points that make no outline, while an occluder without points blocks nothing.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
         void run(nodes::Phase phase, const Batch& batch) override;
@@ -51,7 +51,7 @@ class OccluderComponent2D final : public nodes::ComponentType {
         bool draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world, const math::Rect2D& view) override;
 
         // The outline at the world state of its node, or null for one that blocks nothing, which holds until the next call for the same component.
-        [[nodiscard]] const lighting2d::Occluder* place(std::size_t index, const nodes2d::WorldState2D& world);
+        [[nodiscard]] const lighting2d::Occluder2D* place(std::size_t index, const nodes2d::WorldState2D& world);
 
       private:
         std::vector<Settings> entries;

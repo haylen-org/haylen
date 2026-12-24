@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "3d/physics/VehicleHelper3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
@@ -26,12 +26,12 @@ void WheeledVehicle3D::describe(core::TypeBuilder<WheeledVehicle3D>& type) {
 }
 
 // The chassis is a body of the world that the vehicle owns, so the world counts it and the vehicle takes it out again.
-WheeledVehicle3D::WheeledVehicle3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+WheeledVehicle3D::WheeledVehicle3D(PhysicsWorld3D& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
 
-    const Body::Options chassis = VehicleHelper3D::describeChassis(options);
+    const Body3D::Options chassis = VehicleHelper3D::describeChassis(options);
     check(options);
     options.rotation = chassis.rotation;
     body = world.addBody(chassis);
@@ -44,7 +44,7 @@ WheeledVehicle3D::WheeledVehicle3D(World& owner, Options settings) : world(owner
 
     largestLock = std::ranges::max(options.wheels, {}, &Wheel::maxSteerAngle).maxSteerAngle;
     ending = world.addDestroyHook([this] { destroy(); });
-    steering = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { steer(deltaSeconds); });
+    steering = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { steer(deltaSeconds); });
     world.wheeledVehicles.push_back(this);
 }
 
@@ -215,7 +215,7 @@ VehicleWheelState3D WheeledVehicle3D::getWheel(std::size_t index) const {
     return state;
 }
 
-Body WheeledVehicle3D::getBody() const {
+Body3D WheeledVehicle3D::getBody() const {
     requireLive();
     return body;
 }

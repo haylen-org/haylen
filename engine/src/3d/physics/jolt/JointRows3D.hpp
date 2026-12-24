@@ -9,8 +9,8 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/3d/physics/Joint.hpp"
-#include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -19,9 +19,9 @@ namespace haylen::physics3d::jolt {
 // Writes the degrees that a joint of Jolt holds one of its bodies at, where the bodies stand, as rows that the solve of an articulation that the body carries takes. Each row measures the motion of the second body against the first, which a lock holds, a limit bounds, a spring pulls and a motor or friction drives, and takes the side of the body, so the same joint gives the same rows to either of its bodies.
 class JointRows3D final {
   public:
-    using BodyId = physics3d::Simulation::BodyId;
-    using JointId = physics3d::Simulation::JointId;
-    using JointRow = physics3d::Simulation::JointRow;
+    using BodyId = physics3d::Simulation3D::BodyId;
+    using JointId = physics3d::Simulation3D::JointId;
+    using JointRow = physics3d::Simulation3D::JointRow;
 
     // One side of a row: a move of the point of a body along the direction, or a turn of the body around it, which the length of the direction scales.
     struct Part {
@@ -77,9 +77,9 @@ class JointRows3D final {
     void lockHinge();
 
     // Keeps the move of the second body against the first along the axis, or its turn around it, which stands at `value`, between the bounds, and the length between the points between them. A limit that a spring softens pulls back only past a bound, through the spring, as the world does.
-    void limitMove(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint::Spring>& spring = std::nullopt);
-    void limitTurn(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint::Spring>& spring = std::nullopt);
-    void limitLength(float lower, float upper, const std::optional<Joint::Spring>& spring = std::nullopt);
+    void limitMove(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint3D::Spring>& spring = std::nullopt);
+    void limitTurn(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint3D::Spring>& spring = std::nullopt);
+    void limitLength(float lower, float upper, const std::optional<Joint3D::Spring>& spring = std::nullopt);
 
     // Keeps the axis of the second body within the cone of the half angle around the axis of the first, or within the ellipse of the half angles of the swing around the `y` and the `z` of the frame of the first, as the swing of a swing twist joint holds it.
     void limitCone(float halfAngle);
@@ -94,7 +94,7 @@ class JointRows3D final {
     }
 
     // Adds a row that measures the motion of the second side less that of the first, which closes the depth and moves at the velocity with a force between the bounds, at once or through the spring.
-    void add(const Part& first, const Part& second, float depth, float velocity, float lower, float upper, const std::optional<Joint::Spring>& spring = std::nullopt);
+    void add(const Part& first, const Part& second, float depth, float velocity, float lower, float upper, const std::optional<Joint3D::Spring>& spring = std::nullopt);
 
   private:
     static constexpr std::array<math::Vec3, 3> kAxes{math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}};
@@ -103,13 +103,13 @@ class JointRows3D final {
     void limitBend(math::Vec3 axis, float angle, float largest);
 
     // Keeps a measure that stands at `value` between the bounds, with rigid rows on both sides or a soft row past a bound.
-    void limitBetween(bool turn, math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint::Spring>& spring);
+    void limitBetween(bool turn, math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint3D::Spring>& spring);
 
     // The turn that takes the frame of the second body from where the rotation against the first holds it, as a vector along its axis as long as its angle.
     [[nodiscard]] math::Vec3 getTurn(const math::Quat& relative) const;
 
     // Adds a row whose sides move along the same direction, at the points of the frames.
-    void addSame(bool turn, math::Vec3 direction, float depth, float velocity, float lower, float upper, const std::optional<Joint::Spring>& spring = std::nullopt);
+    void addSame(bool turn, math::Vec3 direction, float depth, float velocity, float lower, float upper, const std::optional<Joint3D::Spring>& spring = std::nullopt);
 
     JointId joint = 0;
     std::optional<BodyId> other;

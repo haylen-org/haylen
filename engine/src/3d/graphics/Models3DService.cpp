@@ -16,9 +16,9 @@
 #include "3d/graphics/RestingModel3D.hpp"
 #include "3d/nodes/NodeKeys3D.hpp"
 #include "core/kernel/LifetimesService.hpp"
-#include "haylen/3d/gltf/Extensions.hpp"
-#include "haylen/3d/gltf/GltfPlugin.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/Gltf3DPlugin.hpp"
+#include "haylen/3d/gltf/GltfExtensions3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
@@ -106,9 +106,9 @@ void Models3DService::beginDecode(HaylenHandle waiting, varn_dataview* encoded, 
     const ModelData3D::Options settings{.contours = !device.leavesOut(Features3D::kContours), .keepData = options.keepData, .mergeStatic = options.mergeStatic, .soundDecoders = engine->findService<audio::Decoders>(), .jobs = &engine->getJobs()};
     const std::string name = options.name.empty() ? "model.glb" : std::string(options.name);
     // clang-format off
-    static_cast<void>(engine->getJobs().run([view = varn::dataview::DataView::share(encoded), name, settings, extensions = engine->getService<gltf::GltfPlugin>().getExtensions().getSet(), capabilities = device.getGpu().getCapabilities(), &images = engine->getService<graphics::ImageDecoders>()] {
+    static_cast<void>(engine->getJobs().run([view = varn::dataview::DataView::share(encoded), name, settings, extensions = engine->getService<gltf::Gltf3DPlugin>().getExtensions().getSet(), capabilities = device.getGpu().getCapabilities(), &images = engine->getService<graphics::ImageDecoders>()] {
         const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(view.data()), view.size());
-        const gltf::Document document = gltf::Reader::read(bytes, name, {}, extensions);
+        const gltf::GltfDocument3D document = gltf::GltfReader3D::read(bytes, name, {}, extensions);
         return std::shared_ptr<const ModelData3D>(std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, images, settings)));
     }, [this, waiting, owner, alive = lifetime.getLifetime()](const core::Result<std::shared_ptr<const ModelData3D>>& data) {
         if (!alive.isEnded()) {

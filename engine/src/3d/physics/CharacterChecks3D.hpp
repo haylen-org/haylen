@@ -7,7 +7,7 @@
 
 namespace haylen::physics3d {
 
-class World;
+class PhysicsWorld3D;
 
 // The checks that the virtual and the rigid characters share, which throw `std::invalid_argument` with a sentence that names the option.
 class CharacterChecks3D final {
@@ -16,7 +16,7 @@ class CharacterChecks3D final {
     static void checkSlope(float maxSlopeAngle);
 
     // A character needs a solid shape of the backend of its world.
-    static void checkShape(const World& world, const std::shared_ptr<const CollisionShape3D>& shape);
+    static void checkShape(const PhysicsWorld3D& world, const std::shared_ptr<const CollisionShape3D>& shape);
 };
 
 } // namespace haylen::physics3d

@@ -44,7 +44,7 @@ void ListenerComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
 }
 
 // A mirror turns nobody around, so a mirrored transform, whose turn reads the same as that of the opposite mirror half a circle away, takes the turn nearer to none. A character that faces the other way through a negative scale keeps its left and right.
-float ListenerComponent2D::Pool::getTurn(const Placement2D& placement) noexcept {
+float ListenerComponent2D::Pool::getTurn(const NodePlacement2D& placement) noexcept {
     const bool mirrored = placement.scale.x * placement.scale.y < 0.0F;
     return mirrored && std::cos(placement.rotation) < 0.0F ? placement.rotation + math::Math::kPi : placement.rotation;
 }
@@ -59,7 +59,7 @@ void ListenerComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
-        const Placement2D placement = Placement2D::of(tree.getWorldState(batch.nodes[index].getIndex()).transform);
+        const NodePlacement2D placement = NodePlacement2D::of(tree.getWorldState(batch.nodes[index].getIndex()).transform);
         const math::Vec2 position = placement.position;
         math::Vec2 velocity{};
         if (entry.settings.doppler && entry.previous && batch.deltaSeconds > 0.0F) {

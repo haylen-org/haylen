@@ -15,8 +15,8 @@
 #include "haylen/2d/animation/Animators2DClient.hpp"
 #include "haylen/2d/animation/Skeleton2DClient.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -90,7 +90,7 @@ TEST_F(Animators2DServiceTest, APluginDressesACharacterAndReadsItsPose) {
     EXPECT_EQ(allocations, 0U);
     const core::FloatBuffer floats(view);
     const std::span<const float> lower = floats.getValues().subspan(3 * kBoneFloats, kBoneFloats);
-    const nodes2d::Placement2D shown = nodes2d::Placement2D::of(animator.getPose()->getBoneWorld(3));
+    const nodes2d::NodePlacement2D shown = nodes2d::NodePlacement2D::of(animator.getPose()->getBoneWorld(3));
     EXPECT_FLOAT_EQ(lower[0], shown.position.x);
     EXPECT_FLOAT_EQ(lower[2], shown.rotation);
     EXPECT_NEAR(std::cos(lower[2]), -1.0F, 0.01F);

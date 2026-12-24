@@ -164,7 +164,7 @@ function Lifecycle:enter()
     for _, entry in ipairs(kEvents) do
         local name, color, meaning = entry[1], colors[entry[2]], entry[3]
         events.on(name, function(value)
-            if name:match('^object') and value.type ~= 'haylen.Sprite' then
+            if name:match('^object') and value.type ~= 'haylen.Sprite2D' then
                 return
             end
             journal:add('Event "' .. name .. '": ' .. Lifecycle.describe(meaning, value) .. '.', color)

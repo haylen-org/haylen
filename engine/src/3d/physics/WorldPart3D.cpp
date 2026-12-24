@@ -4,12 +4,12 @@
 #include <utility>
 
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
 // The tree asks before it moves its origin, since a step of the world cannot have its bodies moved under it.
-WorldPart3D::WorldPart3D(std::shared_ptr<World> held, nodes3d::NodeTree3D& tree) : world(std::move(held)) {
+WorldPart3D::WorldPart3D(std::shared_ptr<PhysicsWorld3D> held, nodes3d::NodeTree3D& tree) : world(std::move(held)) {
     world->setOrigin(tree.getOrigin());
     // clang-format off
     shifting = tree.originShifting.connect([this] {

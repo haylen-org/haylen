@@ -12,7 +12,7 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
-#include "haylen/3d/gltf/Node.hpp"
+#include "haylen/3d/gltf/GltfNode3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/LineData3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
@@ -43,9 +43,9 @@
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::gltf {
-struct Camera;
-struct Document;
-struct Light;
+struct GltfCamera3D;
+struct GltfDocument3D;
+struct GltfLight3D;
 } // namespace haylen::gltf
 
 namespace haylen::audio {
@@ -97,7 +97,7 @@ class ModelData3D final {
         std::string label{};
     };
 
-    // The impostor that a material of the file draws: its views along each side of their square grid, whether they hold the upper half alone, the middle and the radius of the sphere of the model that it shows, and the texture of its normals and depths by its place among the textures, as `gltf::Material::Impostor` describes them.
+    // The impostor that a material of the file draws: its views along each side of their square grid, whether they hold the upper half alone, the middle and the radius of the sphere of the model that it shows, and the texture of its normals and depths by its place among the textures, as `gltf::GltfMaterial3D::Impostor` describes them.
     struct Impostor {
         std::uint32_t views = 0;
         bool hemisphere = false;
@@ -106,7 +106,7 @@ class ModelData3D final {
         std::optional<std::size_t> normalDepthTexture{};
     };
 
-    // The surface shader that the build compiled from the procedural graphs of a material, as `gltf::Material::Shader` describes it, with the place among the textures and the transform of what it reads under each name.
+    // The surface shader that the build compiled from the procedural graphs of a material, as `gltf::GltfMaterial3D::Shader` describes it, with the place among the textures and the transform of what it reads under each name.
     struct Surface {
         struct Texture {
             std::string name{};
@@ -285,14 +285,14 @@ class ModelData3D final {
     std::vector<Reflections> reflections{};
 
     // The objects of a file with behavior graphs of `KHR_interactivity` as the file gives them, without the bytes of its buffers, its images, its sounds and its light profiles, which the pointers of its graphs name, and the names of the graphs, or null and none for a file without graphs. A graph without a name, or with the name of one before it, takes the name `graph` with its place in the file, such as `graph 1`.
-    std::shared_ptr<const gltf::Document> objects{};
+    std::shared_ptr<const gltf::GltfDocument3D> objects{};
     std::vector<std::string> behaviors{};
 
-    // Builds the model of a document by the options, decoding its images through the decoders, transcoding those of Basis Universal to the best format that the device samples and painting its procedural graphs, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, `std::runtime_error` for an image that does not decode and `std::invalid_argument` for a procedural size outside `kMinProceduralSize` to `kMaxProceduralSize`.
-    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, const Options& options);
+    // Builds the model of a document by the options, decoding its images through the decoders, transcoding those of Basis Universal to the best format that the device samples and painting its procedural graphs, which takes long enough to belong on a worker. Throws `gltf::GltfReadError3D` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, `std::runtime_error` for an image that does not decode and `std::invalid_argument` for a procedural size outside `kMinProceduralSize` to `kMaxProceduralSize`.
+    [[nodiscard]] static ModelData3D fromGltf(const gltf::GltfDocument3D& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, const Options& options);
 
     // Builds the model without its textures, its maps, its environment and the normals of its contours, so no image of the file decodes, as tools that work on its shapes need, such as `VertexAnimationBaker3D`. Its meshes, nodes, skins and clips are those of `fromGltf`, and it throws as `fromGltf` does.
-    [[nodiscard]] static ModelData3D fromGltfWithoutImages(const gltf::Document& document);
+    [[nodiscard]] static ModelData3D fromGltfWithoutImages(const gltf::GltfDocument3D& document);
 
     // Gives every mesh of triangles the coordinates of `MeshTools3D::addBarycentrics`, which the wireframes of materials take, with its morph targets, its skin weights and the normals of its contours.
     void addBarycentrics(const MeshTools3D::BarycentricOptions& options);
@@ -301,10 +301,10 @@ class ModelData3D final {
     void mergeStaticMeshes();
 
     // The projection of a camera of a file, a light of `KHR_lights_punctual` and the light of a profile that a node places by `EXT_lights_ies`, as the nodes of a model take them.
-    [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
-    [[nodiscard]] static lighting3d::Light3D readLight(const gltf::Light& light);
-    [[nodiscard]] static lighting3d::Light3D readProfileLight(const gltf::Node::ProfileLight& source, const lighting3d::LightProfile3D& profile);
-    [[nodiscard]] static lighting3d::Light3D::ShadowMask readShadowMask(const gltf::Node& node) noexcept;
+    [[nodiscard]] static Camera readCamera(const gltf::GltfCamera3D& camera);
+    [[nodiscard]] static lighting3d::Light3D readLight(const gltf::GltfLight3D& light);
+    [[nodiscard]] static lighting3d::Light3D readProfileLight(const gltf::GltfNode3D::ProfileLight& source, const lighting3d::LightProfile3D& profile);
+    [[nodiscard]] static lighting3d::Light3D::ShadowMask readShadowMask(const gltf::GltfNode3D& node) noexcept;
 
   private:
     friend class MeshStream3D;
@@ -315,19 +315,19 @@ class ModelData3D final {
     void setAnisotropy(int anisotropy, int most);
 
     // Reads everything but the materials, where a mesh whose finer levels stay in the file reads them later as the options and the device read the first ones.
-    void readShapes(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
-    void readNodes(const gltf::Document& document);
-    [[nodiscard]] static bool isSimulated(const gltf::Node& node);
-    [[nodiscard]] static std::vector<math::Vec4> readLightMapPlaces(const gltf::Document& document, const gltf::Node& node);
-    [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
-    void readProfileLights(const gltf::Document& document);
-    [[nodiscard]] static lighting3d::LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);
-    void readSkins(const gltf::Document& document);
+    void readShapes(const gltf::GltfDocument3D& document, const Options& options, const gpu::Device::Capabilities* device);
+    void readNodes(const gltf::GltfDocument3D& document);
+    [[nodiscard]] static bool isSimulated(const gltf::GltfNode3D& node);
+    [[nodiscard]] static std::vector<math::Vec4> readLightMapPlaces(const gltf::GltfDocument3D& document, const gltf::GltfNode3D& node);
+    [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::GltfDocument3D& document, std::size_t node);
+    void readProfileLights(const gltf::GltfDocument3D& document);
+    [[nodiscard]] static lighting3d::LightProfile3D readProfile(const gltf::GltfDocument3D& document, std::size_t profile);
+    void readSkins(const gltf::GltfDocument3D& document);
 
     // Returns the clouds of points of each mesh past the first one, which its mesh holds.
-    [[nodiscard]] std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> readMeshes(const gltf::Document& document);
-    void readLevels(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
-    void countHiddenStrokes(const gltf::Document& document);
+    [[nodiscard]] std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> readMeshes(const gltf::GltfDocument3D& document);
+    void readLevels(const gltf::GltfDocument3D& document, const Options& options, const gpu::Device::Capabilities* device);
+    void countHiddenStrokes(const gltf::GltfDocument3D& document);
 
     // Returns the nodes that draw each mesh.
     [[nodiscard]] std::vector<std::vector<std::size_t>> listUsers() const;
@@ -336,10 +336,10 @@ class ModelData3D final {
 
     // Adds a mesh at the end of the meshes, which a node of its own under each of the nodes of another mesh draws, named after that node with the end.
     void addMeshBeside(std::span<const std::size_t> users, Mesh added, std::string_view end);
-    [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
-    void readClips(const gltf::Document& document);
-    void readScenes(const gltf::Document& document);
-    void readBehaviors(const gltf::Document& document);
+    [[nodiscard]] static std::size_t findLevelMesh(const gltf::GltfDocument3D& document, std::size_t node, std::size_t level);
+    void readClips(const gltf::GltfDocument3D& document);
+    void readScenes(const gltf::GltfDocument3D& document);
+    void readBehaviors(const gltf::GltfDocument3D& document);
     static void makeContourNormals(Mesh& mesh, bool contours);
     static void addBarycentrics(Mesh& mesh, const MeshTools3D::BarycentricOptions& options);
 };

@@ -68,7 +68,7 @@ class Generators3DService final : public Generators3DProvider {
     [[nodiscard]] static std::vector<std::int32_t> fill(const GeneratorInputs3D::Ground& ground, const GeneratorInputs3D::BlockBox& box);
 
     // Copies the part of a chunk that the box holds into the blocks of the box.
-    static void copyChunk(const VoxelVolume3D& volume, const spatial3d::Cell& chunk, const spatial3d::Cell& first, const spatial3d::Cell& size, std::span<std::int32_t> blocks);
+    static void copyChunk(const VoxelVolume3D& volume, const spatial3d::Cell3D& chunk, const spatial3d::Cell3D& first, const spatial3d::Cell3D& size, std::span<std::int32_t> blocks);
 
     core::Engine* engine = nullptr;
     core::PendingCallbacks callbacks;

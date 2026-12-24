@@ -5,11 +5,11 @@
 
 #include "3d/physics/CastBodies3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 
 namespace haylen::physics3d {
 
-ShapeCast3D::ShapeCast3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+ShapeCast3D::ShapeCast3D(PhysicsWorld3D& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
@@ -20,7 +20,7 @@ ShapeCast3D::ShapeCast3D(World& owner, Options settings) : world(owner), options
     options.rotation = options.rotation.getNormalized();
     CastBodies3D::check(world, "shape cast", options.body, options.ignore);
     CastBodies3D::collect(options.body, options.ignore, skipped);
-    hook = world.addStepHook(World::StepPhase::After, [this](float) { step(); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float) { step(); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
@@ -53,14 +53,14 @@ void ShapeCast3D::update() {
         return;
     }
 
-    Body::Transform start{.position = options.position, .rotation = options.rotation};
+    Body3D::Transform start{.position = options.position, .rotation = options.rotation};
     math::Vec3 motion = options.motion;
     if (options.body) {
         if (!options.body->isValid()) {
             throw std::logic_error("The body that a shape cast moves with was destroyed. Destroy the shape cast with its body.");
         }
 
-        const Body::Transform transform = options.body->getTransform();
+        const Body3D::Transform transform = options.body->getTransform();
         start = {.position = transform.position + transform.rotation.rotate(options.position), .rotation = transform.rotation * options.rotation};
         motion = transform.rotation.rotate(options.motion);
     }
@@ -114,7 +114,7 @@ void ShapeCast3D::setSensors(bool value) {
     options.sensors = value;
 }
 
-void ShapeCast3D::setIgnore(std::vector<Body> value) {
+void ShapeCast3D::setIgnore(std::vector<Body3D> value) {
     CastBodies3D::check(world, "shape cast", options.body, value);
     options.ignore = std::move(value);
     CastBodies3D::collect(options.body, options.ignore, skipped);

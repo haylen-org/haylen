@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/Glass2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -33,7 +33,7 @@ struct Effects {
 
     // What the backdrop shows behind the box of the node: glass, with the tint of the glass as a color or a theme color role, or what lies behind graded and blurred by the functions of a filter. The map of the blur of the glass takes its picture of the package from `blurImage`.
     struct Backdrop {
-        std::optional<graphics2d::Glass> glass{};
+        std::optional<graphics2d::Glass2D> glass{};
         std::optional<Style::Color> tint{};
         std::vector<FilterFunction> filter{};
         std::string blurImage{};

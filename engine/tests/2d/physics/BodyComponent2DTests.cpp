@@ -14,7 +14,7 @@
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -61,7 +61,7 @@ class BodyComponent2DTest : public ::testing::Test {
 
     test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "physics2d": {"categories": ["ground", "player", "coin"]}})"}}};
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World2D> world;
+    std::shared_ptr<PhysicsWorld2D> world;
     std::shared_ptr<nodes2d::NodeTree2D> tree;
 };
 

@@ -86,10 +86,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/Animator2D.cpp
   src/2d/animation/AnimatorComponent2D.cpp
   src/2d/animation/Animators2DService.cpp
-  src/2d/animation/AtlasBuilder.cpp
+  src/2d/animation/AtlasBuilder2D.cpp
   src/2d/animation/BatchAnimator2D.cpp
   src/2d/animation/BoneMask2D.cpp
-  src/2d/animation/Chain.cpp
+  src/2d/animation/Chain2D.cpp
   src/2d/animation/Clip2D.cpp
   src/2d/animation/ClipPlayer2D.cpp
   src/2d/animation/ContractModifierPose2D.cpp
@@ -104,7 +104,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/Skeletons2DService.cpp
   src/2d/animation/SpriteAnimation2D.cpp
   src/2d/animation/SpriteAnimator2D.cpp
-  src/2d/animation/SpriteAtlas.cpp
+  src/2d/animation/SpriteAtlas2D.cpp
   src/2d/animation/SpriteAtlases2DService.cpp
   src/2d/graphics/AnimatedBatch2D.cpp
   src/2d/graphics/AnimatedBatches2DService.cpp
@@ -113,120 +113,120 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/BlurMap2D.cpp
   src/2d/graphics/BlurPyramid2D.cpp
   src/2d/graphics/Filter2D.cpp
-  src/2d/graphics/BoxInstance.cpp
-  src/2d/graphics/Camera.cpp
+  src/2d/graphics/BoxInstance2D.cpp
+  src/2d/graphics/Camera2D.cpp
   src/2d/graphics/CameraRig2D.cpp
   src/2d/graphics/Canvases2DService.cpp
   src/2d/graphics/ContractLights2D.cpp
   src/2d/graphics/DebugDraw2D.cpp
   src/2d/graphics/DistanceField2D.cpp
-  src/2d/graphics/DrawItem.cpp
+  src/2d/graphics/DrawItem2D.cpp
   src/2d/graphics/DrawList2D.cpp
   src/2d/graphics/DrawLists2DService.cpp
   src/2d/graphics/DrawablePool2D.cpp
   src/2d/graphics/FrameComponent2D.cpp
-  src/2d/graphics/FrameSubmitter.cpp
-  src/2d/graphics/GpuInstance.cpp
-  src/2d/graphics/GradientRamps.cpp
+  src/2d/graphics/FrameSubmitter2D.cpp
+  src/2d/graphics/GpuInstance2D.cpp
+  src/2d/graphics/GradientRamps2D.cpp
   src/2d/graphics/Graphics2DPlugin.cpp
   src/2d/graphics/LightBuffer2D.cpp
   src/2d/graphics/LightComponent2D.cpp
   src/2d/graphics/Lighting2DService.cpp
-  src/2d/graphics/LightInstance.cpp
-  src/2d/graphics/Material.cpp
-  src/2d/graphics/MaterialResource.cpp
-  src/2d/graphics/Mesh.cpp
+  src/2d/graphics/LightInstance2D.cpp
+  src/2d/graphics/Material2D.cpp
+  src/2d/graphics/MaterialResource2D.cpp
+  src/2d/graphics/Mesh2D.cpp
   src/2d/graphics/MeshBuffer2D.cpp
-  src/2d/graphics/NineSlice.cpp
+  src/2d/graphics/NineSlice2D.cpp
   src/2d/graphics/NodeDrawer2D.cpp
   src/2d/graphics/NodeLights2D.cpp
   src/2d/graphics/OccluderComponent2D.cpp
-  src/2d/graphics/Parallax.cpp
-  src/2d/graphics/PixelCanvas.cpp
-  src/2d/graphics/MeshFringe.cpp
-  src/2d/graphics/Path.cpp
+  src/2d/graphics/Parallax2D.cpp
+  src/2d/graphics/PixelCanvas2D.cpp
+  src/2d/graphics/MeshFringe2D.cpp
+  src/2d/graphics/Path2D.cpp
   src/2d/graphics/PathBounds2D.cpp
   src/2d/graphics/Paths2DService.cpp
   src/2d/graphics/OutlineFront2D.cpp
-  src/2d/graphics/PathTessellation.cpp
-  src/2d/graphics/PolygonMesh.cpp
+  src/2d/graphics/PathTessellation2D.cpp
+  src/2d/graphics/PolygonMesh2D.cpp
   src/2d/graphics/PolygonPainter2D.cpp
   src/2d/graphics/PolygonShape2D.cpp
   src/2d/graphics/Materials2DService.cpp
   src/2d/graphics/PolygonShapes2DService.cpp
   src/2d/graphics/PolygonTessellation2D.cpp
   src/2d/graphics/Renderer2D.cpp
-  src/2d/graphics/RendererState.cpp
-  src/2d/graphics/SceneTransition.cpp
+  src/2d/graphics/RendererState2D.cpp
+  src/2d/graphics/SceneTransition2D.cpp
   src/2d/graphics/ScreenCanvas2D.cpp
   src/2d/graphics/SkeletonComponent2D.cpp
   src/2d/graphics/SkeletonRenderer2D.cpp
   src/2d/graphics/SpriteAnimators2DService.cpp
-  src/2d/graphics/SpriteBatch.cpp
+  src/2d/graphics/SpriteBatch2D.cpp
   src/2d/graphics/SpriteBuffer2D.cpp
   src/2d/graphics/SpriteComponent2D.cpp
-  src/2d/graphics/SpriteEffect.cpp
-  src/2d/graphics/SpriteLayout.cpp
-  src/2d/graphics/StaticBatchResource.cpp
-  src/2d/graphics/StaticSpriteBatch.cpp
-  src/2d/graphics/StrokeBuilder.cpp
+  src/2d/graphics/SpriteEffect2D.cpp
+  src/2d/graphics/SpriteLayout2D.cpp
+  src/2d/graphics/StaticBatchResource2D.cpp
+  src/2d/graphics/StaticSpriteBatch2D.cpp
+  src/2d/graphics/StrokeBuilder2D.cpp
   src/2d/graphics/TextComponent2D.cpp
-  src/2d/graphics/TextPainter.cpp
+  src/2d/graphics/TextPainter2D.cpp
   src/2d/graphics/TextPath2D.cpp
-  src/2d/graphics/TileLayer.cpp
+  src/2d/graphics/TileLayer2D.cpp
   src/2d/graphics/TileMapRenderer2D.cpp
   src/2d/graphics/TileMaps2DService.cpp
-  src/2d/graphics/VectorAtlas.cpp
-  src/2d/lighting/LightFlicker.cpp
-  src/2d/lighting/Light.cpp
-  src/2d/lighting/Occluder.cpp
-  src/2d/lighting/ShadowMap.cpp
+  src/2d/graphics/VectorAtlas2D.cpp
+  src/2d/lighting/LightFlicker2D.cpp
+  src/2d/lighting/Light2D.cpp
+  src/2d/lighting/Occluder2D.cpp
+  src/2d/lighting/ShadowMap2D.cpp
   src/2d/nodes/ListenerComponent2D.cpp
   src/2d/nodes/Node2D.cpp
   src/2d/nodes/NodeKeys2D.cpp
   src/2d/nodes/NodeObjects2D.cpp
   src/2d/nodes/NodeTree2D.cpp
-  src/2d/nodes/Placement2D.cpp
-  src/2d/procedural/Autotile.cpp
-  src/2d/procedural/CellularAutomaton.cpp
-  src/2d/procedural/DrunkardWalk.cpp
-  src/2d/procedural/Dungeon.cpp
+  src/2d/nodes/NodePlacement2D.cpp
+  src/2d/procedural/Autotile2D.cpp
+  src/2d/procedural/CellularAutomaton2D.cpp
+  src/2d/procedural/DrunkardWalk2D.cpp
+  src/2d/procedural/Dungeon2D.cpp
   src/2d/procedural/Generators2DService.cpp
-  src/2d/procedural/Maze.cpp
-  src/2d/procedural/Placement.cpp
+  src/2d/procedural/Maze2D.cpp
+  src/2d/procedural/Placement2D.cpp
   src/2d/procedural/Procedural2DPlugin.cpp
-  src/2d/procedural/Region.cpp
-  src/2d/procedural/Scatter.cpp
-  src/2d/procedural/WaveFunctionCollapse.cpp
+  src/2d/procedural/Region2D.cpp
+  src/2d/procedural/Scatter2D.cpp
+  src/2d/procedural/WaveFunctionCollapse2D.cpp
   src/2d/spatial/AabbTree2D.cpp
-  src/2d/spatial/Bresenham.cpp
-  src/2d/spatial/CellGrid.cpp
-  src/2d/spatial/ConnectedComponents.cpp
-  src/2d/spatial/FloodFill.cpp
-  src/2d/spatial/GridRay.cpp
+  src/2d/spatial/Bresenham2D.cpp
+  src/2d/spatial/CellGrid2D.cpp
+  src/2d/spatial/ConnectedComponents2D.cpp
+  src/2d/spatial/FloodFill2D.cpp
+  src/2d/spatial/GridRay2D.cpp
   src/2d/spatial/HashGrid2D.cpp
   src/2d/spatial/Indexes2DService.cpp
   src/2d/spatial/KdTree2D.cpp
-  src/2d/spatial/OverlapWorld.cpp
-  src/2d/spatial/QuadTree.cpp
+  src/2d/spatial/OverlapWorld2D.cpp
+  src/2d/spatial/QuadTree2D.cpp
   src/2d/spatial/Spatial2DPlugin.cpp
-  src/2d/spatial/UnionFind.cpp
-  src/2d/spatial/VisibilityPolygon.cpp
-  src/2d/tiled/AutoMapper.cpp
-  src/2d/tiled/Layer.cpp
+  src/2d/spatial/UnionFind2D.cpp
+  src/2d/spatial/VisibilityPolygon2D.cpp
+  src/2d/tiled/AutoMapper2D.cpp
+  src/2d/tiled/Layer2D.cpp
   src/2d/tiled/Map2D.cpp
-  src/2d/tiled/MapParser.cpp
-  src/2d/tiled/MapQuery.cpp
-  src/2d/tiled/MapWriter.cpp
+  src/2d/tiled/MapParser2D.cpp
+  src/2d/tiled/MapQuery2D.cpp
+  src/2d/tiled/MapWriter2D.cpp
   src/2d/tiled/Maps2DService.cpp
-  src/2d/tiled/Object.cpp
-  src/2d/tiled/ObjectFactories.cpp
-  src/2d/tiled/Properties.cpp
-  src/2d/tiled/PropertyTypes.cpp
-  src/2d/tiled/TiledPlugin.cpp
-  src/2d/tiled/Tileset.cpp
-  src/2d/tiled/WangSet.cpp
-  src/2d/tiled/World.cpp
+  src/2d/tiled/Object2D.cpp
+  src/2d/tiled/ObjectFactories2D.cpp
+  src/2d/tiled/Properties2D.cpp
+  src/2d/tiled/PropertyTypes2D.cpp
+  src/2d/tiled/Tiled2DPlugin.cpp
+  src/2d/tiled/Tileset2D.cpp
+  src/2d/tiled/WangSet2D.cpp
+  src/2d/tiled/TiledWorld2D.cpp
   src/3d/lighting/Environment3D.cpp
   src/3d/lighting/Fog3D.cpp
   src/3d/lighting/FogVolume3D.cpp
@@ -270,13 +270,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/nodes/WorldCells3D.cpp
   src/3d/nodes/SoundComponent3D.cpp
   src/3d/spatial/AabbTree3D.cpp
-  src/3d/spatial/Bvh.cpp
-  src/3d/spatial/BvhNodes.cpp
+  src/3d/spatial/Bvh3D.cpp
+  src/3d/spatial/BvhNodes3D.cpp
   src/3d/spatial/HashGrid3D.cpp
   src/3d/spatial/Indexes3DService.cpp
   src/3d/spatial/KdTree3D.cpp
-  src/3d/spatial/MeshBvh.cpp
-  src/3d/spatial/Octree.cpp
+  src/3d/spatial/MeshBvh3D.cpp
+  src/3d/spatial/Octree3D.cpp
   src/3d/spatial/Spatial3DPlugin.cpp
   src/ai/AiPlugin.cpp
   src/ai/BehaviorTree.cpp
@@ -1653,7 +1653,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/LentCharacterMotion2D.cpp
     src/2d/physics/LentContactFilter2D.cpp
     src/2d/physics/LentSimulation2D.cpp
-    src/2d/physics/Material2D.cpp
+    src/2d/physics/PhysicsMaterial2D.cpp
     src/2d/physics/PathPredictor2D.cpp
     src/2d/physics/Physics2DPlugin.cpp
     src/2d/physics/QueryJobs2D.cpp
@@ -1673,7 +1673,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/TreeWorlds2D.cpp
     src/2d/physics/ValueValidator2D.cpp
     src/2d/physics/Vehicle2D.cpp
-    src/2d/physics/World2D.cpp
+    src/2d/physics/PhysicsWorld2D.cpp
     src/2d/physics/WorldPart2D.cpp
     src/2d/physics/WorldQueries2D.cpp
     src/2d/physics/WorldSettings2D.cpp
@@ -1695,16 +1695,16 @@ haylen_add_plugin(haylen.physics2d.box2d CLASS haylen::physics2d::box2d::Box2DPl
     src/2d/physics/box2d/StepTasks2D.cpp
 )
 haylen_add_plugin(haylen.particles2d CLASS haylen::particles2d::Particles2DPlugin HEADER haylen/2d/particles/Particles2DPlugin.hpp NEEDS haylen.physics2d SOURCES
-    src/2d/particles/Effect.cpp
-    src/2d/particles/Emitter.cpp
+    src/2d/particles/ParticleEffect2D.cpp
+    src/2d/particles/ParticleEmitter2D.cpp
     src/2d/particles/GpuEmitter2D.cpp
     src/2d/particles/GpuSimulation2D.cpp
-    src/2d/particles/ImageShape.cpp
+    src/2d/particles/ImageShape2D.cpp
     src/2d/particles/Particles2DPlugin.cpp
     src/2d/particles/ParticlesComponent2D.cpp
-    src/2d/particles/Ribbon.cpp
-    src/2d/particles/System.cpp
-    src/2d/particles/Trail.cpp
+    src/2d/particles/Ribbon2D.cpp
+    src/2d/particles/ParticleSystem2D.cpp
+    src/2d/particles/Trail2D.cpp
 )
 haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPlugin HEADER haylen/2d/navigation/Navigation2DPlugin.hpp SOURCES
     src/2d/navigation/Avoidance2D.cpp
@@ -1716,13 +1716,13 @@ haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPl
     src/2d/navigation/ContractNavMesh2D.cpp
     src/2d/navigation/ContractTypes2D.cpp
     src/2d/navigation/Crowd2D.cpp
-    src/2d/navigation/DijkstraMap.cpp
-    src/2d/navigation/FlowField.cpp
+    src/2d/navigation/DijkstraMap2D.cpp
+    src/2d/navigation/FlowField2D.cpp
     src/2d/navigation/Graph2D.cpp
     src/2d/navigation/GraphSearch2D.cpp
-    src/2d/navigation/Grid.cpp
-    src/2d/navigation/GridSearch.cpp
-    src/2d/navigation/HierarchicalPathfinder.cpp
+    src/2d/navigation/NavGrid2D.cpp
+    src/2d/navigation/GridSearch2D.cpp
+    src/2d/navigation/HierarchicalPathfinder2D.cpp
     src/2d/navigation/LentBackend2D.cpp
     src/2d/navigation/LentCrowd2D.cpp
     src/2d/navigation/LentNavMesh2D.cpp
@@ -1741,7 +1741,7 @@ haylen_add_plugin(haylen.navigation2d.delaunay CLASS haylen::navigation2d::delau
     src/2d/navigation/delaunay/BucketGrid2D.cpp
     src/2d/navigation/delaunay/CellLocator2D.cpp
     src/2d/navigation/delaunay/ClearCell2D.cpp
-    src/2d/navigation/delaunay/ConstrainedTriangulation.cpp
+    src/2d/navigation/delaunay/ConstrainedTriangulation2D.cpp
     src/2d/navigation/delaunay/CrowdBackend2D.cpp
     src/2d/navigation/delaunay/CrowdState2D.cpp
     src/2d/navigation/delaunay/Delaunay2DPlugin.cpp
@@ -1754,51 +1754,51 @@ haylen_add_plugin(haylen.navigation2d.delaunay CLASS haylen::navigation2d::delau
     src/2d/navigation/delaunay/TautPath2D.cpp
     src/2d/navigation/delaunay/TileGrid2D.cpp
 )
-haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gltf/GltfPlugin.hpp LIBRARIES haylen-fast-float haylen-meshoptimizer haylen-draco-decoder SOURCES
-    src/3d/gltf/AccessorReader.cpp
-    src/3d/gltf/AccessorView.cpp
-    src/3d/gltf/AnimationPointer.cpp
-    src/3d/gltf/AudioGraphParser.cpp
-    src/3d/gltf/AudioGraphWriter.cpp
-    src/3d/gltf/BehaviorParser.cpp
-    src/3d/gltf/BehaviorWriter.cpp
-    src/3d/gltf/BufferPacker.cpp
-    src/3d/gltf/BufferTrimmer.cpp
-    src/3d/gltf/ContractExtensionDocument.cpp
-    src/3d/gltf/ContractExtensionReader.cpp
-    src/3d/gltf/DataValidator.cpp
-    src/3d/gltf/Diagnostics.cpp
-    src/3d/gltf/Document.cpp
-    src/3d/gltf/DocumentParser.cpp
-    src/3d/gltf/DocumentWriter.cpp
-    src/3d/gltf/DracoDecoder.cpp
-    src/3d/gltf/ExtensionDocument.cpp
-    src/3d/gltf/ExtensionSet.cpp
-    src/3d/gltf/ExtensionVisitor.cpp
-    src/3d/gltf/Extensions.cpp
-    src/3d/gltf/ExtensionsService.cpp
-    src/3d/gltf/FormatNames.cpp
-    src/3d/gltf/GlbContainer.cpp
-    src/3d/gltf/GltfPlugin.cpp
-    src/3d/gltf/LinkValidator.cpp
-    src/3d/gltf/MaterialWriter.cpp
-    src/3d/gltf/Mesh.cpp
-    src/3d/gltf/MeshSource.cpp
-    src/3d/gltf/MeshoptDecoder.cpp
-    src/3d/gltf/MeshoptEncoder.cpp
-    src/3d/gltf/Node.cpp
-    src/3d/gltf/ObjectWriter.cpp
-    src/3d/gltf/PointSource.cpp
-    src/3d/gltf/PointerRange.cpp
-    src/3d/gltf/Quantizer.cpp
-    src/3d/gltf/Reader.cpp
-    src/3d/gltf/Texture.cpp
-    src/3d/gltf/UriResolver.cpp
-    src/3d/gltf/Writer.cpp
+haylen_add_plugin(haylen.gltf CLASS haylen::gltf::Gltf3DPlugin HEADER haylen/3d/gltf/Gltf3DPlugin.hpp LIBRARIES haylen-fast-float haylen-meshoptimizer haylen-draco-decoder SOURCES
+    src/3d/gltf/AccessorReader3D.cpp
+    src/3d/gltf/AccessorView3D.cpp
+    src/3d/gltf/GltfAnimationPointer3D.cpp
+    src/3d/gltf/AudioGraphParser3D.cpp
+    src/3d/gltf/AudioGraphWriter3D.cpp
+    src/3d/gltf/BehaviorParser3D.cpp
+    src/3d/gltf/BehaviorWriter3D.cpp
+    src/3d/gltf/BufferPacker3D.cpp
+    src/3d/gltf/BufferTrimmer3D.cpp
+    src/3d/gltf/ContractExtensionDocument3D.cpp
+    src/3d/gltf/ContractExtensionReader3D.cpp
+    src/3d/gltf/DataValidator3D.cpp
+    src/3d/gltf/Diagnostics3D.cpp
+    src/3d/gltf/GltfDocument3D.cpp
+    src/3d/gltf/DocumentParser3D.cpp
+    src/3d/gltf/DocumentWriter3D.cpp
+    src/3d/gltf/DracoDecoder3D.cpp
+    src/3d/gltf/ExtensionDocument3D.cpp
+    src/3d/gltf/ExtensionSet3D.cpp
+    src/3d/gltf/ExtensionVisitor3D.cpp
+    src/3d/gltf/GltfExtensions3D.cpp
+    src/3d/gltf/ExtensionsService3D.cpp
+    src/3d/gltf/FormatNames3D.cpp
+    src/3d/gltf/GlbContainer3D.cpp
+    src/3d/gltf/Gltf3DPlugin.cpp
+    src/3d/gltf/LinkValidator3D.cpp
+    src/3d/gltf/MaterialWriter3D.cpp
+    src/3d/gltf/GltfMesh3D.cpp
+    src/3d/gltf/MeshSource3D.cpp
+    src/3d/gltf/MeshoptDecoder3D.cpp
+    src/3d/gltf/MeshoptEncoder3D.cpp
+    src/3d/gltf/GltfNode3D.cpp
+    src/3d/gltf/ObjectWriter3D.cpp
+    src/3d/gltf/PointSource3D.cpp
+    src/3d/gltf/PointerRange3D.cpp
+    src/3d/gltf/Quantizer3D.cpp
+    src/3d/gltf/GltfReader3D.cpp
+    src/3d/gltf/GltfTexture3D.cpp
+    src/3d/gltf/UriResolver3D.cpp
+    src/3d/gltf/GltfWriter3D.cpp
 )
-haylen_add_plugin(haylen.gltf.draco CLASS haylen::gltf::DracoPlugin HEADER haylen/3d/gltf/DracoPlugin.hpp NEEDS haylen.gltf LIBRARIES haylen-draco-encoder SOURCES
-    src/3d/gltf/DracoMeshEncoder.cpp
-    src/3d/gltf/DracoPlugin.cpp
+haylen_add_plugin(haylen.gltf.draco CLASS haylen::gltf::Draco3DPlugin HEADER haylen/3d/gltf/Draco3DPlugin.hpp NEEDS haylen.gltf LIBRARIES haylen-draco-encoder SOURCES
+    src/3d/gltf/DracoMeshEncoder3D.cpp
+    src/3d/gltf/Draco3DPlugin.cpp
 )
 haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugin HEADER haylen/3d/animation/Animation3DPlugin.hpp NEEDS haylen.gltf SOURCES
     src/3d/animation/Animation3DPlugin.cpp
@@ -1953,8 +1953,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GltfEnvironment3D.cpp
     src/3d/graphics/GltfProbes3D.cpp
     src/3d/graphics/GltfSounds3D.cpp
-    src/3d/graphics/GltfMaterial3D.cpp
-    src/3d/graphics/GltfMesh3D.cpp
+    src/3d/graphics/GltfMaterialReader3D.cpp
+    src/3d/graphics/GltfMeshReader3D.cpp
     src/3d/graphics/GltfPixels3D.cpp
     src/3d/graphics/GltfPointSource3D.cpp
     src/3d/graphics/GltfProcedurals3D.cpp
@@ -2290,12 +2290,12 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/ArticulationDynamics3D.cpp
     src/3d/physics/ArticulationIslands3D.cpp
     src/3d/physics/ArticulationSolver3D.cpp
-    src/3d/physics/Backend.cpp
-    src/3d/physics/BackendRegistry.cpp
+    src/3d/physics/Backend3D.cpp
+    src/3d/physics/BackendRegistry3D.cpp
     src/3d/physics/Backends3DService.cpp
     src/3d/physics/Bodies3DService.cpp
     src/3d/physics/Boat3D.cpp
-    src/3d/physics/Body.cpp
+    src/3d/physics/Body3D.cpp
     src/3d/physics/BodyComponent3D.cpp
     src/3d/physics/BodyEvents3D.cpp
     src/3d/physics/CastBodies3D.cpp
@@ -2304,7 +2304,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/Characters3DService.cpp
     src/3d/physics/CharacterChecks3D.cpp
     src/3d/physics/CharacterGround3D.cpp
-    src/3d/physics/CollisionCategories.cpp
+    src/3d/physics/CollisionCategories3D.cpp
     src/3d/physics/CollisionShape3D.cpp
     src/3d/physics/ComponentValues3D.cpp
     src/3d/physics/ContactListener3D.cpp
@@ -2328,9 +2328,9 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/GltfPhysicsParser3D.cpp
     src/3d/physics/Grabber3D.cpp
     src/3d/physics/Hearing3D.cpp
-    src/3d/physics/Joint.cpp
+    src/3d/physics/Joint3D.cpp
     src/3d/physics/Joints3DService.cpp
-    src/3d/physics/JointValidator.cpp
+    src/3d/physics/JointValidator3D.cpp
     src/3d/physics/LentBackend3D.cpp
     src/3d/physics/LentCharacterMotion3D.cpp
     src/3d/physics/LentContactFilter3D.cpp
@@ -2367,17 +2367,17 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/Vehicles3DService.cpp
     src/3d/physics/VehicleWheelComponent3D.cpp
     src/3d/physics/WheeledVehicle3D.cpp
-    src/3d/physics/World.cpp
+    src/3d/physics/PhysicsWorld3D.cpp
     src/3d/physics/WorldPart3D.cpp
     src/3d/physics/Worlds3DService.cpp
-    src/3d/physics/WorldSettings.cpp
-    src/3d/physics/WorldSlots.cpp
+    src/3d/physics/WorldSettings3D.cpp
+    src/3d/physics/WorldSlots3D.cpp
 )
 haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlugin HEADER haylen/3d/physics/jolt/Jolt3DPlugin.hpp NEEDS haylen.physics3d LIBRARIES Jolt SOURCES
-    src/3d/physics/jolt/Backend.cpp
+    src/3d/physics/jolt/Backend3D.cpp
     src/3d/physics/jolt/BodyEvents3D.cpp
     src/3d/physics/jolt/CollisionShape3D.cpp
-    src/3d/physics/jolt/ContactFilter.cpp
+    src/3d/physics/jolt/ContactFilter3D.cpp
     src/3d/physics/jolt/ContactListCollector3D.cpp
     src/3d/physics/jolt/ContactRecorder3D.cpp
     src/3d/physics/jolt/DebugRenderer3D.cpp
@@ -2386,27 +2386,27 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
     src/3d/physics/jolt/IgnoredBodies3D.cpp
     src/3d/physics/jolt/InnerBodies3D.cpp
     src/3d/physics/jolt/JointRows3D.cpp
-    src/3d/physics/jolt/Joints.cpp
+    src/3d/physics/jolt/Joints3D.cpp
     src/3d/physics/jolt/Jolt3DPlugin.cpp
-    src/3d/physics/jolt/Layers.cpp
-    src/3d/physics/jolt/Library.cpp
-    src/3d/physics/jolt/Materials.cpp
+    src/3d/physics/jolt/Layers3D.cpp
+    src/3d/physics/jolt/Library3D.cpp
+    src/3d/physics/jolt/Materials3D.cpp
     src/3d/physics/jolt/MotorAim3D.cpp
     src/3d/physics/jolt/Queries3D.cpp
-    src/3d/physics/jolt/QueryFilter.cpp
+    src/3d/physics/jolt/QueryFilter3D.cpp
     src/3d/physics/jolt/RayListCollector3D.cpp
-    src/3d/physics/jolt/ShapeBuilder.cpp
+    src/3d/physics/jolt/ShapeBuilder3D.cpp
     src/3d/physics/jolt/ShapeCastListCollector3D.cpp
     src/3d/physics/jolt/ShapeListCollector3D.cpp
-    src/3d/physics/jolt/Simulation.cpp
+    src/3d/physics/jolt/Simulation3D.cpp
     src/3d/physics/jolt/SoftBodies3D.cpp
     src/3d/physics/jolt/SoftBodyShape3D.cpp
     src/3d/physics/jolt/StartVelocities3D.cpp
-    src/3d/physics/jolt/StateHasher.cpp
+    src/3d/physics/jolt/StateHasher3D.cpp
     src/3d/physics/jolt/StateReader3D.cpp
     src/3d/physics/jolt/StateWriter3D.cpp
-    src/3d/physics/jolt/StepAllocator.cpp
-    src/3d/physics/jolt/StepJobs.cpp
+    src/3d/physics/jolt/StepAllocator3D.cpp
+    src/3d/physics/jolt/StepJobs3D.cpp
     src/3d/physics/jolt/TrackedConstraint3D.cpp
     src/3d/physics/jolt/VehicleConstraintBuilder3D.cpp
     src/3d/physics/jolt/VehicleGround3D.cpp
@@ -2419,9 +2419,9 @@ haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugi
     src/3d/particles/ClothShape3D.cpp
     src/3d/particles/ClothSolver3D.cpp
     src/3d/particles/Cloths3DService.cpp
-    src/3d/particles/Effect3D.cpp
+    src/3d/particles/ParticleEffect3D.cpp
     src/3d/particles/EmissionClock3D.cpp
-    src/3d/particles/Emitter3D.cpp
+    src/3d/particles/ParticleEmitter3D.cpp
     src/3d/particles/EmitterCheck3D.cpp
     src/3d/particles/EmitterSimulation3D.cpp
     src/3d/particles/EmitterView3D.cpp
@@ -2442,7 +2442,7 @@ haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugi
     src/3d/particles/ParticlesComponent3D.cpp
     src/3d/particles/RibbonMesh3D.cpp
     src/3d/particles/SpawnShape3D.cpp
-    src/3d/particles/System3D.cpp
+    src/3d/particles/ParticleSystem3D.cpp
     src/3d/particles/Trail3D.cpp
     src/3d/particles/VectorField3D.cpp)
 haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp SOURCES
@@ -2482,22 +2482,22 @@ haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPl
     src/3d/navigation/WorldMeshes3D.cpp
 )
 haylen_add_plugin(haylen.navigation3d.recast CLASS haylen::navigation3d::recast::Recast3DPlugin HEADER haylen/3d/navigation/recast/Recast3DPlugin.hpp NEEDS haylen.navigation3d LIBRARIES haylen-recast libzstd_static SOURCES
-    src/3d/navigation/recast/AreaFilter.cpp
+    src/3d/navigation/recast/AreaFilter3D.cpp
     src/3d/navigation/recast/Backend3D.cpp
     src/3d/navigation/recast/CrowdBackend3D.cpp
-    src/3d/navigation/recast/CrowdState.cpp
-    src/3d/navigation/recast/LayerCodec.cpp
+    src/3d/navigation/recast/CrowdState3D.cpp
+    src/3d/navigation/recast/LayerCodec3D.cpp
     src/3d/navigation/recast/NavMeshBackend3D.cpp
-    src/3d/navigation/recast/NavMeshFile.cpp
-    src/3d/navigation/recast/NavMeshState.cpp
-    src/3d/navigation/recast/NearestPolygon.cpp
-    src/3d/navigation/recast/PolygonValidator.cpp
-    src/3d/navigation/recast/RandomPoints.cpp
+    src/3d/navigation/recast/NavMeshFile3D.cpp
+    src/3d/navigation/recast/NavMeshState3D.cpp
+    src/3d/navigation/recast/NearestPolygon3D.cpp
+    src/3d/navigation/recast/PolygonValidator3D.cpp
+    src/3d/navigation/recast/RandomPoints3D.cpp
     src/3d/navigation/recast/Recast3DPlugin.cpp
-    src/3d/navigation/recast/TileAssembler.cpp
-    src/3d/navigation/recast/TileBaker.cpp
-    src/3d/navigation/recast/TileGrid.cpp
-    src/3d/navigation/recast/TileIndex.cpp
+    src/3d/navigation/recast/TileAssembler3D.cpp
+    src/3d/navigation/recast/TileBaker3D.cpp
+    src/3d/navigation/recast/TileGrid3D.cpp
+    src/3d/navigation/recast/TileIndex3D.cpp
 )
 # The terrains draw through the 3D renderer and give their ground to the physics and the navigation meshes of an app that keeps them.
 haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEADER haylen/3d/terrain/Terrain3DPlugin.hpp NEEDS haylen.graphics3d CALLS haylen.physics3d haylen.navigation3d SOURCES

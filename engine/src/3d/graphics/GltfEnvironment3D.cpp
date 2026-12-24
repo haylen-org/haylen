@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "3d/graphics/RgbdLight3D.hpp"
-#include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/3d/gltf/GltfReadError3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureImage.hpp"
@@ -17,13 +17,13 @@
 namespace haylen::graphics3d {
 
 // The lower levels of the reflection of the file are left out, since the renderer filters the sharp level by roughness with its own filter.
-std::optional<ModelData3D::Environment> GltfEnvironment3D::read(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::vector<ModelData3D::Texture>& textures) {
+std::optional<ModelData3D::Environment> GltfEnvironment3D::read(const gltf::GltfDocument3D& document, const graphics::ImageDecoders& decoders, std::vector<ModelData3D::Texture>& textures) {
     const std::optional<std::size_t> found = findLight(document);
     if (!found) {
         return std::nullopt;
     }
 
-    const gltf::ImageLight& light = document.imageLights[*found];
+    const gltf::GltfImageLight3D& light = document.imageLights[*found];
     ModelData3D::Environment environment;
     environment.intensity = light.intensity;
     environment.rotation = light.rotation.getNormalized();
@@ -36,7 +36,7 @@ std::optional<ModelData3D::Environment> GltfEnvironment3D::read(const gltf::Docu
     return environment;
 }
 
-std::array<std::size_t, 6> GltfEnvironment3D::readFaces(const gltf::Document& document, const graphics::ImageDecoders& decoders, const std::array<std::size_t, 6>& images, int side, std::vector<ModelData3D::Texture>& textures) {
+std::array<std::size_t, 6> GltfEnvironment3D::readFaces(const gltf::GltfDocument3D& document, const graphics::ImageDecoders& decoders, const std::array<std::size_t, 6>& images, int side, std::vector<ModelData3D::Texture>& textures) {
     std::array<std::size_t, 6> faces{};
     for (std::size_t face = 0; face < faces.size(); ++face) {
         faces[face] = textures.size();
@@ -46,7 +46,7 @@ std::array<std::size_t, 6> GltfEnvironment3D::readFaces(const gltf::Document& do
     return faces;
 }
 
-std::optional<std::size_t> GltfEnvironment3D::findLight(const gltf::Document& document) {
+std::optional<std::size_t> GltfEnvironment3D::findLight(const gltf::GltfDocument3D& document) {
     if (document.scenes.empty()) {
         return std::nullopt;
     }
@@ -55,16 +55,16 @@ std::optional<std::size_t> GltfEnvironment3D::findLight(const gltf::Document& do
 }
 
 // A face without alpha, whose alpha is whole, holds its colors as they are.
-std::vector<float> GltfEnvironment3D::readFaceLight(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side) {
+std::vector<float> GltfEnvironment3D::readFaceLight(const gltf::GltfDocument3D& document, const graphics::ImageDecoders& decoders, std::size_t image, int side) {
     const graphics::Image decoded = document.decodeImage(image, graphics::Image::kMaxSide, decoders);
     if (decoded.getWidth() != side || decoded.getHeight() != side) {
-        throw gltf::ReadError(gltf::ReadError::Problem::InvalidImage, std::format("The image {} of the glTF file \"{}\" is a face of an image-based light whose faces are squares of {} pixels, but it is {} by {} pixels. Make the faces of the light in the tool that made the file again.", image, document.file, side, decoded.getWidth(), decoded.getHeight()));
+        throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidImage, std::format("The image {} of the glTF file \"{}\" is a face of an image-based light whose faces are squares of {} pixels, but it is {} by {} pixels. Make the faces of the light in the tool that made the file again.", image, document.file, side, decoded.getWidth(), decoded.getHeight()));
     }
 
     return RgbdLight3D::decode(decoded);
 }
 
-ModelData3D::Texture GltfEnvironment3D::readFace(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side) {
+ModelData3D::Texture GltfEnvironment3D::readFace(const gltf::GltfDocument3D& document, const graphics::ImageDecoders& decoders, std::size_t image, int side) {
     std::vector<float> light = readFaceLight(document, decoders, image, side);
     const graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear};
     const std::string label = std::format("image {} of {}", image, document.file);

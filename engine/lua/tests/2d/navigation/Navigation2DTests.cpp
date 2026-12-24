@@ -153,7 +153,7 @@ TEST_F(Navigation2DTest, BuildsDijkstraMapsFlowFieldsAndHierarchies) {
     // A cluster larger than the grid covers all of it, with search buffers no larger than the grid.
     EXPECT_EQ(lua("local whole = big:hierarchicalPathfinder({clusterSize = 2147483647}) return whole.clusterSize .. ' ' .. whole.nodeCount .. ' ' .. tostring(whole:findPath({0, 0}, {63, 0}) ~= nil)"), "2147483647 0 true");
     EXPECT_NE(lua("big:hierarchicalPathfinder({clusterSize = 1})").find("at least 2 cells"), std::string::npos);
-    EXPECT_NE(lua("local update = router.update update(big, {0, 0})").find("haylen.HierarchicalPathfinder expected, got haylen.NavGrid"), std::string::npos);
+    EXPECT_NE(lua("local update = router.update update(big, {0, 0})").find("haylen.HierarchicalPathfinder2D expected, got haylen.NavGrid2D"), std::string::npos);
     EXPECT_EQ(lua("navigation2d.newGrid(8, 8, {topology = 'staggered'}):hierarchicalPathfinder()"), "error: test:1: Hierarchical path finding needs a square grid.");
 
     EXPECT_EQ(lua("corridor:dijkstraMapAsync({{0, 0, value = math.huge}})"), "error: test:1: A Dijkstra map source needs a finite value.");

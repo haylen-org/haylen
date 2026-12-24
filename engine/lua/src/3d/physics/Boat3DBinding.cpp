@@ -3,7 +3,7 @@
 #include <memory>
 #include <stdexcept>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/ForceField3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -31,7 +31,7 @@ Boat3DBinding::Boat& Boat3DBinding::check(lua_State* L) {
 
 // Makes a boat with `world:addBoat(options)`. Its user value is the table of the world object, the body object and the water object.
 int Boat3DBinding::addBoat(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kBoatFields});
     if (lua_getfield(L, 2, "body") == LUA_TNIL || lua_getfield(L, 2, "water") == LUA_TNIL) {
@@ -41,7 +41,7 @@ int Boat3DBinding::addBoat(lua_State* L) {
     const int body = lua_absindex(L, -2);
     const int water = lua_absindex(L, -1);
     Boat::Options options;
-    options.body = BodyBinding::check(L, body);
+    options.body = Body3DBinding::check(L, body);
     const haylen::physics3d::ForceField3D& field = lua::Userdata::check<ScriptedHelper3D<haylen::physics3d::ForceField3D>>(L, water).helper;
     fields.read("thrustPoint", options.thrustPoint);
     fields.read("forward", options.forward);

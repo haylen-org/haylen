@@ -14,7 +14,7 @@ std::string_view LentBackend3D::getName() noexcept {
     return backend->getName();
 }
 
-NavMesh3DClient LentBackend3D::bake(const Geometry3D& geometry, const BakeSettings3D& settings) {
+NavMesh3DClient LentBackend3D::bake(const NavGeometry3D& geometry, const BakeSettings3D& settings) {
     // clang-format off
     NavMesh3D mesh = core::ContractError::asInvalidResult([this, &geometry, &settings] {
         const std::shared_ptr<const SourceGeometry3D> source = ContractTypes3D::fromContract(geometry);

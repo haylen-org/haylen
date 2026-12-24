@@ -86,7 +86,7 @@ void TileMapComponent3D::Pool::add(const nodes::Node& node) {
     entry.colliders = std::make_unique<TileMapColliders3D>();
 }
 
-std::shared_ptr<physics3d::World> TileMapComponent3D::Pool::findPhysics() const {
+std::shared_ptr<physics3d::PhysicsWorld3D> TileMapComponent3D::Pool::findPhysics() const {
     return services.physics != nullptr ? services.physics->findTreeWorld(tree) : nullptr;
 }
 
@@ -174,7 +174,7 @@ void TileMapComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         attached = std::move(world);
     }
 
-    const std::shared_ptr<physics3d::World> bodies = findPhysics();
+    const std::shared_ptr<physics3d::PhysicsWorld3D> bodies = findPhysics();
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const Entry& entry = entries[index];
         const Settings& settings = entry.settings;

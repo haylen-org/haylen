@@ -6,8 +6,8 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/navigation/Grid.hpp"
-#include "haylen/2d/navigation/GridSearch.hpp"
+#include "haylen/2d/navigation/GridSearch2D.hpp"
+#include "haylen/2d/navigation/NavGrid2D.hpp"
 #include "haylen/2d/navigation/SteeringAgent2D.hpp"
 #include "haylen/2d/navigation/Wanderer2D.hpp"
 #include "haylen/math/Circle2D.hpp"
@@ -16,11 +16,11 @@ namespace haylen::navigation2d {
 
 class Grid2DTest : public ::testing::Test {
   protected:
-    using Cell = Grid::Cell;
+    using Cell = NavGrid2D::Cell;
     using Path = std::vector<Cell>;
 
     // Checks that every step moves to a walkable neighbor and that diagonal steps never cut a blocked corner.
-    static void expectWalkable(const Grid& grid, const Path& path) {
+    static void expectWalkable(const NavGrid2D& grid, const Path& path) {
         for (std::size_t index = 1; index < path.size(); ++index) {
             const Cell from = path[index - 1];
             const Cell to = path[index];
@@ -38,15 +38,15 @@ class Grid2DTest : public ::testing::Test {
         return std::ranges::find(path, cell) != path.end();
     }
 
-    [[nodiscard]] static Path findPath(const Grid& grid, Cell start, Cell goal, const GridSearch::Options& options = {}) {
-        GridSearch search;
+    [[nodiscard]] static Path findPath(const NavGrid2D& grid, Cell start, Cell goal, const GridSearch2D::Options& options = {}) {
+        GridSearch2D search;
         const std::span<const Cell> path = search.findPath(grid, start, goal, options);
         return {path.begin(), path.end()};
     }
 };
 
 TEST_F(Grid2DTest, FindsShortestPathsWithAndWithoutDiagonals) {
-    Grid grid(6, 6);
+    NavGrid2D grid(6, 6);
     EXPECT_EQ(findPath(grid, {0, 0}, {4, 0}, {.diagonal = false}), (Path{{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}}));
     EXPECT_EQ(findPath(grid, {0, 0}, {3, 3}), (Path{{0, 0}, {1, 1}, {2, 2}, {3, 3}}));
     EXPECT_EQ(findPath(grid, {0, 0}, {3, 3}, {.diagonal = false}).size(), 7U);
@@ -55,7 +55,7 @@ TEST_F(Grid2DTest, FindsShortestPathsWithAndWithoutDiagonals) {
 }
 
 TEST_F(Grid2DTest, RoutesAroundWallsCostsAndCorners) {
-    Grid grid(7, 5);
+    NavGrid2D grid(7, 5);
     for (int y = 0; y < 4; ++y) {
         grid.setWalkable({3, y}, false);
     }
@@ -68,11 +68,11 @@ TEST_F(Grid2DTest, RoutesAroundWallsCostsAndCorners) {
     expectWalkable(grid, around);
 
     // A blocked corner turns a single diagonal step into two straight ones.
-    Grid corner(3, 3);
+    NavGrid2D corner(3, 3);
     corner.setWalkable({1, 0}, false);
     EXPECT_EQ(findPath(corner, {0, 0}, {1, 1}), (Path{{0, 0}, {0, 1}, {1, 1}}));
 
-    Grid swamp(5, 3);
+    NavGrid2D swamp(5, 3);
     for (int x = 1; x <= 3; ++x) {
         swamp.setCost({x, 1}, 10.0F);
     }
@@ -85,7 +85,7 @@ TEST_F(Grid2DTest, RoutesAroundWallsCostsAndCorners) {
 }
 
 TEST_F(Grid2DTest, ReportsMissingPaths) {
-    Grid grid(5, 5);
+    NavGrid2D grid(5, 5);
     for (const Cell wall : {Cell{1, 0}, Cell{1, 1}, Cell{0, 1}}) {
         grid.setWalkable(wall, false);
     }
@@ -100,7 +100,7 @@ TEST_F(Grid2DTest, ReportsMissingPaths) {
 }
 
 TEST_F(Grid2DTest, TracesLinesAndSmoothsPaths) {
-    Grid grid(8, 8);
+    NavGrid2D grid(8, 8);
     EXPECT_TRUE(grid.hasLineOfSight({0, 0}, {7, 3}));
     EXPECT_TRUE(grid.hasLineOfSight({7, 7}, {0, 0}));
     EXPECT_TRUE(grid.hasLineOfSight({3, 3}, {3, 3}));
@@ -111,13 +111,13 @@ TEST_F(Grid2DTest, TracesLinesAndSmoothsPaths) {
     EXPECT_TRUE(grid.hasLineOfSight({0, 0}, {7, 0}));
 
     // The segment from 0,0 to 2,2 passes exactly through the corner shared with 1,0 and 0,1.
-    Grid corner(3, 3);
+    NavGrid2D corner(3, 3);
     EXPECT_TRUE(corner.hasLineOfSight({0, 0}, {2, 2}));
     corner.setWalkable({1, 0}, false);
     EXPECT_FALSE(corner.hasLineOfSight({0, 0}, {2, 2}));
     EXPECT_FALSE(corner.hasLineOfSight({1, 0}, {1, 2}));
 
-    Grid walls(9, 5);
+    NavGrid2D walls(9, 5);
     for (int y = 0; y < 4; ++y) {
         walls.setWalkable({4, y}, false);
     }
@@ -140,10 +140,10 @@ TEST_F(Grid2DTest, TracesLinesAndSmoothsPaths) {
 }
 
 TEST_F(Grid2DTest, RejectsInvalidInput) {
-    EXPECT_THROW(Grid(0, 4), std::invalid_argument);
-    EXPECT_THROW(Grid(70000, 70000), std::invalid_argument);
+    EXPECT_THROW(NavGrid2D(0, 4), std::invalid_argument);
+    EXPECT_THROW(NavGrid2D(70000, 70000), std::invalid_argument);
 
-    Grid grid(4, 4);
+    NavGrid2D grid(4, 4);
     EXPECT_THROW(grid.setWalkable({4, 0}, false), std::out_of_range);
     EXPECT_THROW(grid.setCost({0, 0}, 0.5F), std::invalid_argument);
     EXPECT_THROW(grid.setCost({0, 0}, std::nanf("")), std::invalid_argument);

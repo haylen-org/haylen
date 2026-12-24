@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
-#include "haylen/2d/physics/Material2D.hpp"
+#include "haylen/2d/physics/PhysicsMaterial2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -63,7 +63,7 @@ class CollisionShape2D final {
         std::shared_ptr<const CollisionShape2D> shape{};
         math::Vec2 position{};
         float rotation = 0.0F;
-        std::optional<Material2D> material{};
+        std::optional<PhysicsMaterial2D> material{};
         std::optional<CollisionFilter2D> filter{};
         std::optional<bool> sensor{};
     };
@@ -73,7 +73,7 @@ class CollisionShape2D final {
 
     using Geometry = std::variant<Circle, Box, Capsule, Segment, Polygon, Chain, Compound>;
 
-    // Throws `std::invalid_argument` with a sentence that says what the shape takes, for a size or a radius that is not positive, a value that is not finite, a polygon whose outline has no area, a chain with too few points, and a compound with a child that is missing, is itself a compound or has a material that `Material2D::validate` refuses.
+    // Throws `std::invalid_argument` with a sentence that says what the shape takes, for a size or a radius that is not positive, a value that is not finite, a polygon whose outline has no area, a chain with too few points, and a compound with a child that is missing, is itself a compound or has a material that `PhysicsMaterial2D::validate` refuses.
     explicit CollisionShape2D(Geometry value);
 
     // Makes a shape that bodies share.

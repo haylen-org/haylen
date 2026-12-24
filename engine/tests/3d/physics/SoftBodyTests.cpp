@@ -12,14 +12,14 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -34,7 +34,7 @@ class SoftBody3DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
 
-    static void run(World& world, int steps) {
+    static void run(PhysicsWorld3D& world, int steps) {
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
@@ -45,8 +45,8 @@ class SoftBody3DTest : public ::testing::Test {
     }
 
     // A static floor whose top lies at a height of zero.
-    void addFloor(World& world) const {
-        world.addBody({.type = Body::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
+    void addFloor(PhysicsWorld3D& world) const {
+        world.addBody({.type = Body3D::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
     }
 
     // The positions of every vertex of the soft body in the world.
@@ -75,11 +75,11 @@ class SoftBody3DTest : public ::testing::Test {
     // A cloth lies flat when it turns a quarter turn around `x`, its top edge toward `+z`.
     const math::Quat flat = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, math::Math::kPi * 0.5F);
 
-    jolt::Backend backend;
+    jolt::Backend3D backend;
 };
 
 TEST_F(SoftBody3DTest, HangsAClothFromItsPinnedEdgeWithoutStretchingIt) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     const SoftBody3D cloth = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::cloth({.columns = 11, .rows = 11, .pin = SoftBodyShape3D::Cloth::Pin::TopEdge})), .position = {0.0F, 2.0F, 0.0F}, .rotation = flat});
     EXPECT_EQ(cloth.getVertexCount(), 121U);
     EXPECT_EQ(world.getStats().softBodies, 1);
@@ -101,7 +101,7 @@ TEST_F(SoftBody3DTest, HangsAClothFromItsPinnedEdgeWithoutStretchingIt) {
 }
 
 TEST_F(SoftBody3DTest, RestsASoftBoxOnTheFloorAndKeepsItsVolume) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     const SoftBody3D box = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::box({.size = {1.0F, 1.0F, 1.0F}, .resolution = 4})), .position = {0.0F, 2.0F, 0.0F}});
     EXPECT_NEAR(box.getVolume(), 1.0F, 1.0e-3F);
@@ -114,7 +114,7 @@ TEST_F(SoftBody3DTest, RestsASoftBoxOnTheFloorAndKeepsItsVolume) {
 }
 
 TEST_F(SoftBody3DTest, FillsABalloonWithItsPressure) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     SoftBodyShape3D::Settings sphere = SoftBodyShape3D::Settings::sphere({.radius = 0.5F, .rings = 8, .segments = 16});
     sphere.stretchCompliance = 1.0e-3F;
@@ -133,7 +133,7 @@ TEST_F(SoftBody3DTest, FillsABalloonWithItsPressure) {
 
 // A ball of 20 kilograms whose pressure holds it round lands on a floor with friction, settles and falls asleep, where edges that cannot give would shake under the pressure and crawl along the floor.
 TEST_F(SoftBody3DTest, RestsAPressurizedBallStillOnAFloorWithFriction) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     SoftBodyShape3D::Settings sphere = SoftBodyShape3D::Settings::sphere({.radius = 0.5F, .rings = 8, .segments = 16});
     sphere.mass = 20.0F;
@@ -152,7 +152,7 @@ TEST_F(SoftBody3DTest, RestsAPressurizedBallStillOnAFloorWithFriction) {
 
 // A long curtain without tethers solved in one pass stretches under its weight but hangs straight under its rail, where quads split along one diagonal lean it 25 cm to one side.
 TEST_F(SoftBody3DTest, HangsAStretchingCurtainStraightUnderItsRail) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::cloth({.width = 2.0F, .height = 4.0F, .columns = 9, .rows = 33, .pin = SoftBodyShape3D::Cloth::Pin::TopEdge});
     settings.tether = SoftBodyShape3D::Tether::None;
     settings.stretchCompliance = 1.0e-3F;
@@ -173,13 +173,13 @@ TEST_F(SoftBody3DTest, HangsAStretchingCurtainStraightUnderItsRail) {
 }
 
 TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::cloth({.width = 2.0F, .height = 2.0F, .columns = 21, .rows = 21, .pin = SoftBodyShape3D::Cloth::Pin::Corners});
     EXPECT_EQ(settings.pinned, (std::vector<std::uint32_t>{0, 20, 420, 440}));
     settings.tetherStretch = 1.05F;
     const SoftBody3D trampoline = world.addSoftBody({.shape = make(settings), .position = {0.0F, 1.0F, 0.0F}, .rotation = flat, .iterations = 10, .linearDamping = 1.0F});
-    const Body ball = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}, .density = 50.0F}), .position = {0.0F, 2.0F, 0.0F}});
+    const Body3D ball = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}, .density = 50.0F}), .position = {0.0F, 2.0F, 0.0F}});
 
     // The cloth throws the ball up a few times before it rests, and it never lets the ball through.
     float lowest = ball.getPosition().y;
@@ -200,9 +200,9 @@ TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {
 }
 
 TEST_F(SoftBody3DTest, KeepsAnAttachedVertexOnItsMovingBody) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     SoftBody3D rope = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::rope({.start = {0.0F, 2.0F, 0.0F}, .end = {0.0F, 0.0F, 0.0F}, .segments = 10, .pinStart = false}))});
-    Body hook = world.addBody({.type = Body::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}});
+    Body3D hook = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}});
     rope.attach(0, hook);
     EXPECT_TRUE(rope.isPinned(0));
 
@@ -221,9 +221,9 @@ TEST_F(SoftBody3DTest, KeepsAnAttachedVertexOnItsMovingBody) {
 }
 
 TEST_F(SoftBody3DTest, SleepsWhileItHangsFromABodyAtRest) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     SoftBody3D rope = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::rope({.start = {0.0F, 2.0F, 0.0F}, .end = {0.0F, 0.0F, 0.0F}, .segments = 10, .pinStart = false})), .linearDamping = 2.0F});
-    Body hook = world.addBody({.type = Body::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}});
+    Body3D hook = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}});
     rope.attach(0, hook);
     run(world, 600);
     EXPECT_FALSE(rope.isAwake());
@@ -235,7 +235,7 @@ TEST_F(SoftBody3DTest, SleepsWhileItHangsFromABodyAtRest) {
 }
 
 TEST_F(SoftBody3DTest, MovesItsPinnedVerticesAndRefusesTheFreeOnes) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     SoftBody3D cloth = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::cloth({.columns = 5, .rows = 5, .pin = SoftBodyShape3D::Cloth::Pin::TopCorners}))});
     const std::array<std::uint32_t, 1> corner{4};
     const std::array<float, 3> target{1.0F, 0.5F, 0.0F};
@@ -254,7 +254,7 @@ TEST_F(SoftBody3DTest, MovesItsPinnedVerticesAndRefusesTheFreeOnes) {
 }
 
 TEST_F(SoftBody3DTest, BlowsAHangingClothAlongTheWind) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     const SoftBody3D flag = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::cloth({.columns = 9, .rows = 9, .pin = SoftBodyShape3D::Cloth::Pin::TopEdge})), .position = {0.0F, 2.0F, 0.0F}});
     ForceField3D wind(world, {.kind = ForceField3D::Kind::Wind, .position = {0.0F, 2.0F, 0.0F}, .size = {4.0F, 4.0F, 4.0F}, .strength = 8.0F, .direction = {0.0F, 0.0F, 1.0F}, .airDrag = 2.0F});
 
@@ -270,7 +270,7 @@ TEST_F(SoftBody3DTest, BlowsAHangingClothAlongTheWind) {
 }
 
 TEST_F(SoftBody3DTest, ReadsTheNormalsOfAFlatCloth) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     const SoftBody3D cloth = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::cloth({.columns = 4, .rows = 4})), .position = {1.0F, 2.0F, 3.0F}});
     std::vector<float> normals(cloth.getVertexCount() * 3);
     cloth.readVertices(SoftBody3D::VertexData::Normal, normals);
@@ -285,7 +285,7 @@ TEST_F(SoftBody3DTest, ReadsTheNormalsOfAFlatCloth) {
 }
 
 TEST_F(SoftBody3DTest, SkinsAClothToTheJointsThatCarryIt) {
-    World world({.gravity = {}}, backend);
+    PhysicsWorld3D world({.gravity = {}}, backend);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::cloth({.columns = 3, .rows = 3});
     settings.inverseBinds = {math::Mat4::identity()};
     for (std::uint32_t vertex = 0; vertex < 9; ++vertex) {
@@ -328,12 +328,12 @@ TEST_F(SoftBody3DTest, RefusesTemplatesThatHoldNoSoftBody) {
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(make(flatTetrahedron)); }), "The tetrahedra of a 3D soft body hold a volume, and one of them lies flat.");
     EXPECT_FALSE(refusal<std::invalid_argument>([] { static_cast<void>(SoftBodyShape3D::Settings::cloth({.columns = 1})); }).empty());
 
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addSoftBody({}); }), "A 3D soft body needs a template, the option \"shape\".");
 }
 
 TEST_F(SoftBody3DTest, InvalidatesItsHandleWithItselfAndItsWorld) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     const std::shared_ptr<const SoftBodyShape3D> shape = make(SoftBodyShape3D::Settings::rope({}));
     SoftBody3D rope = world.addSoftBody({.shape = shape});
     SoftBody3D other = world.addSoftBody({.shape = shape});
@@ -356,7 +356,7 @@ TEST_F(SoftBody3DTest, StepsLargeClothOnTheWorkersAlikeInEveryRun) {
     const std::shared_ptr<const SoftBodyShape3D> shape = make(SoftBodyShape3D::Settings::cloth({.width = 4.0F, .height = 4.0F, .columns = 41, .rows = 41, .pin = SoftBodyShape3D::Cloth::Pin::Corners}));
     std::vector<std::uint64_t> hashes;
     for (int attempt = 0; attempt < 2; ++attempt) {
-        World world({.threads = 4}, backend, &jobs);
+        PhysicsWorld3D world({.threads = 4}, backend, &jobs);
         addFloor(world);
         world.addSoftBody({.shape = shape, .position = {0.0F, 2.0F, 0.0F}, .rotation = flat});
         world.addSoftBody({.shape = shape, .position = {6.0F, 2.0F, 0.0F}, .rotation = flat});
@@ -370,10 +370,10 @@ TEST_F(SoftBody3DTest, StepsLargeClothOnTheWorkersAlikeInEveryRun) {
 }
 
 TEST_F(SoftBody3DTest, StepsAndReadsWithoutAllocating) {
-    World world({}, backend);
+    PhysicsWorld3D world({}, backend);
     addFloor(world);
     SoftBody3D flag = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::cloth({.columns = 16, .rows = 16, .pin = SoftBodyShape3D::Cloth::Pin::LeftEdge})), .position = {0.0F, 2.0F, 0.0F}, .sleepEnabled = false});
-    const Body pole = world.addBody({.type = Body::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.1F, 2.0F, 0.1F}}}), .position = {-0.55F, 2.0F, 0.0F}, .linearVelocity = {0.0F, 0.0F, 0.2F}});
+    const Body3D pole = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.1F, 2.0F, 0.1F}}}), .position = {-0.55F, 2.0F, 0.0F}, .linearVelocity = {0.0F, 0.0F, 0.2F}});
     flag.attach(0, pole);
     ForceField3D wind(world, {.kind = ForceField3D::Kind::Wind, .position = {0.0F, 2.0F, 0.0F}, .size = {6.0F, 6.0F, 6.0F}, .strength = 6.0F, .direction = {0.0F, 0.0F, 1.0F}});
     std::vector<float> values(flag.getVertexCount() * 3);

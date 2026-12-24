@@ -167,7 +167,7 @@ void ScriptedComponent::readDrawing(lua_State* L, int entry) {
 
     switch (drawn) {
     case haylen::ui::PaintList::Kind::Shape: {
-        haylen::graphics2d::Shape shape{.bounds = readBounds(L, entry, "shape")};
+        haylen::graphics2d::Shape2D shape{.bounds = readBounds(L, entry, "shape")};
         lua::Table::readFields(L, entry, lua::TypeConverter2D::kShapeFields, {kDrawFields, kBoundsFields}, [L, &shape](std::string_view field) { lua::TypeConverter2D::readShapeField(L, field, shape); });
         drawings.add(std::move(shape));
         break;

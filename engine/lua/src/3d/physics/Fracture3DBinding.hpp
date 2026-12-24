@@ -50,7 +50,7 @@ class Fracture3DBinding final {
     [[nodiscard]] static std::uint64_t readSeed(lua_State* L, int index, std::uint64_t seed);
     [[nodiscard]] static std::vector<Piece> readPieces(lua_State* L, int index);
     static void pushPieces(lua_State* L, const std::vector<Piece>& pieces);
-    static void pushBodies(lua_State* L, int worldIndex, const std::vector<haylen::physics3d::Body>& bodies);
+    static void pushBodies(lua_State* L, int worldIndex, const std::vector<haylen::physics3d::Body3D>& bodies);
 
     static int cutShape(lua_State* L);
     static int splitVoronoi(lua_State* L);

@@ -7,7 +7,7 @@
 
 #include <zstd.h>
 
-#include "haylen/2d/graphics/Material.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
 
 namespace haylen::test {
 
@@ -63,11 +63,11 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::material(std::string_vie
     }
 
     const std::string_view program = contents.names.emplace_back(name);
-    for (std::size_t variant = 0; variant < graphics2d::Material::kVariants.size(); ++variant) {
+    for (std::size_t variant = 0; variant < graphics2d::Material2D::kVariants.size(); ++variant) {
         graphics::ShaderPackage::Program made{.program = program};
         made.codes.push_back({.target = kGlsl430, .vertex = 0, .fragment = 0, .interfaceIndex = 0});
         std::string variantName(name);
-        for (const std::string_view feature : graphics2d::Material::getFeatures(variant)) {
+        for (const std::string_view feature : graphics2d::Material2D::getFeatures(variant)) {
             const auto found = std::ranges::find(contents.features, feature, &graphics::ShaderPackage::Feature::name);
             made.key |= std::uint64_t{1} << static_cast<std::size_t>(found - contents.features.begin());
             variantName += "_" + std::string(feature);

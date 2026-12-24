@@ -4,7 +4,7 @@
 
 #include "haylen/3d/particles/Fluid3D.hpp"
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::particles3d {
@@ -16,7 +16,7 @@ struct FluidSettings3D {
     static constexpr float kRestCount = 8.0F;
 
     // The cells that hold the box and the size of the box, whose last cells it may fill in part.
-    spatial3d::Cell cells{};
+    spatial3d::Cell3D cells{};
     math::Vec3 size{};
 
     // The smallest corner of the box and the length of a cell in meters, which place the solid of the distance field.

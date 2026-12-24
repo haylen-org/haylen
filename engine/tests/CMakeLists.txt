@@ -4,7 +4,7 @@ haylen_require_every_plugin("The engine tests")
 set(HAYLEN_TEST_SOURCES
   2d/animation/Animator2DTests.cpp
   2d/animation/Animators2DServiceTests.cpp
-  2d/animation/AtlasBuilderTests.cpp
+  2d/animation/AtlasBuilder2DTests.cpp
   2d/animation/BatchAnimator2DTests.cpp
   2d/animation/ClipPlayer2DTests.cpp
   2d/animation/Pose2DTests.cpp
@@ -13,7 +13,7 @@ set(HAYLEN_TEST_SOURCES
   2d/animation/SkeletonModifier2DTests.cpp
   2d/animation/SpriteAnimation2DTests.cpp
   2d/animation/SpriteAnimators2DServiceTests.cpp
-  2d/animation/SpriteAtlasTests.cpp
+  2d/animation/SpriteAtlas2DTests.cpp
   2d/graphics/AnimatedBatch2DTests.cpp
   2d/graphics/AnimatedBatches2DServiceTests.cpp
   2d/graphics/AtlasRegion2DTests.cpp
@@ -21,36 +21,36 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/BlurPyramid2DTests.cpp
   2d/graphics/BoxTests.cpp
   2d/graphics/CameraRig2DTests.cpp
-  2d/graphics/CameraTests.cpp
+  2d/graphics/Camera2DTests.cpp
   2d/graphics/DebugDraw2DTests.cpp
   2d/graphics/DistanceField2DTests.cpp
   2d/graphics/DrawList2DTests.cpp
   2d/graphics/DrawLists2DTests.cpp
   2d/graphics/EdgeColor2DTests.cpp
   2d/graphics/Filter2DTests.cpp
-  2d/graphics/GlassTests.cpp
-  2d/graphics/GpuInstanceTests.cpp
+  2d/graphics/Glass2DTests.cpp
+  2d/graphics/GpuInstance2DTests.cpp
   2d/graphics/GroupTests.cpp
-  2d/graphics/MaterialTests.cpp
-  2d/graphics/MeshFringeTests.cpp
-  2d/graphics/NineSliceTests.cpp
+  2d/graphics/Material2DTests.cpp
+  2d/graphics/MeshFringe2DTests.cpp
+  2d/graphics/NineSlice2DTests.cpp
   2d/graphics/NodeDrawer2DTests.cpp
-  2d/graphics/PathTests.cpp
+  2d/graphics/Path2DTests.cpp
   2d/graphics/Paths2DServiceTests.cpp
   2d/graphics/PolygonPainter2DTests.cpp
   2d/graphics/PolygonShape2DTests.cpp
   2d/graphics/Renderer2DPlacementTests.cpp
-  2d/graphics/ShapeTests.cpp
+  2d/graphics/Shape2DTests.cpp
   2d/graphics/SkeletonRenderer2DTests.cpp
-  2d/graphics/StrokeBuilderTests.cpp
-  2d/graphics/SceneTransitionTests.cpp
-  2d/graphics/RendererStateTests.cpp
+  2d/graphics/StrokeBuilder2DTests.cpp
+  2d/graphics/SceneTransition2DTests.cpp
+  2d/graphics/RendererState2DTests.cpp
   2d/graphics/Renderer2DTests.cpp
-  2d/graphics/TextPainterTests.cpp
+  2d/graphics/TextPainter2DTests.cpp
   2d/graphics/TextPath2DTests.cpp
   2d/graphics/TileMapRenderer2DTests.cpp
   2d/graphics/TileMaps2DServiceTests.cpp
-  2d/graphics/VectorAtlasTests.cpp
+  2d/graphics/VectorAtlas2DTests.cpp
   2d/lighting/Lighting2DServiceTests.cpp
   2d/lighting/Lighting2DTests.cpp
   2d/navigation/AvoidanceTests.cpp
@@ -95,15 +95,15 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/box2d/SimulationTests.cpp
   2d/procedural/GeneratorHashes2DTests.cpp
   2d/procedural/Generators2DServiceTests.cpp
-  2d/procedural/PlacementTests.cpp
+  2d/procedural/Placement2DTests.cpp
   2d/procedural/Procedural2DTests.cpp
   2d/procedural/TilingTests.cpp
   2d/spatial/GridAlgorithmTests.cpp
   2d/spatial/Indexes2DServiceTests.cpp
-  2d/spatial/OverlapWorldTests.cpp
+  2d/spatial/OverlapWorld2DTests.cpp
   2d/spatial/Spatial2DTests.cpp
-  2d/tiled/AutoMapperTests.cpp
-  2d/tiled/MapQueryTests.cpp
+  2d/tiled/AutoMapper2DTests.cpp
+  2d/tiled/MapQuery2DTests.cpp
   2d/tiled/Maps2DServiceTests.cpp
   2d/tiled/TiledTests.cpp
   3d/animation/Animation3DRedrawTests.cpp
@@ -121,15 +121,15 @@ set(HAYLEN_TEST_SOURCES
   3d/animation/TimelinePlayer3DTests.cpp
   3d/animation/TimelinePlayers3DServiceTests.cpp
   3d/animation/Track3DTests.cpp
-  3d/gltf/AccessorReaderTests.cpp
-  3d/gltf/AnimationPointerTests.cpp
-  3d/gltf/AudioGraphParserTests.cpp
-  3d/gltf/BehaviorParserTests.cpp
-  3d/gltf/ContractExtensionsTests.cpp
-  3d/gltf/ExtensionsTests.cpp
-  3d/gltf/ReaderRulesTests.cpp
-  3d/gltf/ReaderTests.cpp
-  3d/gltf/WriterTests.cpp
+  3d/gltf/AccessorReader3DTests.cpp
+  3d/gltf/GltfAnimationPointer3DTests.cpp
+  3d/gltf/AudioGraphParser3DTests.cpp
+  3d/gltf/BehaviorParser3DTests.cpp
+  3d/gltf/ContractExtensions3DTests.cpp
+  3d/gltf/GltfExtensions3DTests.cpp
+  3d/gltf/GltfReaderRules3DTests.cpp
+  3d/gltf/GltfReader3DTests.cpp
+  3d/gltf/GltfWriter3DTests.cpp
   3d/graphics/AirOptics3DTests.cpp
   3d/graphics/Anchor3DTests.cpp
   3d/graphics/AntialiasingMaterial3DTests.cpp
@@ -264,13 +264,13 @@ set(HAYLEN_TEST_SOURCES
   3d/nodes/Path3DTests.cpp
   3d/nodes/WorldCells3DTests.cpp
   3d/physics/ArticulationTests.cpp
-  3d/physics/BackendRegistryTests.cpp
+  3d/physics/BackendRegistry3DTests.cpp
   3d/physics/BoatTests.cpp
   3d/physics/BodyComponent3DTests.cpp
-  3d/physics/BodyTests.cpp
+  3d/physics/Body3DTests.cpp
   3d/physics/ChainTests.cpp
   3d/physics/CharacterTests.cpp
-  3d/physics/CollisionFilterTests.cpp
+  3d/physics/CollisionFilter3DTests.cpp
   3d/physics/CollisionShape3DTests.cpp
   3d/physics/ContactTests.cpp
   3d/physics/ContractBodies3DTests.cpp
@@ -282,7 +282,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/FractureTests.cpp
   3d/physics/GltfPhysicsTests.cpp
   3d/physics/HelperTests.cpp
-  3d/physics/JointTests.cpp
+  3d/physics/Joint3DTests.cpp
   3d/physics/PhysicsDrawing3DTests.cpp
   3d/physics/PhysicsServices3DTests.cpp
   3d/physics/PhysicsTypes3DTests.cpp
@@ -296,9 +296,9 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/VehicleComponent3DTests.cpp
   3d/physics/VehicleTests.cpp
   3d/physics/WorldStateTests.cpp
-  3d/physics/WorldTests.cpp
-  3d/physics/jolt/LibraryTests.cpp
-  3d/physics/jolt/SimulationTests.cpp
+  3d/physics/PhysicsWorld3DTests.cpp
+  3d/physics/jolt/Library3DTests.cpp
+  3d/physics/jolt/Simulation3DTests.cpp
   3d/procedural/Booleans3DServiceTests.cpp
   3d/procedural/BuildingMesher3DTests.cpp
   3d/procedural/CityLayout3DTests.cpp
@@ -316,15 +316,15 @@ set(HAYLEN_TEST_SOURCES
   3d/procedural/TreeMesher3DTests.cpp
   3d/procedural/VoxelMesher3DTests.cpp
   3d/procedural/WaveFunctionCollapse3DTests.cpp
-  3d/spatial/GridRayTests.cpp
+  3d/spatial/GridRay3DTests.cpp
   3d/spatial/Indexes3DServiceTests.cpp
   3d/spatial/KdTreeTests.cpp
-  3d/spatial/MeshBvhTests.cpp
+  3d/spatial/MeshBvh3DTests.cpp
   3d/spatial/Spatial3DTests.cpp
   3d/particles/Cloth3DTests.cpp
   3d/particles/ContractHarbor3DTests.cpp
-  3d/particles/Effect3DTests.cpp
-  3d/particles/Emitter3DTests.cpp
+  3d/particles/ParticleEffect3DTests.cpp
+  3d/particles/ParticleEmitter3DTests.cpp
   3d/particles/Emitters3DServiceTests.cpp
   3d/particles/FluidSolver3DTests.cpp
   3d/particles/GpuSimulation3DTests.cpp

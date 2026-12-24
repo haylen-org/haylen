@@ -103,7 +103,7 @@ void NodeTree2D::updateNode(std::uint32_t index) noexcept {
     Slot& slot = slots[index];
     WorldState2D& world = slot.world;
     const bool on = enabled[index] != 0;
-    const Placement2D shown = getShownPlacement(index);
+    const NodePlacement2D shown = getShownPlacement(index);
     const math::Transform2D local = math::Transform2D::compose(shown.position, shown.rotation, shown.scale);
     world.depth = slot.depth;
     world.sortOffset = slot.sortOffset;
@@ -134,13 +134,13 @@ void NodeTree2D::blendSteps(float share) {
     steps.blend(share, [this](std::uint32_t index) { return getPlacement(index); }, [this](std::uint32_t index) { markChanged(index); });
 }
 
-Placement2D NodeTree2D::getPlacement(std::uint32_t index) const noexcept {
+NodePlacement2D NodeTree2D::getPlacement(std::uint32_t index) const noexcept {
     const Slot& slot = slots[index];
     return {.position = slot.position, .rotation = slot.rotation, .scale = slot.scale};
 }
 
-Placement2D NodeTree2D::getShownPlacement(std::uint32_t index) const noexcept {
-    const Placement2D local = getPlacement(index);
+NodePlacement2D NodeTree2D::getShownPlacement(std::uint32_t index) const noexcept {
+    const NodePlacement2D local = getPlacement(index);
     return slots[index].interpolate ? steps.getShown(index, local) : local;
 }
 
@@ -184,7 +184,7 @@ void NodeTree2D::readTransforms(std::span<const Node2D> nodes, std::span<float> 
 
     refresh(nullptr);
     for (std::size_t place = 0; place < nodes.size(); ++place) {
-        const Placement2D placement = Placement2D::of(slots[check(nodes[place])].world.transform);
+        const NodePlacement2D placement = NodePlacement2D::of(slots[check(nodes[place])].world.transform);
         const std::span<float> node = values.subspan(place * kTransformFloats, kTransformFloats);
         node[0] = placement.position.x;
         node[1] = placement.position.y;
@@ -308,7 +308,7 @@ void NodeTree2D::setWorldRotation(std::uint32_t index, float value) {
 // The local transform drops the shear that the parent would give the world transform. A turn of half a circle with both scales negated is the same transform, so the node keeps the sign of its scale along `y`, and a node mirrored along `x` stays upright.
 void NodeTree2D::setWorldTransform(std::uint32_t index, const math::Transform2D& value) {
     Slot& slot = slots[index];
-    Placement2D placement = Placement2D::of(getParentInverse(index) * value);
+    NodePlacement2D placement = NodePlacement2D::of(getParentInverse(index) * value);
     if ((slot.scale.y < 0.0F) != (placement.scale.y < 0.0F)) {
         placement.rotation = math::Math::wrapAngle(placement.rotation + math::Math::kPi);
         placement.scale = placement.scale * -1.0F;

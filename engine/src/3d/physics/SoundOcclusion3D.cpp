@@ -8,20 +8,20 @@
 #include <vector>
 
 #include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
 
 namespace haylen::physics3d {
 
-SoundOcclusion3D::SoundOcclusion3D(World& owner, audio::MixerClient sounds, Options settings) : world(owner), mixer(sounds), options(std::move(settings)) {
+SoundOcclusion3D::SoundOcclusion3D(PhysicsWorld3D& owner, audio::MixerClient sounds, Options settings) : world(owner), mixer(sounds), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
 
     check(options);
-    hook = world.addStepHook(World::StepPhase::After, [this](float deltaSeconds) { update(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float deltaSeconds) { update(deltaSeconds); });
     ending = world.addDestroyHook([this] { destroy(); });
 }
 
@@ -57,7 +57,7 @@ void SoundOcclusion3D::check(const Options& value) const {
         throw std::invalid_argument("A 3D sound occlusion needs a \"smoothing\" of 0 seconds or more.");
     }
 
-    const bool foreign = std::ranges::any_of(value.ignore, [this](const Body& body) { return body.getWorldKey() != world.getKey() || !body.isValid(); });
+    const bool foreign = std::ranges::any_of(value.ignore, [this](const Body3D& body) { return body.getWorldKey() != world.getKey() || !body.isValid(); });
     if (foreign) {
         throw std::invalid_argument("A 3D sound occlusion ignores only live bodies of its world.");
     }
@@ -65,7 +65,7 @@ void SoundOcclusion3D::check(const Options& value) const {
 
 // A body to ignore that the world destroyed since can block no sound, so it leaves the options.
 void SoundOcclusion3D::setOptions(Options value) {
-    std::erase_if(value.ignore, [this](const Body& body) { return !body.isValid() && std::ranges::find(options.ignore, body) != options.ignore.end(); });
+    std::erase_if(value.ignore, [this](const Body3D& body) { return !body.isValid() && std::ranges::find(options.ignore, body) != options.ignore.end(); });
     check(value);
     options = std::move(value);
 }
@@ -165,7 +165,7 @@ void SoundOcclusion3D::update(float deltaSeconds) {
     }
 
     // A body to ignore that the world destroyed since can block no sound.
-    std::erase_if(options.ignore, [](const Body& body) { return !body.isValid(); });
+    std::erase_if(options.ignore, [](const Body3D& body) { return !body.isValid(); });
 
     // The four side points of a voice lie across the line from the listener, so they hide behind the edges of an obstacle the way the voice would.
     const math::Vec3 listener = mixer.getListener().position;

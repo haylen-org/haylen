@@ -154,7 +154,7 @@ std::optional<NavMesh2D::Location> ContractTypes2D::fromContract(const NavMesh2D
     return NavMesh2D::Location{.position = value.position, .polygon = value.polygon, .area = static_cast<std::uint8_t>(value.area)};
 }
 
-Geometry2D ContractTypes2D::toContract(const SourceGeometry2D& value, GeometryLists& lists) {
+NavGeometry2D ContractTypes2D::toContract(const SourceGeometry2D& value, GeometryLists& lists) {
     lists.areas.clear();
     for (const std::string& area : value.getAreas()) {
         lists.areas.push_back(core::ContractValues::toC(std::string_view(area)));
@@ -181,7 +181,7 @@ Geometry2D ContractTypes2D::toContract(const SourceGeometry2D& value, GeometryLi
     return {.areas = lists.areas, .points = lists.points, .polygons = lists.polygons, .polygonAreas = lists.polygonAreas, .links = lists.links};
 }
 
-std::shared_ptr<const SourceGeometry2D> ContractTypes2D::fromContract(const Geometry2D& value) {
+std::shared_ptr<const SourceGeometry2D> ContractTypes2D::fromContract(const NavGeometry2D& value) {
     std::vector<std::string> areas;
     areas.reserve(value.areas.size());
     for (const HaylenString area : value.areas) {

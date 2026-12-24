@@ -3003,7 +3003,7 @@
         },
         {
           "name": "getInstance",
-          "documentation": "Returns a batch as an object of the registered type `AnimatedBatch2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `AnimatedBatch` of `haylen.animation2d`. The object is valid while the handle is.",
+          "documentation": "Returns a batch as an object of the registered type `AnimatedBatch2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `AnimatedBatch2D` of `haylen.animation2d`. The object is valid while the handle is.",
           "thread": "frame",
           "errors": ["stale"],
           "parameters": [

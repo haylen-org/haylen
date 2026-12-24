@@ -14,8 +14,8 @@
 #include "haylen/2d/physics/Fluid2D.hpp"
 #include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameQueue.hpp"
 #include "haylen/core/Snapshots.hpp"
@@ -50,7 +50,7 @@ class PhysicsWorldState2DTest : public ::testing::Test {
             }
         }
 
-        World2D world;
+        PhysicsWorld2D world;
         std::vector<Body2D> crates;
         Body2D hero;
     };
@@ -74,7 +74,7 @@ TEST_F(PhysicsWorldState2DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
     scene.run(25);
     scene.hero.dropThrough(0.2F);
     scene.run(5);
-    World2D::State state;
+    PhysicsWorld2D::State state;
     scene.world.save(state);
     EXPECT_TRUE(state.isSaved());
     const std::uint64_t saved = scene.world.computeStateHash();
@@ -101,7 +101,7 @@ TEST_F(PhysicsWorldState2DTest, ReplaysALateCommandFromTheSnapshotsToTheHashesOf
     core::EventBus events(types, queue);
     core::Snapshots snapshots(events);
     Scene late(backend);
-    core::StatePart<World2D> part(late.world);
+    core::StatePart<PhysicsWorld2D> part(late.world);
     snapshots.add("physics2d", part.getClient());
     Scene timely(backend);
 
@@ -148,7 +148,7 @@ TEST_F(PhysicsWorldState2DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {
     Scene first(backend);
     Scene second(backend);
     first.run(45);
-    World2D::State state;
+    PhysicsWorld2D::State state;
     first.world.save(state);
 
     second.world.restore(state);
@@ -161,7 +161,7 @@ TEST_F(PhysicsWorldState2DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {
 
 TEST_F(PhysicsWorldState2DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndStaysAsItWas) {
     Scene scene(backend);
-    World2D::State state;
+    PhysicsWorld2D::State state;
     scene.world.save(state);
     static_cast<void>(scene.world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .position = {500.0F, 0.0F}}));
     scene.run(5);
@@ -173,7 +173,7 @@ TEST_F(PhysicsWorldState2DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndSt
 
 TEST_F(PhysicsWorldState2DTest, RefusesTheStateOfABodyWhoseMaterialChangedSince) {
     Scene scene(backend);
-    World2D::State state;
+    PhysicsWorld2D::State state;
     scene.world.save(state);
     scene.crates.front().setMaterial({.friction = 0.1F});
 
@@ -185,13 +185,13 @@ TEST_F(PhysicsWorldState2DTest, RefusesAStateThatNoWorldSavedAndStaysAsItWas) {
     scene.run(10);
     const std::uint64_t now = scene.world.computeStateHash();
 
-    EXPECT_EQ(refusal([&] { scene.world.restore(World2D::State{}); }), "No 2D physics world saved into this state. Save it with \"save\" before restoring it.");
+    EXPECT_EQ(refusal([&] { scene.world.restore(PhysicsWorld2D::State{}); }), "No 2D physics world saved into this state. Save it with \"save\" before restoring it.");
     EXPECT_EQ(scene.world.computeStateHash(), now);
 }
 
 TEST_F(PhysicsWorldState2DTest, EndsSavesAndRestoresOnceDestroyed) {
     Scene scene(backend);
-    World2D::State state;
+    PhysicsWorld2D::State state;
     scene.world.save(state);
     scene.world.destroy();
     EXPECT_THROW(scene.world.save(state), std::logic_error);
@@ -221,7 +221,7 @@ TEST_F(PhysicsWorldState2DTest, BringsTheHelpersBackWithTheBodies) {
     // clang-format on
 
     play(20);
-    World2D::State state;
+    PhysicsWorld2D::State state;
     scene.world.save(state);
     const std::uint64_t saved = scene.world.computeStateHash();
     const std::size_t drops = water.size();
@@ -249,7 +249,7 @@ TEST_F(PhysicsWorldState2DTest, SavesIntoAStateThatKeptItsMemoryWithoutAllocatin
     Fluid2D water(scene.world, {.maxParticles = 100});
     ASSERT_GT(water.fill({.x = -560.0F, .y = 300.0F, .width = 40.0F, .height = 40.0F}), 0U);
     scene.run(240);
-    World2D::State state;
+    PhysicsWorld2D::State state;
     scene.world.save(state);
     scene.world.save(state);
 
@@ -264,17 +264,17 @@ TEST_F(PhysicsWorldState2DTest, AlternatesRestoresBetweenStatesOfOtherSizesWitho
     Fluid2D water(scene.world, {.maxParticles = 100});
     ASSERT_GT(water.fill({.x = -560.0F, .y = 300.0F, .width = 40.0F, .height = 40.0F}), 0U);
     scene.run(5);
-    World2D::State falling;
+    PhysicsWorld2D::State falling;
     scene.world.save(falling);
     const std::uint64_t fallingHash = scene.world.computeStateHash();
     scene.run(235);
     scene.hero.dropThrough(0.2F);
-    World2D::State settled;
+    PhysicsWorld2D::State settled;
     scene.world.save(settled);
     const std::uint64_t settledHash = scene.world.computeStateHash();
 
     // clang-format off
-    const auto restore = [&](const World2D::State& state) {
+    const auto restore = [&](const PhysicsWorld2D::State& state) {
         scene.run(3);
         const test::AllocationTracker tracker;
         scene.world.restore(state);

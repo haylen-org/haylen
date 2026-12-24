@@ -8,13 +8,13 @@
 
 namespace haylen::graphics3d {
 
-GltfTexturePrograms3D::GltfTexturePrograms3D(const gltf::Document& document) {
+GltfTexturePrograms3D::GltfTexturePrograms3D(const gltf::GltfDocument3D& document) {
     if (document.extensions.is_object() && document.extensions.contains(kExtension)) {
         extension = document.extensions[kExtension];
     }
 }
 
-std::optional<std::size_t> GltfTexturePrograms3D::findGraph(const gltf::Material::TextureInfo& info) {
+std::optional<std::size_t> GltfTexturePrograms3D::findGraph(const gltf::GltfMaterial3D::TextureInfo& info) {
     if (!info.extensions.is_object()) {
         return std::nullopt;
     }
@@ -30,7 +30,7 @@ std::optional<std::size_t> GltfTexturePrograms3D::findGraph(const gltf::Material
 }
 
 // The output comes by its name, or by its place in the list form of the draft.
-GltfTexturePrograms3D::Output GltfTexturePrograms3D::readOutput(const gltf::Material::TextureInfo& info) {
+GltfTexturePrograms3D::Output GltfTexturePrograms3D::readOutput(const gltf::GltfMaterial3D::TextureInfo& info) {
     Output output{.graph = findGraph(info).value_or(std::numeric_limits<std::size_t>::max())};
     const procedural3d::TextureGraph3D& graph = readGraph(output.graph);
     const core::Json& link = info.extensions[kExtension];

@@ -138,7 +138,7 @@ std::optional<math::Rect2D> DrawList2D::getPainted(const Mesh& mesh) {
 
     math::Vec2 low = mesh.vertices.front().position;
     math::Vec2 high = low;
-    for (const MeshVertex& vertex : mesh.vertices) {
+    for (const MeshVertex2D& vertex : mesh.vertices) {
         low = math::Vec2::min(low, vertex.position);
         high = math::Vec2::max(high, vertex.position);
     }
@@ -161,7 +161,7 @@ std::optional<math::Rect2D> DrawList2D::getPainted(std::span<const math::Vec2> p
     return math::Rect2D::fromMinMax(low, high).expanded(reach);
 }
 
-std::optional<math::Rect2D> DrawList2D::getPainted(const Path& path, const math::Transform2D& transform, float reach) {
+std::optional<math::Rect2D> DrawList2D::getPainted(const Path2D& path, const math::Transform2D& transform, float reach) {
     const math::Rect2D bounds = path.getBounds();
     if (bounds == math::Rect2D{}) {
         return std::nullopt;

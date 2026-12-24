@@ -5,7 +5,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/3d/navigation/Volume3D.hpp"
+#include "haylen/3d/navigation/AreaVolume3D.hpp"
 #include "haylen/core/ContractValues.hpp"
 
 namespace haylen::navigation3d {
@@ -184,7 +184,7 @@ std::optional<NavMesh3D::Location> ContractTypes3D::fromContract(const NavMesh3D
     return NavMesh3D::Location{.position = value.position, .polygon = value.polygon, .area = static_cast<std::uint8_t>(value.area)};
 }
 
-Geometry3D ContractTypes3D::toContract(const SourceGeometry3D& value, GeometryLists& lists) {
+NavGeometry3D ContractTypes3D::toContract(const SourceGeometry3D& value, GeometryLists& lists) {
     lists.areas.clear();
     for (const std::string& area : value.getAreas()) {
         lists.areas.push_back(core::ContractValues::toC(std::string_view(area)));
@@ -195,7 +195,7 @@ Geometry3D ContractTypes3D::toContract(const SourceGeometry3D& value, GeometryLi
 
     lists.volumes.clear();
     for (const SourceGeometry3D::MarkedVolume& volume : value.getVolumes()) {
-        lists.volumes.push_back(Volume3D::toC({.outline = volume.outline, .bottom = volume.bottom, .top = volume.top, .area = volume.area}));
+        lists.volumes.push_back(AreaVolume3D::toC({.outline = volume.outline, .bottom = volume.bottom, .top = volume.top, .area = volume.area}));
     }
 
     lists.links.clear();
@@ -207,7 +207,7 @@ Geometry3D ContractTypes3D::toContract(const SourceGeometry3D& value, GeometryLi
 }
 
 // The outline of a marked volume holds the bottom as the height of each corner, so a volume takes the corners as they are.
-std::shared_ptr<const SourceGeometry3D> ContractTypes3D::fromContract(const Geometry3D& value) {
+std::shared_ptr<const SourceGeometry3D> ContractTypes3D::fromContract(const NavGeometry3D& value) {
     std::vector<std::string> areas;
     areas.reserve(value.areas.size());
     for (const HaylenString area : value.areas) {
@@ -216,8 +216,8 @@ std::shared_ptr<const SourceGeometry3D> ContractTypes3D::fromContract(const Geom
 
     std::vector<SourceGeometry3D::Volume> volumes;
     volumes.reserve(value.volumes.size());
-    for (const HaylenNavigation3DVolume3D& crossing : value.volumes) {
-        const Volume3D volume = Volume3D::fromC(crossing);
+    for (const HaylenNavigation3DAreaVolume3D& crossing : value.volumes) {
+        const AreaVolume3D volume = AreaVolume3D::fromC(crossing);
         if (volume.outline.size() % 3 != 0) {
             throw std::invalid_argument("The outline of a volume of the geometry of a navigation mesh needs three numbers for each corner.");
         }

@@ -17,10 +17,10 @@
 #include "core/HeldCallback.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
-#include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/2d/animation/SpriteAtlas2D.hpp"
 #include "haylen/2d/animation/SpriteAtlases2DClient.hpp"
-#include "haylen/2d/graphics/PartColors.hpp"
-#include "haylen/2d/graphics/SpriteBatch.hpp"
+#include "haylen/2d/graphics/PartColors2D.hpp"
+#include "haylen/2d/graphics/SpriteBatch2D.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -43,12 +43,12 @@ void AnimatedBatches2DService::stop() {
 }
 
 AnimatedBatches2DClient::Sprite AnimatedBatches2DService::getDefaults() noexcept {
-    const SpriteInstance sprite;
+    const SpriteInstance2D sprite;
     return {.speed = 1.0F, .scale = {1.0F, 1.0F}, .color = sprite.color, .flash = sprite.flash};
 }
 
 AnimatedBatches2DClient::Draw AnimatedBatches2DService::getDefaultDraw() noexcept {
-    const DrawOrder order;
+    const DrawOrder2D order;
     return {.visibility = order.visibility, .blend = DrawLists2DClient::Blend::Alpha, .shininess = order.shininess, .lightMask = order.lightMask};
 }
 
@@ -62,7 +62,7 @@ HaylenHandle AnimatedBatches2DService::create(HaylenOwner owner, const AnimatedB
         made = std::make_shared<AnimatedBatch2D>(graphics::ContractTextures::getTexture(*engine, options.texture));
     } else {
         const HaylenInstance held = engine->getClient<animation2d::SpriteAtlases2DClient>().getInstance(options.atlas);
-        const auto& atlas = *static_cast<const animation2d::SpriteAtlas*>(held.pointer);
+        const auto& atlas = *static_cast<const animation2d::SpriteAtlas2D*>(held.pointer);
         made = std::make_shared<AnimatedBatch2D>(atlas.getTexture());
         for (const std::string& name : atlas.getAnimationNames()) {
             core::ContractError::asInvalidResult([&] { made->addAnimation(name, atlas.getAnimation(name)); });
@@ -76,7 +76,7 @@ HaylenHandle AnimatedBatches2DService::create(HaylenOwner owner, const AnimatedB
 void AnimatedBatches2DService::addAnimation(HaylenHandle batch, std::string_view name, HaylenHandle atlas, std::string_view animation) {
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
     const HaylenInstance held = engine->getClient<animation2d::SpriteAtlases2DClient>().getInstance(atlas);
-    const auto& frames = *static_cast<const animation2d::SpriteAtlas*>(held.pointer);
+    const auto& frames = *static_cast<const animation2d::SpriteAtlas2D*>(held.pointer);
     core::ContractError::asInvalidResult([&] { crowd->addAnimation(std::string(name), frames.getAnimation(animation)); });
 }
 
@@ -95,12 +95,12 @@ void AnimatedBatches2DService::reserve(HaylenHandle batch, std::uint32_t count) 
 std::uint32_t AnimatedBatches2DService::add(HaylenHandle batch, const AnimatedBatches2DClient::Sprite& sprite, std::uint32_t count) {
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
     const std::size_t first = crowd->size();
-    if (count > SpriteBatch::kMaxSprites - first) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("An animated batch holds at most {} sprites.", SpriteBatch::kMaxSprites));
+    if (count > SpriteBatch2D::kMaxSprites - first) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("An animated batch holds at most {} sprites.", SpriteBatch2D::kMaxSprites));
     }
 
     requireAnimation(*crowd, sprite.animation);
-    const SpriteInstance instance = toInstance(sprite);
+    const SpriteInstance2D instance = toInstance(sprite);
     for (std::uint32_t added = 0; added < count; ++added) {
         const std::size_t index = crowd->add(instance, sprite.animation, sprite.speed);
         crowd->setScale(index, sprite.scale);
@@ -113,7 +113,7 @@ void AnimatedBatches2DService::set(HaylenHandle batch, std::uint32_t sprite, con
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
     requireRange(*crowd, sprite, 1);
     requireAnimation(*crowd, value.animation);
-    const SpriteInstance instance = toInstance(value);
+    const SpriteInstance2D instance = toInstance(value);
 
     animation2d::BatchAnimator2D& animator = crowd->getAnimator();
     animator.play(sprite, value.animation);
@@ -125,7 +125,7 @@ void AnimatedBatches2DService::set(HaylenHandle batch, std::uint32_t sprite, con
 AnimatedBatches2DClient::Sprite AnimatedBatches2DService::get(HaylenHandle batch, std::uint32_t sprite) {
     const std::shared_ptr<const AnimatedBatch2D> crowd = batches.get(batch);
     requireRange(*crowd, sprite, 1);
-    const SpriteInstance& shown = crowd->get(sprite);
+    const SpriteInstance2D& shown = crowd->get(sprite);
     const animation2d::BatchAnimator2D& animator = crowd->getAnimator();
     return {
         .animation = animator.getAnimation(sprite),
@@ -145,7 +145,7 @@ AnimatedBatches2DClient::Sprite AnimatedBatches2DService::get(HaylenHandle batch
 AnimatedBatches2DClient::State AnimatedBatches2DService::getState(HaylenHandle batch, std::uint32_t sprite) {
     const std::shared_ptr<const AnimatedBatch2D> crowd = batches.get(batch);
     requireRange(*crowd, sprite, 1);
-    const SpriteInstance& shown = crowd->get(sprite);
+    const SpriteInstance2D& shown = crowd->get(sprite);
     const animation2d::BatchAnimator2D& animator = crowd->getAnimator();
     return {.animation = animator.getAnimation(sprite), .frame = static_cast<std::uint32_t>(animator.getFrame(sprite)), .time = static_cast<float>(animator.getTime(sprite)), .source = shown.source, .size = shown.size, .pivot = shown.pivot};
 }
@@ -175,7 +175,7 @@ void AnimatedBatches2DService::writeFields(HaylenHandle batch, std::span<const s
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
     const std::span<const float> floats = core::ContractViews::getFloats(values, "The fields of an animated batch");
     requireRange(*crowd, first, 0);
-    const SpriteLayout layout = toLayout(fields);
+    const SpriteLayout2D layout = toLayout(fields);
     core::ContractError::asInvalidResult([&] { crowd->writeFields(floats, layout, first); });
 }
 
@@ -287,7 +287,7 @@ void AnimatedBatches2DService::listen(HaylenHandle batch, HaylenCallback heard, 
 
 void AnimatedBatches2DService::draw(HaylenHandle batch, const AnimatedBatches2DClient::Draw& options) {
     const std::shared_ptr<const AnimatedBatch2D> crowd = batches.get(batch);
-    const DrawOrder order = toOrder(options);
+    const DrawOrder2D order = toOrder(options);
     try {
         crowd->draw(renderer, order);
     } catch (const std::logic_error& error) {
@@ -342,23 +342,23 @@ void AnimatedBatches2DService::requireFinite(std::span<const float> values, std:
     }
 }
 
-SpriteInstance AnimatedBatches2DService::toInstance(const AnimatedBatches2DClient::Sprite& sprite) {
+SpriteInstance2D AnimatedBatches2DService::toInstance(const AnimatedBatches2DClient::Sprite& sprite) {
     requireFinite(std::array{sprite.speed, sprite.scale.x, sprite.scale.y, sprite.position.x, sprite.position.y, sprite.rotation, sprite.tilt}, "sprites");
     return {.position = sprite.position, .rotation = sprite.rotation, .tilt = sprite.tilt, .color = sprite.color, .flash = sprite.flash, .flip = {.horizontal = sprite.flipHorizontal, .vertical = sprite.flipVertical, .diagonal = sprite.flipDiagonal}};
 }
 
 // A list longer than the fields names one twice, so the layout of a list as long as the room refuses it.
-SpriteLayout AnimatedBatches2DService::toLayout(std::span<const std::uint32_t> fields) {
-    std::array<SpriteLayout::Field, core::EnumNames<SpriteLayout::Field>::kNames.size() + 1> named{};
+SpriteLayout2D AnimatedBatches2DService::toLayout(std::span<const std::uint32_t> fields) {
+    std::array<SpriteLayout2D::Field, core::EnumNames<SpriteLayout2D::Field>::kNames.size() + 1> named{};
     const std::size_t count = std::min(fields.size(), named.size());
     for (std::size_t index = 0; index < count; ++index) {
-        named[index] = core::ContractEnums::convert<SpriteLayout::Field>(static_cast<AnimatedBatches2DClient::Field>(fields[index]), "field");
+        named[index] = core::ContractEnums::convert<SpriteLayout2D::Field>(static_cast<AnimatedBatches2DClient::Field>(fields[index]), "field");
     }
 
-    return core::ContractError::asInvalidResult([&] { return SpriteLayout(std::span(named).first(count)); });
+    return core::ContractError::asInvalidResult([&] { return SpriteLayout2D(std::span(named).first(count)); });
 }
 
-DrawOrder AnimatedBatches2DService::toOrder(const AnimatedBatches2DClient::Draw& options) const {
+DrawOrder2D AnimatedBatches2DService::toOrder(const AnimatedBatches2DClient::Draw& options) const {
     if (options.lightMask > std::numeric_limits<std::uint8_t>::max()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The light mask of a draw holds 8 bits, up to 255, and not {}.", options.lightMask));
     }

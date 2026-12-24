@@ -13,7 +13,7 @@ namespace haylen::graphics2d {
 
 math::Color NodeLights2D::illuminate(nodes2d::NodeTree2D& tree, math::Color ambient, math::Vec2 point, const Graphics2DPlugin::LightQuery& query) {
     gather(tree, query.shadows);
-    return lighting2d::ShadowMap::illuminate(ambient, lights, segments, point, query.lightMask, query.layer);
+    return lighting2d::ShadowMap2D::illuminate(ambient, lights, segments, point, query.lightMask, query.layer);
 }
 
 void NodeLights2D::gather(nodes2d::NodeTree2D& tree, bool shadows) {
@@ -54,14 +54,14 @@ void NodeLights2D::gather(nodes2d::NodeTree2D& tree, bool shadows) {
 
         ++place;
         if (index < lightIndices.size() && lightIndices[index] != nodes::ComponentStore::kAbsent) {
-            if (const std::optional<lighting2d::Light> light = shining->place(lightIndices[index], world)) {
+            if (const std::optional<lighting2d::Light2D> light = shining->place(lightIndices[index], world)) {
                 lights.push_back(*light);
             }
         }
 
         if (index < occluderIndices.size() && occluderIndices[index] != nodes::ComponentStore::kAbsent) {
-            if (const lighting2d::Occluder* occluder = blocking->place(occluderIndices[index], world)) {
-                lighting2d::ShadowMap::appendSegments(*occluder, segments);
+            if (const lighting2d::Occluder2D* occluder = blocking->place(occluderIndices[index], world)) {
+                lighting2d::ShadowMap2D::appendSegments(*occluder, segments);
             }
         }
     }

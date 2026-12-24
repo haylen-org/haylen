@@ -483,13 +483,13 @@ std::vector<int> GltfPhysicsParser3D::readAxes(const core::Json& object, std::st
     return axes;
 }
 
-std::optional<Body::CombineRule> GltfPhysicsParser3D::readCombine(const core::Json& object, std::string_view key, const std::string& owner) const {
+std::optional<Body3D::CombineRule> GltfPhysicsParser3D::readCombine(const core::Json& object, std::string_view key, const std::string& owner) const {
     const core::Json* value = find(object, key);
     if (value == nullptr) {
         return std::nullopt;
     }
 
-    const std::optional<Body::CombineRule> rule = value->is_string() ? core::EnumNames<Body::CombineRule>::fromName(value->get_ref<const std::string&>()) : std::nullopt;
+    const std::optional<Body3D::CombineRule> rule = value->is_string() ? core::EnumNames<Body3D::CombineRule>::fromName(value->get_ref<const std::string&>()) : std::nullopt;
     if (!rule) {
         wrong(key, owner, "\"average\", \"minimum\", \"maximum\" or \"multiply\"");
     }

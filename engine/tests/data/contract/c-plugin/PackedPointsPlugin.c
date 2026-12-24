@@ -68,7 +68,7 @@ static bool pointsTakeIndex(HaylenString* pointer, const char* name, uint64_t* i
 }
 
 static void pointsFindPositions(void* user, const void* item) {
-    const HaylenGltfExtensionDocumentAttribute* attribute = (const HaylenGltfExtensionDocumentAttribute*)item;
+    const HaylenGltfExtensionDocument3DAttribute* attribute = (const HaylenGltfExtensionDocument3DAttribute*)item;
     PointsPositions* positions = (PointsPositions*)user;
     if (pointsEqual(attribute->name, "POSITION")) {
         positions->accessor = attribute->accessor;
@@ -77,7 +77,7 @@ static void pointsFindPositions(void* user, const void* item) {
 }
 
 // Gives the accessor the packed bytes as floats, which the document copies.
-static HaylenResult pointsUnpack(const HaylenGltfExtensionDocumentTable* document, void* self, uint64_t accessor, HaylenBytes packed, float scale, HaylenError* error) {
+static HaylenResult pointsUnpack(const HaylenGltfExtensionDocument3DTable* document, void* self, uint64_t accessor, HaylenBytes packed, float scale, HaylenError* error) {
     const int8_t* values = (const int8_t*)packed.data;
     const size_t bytes = packed.size * sizeof(float);
     float* points = (float*)malloc(bytes);
@@ -100,8 +100,8 @@ static HaylenResult pointsUnpack(const HaylenGltfExtensionDocumentTable* documen
 }
 
 // Several files read at once call it from several threads, so it touches nothing of the state.
-static HaylenResult pointsRead(void* self, const HaylenGltfExtensionReaderUse* use, HaylenObject document, HaylenError* error) {
-    const HaylenGltfExtensionDocumentTable* table = (const HaylenGltfExtensionDocumentTable*)document.table;
+static HaylenResult pointsRead(void* self, const HaylenGltfExtensionReader3DUse* use, HaylenObject document, HaylenError* error) {
+    const HaylenGltfExtensionDocument3DTable* table = (const HaylenGltfExtensionDocument3DTable*)document.table;
     const HaylenVariant* view = pointsField(&use->data, "bufferView");
     const HaylenVariant* scale = pointsField(&use->data, "scale");
     HaylenString pointer = use->pointer;
@@ -148,10 +148,10 @@ static HaylenResult pointsRead(void* self, const HaylenGltfExtensionReaderUse* u
 }
 
 static HaylenResult pointsStart(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static const HaylenGltfExtensionReaderTable readerTable = {pointsRead};
+    static const HaylenGltfExtensionReader3DTable readerTable = {pointsRead};
     PointsState* state = (PointsState*)self;
     const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
-    const HaylenGltfExtensionsTable* extensions = (const HaylenGltfExtensionsTable*)state->extensions.table;
+    const HaylenGltfExtensions3DTable* extensions = (const HaylenGltfExtensions3DTable*)state->extensions.table;
     const HaylenObject reader = {&readerTable, state};
     HaylenCoreLifetimesOptions owner;
     HaylenHandle added = 0;
@@ -187,7 +187,7 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_packed_points(const HaylenKern
 
     state->requirements[0].service = pointsText(HAYLEN_CORE_LIFETIMES_SERVICE);
     state->requirements[0].resolved = &state->lifetimes;
-    state->requirements[1].service = pointsText(HAYLEN_GLTF_EXTENSIONS_SERVICE);
+    state->requirements[1].service = pointsText(HAYLEN_GLTF_EXTENSIONS3D_SERVICE);
     state->requirements[1].resolved = &state->extensions;
 
     memset(definition, 0, sizeof *definition);

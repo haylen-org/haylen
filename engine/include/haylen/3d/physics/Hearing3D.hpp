@@ -4,7 +4,7 @@
 #include <memory>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/ai/Perception.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -16,7 +16,7 @@ class Senses3D;
 class Hearing3D final {
   public:
     struct Options {
-        Body body;
+        Body3D body;
         std::shared_ptr<ai::Perception> perception{};
         float range = 30.0F;
         math::Vec3 ear{};

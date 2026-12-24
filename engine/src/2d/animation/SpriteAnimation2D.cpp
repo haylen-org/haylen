@@ -55,7 +55,7 @@ SpriteAnimation2D SpriteAnimation2D::fromGrid(graphics::Texture image, const Gri
 
 void SpriteAnimation2D::validate() const {
     const bool ticked = countsTicks();
-    for (const SpriteFrame& frame : frames) {
+    for (const SpriteFrame2D& frame : frames) {
         if ((frame.ticks > 0) != ticked) {
             throw std::invalid_argument("Every frame of an animation counts ticks, or none does.");
         }

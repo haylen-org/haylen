@@ -3,7 +3,7 @@
 #include "core/ContractEnums.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
-#include "haylen/3d/particles/Simulation3D.hpp"
+#include "haylen/3d/particles/SimulationMode3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 
@@ -20,7 +20,7 @@ Fluids3DClient::Options Fluids3DService::getDefaults() noexcept {
         .box = options.box,
         .radius = options.radius,
         .method = Fluids3DClient::Method::Sph,
-        .simulation = Simulation3D::Gpu,
+        .simulation = SimulationMode3D::Gpu,
         .iterations = static_cast<std::uint32_t>(options.iterations),
         .viscosity = options.viscosity,
         .friction = options.friction,
@@ -46,7 +46,7 @@ Fluids3DClient::Description Fluids3DService::describe(HaylenHandle fluid) {
         .method = core::ContractEnums::convert<Fluids3DClient::Method>(options.method, "method of a fluid"),
         .gravity = options.gravity,
         .viscosity = options.viscosity,
-        .simulation = core::ContractEnums::convert<Simulation3D>(described.getSimulation(), "simulation of a fluid"),
+        .simulation = core::ContractEnums::convert<SimulationMode3D>(described.getSimulation(), "simulation of a fluid"),
     };
 }
 

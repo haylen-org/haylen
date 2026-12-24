@@ -35,7 +35,7 @@ class Graphics3DPlugin;
 
 namespace haylen::physics3d {
 class Physics3DPlugin;
-class World;
+class PhysicsWorld3D;
 } // namespace haylen::physics3d
 
 namespace haylen::terrain3d {
@@ -115,7 +115,7 @@ class TileMapComponent3D final : public nodes::ComponentType {
         void release(const Entry& entry) noexcept;
 
         // The physics world of the tree, or nothing while it has none and in an app without 3D physics.
-        [[nodiscard]] std::shared_ptr<physics3d::World> findPhysics() const;
+        [[nodiscard]] std::shared_ptr<physics3d::PhysicsWorld3D> findPhysics() const;
 
         Services services;
         nodes3d::NodeTree3D& tree;

@@ -28,7 +28,7 @@ void SpriteAtlases2DService::stop() {
 HaylenHandle SpriteAtlases2DService::create(HaylenOwner owner, const SpriteAtlases2DClient::Options& options) {
     graphics::Texture texture = graphics::ContractTextures::getTexture(*engine, options.texture);
     // clang-format off
-    std::shared_ptr<SpriteAtlas> made = core::ContractError::asInvalidResult([&] {
+    std::shared_ptr<SpriteAtlas2D> made = core::ContractError::asInvalidResult([&] {
         NamedFrames frames;
         for (const HaylenAnimation2DSpriteAtlases2DFrame& given : options.frames) {
             const auto frame = SpriteAtlases2DClient::Frame::fromC(given);
@@ -41,7 +41,7 @@ HaylenHandle SpriteAtlases2DService::create(HaylenOwner owner, const SpriteAtlas
             animations.emplace_back(animation.name, toAnimation(animation, frames));
         }
 
-        return std::make_shared<SpriteAtlas>(SpriteAtlas::assemble(std::move(texture), std::move(frames), std::move(animations)));
+        return std::make_shared<SpriteAtlas2D>(SpriteAtlas2D::assemble(std::move(texture), std::move(frames), std::move(animations)));
     });
     // clang-format on
     return atlases.add(std::move(made), owner);
@@ -59,8 +59,8 @@ void SpriteAtlases2DService::release(HaylenHandle atlas) {
     atlases.release(atlas);
 }
 
-SpriteFrame SpriteAtlases2DService::toFrame(const SpriteAtlases2DClient::Frame& given) {
-    SpriteFrame frame{.source = given.source, .offset = given.offset, .originalSize = given.originalSize, .ticks = given.ticks};
+SpriteFrame2D SpriteAtlases2DService::toFrame(const SpriteAtlases2DClient::Frame& given) {
+    SpriteFrame2D frame{.source = given.source, .offset = given.offset, .originalSize = given.originalSize, .ticks = given.ticks};
     if (frame.originalSize == math::Vec2{}) {
         frame.originalSize = frame.source.getSize();
     }
@@ -105,7 +105,7 @@ SpriteAnimation2D SpriteAtlases2DService::toAnimation(const SpriteAtlases2DClien
             throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The animation \"{}\" shows the frame \"{}\", which the atlas lacks.", given.name, name));
         }
 
-        SpriteFrame& frame = animation.frames.emplace_back(found->second);
+        SpriteFrame2D& frame = animation.frames.emplace_back(found->second);
         if (given.framesPerSecond > 0.0F) {
             frame.duration = 1.0F / given.framesPerSecond;
             frame.ticks = 0;

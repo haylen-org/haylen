@@ -6,8 +6,8 @@
 
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
-#include "3d/particles/Effect3DBinding.hpp"
 #include "3d/particles/MeshShape3DBinding.hpp"
+#include "3d/particles/ParticleEffect3DBinding.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -202,7 +202,7 @@ void ParticleOptions3D::readModules(lua_State* L, std::vector<Config::Module>& m
 std::shared_ptr<ParticleOptions3D::Config> ParticleOptions3D::readChild(lua_State* L, int table, std::string_view subject, const lua::OpenTable& open) {
     auto config = std::make_shared<Config>();
     lua_getfield(L, table, "effect");
-    if (const auto* effect = lua::Userdata::test<haylen::particles3d::Effect3D>(L, -1)) {
+    if (const auto* effect = lua::Userdata::test<haylen::particles3d::ParticleEffect3D>(L, -1)) {
         if (effect->isComposite()) {
             throw std::runtime_error(std::format("{} needs an effect of one emitter, not a composite effect.", subject));
         }

@@ -9,7 +9,7 @@
 
 namespace haylen::physics2d {
 
-// A helper that acts on a 2D physics world in its steps or moves through it, such as a vehicle, a force field, a fluid or a character, and keeps a state of its own besides the bodies and joints of the world. The world joins that state to its saved state, its layout and its state hash, so a restore brings the helper back with the bodies and the steps after it run as they ran after the save. A helper adds itself with `World2D::addHelper` and removes itself before it ends, and a world keeps its helpers in the order they were added, so two worlds that take each other's states add the same helpers in the same order. A plugin that acts on a world the same way implements it too.
+// A helper that acts on a 2D physics world in its steps or moves through it, such as a vehicle, a force field, a fluid or a character, and keeps a state of its own besides the bodies and joints of the world. The world joins that state to its saved state, its layout and its state hash, so a restore brings the helper back with the bodies and the steps after it run as they ran after the save. A helper adds itself with `PhysicsWorld2D::addHelper` and removes itself before it ends, and a world keeps its helpers in the order they were added, so two worlds that take each other's states add the same helpers in the same order. A plugin that acts on a world the same way implements it too.
 class WorldHelper2D {
   public:
     WorldHelper2D() = default;

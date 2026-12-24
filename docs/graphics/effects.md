@@ -14,7 +14,7 @@ Every effect below runs on the GPU in the frame that draws it, and the same Lua 
 | Distortion | Draws that bend the image of a canvas, such as heat haze and shock waves. | The `distortion` of a draw, as the [rendering guide](../2d/graphics.md#distortion) explains. |
 | Sprite effects | Dissolve, outlines and glows on one sprite. | The [`effect`](../lua-api/graphics2d.md#sprite-effects) of a sprite. |
 | Post-processing | Bloom, blur, color grading, vignettes and the rest over a whole canvas. | The [`postProcess`](../lua-api/graphics2d.md#post-process-options) of a canvas. |
-| Materials | Any effect of your own on a draw, a canvas or a glass. | A `.shader` file and [`graphics2d.newMaterial`](../lua-api/graphics2d.md#material), as [your own effects](#your-own-effects) shows. |
+| Materials | Any effect of your own on a draw, a canvas or a glass. | A `.shader` file and [`graphics2d.newMaterial`](../lua-api/graphics2d.md#material2d), as [your own effects](#your-own-effects) shows. |
 | Image filters | Effects on an image before it becomes a texture, off the frame. | [`image:applyAsync`](../lua-api/graphics.md#imageapplyasynceffects-options), for art that changes rarely. |
 
 ## Glass
@@ -69,7 +69,7 @@ A map gives every point a position from 0 to 1, and its stops give each position
 
 - The kind `'linear'`, the default, measures the position along the line between the points `from` and `to`.
 - The kind `'radial'` measures it out from `center`, where it is 0, to `reach`, where it is 1.
-- The kind `'map'` reads it from the red of the texture in `image`, stretched over the area. The texture of a render target works too, so a [material](../lua-api/graphics2d.md#material) that draws into one paints any map and moves it.
+- The kind `'map'` reads it from the red of the texture in `image`, stretched over the area. The texture of a render target works too, so a [material](../lua-api/graphics2d.md#material2d) that draws into one paints any map and moves it.
 
 Points are shares of the area, from `{0, 0}` at its top-left to `{1, 1}` at its bottom-right. The radius eases from each stop to the next one, so the blur starts and ends without a visible line.
 
@@ -95,7 +95,7 @@ The `edge` says what the blur does at the edges of the area. An `'unbounded'` bl
 
 The cost follows the area and not the radius. The renderer shrinks the area into sizes, each half as large as the one before, blurs each size once and gathers them in one image, and one pass mixes the two sizes around the radius of each pixel. A stop with a radius of 0 keeps the sharp image itself, and a map whose every radius is 0 costs what a blur of 0 costs.
 
-In C++, the type `graphics2d::BlurMap2D` holds the map, in `Glass::blurMap`, `PostProcess::blurMap` and the `map` of a `Filter2D::Function`:
+In C++, the type `graphics2d::BlurMap2D` holds the map, in `Glass2D::blurMap`, `PostProcess2D::blurMap` and the `map` of a `Filter2D::Function`:
 
 ```cpp
 haylen::graphics2d::BlurMap2D fade;

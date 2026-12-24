@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/3d/gltf/Accessor.hpp"
+#include "haylen/3d/gltf/GltfAccessor3D.hpp"
 #include "model/GltfRepacker.hpp"
 
 namespace haylen::tools::model {
@@ -16,10 +16,10 @@ class AccessorWriter final {
     AccessorWriter() = delete;
 
     // Floats as they are, with the bounds of each component where the format asks for them.
-    [[nodiscard]] static GltfRepacker::Data writeFloats(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, bool bounds, GltfRepacker::Use use = GltfRepacker::Use::Vertices);
+    [[nodiscard]] static GltfRepacker::Data writeFloats(std::span<const float> values, gltf::GltfAccessor3D::Type type, std::size_t count, bool bounds, GltfRepacker::Use use = GltfRepacker::Use::Vertices);
 
     // Numbers from -1 to 1 in signed bytes, or numbers from 0 to 1 in 16 bits.
-    [[nodiscard]] static GltfRepacker::Data writeNormalized(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, gltf::Accessor::ComponentType componentType, GltfRepacker::Use use = GltfRepacker::Use::Vertices);
+    [[nodiscard]] static GltfRepacker::Data writeNormalized(std::span<const float> values, gltf::GltfAccessor3D::Type type, std::size_t count, gltf::GltfAccessor3D::ComponentType componentType, GltfRepacker::Use use = GltfRepacker::Use::Vertices);
 
     template <typename T> [[nodiscard]] static std::vector<std::uint8_t> asBytes(std::span<const T> values) {
         const std::span<const std::byte> bytes = std::as_bytes(values);

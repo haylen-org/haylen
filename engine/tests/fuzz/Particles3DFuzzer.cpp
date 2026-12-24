@@ -10,12 +10,12 @@
 #include <vector>
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
-#include "haylen/3d/particles/Effect3D.hpp"
-#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/HeightField3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
-#include "haylen/3d/particles/System3D.hpp"
+#include "haylen/3d/particles/ParticleEffect3D.hpp"
+#include "haylen/3d/particles/ParticleEmitter3D.hpp"
+#include "haylen/3d/particles/ParticleSystem3D.hpp"
 
 namespace haylen::particles3d {
 
@@ -39,16 +39,16 @@ class Particles3DFuzzer final {
 
     void play(std::string_view text) const {
         // clang-format off
-        const Effect3D::Reader readFile = [](const std::string&) {
+        const ParticleEffect3D::Reader readFile = [](const std::string&) {
             return std::vector<std::uint8_t>(kDrops.begin(), kDrops.end());
         };
-        const Effect3D::ShapeReader readShape = [this](const Effect3D::MeshFile&, const MeshShape3D::Options& options) {
+        const ParticleEffect3D::ShapeReader readShape = [this](const ParticleEffect3D::MeshFile&, const MeshShape3D::Options& options) {
             return std::make_shared<MeshShape3D>(pyramid, options);
         };
         // clang-format on
-        Effect3D effect = Effect3D::parse(text, "fuzz.particles3d", readFile, readShape);
+        ParticleEffect3D effect = ParticleEffect3D::parse(text, "fuzz.particles3d", readFile, readShape);
         bool plays = bound(effect.config);
-        for (Effect3D::Part& part : effect.parts) {
+        for (ParticleEffect3D::Part& part : effect.parts) {
             plays = bound(part.config) && plays;
         }
 
@@ -56,7 +56,7 @@ class Particles3DFuzzer final {
             return;
         }
 
-        System3D system(effect);
+        ParticleSystem3D system(effect);
         system.setCollisionHeights(hill);
         for (int step = 0; step < kSteps; ++step) {
             system.update(kStep);
@@ -84,9 +84,9 @@ class Particles3DFuzzer final {
         return plays;
     }
 
-    static void check(const Emitter3D& emitter) {
+    static void check(const ParticleEmitter3D& emitter) {
         for (std::size_t index = 0; index < emitter.getCount(); ++index) {
-            const Emitter3D::Particle particle = emitter.getParticle(index);
+            const ParticleEmitter3D::Particle particle = emitter.getParticle(index);
             if (!particle.position.isFinite() || !std::isfinite(particle.age)) {
                 std::abort();
             }

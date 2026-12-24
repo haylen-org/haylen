@@ -9,12 +9,12 @@
 #include "2d/graphics/Materials2DService.hpp"
 #include "2d/graphics/Paths2DService.hpp"
 #include "2d/graphics/PolygonShapes2DService.hpp"
-#include "2d/graphics/StrokeBuilder.hpp"
+#include "2d/graphics/StrokeBuilder2D.hpp"
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
-#include "haylen/2d/graphics/Material.hpp"
-#include "haylen/2d/graphics/Mesh.hpp"
-#include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/2d/graphics/Material2D.hpp"
+#include "haylen/2d/graphics/Mesh2D.hpp"
+#include "haylen/2d/graphics/Stroke2D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
@@ -76,9 +76,9 @@ void DrawLists2DService::clear(HaylenHandle list) {
 
 void DrawLists2DService::addShape(HaylenHandle list, const DrawLists2DClient::Shape& shape) {
     List& found = find(list);
-    const Shape converted = toShape(shape);
+    const Shape2D converted = toShape(shape);
     const graphics::BlendMode::Type blend = core::ContractEnums::convert<graphics::BlendMode::Type>(shape.blend, "blend");
-    const Material material = materials->get(shape.material);
+    const Material2D material = materials->get(shape.material);
 
     DrawList2D::Shape& recorded = found.draws.add<DrawList2D::Shape>();
     recorded.shape = converted;
@@ -88,7 +88,7 @@ void DrawLists2DService::addShape(HaylenHandle list, const DrawLists2DClient::Sh
 
 void DrawLists2DService::addGlass(HaylenHandle list, const DrawLists2DClient::Shape& shape, const DrawLists2DClient::Glass& glass) {
     List& found = find(list);
-    const Shape converted = toShape(shape);
+    const Shape2D converted = toShape(shape);
     const Filter2D::ColorMatrix colors = toMatrix(glass.colors);
     std::optional<BlurMap2D> blurMap = toBlurMap(glass.blurMap);
 
@@ -123,8 +123,8 @@ void DrawLists2DService::addPolyline(HaylenHandle list, std::span<const HaylenVe
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A line of a draw list needs at least 2 points.");
     }
 
-    const Stroke::Join join = core::ContractEnums::convert<Stroke::Join>(line.join, "join");
-    const Stroke::Cap cap = core::ContractEnums::convert<Stroke::Cap>(line.cap, "cap");
+    const Stroke2D::Join join = core::ContractEnums::convert<Stroke2D::Join>(line.join, "join");
+    const Stroke2D::Cap cap = core::ContractEnums::convert<Stroke2D::Cap>(line.cap, "cap");
 
     DrawList2D::Polyline& recorded = found.draws.add<DrawList2D::Polyline>();
     copyPoints(points, recorded.points);
@@ -137,11 +137,11 @@ void DrawLists2DService::addPolyline(HaylenHandle list, std::span<const HaylenVe
 
 void DrawLists2DService::addPathFill(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathFill& fill) {
     List& found = find(list);
-    const std::shared_ptr<Path>& shown = paths->getPath(path);
+    const std::shared_ptr<Path2D>& shown = paths->getPath(path);
     const auto rule = core::ContractEnums::convert<math::Polygon2D::FillRule>(fill.fillRule, "fill rule");
     const graphics::Texture texture = getTexture(fill.texture);
     const graphics::BlendMode::Type blend = toBlend(fill.blend, texture);
-    const Material material = materials->get(fill.material);
+    const Material2D material = materials->get(fill.material);
 
     DrawList2D::PathFill& recorded = found.draws.add<DrawList2D::PathFill>();
     recorded.path = shown;
@@ -153,17 +153,17 @@ void DrawLists2DService::addPathFill(HaylenHandle list, HaylenHandle path, const
 
 void DrawLists2DService::addPathStroke(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathStroke& stroke) {
     List& found = find(list);
-    const std::shared_ptr<Path>& shown = paths->getPath(path);
+    const std::shared_ptr<Path2D>& shown = paths->getPath(path);
     const graphics::Texture texture = getTexture(stroke.texture);
     const graphics::BlendMode::Type blend = toBlend(stroke.blend, texture);
-    const Material material = materials->get(stroke.material);
-    Stroke look{
+    const Material2D material = materials->get(stroke.material);
+    Stroke2D look{
         .width = stroke.width,
         .color = toColor(stroke.color, stroke.blend, blend),
-        .join = core::ContractEnums::convert<Stroke::Join>(stroke.join, "join"),
-        .cap = core::ContractEnums::convert<Stroke::Cap>(stroke.cap, "cap"),
+        .join = core::ContractEnums::convert<Stroke2D::Join>(stroke.join, "join"),
+        .cap = core::ContractEnums::convert<Stroke2D::Cap>(stroke.cap, "cap"),
         .texture = texture,
-        .textureMode = core::ContractEnums::convert<Stroke::TextureMode>(stroke.textureMode, "texture mode"),
+        .textureMode = core::ContractEnums::convert<Stroke2D::TextureMode>(stroke.textureMode, "texture mode"),
         .textureLength = stroke.textureLength,
         .dashes = stroke.dashes,
         .dashOffset = stroke.dashOffset,
@@ -172,7 +172,7 @@ void DrawLists2DService::addPathStroke(HaylenHandle list, HaylenHandle path, con
         look.miterLimit = stroke.miterLimit;
     }
 
-    core::ContractError::asInvalidResult([&look] { StrokeBuilder::validate({}, look); });
+    core::ContractError::asInvalidResult([&look] { StrokeBuilder2D::validate({}, look); });
 
     // The span of the dashes ends with the call, so the command keeps the lengths themselves.
     look.dashes = {};
@@ -208,7 +208,7 @@ math::Vec2 DrawLists2DService::measureText(std::string_view content, const DrawL
 void DrawLists2DService::addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) {
     List& found = find(list);
     const graphics::Texture drawn = graphics::ContractTextures::getTexture(*engine, texture);
-    const Material material = materials->get(image.material);
+    const Material2D material = materials->get(image.material);
 
     DrawList2D::Image& recorded = found.draws.add<DrawList2D::Image>();
     recorded.texture = drawn;
@@ -223,7 +223,7 @@ void DrawLists2DService::addMesh(HaylenHandle list, HaylenHandle texture, const 
     checkMesh(mesh);
     const graphics::Texture drawn = getTexture(texture);
     const graphics::BlendMode::Type blend = toBlend(mesh.blend, drawn);
-    const Material material = materials->get(mesh.material);
+    const Material2D material = materials->get(mesh.material);
 
     DrawList2D::Mesh& recorded = found.draws.add<DrawList2D::Mesh>();
     recorded.texture = drawn;
@@ -425,9 +425,9 @@ std::optional<BlurMap2D> DrawLists2DService::toBlurMap(const DrawLists2DClient::
     return converted;
 }
 
-Shape DrawLists2DService::toShape(const DrawLists2DClient::Shape& shape) const {
+Shape2D DrawLists2DService::toShape(const DrawLists2DClient::Shape& shape) const {
     return {
-        .kind = core::ContractEnums::convert<Shape::Kind>(shape.kind, "shape kind"),
+        .kind = core::ContractEnums::convert<Shape2D::Kind>(shape.kind, "shape kind"),
         .bounds = shape.bounds,
         .polygon = polygons->getShape(shape.polygon),
         .radii = {shape.radii.x, shape.radii.y, shape.radii.z, shape.radii.w},
@@ -501,7 +501,7 @@ void DrawLists2DService::checkMesh(const DrawLists2DClient::Mesh& mesh) {
     }
 
     try {
-        Mesh::checkIndices(count, mesh.indices);
+        Mesh2D::checkIndices(count, mesh.indices);
     } catch (const std::invalid_argument& problem) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, problem.what());
     }

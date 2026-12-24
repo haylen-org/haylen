@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2ddf6651e2257f00c4c40e3efce3e62d9b68f51b881b6d6924cce00d02a2b629`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bcc361d39c849ca4affa2b7dace8cbd2ab42385606a8bc81e31fa66b3d2451d0`.
 #pragma once
 
 #include <array>
@@ -7,17 +7,17 @@
 #include <utility>
 
 #include "haylen/lua/2d/animation/ScriptedSkeletonModifiers2DProvider.hpp"
-#include "haylen/lua/2d/particles/ScriptedModulesProvider.hpp"
+#include "haylen/lua/2d/particles/ScriptedModules2DProvider.hpp"
 #include "haylen/lua/2d/procedural/ScriptedGenerators2DProvider.hpp"
 #include "haylen/lua/2d/spatial/ScriptedIndexes2DProvider.hpp"
 #include "haylen/lua/2d/tiled/ScriptedMaps2DProvider.hpp"
 #include "haylen/lua/3d/animation/ScriptedSkeletonModifiers3DProvider.hpp"
-#include "haylen/lua/3d/gltf/ScriptedExtensionsProvider.hpp"
+#include "haylen/lua/3d/gltf/ScriptedExtensions3DProvider.hpp"
 #include "haylen/lua/3d/graphics/ScriptedBehaviorOperations3DProvider.hpp"
 #include "haylen/lua/3d/graphics/ScriptedCameraControls3DProvider.hpp"
 #include "haylen/lua/3d/graphics/ScriptedGuiPanels3DProvider.hpp"
 #include "haylen/lua/3d/graphics/ScriptedPickSources3DProvider.hpp"
-#include "haylen/lua/3d/particles/ScriptedModulesProvider.hpp"
+#include "haylen/lua/3d/particles/ScriptedModules3DProvider.hpp"
 #include "haylen/lua/3d/procedural/ScriptedGenerators3DProvider.hpp"
 #include "haylen/lua/3d/spatial/ScriptedIndexes3DProvider.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
@@ -235,8 +235,8 @@ class ScriptedProviders final {
         if (service == "haylen.debug.Windows") {
             return std::make_unique<haylen::lua::debug::ScriptedWindowsProvider>();
         }
-        if (service == "haylen.gltf.Extensions") {
-            return std::make_unique<haylen::lua::gltf::ScriptedExtensionsProvider>();
+        if (service == "haylen.gltf.Extensions3D") {
+            return std::make_unique<haylen::lua::gltf::ScriptedExtensions3DProvider>();
         }
         if (service == "haylen.graphics3d.BehaviorOperations3D") {
             return std::make_unique<haylen::lua::graphics3d::ScriptedBehaviorOperations3DProvider>();
@@ -325,11 +325,11 @@ class ScriptedProviders final {
         if (service == "haylen.nodes.ComponentTypes") {
             return std::make_unique<haylen::lua::nodes::ScriptedComponentTypesProvider>();
         }
-        if (service == "haylen.particles2d.Modules") {
-            return std::make_unique<haylen::lua::particles2d::ScriptedModulesProvider>();
+        if (service == "haylen.particles2d.Modules2D") {
+            return std::make_unique<haylen::lua::particles2d::ScriptedModules2DProvider>();
         }
-        if (service == "haylen.particles3d.Modules") {
-            return std::make_unique<haylen::lua::particles3d::ScriptedModulesProvider>();
+        if (service == "haylen.particles3d.Modules3D") {
+            return std::make_unique<haylen::lua::particles3d::ScriptedModules3DProvider>();
         }
         if (service == "haylen.platform.Accessibility") {
             return std::make_unique<haylen::lua::platform::ScriptedAccessibilityProvider>();

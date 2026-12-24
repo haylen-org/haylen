@@ -11,10 +11,10 @@
 #include <utility>
 #include <vector>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
-#include "3d/spatial/MeshBvhBinding.hpp"
+#include "3d/physics/PhysicsWorld3DBinding.hpp"
+#include "3d/spatial/MeshBvh3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
@@ -142,7 +142,7 @@ SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L, std::span<co
     const lua::Options fields(L, 1, {kMeshFields, kTemplateFields, Physics3DBinding::kBackendFields, extra});
     SoftBodyShape3D::Settings settings;
     lua_getfield(L, 1, "vertices");
-    const std::vector<float> positions = lua::spatial3d::MeshBvhBinding::readPositions(L, -1);
+    const std::vector<float> positions = lua::spatial3d::MeshBvh3DBinding::readPositions(L, -1);
     lua_pop(L, 1);
     if (positions.size() % 3 != 0) {
         throw std::invalid_argument("The vertices of a 3D soft body take three numbers for each vertex.");
@@ -222,7 +222,7 @@ SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L, std::span<co
 }
 
 int SoftBody3DBinding::make(lua_State* L, const SoftBodyShape3D::Settings& settings, int options) {
-    const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, options);
+    const haylen::physics3d::Backend3D& backend = Physics3DBinding::readBackend(L, options);
     pushShape(L, backend.createSoftBodyShape(settings));
     return 1;
 }
@@ -307,7 +307,7 @@ int SoftBody3DBinding::newSoftBodyShape(lua_State* L) {
 // A template that fails to build rejects the promise with the sentence that says why.
 int SoftBody3DBinding::newSoftBodyShapeAsync(lua_State* L) {
     SoftBodyShape3D::Settings settings = readMesh(L, lua::Promise::kTieOptions);
-    const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, 1);
+    const haylen::physics3d::Backend3D& backend = Physics3DBinding::readBackend(L, 1);
     lua::Cancellation::check(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
@@ -387,12 +387,12 @@ SoftBody3D::Options SoftBody3DBinding::readOptions(lua_State* L, int index) {
     fields.read("sleepEnabled", options.sleepEnabled);
     fields.read("doubleSided", options.doubleSided);
     if (lua_getfield(L, index, "category") != LUA_TNIL) {
-        options.filter.category = BodyBinding::readCategories(L, -1, "a 3D soft body", "category");
+        options.filter.category = Body3DBinding::readCategories(L, -1, "a 3D soft body", "category");
     }
 
     lua_pop(L, 1);
     if (lua_getfield(L, index, "mask") != LUA_TNIL) {
-        options.filter.mask = BodyBinding::readCategories(L, -1, "a 3D soft body", "mask");
+        options.filter.mask = Body3DBinding::readCategories(L, -1, "a 3D soft body", "mask");
     }
 
     lua_pop(L, 1);
@@ -403,27 +403,27 @@ SoftBody3D::Options SoftBody3DBinding::readOptions(lua_State* L, int index) {
 // A soft body keeps its world alive, and its user value is the Lua world object.
 void SoftBody3DBinding::pushSoftBody(lua_State* L, int worldIndex, const SoftBody3D& softBody) {
     const int world = lua_absindex(L, worldIndex);
-    lua::Userdata::emplace<ScriptedSoftBody3D>(L, ScriptedSoftBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, world), .softBody = softBody});
+    lua::Userdata::emplace<ScriptedSoftBody3D>(L, ScriptedSoftBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, world), .softBody = softBody});
     lua_pushvalue(L, world);
     lua_setiuservalue(L, -2, 1);
 }
 
 int SoftBody3DBinding::addSoftBody(lua_State* L) {
-    haylen::physics3d::World& world = *lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    haylen::physics3d::PhysicsWorld3D& world = *lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     const SoftBody3D softBody = world.addSoftBody(readOptions(L, 2));
     pushSoftBody(L, 1, softBody);
     return 1;
 }
 
 int SoftBody3DBinding::querySoftBodies(lua_State* L) {
-    haylen::physics3d::World& world = WorldBinding::check(L);
+    haylen::physics3d::PhysicsWorld3D& world = PhysicsWorld3DBinding::check(L);
     const auto& box = lua::Userdata::check<haylen::math::Box3D>(L, 2);
     std::uint32_t mask = ~std::uint32_t{0};
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         lua::Table::checkFields(L, 3, {kQueryFields});
         if (lua_getfield(L, 3, "mask") != LUA_TNIL) {
-            mask = BodyBinding::readCategories(L, -1, "a 3D physics query", "mask");
+            mask = Body3DBinding::readCategories(L, -1, "a 3D physics query", "mask");
         }
 
         lua_pop(L, 1);
@@ -479,8 +479,8 @@ int SoftBody3DBinding::getCategory(lua_State* L) {
 
 int SoftBody3DBinding::setCategory(lua_State* L) {
     SoftBody3D& softBody = check(L, 1);
-    haylen::physics3d::CollisionFilter filter = softBody.getFilter();
-    filter.category = BodyBinding::readCategories(L, 3, "a 3D soft body", "category");
+    haylen::physics3d::CollisionFilter3D filter = softBody.getFilter();
+    filter.category = Body3DBinding::readCategories(L, 3, "a 3D soft body", "category");
     softBody.setFilter(filter);
     return 0;
 }
@@ -492,8 +492,8 @@ int SoftBody3DBinding::getMask(lua_State* L) {
 
 int SoftBody3DBinding::setMask(lua_State* L) {
     SoftBody3D& softBody = check(L, 1);
-    haylen::physics3d::CollisionFilter filter = softBody.getFilter();
-    filter.mask = BodyBinding::readCategories(L, 3, "a 3D soft body", "mask");
+    haylen::physics3d::CollisionFilter3D filter = softBody.getFilter();
+    filter.mask = Body3DBinding::readCategories(L, 3, "a 3D soft body", "mask");
     softBody.setFilter(filter);
     return 0;
 }
@@ -505,7 +505,7 @@ int SoftBody3DBinding::getGroup(lua_State* L) {
 
 int SoftBody3DBinding::setGroup(lua_State* L) {
     SoftBody3D& softBody = check(L, 1);
-    haylen::physics3d::CollisionFilter filter = softBody.getFilter();
+    haylen::physics3d::CollisionFilter3D filter = softBody.getFilter();
     filter.group = lua::Stack::read<int>(L, 3);
     softBody.setFilter(filter);
     return 0;
@@ -557,7 +557,7 @@ int SoftBody3DBinding::moveVertices(lua_State* L) {
 int SoftBody3DBinding::attach(lua_State* L) {
     SoftBody3D& softBody = check(L, 1);
     const std::uint32_t vertex = readVertex(L, 2);
-    softBody.attach(vertex, BodyBinding::check(L, 3));
+    softBody.attach(vertex, Body3DBinding::check(L, 3));
     return 0;
 }
 

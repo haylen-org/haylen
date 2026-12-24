@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "3d/gltf/BehaviorParser.hpp"
+#include "3d/gltf/BehaviorParser3D.hpp"
 #include "haylen/3d/nodes/BehaviorGraph3D.hpp"
 #include "haylen/3d/nodes/BehaviorGraphData3D.hpp"
 #include "haylen/3d/nodes/BehaviorOperations3D.hpp"
@@ -20,7 +20,7 @@
 namespace haylen::test {
 
 std::string BehaviorGraphRun::play(const core::Json& graph) {
-    nodes3d::BehaviorGraphData3D data = gltf::BehaviorParser::parse(graph);
+    nodes3d::BehaviorGraphData3D data = gltf::BehaviorParser3D::parse(graph);
     if (!data.problem.empty()) {
         return data.problem;
     }

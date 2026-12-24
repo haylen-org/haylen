@@ -16,7 +16,7 @@ namespace haylen::physics3d::jolt {
 class ContactListCollector3D final : public JPH::CollideShapeCollector {
   public:
     // The center is the center of mass of the shape in the world, around which the manifold keeps the points that hold it best.
-    ContactListCollector3D(const Queries3D& owner, JPH::Vec3 shapeCenter, float contactDistance, std::vector<Simulation::Hit>& list) noexcept : queries(owner), center(shapeCenter), distance(contactDistance), hits(list) {}
+    ContactListCollector3D(const Queries3D& owner, JPH::Vec3 shapeCenter, float contactDistance, std::vector<Simulation3D::Hit>& list) noexcept : queries(owner), center(shapeCenter), distance(contactDistance), hits(list) {}
 
     void AddHit(const JPH::CollideShapeResult& result) override;
 
@@ -27,7 +27,7 @@ class ContactListCollector3D final : public JPH::CollideShapeCollector {
     const Queries3D& queries;
     JPH::Vec3 center;
     float distance = 0.0F;
-    std::vector<Simulation::Hit>& hits;
+    std::vector<Simulation3D::Hit>& hits;
 };
 
 } // namespace haylen::physics3d::jolt

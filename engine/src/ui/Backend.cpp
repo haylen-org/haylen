@@ -561,8 +561,8 @@ void Backend::drawPanes(graphics2d::Renderer2D& renderer, std::span<const Panes:
         return;
     }
 
-    graphics2d::Camera camera;
-    camera.anchor = graphics2d::Camera::Anchor::TopLeft;
+    graphics2d::Camera2D camera;
+    camera.anchor = graphics2d::Camera2D::Anchor::TopLeft;
     camera.setZoom({scale, scale});
     renderer.beginWorld(camera, {.debugDrawings = false});
     rendering = &renderer;
@@ -580,8 +580,8 @@ void Backend::renderInto(graphics2d::Renderer2D& renderer, const graphics::Rende
     textSession->publish();
     panes.takeGroup(nullptr, stackedPanes);
 
-    graphics2d::Camera camera;
-    camera.anchor = graphics2d::Camera::Anchor::TopLeft;
+    graphics2d::Camera2D camera;
+    camera.anchor = graphics2d::Camera2D::Anchor::TopLeft;
     camera.setZoom(density);
     renderer.beginTarget(target, camera, {.clear = clear, .debugDrawings = false});
     rendering = &renderer;

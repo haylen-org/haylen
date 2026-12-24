@@ -5,7 +5,7 @@
 #include "core/ContractEnums.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
-#include "haylen/3d/particles/Simulation3D.hpp"
+#include "haylen/3d/particles/SimulationMode3D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 
@@ -26,7 +26,7 @@ Cloths3DClient::Options Cloths3DService::getDefaults() noexcept {
     return {
         .position = options.position,
         .rotation = options.rotation,
-        .simulation = Simulation3D::Gpu,
+        .simulation = SimulationMode3D::Gpu,
         .substeps = static_cast<std::uint32_t>(options.substeps),
         .iterations = static_cast<std::uint32_t>(options.iterations),
         .stiffness = options.stiffness,
@@ -61,7 +61,7 @@ Cloths3DClient::Description Cloths3DService::describe(HaylenHandle cloth) {
         .gravity = described.getGravity(),
         .wind = described.getWind(),
         .gusts = described.getGusts(),
-        .simulation = core::ContractEnums::convert<Simulation3D>(described.getSimulation(), "simulation of a cloth"),
+        .simulation = core::ContractEnums::convert<SimulationMode3D>(described.getSimulation(), "simulation of a cloth"),
     };
 }
 

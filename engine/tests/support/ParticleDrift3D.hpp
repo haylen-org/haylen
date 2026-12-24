@@ -6,15 +6,15 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/particles/ModuleClient.hpp"
-#include "haylen/3d/particles/ModuleProvider.hpp"
+#include "haylen/3d/particles/Module3DClient.hpp"
+#include "haylen/3d/particles/Module3DProvider.hpp"
 
 namespace haylen::test {
 
 // A module of 3D particles whose compute program, of the source `particles-drift3d.glsl`, carries every particle along `x` at 1.5 meters per second and never lets it grow older than half its life. It counts the updates that ask the CPU instead.
-class ParticleDrift3D final : public particles3d::ModuleProvider {
+class ParticleDrift3D final : public particles3d::Module3DProvider {
   public:
-    void update(const particles3d::ModuleClient::Step&) override {
+    void update(const particles3d::Module3DClient::Step&) override {
         ++updates;
     }
 

@@ -62,7 +62,7 @@ end)
 A document holds every object of the file by its index in the file: scenes, nodes, meshes with their primitives, materials, textures, samplers, images, cameras, the lights of `KHR_lights_punctual`, skins, animations, accessors, buffer views and buffers. Each object keeps its `extras`, the data that the tool of the artist added, and its `extensions` as JSON. The document keeps the lists `extensionsUsed` and `extensionsRequired`, the `asset` with the version, the generator and the copyright, and the default `scene`.
 
 - **Nodes** form trees. Each node knows its parent and its children, and gives its transform as a matrix or as translation, rotation and scale. The reader fills both forms, so a matrix also reads as its three parts.
-- **Primitives** draw one material each, in one of the seven modes of glTF, from points to triangle fans, with or without indices. A primitive without a material draws with the default material of the specification, which a default `Material` is.
+- **Primitives** draw one material each, in one of the seven modes of glTF, from points to triangle fans, with or without indices. A primitive without a material draws with the default material of the specification, which a default `GltfMaterial3D` is.
 - **Materials** follow the metallic-roughness model: a base color factor and texture, metalness and roughness with their texture, a normal texture with its scale, an occlusion texture with its strength, an emissive texture and factor, the alpha mode with its cutoff and both faces. Each texture names the set of texture coordinates it reads at.
 - **Skins** name their joints, their skeleton and their inverse bind matrices, and a primitive has as many sets of joints and weights as it needs.
 - **Morph targets** move positions, normals and tangents, with default weights in the mesh and the weights of each node.
@@ -92,11 +92,11 @@ A file that breaks a rule of glTF 2.0 is not valid, and the reader says so inste
 - **Meshes, nodes, skins and animations**: attribute names, sets of texture coordinates without gaps, a set in each primitive for every texture that its material and the extensions of the material read, joints that pair with weights, vertex counts that the mode joins, morph targets that match, node trees without cycles, scenes of roots, matrices that split into translation, rotation and scale, skins whose joints share one hierarchy, and unique targets of animations.
 - **The data**: finite floats, bounds that match the data, unit normals, tangents and rotations, colors within their range, indices that name a vertex and never restart a strip, inverse bind matrices without projection, times that grow from zero, sparse indices that grow, and weights that sum to one on unique joints of the skin. The bounds of compressed data tell of the values before the compression, so the reader does not compare them, and the colors and the weights of a mesh that Draco compressed may differ by the steps that it stores them in. The tolerances of the lengths and the sums are those of the validator.
 
-Every refusal names the file, the object in words and the rule, and says what to do, such as `The glTF file "models/ship.glb" is not valid, since the key "indices" of primitive 1 of mesh 0 names accessor 9, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.`. Indices count from zero, as the file counts them. In C++ the failure is a `gltf::ReadError`, whose `getProblem()` tells the rule apart.
+Every refusal names the file, the object in words and the rule, and says what to do, such as `The glTF file "models/ship.glb" is not valid, since the key "indices" of primitive 1 of mesh 0 names accessor 9, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.`. Indices count from zero, as the file counts them. In C++ the failure is a `gltf::GltfReadError3D`, whose `getProblem()` tells the rule apart.
 
 ## Limits
 
-The reader treats every byte as hostile. It checks every offset, size and count in 64 bits before it uses them, and refuses a file that asks for more than its limits. The limits, `gltf::Limits` in C++, are:
+The reader treats every byte as hostile. It checks every offset, size and count in 64 bits before it uses them, and refuses a file that asks for more than its limits. The limits, `gltf::GltfLimits3D` in C++, are:
 
 | Limit | Default | What it bounds |
 | --- | --- | --- |
@@ -125,10 +125,10 @@ local scan = gltf.read('models/museum.glb', {maxValueBytes = 8 << 30})
 local picked = gltf.decode('picked.glb', bytes, {maxBufferBytes = 64 << 20, maxValueBytes = 128 << 20})
 ```
 
-In C++, the same names are the fields of the `gltf::Limits` that `Reader::read` takes:
+In C++, the same names are the fields of the `gltf::GltfLimits3D` that `GltfReader3D::read` takes:
 
 ```cpp
-const gltf::Document scan = gltf::Reader::read(package, "models/museum.glb", {.maxValueBytes = std::uint64_t{8} << 30U});
+const gltf::GltfDocument3D scan = gltf::GltfReader3D::read(package, "models/museum.glb", {.maxValueBytes = std::uint64_t{8} << 30U});
 ```
 
 ## Extensions
@@ -169,15 +169,15 @@ end})
 local document = gltf.read('models/rock.glb')
 ```
 
-A reader of Lua runs on the frame thread and only for the functions of `haylen.gltf`, so a model or an emitter that loads a file which requires the extension and holds accessors without bytes fails with a sentence that says so. A plugin with an engine part adds its extension to the registry `haylen.gltf.Extensions` of the [plugin contract](../tools/contract.md) from any language that calls C. Its reader runs on the thread that reads the file, for `haylen.gltf`, for the models that load as the asset type `model3d` or that `graphics3d.newModelAsync` makes and for the meshes that emitters of particles name. The interface `ExtensionReader` has the one function `read`, which receives the name of the extension, the JSON pointer of the object that carries it, such as `/meshes/0/primitives/1`, the data and an `ExtensionDocument`. That document gives the bytes of a buffer view, what an accessor holds and the attributes and the indices of a primitive. It takes the unpacked bytes with `addBufferView` and `setAccessorView`, and a value in place of the data with `setData`. Several files may be read at once, so a reader keeps no state of a file:
+A reader of Lua runs on the frame thread and only for the functions of `haylen.gltf`, so a model or an emitter that loads a file which requires the extension and holds accessors without bytes fails with a sentence that says so. A plugin with an engine part adds its extension to the registry `haylen.gltf.Extensions3D` of the [plugin contract](../tools/contract.md) from any language that calls C. Its reader runs on the thread that reads the file, for `haylen.gltf`, for the models that load as the asset type `model3d` or that `graphics3d.newModelAsync` makes and for the meshes that emitters of particles name. The interface `ExtensionReader3D` has the one function `read`, which receives the name of the extension, the JSON pointer of the object that carries it, such as `/meshes/0/primitives/1`, the data and an `ExtensionDocument3D`. That document gives the bytes of a buffer view, what an accessor holds and the attributes and the indices of a primitive. It takes the unpacked bytes with `addBufferView` and `setAccessorView`, and a value in place of the data with `setData`. Several files may be read at once, so a reader keeps no state of a file:
 
 ```cpp
-#include "haylen/3d/gltf/ExtensionReaderProvider.hpp"
-#include "haylen/3d/gltf/ExtensionsClient.hpp"
+#include "haylen/3d/gltf/ExtensionReader3DProvider.hpp"
+#include "haylen/3d/gltf/Extensions3DClient.hpp"
 
-class PackedPoints final : public haylen::gltf::ExtensionReaderProvider {
+class PackedPoints final : public haylen::gltf::ExtensionReader3DProvider {
   public:
-    void read(const haylen::gltf::ExtensionReaderClient::Use& use, haylen::gltf::ExtensionDocumentClient document) override {
+    void read(const haylen::gltf::ExtensionReader3DClient::Use& use, haylen::gltf::ExtensionDocument3DClient document) override {
         const PackedPrimitive packed = PackedPrimitive::parse(use.pointer, use.data);
         const std::vector<float> points = packed.unpack(document.getBytes(packed.bufferView));
         const std::uint64_t view = document.addBufferView(std::as_bytes(std::span(points)), 0);
@@ -186,7 +186,7 @@ class PackedPoints final : public haylen::gltf::ExtensionReaderProvider {
 };
 
 void StudioPlugin::start(haylen::core::Engine&) {
-    const haylen::gltf::ExtensionsClient extensions(extensionsObject);
+    const haylen::gltf::Extensions3DClient extensions(extensionsObject);
     static_cast<void>(extensions.add("STUDIO_packed_points", packedPoints.getClient(), owner));
 }
 ```
@@ -205,7 +205,7 @@ A mesh of many vertices takes much less room when its file compresses it, and th
 - **Meshes of Draco.** The extension `KHR_draco_mesh_compression` compresses the attributes and the triangles of a primitive together. The reader decodes the Draco data of each buffer view once and writes the values into one new buffer after the buffers of the file, with a buffer view for each accessor, so the indices of the file stay what they were. Tools often write one accessor for the indices of several meshes with the same triangles, though the data of each mesh orders its vertices anew, so every other mesh gets a copy of the accessor after the accessors of the file. A primitive drawn as a strip of triangles becomes a list, since Draco keeps its triangles one by one. Draco stores the values of an attribute in steps of its quantization, so its colors and its weights may differ from the values that the file was made from by one step, the range of the attribute divided by the steps of its bits.
 - **Quantized attributes.** The extension `KHR_mesh_quantization` lets positions, normals, tangents and texture coordinates hold bytes and shorts, normalized or not. Their values read as the numbers they store, and the bounds of the file name those numbers too, so the transform of the node scales them back to meters.
 
-A file that lists `KHR_accessor_float64` in `extensionsRequired` may store doubles, the component type `5130`, in every accessor where glTF takes floats: attributes, morph targets, inverse bind matrices and the keyframes of animations. A file that stores doubles without requiring the extension fails with a sentence that names it, as the draft asks. The function `document:readDoubles` in Lua and `gltf::AccessorReader::readDoubles` in C++ read every digit, such as the positions of a large world that an app places around its camera, while the meshes of a model and the clips of its animations take floats, since the GPU and the animators of Haylen work in floats, so an accessor of doubles that holds a number beyond the range of a float fails to load as a model.
+A file that lists `KHR_accessor_float64` in `extensionsRequired` may store doubles, the component type `5130`, in every accessor where glTF takes floats: attributes, morph targets, inverse bind matrices and the keyframes of animations. A file that stores doubles without requiring the extension fails with a sentence that names it, as the draft asks. The function `document:readDoubles` in Lua and `gltf::AccessorReader3D::readDoubles` in C++ read every digit, such as the positions of a large world that an app places around its camera, while the meshes of a model and the clips of its animations take floats, since the GPU and the animators of Haylen work in floats, so an accessor of doubles that holds a number beyond the range of a float fails to load as a model.
 
 The `min` and `max` of an accessor that decodes from a stream or a Draco mesh name the values that the file was made from. The compression rounds the values, orders the vertices anew and drops triangles without area, so the decoded data may lie a little past them, and Haylen measures the bounds of a mesh from its decoded vertices.
 
@@ -230,7 +230,7 @@ end
 
 A mesh that draws on the GPU splits a vertex wherever its normal, its texture coordinates or its material change, so the faces of a cube hold 24 vertices for its 8 corners and no longer join at their edges. The extension `EXT_mesh_manifold` keeps the solid: its manifold primitive draws the same triangles over the positions of the mesh with indices that join every edge of a triangle to the same edge of exactly one other triangle, run the other way, as a closed surface does, which tools that cut, join or measure the volume of solids need. The merges of the extension, `mergeIndices` and `mergeValues`, name the places of the indices of the primitives, taken one after another, and the vertex that takes each place, and the manifold indices usually store them as a sparse accessor over the indices of the primitives.
 
-The reader checks every rule of the extension: the primitives of the mesh draw indexed triangles whose indices share one buffer view and whose attributes of one name share one accessor, the manifold draws triangles over those positions alone without a material or morph targets, every edge of its triangles pairs with one edge the other way, and its merges join vertices at one position into its indices. A file that breaks one fails with a sentence that names the mesh, and a surface that does not close fails with the problem `gltf::ReadError::Problem::NotManifold` in C++. The model of a file draws the primitives, and the manifold stays in the `manifold` of the mesh in the document:
+The reader checks every rule of the extension: the primitives of the mesh draw indexed triangles whose indices share one buffer view and whose attributes of one name share one accessor, the manifold draws triangles over those positions alone without a material or morph targets, every edge of its triangles pairs with one edge the other way, and its merges join vertices at one position into its indices. A file that breaks one fails with a sentence that names the mesh, and a surface that does not close fails with the problem `gltf::GltfReadError3D::Problem::NotManifold` in C++. The model of a file draws the primitives, and the manifold stays in the `manifold` of the mesh in the document:
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -271,39 +271,39 @@ The nodes stand level by level from the root, and the points of the attributes s
 | 1 | The level of the grid of the points, from 0 to 21. The cube of the root splits into `2^level` cells along each axis, and the node holds at most one point in each cell. |
 | 2 and 3 | The count of the points, from 1 to 4096, the lower byte first. |
 
-The primitive draws points without indices and morph targets. A program that does not know the extension draws every point, since the attributes stay plain glTF. In C++, `gltf::Reader::InPlace::points` leaves the points in their file, and the `source` of the octree then reads the points of one node at a time.
+The primitive draws points without indices and morph targets. A program that does not know the extension draws every point, since the attributes stay plain glTF. In C++, `gltf::GltfReader3D::InPlace::points` leaves the points in their file, and the `source` of the octree then reads the points of one node at a time.
 
 ## From C++
 
 The reader lives in `haylen::gltf` in `haylen/3d/gltf/`, which the renderer, physics and tools include.
 
 ```cpp
-#include "haylen/3d/gltf/AccessorReader.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/AccessorReader3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 #include "haylen/assets/Manager.hpp"
 
-haylen::gltf::Reader reader = haylen::gltf::Reader::open(engine.getPackage(), "models/ship.gltf");
+haylen::gltf::GltfReader3D reader = haylen::gltf::GltfReader3D::open(engine.getPackage(), "models/ship.gltf");
 for (const std::string& file : reader.getExternalFiles()) {
     engine.getAssets().requireLocal(file);
 }
 
 reader.loadResources();
-const haylen::gltf::Document document = reader.finish();
-const std::vector<float> positions = haylen::gltf::AccessorReader::readFloats(document, *document.meshes[0].primitives[0].findAttribute("POSITION"));
+const haylen::gltf::GltfDocument3D document = reader.finish();
+const std::vector<float> positions = haylen::gltf::AccessorReader3D::readFloats(document, *document.meshes[0].primitives[0].findAttribute("POSITION"));
 ```
 
-The function `Reader::read` runs the three steps at once, from a package or from bytes in memory. The opening step and `Reader::read` take the limits and then the set of the extensions that the code of the caller reads, which a file may require. The engine keeps them in the `gltf::Extensions` of `gltf::GltfPlugin`, whose `add` takes a name with its owner and a `gltf::ExtensionReader`, or none for an extension whose JSON stays as it is, and returns its `core::Connection`. Its `getSet` hands the `gltf::ExtensionSet` of the moment to any thread. An `ExtensionReader` returns the value that takes the place of the data, or nothing, and adds the bytes that it unpacks through the `gltf::ExtensionDocument` of the call:
+The function `GltfReader3D::read` runs the three steps at once, from a package or from bytes in memory. The opening step and `GltfReader3D::read` take the limits and then the set of the extensions that the code of the caller reads, which a file may require. The engine keeps them in the `gltf::GltfExtensions3D` of `gltf::Gltf3DPlugin`, whose `add` takes a name with its owner and a `gltf::ExtensionReader3D`, or none for an extension whose JSON stays as it is, and returns its `core::Connection`. Its `getSet` hands the `gltf::ExtensionSet3D` of the moment to any thread. An `ExtensionReader3D` returns the value that takes the place of the data, or nothing, and adds the bytes that it unpacks through the `gltf::ExtensionDocument3D` of the call:
 
 ```cpp
-#include "haylen/3d/gltf/GltfPlugin.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/Gltf3DPlugin.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 
-haylen::gltf::Extensions& extensions = engine.getService<haylen::gltf::GltfPlugin>().getExtensions();
+haylen::gltf::GltfExtensions3D& extensions = engine.getService<haylen::gltf::Gltf3DPlugin>().getExtensions();
 const haylen::core::Connection wind = extensions.add("VENDOR_wind", getLifetime());
-const haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/tree.glb", {}, extensions.getSet());
+const haylen::gltf::GltfDocument3D document = haylen::gltf::GltfReader3D::read(engine.getPackage(), "models/tree.glb", {}, extensions.getSet());
 ```
 
-`AccessorReader` reads an accessor as floats with `readFloats`, as doubles with `readDoubles` or as whole unsigned numbers with `readUnsigned`. It checks a document again, since code may change a document after the reader read it, and refuses what the document gives wrong with a `ReadError` that names the file and the accessor: a buffer view or a buffer that the document lacks (`InvalidIndex`), a buffer view outside its buffer (`BufferViewOutOfRange`), an accessor outside its buffer view (`AccessorOutOfRange`), a sparse part whose indices pass the count, do not grow or are not integers (`InvalidSparseIndices` or `AccessorFormat`), more values than the reader holds from one accessor (`LimitExceeded`) and, for `readFloats`, a double beyond the range of a float (`InvalidValue`). An accessor that the document lacks is a wrong call, which throws `std::out_of_range`.
+`AccessorReader3D` reads an accessor as floats with `readFloats`, as doubles with `readDoubles` or as whole unsigned numbers with `readUnsigned`. It checks a document again, since code may change a document after the reader read it, and refuses what the document gives wrong with a `GltfReadError3D` that names the file and the accessor: a buffer view or a buffer that the document lacks (`InvalidIndex`), a buffer view outside its buffer (`BufferViewOutOfRange`), an accessor outside its buffer view (`AccessorOutOfRange`), a sparse part whose indices pass the count, do not grow or are not integers (`InvalidSparseIndices` or `AccessorFormat`), more values than the reader holds from one accessor (`LimitExceeded`) and, for `readFloats`, a double beyond the range of a float (`InvalidValue`). An accessor that the document lacks is a wrong call, which throws `std::out_of_range`.
 
 ## Writing files
 
@@ -332,16 +332,16 @@ The file reads as the same document, and other tools read it as any GLB file:
 
 Four things differ from the file that was read. An animation without channels is left out, since glTF has no such animation. Several buffers become one, whose name and `extras` are those of the first. The shader that a build made for a material through `HAYLEN_material_shader` stays out, since it is a file of that build, while the [procedural graphs](models.md#procedural-graphs) that it came from stay. A value that a reader of `gltf.addExtension` made exists only in the tables of Lua, so the file keeps the JSON of the extension, while the value of a reader of C++ or of the contract takes the place of that JSON in the file. The bytes that a reader added are written like those of any buffer.
 
-In C++, an app changes the document or builds one of its own before `gltf::Writer` writes it. The writer trusts the document, so read the result once in a tool to check it against the rules of glTF:
+In C++, an app changes the document or builds one of its own before `gltf::GltfWriter3D` writes it. The writer trusts the document, so read the result once in a tool to check it against the rules of glTF:
 
 ```cpp
-#include "haylen/3d/gltf/Reader.hpp"
-#include "haylen/3d/gltf/Writer.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
+#include "haylen/3d/gltf/GltfWriter3D.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
-haylen::gltf::Document document = haylen::gltf::Reader::read(engine.getPackage(), "models/ship.glb");
+haylen::gltf::GltfDocument3D document = haylen::gltf::GltfReader3D::read(engine.getPackage(), "models/ship.glb");
 document.nodes[0].name = "Hull";
-engine.getStorage().write("exports/ship.glb", haylen::gltf::Writer::write(document));
+engine.getStorage().write("exports/ship.glb", haylen::gltf::GltfWriter3D::write(document));
 ```
 
 ## Performance

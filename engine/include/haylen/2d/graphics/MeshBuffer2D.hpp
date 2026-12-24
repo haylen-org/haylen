@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-#include "haylen/2d/graphics/MeshVertex.hpp"
+#include "haylen/2d/graphics/MeshVertex2D.hpp"
 #include "haylen/graphics/Buffer.hpp"
 
 namespace haylen::graphics2d {
@@ -19,7 +19,7 @@ struct MeshBuffer2D {
     float standingY = 0.0F;
 
     // Returns the vertex as the mesh program reads it: the position, the texture coordinates and the color as four bytes of red, green, blue and alpha from the lowest byte.
-    [[nodiscard]] static std::array<std::byte, kVertexSize> pack(const MeshVertex& vertex) noexcept;
+    [[nodiscard]] static std::array<std::byte, kVertexSize> pack(const MeshVertex2D& vertex) noexcept;
 };
 
 } // namespace haylen::graphics2d

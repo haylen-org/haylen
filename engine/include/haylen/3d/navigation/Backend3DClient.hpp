@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `46bcece28c82ba8a3a577ed66df99f7495de04a21ff3e002e1aa890d188c69bd`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `9dbb3944c21d6211bcbc40f998b43eb9ba990452e50a480a7f375c2f425159e5`.
 #pragma once
 
 #include <cstddef>
@@ -7,7 +7,7 @@
 #include <string_view>
 
 #include "haylen/3d/navigation/BakeSettings3D.hpp"
-#include "haylen/3d/navigation/Geometry3D.hpp"
+#include "haylen/3d/navigation/NavGeometry3D.hpp"
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation3D.h"
@@ -35,8 +35,8 @@ class Backend3DClient final {
         return haylen::core::ContractValues::fromC(table->getName(self));
     }
 
-    [[nodiscard]] NavMesh3DClient bake(const Geometry3D& geometry, const BakeSettings3D& settings) const {
-        const HaylenNavigation3DGeometry3D geometryValue = Geometry3D::toC(geometry);
+    [[nodiscard]] NavMesh3DClient bake(const NavGeometry3D& geometry, const BakeSettings3D& settings) const {
+        const HaylenNavigation3DNavGeometry3D geometryValue = NavGeometry3D::toC(geometry);
         const HaylenNavigation3DBakeSettings3D settingsValue = BakeSettings3D::toC(settings);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;

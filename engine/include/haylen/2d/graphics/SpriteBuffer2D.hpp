@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-#include "haylen/2d/graphics/SpriteInstance.hpp"
+#include "haylen/2d/graphics/SpriteInstance2D.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/Texture.hpp"
 
@@ -19,7 +19,7 @@ struct SpriteBuffer2D {
     float standingY = 0.0F;
 
     // Returns the record of the sprite on the texture as the sprite program reads it: the position, the size, the source as four 16-bit shares of the texture, the color and the flash as four bytes of red, green, blue and alpha from the lowest byte, the rotation, four bytes of the flips with the range of a source past the texture and of the shortening of the tilt, and the pivot. Throws `std::invalid_argument` when the texture is not valid.
-    [[nodiscard]] static std::array<std::byte, kRecordSize> pack(const graphics::Texture& texture, const SpriteInstance& sprite);
+    [[nodiscard]] static std::array<std::byte, kRecordSize> pack(const graphics::Texture& texture, const SpriteInstance2D& sprite);
 };
 
 } // namespace haylen::graphics2d

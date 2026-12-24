@@ -8,7 +8,7 @@
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -25,7 +25,7 @@ class BodyMotion2DTest : public ::testing::Test {
     }
 
     box2d::Backend2D backend;
-    World2D world{{}, backend};
+    PhysicsWorld2D world{{}, backend};
 };
 
 TEST_F(BodyMotion2DTest, KinematicPlatformsMovedToTargetsCarryBodies) {
@@ -55,7 +55,7 @@ TEST_F(BodyMotion2DTest, KinematicPlatformsMovedToTargetsCarryBodies) {
 }
 
 TEST_F(BodyMotion2DTest, ReportsTheVelocityOfWorldPoints) {
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     const Body2D wheel = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{50.0F}), .position = {0.0F, 0.0F}, .linearVelocity = {10.0F, 0.0F}, .angularVelocity = 2.0F});
     const math::Vec2 rim = wheel.getVelocityAt({0.0F, 50.0F});
     EXPECT_NEAR(rim.x, 10.0F - 100.0F, 0.01F);
@@ -102,7 +102,7 @@ TEST_F(BodyMotion2DTest, KeepsAMassSetByHandUntilTheDensityOrTheShapeChanges) {
 TEST_F(BodyMotion2DTest, KeepsItsShapeAndItsMassWhenANewShapeIsRefused) {
     Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{60.0F, 60.0F}})});
     crate.setMass(7.0F);
-    World2D::State state;
+    PhysicsWorld2D::State state;
     world.save(state);
 
     // A segment shorter than the linear slop has no length for the solver.
@@ -123,7 +123,7 @@ TEST_F(BodyMotion2DTest, KeepsItsVelocityWhileItIsNotEnabled) {
     EXPECT_NEAR(crate.getLinearVelocity().x, 120.0F, 1e-3F);
 
     crate.setLinearVelocity({60.0F, 0.0F});
-    World2D::State state;
+    PhysicsWorld2D::State state;
     world.save(state);
     crate.setLinearVelocity({});
     world.restore(state);
@@ -145,7 +145,7 @@ TEST_F(BodyMotion2DTest, RollingResistanceStopsBalls) {
 }
 
 TEST_F(BodyMotion2DTest, FastRotationLetsWheelsSpinPastAnEighthOfATurnPerStep) {
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     const std::shared_ptr<const CollisionShape2D> wheel = CollisionShape2D::make(CollisionShape2D::Circle{10.0F});
     const Body2D slow = space.addBody({.shape = wheel, .angularVelocity = 100.0F});
     const Body2D fast = space.addBody({.shape = wheel, .angularVelocity = 100.0F, .fastRotation = true});
@@ -202,7 +202,7 @@ TEST_F(BodyMotion2DTest, ListsItsContactsAndTheBodiesInsideSensors) {
 
 TEST_F(BodyMotion2DTest, OpenChainsCollideAlongEveryListedSegment) {
     // A ball thrown at the last segment of an open chain, which a chain whose end segments only guide their neighbors would leave without collision, bounces back.
-    World2D space({.gravity = {}}, backend);
+    PhysicsWorld2D space({.gravity = {}}, backend);
     Body2D walls = space.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{300.0F, 100.0F}, {100.0F, 100.0F}, {100.0F, -100.0F}}})});
     const Body2D ball = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .material = {.restitution = 1.0F}, .linearVelocity = {400.0F, 0.0F}});
 

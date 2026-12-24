@@ -28,7 +28,7 @@ namespace haylen::lua::animation2d {
 
 int SpriteAnimator2DBinding::create(lua_State* L) {
     if (lua::Userdata::test<haylen::nodes::Component>(L, 1) == nullptr) {
-        static_cast<void>(lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1));
+        static_cast<void>(lua::Userdata::check<haylen::graphics2d::Sprite2D>(L, 1));
     }
 
     const auto animator = std::make_shared<haylen::animation2d::SpriteAnimator2D>();
@@ -42,25 +42,25 @@ haylen::animation2d::SpriteAnimator2D& SpriteAnimator2DBinding::check(lua_State*
     return lua::Userdata::check<haylen::animation2d::SpriteAnimator2D>(L, 1);
 }
 
-haylen::graphics2d::Sprite SpriteAnimator2DBinding::readSprite(lua_State* L, const haylen::animation2d::SpriteFrame& shown) {
+haylen::graphics2d::Sprite2D SpriteAnimator2DBinding::readSprite(lua_State* L, const haylen::animation2d::SpriteFrame2D& shown) {
     const haylen::animation2d::SpriteAnimator2D& animator = check(L);
     lua::Userdata::pushField(L, 1, "sprite");
     if (lua_isnil(L, -1)) {
         lua_pop(L, 1);
-        haylen::graphics2d::Sprite sprite;
+        haylen::graphics2d::Sprite2D sprite;
         haylen::graphics2d::AtlasRegion2D(shown).apply(sprite, animator.getAnimation(animator.getCurrent()).texture, animator.pivot);
         return sprite;
     }
 
     const haylen::nodes::Component* component = lua::Userdata::test<haylen::nodes::Component>(L, -1);
-    const haylen::graphics2d::Sprite sprite = component != nullptr ? lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getSprite(*component) : lua::Userdata::check<haylen::graphics2d::Sprite>(L, -1);
+    const haylen::graphics2d::Sprite2D sprite = component != nullptr ? lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getSprite(*component) : lua::Userdata::check<haylen::graphics2d::Sprite2D>(L, -1);
     lua_pop(L, 1);
     return sprite;
 }
 
 void SpriteAnimator2DBinding::show(lua_State* L) {
     const haylen::animation2d::SpriteAnimator2D& animator = check(L);
-    const haylen::animation2d::SpriteFrame* shown = animator.getShownFrame();
+    const haylen::animation2d::SpriteFrame2D* shown = animator.getShownFrame();
     if (shown == nullptr) {
         return;
     }
@@ -70,11 +70,11 @@ void SpriteAnimator2DBinding::show(lua_State* L) {
     lua::Userdata::pushField(L, 1, "sprite");
     if (const haylen::nodes::Component* component = lua::Userdata::test<haylen::nodes::Component>(L, -1)) {
         const haylen::graphics2d::Graphics2DPlugin& graphics = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>();
-        haylen::graphics2d::Sprite target = graphics.getSprite(*component);
+        haylen::graphics2d::Sprite2D target = graphics.getSprite(*component);
         region.apply(target, texture, animator.pivot);
         graphics.setSprite(*component, target);
     } else if (!lua_isnil(L, -1)) {
-        region.apply(lua::Userdata::check<haylen::graphics2d::Sprite>(L, -1), texture, animator.pivot);
+        region.apply(lua::Userdata::check<haylen::graphics2d::Sprite2D>(L, -1), texture, animator.pivot);
     }
 
     lua_pop(L, 1);
@@ -153,7 +153,7 @@ int SpriteAnimator2DBinding::step(lua_State* L) {
 
 // Returns the box of the frame shown with `box(name)`, placed by the sprite as it flips, turns and scales, or nil.
 int SpriteAnimator2DBinding::box(lua_State* L) {
-    const haylen::animation2d::SpriteFrame* shown = check(L).getShownFrame();
+    const haylen::animation2d::SpriteFrame2D* shown = check(L).getShownFrame();
     const std::optional<haylen::math::Rect2D> found = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getBox(lua::Stack::read<std::string_view>(L, 2), readSprite(L, *shown)) : std::nullopt;
     if (!found) {
         lua_pushnil(L);
@@ -165,7 +165,7 @@ int SpriteAnimator2DBinding::box(lua_State* L) {
 }
 
 int SpriteAnimator2DBinding::point(lua_State* L) {
-    const haylen::animation2d::SpriteFrame* shown = check(L).getShownFrame();
+    const haylen::animation2d::SpriteFrame2D* shown = check(L).getShownFrame();
     const std::optional<haylen::math::Vec2> found = shown != nullptr ? haylen::graphics2d::AtlasRegion2D(*shown).getPoint(lua::Stack::read<std::string_view>(L, 2), readSprite(L, *shown)) : std::nullopt;
     if (!found) {
         lua_pushnil(L);

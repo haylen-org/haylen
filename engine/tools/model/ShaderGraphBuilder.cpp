@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/gltf/Material.hpp"
+#include "haylen/3d/gltf/GltfMaterial3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -122,8 +122,8 @@ std::optional<std::string> ShaderGraphBuilder::addTexture(const core::Json& info
     const std::string& name = textures.back().name;
     using ValueType = graphics3d::MaterialGraph3D::ValueType;
     graph.addParameter(name, {.type = ValueType::Texture});
-    graph.addParameter(name + std::string(gltf::Material::Shader::kAcross), {.type = ValueType::Vec4});
-    graph.addParameter(name + std::string(gltf::Material::Shader::kDown), {.type = ValueType::Vec4});
+    graph.addParameter(name + std::string(gltf::GltfMaterial3D::Shader::kAcross), {.type = ValueType::Vec4});
+    graph.addParameter(name + std::string(gltf::GltfMaterial3D::Shader::kDown), {.type = ValueType::Vec4});
     return name;
 }
 
@@ -133,12 +133,12 @@ ShaderGraphBuilder::Value ShaderGraphBuilder::readTexture(const std::string& nam
         return texel;
     }
 
-    const Value light = call("texture_light", {pick(texel, 0, 3), pick(readParameter(name, gltf::Material::Shader::kAcross), 3, 1)}, 3);
+    const Value light = call("texture_light", {pick(texel, 0, 3), pick(readParameter(name, gltf::GltfMaterial3D::Shader::kAcross), 3, 1)}, 3);
     return join({light, pick(texel, 3, 1)});
 }
 
 ShaderGraphBuilder::Value ShaderGraphBuilder::placeTexture(const std::string& name) {
-    return call("texture_place", {readCoordinates(), readParameter(name, gltf::Material::Shader::kAcross), readParameter(name, gltf::Material::Shader::kDown)}, 2);
+    return call("texture_place", {readCoordinates(), readParameter(name, gltf::GltfMaterial3D::Shader::kAcross), readParameter(name, gltf::GltfMaterial3D::Shader::kDown)}, 2);
 }
 
 ShaderGraphBuilder::Value ShaderGraphBuilder::readNormal(const std::string& name, float strength) {

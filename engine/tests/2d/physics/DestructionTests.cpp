@@ -11,8 +11,8 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Explosion2D.hpp"
 #include "haylen/2d/physics/Fracture2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Terrain2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Polygon2D.hpp"
 
@@ -31,7 +31,7 @@ class Destruction2DTest : public ::testing::Test {
     }
 
     box2d::Backend2D backend;
-    World2D world{{}, backend};
+    PhysicsWorld2D world{{}, backend};
 };
 
 TEST_F(Destruction2DTest, TerrainBuildsChainsFromFilledShapes) {
@@ -171,7 +171,7 @@ TEST_F(Destruction2DTest, CarvedGroundKeepsItsBodiesWithWhatTheAppSetOnThem) {
     terrain.fill(std::vector<math::Vec2>{{0.0F, 128.0F}, {256.0F, 128.0F}, {256.0F, 256.0F}, {0.0F, 256.0F}});
     terrain.update();
     Body2D ground = terrain.getBodies().front();
-    Material2D ice = ground.getMaterial();
+    PhysicsMaterial2D ice = ground.getMaterial();
     ice.friction = 0.05F;
     ground.setMaterial(ice);
     const Body2D box = crate({128.0F, 117.0F});

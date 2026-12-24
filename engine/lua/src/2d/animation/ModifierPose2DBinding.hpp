@@ -5,7 +5,7 @@
 #include <string_view>
 
 #include "2d/animation/ScriptedModifierPose2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -27,8 +27,8 @@ class ModifierPose2DBinding final {
     static void install(lua_State* L);
 
     // Pushes a place as the table `{x, y, rotation, scaleX, scaleY}`, and reads one at index over the place it starts from, whose fields stay where the table leaves them out.
-    static void pushPlacement(lua_State* L, const haylen::nodes2d::Placement2D& value);
-    [[nodiscard]] static haylen::nodes2d::Placement2D readPlacement(lua_State* L, int index, const haylen::nodes2d::Placement2D& base);
+    static void pushPlacement(lua_State* L, const haylen::nodes2d::NodePlacement2D& value);
+    [[nodiscard]] static haylen::nodes2d::NodePlacement2D readPlacement(lua_State* L, int index, const haylen::nodes2d::NodePlacement2D& base);
 
   private:
     static constexpr std::array<std::string_view, 5> kPlacementFields{"x", "y", "rotation", "scaleX", "scaleY"};

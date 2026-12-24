@@ -258,19 +258,19 @@ std::vector<std::int32_t> Generators3DService::fill(const GeneratorInputs3D::Gro
         volume.fillVeins(veins);
     }
 
-    const spatial3d::Cell size{ground.grid.width, box.height, ground.grid.depth};
+    const spatial3d::Cell3D size{ground.grid.width, box.height, ground.grid.depth};
     std::vector<std::int32_t> blocks(ground.heights.size() * static_cast<std::size_t>(box.height), VoxelVolume3D::kAir);
-    for (const spatial3d::Cell& chunk : volume.getChunks()) {
+    for (const spatial3d::Cell3D& chunk : volume.getChunks()) {
         copyChunk(volume, chunk, box.first, size, blocks);
     }
 
     return blocks;
 }
 
-void Generators3DService::copyChunk(const VoxelVolume3D& volume, const spatial3d::Cell& chunk, const spatial3d::Cell& first, const spatial3d::Cell& size, std::span<std::int32_t> blocks) {
+void Generators3DService::copyChunk(const VoxelVolume3D& volume, const spatial3d::Cell3D& chunk, const spatial3d::Cell3D& first, const spatial3d::Cell3D& size, std::span<std::int32_t> blocks) {
     const int side = volume.getOptions().chunkSize;
     const std::span<const VoxelVolume3D::Block> source = volume.getChunkBlocks(chunk);
-    const spatial3d::Cell corner{chunk.x * side - first.x, chunk.y * side - first.y, chunk.z * side - first.z};
+    const spatial3d::Cell3D corner{chunk.x * side - first.x, chunk.y * side - first.y, chunk.z * side - first.z};
     const int left = std::max(corner.x, 0);
     const int right = std::min(corner.x + side, size.x);
     if (left >= right) {

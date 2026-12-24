@@ -14,7 +14,7 @@
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
-#include "haylen/3d/spatial/Cell.hpp"
+#include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -155,7 +155,7 @@ class Fluid3D final : public std::enable_shared_from_this<Fluid3D> {
     static void check(const Options& settings);
     static void checkShare(float value, std::string_view name);
     static void checkFinite(math::Vec3 value, std::string_view name);
-    [[nodiscard]] static spatial3d::Cell findCells(const Options& settings) noexcept;
+    [[nodiscard]] static spatial3d::Cell3D findCells(const Options& settings) noexcept;
     [[nodiscard]] graphics3d::MarchingMesh3D::Options describeSurface() const;
 
     // The settings of a step in cells of the grid.
@@ -166,7 +166,7 @@ class Fluid3D final : public std::enable_shared_from_this<Fluid3D> {
     Options options;
     core::JobSystem& jobs;
     std::shared_ptr<ParticleKit3D> kit;
-    spatial3d::Cell cells{};
+    spatial3d::Cell3D cells{};
     std::unique_ptr<graphics3d::MarchingMesh3D> mesh;
 
     // The simulation, one of the two.

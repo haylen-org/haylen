@@ -8,16 +8,16 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Backend3DClient.hpp"
 #include "haylen/3d/physics/Bodies3DClient.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/Characters3DClient.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Joints3DClient.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Shapes3DClient.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
@@ -76,7 +76,7 @@ class ContractJoints3DTest : public ::testing::Test {
 
     test::EngineFixture app;
     std::shared_ptr<nodes::World> nodesWorld;
-    std::shared_ptr<World> world;
+    std::shared_ptr<PhysicsWorld3D> world;
     nodes3d::Node3D ball;
     Worlds3DClient worlds{app.engine().getClient<Worlds3DClient>()};
     Joints3DClient joints{app.engine().getClient<Joints3DClient>()};
@@ -143,15 +143,15 @@ TEST_F(ContractJoints3DTest, AListenerHearsWhichJointBroke) {
 
 // A joint that the app made itself reaches a plugin through the list of its body and as an object, and the plugin takes it out.
 TEST_F(ContractJoints3DTest, APluginReachesAndRemovesAJointOfTheApp) {
-    Joint made = world->addJoint(Joint::Type::Point, Body(world.get(), world->getKey(), body), std::nullopt, {.point = {0.0F, 2.0F, 0.0F}});
+    Joint3D made = world->addJoint(Joint3D::Type::Point, Body3D(world.get(), world->getKey(), body), std::nullopt, {.point = {0.0F, 2.0F, 0.0F}});
     std::vector<HaylenHandle> found;
     // clang-format off
     const HaylenSink sink{.write = [](void* list, const void* item) { static_cast<std::vector<HaylenHandle>*>(list)->push_back(static_cast<const HaylenPhysics3DSimulation3DJointEntry*>(item)->joint); }, .user = &found};
     // clang-format on
     joints.listJoints(asked, body, sink);
     ASSERT_EQ(found, std::vector<HaylenHandle>{made.getId()});
-    EXPECT_EQ(joints.fromInstance({.type = app.engine().getTypes().get<Joint>().getId(), .pointer = &made}).joint, made.getId());
-    EXPECT_EQ(*static_cast<const Joint*>(joints.getInstance(asked, found.front()).pointer), made);
+    EXPECT_EQ(joints.fromInstance({.type = app.engine().getTypes().get<Joint3D>().getId(), .pointer = &made}).joint, made.getId());
+    EXPECT_EQ(*static_cast<const Joint3D*>(joints.getInstance(asked, found.front()).pointer), made);
 
     joints.remove(asked, found.front());
     EXPECT_FALSE(made.isValid());

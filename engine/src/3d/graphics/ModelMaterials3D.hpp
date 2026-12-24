@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "3d/graphics/ModelPlan3D.hpp"
-#include "haylen/3d/gltf/Material.hpp"
-#include "haylen/3d/gltf/Sampler.hpp"
+#include "haylen/3d/gltf/GltfMaterial3D.hpp"
+#include "haylen/3d/gltf/GltfSampler3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -20,7 +20,7 @@
 
 namespace haylen::graphics3d {
 
-// Makes the materials of the document of an export with the textures and the images that they read, as `GltfMaterial3D` reads them back. What glTF does not hold stays out, which the plan tells.
+// Makes the materials of the document of an export with the textures and the images that they read, as `GltfMaterialReader3D` reads them back. What glTF does not hold stays out, which the plan tells.
 class ModelMaterials3D final {
   public:
     // A material of the document that shows a material of the engine under a tint of linear light.
@@ -41,24 +41,24 @@ class ModelMaterials3D final {
     using TintKey = std::array<float, 4>;
     using ImageKey = std::tuple<std::uint32_t, int, bool>;
 
-    [[nodiscard]] gltf::Material write(const Material3D& material, const math::Color& tint);
-    void writeSurface(const Material3D::Options& options, gltf::Material& result);
-    void writeReflection(const Material3D::Options& options, gltf::Material& result);
-    void writeTransmission(const Material3D::Options& options, gltf::Material& result);
-    void writeLightMap(const Material3D::Options& options, gltf::Material& result);
+    [[nodiscard]] gltf::GltfMaterial3D write(const Material3D& material, const math::Color& tint);
+    void writeSurface(const Material3D::Options& options, gltf::GltfMaterial3D& result);
+    void writeReflection(const Material3D::Options& options, gltf::GltfMaterial3D& result);
+    void writeTransmission(const Material3D::Options& options, gltf::GltfMaterial3D& result);
+    void writeLightMap(const Material3D::Options& options, gltf::GltfMaterial3D& result);
     void warn(const Material3D& material);
 
     // A texture that a material reads as it is, whose colors carry the curve of sRGB in glTF, or none for no texture.
-    [[nodiscard]] std::optional<gltf::Material::TextureInfo> addTexture(const graphics::Texture& texture, const Material3D::TextureTransform& transform, bool color);
+    [[nodiscard]] std::optional<gltf::GltfMaterial3D::TextureInfo> addTexture(const graphics::Texture& texture, const Material3D::TextureTransform& transform, bool color);
 
     // A map of a layer of a material, which is one layer of its map texture. A map of baked light keeps the values of its image.
-    [[nodiscard]] std::optional<gltf::Material::TextureInfo> addMap(const Material3D::Options& options, const Material3D::Map& map, bool keepsValues = false);
+    [[nodiscard]] std::optional<gltf::GltfMaterial3D::TextureInfo> addMap(const Material3D::Options& options, const Material3D::Map& map, bool keepsValues = false);
     [[nodiscard]] std::size_t addImage(const graphics::Texture& texture, int layer, bool encodes);
-    [[nodiscard]] std::size_t addSampled(std::size_t image, const gltf::Sampler& sampler);
+    [[nodiscard]] std::size_t addSampled(std::size_t image, const gltf::GltfSampler3D& sampler);
 
-    [[nodiscard]] static gltf::Material::TextureInfo place(std::size_t texture, const Material3D::TextureTransform& transform);
-    [[nodiscard]] static gltf::Sampler getSampler(const graphics::Texture& texture);
-    [[nodiscard]] static gltf::Sampler::Wrap getWrap(graphics::Texture::Wrap wrap) noexcept;
+    [[nodiscard]] static gltf::GltfMaterial3D::TextureInfo place(std::size_t texture, const Material3D::TextureTransform& transform);
+    [[nodiscard]] static gltf::GltfSampler3D getSampler(const graphics::Texture& texture);
+    [[nodiscard]] static gltf::GltfSampler3D::Wrap getWrap(graphics::Texture::Wrap wrap) noexcept;
     [[nodiscard]] static math::Vec3 getLinear(const math::Color& color) noexcept;
     [[nodiscard]] static bool isWhite(const math::Color& color) noexcept;
     [[nodiscard]] static bool isBlack(const math::Color& color) noexcept;

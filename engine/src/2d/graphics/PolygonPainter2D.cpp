@@ -7,21 +7,21 @@
 #include <stdexcept>
 
 #include "2d/graphics/BlurPyramid2D.hpp"
-#include "2d/graphics/BoxInstance.hpp"
-#include "2d/graphics/RendererState.hpp"
+#include "2d/graphics/BoxInstance2D.hpp"
+#include "2d/graphics/RendererState2D.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
-#include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/2d/graphics/Stroke2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics2d {
 
-void PolygonPainter2D::checkSweep(const Shape& shape) {
+void PolygonPainter2D::checkSweep(const Shape2D& shape) {
     if (shape.sweep < math::Math::kTau) {
         throw std::invalid_argument("A shape with a polygon draws whole, so it takes no sweep below a full turn.");
     }
 }
 
-PolygonPainter2D::Place PolygonPainter2D::placeShape(const Shape& shape) const {
+PolygonPainter2D::Place PolygonPainter2D::placeShape(const Shape2D& shape) const {
     const math::Vec2 center = shape.bounds.getCenter();
     const math::Vec2 half = shape.bounds.getSize() * 0.5F;
     return {
@@ -66,21 +66,21 @@ PolygonTessellation2D::Bands PolygonPainter2D::getBody(float distance, float wid
     return bands;
 }
 
-void PolygonPainter2D::paintFill(const Place& place, float distance, float half, math::Color color, const graphics::Texture& texture, const DrawOrder& order) {
+void PolygonPainter2D::paintFill(const Place& place, float distance, float half, math::Color color, const graphics::Texture& texture, const DrawOrder2D& order) {
     paint(place, getFill(distance, half, color, EdgeColor2D(order.blend)), texture, order);
 }
 
-void PolygonPainter2D::paintBody(const Place& place, float distance, float width, float half, math::Color fill, math::Color border, const DrawOrder& order) {
+void PolygonPainter2D::paintBody(const Place& place, float distance, float width, float half, math::Color fill, math::Color border, const DrawOrder2D& order) {
     paint(place, getBody(distance, width, half, fill, border, EdgeColor2D(order.blend)), state.white, order);
 }
 
-void PolygonPainter2D::paint(const Place& place, const PolygonTessellation2D::Bands& bands, const graphics::Texture& texture, const DrawOrder& order) {
-    const PathTessellation::Triangles& triangles = place.polygon.getTessellation().getBands(place.polygon, place.size, place.pixel, bands);
+void PolygonPainter2D::paint(const Place& place, const PolygonTessellation2D::Bands& bands, const graphics::Texture& texture, const DrawOrder2D& order) {
+    const PathTessellation2D::Triangles& triangles = place.polygon.getTessellation().getBands(place.polygon, place.size, place.pixel, bands);
     state.addPlacedMesh(texture, triangles.vertices, triangles.indices, place.placement, order, place.standing);
 }
 
 // The fill and the border of a shape without a texture are one mesh. The fill of one with a texture draws apart, and reaches under an opaque border as far as its middle, so nothing shows between them.
-void PolygonPainter2D::drawShape(const Shape& shape, const DrawOrder& order) {
+void PolygonPainter2D::drawShape(const Shape2D& shape, const DrawOrder2D& order) {
     checkSweep(shape);
     const Place place = placeShape(shape);
     const float half = std::max(place.pixel, shape.softness) * 0.5F;
@@ -98,7 +98,7 @@ void PolygonPainter2D::drawShape(const Shape& shape, const DrawOrder& order) {
 }
 
 // The parts of a box draw from the lowest: its outer shadows from the last one up, its background with its border, its inner shadows from the last one up and its outline.
-void PolygonPainter2D::drawBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder& order) {
+void PolygonPainter2D::drawBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder2D& order) {
     const Box2D::Side& side = box.border.sides[0];
     const float share = box.border.align == Box2D::BorderAlign::Inside ? 0.0F : (box.border.align == Box2D::BorderAlign::Center ? 0.5F : 1.0F);
     const Line border{
@@ -140,7 +140,7 @@ void PolygonPainter2D::drawBox(const math::Rect2D& rect, const Box2D& box, const
 }
 
 // A solid border without a gradient is one mesh with its background. The background shows through the gaps of dashes, and reaches under any other opaque border as far as its middle, so nothing shows between them.
-void PolygonPainter2D::drawBody(const Place& place, const math::Rect2D& rect, const Box2D& box, const Line& border, const DrawOrder& order) {
+void PolygonPainter2D::drawBody(const Place& place, const math::Rect2D& rect, const Box2D& box, const Line& border, const DrawOrder2D& order) {
     const float half = place.pixel * 0.5F;
     const math::Color color = box.background.color;
     const bool solid = border.style == Box2D::BorderStyle::Solid;
@@ -170,7 +170,7 @@ void PolygonPainter2D::drawBody(const Place& place, const math::Rect2D& rect, co
     drawLine(place, rect, border, order);
 }
 
-void PolygonPainter2D::drawLine(const Place& place, const math::Rect2D& area, const Line& line, const DrawOrder& order) {
+void PolygonPainter2D::drawLine(const Place& place, const math::Rect2D& area, const Line& line, const DrawOrder2D& order) {
     if (!line.isVisible()) {
         return;
     }
@@ -188,7 +188,7 @@ void PolygonPainter2D::drawLine(const Place& place, const math::Rect2D& area, co
 }
 
 // The dashes run along the middle of the line, a whole number of them around the polygon with gaps that take up what is left, and half a gap at the start and the end of the outline. A dot is a dash without a length between two round caps.
-void PolygonPainter2D::strokeLine(const Place& place, const Line& line, math::Color color, const DrawOrder& order) {
+void PolygonPainter2D::strokeLine(const Place& place, const Line& line, math::Color color, const DrawOrder2D& order) {
     if (line.style == Box2D::BorderStyle::Solid) {
         paintBody(place, line.outer, line.width, place.pixel * 0.5F, math::Color::transparent(), color, order);
         return;
@@ -209,17 +209,17 @@ void PolygonPainter2D::strokeLine(const Place& place, const Line& line, math::Co
     const float defaultGap = 2.0F * line.width;
     const float dash = dotted ? 0.0F : defaultDash;
     const float gap = line.gap > 0.0F ? line.gap + (dotted ? line.width : 0.0F) : defaultGap;
-    const float count = std::clamp(std::round(length / (dash + gap)), 1.0F, static_cast<float>(StrokeBuilder::kMaxDashes / 2));
+    const float count = std::clamp(std::round(length / (dash + gap)), 1.0F, static_cast<float>(StrokeBuilder2D::kMaxDashes / 2));
     const float step = length / count;
     const float drawn = std::min(dash, step);
     const std::array<float, 2> pattern{drawn, step - drawn};
-    const Stroke stroke{.width = line.width, .color = color, .cap = dotted ? Stroke::Cap::Round : Stroke::Cap::Butt, .closed = true, .dashes = pattern, .dashOffset = drawn + pattern[1] * 0.5F};
+    const Stroke2D stroke{.width = line.width, .color = color, .cap = dotted ? Stroke2D::Cap::Round : Stroke2D::Cap::Butt, .closed = true, .dashes = pattern, .dashOffset = drawn + pattern[1] * 0.5F};
     state.strokes.build(outline, stroke, place.pixel, state.white.getSize(), EdgeColor2D(order.blend));
     state.addPlacedMesh(state.white, state.strokes.getVertices(), state.strokes.getIndices(), place.placement, order, place.standing);
 }
 
-void PolygonPainter2D::fillGradient(const Place& place, const math::Rect2D& area, const graphics::Gradient& gradient, float reach, const DrawOrder& order) {
-    BoxInstance::Part part;
+void PolygonPainter2D::fillGradient(const Place& place, const math::Rect2D& area, const graphics::Gradient& gradient, float reach, const DrawOrder2D& order) {
+    BoxInstance2D::Part part;
     part.frame = area.expanded(std::max(reach, 0.0F) + 2.0F * place.pixel);
     part.area = area;
     part.fillGradient = &gradient;
@@ -227,9 +227,9 @@ void PolygonPainter2D::fillGradient(const Place& place, const math::Rect2D& area
 }
 
 // The shadow falls only outside the polygon, which a mask leaves out unless the box covers it, and a shadow without a blur keeps the edge of one pixel that every edge has.
-void PolygonPainter2D::drawOuterShadow(const Place& place, const Box2D::Shadow& shadow, float edge, bool covered, const DrawOrder& order) {
+void PolygonPainter2D::drawOuterShadow(const Place& place, const Box2D::Shadow& shadow, float edge, bool covered, const DrawOrder2D& order) {
     const float half = place.pixel * 0.5F;
-    const DrawOrder inner = getInnerOrder(order);
+    const DrawOrder2D inner = getInnerOrder(order);
     if (!covered) {
         openMask(place, Renderer2D::MaskMode::Outside, order);
         paintFill(place, edge, half, math::Color::white(), state.white, inner);
@@ -252,16 +252,16 @@ void PolygonPainter2D::drawOuterShadow(const Place& place, const Box2D::Shadow& 
 }
 
 // The shadow covers the inside of the border, and the polygon that lets the light in, moved by the offset and in by the spread, takes it away again where it blurs or not.
-void PolygonPainter2D::drawInnerShadow(const Place& place, const math::Rect2D& cover, const Box2D::Shadow& shadow, float edge, const DrawOrder& order) {
+void PolygonPainter2D::drawInnerShadow(const Place& place, const math::Rect2D& cover, const Box2D::Shadow& shadow, float edge, const DrawOrder2D& order) {
     const float half = place.pixel * 0.5F;
-    const DrawOrder inner = getInnerOrder(order);
+    const DrawOrder2D inner = getInnerOrder(order);
     openMask(place, Renderer2D::MaskMode::Inside, order);
     paintFill(place, edge, half, math::Color::white(), state.white, inner);
     endMaskShape();
     renderer.drawRect(cover.expanded(2.0F * place.pixel), shadow.color, inner);
 
     // The light draws on a layer of its own, so it takes the shadow away after it covered, whatever the canvas sorts by.
-    DrawOrder erased = inner;
+    DrawOrder2D erased = inner;
     erased.layer = 1;
     erased.blend = graphics::BlendMode::Type::Erase;
     Place cast = place;
@@ -280,7 +280,7 @@ void PolygonPainter2D::drawInnerShadow(const Place& place, const math::Rect2D& c
     renderer.popMask();
 }
 
-void PolygonPainter2D::drawGlass(const Shape& shape, const Glass& glass, const DrawOrder& order) {
+void PolygonPainter2D::drawGlass(const Shape2D& shape, const Glass2D& glass, const DrawOrder2D& order) {
     checkSweep(shape);
     if (order.material.isValid()) {
         throw std::invalid_argument("A glass with a polygon draws with the program of the renderer and takes no material. Draw a glass without the polygon instead.");
@@ -292,7 +292,7 @@ void PolygonPainter2D::drawGlass(const Shape& shape, const Glass& glass, const D
     state.addPolygonGlass(shape, glass, place.polygon.getTessellation().getGlass(place.polygon, place.size, place.pixel, margin, depth), place.placement, order);
 }
 
-void PolygonPainter2D::openMask(const Place& place, Renderer2D::MaskMode mode, const DrawOrder& order) {
+void PolygonPainter2D::openMask(const Place& place, Renderer2D::MaskMode mode, const DrawOrder2D& order) {
     tint = state.tint;
     renderer.pushMask({.mode = mode, .order = placeGroup(place, order)});
     state.tint = math::Color::white();
@@ -303,9 +303,9 @@ void PolygonPainter2D::endMaskShape() {
     state.tint = tint;
 }
 
-DrawOrder PolygonPainter2D::placeGroup(const Place& place, const DrawOrder& order) const {
-    DrawOrder placed = order;
-    const Canvas& canvas = state.getCanvas();
+DrawOrder2D PolygonPainter2D::placeGroup(const Place& place, const DrawOrder2D& order) const {
+    DrawOrder2D placed = order;
+    const Canvas2D& canvas = state.getCanvas();
     if (canvas.options.sort == Renderer2D::SortMode::Y) {
         placed.sortOffset += state.transform.apply({0.0F, place.standing}).y - canvas.getWorldBounds().getBottom();
     }
@@ -313,7 +313,7 @@ DrawOrder PolygonPainter2D::placeGroup(const Place& place, const DrawOrder& orde
     return placed;
 }
 
-DrawOrder PolygonPainter2D::getInnerOrder(const DrawOrder& order) noexcept {
+DrawOrder2D PolygonPainter2D::getInnerOrder(const DrawOrder2D& order) noexcept {
     return {.visibility = order.visibility};
 }
 

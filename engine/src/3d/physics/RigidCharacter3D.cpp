@@ -9,8 +9,8 @@
 
 #include "3d/physics/CharacterChecks3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 
 namespace haylen::physics3d {
 
@@ -22,7 +22,7 @@ void RigidCharacter3D::describe(core::TypeBuilder<RigidCharacter3D>& type) {
 }
 
 // The character finds its ground once as it is made and again after every step, where the solver moved its body.
-RigidCharacter3D::RigidCharacter3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+RigidCharacter3D::RigidCharacter3D(PhysicsWorld3D& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
@@ -34,7 +34,7 @@ RigidCharacter3D::RigidCharacter3D(World& owner, Options settings) : world(owner
     motion = world.changeSimulation().createRigidCharacter(options);
     body = world.adoptBody(motion->getBodyId());
     motion->findGround();
-    hook = world.addStepHook(World::StepPhase::After, [this](float) { motion->findGround(); });
+    hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float) { motion->findGround(); });
     ending = world.addDestroyHook([this] { destroy(); });
     world.rigidCharacters.push_back(this);
 }
@@ -101,12 +101,12 @@ void RigidCharacter3D::setVelocity(math::Vec3 value) {
     motion->setVelocity(value);
 }
 
-Body::Transform RigidCharacter3D::getTransform() const {
+Body3D::Transform RigidCharacter3D::getTransform() const {
     requireLive();
     return motion->getTransform();
 }
 
-void RigidCharacter3D::setTransform(const Body::Transform& value) {
+void RigidCharacter3D::setTransform(const Body3D::Transform& value) {
     requireLive();
     QueryValidator3D::checkTransform(value);
     motion->setTransform({.position = value.position, .rotation = value.rotation.getNormalized()});
@@ -134,7 +134,7 @@ bool RigidCharacter3D::setShape(std::shared_ptr<const CollisionShape3D> value) {
     return true;
 }
 
-Body RigidCharacter3D::getBody() const {
+Body3D RigidCharacter3D::getBody() const {
     requireLive();
     return body;
 }

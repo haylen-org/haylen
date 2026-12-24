@@ -8,8 +8,8 @@
 #include <span>
 #include <vector>
 
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/CollisionFilter.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -24,9 +24,9 @@ class ArticulationContacts3D;
 class ArticulationDynamics3D;
 class ArticulationIslands3D;
 class ArticulationSolver3D;
-class World;
+class PhysicsWorld3D;
 
-// An articulated body of a 3D world in reduced coordinates, such as a chain under a heavy load, a ragdoll that never comes apart, a crane or a robot arm: a tree of links whose state is the place of its root and the angles and offsets of its joints alone, so no joint can open, stretch or drift whatever the masses and loads, which the joints between separate bodies cannot promise. Each step solves the whole tree at once with its mass matrix, including its contacts with the bodies it touches, the limits of its joints and the springs that drive them, and then moves each link as a kinematic body of the world to where the tree puts it, so raycasts, contacts and nodes see the links as bodies and dynamic bodies are pushed by them. The links never collide with each other. It falls asleep as bodies do and wakes when something touches it, and its root holds to the world or to a body that carries it: a dynamic body that the tree and the world move together, or a kinematic or static body that moves the base of the tree as it moves. It owns its links, which the app reads but never moves, retypes, reshapes or destroys, and takes them out of the world when it is destroyed. It must go before its world, and the state that `World::save` keeps and the hash of the world hold its state.
+// An articulated body of a 3D world in reduced coordinates, such as a chain under a heavy load, a ragdoll that never comes apart, a crane or a robot arm: a tree of links whose state is the place of its root and the angles and offsets of its joints alone, so no joint can open, stretch or drift whatever the masses and loads, which the joints between separate bodies cannot promise. Each step solves the whole tree at once with its mass matrix, including its contacts with the bodies it touches, the limits of its joints and the springs that drive them, and then moves each link as a kinematic body of the world to where the tree puts it, so raycasts, contacts and nodes see the links as bodies and dynamic bodies are pushed by them. The links never collide with each other. It falls asleep as bodies do and wakes when something touches it, and its root holds to the world or to a body that carries it: a dynamic body that the tree and the world move together, or a kinematic or static body that moves the base of the tree as it moves. It owns its links, which the app reads but never moves, retypes, reshapes or destroys, and takes them out of the world when it is destroyed. It must go before its world, and the state that `PhysicsWorld3D::save` keeps and the hash of the world hold its state.
 class Articulation3D final {
   public:
     static constexpr std::size_t kMaxLinks = 64;
@@ -60,18 +60,18 @@ class Articulation3D final {
         float friction = 0.2F;
     };
 
-    // Each step of the world splits into `substeps`, each of which solves the contacts and limits of the tree in `iterations`, since light links under a heavy load or a hard pull swing faster than a step of a frame can follow. The root holds to the world, or with `parent` to a body of the same world, which the joint of the root links it to where both stand at the start. A dynamic parent and the tree are solved as one: its contacts and the joints that hold it join those of the links in the solve of the tree, with their springs and motors, as `Simulation::readJointRows` lists them, and the world leaves those joints out of its own step, the dynamic bodies that the contacts and joints reach join the solve with their gravity and the static and kinematic bodies that hold them up, and the pushes, forces, flotation and changes of velocity that the world and the app give it reach the whole tree, so a crane sinks the boat that carries it deeper and a cart tips under the arm that it carries. A kinematic parent carries the base of the tree with its own motion and an infinite mass, as a platform that moves carries an arm, and a static parent holds the base where it stands. The links and the parent never collide, and while the parent is gone or not enabled the tree sleeps where it stands. With `sleepEnabled` and the sleep of the world on, the tree falls asleep once every point of every link moves slower than the `sleepVelocity` of the world for its `timeBeforeSleep`, with a dynamic parent, together with the articulations close enough to touch it, and wakes when an awake body that its filter meets reaches the bounds of its links, when a body that it rests on leaves or changes, when its parent wakes or the app places it elsewhere, or when the app moves it, pushes it or moves the target of a joint.
+    // Each step of the world splits into `substeps`, each of which solves the contacts and limits of the tree in `iterations`, since light links under a heavy load or a hard pull swing faster than a step of a frame can follow. The root holds to the world, or with `parent` to a body of the same world, which the joint of the root links it to where both stand at the start. A dynamic parent and the tree are solved as one: its contacts and the joints that hold it join those of the links in the solve of the tree, with their springs and motors, as `Simulation3D::readJointRows` lists them, and the world leaves those joints out of its own step, the dynamic bodies that the contacts and joints reach join the solve with their gravity and the static and kinematic bodies that hold them up, and the pushes, forces, flotation and changes of velocity that the world and the app give it reach the whole tree, so a crane sinks the boat that carries it deeper and a cart tips under the arm that it carries. A kinematic parent carries the base of the tree with its own motion and an infinite mass, as a platform that moves carries an arm, and a static parent holds the base where it stands. The links and the parent never collide, and while the parent is gone or not enabled the tree sleeps where it stands. With `sleepEnabled` and the sleep of the world on, the tree falls asleep once every point of every link moves slower than the `sleepVelocity` of the world for its `timeBeforeSleep`, with a dynamic parent, together with the articulations close enough to touch it, and wakes when an awake body that its filter meets reaches the bounds of its links, when a body that it rests on leaves or changes, when its parent wakes or the app places it elsewhere, or when the app moves it, pushes it or moves the target of a joint.
     struct Options {
         std::vector<Link> links{};
         int substeps = 4;
         int iterations = 8;
-        CollisionFilter filter{};
-        std::optional<Body> parent{};
+        CollisionFilter3D filter{};
+        std::optional<Body3D> parent{};
         bool sleepEnabled = true;
     };
 
-    // Throws `std::invalid_argument` with a sentence that names the option for no links, too many, a root that is not the first link, a parent that does not come before its link, a free joint below the root, a free root that hangs from a parent, a parent that is not a live body of the world, a shape that has no volume, values that are not finite or out of their range, limits that a joint does not take and the values that `World::addBody` refuses, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed. An articulation that fails leaves none of its links in the world.
-    Articulation3D(World& owner, Options settings);
+    // Throws `std::invalid_argument` with a sentence that names the option for no links, too many, a root that is not the first link, a parent that does not come before its link, a free joint below the root, a free root that hangs from a parent, a parent that is not a live body of the world, a shape that has no volume, values that are not finite or out of their range, limits that a joint does not take and the values that `PhysicsWorld3D::addBody` refuses, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed. An articulation that fails leaves none of its links in the world.
+    Articulation3D(PhysicsWorld3D& owner, Options settings);
     ~Articulation3D();
 
     Articulation3D(const Articulation3D&) = delete;
@@ -86,7 +86,7 @@ class Articulation3D final {
     }
 
     // Throws `std::out_of_range` for a link past the last one and `std::logic_error` once the articulation is destroyed.
-    [[nodiscard]] Body getLink(std::size_t index) const;
+    [[nodiscard]] Body3D getLink(std::size_t index) const;
     [[nodiscard]] JointType getJointType(std::size_t index) const;
 
     // The angle in radians of a revolute joint, or the offset in meters of a prismatic one, from where it started, and how fast it changes. Setting them places the links at once. Throws `std::out_of_range` for a link past the last one, `std::logic_error` for a joint of another type or once the articulation is destroyed, and `std::invalid_argument` for a value that is not finite.
@@ -110,8 +110,8 @@ class Articulation3D final {
     void applyTorque(std::size_t index, math::Vec3 torque, bool wakes = true);
 
     // Where the root stands, its angular velocity and the velocity of its center of mass, as those of a body. Only a free root takes them, which the setters place at once and wake, so they throw `std::logic_error` for a root of another joint or once the articulation is destroyed, and `std::invalid_argument` for values that are not finite or a rotation without length.
-    [[nodiscard]] Body::Transform getRootTransform() const;
-    void setRootTransform(const Body::Transform& value);
+    [[nodiscard]] Body3D::Transform getRootTransform() const;
+    void setRootTransform(const Body3D::Transform& value);
     [[nodiscard]] math::Vec3 getRootLinearVelocity() const;
     void setRootLinearVelocity(math::Vec3 value);
     [[nodiscard]] math::Vec3 getRootAngularVelocity() const;
@@ -127,7 +127,7 @@ class Articulation3D final {
 
   private:
     friend class ArticulationIslands3D;
-    friend class World;
+    friend class PhysicsWorld3D;
 
     // The time the tree has been still, whether it is awake and whether it still has to stop its links.
     static constexpr std::size_t kSleepStateSize = 2;
@@ -168,7 +168,7 @@ class Articulation3D final {
     void readCarrier();
 
     // Places the base where the parent stands at the end of the step when it moves its center of mass and turns from where it started at these velocities.
-    void placeBase(float deltaSeconds, const Body::Transform& start, math::Vec3 parentCenter, math::Vec3 angular, math::Vec3 linear);
+    void placeBase(float deltaSeconds, const Body3D::Transform& start, math::Vec3 parentCenter, math::Vec3 angular, math::Vec3 linear);
 
     // Gives a dynamic parent the velocities of the base, less the gravity that the step of the world adds.
     void moveParent(float deltaSeconds);
@@ -216,21 +216,21 @@ class Articulation3D final {
     // Places the links at once where the state puts them, after the app changed it.
     void placeLinks();
 
-    // The state of the tree, its coordinates, its velocities, the targets of its joints, the velocities that it gave a dynamic parent and then its sleep, which `World::save` keeps. The hash of the world mixes all of it but the targets, which the app sets.
+    // The state of the tree, its coordinates, its velocities, the targets of its joints, the velocities that it gave a dynamic parent and then its sleep, which `PhysicsWorld3D::save` keeps. The hash of the world mixes all of it but the targets, which the app sets.
     [[nodiscard]] std::size_t getStateSize() const noexcept;
     void writeState(std::vector<float>& values) const;
     void readState(std::span<const float> values);
     void mixState(core::Fnv1a<std::uint64_t>& hash) const noexcept;
 
-    World& world;
+    PhysicsWorld3D& world;
     Options options;
-    std::vector<Body> links;
+    std::vector<Body3D> links;
     std::unique_ptr<ArticulationDynamics3D> dynamics;
     std::vector<double> forces;
-    std::vector<Body> ignored;
-    std::vector<Body> nearby;
+    std::vector<Body3D> ignored;
+    std::vector<Body3D> nearby;
     std::array<double, kBaseDegrees> held{};
-    Body::Transform startTransform{};
+    Body3D::Transform startTransform{};
     math::Vec3 startCenter{};
     math::Vec3 givenLinear{};
     math::Vec3 givenAngular{};

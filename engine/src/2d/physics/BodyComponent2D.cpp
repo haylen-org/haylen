@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
@@ -30,12 +30,12 @@ void BodyComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::size>("size", {.flags = saved});
     type.field<&Settings::points>("points", {.flags = saved});
     type.field<&Settings::loop>("loop", {.flags = saved});
-    type.nested<&Settings::material, &Material2D::density>("density", {.flags = saved, .unit = "kilograms per square meter"});
-    type.nested<&Settings::material, &Material2D::friction>("friction", {.flags = saved});
-    type.nested<&Settings::material, &Material2D::restitution>("restitution", {.flags = saved});
-    type.nested<&Settings::material, &Material2D::rollingResistance>("rollingResistance", {.flags = saved});
-    type.nested<&Settings::material, &Material2D::tangentSpeed>("tangentSpeed", {.flags = saved});
-    type.nested<&Settings::material, &Material2D::oneWay>("oneWay", {.flags = saved});
+    type.nested<&Settings::material, &PhysicsMaterial2D::density>("density", {.flags = saved, .unit = "kilograms per square meter"});
+    type.nested<&Settings::material, &PhysicsMaterial2D::friction>("friction", {.flags = saved});
+    type.nested<&Settings::material, &PhysicsMaterial2D::restitution>("restitution", {.flags = saved});
+    type.nested<&Settings::material, &PhysicsMaterial2D::rollingResistance>("rollingResistance", {.flags = saved});
+    type.nested<&Settings::material, &PhysicsMaterial2D::tangentSpeed>("tangentSpeed", {.flags = saved});
+    type.nested<&Settings::material, &PhysicsMaterial2D::oneWay>("oneWay", {.flags = saved});
     type.field<&Settings::category>("category", {.flags = saved});
     type.field<&Settings::mask>("mask", {.flags = saved});
     type.field<&Settings::group>("group", {.flags = saved});
@@ -164,7 +164,7 @@ void BodyComponent2D::Pool::apply(std::size_t index) {
 
 // A tree that changes its world lets go of every body first. The run then follows the nodes that turned on or off, builds what waits, reads where the nodes that bodies follow stand and places the nodes of the bodies that move them.
 void BodyComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
-    const std::shared_ptr<World2D> world = worlds->find(tree);
+    const std::shared_ptr<PhysicsWorld2D> world = worlds->find(tree);
     if (world != attached) {
         releaseAll();
         attach(world);
@@ -191,7 +191,7 @@ BodyEvents2D::Signals& BodyComponent2D::Pool::getSignals(std::size_t index) {
     return *entry.signals;
 }
 
-void BodyComponent2D::Pool::attach(const std::shared_ptr<World2D>& world) {
+void BodyComponent2D::Pool::attach(const std::shared_ptr<PhysicsWorld2D>& world) {
     if (attached) {
         followHook.disconnect();
         reportHook.disconnect();
@@ -199,8 +199,8 @@ void BodyComponent2D::Pool::attach(const std::shared_ptr<World2D>& world) {
 
     attached = world;
     if (attached) {
-        followHook = attached->addStepHook(World2D::StepPhase::Before, [this](float stepSeconds) { follow(stepSeconds); });
-        reportHook = attached->addStepHook(World2D::StepPhase::After, [this](float) { report(); });
+        followHook = attached->addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float stepSeconds) { follow(stepSeconds); });
+        reportHook = attached->addStepHook(PhysicsWorld2D::StepPhase::After, [this](float) { report(); });
     }
 }
 
@@ -211,7 +211,7 @@ void BodyComponent2D::Pool::report() const {
 
     using Kind = BodyEvents2D::Kind;
     std::vector<Notice> notices;
-    const World2D& world = *attached;
+    const PhysicsWorld2D& world = *attached;
     for (const auto& [kind, contacts] : {std::pair(Kind::ContactBegin, &world.getContactBegins()), std::pair(Kind::ContactEnd, &world.getContactEnds()), std::pair(Kind::Hit, &world.getContactHits())}) {
         for (const ContactEvent2D& contact : *contacts) {
             collect(kind, contact, notices);
@@ -334,7 +334,7 @@ void BodyComponent2D::Pool::forget(std::size_t index) {
 }
 
 // A body whose node is off waits for its node to turn on. A body that does not build waits for a change of its properties, while the bodies after it keep their turn for the next run.
-void BodyComponent2D::Pool::buildPending(const std::shared_ptr<World2D>& world, const Batch& batch) {
+void BodyComponent2D::Pool::buildPending(const std::shared_ptr<PhysicsWorld2D>& world, const Batch& batch) {
     std::swap(building, pending);
     pending.clear();
     for (std::size_t place = 0; place < building.size(); ++place) {
@@ -357,7 +357,7 @@ void BodyComponent2D::Pool::buildPending(const std::shared_ptr<World2D>& world, 
     building.clear();
 }
 
-void BodyComponent2D::Pool::build(std::size_t index, const std::shared_ptr<World2D>& world) {
+void BodyComponent2D::Pool::build(std::size_t index, const std::shared_ptr<PhysicsWorld2D>& world) {
     forget(index);
     Entry& entry = entries[index];
     release(entry);
@@ -406,7 +406,7 @@ void BodyComponent2D::Pool::follow(float stepSeconds) const {
     }
 }
 
-void BodyComponent2D::Pool::placeAwake(World2D& world, const Batch& batch) {
+void BodyComponent2D::Pool::placeAwake(PhysicsWorld2D& world, const Batch& batch) {
     world.collectAwakeBodies(awake);
     placing.clear();
     for (const Body2D& body : awake) {

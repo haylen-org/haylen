@@ -218,7 +218,7 @@ void Popup::writeTranslucency(Context& context, ComponentStyle& style) {
     StyleBlock& base = style.getPart(kPart).getBase();
     base.box.background = std::vector<Paint>{Paint(color), Paint(Theme::Surface::Menu)};
     if (const float blur = context.getMetric(Theme::Metric::OverlayBlur); blur > 0.0F) {
-        base.effects.backdrop = Effects::Backdrop{.glass = graphics2d::Glass{.blur = blur}};
+        base.effects.backdrop = Effects::Backdrop{.glass = graphics2d::Glass2D{.blur = blur}};
     }
 }
 

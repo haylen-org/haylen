@@ -119,7 +119,7 @@ int WheeledVehicle3DBinding::getSteering(lua_State* L) {
 
 // Makes a vehicle with `world:addWheeledVehicle(options)`. Its user value is the world object.
 int WheeledVehicle3DBinding::addWheeledVehicle(lua_State* L) {
-    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     Vehicle::Options options = readOptions(L, 2);
     lua::Userdata::emplace<ScriptedVehicle>(L, world, std::make_shared<Vehicle>(*world, std::move(options)));
     lua_pushvalue(L, 1);
@@ -132,7 +132,7 @@ void WheeledVehicle3DBinding::install(lua_State* L) {
     using Input = Vehicle::Input;
     using Parts = VehicleParts3DBinding;
     lua::ClassBuilder<ScriptedVehicle>(L).function("wheel", &lua::Binding::native<&Parts::wheel<Vehicle>>).function("destroy", &lua::Binding::native<&Parts::destroy<Vehicle>>).property("valid", &Parts::isValid<Vehicle>).property("forward", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::forward>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::forward>>).property("right", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::right>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::right>>).property("brake", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::brake>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::brake>>).property("handBrake", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::handBrake>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::handBrake>>).property("steering", &lua::Binding::native<&getSteering>).property("rpm", &lua::Binding::native<&Parts::getRPM<Vehicle>>).property("gear", &lua::Binding::native<&Parts::getGear<Vehicle>>, &lua::Binding::native<&Parts::setGear<Vehicle>>).property("wheelCount", &lua::Binding::native<&Parts::getWheelCount<Vehicle>>).property("body", &lua::Binding::native<&Parts::getBody<Vehicle>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedVehicle>>).install();
-    lua::physics::HelperObjects<haylen::physics3d::World, haylen::physics3d::WheeledVehicle3D, Vehicle3DBinding>::add(L);
+    lua::physics::HelperObjects<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::WheeledVehicle3D, Vehicle3DBinding>::add(L);
 }
 
 } // namespace haylen::lua::physics3d

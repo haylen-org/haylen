@@ -9,7 +9,7 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/localization/Calendar.hpp"
 #include "haylen/localization/FormatterRules.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -370,10 +370,10 @@ void DatePicker::paintDays(Painter& painter, Context& context, const Places& pla
         const bool selected = date == shown;
         const bool pickable = isPickable(shown);
         if (selected) {
-            painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = circle, .color = context.getColor(Theme::Color::Accent)});
+            painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = circle, .color = context.getColor(Theme::Color::Accent)});
         } else if (state.has(InteractionState::State::Pressed) || state.has(InteractionState::State::Hovered)) {
             const Theme::Color fill = state.has(InteractionState::State::Pressed) ? Theme::Color::Pressed : Theme::Color::Hover;
-            painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = circle, .color = context.getColor(fill)});
+            painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = circle, .color = context.getColor(fill)});
         }
 
         if (shown == today && !selected) {

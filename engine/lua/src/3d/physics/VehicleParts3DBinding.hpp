@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Body3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
@@ -52,12 +52,12 @@ class VehicleParts3DBinding final {
 
         lua_pop(L, 1);
         if (lua_getfield(L, index, "category") != LUA_TNIL) {
-            options.category = BodyBinding::readCategories(L, -1, "a 3D vehicle", "category");
+            options.category = Body3DBinding::readCategories(L, -1, "a 3D vehicle", "category");
         }
 
         lua_pop(L, 1);
         if (lua_getfield(L, index, "mask") != LUA_TNIL) {
-            options.mask = BodyBinding::readCategories(L, -1, "a 3D vehicle", "mask");
+            options.mask = Body3DBinding::readCategories(L, -1, "a 3D vehicle", "mask");
         }
 
         lua_pop(L, 1);
@@ -99,7 +99,7 @@ class VehicleParts3DBinding final {
 
     // Returns the vehicle of the object at index 1, and raises an error once it or its world was destroyed.
     template <typename Vehicle> [[nodiscard]] static Vehicle& check(lua_State* L) {
-        lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>& scripted = lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>>(L, 1);
+        lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, Vehicle>& scripted = lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, Vehicle>>(L, 1);
         if (scripted.world->isDestroyed()) {
             throw std::runtime_error("The 3D physics world of the vehicle was destroyed.");
         }
@@ -124,14 +124,14 @@ class VehicleParts3DBinding final {
     }
 
     template <typename Vehicle> static int destroy(lua_State* L) {
-        lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>>(L, 1).helper->destroy();
+        lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, Vehicle>>(L, 1).helper->destroy();
         lua_getiuservalue(L, 1, 1);
         lua::KeptObjects::release(L, -1, 1);
         return 0;
     }
 
     template <typename Vehicle> static int isValid(lua_State* L) {
-        const lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>& scripted = lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::World, Vehicle>>(L, 1);
+        const lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, Vehicle>& scripted = lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, Vehicle>>(L, 1);
         lua::Stack::push(L, scripted.isValid());
         return 1;
     }
@@ -170,7 +170,7 @@ class VehicleParts3DBinding final {
     }
 
     template <typename Vehicle> static int getBody(lua_State* L) {
-        const haylen::physics3d::Body body = check<Vehicle>(L).getBody();
+        const haylen::physics3d::Body3D body = check<Vehicle>(L).getBody();
         lua_getiuservalue(L, 1, 1);
         Physics3DBinding::pushBody(L, -1, body);
         lua_remove(L, -2);

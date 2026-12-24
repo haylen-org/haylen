@@ -9,16 +9,17 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/physics/Bodies3DClient.hpp"
 #include "haylen/3d/physics/Bodies3DProvider.hpp"
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/BodyTransform3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ContactEvent3D.hpp"
 #include "haylen/3d/physics/ContactFilter3DClient.hpp"
 #include "haylen/3d/physics/ContactPoint3D.hpp"
-#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Joints3DClient.hpp"
 #include "haylen/3d/physics/Joints3DProvider.hpp"
 #include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/3d/physics/SensorEvent3D.hpp"
@@ -28,7 +29,6 @@
 #include "haylen/3d/physics/Vehicles3DClient.hpp"
 #include "haylen/3d/physics/Vehicles3DProvider.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
 #include "haylen/3d/physics/Worlds3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -48,9 +48,9 @@ struct ServiceTypes3D {
     using VehiclesClient = Vehicles3DClient;
     using SimulationClient = Simulation3DClient;
     using Convert = ContractTypes3D;
-    using World = physics3d::World;
-    using Body = physics3d::Body;
-    using Joint = physics3d::Joint;
+    using World = physics3d::PhysicsWorld3D;
+    using Body = physics3d::Body3D;
+    using Joint = physics3d::Joint3D;
     using Vehicle = std::variant<WheeledVehicle3D*, TrackedVehicle3D*>;
     using Node = nodes3d::Node3D;
     using Shape = CollisionShape3D;
@@ -69,11 +69,11 @@ struct ServiceTypes3D {
 
     static constexpr std::string_view kDimension = "3D";
 
-    [[nodiscard]] static physics3d::Body toBody(physics3d::World& world, HaylenHandle body) noexcept {
+    [[nodiscard]] static physics3d::Body3D toBody(physics3d::PhysicsWorld3D& world, HaylenHandle body) noexcept {
         return {&world, world.getKey(), body};
     }
 
-    [[nodiscard]] static physics3d::Joint toJoint(physics3d::World& world, HaylenHandle joint) noexcept {
+    [[nodiscard]] static physics3d::Joint3D toJoint(physics3d::PhysicsWorld3D& world, HaylenHandle joint) noexcept {
         return {&world, world.getKey(), joint};
     }
 
@@ -93,15 +93,15 @@ struct ServiceTypes3D {
         return {.first = sensor.sensor.getId(), .second = sensor.visitor.getId()};
     }
 
-    [[nodiscard]] static Place getPlace(const physics3d::Body& body) {
+    [[nodiscard]] static Place getPlace(const physics3d::Body3D& body) {
         return ContractTypes3D::toContract(body.getTransform());
     }
 
-    static void setPlace(physics3d::Body& body, const Place& place) {
+    static void setPlace(physics3d::Body3D& body, const Place& place) {
         body.setTransform(ContractTypes3D::fromContract(place));
     }
 
-    static void moveTo(physics3d::Body& body, const Place& place, float seconds) {
+    static void moveTo(physics3d::Body3D& body, const Place& place, float seconds) {
         body.moveTo(ContractTypes3D::fromContract(place), seconds);
     }
 };

@@ -7,12 +7,12 @@
 #include <string>
 #include <system_error>
 
-#include "haylen/3d/gltf/Document.hpp"
-#include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
+#include "haylen/3d/gltf/GltfReader3D.hpp"
 
 namespace haylen::graphics3d {
 
-std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::find(const gltf::Document& document, std::string_view pointer) {
+std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::find(const gltf::GltfDocument3D& document, std::string_view pointer) {
     for (const auto part : {&findInLists, &findInNode, &findInMesh, &findInScene, &findInSkin, &findInAsset}) {
         if (const std::optional<Value> value = part(document, pointer)) {
             return value;
@@ -50,7 +50,7 @@ bool ModelObjects3D::matches(std::string_view pointer, std::string_view pattern,
     return pointer.empty();
 }
 
-std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInLists(const gltf::Document& document, std::string_view pointer) {
+std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInLists(const gltf::GltfDocument3D& document, std::string_view pointer) {
     const std::array<List, 10> lists{{
         {"/animations", Kind::Animation, document.animations.size()},
         {"/cameras", Kind::Camera, document.cameras.size()},
@@ -82,7 +82,7 @@ std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInLists(const gltf::
     return std::nullopt;
 }
 
-std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInNode(const gltf::Document& document, std::string_view pointer) {
+std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInNode(const gltf::GltfDocument3D& document, std::string_view pointer) {
     constexpr std::string_view kNodes = "/nodes/";
     const std::size_t end = pointer.find('/', kNodes.size());
     Indices at{};
@@ -90,7 +90,7 @@ std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInNode(const gltf::D
         return std::nullopt;
     }
 
-    const gltf::Node& node = document.nodes[at[0]];
+    const gltf::GltfNode3D& node = document.nodes[at[0]];
     const std::string_view name = pointer.substr(end + 1);
     constexpr std::string_view kChildren = "children";
     if (name.starts_with(kChildren)) {
@@ -125,7 +125,7 @@ std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInNode(const gltf::D
     return profile ? refer(Kind::LightProfile, node.profileLight->profile) : std::nullopt;
 }
 
-std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInMesh(const gltf::Document& document, std::string_view pointer) {
+std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInMesh(const gltf::GltfDocument3D& document, std::string_view pointer) {
     Indices at{};
     if (matches(pointer, "/meshes/#/primitives.length", at) && at[0] < document.meshes.size()) {
         return count(document.meshes[at[0]].primitives.size());
@@ -145,7 +145,7 @@ std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInMesh(const gltf::D
 }
 
 // A file that names no scene to show leaves the reference to it out.
-std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInScene(const gltf::Document& document, std::string_view pointer) {
+std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInScene(const gltf::GltfDocument3D& document, std::string_view pointer) {
     if (pointer == "/scene") {
         return refer(Kind::Scene, document.scene);
     }
@@ -163,7 +163,7 @@ std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInScene(const gltf::
     return holds ? refer(Kind::Node, document.scenes[at[0]].nodes[at[1]]) : std::nullopt;
 }
 
-std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInSkin(const gltf::Document& document, std::string_view pointer) {
+std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInSkin(const gltf::GltfDocument3D& document, std::string_view pointer) {
     Indices at{};
     if (matches(pointer, "/skins/#/skeleton", at) && at[0] < document.skins.size()) {
         return refer(Kind::Node, document.skins[at[0]].skeleton);
@@ -178,7 +178,7 @@ std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInSkin(const gltf::D
 }
 
 // The reader reads every file of glTF 2 as glTF 2.0, the newest version there is.
-std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInAsset(const gltf::Document& document, std::string_view pointer) {
+std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInAsset(const gltf::GltfDocument3D& document, std::string_view pointer) {
     constexpr std::string_view kAsset = "/extensions/KHR_interactivity/asset/";
     if (!pointer.starts_with(kAsset)) {
         return std::nullopt;
@@ -197,7 +197,7 @@ std::optional<nodes3d::BehaviorValue3D> ModelObjects3D::findInAsset(const gltf::
 
     const std::string_view extension = name.substr(kExtensions.size(), name.size() - kExtensions.size() - kEnabled.size());
     const bool used = std::ranges::find(document.extensionsUsed, extension) != document.extensionsUsed.end();
-    const bool read = std::ranges::find(gltf::Reader::kSupportedExtensions, extension) != gltf::Reader::kSupportedExtensions.end();
+    const bool read = std::ranges::find(gltf::GltfReader3D::kSupportedExtensions, extension) != gltf::GltfReader3D::kSupportedExtensions.end();
     return used && read ? std::optional(Value::fromBool(true)) : std::nullopt;
 }
 

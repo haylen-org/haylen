@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/Simulation3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -20,7 +20,7 @@ class ContractContactFilter3D;
 class LentSimulation3D final : public Simulation3DProvider {
   public:
     // Lends the simulation and returns the client of the lent object, which the receiver releases once.
-    [[nodiscard]] static Simulation3DClient lend(std::unique_ptr<Simulation> simulation);
+    [[nodiscard]] static Simulation3DClient lend(std::unique_ptr<Simulation3D> simulation);
 
     [[nodiscard]] Simulation3DClient::StepReport step(float deltaSeconds) noexcept override;
     void readEvents(HaylenSink events) noexcept override;
@@ -146,19 +146,19 @@ class LentSimulation3D final : public Simulation3DProvider {
     void release() noexcept override;
 
   private:
-    explicit LentSimulation3D(std::unique_ptr<Simulation> lent) noexcept;
+    explicit LentSimulation3D(std::unique_ptr<Simulation3D> lent) noexcept;
 
-    static void writeHits(HaylenSink sink, std::vector<Simulation::Hit>& found);
-    static void writeBodies(HaylenSink sink, std::vector<Simulation::BodyId>& found);
+    static void writeHits(HaylenSink sink, std::vector<Simulation3D::Hit>& found);
+    static void writeBodies(HaylenSink sink, std::vector<Simulation3D::BodyId>& found);
     [[nodiscard]] static std::span<float> floatsOf(varn_dataview* view) noexcept;
 
-    std::unique_ptr<Simulation> simulation;
+    std::unique_ptr<Simulation3D> simulation;
     std::unique_ptr<ContractContactFilter3D> contactFilter;
     std::vector<std::byte> saved;
-    std::vector<Simulation::JointRow> rows;
-    std::vector<Simulation::BodyId> bodyIds;
-    std::vector<Simulation::JointId> jointIds;
-    std::vector<Simulation::SoftBodyId> softBodyIds;
+    std::vector<Simulation3D::JointRow> rows;
+    std::vector<Simulation3D::BodyId> bodyIds;
+    std::vector<Simulation3D::JointId> jointIds;
+    std::vector<Simulation3D::SoftBodyId> softBodyIds;
     std::vector<math::Mat4> matrices;
 };
 

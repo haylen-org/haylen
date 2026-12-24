@@ -13,15 +13,15 @@
 #include <utility>
 #include <vector>
 
-#include "2d/graphics/RendererState.hpp"
+#include "2d/graphics/RendererState2D.hpp"
 #include "gpu/NullDevice.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/DistanceField2D.hpp"
-#include "haylen/2d/graphics/NineSlice.hpp"
-#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/NineSlice2D.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/lighting/Light.hpp"
-#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/2d/lighting/Light2D.hpp"
+#include "haylen/2d/lighting/Occluder2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -127,15 +127,15 @@ class Renderer2DPlacementTest : public ::testing::Test {
         drawing.drawRect({0.0F, 0.0F, 6.0F, 6.0F}, math::Color::white());
         drawing.drawShape({.bounds = {0.0F, 0.0F, 10.0F, 6.0F}, .radii = {2.0F, 2.0F, 2.0F, 2.0F}, .color = math::Color::white()});
         drawing.drawText(*fixture.engine().getService<text::FontLibrary>().getDefaultFont(), "Placed", {0.0F, 0.0F}, {.size = 12.0F});
-        drawing.drawMesh({}, std::vector<MeshVertex>{{{0.0F, 0.0F}}, {{8.0F, 0.0F}}, {{0.0F, 8.0F}}}, std::vector<std::uint32_t>{0, 1, 2});
+        drawing.drawMesh({}, std::vector<MeshVertex2D>{{{0.0F, 0.0F}}, {{8.0F, 0.0F}}, {{0.0F, 8.0F}}}, std::vector<std::uint32_t>{0, 1, 2});
         drawing.drawLine({0.0F, 0.0F}, {10.0F, 10.0F}, 2.0F, math::Color::white());
-        drawing.drawNineSlice(NineSlice::fromBorders(texture, {}, math::Insets::uniform(2.0F)), {0.0F, 0.0F, 20.0F, 12.0F});
+        drawing.drawNineSlice(NineSlice2D::fromBorders(texture, {}, math::Insets::uniform(2.0F)), {0.0F, 0.0F, 20.0F, 12.0F});
         drawing.fillPath(path);
     }
 
     test::EngineFixture fixture;
     graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(8, 8, math::Color::white()));
-    Path path;
+    Path2D path;
 };
 
 // Every kind of draw under a transform reaches the GPU with the transform folded into its view projection, nested transforms compose from the outermost, and a draw after the last pop takes the canvas alone.
@@ -276,11 +276,11 @@ TEST_F(Renderer2DPlacementTest, ClipsThroughAMaskWhenRoundedOrTurned) {
 
 // A fade pushed under a transform lies in the coordinates of the transform, so its edges reach the canvas where the transform puts the rectangle.
 TEST_F(Renderer2DPlacementTest, FadesInTheCoordinatesOfTheTransform) {
-    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), renderer());
+    RendererState2D state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), renderer());
     state.transform = math::Transform2D::translation({100.0F, 0.0F}) * math::Transform2D::scaling({2.0F, 2.0F});
     state.pushFade({0.0F, 0.0F, 50.0F, 50.0F}, {.length = 10.0F, .left = 1.0F});
     ASSERT_EQ(state.getFade(0), 1U);
-    const FadeEdge left = state.fadeEdges[state.fades[0].first];
+    const FadeEdge2D left = state.fadeEdges[state.fades[0].first];
     EXPECT_FLOAT_EQ(left.getCoverage({100.0F, 30.0F}), 0.0F);
     EXPECT_FLOAT_EQ(left.getCoverage({110.0F, 30.0F}), 0.5F);
     EXPECT_FLOAT_EQ(left.getCoverage({120.0F, 30.0F}), 1.0F);
@@ -290,7 +290,7 @@ TEST_F(Renderer2DPlacementTest, FadesInTheCoordinatesOfTheTransform) {
 TEST_F(Renderer2DPlacementTest, RefusesLightsUnderATransform) {
     // clang-format off
     static_cast<void>(drawFrame([&](Renderer2D& drawing) {
-        drawing.beginWorld(Camera(), {.ambientLight = math::Color::black()});
+        drawing.beginWorld(Camera2D(), {.ambientLight = math::Color::black()});
         drawing.pushTransform(math::Transform2D::translation({4.0F, 4.0F}));
         EXPECT_THROW(drawing.drawLight({.radius = 10.0F}), std::logic_error);
         EXPECT_THROW(drawing.drawOccluder({.points = {{0.0F, 0.0F}, {4.0F, 0.0F}}, .closed = false}), std::logic_error);

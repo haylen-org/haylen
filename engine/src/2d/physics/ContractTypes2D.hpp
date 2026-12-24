@@ -90,8 +90,8 @@ class ContractTypes2D final {
     [[nodiscard]] static Body2D::MotionLocks fromContract(const Simulation2DClient::MotionLocks& value) noexcept;
     [[nodiscard]] static Simulation2DClient::MassData toContract(const Body2D::MassData& value) noexcept;
     [[nodiscard]] static Body2D::MassData fromContract(const Simulation2DClient::MassData& value) noexcept;
-    [[nodiscard]] static Simulation2DClient::Material toContract(const Material2D& value) noexcept;
-    [[nodiscard]] static Material2D fromContract(const Simulation2DClient::Material& value) noexcept;
+    [[nodiscard]] static Simulation2DClient::Material toContract(const PhysicsMaterial2D& value) noexcept;
+    [[nodiscard]] static PhysicsMaterial2D fromContract(const Simulation2DClient::Material& value) noexcept;
     [[nodiscard]] static Simulation2DClient::Filter toContract(const CollisionFilter2D& value) noexcept;
     [[nodiscard]] static CollisionFilter2D fromContract(const Simulation2DClient::Filter& value) noexcept;
     [[nodiscard]] static Simulation2DClient::Load toContract(const Joint2D::Load& value) noexcept;

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "3d/physics/jolt/Backend.hpp"
+#include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 
 namespace haylen::test {
@@ -26,7 +26,7 @@ class PhysicsShapeInputs final {
     [[nodiscard]] static std::vector<math::Vec3> readPoints(std::span<const std::uint8_t> body);
     [[nodiscard]] static std::vector<float> readFloats(std::span<const std::uint8_t> body);
 
-    static inline physics3d::jolt::Backend backend;
+    static inline physics3d::jolt::Backend3D backend;
 };
 
 } // namespace haylen::test

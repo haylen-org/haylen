@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <span>
 
-#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/ContactPoint3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -14,8 +14,8 @@ namespace haylen::physics3d {
 struct ContactEvent3D {
     static constexpr std::size_t kMaxPoints = 4;
 
-    Body first;
-    Body second;
+    Body3D first;
+    Body3D second;
     math::Vec3 normal{};
     float speed = 0.0F;
     float tangentImpulse = 0.0F;

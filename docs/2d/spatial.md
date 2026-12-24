@@ -28,7 +28,7 @@ print(slime.health) -- 2
 | Structure | Best for | Moving an entry | Not suited for |
 | --- | --- | --- | --- |
 | [`HashGrid2D`](../lua-api/spatial2d.md#hashgrid2d) | Many entries of a similar size that move every frame, such as enemies and bullets. | Cheap, often only new bounds. | Entries far larger than its cells. |
-| [`QuadTree`](../lua-api/spatial2d.md#quadtree) | Entries of very different sizes over an area known ahead, such as the objects of a level. | Moderate. | Worlds without limits. |
+| [`QuadTree2D`](../lua-api/spatial2d.md#quadtree2d) | Entries of very different sizes over an area known ahead, such as the objects of a level. | Moderate. | Worlds without limits. |
 | [`AabbTree2D`](../lua-api/spatial2d.md#aabbtree2d) | Many moving entries of any size over a world without limits, and many ray casts. | Free inside its margin, moderate outside it. | Nothing in particular. It is a good default. |
 | [`KdTree2D`](../lua-api/spatial2d.md#kdtree2d) | Points that rarely change, when the nearest queries come most often, such as resources or spawn points. | A rebuild of the whole tree. | Entries that move every frame. |
 
@@ -237,7 +237,7 @@ The method `camera:screenToWorld` takes screen points in design coordinates, lik
 
 ## Grid algorithms
 
-Many 2D games live on a grid of tiles. A [`CellGrid`](../lua-api/spatial2d.md#cellgrid) holds one integer per cell, and the grid algorithms work on it. The generators of [`haylen.procedural2d`](procedural.md) return the same type, with walls as `1` and floors as `0`. Unless an algorithm compares values, `0` is open ground and any other value is solid.
+Many 2D games live on a grid of tiles. A [`CellGrid2D`](../lua-api/spatial2d.md#cellgrid2d) holds one integer per cell, and the grid algorithms work on it. The generators of [`haylen.procedural2d`](procedural.md) return the same type, with walls as `1` and floors as `0`. Unless an algorithm compares values, `0` is open ground and any other value is solid.
 
 | You want | Use |
 | --- | --- |
@@ -254,7 +254,7 @@ The difference between a Bresenham line and a grid traversal matters for gamepla
 
 ### Recipe: fog of war
 
-Fog of war hides the parts of the map that the player cannot see. A cell is in one of three states: never seen, seen before, or in view now. This recipe keeps the first two in a `CellGrid` and recomputes the view when the hero moves to another cell.
+Fog of war hides the parts of the map that the player cannot see. A cell is in one of three states: never seen, seen before, or in view now. This recipe keeps the first two in a `CellGrid2D` and recomputes the view when the hero moves to another cell.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -307,7 +307,7 @@ scene.push({
 })
 ```
 
-The field of view is symmetric. When the hero sees a guard, the guard sees the hero too, so the same call decides what the player sees and who sees the player. It treats cells outside the grid as walls, and walls themselves count as seen, so the edges of rooms show up. For a large map, draw the fog with a [`TileLayer`](../lua-api/graphics2d.md#tilelayer) of `haylen.graphics2d`, which bakes the cells, instead of a rectangle per cell.
+The field of view is symmetric. When the hero sees a guard, the guard sees the hero too, so the same call decides what the player sees and who sees the player. It treats cells outside the grid as walls, and walls themselves count as seen, so the edges of rooms show up. For a large map, draw the fog with a [`TileLayer2D`](../lua-api/graphics2d.md#tilelayer2d) of `haylen.graphics2d`, which bakes the cells, instead of a rectangle per cell.
 
 ### Recipe: a light that walls block
 
@@ -428,7 +428,7 @@ scene.push({
 })
 ```
 
-The contacts come in a fixed order: by the order the entities were added, then by box. The same inputs give the same hits in every replay and on every machine. A float buffer receives the contacts without a table per contact, so a step allocates nothing. For a world of many entities, give `cellSize` to `spatial2d.newOverlapWorld`, and the world finds the candidate pairs through a spatial hash instead of testing every pair. The [overlap world reference](../lua-api/spatial2d.md#overlapworld) lists the boxes, the contacts and their order.
+The contacts come in a fixed order: by the order the entities were added, then by box. The same inputs give the same hits in every replay and on every machine. A float buffer receives the contacts without a table per contact, so a step allocates nothing. For a world of many entities, give `cellSize` to `spatial2d.newOverlapWorld`, and the world finds the candidate pairs through a spatial hash instead of testing every pair. The [overlap world reference](../lua-api/spatial2d.md#overlapworld2d) lists the boxes, the contacts and their order.
 
 ## Costs
 
@@ -437,7 +437,7 @@ The structures work in C++, and a query costs one call across the Lua boundary h
 | Structure | Store or move | Query |
 | --- | --- | --- |
 | `HashGrid2D` | The cells the entry covers. A move inside the same cells only updates the bounds. | The cells the query covers, and never much more than a visit to every entry. |
-| `QuadTree` | The depth of the tree. | The squares the query reaches, about the logarithm of the size for small queries. |
+| `QuadTree2D` | The depth of the tree. | The squares the query reaches, about the logarithm of the size for small queries. |
 | `AabbTree2D` | Free inside the margin. Outside it, about the logarithm of the size. | About the logarithm of the size, plus the entries found. |
 | `KdTree2D` | A full rebuild with `kdTree:build`, about n log n. | About the logarithm of the size for nearest queries. |
 
@@ -451,7 +451,7 @@ The grid algorithms cost what they touch:
 | `spatial2d.floodFill` and `spatial2d.components` | The cells they visit, up to the whole grid. |
 | `spatial2d.raycastGrid`, `spatial2d.traverseGrid` and `spatial2d.line` | The cells along the line. |
 | `spatial2d.visibilityPolygon` | The square of the walls, since it casts a few rays at each wall end against every wall. |
-| `UnionFind` | Nearly constant per call. |
+| `UnionFind2D` | Nearly constant per call. |
 
 The command `haylen engine bench --suite algorithms` times the AABB and k-d tree queries on the machine, as [the bench command](../tools/benchmarks.md) describes.
 
@@ -471,4 +471,4 @@ The contract describes the four indexes alone. The class templates of `haylen/sp
 
 ## C++
 
-The C++ types live in `haylen/2d/spatial/` in the namespace `haylen::spatial2d`: `HashGrid2D`, `QuadTree`, `AabbTree2D`, `KdTree2D`, `CellGrid`, `UnionFind`, `OverlapWorld` and the algorithms `GridRay`, `Bresenham`, `FieldOfView`, `VisibilityPolygon`, `FloodFill` and `ConnectedComponents`. The structures of 2D and of 3D are one code: the class templates `spatial::HashGrid`, `spatial::AabbTree` and `spatial::KdTree` of `haylen/spatial/` take the bounds of a dimension, `Rect2D` or `Box3D`, and its hit, and `HashGrid2D`, `AabbTree2D` and `KdTree2D` are their classes of 2D with the queries by a circle. A ray hit of a structure is a `SpatialRayHit2D`, the id of the entry with the `math::RayHit2D` of the ray in `hit`, and a nearest query fills `spatial::Neighbor` values. Their queries fill vectors that the caller owns, so a query that repeats allocates nothing, and `setAll` stores a batch whose every entry it checks first.
+The C++ types live in `haylen/2d/spatial/` in the namespace `haylen::spatial2d`: `HashGrid2D`, `QuadTree2D`, `AabbTree2D`, `KdTree2D`, `CellGrid2D`, `UnionFind2D`, `OverlapWorld2D` and the algorithms `GridRay2D`, `Bresenham2D`, `FieldOfView2D`, `VisibilityPolygon2D`, `FloodFill2D` and `ConnectedComponents2D`. The structures of 2D and of 3D are one code: the class templates `spatial::HashGrid`, `spatial::AabbTree` and `spatial::KdTree` of `haylen/spatial/` take the bounds of a dimension, `Rect2D` or `Box3D`, and its hit, and `HashGrid2D`, `AabbTree2D` and `KdTree2D` are their classes of 2D with the queries by a circle. A ray hit of a structure is a `SpatialRayHit2D`, the id of the entry with the `math::RayHit2D` of the ray in `hit`, and a nearest query fills `spatial::Neighbor` values. Their queries fill vectors that the caller owns, so a query that repeats allocates nothing, and `setAll` stores a batch whose every entry it checks first.

@@ -7,7 +7,7 @@
 
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
-#include "haylen/3d/spatial/BvhNodes.hpp"
+#include "haylen/3d/spatial/BvhNodes3D.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -49,7 +49,7 @@ struct TraceMesh3D {
     [[nodiscard]] static TraceMesh3D build(const Source& source);
 
     // Writes the nodes of a tree after those that the list holds, with the links to children counted from the start of the list and those of the leaves from `firstLeaf` on.
-    static void writeNodes(const spatial3d::BvhNodes& tree, std::uint32_t firstLeaf, std::vector<Words>& nodes);
+    static void writeNodes(const spatial3d::BvhNodes3D& tree, std::uint32_t firstLeaf, std::vector<Words>& nodes);
 
     // A direction as two signed values of 16 bits of the octahedral encoding, or the lowest value twice for one without a length.
     [[nodiscard]] static std::uint32_t packDirection(math::Vec3 direction) noexcept;

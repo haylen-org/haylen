@@ -9,11 +9,11 @@ An animation is only data: a list of frames. A player runs it over time and show
 | Need | Use |
 | --- | --- |
 | One character whose code picks its animations. | A `SpriteAnimator2D`, which plays named animations on its sprite, queues the next one and reports frames, events and the end of a one-shot animation. |
-| Many sprites of one texture, such as a crowd, bullets or coins. | An `AnimatedBatch`, which advances and draws every sprite in C++ with one call from Lua per frame. |
+| Many sprites of one texture, such as a crowd, bullets or coins. | An `AnimatedBatch2D`, which advances and draws every sprite in C++ with one call from Lua per frame. |
 | A character whose animation follows its state, such as idle, run, jump and fall. | A `StateGraph` of [`haylen.animation`](../core/animation.md) with a `StateGraphPlayer` for each character. It drives a sprite animator, a sprite of a batch, or an animator of a node or one of its layers, so only the changes of state reach Lua. |
 | A character made of parts, with smooth motion, aiming and equipment. | A `Skeleton2D` of a `.skeleton` file and a node for each character with the `animator2d` component, which plays clips on a pose with layers that mix them, crossfades, limbs that reach a target, skins and events, and the `skeleton2d` component, which draws the pose. |
 | One clip of a skeleton played by hand, such as a scrubber or a mix that the app computes. | A `ClipPlayer2D`, which plays one clip with its own time and speed and samples it into any pose with a weight. |
-| Legs, arms, bodies, tails and tentacles moved by code alone, such as procedural creatures. | A `Chain`, which reaches a target from its root or follows its head. |
+| Legs, arms, bodies, tails and tentacles moved by code alone, such as procedural creatures. | A `Chain2D`, which reaches a target from its root or follows its head. |
 
 ## Frame animations
 
@@ -34,7 +34,7 @@ print(idle.frameCount, slash.duration, flame.cycleDuration)
 
 ## Sprite atlases
 
-A sprite atlas is one image that packs many frames of different sizes, with a JSON file that names each frame. Art tools export atlases, and an atlas keeps the art of a whole character, or a whole game, in one texture. Load one with the `spriteAtlas2d` asset type of [`haylen.assets`](../lua-api/assets.md), which returns a `SpriteAtlas`.
+A sprite atlas is one image that packs many frames of different sizes, with a JSON file that names each frame. Art tools export atlases, and an atlas keeps the art of a whole character, or a whole game, in one texture. Load one with the `spriteAtlas2d` asset type of [`haylen.assets`](../lua-api/assets.md), which returns a `SpriteAtlas2D`.
 
 The JSON of an atlas carries more than the frames:
 
@@ -171,7 +171,7 @@ scene.push({
 
 ## Animated batches
 
-A sprite animator costs a call from Lua in every frame, which adds up for a crowd of hundreds. An `AnimatedBatch` is a [sprite batch](../lua-api/graphics2d.md#spritebatch) whose sprites each play an animation from a shared set, with their own time, speed and scale. The batch advances every sprite in C++, so a crowd of thousands costs one call to update and one call to draw. Batches of 4096 sprites or more advance on the worker pool. In C++, the batch is `graphics2d::AnimatedBatch2D`, which draws the sprites, and its `animation2d::BatchAnimator2D` plays their animations, as the [graphics guide](graphics.md#animated-batches) shows.
+A sprite animator costs a call from Lua in every frame, which adds up for a crowd of hundreds. An `AnimatedBatch2D` is a [sprite batch](../lua-api/graphics2d.md#spritebatch2d) whose sprites each play an animation from a shared set, with their own time, speed and scale. The batch advances every sprite in C++, so a crowd of thousands costs one call to update and one call to draw. Batches of 4096 sprites or more advance on the worker pool. In C++, the batch is `graphics2d::AnimatedBatch2D`, which draws the sprites, and its `animation2d::BatchAnimator2D` plays their animations, as the [graphics guide](graphics.md#animated-batches) shows.
 
 Sprites in a batch are numbered from 1. Removing a sprite renumbers the sprites after it. Listen to the `'complete'` event to learn which sprites finished a one-shot animation, once per update.
 
@@ -511,7 +511,7 @@ A plugin that draws by itself reads the source and the pivot of the frame with `
 
 ### Animated batches from plugins
 
-The service `haylen.graphics2d.AnimatedBatches2D` makes the crowds of a plugin, as [`animation2d.newAnimatedBatch`](../lua-api/animation2d.md#animatedbatch) does for scripts. A batch starts from an atlas, whose animations it takes, or from a texture, and `addAnimation` adds animations by name. The sprites count from 0, and one call adds, moves, plays, removes or draws many of them, so a crowd of thousands costs a plugin a few calls in each frame:
+The service `haylen.graphics2d.AnimatedBatches2D` makes the crowds of a plugin, as [`animation2d.newAnimatedBatch`](../lua-api/animation2d.md#animatedbatch2d) does for scripts. A batch starts from an atlas, whose animations it takes, or from a texture, and `addAnimation` adds animations by name. The sprites count from 0, and one call adds, moves, plays, removes or draws many of them, so a crowd of thousands costs a plugin a few calls in each frame:
 
 ```cpp
 #include "haylen/2d/graphics/AnimatedBatches2DClient.hpp"
@@ -543,7 +543,7 @@ void StudioPlugin::render() {
 }
 ```
 
-The function `draw` draws into the canvas that is open, such as one that `Canvases2D.beginWorld` began. The functions `setSpeeds`, `setScales`, `setPartColors` and `seek` take one value for each sprite from a first one on, and `listen` tells which sprites ended a one-shot animation. The function `makeStateGraphPlayer` plays a [state graph](../core/animation.md#state-graphs-from-plugins) on one sprite and stays on it as other sprites leave, and `getInstance` hands the batch to scripts as the `AnimatedBatch` that they know.
+The function `draw` draws into the canvas that is open, such as one that `Canvases2D.beginWorld` began. The functions `setSpeeds`, `setScales`, `setPartColors` and `seek` take one value for each sprite from a first one on, and `listen` tells which sprites ended a one-shot animation. The function `makeStateGraphPlayer` plays a [state graph](../core/animation.md#state-graphs-from-plugins) on one sprite and stays on it as other sprites leave, and `getInstance` hands the batch to scripts as the `AnimatedBatch2D` that they know.
 
 ## Tracks and blend nodes of plugins
 
@@ -637,7 +637,7 @@ print(animator.pose:channel('effects.glow', 'aura'))
 
 ## Procedural animation with chains
 
-A `Chain` animates with code alone, so a creature needs no images or keys for its motion. A chain is a row of points joined by segments of fixed lengths. It bends in two ways:
+A `Chain2D` animates with code alone, so a creature needs no images or keys for its motion. A chain is a row of points joined by segments of fixed lengths. It bends in two ways:
 
 - `chain:reach(x, y)` keeps the first point at the root and bends the chain so its last point reaches a target. This suits legs and arms. A `pole` is a point on the side the joints bend toward, such as a point above the knee, so a knee bends the right way.
 - `chain:follow(x, y)` moves the first point as a head and drags every other point behind it. This suits bodies, tails, tentacles and ropes, which follow the path of their head like a snake or a centipede.
@@ -674,7 +674,7 @@ scene.push({
 
 ## Atlases at run time
 
-Sprites draw together in one batch only when they share a texture. Art that comes from many files, such as equipment that the player picks, would break batches. An `AtlasBuilder` packs images and whole atlases into one texture while the app runs, so they draw from one texture and batch together, as the [rendering guide](../graphics/rendering.md#textures-and-atlases) explains.
+Sprites draw together in one batch only when they share a texture. Art that comes from many files, such as equipment that the player picks, would break batches. An `AtlasBuilder2D` packs images and whole atlases into one texture while the app runs, so they draw from one texture and batch together, as the [rendering guide](../graphics/rendering.md#textures-and-atlases) explains.
 
 When it packs, the builder:
 
@@ -718,16 +718,16 @@ The command `haylen engine bench --suite animation` measures this on the headles
 
 ## From C++
 
-The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `SpriteAnimation2D`, `SpriteFrame`, `SpriteAnimator2D`, `BatchAnimator2D`, `Skeleton2D`, `Clip2D`, `Pose2D`, `Animator2D`, `SkeletonModifier2D`, `SkeletonModifiers2D`, `ModifierPose2D`, `ClipPlayer2D`, `SpriteAtlas`, `AtlasBuilder` and `Chain`. The loop modes, the modes of layers, the events and the state graphs are the shared types `animation::Loop`, `animation::LayerMode`, `animation::Event` and `animation::StateGraph` of [`haylen/animation/`](../core/animation.md), and each player of 2D has a nested `StateGraphTarget` that a state graph player drives. Their signals, such as `eventFired` and `completed`, take slots with an owner. An `Animator2D` is the handle of the `animator2d` component of a node, made from the `nodes::Component` that `addComponent` returns with the type of `Animation2DPlugin::getAnimatorType`, and its `onEvent` and `onComplete` take slots with an owner too. The renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite, `graphics2d::AnimatedBatch2D` draws the sprites that a `BatchAnimator2D` plays and `graphics2d::SkeletonRenderer2D` draws a `Pose2D`, which the `skeleton2d` component draws for the animator of its node, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
+The C++ types live in `haylen/2d/animation/`, in the namespace `haylen::animation2d`: `SpriteAnimation2D`, `SpriteFrame2D`, `SpriteAnimator2D`, `BatchAnimator2D`, `Skeleton2D`, `Clip2D`, `Pose2D`, `Animator2D`, `SkeletonModifier2D`, `SkeletonModifiers2D`, `ModifierPose2D`, `ClipPlayer2D`, `SpriteAtlas2D`, `AtlasBuilder2D` and `Chain2D`. The loop modes, the modes of layers, the events and the state graphs are the shared types `animation::Loop`, `animation::LayerMode`, `animation::Event` and `animation::StateGraph` of [`haylen/animation/`](../core/animation.md), and each player of 2D has a nested `StateGraphTarget` that a state graph player drives. Their signals, such as `eventFired` and `completed`, take slots with an owner. An `Animator2D` is the handle of the `animator2d` component of a node, made from the `nodes::Component` that `addComponent` returns with the type of `Animation2DPlugin::getAnimatorType`, and its `onEvent` and `onComplete` take slots with an owner too. The renderer of 2D draws them: `graphics2d::AtlasRegion2D` shows a frame on a sprite, `graphics2d::AnimatedBatch2D` draws the sprites that a `BatchAnimator2D` plays and `graphics2d::SkeletonRenderer2D` draws a `Pose2D`, which the `skeleton2d` component draws for the animator of its node, as the [graphics guide](graphics.md#atlas-frames-on-sprites) explains.
 
 ```cpp
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/animation/SpriteAnimator2D.hpp"
 #include "haylen/2d/graphics/AtlasRegion2D.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
@@ -743,7 +743,7 @@ class Runner final : public haylen::core::Scene {
 
     void update(haylen::core::Engine& engine, float deltaSeconds) override {
         animator.update(deltaSeconds);
-        if (const haylen::animation2d::SpriteFrame* shown = animator.getShownFrame()) {
+        if (const haylen::animation2d::SpriteFrame2D* shown = animator.getShownFrame()) {
             haylen::graphics2d::AtlasRegion2D(*shown).apply(hero, sheet, animator.pivot);
         }
     }
@@ -757,7 +757,7 @@ class Runner final : public haylen::core::Scene {
   private:
     haylen::graphics::Texture sheet;
     haylen::animation2d::SpriteAnimator2D animator;
-    haylen::graphics2d::Sprite hero;
-    haylen::graphics2d::Camera camera;
+    haylen::graphics2d::Sprite2D hero;
+    haylen::graphics2d::Camera2D camera;
 };
 ```

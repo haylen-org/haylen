@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -1025,8 +1025,8 @@ TEST_F(TextInputTest, PaintsTheCaretWithTheThemeColor) {
     focus(*gui, "name");
     const haylen::math::Rect2D field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
-    const std::vector<haylen::graphics2d::Shape>& shapes = drawn.shapes;
-    const auto caret = std::ranges::find_if(shapes, [&field](const haylen::graphics2d::Shape& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU) && field.contains(shape.bounds.getCenter()); });
+    const std::vector<haylen::graphics2d::Shape2D>& shapes = drawn.shapes;
+    const auto caret = std::ranges::find_if(shapes, [&field](const haylen::graphics2d::Shape2D& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU) && field.contains(shape.bounds.getCenter()); });
     EXPECT_NE(caret, shapes.end());
 }
 
@@ -1035,8 +1035,8 @@ TEST_F(TextInputTest, KeepsTheCaretOfAnEmptyFieldClearOfItsPlaceholder) {
     auto gui = mount(R"({"kind": "column", "style": {"colors": {"caret": "#FFFF0000"}}, "children": [{"kind": "textField", "id": "name", "placeholder": "Island name"}]})");
     focus(*gui, "name");
     const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
-    const std::vector<haylen::graphics2d::Shape>& shapes = drawn.shapes;
-    const auto caret = std::ranges::find_if(shapes, [](const haylen::graphics2d::Shape& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU); });
+    const std::vector<haylen::graphics2d::Shape2D>& shapes = drawn.shapes;
+    const auto caret = std::ranges::find_if(shapes, [](const haylen::graphics2d::Shape2D& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU); });
     const std::vector<haylen::ui::DrawListPlayer::DrawnText>& texts = drawn.texts;
     const auto placeholder = std::ranges::find_if(texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content == "Island name"; });
     ASSERT_NE(caret, shapes.end());

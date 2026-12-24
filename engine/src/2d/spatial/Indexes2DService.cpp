@@ -154,7 +154,7 @@ void Indexes2DService::nearest(HaylenHandle index, math::Vec2 point, std::uint32
     // clang-format on
 }
 
-std::variant<AabbTree2D, HashGrid2D, KdTree2D, QuadTree> Indexes2DService::make(const Indexes2DClient::Options& options) {
+std::variant<AabbTree2D, HashGrid2D, KdTree2D, QuadTree2D> Indexes2DService::make(const Indexes2DClient::Options& options) {
     try {
         switch (options.structure) {
         case Indexes2DClient::Structure::AabbTree:
@@ -164,7 +164,7 @@ std::variant<AabbTree2D, HashGrid2D, KdTree2D, QuadTree> Indexes2DService::make(
         case Indexes2DClient::Structure::KdTree:
             return KdTree2D();
         case Indexes2DClient::Structure::QuadTree:
-            return QuadTree(options.area, {.maxEntries = options.maxEntries, .maxDepth = static_cast<int>(options.maxDepth)});
+            return QuadTree2D(options.area, {.maxEntries = options.maxEntries, .maxDepth = static_cast<int>(options.maxDepth)});
         }
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());

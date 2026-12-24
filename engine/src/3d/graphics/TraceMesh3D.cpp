@@ -59,7 +59,7 @@ TraceMesh3D TraceMesh3D::build(const Source& source) {
         }
     }
 
-    spatial3d::BvhNodes tree;
+    spatial3d::BvhNodes3D tree;
     std::vector<std::uint32_t> order;
     tree.build(boxes, order);
     mesh.box = tree.getBounds().value_or(math::Box3D{});
@@ -73,9 +73,9 @@ TraceMesh3D TraceMesh3D::build(const Source& source) {
     return mesh;
 }
 
-void TraceMesh3D::writeNodes(const spatial3d::BvhNodes& tree, std::uint32_t firstLeaf, std::vector<Words>& nodes) {
+void TraceMesh3D::writeNodes(const spatial3d::BvhNodes3D& tree, std::uint32_t firstLeaf, std::vector<Words>& nodes) {
     const auto start = static_cast<std::uint32_t>(nodes.size() / kNodeVectors);
-    for (const spatial3d::BvhNodes::Node& node : tree.getNodes()) {
+    for (const spatial3d::BvhNodes3D::Node& node : tree.getNodes()) {
         const std::uint32_t link = node.isLeaf() ? firstLeaf + node.first : start + node.second;
         const std::uint32_t count = node.isLeaf() ? node.count : 0;
         nodes.push_back({std::bit_cast<std::uint32_t>(node.box.min.x), std::bit_cast<std::uint32_t>(node.box.min.y), std::bit_cast<std::uint32_t>(node.box.min.z), link});

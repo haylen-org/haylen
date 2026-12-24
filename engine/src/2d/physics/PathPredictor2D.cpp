@@ -5,13 +5,13 @@
 #include <string>
 
 #include "haylen/2d/physics/CollisionShape2D.hpp"
-#include "haylen/2d/physics/QueryFilter2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/PhysicsQueryFilter2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/math/Ray2D.hpp"
 
 namespace haylen::physics2d {
 
-PathPredictor2D::Path PathPredictor2D::predict(World2D& world, math::Vec2 position, math::Vec2 velocity, const Options& options) {
+PathPredictor2D::Path PathPredictor2D::predict(PhysicsWorld2D& world, math::Vec2 position, math::Vec2 velocity, const Options& options) {
     if (!(options.step > 0.0F) || options.steps < 1 || options.steps > kMaxSteps || !(options.radius >= 0.0F) || !(options.linearDamping >= 0.0F)) {
         throw std::invalid_argument("A path prediction needs a positive step, from 1 to " + std::to_string(kMaxSteps) + " steps, and a radius and damping of zero or more.");
     }
@@ -28,7 +28,7 @@ PathPredictor2D::Path PathPredictor2D::predict(World2D& world, math::Vec2 positi
 
     // A ray sweeps a point, and a radius sweeps a circle of that radius.
     const std::optional<CollisionShape2D> circle = options.radius > 0.0F ? std::optional<CollisionShape2D>(CollisionShape2D::Circle{options.radius}) : std::nullopt;
-    const QueryFilter2D filter{.mask = options.mask, .sensors = options.sensors, .ignore = options.ignore};
+    const PhysicsQueryFilter2D filter{.mask = options.mask, .sensors = options.sensors, .ignore = options.ignore};
     Path path;
     path.points.reserve(static_cast<std::size_t>(options.steps) + 1);
     path.points.push_back(position);

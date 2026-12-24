@@ -6,13 +6,13 @@
 #include <string_view>
 
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/3d/physics/BackendRegistry.hpp"
-#include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/CollisionCategories.hpp"
+#include "haylen/3d/physics/BackendRegistry3D.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/CollisionCategories3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
-#include "haylen/3d/physics/World.hpp"
-#include "haylen/3d/physics/WorldSettings.hpp"
+#include "haylen/3d/physics/WorldSettings3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/LiveObjects.hpp"
@@ -78,46 +78,46 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    [[nodiscard]] BackendRegistry& getBackends() noexcept {
+    [[nodiscard]] BackendRegistry3D& getBackends() noexcept {
         return backends;
     }
 
     // The settings of `haylen.json` that every world starts from, with as many threads as the workers of the engine, up to `kDefaultThreads`.
-    [[nodiscard]] const WorldSettings& getDefaultSettings() const noexcept {
+    [[nodiscard]] const WorldSettings3D& getDefaultSettings() const noexcept {
         return defaults;
     }
 
     // The names of the collision categories of `physics3d.categories` in `haylen.json`.
-    [[nodiscard]] const CollisionCategories& getCategories() const noexcept {
+    [[nodiscard]] const CollisionCategories3D& getCategories() const noexcept {
         return categories;
     }
 
     // The physics world of a world of nodes, which the plugin makes the first time it is asked for, and again once it was destroyed, with the settings of `getDefaultSettings` and the selected backend.
-    [[nodiscard]] std::shared_ptr<World> getWorld(nodes::World& world);
+    [[nodiscard]] std::shared_ptr<PhysicsWorld3D> getWorld(nodes::World& world);
 
-    // Makes the physics world of a world of nodes with the settings and the selected backend, or a backend of `getBackends`, on the job system of the engine, in place of the one it had, which it destroys. The 3D tree of the world takes it, so the physics components of the tree, such as its bodies and vehicles, build in it, and the debug drawing shows it. It ends with the world. Throws as `World` does, and `std::logic_error` for a destroyed world.
-    std::shared_ptr<World> createWorld(nodes::World& world, const WorldSettings& settings);
-    std::shared_ptr<World> createWorld(nodes::World& world, const WorldSettings& settings, Backend& backend);
+    // Makes the physics world of a world of nodes with the settings and the selected backend, or a backend of `getBackends`, on the job system of the engine, in place of the one it had, which it destroys. The 3D tree of the world takes it, so the physics components of the tree, such as its bodies and vehicles, build in it, and the debug drawing shows it. It ends with the world. Throws as `PhysicsWorld3D` does, and `std::logic_error` for a destroyed world.
+    std::shared_ptr<PhysicsWorld3D> createWorld(nodes::World& world, const WorldSettings3D& settings);
+    std::shared_ptr<PhysicsWorld3D> createWorld(nodes::World& world, const WorldSettings3D& settings, Backend3D& backend);
 
     // The physics world of a world of nodes while it is not destroyed, or null.
-    [[nodiscard]] std::shared_ptr<World> findWorld(const nodes::World& world) const;
+    [[nodiscard]] std::shared_ptr<PhysicsWorld3D> findWorld(const nodes::World& world) const;
 
-    // Makes a shape with the selected backend. Throws as `Backend::createShape` does.
+    // Makes a shape with the selected backend. Throws as `Backend3D::createShape` does.
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> createShape(const CollisionShape3D::Settings& settings) const;
 
     // Makes a shape with the selected backend, or with a backend of `getBackends`, on the task pool, which suits meshes, hulls and heightfields, and hands the shape or the sentence of its failure to the completion on the frame thread, unless the owner ended by then.
     using ShapeCompletion = std::function<void(core::Result<std::shared_ptr<const CollisionShape3D>>)>;
     void createShapeAsync(CollisionShape3D::Settings settings, ShapeCompletion completion, core::Lifetime owner = {}) const;
-    void createShapeAsync(CollisionShape3D::Settings settings, const Backend& backend, ShapeCompletion completion, core::Lifetime owner = {}) const;
+    void createShapeAsync(CollisionShape3D::Settings settings, const Backend3D& backend, ShapeCompletion completion, core::Lifetime owner = {}) const;
 
-    // Makes a template of soft bodies with the selected backend at once, or with the selected backend or a backend of `getBackends` on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread, unless the owner ended by then. Throws as `Backend::createSoftBodyShape` does.
+    // Makes a template of soft bodies with the selected backend at once, or with the selected backend or a backend of `getBackends` on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread, unless the owner ended by then. Throws as `Backend3D::createSoftBodyShape` does.
     [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> createSoftBodyShape(const SoftBodyShape3D::Settings& settings) const;
     using SoftBodyShapeCompletion = std::function<void(core::Result<std::shared_ptr<const SoftBodyShape3D>>)>;
     void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion, core::Lifetime owner = {}) const;
-    void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend& backend, SoftBodyShapeCompletion completion, core::Lifetime owner = {}) const;
+    void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend3D& backend, SoftBodyShapeCompletion completion, core::Lifetime owner = {}) const;
 
     // The physics world of the world of the tree while it lives, or null.
-    [[nodiscard]] std::shared_ptr<World> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
+    [[nodiscard]] std::shared_ptr<PhysicsWorld3D> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
 
     // The `vehicle3d` component type, whose handle is `Vehicle3D`, and the `vehicleWheel3d` type of its wheels.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getVehicleType() const noexcept;
@@ -125,10 +125,10 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
 
     // The `body3d` component type, a rigid body whose dynamic body moves its node, and the body that a component of it built, or nothing while it waits for a world or for its node to turn on. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBodyType() const noexcept;
-    [[nodiscard]] std::optional<Body> findBody(const nodes::Component& component) const;
+    [[nodiscard]] std::optional<Body3D> findBody(const nodes::Component& component) const;
 
     // The node whose `body3d` or `vehicle3d` component built the body, such as of the body that a ray hit, or no node for a body that the app added itself and for one that is gone.
-    [[nodiscard]] nodes3d::Node3D findNode(const Body& body) const;
+    [[nodiscard]] nodes3d::Node3D findNode(const Body3D& body) const;
 
   private:
     // Whether a world has awake bodies, which move at its next step.
@@ -141,7 +141,7 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     void draw(debug::DebugDrawClient target) override;
 
     core::Engine* running = nullptr;
-    BackendRegistry backends;
+    BackendRegistry3D backends;
     std::unique_ptr<Shapes3DService> shapesService;
     std::unique_ptr<Worlds3DService> worldsService;
     std::unique_ptr<Bodies3DService> bodiesService;
@@ -150,9 +150,9 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     std::unique_ptr<Ragdolls3DService> ragdollsService;
     std::unique_ptr<Characters3DService> charactersService;
     std::unique_ptr<Backends3DService> backendsService;
-    WorldSettings defaults;
-    CollisionCategories categories;
-    core::LiveObjects<World> worlds;
+    WorldSettings3D defaults;
+    CollisionCategories3D categories;
+    core::LiveObjects<PhysicsWorld3D> worlds;
     std::shared_ptr<TreeWorlds3D> treeWorlds;
     std::unique_ptr<PhysicsGround3D> ground;
     std::shared_ptr<BodyComponent3D> body;

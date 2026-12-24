@@ -50,7 +50,7 @@ void QueryValidator3D::checkShape(const CollisionShape3D& shape, std::string_vie
     }
 }
 
-void QueryValidator3D::checkTransform(const Body::Transform& transform) {
+void QueryValidator3D::checkTransform(const Body3D::Transform& transform) {
     checkPoint("position", transform.position);
     const float length = transform.rotation.getLength();
     if (!std::isfinite(length) || std::abs(length - 1.0F) > kDirectionTolerance) {

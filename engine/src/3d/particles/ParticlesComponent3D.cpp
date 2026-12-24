@@ -8,7 +8,7 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/particles/HeightField3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
-#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -30,7 +30,7 @@ ParticlesComponent3D::Pool& ParticlesComponent3D::poolOf(const nodes::Component&
     return static_cast<Pool&>(place.pool);
 }
 
-void ParticlesComponent3D::setEffect(const nodes::Component& component, std::shared_ptr<const Effect3D> value) {
+void ParticlesComponent3D::setEffect(const nodes::Component& component, std::shared_ptr<const ParticleEffect3D> value) {
     if (!value) {
         throw std::invalid_argument("A particles component needs an effect.");
     }
@@ -124,11 +124,11 @@ void ParticlesComponent3D::Pool::keepSurfaces(Entry& entry) {
     }
 
     entry.surfaces.clear();
-    forEachEmitter(entry, [&entry](const Emitter3D& emitter) { entry.surfaces.push_back({.mask = emitter.getCollisionMask(), .heights = emitter.getCollisionHeights(), .field = emitter.getCollisionField(), .vectors = emitter.getVectorField()}); });
+    forEachEmitter(entry, [&entry](const ParticleEmitter3D& emitter) { entry.surfaces.push_back({.mask = emitter.getCollisionMask(), .heights = emitter.getCollisionHeights(), .field = emitter.getCollisionField(), .vectors = emitter.getVectorField()}); });
 }
 
 // Each emitter takes the surfaces of the one that played in its place, and an emitter past them those of the last one.
-void ParticlesComponent3D::Pool::play(Entry& entry, std::shared_ptr<System3D> system, std::shared_ptr<Emitter3D> emitter) {
+void ParticlesComponent3D::Pool::play(Entry& entry, std::shared_ptr<ParticleSystem3D> system, std::shared_ptr<ParticleEmitter3D> emitter) {
     keepSurfaces(entry);
     release(entry);
     entry.system = std::move(system);
@@ -136,7 +136,7 @@ void ParticlesComponent3D::Pool::play(Entry& entry, std::shared_ptr<System3D> sy
 
     std::size_t place = 0;
     // clang-format off
-    forEachEmitter(entry, [this, &entry, &place](Emitter3D& next) {
+    forEachEmitter(entry, [this, &entry, &place](ParticleEmitter3D& next) {
         const Surfaces surfaces = entry.surfaces.empty() ? Surfaces{} : entry.surfaces[std::min(place++, entry.surfaces.size() - 1)];
         next.setCollisionWorld(bodies, surfaces.mask);
         next.setCollisionHeights(surfaces.heights);
@@ -161,8 +161,8 @@ void ParticlesComponent3D::Pool::apply(std::size_t index) {
         return;
     }
 
-    std::shared_ptr<const Effect3D> effect = services.assets.load<std::shared_ptr<Effect3D>>("particles3d", path);
-    play(entry, std::make_shared<System3D>(*effect, made++, services.kit), nullptr);
+    std::shared_ptr<const ParticleEffect3D> effect = services.assets.load<std::shared_ptr<ParticleEffect3D>>("particles3d", path);
+    play(entry, std::make_shared<ParticleSystem3D>(*effect, made++, services.kit), nullptr);
     entry.effect = std::move(effect);
     entry.loaded = path;
 }
@@ -172,17 +172,17 @@ void ParticlesComponent3D::Pool::copy(std::size_t index, const nodes::Node& node
     keepSurfaces(entries[index]);
     Entry copied{.node = nodes3d::Node3D::from(node), .settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect, .surfaces = entries[index].surfaces};
     if (copied.effect) {
-        play(copied, std::make_shared<System3D>(*copied.effect, made++, services.kit), nullptr);
-    } else if (const std::shared_ptr<Emitter3D>& emitter = entries[index].emitter) {
-        play(copied, nullptr, std::make_shared<Emitter3D>(emitter->getConfig(), made++, services.kit));
+        play(copied, std::make_shared<ParticleSystem3D>(*copied.effect, made++, services.kit), nullptr);
+    } else if (const std::shared_ptr<ParticleEmitter3D>& emitter = entries[index].emitter) {
+        play(copied, nullptr, std::make_shared<ParticleEmitter3D>(emitter->getConfig(), made++, services.kit));
     }
 
     entries.push_back(std::move(copied));
 }
 
-void ParticlesComponent3D::Pool::setEffect(std::size_t index, std::shared_ptr<const Effect3D> value) {
+void ParticlesComponent3D::Pool::setEffect(std::size_t index, std::shared_ptr<const ParticleEffect3D> value) {
     Entry& entry = entries[index];
-    play(entry, std::make_shared<System3D>(*value, made++, services.kit), nullptr);
+    play(entry, std::make_shared<ParticleSystem3D>(*value, made++, services.kit), nullptr);
     entry.effect = std::move(value);
     entry.settings.effect.clear();
     entry.loaded.clear();
@@ -190,7 +190,7 @@ void ParticlesComponent3D::Pool::setEffect(std::size_t index, std::shared_ptr<co
 
 void ParticlesComponent3D::Pool::setEmitter(std::size_t index, const EmitterConfig3D& value) {
     Entry& entry = entries[index];
-    play(entry, nullptr, std::make_shared<Emitter3D>(value, made++, services.kit));
+    play(entry, nullptr, std::make_shared<ParticleEmitter3D>(value, made++, services.kit));
     entry.effect.reset();
     entry.settings.effect.clear();
     entry.loaded.clear();
@@ -203,14 +203,14 @@ void ParticlesComponent3D::Pool::follow() {
         attached = std::move(world);
     }
 
-    std::shared_ptr<physics3d::World> found = services.physics.findTreeWorld(tree);
+    std::shared_ptr<physics3d::PhysicsWorld3D> found = services.physics.findTreeWorld(tree);
     if (found == bodies) {
         return;
     }
 
     bodies = std::move(found);
     for (const Entry& entry : entries) {
-        forEachEmitter(entry, [this](Emitter3D& emitter) { emitter.setCollisionWorld(bodies, emitter.getCollisionMask()); });
+        forEachEmitter(entry, [this](ParticleEmitter3D& emitter) { emitter.setCollisionWorld(bodies, emitter.getCollisionMask()); });
     }
 }
 

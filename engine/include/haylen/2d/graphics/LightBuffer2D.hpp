@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-#include "haylen/2d/lighting/Light.hpp"
+#include "haylen/2d/lighting/Light2D.hpp"
 #include "haylen/graphics/Buffer.hpp"
 
 namespace haylen::graphics2d {
@@ -12,13 +12,13 @@ namespace haylen::graphics2d {
 struct LightBuffer2D {
     static constexpr std::size_t kRecordSize = 144;
 
-    lighting2d::Light light{};
+    lighting2d::Light2D light{};
     graphics::Buffer lights{};
     graphics::Buffer arguments{};
     std::size_t offset = 0;
 
     // Returns the record of a point or spot light as the light program reads it, which `docs/2d/graphics.md` lays out. Throws `std::invalid_argument` for a directional light or a light with shadows, since a canvas places those for each light it draws, and what `Light::validate` throws.
-    [[nodiscard]] static std::array<std::byte, kRecordSize> pack(const lighting2d::Light& light);
+    [[nodiscard]] static std::array<std::byte, kRecordSize> pack(const lighting2d::Light2D& light);
 };
 
 } // namespace haylen::graphics2d

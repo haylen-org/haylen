@@ -16,8 +16,8 @@
 #include "haylen/2d/physics/BackendRegistry2D.hpp"
 #include "haylen/2d/physics/ContactListener2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
-#include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
@@ -445,7 +445,7 @@ TEST_F(BackendRegistry2DTest, GivesNewWorldsTheChosenBackendOnceItIsAddedAndNoOt
 // The world keeps the same contract with every backend: it checks the values before they reach the backend and reports what the backend found.
 TEST_F(BackendRegistry2DTest, GivesTheBackendOfAPluginOnlyCheckedValues) {
     RecordingBackend backend("acme", record);
-    World2D world({.subSteps = 6}, backend);
+    PhysicsWorld2D world({.subSteps = 6}, backend);
     EXPECT_EQ(world.getBackendName(), "acme");
     EXPECT_EQ(&world.getBackend(), &backend);
     EXPECT_EQ(record->simulations, 1);
@@ -478,7 +478,7 @@ TEST_F(BackendRegistry2DTest, APluginSwapsTheBackendOf2DPhysicsAndListensToConta
     backends.select("acme");
     nodes::NodesPlugin& worlds = fixture.engine().getService<nodes::NodesPlugin>();
     const std::shared_ptr<nodes::World> nodesWorld = worlds.createWorld();
-    const std::shared_ptr<World2D> world = physics.createWorld(*nodesWorld, {.gravity = {}});
+    const std::shared_ptr<PhysicsWorld2D> world = physics.createWorld(*nodesWorld, {.gravity = {}});
     EXPECT_EQ(world->getBackendName(), "acme");
     const std::shared_ptr<nodes::World> otherWorld = worlds.createWorld();
     EXPECT_EQ(physics.createWorld(*otherWorld, {}, backends.get("box2d"))->getBackendName(), "box2d");

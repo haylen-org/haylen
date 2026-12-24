@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/GltfDocument3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -61,12 +61,12 @@ class LightmapFile final {
     };
 
     // Takes the document that the reader made of the file and the JSON of the file, and returns the file with the lightmaps. The materials that draw on several pages, or on a page and on a mesh without one, become a material for each, and the animations of a material move all of them.
-    [[nodiscard]] static Written write(const gltf::Document& document, core::Json json, const Content& content);
+    [[nodiscard]] static Written write(const gltf::GltfDocument3D& document, core::Json json, const Content& content);
 
   private:
     using Owner = std::pair<std::optional<std::size_t>, std::size_t>;
 
-    LightmapFile(const gltf::Document& source, core::Json json, const Content& bake);
+    LightmapFile(const gltf::GltfDocument3D& source, core::Json json, const Content& bake);
 
     void addPages();
 
@@ -78,7 +78,7 @@ class LightmapFile final {
     void moveLights();
     void copyAnimations();
     void addGrids();
-    [[nodiscard]] std::size_t addFloats(gltf::Accessor::Type type, std::size_t count, const std::vector<float>& values);
+    [[nodiscard]] std::size_t addFloats(gltf::GltfAccessor3D::Type type, std::size_t count, const std::vector<float>& values);
     void addReflections();
 
     // Adds a node at the root of the scene that holds an extension in the middle of a room.
@@ -96,7 +96,7 @@ class LightmapFile final {
     [[nodiscard]] std::size_t getMaterial(std::optional<std::size_t> material, std::size_t page);
     [[nodiscard]] math::Vec4 getPlace(std::size_t node, std::size_t copy) const;
 
-    const gltf::Document& document;
+    const gltf::GltfDocument3D& document;
     const Content& content;
     GltfRepacker repacker;
     std::set<std::size_t> written;

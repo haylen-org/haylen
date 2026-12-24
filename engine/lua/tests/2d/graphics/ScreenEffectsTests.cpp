@@ -6,9 +6,9 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/SpriteBatch.hpp"
+#include "haylen/2d/graphics/SpriteBatch2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -20,7 +20,7 @@
 namespace haylen::lua::graphics2d {
 
 TEST(ScreenEffects2DTest, CameraFlashFadesOverWorldCanvases) {
-    haylen::graphics2d::Camera camera;
+    haylen::graphics2d::Camera2D camera;
     EXPECT_EQ(camera.getFlash().a, 0.0F);
     camera.flash(haylen::math::Color{1.0F, 1.0F, 1.0F, 0.8F}, 0.5F);
     EXPECT_FLOAT_EQ(camera.getFlash().a, 0.8F);
@@ -37,7 +37,7 @@ TEST(ScreenEffects2DTest, CameraFlashFadesOverWorldCanvases) {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         renderer.draw({.texture = texture});
-        renderer.beginWorld(haylen::graphics2d::Camera{});
+        renderer.beginWorld(haylen::graphics2d::Camera2D{});
         renderer.draw({.texture = texture});
     });
     // clang-format on
@@ -47,29 +47,29 @@ TEST(ScreenEffects2DTest, CameraFlashFadesOverWorldCanvases) {
 TEST(ScreenEffects2DTest, DistortionDrawsGoIntoTheMapOfCompositedCanvases) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
-    const haylen::graphics2d::DrawOrder bending{.distortion = 0.5F};
+    const haylen::graphics2d::DrawOrder2D bending{.distortion = 0.5F};
 
     // A plain canvas has no distortion map and skips the draws, and a composited one renders them in a pass of their own.
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats plain = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginWorld(haylen::graphics2d::Camera{});
+        renderer.beginWorld(haylen::graphics2d::Camera2D{});
         renderer.draw({.texture = texture, .order = bending});
         renderer.drawCircle({}, 20.0F, haylen::math::Color::white(), bending);
     });
     std::size_t visible = 0;
     const haylen::graphics2d::Renderer2D::Stats bent = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = haylen::graphics2d::PostProcess{.distortion = 32.0F}});
+        renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.postProcess = haylen::graphics2d::PostProcess2D{.distortion = 32.0F}});
         renderer.draw({.texture = texture});
         renderer.draw({.texture = texture, .order = bending});
-        renderer.drawBatch(texture, std::vector<haylen::graphics2d::SpriteInstance>(3, haylen::graphics2d::SpriteInstance{.size = {8.0F, 8.0F}}), bending);
+        renderer.drawBatch(texture, std::vector<haylen::graphics2d::SpriteInstance2D>(3, haylen::graphics2d::SpriteInstance2D{.size = {8.0F, 8.0F}}), bending);
         renderer.drawCircle({}, 20.0F, haylen::math::Color::white(), bending);
         renderer.visitDrawn([&](const haylen::graphics2d::Renderer2D::Drawn&) { ++visible; });
     });
     const haylen::graphics2d::Renderer2D::Stats flat = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = haylen::graphics2d::PostProcess{.distortion = 32.0F}});
+        renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.postProcess = haylen::graphics2d::PostProcess2D{.distortion = 32.0F}});
         renderer.draw({.texture = texture});
     });
     // clang-format on
@@ -84,7 +84,7 @@ TEST(ScreenEffects2DTest, DistortionDrawsGoIntoTheMapOfCompositedCanvases) {
     const auto bend = [&](float distance) {
         return test::FrameRenderer::renderOnce(fixture, [&, distance](haylen::core::Engine& engine) {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-            renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = haylen::graphics2d::PostProcess{.distortion = distance}});
+            renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.postProcess = haylen::graphics2d::PostProcess2D{.distortion = distance}});
             renderer.draw({.texture = texture, .order = bending});
         }).passes;
     };
@@ -92,8 +92,8 @@ TEST(ScreenEffects2DTest, DistortionDrawsGoIntoTheMapOfCompositedCanvases) {
     EXPECT_GT(bend(64.0F), bend(4.0F));
 
     haylen::graphics2d::Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
-    renderer.beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::white()});
-    const haylen::graphics2d::StaticSpriteBatch baked = renderer.createStaticBatch(texture, std::vector<haylen::graphics2d::SpriteInstance>(1, haylen::graphics2d::SpriteInstance{.size = {4.0F, 4.0F}}));
+    renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.ambientLight = haylen::math::Color::white()});
+    const haylen::graphics2d::StaticSpriteBatch2D baked = renderer.createStaticBatch(texture, std::vector<haylen::graphics2d::SpriteInstance2D>(1, haylen::graphics2d::SpriteInstance2D{.size = {4.0F, 4.0F}}));
     EXPECT_THROW(renderer.drawStatic(baked, bending), std::invalid_argument);
     EXPECT_THROW(renderer.drawText(*fixture.engine().getService<haylen::text::FontLibrary>().getDefaultFont(), "Bent", {}, {}, bending), std::invalid_argument);
     fixture.frames(1);
@@ -103,10 +103,10 @@ TEST(ScreenEffects2DTest, BloomAndBlurAddPassesAtHalfTheSize) {
     test::LuaFixture fixture;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
     // clang-format off
-    const auto render = [&](const haylen::graphics2d::PostProcess& post) {
+    const auto render = [&](const haylen::graphics2d::PostProcess2D& post) {
         return test::FrameRenderer::renderOnce(fixture, [&, post](haylen::core::Engine& engine) {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-            renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = post});
+            renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.postProcess = post});
             renderer.draw({.texture = texture});
         });
     };
@@ -133,11 +133,11 @@ TEST(ScreenEffects2DTest, BloomAndBlurAddPassesAtHalfTheSize) {
     const haylen::graphics::Texture wrong = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(16, 16, haylen::math::Color::white()));
     EXPECT_EQ(render({.colorLut = lut, .colorLutStrength = 0.5F}).passes, plain.passes);
     haylen::graphics2d::Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
-    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = haylen::graphics2d::PostProcess{.colorLut = wrong}}), std::invalid_argument);
-    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = haylen::graphics2d::PostProcess{.colorLut = lut, .colorLutStrength = 2.0F}}), std::invalid_argument);
-    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = haylen::graphics2d::PostProcess{.bloomRadius = 0.0F}}), std::invalid_argument);
-    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = haylen::graphics2d::PostProcess{.blur = -1.0F}}), std::invalid_argument);
-    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera{}, {.postProcess = haylen::graphics2d::PostProcess{.grain = 1.5F}}), std::invalid_argument);
+    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.postProcess = haylen::graphics2d::PostProcess2D{.colorLut = wrong}}), std::invalid_argument);
+    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.postProcess = haylen::graphics2d::PostProcess2D{.colorLut = lut, .colorLutStrength = 2.0F}}), std::invalid_argument);
+    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.postProcess = haylen::graphics2d::PostProcess2D{.bloomRadius = 0.0F}}), std::invalid_argument);
+    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.postProcess = haylen::graphics2d::PostProcess2D{.blur = -1.0F}}), std::invalid_argument);
+    EXPECT_THROW(renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.postProcess = haylen::graphics2d::PostProcess2D{.grain = 1.5F}}), std::invalid_argument);
 }
 
 TEST(ScreenEffects2DTest, SpriteEffectsDrawInOneCallPerTexture) {
@@ -146,14 +146,14 @@ TEST(ScreenEffects2DTest, SpriteEffectsDrawInOneCallPerTexture) {
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginWorld(haylen::graphics2d::Camera{});
+        renderer.beginWorld(haylen::graphics2d::Camera2D{});
 
         for (int index = 0; index < 4; ++index) {
             renderer.draw({.texture = texture, .position = {static_cast<float>(index) * 20.0F, 0.0F}, .effect = {.dissolve = 0.25F * static_cast<float>(index), .outlineWidth = 2.0F, .glowSize = static_cast<float>(index) * 3.0F}});
         }
 
         renderer.draw({.texture = texture});
-        renderer.beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::black()});
+        renderer.beginWorld(haylen::graphics2d::Camera2D{}, {.ambientLight = haylen::math::Color::black()});
         renderer.draw({.texture = texture, .effect = {.glowSize = 8.0F, .glowColor = haylen::math::Color{1.0F, 0.8F, 0.2F, 1.0F}}});
     });
     // clang-format on

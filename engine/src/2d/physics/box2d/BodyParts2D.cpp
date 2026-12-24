@@ -111,7 +111,7 @@ void BodyParts2D::buildChild(const CollisionShape2D::Child& child, std::uint32_t
     buildPart(*child.shape, child.position, child.rotation, child.material.value_or(record.material), child.filter.value_or(record.filter), sensor, index);
 }
 
-void BodyParts2D::buildPart(const CollisionShape2D& shape, math::Vec2 position, float rotation, const Material2D& material, const CollisionFilter2D& filter, bool sensor, std::optional<std::uint32_t> child) {
+void BodyParts2D::buildPart(const CollisionShape2D& shape, math::Vec2 position, float rotation, const PhysicsMaterial2D& material, const CollisionFilter2D& filter, bool sensor, std::optional<std::uint32_t> child) {
     const float scale = simulation.getScale();
     const b2BodyId body = b2LoadBodyId(id);
     b2ShapeDef def = Converter2D::toShapeDef(material, filter, sensor, simulation.bodyShapes.at(id).events, scale);
@@ -167,7 +167,7 @@ void BodyParts2D::buildPart(const CollisionShape2D& shape, math::Vec2 position, 
 }
 
 // Box2D skips the pre-solve callback of a contact it recycles, so the contacts of a body with a one-way part never recycle, and the platform decides about each of them in every step.
-void BodyParts2D::applyOneWay(b2ShapeId part, const Material2D& material, float rotation) {
+void BodyParts2D::applyOneWay(b2ShapeId part, const PhysicsMaterial2D& material, float rotation) {
     if (material.oneWay) {
         simulation.oneWayShapes[b2StoreShapeId(part)] = {.direction = material.oneWay->getNormalized().rotated(rotation)};
         b2Body_EnableContactRecycling(b2LoadBodyId(id), false);
@@ -278,7 +278,7 @@ void BodyParts2D::update() {
     for (const b2ShapeId part : read(id)) {
         const std::optional<std::uint32_t> index = Converter2D::toChild(part);
         const CollisionShape2D::Child* child = index ? &children[*index] : nullptr;
-        const Material2D material = child != nullptr && child->material ? *child->material : record.material;
+        const PhysicsMaterial2D material = child != nullptr && child->material ? *child->material : record.material;
         const CollisionFilter2D filter = child != nullptr && child->filter ? *child->filter : record.filter;
         const float rotation = child != nullptr ? child->rotation : 0.0F;
 

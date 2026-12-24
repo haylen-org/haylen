@@ -647,7 +647,7 @@ void Skeleton2D::describe(core::TypeBuilder<Skeleton2D>& type) {
     type.name("Skeleton2D");
 }
 
-Skeleton2D Skeleton2D::parse(const core::Json& document, std::string_view file, std::shared_ptr<const SpriteAtlas> frames) {
+Skeleton2D Skeleton2D::parse(const core::Json& document, std::string_view file, std::shared_ptr<const SpriteAtlas2D> frames) {
     if (!frames) {
         throw std::invalid_argument("The skeleton \"" + std::string(file) + "\" needs the atlas its attachments show.");
     }

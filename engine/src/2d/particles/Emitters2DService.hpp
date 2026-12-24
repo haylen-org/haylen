@@ -1,11 +1,11 @@
 #pragma once
 
-#include "haylen/2d/particles/Effect.hpp"
-#include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/Emitters2DClient.hpp"
 #include "haylen/2d/particles/Emitters2DProvider.hpp"
+#include "haylen/2d/particles/ParticleEffect2D.hpp"
+#include "haylen/2d/particles/ParticleEmitter2D.hpp"
+#include "haylen/2d/particles/ParticleSystem2D.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
-#include "haylen/2d/particles/System.hpp"
 #include "particles/EmittersService.hpp"
 
 namespace haylen::particles2d {
@@ -15,8 +15,8 @@ struct EmitterTypes2D {
     using Provider = Emitters2DProvider;
     using Client = Emitters2DClient;
     using Plugin = Particles2DPlugin;
-    using Effect = particles2d::Effect;
-    using Emitter = particles2d::Emitter;
+    using Effect = particles2d::ParticleEffect2D;
+    using Emitter = particles2d::ParticleEmitter2D;
 
     [[nodiscard]] static bool isEmitting(const Emitter& emitter) noexcept {
         return emitter.emitting;

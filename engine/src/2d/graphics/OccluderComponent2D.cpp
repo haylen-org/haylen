@@ -4,14 +4,14 @@
 #include <utility>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/2d/nodes/NodePlacement2D.hpp"
 
 namespace haylen::graphics2d {
 
 OccluderComponent2D::OccluderComponent2D(core::TypeRegistry& types) : ComponentType(types.add<Settings>()) {}
 
 void OccluderComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
-    using Occluder = lighting2d::Occluder;
+    using Occluder = lighting2d::Occluder2D;
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     type.name("OccluderComponent2D");
     type.defaults();
@@ -39,7 +39,7 @@ void OccluderComponent2D::Pool::remove(std::size_t index) {
 }
 
 void OccluderComponent2D::Pool::apply(std::size_t index) {
-    const lighting2d::Occluder& occluder = entries[index].occluder;
+    const lighting2d::Occluder2D& occluder = entries[index].occluder;
     if (!occluder.points.empty()) {
         occluder.validate();
     }
@@ -52,13 +52,13 @@ void OccluderComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
 
 void OccluderComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 
-const lighting2d::Occluder* OccluderComponent2D::Pool::place(std::size_t index, const nodes2d::WorldState2D& world) {
-    lighting2d::Occluder& occluder = entries[index].occluder;
+const lighting2d::Occluder2D* OccluderComponent2D::Pool::place(std::size_t index, const nodes2d::WorldState2D& world) {
+    lighting2d::Occluder2D& occluder = entries[index].occluder;
     if (occluder.points.empty()) {
         return nullptr;
     }
 
-    const nodes2d::Placement2D placement = nodes2d::Placement2D::of(world.transform);
+    const nodes2d::NodePlacement2D placement = nodes2d::NodePlacement2D::of(world.transform);
     occluder.position = placement.position;
     occluder.rotation = placement.rotation;
     occluder.scale = placement.scale;
@@ -66,7 +66,7 @@ const lighting2d::Occluder* OccluderComponent2D::Pool::place(std::size_t index, 
 }
 
 bool OccluderComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world, const math::Rect2D&) {
-    const lighting2d::Occluder* occluder = place(index, world);
+    const lighting2d::Occluder2D* occluder = place(index, world);
     if (occluder == nullptr) {
         return false;
     }

@@ -9,14 +9,14 @@
 namespace haylen::graphics2d {
 
 // Slots draw in draw order, and neighbouring slots of one blend mode go into one mesh draw.
-void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Pose2D& pose, const DrawOrder& order) {
+void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Pose2D& pose, const DrawOrder2D& order) {
     const animation2d::Skeleton2D& skeleton = pose.getSkeleton();
     const graphics::Texture& texture = skeleton.getAtlas().getTexture();
     vertices.clear();
     indices.clear();
 
     // The attachments meet edge to edge and end in the margins of their images, so they keep hard edges.
-    DrawOrder run = order;
+    DrawOrder2D run = order;
     for (const std::size_t slot : pose.getDrawOrder()) {
         if (!hasGeometry(pose.getSlotPose(slot).attachment)) {
             continue;
@@ -53,7 +53,7 @@ math::Rect2D SkeletonRenderer2D::getBounds(const animation2d::Pose2D& pose) {
     }
 
     math::Rect2D bounds = math::Rect2D::fromCenter(vertices.front().position, {});
-    for (const MeshVertex& vertex : vertices) {
+    for (const MeshVertex2D& vertex : vertices) {
         bounds = bounds.merged(math::Rect2D::fromCenter(vertex.position, {}));
     }
 
@@ -65,7 +65,7 @@ void SkeletonRenderer2D::appendSlot(const animation2d::Pose2D& pose, std::size_t
     const animation2d::Skeleton2D& skeleton = pose.getSkeleton();
     const animation2d::Pose2D::SlotPose& slotPose = pose.getSlotPose(slot);
     const animation2d::Skeleton2D::Attachment& attachment = *slotPose.attachment;
-    const animation2d::SpriteFrame& frame = skeleton.getAtlas().getFrame(attachment.frame);
+    const animation2d::SpriteFrame2D& frame = skeleton.getAtlas().getFrame(attachment.frame);
     const math::Vec2 textureSize = skeleton.getAtlas().getTexture().getSize();
     const math::Color tint = pose.color * slotPose.color * attachment.color;
     const math::Transform2D& bone = pose.getBoneWorld(skeleton.getSlots()[slot].bone);

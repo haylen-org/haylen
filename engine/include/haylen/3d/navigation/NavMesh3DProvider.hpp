@@ -1,12 +1,12 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `72bb0e592bb802b504d7ab35763e705f34fcbb1f452a254743279d7c0d0e63f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `c5251f2bcea867c1306cbf15db24e60e1bbc16e0692ddccab7ad046b76781435`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/3d/navigation/Crowd3DClient.hpp"
-#include "haylen/3d/navigation/Geometry3D.hpp"
 #include "haylen/3d/navigation/Link3D.hpp"
+#include "haylen/3d/navigation/NavGeometry3D.hpp"
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractArguments.hpp"
@@ -65,7 +65,7 @@ class NavMesh3DProvider {
     [[nodiscard]] virtual std::uint32_t addLink(const Link3D& link) = 0;
     [[nodiscard]] virtual bool removeLink(std::uint32_t id) = 0;
     [[nodiscard]] virtual NavMesh3DClient::FoundLink getLink(std::uint32_t id) = 0;
-    virtual void rebuild(const Geometry3D& geometry, haylen::math::Box3D area) = 0;
+    virtual void rebuild(const NavGeometry3D& geometry, haylen::math::Box3D area) = 0;
     virtual void update() = 0;
     virtual void whenUpToDate(HaylenCallback done) noexcept = 0;
     virtual void readTriangles(HaylenSink triangles) noexcept = 0;
@@ -199,11 +199,11 @@ class NavMesh3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "getLink", {}}, [&] { *result = NavMesh3DClient::FoundLink::toC(static_cast<NavMesh3DProvider*>(self)->getLink(id)); });
     }
 
-    static HaylenResult rebuildEntry(void* self, const HaylenNavigation3DGeometry3D* geometry, HaylenBox3D area, HaylenError* error) noexcept {
+    static HaylenResult rebuildEntry(void* self, const HaylenNavigation3DNavGeometry3D* geometry, HaylenBox3D area, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "rebuild", {{geometry == nullptr ? nullptr : &geometry->header, HAYLEN_NAVIGATION3D_GEOMETRY3D_TYPE, "haylen.navigation3d.Geometry3D"}}}, [&] {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "rebuild", {{geometry == nullptr ? nullptr : &geometry->header, HAYLEN_NAVIGATION3D_NAV_GEOMETRY3D_TYPE, "haylen.navigation3d.NavGeometry3D"}}}, [&] {
             haylen::core::ContractChain::requireKnown(geometry->header.next, static_cast<NavMesh3DProvider*>(self)->getKnownChains(), NavMesh3DClient::kName, "rebuild");
-            static_cast<NavMesh3DProvider*>(self)->rebuild(Geometry3D::fromC(*geometry), haylen::core::ContractValues::fromC(area));
+            static_cast<NavMesh3DProvider*>(self)->rebuild(NavGeometry3D::fromC(*geometry), haylen::core::ContractValues::fromC(area));
         });
         // clang-format on
     }

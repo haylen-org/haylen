@@ -7,9 +7,9 @@
 #include <utility>
 #include <vector>
 
-#include "2d/physics/OwnerBinding.hpp"
+#include "2d/physics/Owner2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
-#include "2d/tiled/TiledBinding.hpp"
+#include "2d/tiled/Tiled2DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -43,13 +43,13 @@ bool TileCollision2DBinding::OwnerLink::isConnected() const noexcept {
 }
 
 int TileCollision2DBinding::addTileCollision(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
+    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
     const std::shared_ptr<haylen::tiled::Map2D>& map = lua::Userdata::checkShared<haylen::tiled::Map2D>(L, 2);
     const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kOptionFields}));
 
     auto collision = std::make_shared<Scripted>(world, std::make_shared<haylen::physics2d::TileCollision2D>(*world, map));
     lua::Userdata::emplace<Scripted>(L, collision);
-    OwnerBinding<haylen::physics2d::TileCollision2D>::keep(L);
+    Owner2DBinding<haylen::physics2d::TileCollision2D>::keep(L);
     if (owner != 0) {
         lua::Owners::pushWeakTable(L, kCollisions, "v");
         lua_pushvalue(L, -2);
@@ -63,7 +63,7 @@ int TileCollision2DBinding::addTileCollision(lua_State* L) {
 }
 
 haylen::physics2d::TileCollision2D& TileCollision2DBinding::check(lua_State* L) {
-    return OwnerBinding<haylen::physics2d::TileCollision2D>::check(L, "tile collision");
+    return Owner2DBinding<haylen::physics2d::TileCollision2D>::check(L, "tile collision");
 }
 
 int TileCollision2DBinding::bodies(lua_State* L) {
@@ -79,7 +79,7 @@ int TileCollision2DBinding::update(lua_State* L) {
 }
 
 void TileCollision2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Scripted>(L).function("bodies", &lua::Binding::native<&bodies>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::TileCollision2D>::isValid>).function("update", &lua::Binding::native<&update>).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::TileCollision2D>::destroy>).install();
+    lua::ClassBuilder<Scripted>(L).function("bodies", &lua::Binding::native<&bodies>).property("valid", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::TileCollision2D>::isValid>).function("update", &lua::Binding::native<&update>).function("destroy", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::TileCollision2D>::destroy>).install();
 }
 
 } // namespace haylen::lua::physics2d
