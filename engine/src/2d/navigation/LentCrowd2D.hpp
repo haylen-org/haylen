@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "haylen/2d/navigation/Crowd2D.hpp"
 #include "haylen/2d/navigation/Crowd2DProvider.hpp"
@@ -42,6 +43,8 @@ class LentCrowd2D final : public Crowd2DProvider {
 
     std::unique_ptr<Crowd2D> crowd;
     core::JobSystem* jobs;
+    std::vector<Crowd2DClient::AgentMotion> motions;
+    std::vector<Crowd2D::LinkEntry> linkEntries;
 };
 
 } // namespace haylen::navigation2d

@@ -78,6 +78,24 @@ class Indexes2DServiceTest : public ::testing::Test {
         ids += (ids.empty() ? "" : ",") + std::to_string(entry.id);
     }
 
+    // Keeps the ids that a query writes, asks the index again as the first one comes and then releases it.
+    struct NestedQuery {
+        Indexes2DClient indexes;
+        HaylenHandle index = 0;
+        std::string ids{};
+        std::string nested{};
+    };
+
+    static void queryAgain(void* user, const void* item) {
+        auto& query = *static_cast<NestedQuery*>(user);
+        if (query.ids.empty()) {
+            query.indexes.query(query.index, {30.0F, 0.0F, 70.0F, 10.0F}, HaylenSink{.write = &Indexes2DServiceTest::collectEntry, .user = &query.nested});
+            query.indexes.release(query.index);
+        }
+
+        collectEntry(&query.ids, item);
+    }
+
     static void collectHit(void* user, const void* item) {
         const Indexes2DClient::Hit hit = Indexes2DClient::Hit::fromC(*static_cast<const HaylenSpatial2DIndexes2DHit*>(item));
         auto& hits = *static_cast<std::string*>(user);
@@ -122,6 +140,17 @@ TEST_F(Indexes2DServiceTest, EveryStructureOfBoxesAnswersTheSameQueries) {
         indexes.release(index);
         EXPECT_EQ(resultOf([&] { static_cast<void>(indexes.getCount(index)); }), HAYLEN_RESULT_STALE);
     }
+}
+
+TEST_F(Indexes2DServiceTest, AnswersAQueryWholeWhileItsSinkAsksAgainAndReleasesTheIndex) {
+    NestedQuery query{.indexes = indexes, .index = indexes.create(0, optionsOf(Indexes2DClient::Structure::AabbTree))};
+    for (std::uint64_t id = 1; id <= 3; ++id) {
+        indexes.set(query.index, id, {static_cast<float>(id - 1) * 40.0F, 0.0F, 10.0F, 10.0F});
+    }
+
+    indexes.query(query.index, {-5.0F, 0.0F, 60.0F, 10.0F}, HaylenSink{.write = &Indexes2DServiceTest::queryAgain, .user = &query});
+    EXPECT_EQ(query.nested, "2,3");
+    EXPECT_EQ(query.ids, "1,2");
 }
 
 TEST_F(Indexes2DServiceTest, AKdTreeOfCirclesAnswersOnceItIsBuilt) {

@@ -61,14 +61,14 @@ class Indexes2DService final : public Indexes2DProvider {
     // Makes the structure that the options name, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for options that it refuses.
     [[nodiscard]] static std::variant<AabbTree2D, HashGrid2D, KdTree2D, QuadTree> make(const Indexes2DClient::Options& options);
 
-    // Returns the index of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended.
-    [[nodiscard]] Index& find(HaylenHandle index);
+    // Returns the index of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended. A query holds its index until its last answer crossed, since the sink that takes them may release it.
+    [[nodiscard]] std::shared_ptr<Index> find(HaylenHandle index);
 
     // Runs a query of an index into its list of ids and writes each id into the sink, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a k-d tree changed since its last build.
     template <typename Query> static void writeIds(Index& found, HaylenSink entries, const Query& query);
 
     core::Engine* engine = nullptr;
-    std::map<HaylenHandle, std::unique_ptr<Index>> indexes;
+    std::map<HaylenHandle, std::shared_ptr<Index>> indexes;
     HaylenHandle next = 1;
 };
 

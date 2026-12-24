@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "3d/navigation/ContractTypes3D.hpp"
+#include "core/SinkList.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -40,9 +41,12 @@ bool LentCrowd3D::hasAgent(std::uint32_t agent) noexcept {
 void LentCrowd3D::readAgents(HaylenSink agents) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [this, agents] {
+        motions.clear();
         for (const Crowd3D::AgentId agent : crowd->getAgents()) {
-            ContractTypes3D::write(agents, Crowd3DClient::AgentMotion{.agent = agent, .position = crowd->getPosition(agent), .velocity = crowd->getVelocity(agent)});
+            motions.push_back({.agent = agent, .position = crowd->getPosition(agent), .velocity = crowd->getVelocity(agent)});
         }
+
+        core::SinkList::write(motions, [agents](const Crowd3DClient::AgentMotion& motion) { ContractTypes3D::write(agents, motion); });
     });
     // clang-format on
 }
@@ -90,9 +94,8 @@ Crowd3DClient::AgentFacts LentCrowd3D::getAgent(std::uint32_t agent) {
 void LentCrowd3D::readLinkEntries(HaylenSink entries) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [this, entries] {
-        for (const Crowd3D::LinkEntry& entry : crowd->getLinkEntries()) {
-            ContractTypes3D::write(entries, ContractTypes3D::toContract(entry));
-        }
+        linkEntries = crowd->getLinkEntries();
+        core::SinkList::write(linkEntries, [entries](const Crowd3D::LinkEntry& entry) { ContractTypes3D::write(entries, ContractTypes3D::toContract(entry)); });
     });
     // clang-format on
 }
