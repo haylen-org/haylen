@@ -64,7 +64,9 @@ function SlotGrid:drop(event)
         return
     end
     if target == 'chest' then
-        table.insert(self.chest, math.min(tonumber(event.item:match('%d+')), #self.chest + 1), item)
+        -- A drop without a row lands at the end of the chest.
+        local index = event.item and tonumber(event.item:match('%d+')) or #self.chest + 1
+        table.insert(self.chest, math.min(index, #self.chest + 1), item)
     else
         local displaced = self[target][event.item]
         self[target][event.item] = item
@@ -105,7 +107,7 @@ function SlotGrid:enter()
                 end},
             }),
             layout.section('Chest', {width = 460,
-                ui.list{id = 'chest', draggable = true, items = self:chestItems(), onDrop = onDrop},
+                ui.list{id = 'chest', draggable = true, minHeight = ui.themeMetric('listRowHeight') * 4, items = self:chestItems(), onDrop = onDrop},
             }),
         }},
     }

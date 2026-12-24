@@ -8,6 +8,7 @@
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ItemStack.hpp"
+#include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 
@@ -32,43 +33,51 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
         drag.release(press->position);
     }
 
-    // A target under the pointer that accepts the type of the drag takes it once the pointer let go of it over it.
-    const bool accepted = drag.isAcceptedBy(common.accepts);
-    if (accepted && drag.isDragged() && component.getPointerState().isOver() && bounds.contains(drag.getPosition())) {
-        result.hovering = true;
-        if (drag.isDropping()) {
-            result.dropped = std::pair{drag.getPayload().source, drag.getPayload().item};
-            drag.takeDrop();
-        }
-    }
-
     // Accept picks the focused entry up, and accept on another entry that accepts its type drops it there. Accept on the carried entry puts it back, and a target that does not accept the type keeps it carried.
-    FocusNavigator& focus = context.getFocus();
-    result.hovering = result.hovering || (accepted && drag.isCarried() && focus.getFocusedTarget() == item);
-    if (item == 0 || !focus.isActivated(item) || !carries || drag.isDragged()) {
-        return result;
-    }
-
-    if (!drag.isCarried()) {
-        if (common.draggable) {
-            drag.carry(payload);
-            result.picked = true;
-        }
-
-        return result;
-    }
-
-    if (drag.isFrom(component.getId(), entry)) {
+    const bool activated = carries && context.getFocus().isActivated(item) && !drag.isDragged();
+    const bool carried = drag.isCarried();
+    if (activated && carried && drag.isFrom(component.getId(), entry)) {
         drag.cancel();
         return result;
     }
 
-    if (accepted) {
+    const Result received = receive(context, component, item, bounds);
+    result.hovering = received.hovering;
+    result.dropped = received.dropped;
+    if (activated && !carried && common.draggable) {
+        drag.carry(payload);
+        result.picked = true;
+    }
+
+    return result;
+}
+
+DragAndDrop::Result DragAndDrop::receive(Context& context, const Component& component, ItemStack::Id part, const math::Rect2D& bounds) {
+    Result result;
+    DragSession& drag = context.getDrag();
+    if (!drag.isAcceptedBy(component.getCommon().accepts)) {
+        return result;
+    }
+
+    // The pointer drops what it drags where it lets go, and accept drops what the focus carries on the part that has the focus.
+    const FocusNavigator& focus = context.getFocus();
+    const bool pointed = drag.isDragged() && component.getPointerState().isOver() && bounds.contains(drag.getPosition());
+    const bool focused = drag.isCarried() && part != 0 && focus.getFocusedTarget() == part;
+    result.hovering = pointed || focused;
+
+    if ((pointed && drag.isDropping()) || (focused && focus.isActivated(part))) {
         result.dropped = std::pair{drag.getPayload().source, drag.getPayload().item};
         drag.takeDrop();
     }
 
     return result;
+}
+
+void DragAndDrop::drawMark(Context& context, const math::Rect2D& bounds, float radius) {
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    Surfaces::outline(painter, bounds, context.getColor(Theme::Color::Accent), radius, context.getMetric(Theme::Metric::FocusWidth));
+    context.play(list);
 }
 
 // The picture draws in the drag layer above every GUI, centered where the entry would be if it followed the pointer from where the press took it, but never so far that the pointer leaves it, on a panel that lets what lies under it show through.

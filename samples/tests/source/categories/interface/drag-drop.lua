@@ -8,7 +8,7 @@ local layout = require('categories.interface.layout')
 local DragDrop = haylen.class('DragDrop', Test)
 
 DragDrop.code = [[
-ui.list{id = 'stall', draggable = true, items = fruit, onDrop = move}  -- Rows give and take payloads of the type 'item'.
+ui.list{id = 'stall', draggable = true, minHeight = 160, items = fruit, onDrop = move}  -- Without an "item" the drop is at the end of the list.
 ui.slotGrid{id = 'crate', columns = 3, slots = slots, onDrop = move}
 ui.card{id = 'bin', accepts = {'item'}, style = {dropTarget = {background = 'dangerBackground'}},
     onDrop = function(event) remove(event.source, event.sourceItem) end}
@@ -69,8 +69,10 @@ function DragDrop:move(event)
             table.insert(self.lists.stall, displaced)
         end
     else
-        local index = tonumber(event.item:match('%d+'))
-        table.insert(self.lists[event.id], math.min(index, #self.lists[event.id] + 1), icon)
+        -- A drop without a row lands at the end of the list.
+        local list = self.lists[event.id]
+        local index = event.item and tonumber(event.item:match('%d+')) or #list + 1
+        table.insert(list, math.min(index, #list + 1), icon)
     end
     self:refresh()
     self:status('Moved the ' .. DragDrop.names[icon]:lower() .. ' to the ' .. event.id .. '.')
@@ -94,14 +96,16 @@ function DragDrop:enter()
     local function move(event)
         self:move(event)
     end
+    -- The lists keep room for four rows, so an item also drops under the last row, and into a list that lost every row.
+    local listHeight = ui.themeMetric('listRowHeight') * 4
     self:frame{
         hint = 'Drag fruit between the stall, the basket and the crate, or into the bin. The stone only drops in the quarry. With keys, a gamepad or a remote, Enter or the south button picks up and drops, and Escape puts back.',
         code = DragDrop.code,
         focus = 'stall',
         content = {layout.columns{
             justify = 'center',
-            layout.section('Stall', {width = 280, ui.list{id = 'stall', draggable = true, items = self:items('stall'), onDrop = move}}),
-            layout.section('Basket', {width = 280, ui.list{id = 'basket', draggable = true, items = self:items('basket'), onDrop = move}}),
+            layout.section('Stall', {width = 280, ui.list{id = 'stall', draggable = true, minHeight = listHeight, items = self:items('stall'), onDrop = move}}),
+            layout.section('Basket', {width = 280, ui.list{id = 'basket', draggable = true, minHeight = listHeight, items = self:items('basket'), onDrop = move}}),
             layout.section('Crate', {ui.slotGrid{id = 'crate', columns = 3, slots = self:slots(), onDrop = move}}),
             layout.section('Yard', {ui.column{gap = 16,
                 ui.card{id = 'bin', width = 200, height = 96, accepts = {'item'}, accessibilityLabel = 'Bin', style = {dropTarget = {background = 'dangerBackground'}}, onDrop = function(event)

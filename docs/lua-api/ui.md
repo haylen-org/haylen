@@ -1709,11 +1709,12 @@ A list shows rows of items, each as tall as the theme `listRowHeight` metric, wi
 
 A draggable list moves its rows the way a [slot grid](#uislotgridproperties) moves slots:
 
-- The pointer drags a row onto a row or a slot of any list or slot grid.
+- The pointer drags a row onto a row or a slot of any list or slot grid. It also drops on the free room under the last row of a list, which is the end of that list.
+- A draggable list without rows keeps the height of one row, so it takes a drop too. A `height` or a `minHeight` gives it more room.
 - A finger picks a row up once it held it for the theme `longPressDuration`, since a finger that moves at once scrolls.
 - A dragged row near an end of a `scroll` or a `collection` around it scrolls that area, faster the closer it gets, so it reaches any row.
 - The keyboard, gamepads and remotes carry a row with accept. Accept on a row that is not selected selects it and reports `select`. Accept on the selected row picks it up. So players without a pointer can both choose rows and carry them.
-- While a row is carried, accept on another row drops it there. Accept on the carried row, or `uiCancel`, puts it back.
+- While a row is carried, accept on another row drops it there. A list without rows that accepts the row takes the focus then, so accept drops the row there as well. Accept on the carried row, or `uiCancel`, puts it back.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1725,7 +1726,7 @@ A draggable list moves its rows the way a [slot grid](#uislotgridproperties) mov
 | --- | --- | --- |
 | `select` | `item` | The player pressed a row or chose it with accept. |
 | `dragStart` | `item` | A draggable list: the player picked up or started to drag the row `item`. |
-| `drop` | `item`, `source`, `sourceItem` | A draggable list: an item landed on the row `item`. The value `source` is the id of the node the item left, and `sourceItem` is its row or slot id there. |
+| `drop` | `item`, `source`, `sourceItem` | An item landed on the row `item`, or at the end of the list without an `item`: on the free room under the last row or on a list without rows. The value `source` is the id of the node the item left, and `sourceItem` is its row or slot id there. |
 
 ```lua
 local ui = require('haylen.ui')
@@ -1813,12 +1814,12 @@ ui.mount(ui.table{
 
 A slot grid is a grid of square slots that hold pictures and counts, such as an inventory, a chest or a hotbar. Every slot takes the focus. A click or a tap selects a slot and reports `select`, with the slot id as `item`. The player moves items between slots:
 
-- The pointer drags the item of a slot onto another slot, or onto a row of any slot grid or draggable list, in the same GUI or another one.
+- The pointer drags the item of a slot onto another slot, or onto any slot grid or draggable list, in the same GUI or another one.
 - A finger picks an item up once it held it for the theme `longPressDuration`.
 - A dragged item near an end of a `scroll` or a `collection` around it scrolls that area.
 - The keyboard, gamepads and remotes carry an item. Accept picks the focused slot up, the focus moves, and accept drops it on another slot. Accept on the carried slot, or `uiCancel`, puts it back.
 
-The grid only reports moves, so the app moves its items and sets the new slots. Picking up reports `dragStart`, with the slot id as `item`. A drop reports `drop` on the node it lands on. Its `item` is the slot or row it lands on. Its `source` is the id of the node the item left, and `sourceItem` is its slot or row there.
+The grid only reports moves, so the app moves its items and sets the new slots. Picking up reports `dragStart`, with the slot id as `item`. A drop reports `drop` on the node it lands on. Its `item` is the slot or row it lands on, which the end of a list leaves out. Its `source` is the id of the node the item left, and `sourceItem` is its slot or row there.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

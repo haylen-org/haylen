@@ -44,11 +44,11 @@ class List final : public Component {
         }
     };
 
-    // An entry that the person dropped on a row: the row, the id of the list or slot grid that the entry came from and the entry there.
+    // An entry that the person dropped on the list: the row that it landed on, or none for the free room under the rows, which is the end of the list, the id of the list or slot grid that the entry came from and the entry there.
     struct Dropped {
         static constexpr std::string_view kName = "drop";
 
-        std::string item;
+        std::optional<std::string> item;
         std::string source;
         std::string sourceItem;
 
@@ -85,6 +85,9 @@ class List final : public Component {
     [[nodiscard]] std::pair<std::size_t, std::size_t> findRowRange(const Context& context, const math::Rect2D& bounds, float height) const;
     void drawRow(Context& context, const math::Rect2D& bounds, float height, std::size_t index, std::string_view focused);
 
+    // Takes the drops on the free room under the last row, which is the whole of an empty list, as the end of the list.
+    void drawEnd(Context& context, const math::Rect2D& bounds, float height);
+
     std::vector<ChoiceItem> items;
     std::string selected;
     std::string dragging;
@@ -92,6 +95,9 @@ class List final : public Component {
     // The row that had the focus in the last frame, which draws even outside the view so the focus stays on it.
     std::optional<std::size_t> remembered;
     ShownRows shown;
+
+    // Whether the focus carried a payload over the list without rows in the last frame.
+    bool endFocused = false;
 };
 
 } // namespace haylen::ui

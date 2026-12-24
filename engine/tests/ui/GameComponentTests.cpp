@@ -487,6 +487,67 @@ TEST_F(GameComponentTest, DragsAndCarriesItemsBetweenSlotsAndLists) {
     EXPECT_FALSE(getUi().getDrag().isCarried());
 }
 
+// A draggable list takes a drop everywhere inside its bounds, and a drop beside its rows names none, which is the end of the list.
+TEST_F(GameComponentTest, DropsAtTheEndOfAList) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "gap": 20, "children": [
+        {"kind": "slotGrid", "id": "bag", "align": "start", "columns": 2, "slots": [{"id": "s1", "count": 3}, {"id": "s2"}]},
+        {"kind": "list", "id": "empty", "draggable": true},
+        {"kind": "list", "id": "chest", "height": 200, "draggable": true, "items": [{"id": "gold", "text": "Gold"}]}
+    ]})");
+    // clang-format on
+    const float size = getMetric(Theme::Metric::SlotSize);
+    const float row = getMetric(Theme::Metric::ListRowHeight);
+    const math::Rect2D bag = getBounds(*gui, "bag");
+    const math::Vec2 slot{bag.x + size * 0.5F, bag.y + size * 0.5F};
+    const math::Rect2D empty = getBounds(*gui, "empty");
+    ASSERT_EQ(empty.height, row);
+
+    drag(slot, empty.getCenter());
+    ASSERT_EQ(count("drop"), 1U);
+    EXPECT_EQ(findLastEvent("drop").id, "empty");
+    EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"source", "bag"}, {"sourceItem", "s1"}}));
+
+    const math::Rect2D chest = getBounds(*gui, "chest");
+    drag(slot, {chest.getCenter().x, chest.getBottom() - row * 0.5F});
+    ASSERT_EQ(count("drop"), 2U);
+    EXPECT_EQ(findLastEvent("drop").id, "chest");
+    EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"source", "bag"}, {"sourceItem", "s1"}}));
+}
+
+// The focus reaches a list without rows only while it carries an item that the list takes, and stays in the list once the drop brought its row.
+TEST_F(GameComponentTest, CarriesAnItemIntoAnEmptyList) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "gap": 20, "children": [
+        {"kind": "slotGrid", "id": "bag", "align": "start", "columns": 1, "slots": [{"id": "s1", "count": 3}]},
+        {"kind": "list", "id": "chest", "draggable": true},
+        {"kind": "button", "id": "done", "text": "Done"}
+    ]})");
+
+    // The app gives the list the row while it hears the drop.
+    const core::Connection filled = getUi().events.connect([&gui](Gui&, const NodeEvent& event) {
+        if (event.getName() == "drop") {
+            gui->set("chest", {{"items", core::Json::parse(R"([{"id": "gold", "text": "Gold"}])")}});
+        }
+    });
+    // clang-format on
+
+    focus(*gui, "bag");
+    key(input::Key::Down);
+    EXPECT_TRUE(isFocused(*gui, "done"));
+
+    key(input::Key::Up);
+    key(input::Key::Enter);
+    ASSERT_TRUE(getUi().getDrag().isCarried());
+    key(input::Key::Down);
+    key(input::Key::Enter);
+    ASSERT_EQ(count("drop"), 1U);
+    EXPECT_EQ(findLastEvent("drop").id, "chest");
+    EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"source", "bag"}, {"sourceItem", "s1"}}));
+    EXPECT_FALSE(getUi().getDrag().isCarried());
+    EXPECT_TRUE(isFocused(*gui, "chest"));
+}
+
 // The pointer and the keyboard move a node onto a node that accepts its type, while a payload of another type drops nowhere and stays carried until cancel puts it back.
 TEST_F(GameComponentTest, DropsNodesOnTargetsThatAcceptTheirType) {
     // clang-format off

@@ -4,15 +4,16 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <string_view>
+#include <utility>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DragSession.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ItemStack.hpp"
-#include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
-#include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
@@ -37,16 +38,18 @@ core::Json List::writeItems(std::string_view) const {
     return ChoiceItem::writeList(items);
 }
 
-// A list fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest row.
+// A list fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest row. A draggable list without rows keeps the room of one, so a payload finds it.
 math::Vec2 List::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
     const float availableWidth = constraints.getAvailableWidth();
-    const float height = context.getMetric(Theme::Metric::ListRowHeight) * static_cast<float>(items.size());
+    const float rowHeight = context.getMetric(Theme::Metric::ListRowHeight);
+    const float emptyRoom = items.empty() && getCommon().draggable ? rowHeight : 0.0F;
+    const float height = std::max(emptyRoom, rowHeight * static_cast<float>(items.size()));
     if (availableWidth < Constraints::kUnbounded) {
         return {availableWidth, height};
     }
 
-    float widest = 0.0F;
+    float widest = emptyRoom;
     for (const ChoiceItem& item : items) {
         widest = std::max(widest, ListRow::measure(context, item));
     }
@@ -64,8 +67,9 @@ void List::render(Context& context, const math::Rect2D& bounds) {
         dragging.clear();
     }
 
-    // The focus goes to the selected row, or to the first row that can take it.
-    const bool focusing = takeFocusRequest();
+    // The focus goes to the selected row, or to the first row that can take it, also when the drop that the focus carried onto the empty list brought its rows.
+    const bool filled = std::exchange(endFocused, false) && !items.empty();
+    const bool focusing = takeFocusRequest() || filled;
     const auto target = std::ranges::find_if(items, [this](const ChoiceItem& item) { return item.id == selected && item.enabled; });
     const auto first = std::ranges::find_if(items, [](const ChoiceItem& item) { return item.enabled; });
     const auto focusedItem = target != items.end() ? target : first;
@@ -89,6 +93,8 @@ void List::render(Context& context, const math::Rect2D& bounds) {
     if (shown.commit()) {
         invalidatePaint();
     }
+
+    drawEnd(context, bounds, height);
 }
 
 // The paint holds the rows the list shows, and a disabled row fades as the items of a disabled node do.
@@ -159,10 +165,7 @@ void List::drawRow(Context& context, const math::Rect2D& bounds, float height, s
     const bool moves = draggable || !getCommon().accepts.empty();
     const DragAndDrop::Result moved = moves ? DragAndDrop::handle(context, *this, item.id, item.image, state.id, area, !choosing) : DragAndDrop::Result{};
     if (moved.hovering) {
-        DrawList& list = context.getFrameDrawList();
-        Painter painter(list);
-        Surfaces::outline(painter, area, context.getColor(Theme::Color::Accent), context.getMetric(Theme::Metric::ControlRadius) * 0.5F, context.getMetric(Theme::Metric::FocusWidth));
-        context.play(list);
+        DragAndDrop::drawMark(context, area, context.getMetric(Theme::Metric::ControlRadius) * 0.5F);
     }
 
     DragAndDrop::drawCarried(context, row, area);
@@ -183,6 +186,38 @@ void List::drawRow(Context& context, const math::Rect2D& bounds, float height, s
         invalidatePaint();
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Selected{.item = item.id});
+    }
+}
+
+// The focus stops on the free room only while it carries a payload that a list without rows takes, since the rows of any other list take it.
+void List::drawEnd(Context& context, const math::Rect2D& bounds, float height) {
+    const float top = bounds.y + height * static_cast<float>(items.size());
+    const math::Rect2D room{bounds.x, top, bounds.width, bounds.getBottom() - top};
+    const DragSession& drag = context.getDrag();
+    if (room.height <= 0.0F || !drag.isAcceptedBy(getCommon().accepts)) {
+        return;
+    }
+
+    const float radius = context.getMetric(Theme::Metric::ControlRadius) * 0.5F;
+    ItemStack::Id end = 0;
+    if (items.empty() && drag.isCarried()) {
+        end = Widgets::interact(context, room, radius, "##end").id;
+        endFocused = context.getFocus().getFocusedTarget() == end;
+        const std::string_view label = context.getText(getCommon().accessibilityLabel);
+        context.getAccessibility().addPart(context, end, room, platform::AccessibilityElement::Role::Button, label.empty() ? context.getText(EngineTexts::Id::EmptyList) : label, 0);
+    }
+
+    const DragAndDrop::Result moved = DragAndDrop::receive(context, *this, end, room);
+    if (moved.hovering) {
+        DragAndDrop::drawMark(context, room, radius);
+    }
+
+    if (endFocused) {
+        DragAndDrop::drawCarried(context, end, room);
+    }
+
+    if (moved.dropped) {
+        context.emit(*this, Dropped{.item = std::nullopt, .source = moved.dropped->first, .sourceItem = moved.dropped->second});
     }
 }
 

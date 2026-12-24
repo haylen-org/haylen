@@ -28,6 +28,12 @@ class DragAndDrop final {
     // Runs after the part of an entry is drawn: drags it while the press of the part won the drag of the component, takes the drops of the pointer on it, and picks up or drops carried entries when the player activates it with accept, unless `carries` leaves that accept to the component.
     [[nodiscard]] static Result handle(Context& context, const Component& component, std::string_view entry, std::string_view image, ItemStack::Id part, const math::Rect2D& bounds, bool carries = true);
 
+    // Takes the payloads of a type that the component accepts on a part of it: those that the pointer drops over the bounds, and the one that the focus carries once accept presses the part, which a place for the pointer alone gives as 0.
+    [[nodiscard]] static Result receive(Context& context, const Component& component, ItemStack::Id part, const math::Rect2D& bounds);
+
+    // Marks the place that takes what is carried or dragged over it.
+    static void drawMark(Context& context, const math::Rect2D& bounds, float radius);
+
     // Draws the picture of a carried item over the focused entry, so the player sees what moves.
     static void drawCarried(Context& context, ItemStack::Id item, const math::Rect2D& bounds);
 

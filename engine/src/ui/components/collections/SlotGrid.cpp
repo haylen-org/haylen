@@ -15,7 +15,6 @@
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
-#include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
@@ -220,10 +219,7 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect2D&
     const bool moves = draggable || !getCommon().accepts.empty();
     const DragAndDrop::Result moved = moves ? DragAndDrop::handle(context, *this, slot.id, slot.image, state.id, area) : DragAndDrop::Result{};
     if (moved.hovering) {
-        DrawList& list = context.getFrameDrawList();
-        Painter painter(list);
-        Surfaces::outline(painter, area, context.getColor(Theme::Color::Accent), radius, context.getMetric(Theme::Metric::FocusWidth));
-        context.play(list);
+        DragAndDrop::drawMark(context, area, radius);
     }
 
     DragAndDrop::drawCarried(context, item, area);

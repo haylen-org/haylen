@@ -138,7 +138,7 @@ void Component::describe(KindBuilder<Component>& builder) {
 
     builder.custom<&Component::readKeys, &Component::writeKeys>("keys");
     builder.custom<&Component::readActions, &Component::writeActions>("actions");
-    builder.property<&Component::common, &Common::draggable>("draggable", {.flags = inspected});
+    builder.property<&Component::common, &Common::draggable>("draggable", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::dragType>("dragType", {.flags = inspected});
     builder.custom<&Component::readAccepts, &Component::writeAccepts>("accepts");
     builder.property<&Component::common, &Common::accessibilityLabel>("accessibilityLabel", {.invalidation = Invalidation::kAccessibility});
