@@ -161,18 +161,29 @@ TEST_F(AsyncStorageTest, RefusesWhatItCannotWriteAtOnceAndAnswersFailuresWithThe
     EXPECT_NE(failure.find("missing.txt"), std::string::npos) << failure;
 }
 
-// An operation whose owner ended before it ran never runs, and an answer that would reach an ended owner never does.
-TEST_F(AsyncStorageTest, DropsTheOperationsOfAnOwnerThatEnded) {
+// A scene that saves as it leaves ends before the write runs, which still reaches the disk, while an answer that would reach an ended owner never does.
+TEST_F(AsyncStorageTest, KeepsTheWritesOfAnOwnerThatEndedAndDropsTheirAnswers) {
     core::LifetimeSource owner;
     bool answered = false;
+    std::promise<void> release;
+    // clang-format off
+    std::ignore = storage.queue([held = release.get_future()]() mutable {
+        held.wait();
+    }, [](const core::Result<void>&) {}, UserStorage::Durability::Atomic, {});
+    // clang-format on
+    Preferences preferences(storage);
+    preferences.set("audio.volume", 0.5);
+    std::ignore = storage.writeTextAsync("left.txt", "x", [&answered](const core::Result<void>&) { answered = true; }, owner.getLifetime());
+    std::ignore = preferences.saveAsync([&answered](const core::Result<void>&) { answered = true; }, owner.getLifetime());
     owner.end();
-    std::ignore = storage.writeTextAsync("dropped.txt", "x", [&answered](const core::Result<void>&) { answered = true; }, owner.getLifetime());
+    release.set_value();
 
     bool later = false;
     std::ignore = storage.writeTextAsync("kept.txt", "y", [&later](const core::Result<void>&) { later = true; });
     pollUntil(later);
     EXPECT_FALSE(answered);
-    EXPECT_FALSE(storage.exists("dropped.txt"));
+    EXPECT_EQ(storage.readText("left.txt"), "x");
+    EXPECT_TRUE(storage.exists("preferences.json"));
     EXPECT_EQ(storage.readText("kept.txt"), "y");
     EXPECT_EQ(storage.drain(), nullptr);
 }

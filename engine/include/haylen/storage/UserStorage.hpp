@@ -85,7 +85,7 @@ class UserStorage final {
     core::TaskHandle removeAsync(std::string path, Done<bool> done, core::Lifetime owner = {});
     core::TaskHandle listAsync(std::string directory, Done<std::vector<std::string>> done, core::Lifetime owner = {});
 
-    // Runs the work on the I/O pool once every operation queued before it finished, and hands its value or its failure to the answer on the frame thread, unless the owner ended first. A durable operation commits the user storage with `flush` on the I/O pool before it answers, and a failure of the commit is its answer. Other storage classes, such as the save slots, queue their operations here.
+    // Runs the work on the I/O pool once every operation queued before it finished, and hands its value or its failure to the answer on the frame thread, unless the owner ended first. The end of the owner drops the answer alone, so a save that a scene asks for as it leaves still reaches the disk. A durable operation commits the user storage with `flush` on the I/O pool before it answers, and a failure of the commit is its answer. Other storage classes, such as the save slots, queue their operations here.
     template <typename Work> core::TaskHandle queue(Work&& work, Done<std::invoke_result_t<Work&>> done, Durability durability, core::Lifetime owner) {
         using Value = std::invoke_result_t<Work&>;
         // clang-format off
@@ -98,7 +98,7 @@ class UserStorage final {
             }
 
             jobs.postToFrame([done = std::move(done), result] { done(std::move(*result)); }, owner);
-        }, owner);
+        });
         // clang-format on
     }
 
