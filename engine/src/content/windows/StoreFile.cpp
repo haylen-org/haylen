@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/content/Error.hpp"
@@ -72,6 +73,12 @@ void StoreFile::sync() {
     }
 }
 
+void StoreFile::close() {
+    if (!CloseHandle(std::exchange(native->handle, nullptr))) {
+        fail("close");
+    }
+}
+
 // A handle that only appends may not move the end of its file, so the end moves through a handle of its own that writes.
 void StoreFile::truncate(std::uint64_t size) {
     HANDLE writer = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -110,10 +117,10 @@ bool StoreFile::isRemoved() const {
 }
 
 // Only a move with the semantics of POSIX takes the place of a file that a reader still has open. A file system without them, such as the one of a memory card, replaces a file that nothing has open.
-bool StoreFile::replace(const std::filesystem::path& source, const std::filesystem::path& target) {
+std::error_code StoreFile::replace(const std::filesystem::path& source, const std::filesystem::path& target) {
     HANDLE moved = CreateFileW(source.c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (moved == INVALID_HANDLE_VALUE) {
-        return false;
+        return {static_cast<int>(GetLastError()), std::system_category()};
     }
 
     // The structure ends with the name of the target, whose length follows it.
@@ -129,11 +136,20 @@ bool StoreFile::replace(const std::filesystem::path& source, const std::filesyst
     CloseHandle(moved);
 
     if (replaced) {
-        return true;
+        return {};
     }
 
     const bool unsupported = code == ERROR_INVALID_PARAMETER || code == ERROR_NOT_SUPPORTED || code == ERROR_INVALID_FUNCTION;
-    return unsupported && MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+    if (!unsupported) {
+        return {static_cast<int>(code), std::system_category()};
+    }
+
+    return MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING) != 0 ? std::error_code() : std::error_code(static_cast<int>(GetLastError()), std::system_category());
+}
+
+bool StoreFile::isFull(const std::error_code& error) noexcept {
+    const auto matches = [&error](DWORD code) { return error == std::error_code(static_cast<int>(code), std::system_category()); };
+    return matches(ERROR_DISK_FULL) || matches(ERROR_HANDLE_DISK_FULL) || matches(ERROR_DISK_QUOTA_EXCEEDED);
 }
 
 void StoreFile::syncFolder(const std::filesystem::path&) {}
@@ -141,7 +157,7 @@ void StoreFile::syncFolder(const std::filesystem::path&) {}
 void StoreFile::fail(const char* action) const {
     const DWORD code = GetLastError();
     const std::string message = "The content store could not " + std::string(action) + " the file \"" + path.generic_string() + "\" (system error " + std::to_string(code) + ").";
-    if (code == ERROR_DISK_FULL || code == ERROR_HANDLE_DISK_FULL) {
+    if (isFull(std::error_code(static_cast<int>(code), std::system_category()))) {
         throw Error(Error::Code::DiskFull, message);
     }
 

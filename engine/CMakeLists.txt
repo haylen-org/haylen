@@ -1122,6 +1122,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/StoragePlugin.cpp
   src/storage/StoredJson.cpp
   src/storage/UserStorage.cpp
+  src/storage/WriteError.cpp
   src/text/BidiParagraph.cpp
   src/text/BitmapFont.cpp
   src/text/Buffer.cpp

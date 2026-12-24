@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 483 of the contract.
+The engine follows version 484 of the contract.
 
 ## The context ai
 
@@ -20378,7 +20378,7 @@ The answer of a write.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
+| `code` | `string` | The code of the failure that apps compare, which is empty when the call worked: `diskFull`, `permissionDenied` or `folderMissing` for a reason of the system, or another one, such as `failed`. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 
 #### The struct `Files.Removed` of storage

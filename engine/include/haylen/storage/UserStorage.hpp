@@ -7,10 +7,12 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <shared_mutex>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -23,6 +25,7 @@
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/storage/FileCodecClient.hpp"
+#include "haylen/storage/WriteError.hpp"
 
 namespace haylen::io {
 class PackageReader;
@@ -64,6 +67,8 @@ class UserStorage final {
 
     // Opens a file to read it in ranges, so a file of any size streams in bounded memory. The reader goes on with the bytes that the file had when it opened, also once a write replaced it or it was removed. A storage with a codec decodes the whole file first and reads it from memory.
     [[nodiscard]] std::unique_ptr<io::PackageReader> openReader(std::string_view path) const;
+
+    // Throws `WriteError` with the reason of the system for a file that was not written, which keeps its previous content.
     void write(std::string_view path, std::span<const std::uint8_t> bytes, Durability durability = Durability::Atomic);
     void writeText(std::string_view path, std::string_view text, Durability durability = Durability::Atomic);
 
@@ -115,9 +120,10 @@ class UserStorage final {
     // Throws `std::runtime_error` with the sentence of the platform while it keeps the user data from the app.
     void requireAvailable() const;
 
-    // Writes the bytes to the temporary sibling and moves it over the file, and returns whether every step succeeded.
-    [[nodiscard]] bool replace(const std::filesystem::path& file, const std::filesystem::path& temporary, std::span<const std::uint8_t> bytes, Durability durability);
-    [[nodiscard]] static bool writeDurably(const std::filesystem::path& file, std::span<const std::uint8_t> bytes);
+    // Writes the bytes to the temporary sibling and moves it over the file, and returns why a step failed, or nothing once the file holds the bytes.
+    [[nodiscard]] std::optional<WriteError::Reason> replace(const std::filesystem::path& file, const std::filesystem::path& temporary, std::span<const std::uint8_t> bytes, Durability durability);
+    [[nodiscard]] static std::optional<WriteError::Reason> writeWhole(const std::filesystem::path& file, std::span<const std::uint8_t> bytes, Durability durability);
+    [[nodiscard]] static WriteError::Reason reasonOf(const std::error_code& error);
     void removeTemporaryFiles() noexcept;
 
     // Returns every byte that a call of the codec writes into the sink that it receives.

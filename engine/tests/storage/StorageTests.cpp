@@ -27,6 +27,7 @@
 #include "haylen/storage/ResumeState.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "haylen/storage/WriteError.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
@@ -111,7 +112,7 @@ TEST(UserStorageTest, RemovesStaleTemporaryFilesWhenItOpens) {
     EXPECT_EQ(reopened.readText("saves/kept.json"), "kept");
 }
 
-TEST(UserStorageTest, FailedWritesLeaveNoTemporaryFileAndNameTheRelativePath) {
+TEST(UserStorageTest, FailedWritesLeaveNoTemporaryFileAndSayWhy) {
     const test::TemporaryDirectory directory;
     core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
     UserStorage storage(jobs, directory.getPath());
@@ -119,15 +120,17 @@ TEST(UserStorageTest, FailedWritesLeaveNoTemporaryFileAndNameTheRelativePath) {
     storage.writeText("notes.txt", "kept");
 
     // A folder with files cannot be replaced by a file, and a file cannot hold a folder.
-    for (const std::string& path : {std::string("slot"), std::string("notes.txt/deeper")}) {
-        std::string error;
-        try {
-            storage.writeText(path, "lost");
-        } catch (const std::runtime_error& failure) {
-            error = failure.what();
+    const std::vector<std::pair<std::string, WriteError::Reason>> refused{{"slot", WriteError::Reason::Failed}, {"notes.txt/deeper", WriteError::Reason::FolderMissing}};
+    for (const auto& [path, reason] : refused) {
+        for (const UserStorage::Durability durability : {UserStorage::Durability::Atomic, UserStorage::Durability::Durable}) {
+            try {
+                storage.writeText(path, "lost", durability);
+                ADD_FAILURE() << path << " was written.";
+            } catch (const WriteError& failure) {
+                EXPECT_EQ(failure.getReason(), reason) << failure.what();
+                EXPECT_TRUE(std::string(failure.what()).starts_with("The storage file \"" + path + "\" could not be written")) << failure.what();
+            }
         }
-
-        EXPECT_EQ(error, "The storage file \"" + path + "\" could not be written.");
     }
 
     EXPECT_EQ(std::distance(std::filesystem::directory_iterator(directory.getPath()), std::filesystem::directory_iterator()), 2) << "No temporary file stays next to the folder.";
@@ -160,7 +163,7 @@ TEST(UserStorageTest, FailedWritesAndRemovalsKeepTheFile) {
     }
 
     std::filesystem::permissions(locked, std::filesystem::perms::owner_all);
-    EXPECT_EQ(failures, (std::vector<std::string>{"The storage file \"locked/save.json\" could not be written.", "The storage file \"locked/save.json\" could not be removed."}));
+    EXPECT_EQ(failures, (std::vector<std::string>{WriteError(WriteError::Reason::PermissionDenied, "locked/save.json").what(), "The storage file \"locked/save.json\" could not be removed."}));
     EXPECT_EQ(storage.readText("locked/save.json"), "good");
 }
 

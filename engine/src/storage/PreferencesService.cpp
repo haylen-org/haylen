@@ -48,7 +48,8 @@ bool PreferencesService::isDirty() noexcept {
 }
 
 void PreferencesService::save() {
-    require().save();
+    Preferences& values = require();
+    ContractRefusal::run([&values] { values.save(); });
 }
 
 void PreferencesService::load() {

@@ -132,7 +132,7 @@
           "documentation": "The answer of a write.",
           "failure": {"code": "code", "message": "message"},
           "fields": [
-            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, which is empty when the call worked: `diskFull`, `permissionDenied` or `folderMissing` for a reason of the system, or another one, such as `failed`."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]
         },

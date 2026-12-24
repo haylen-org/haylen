@@ -32,6 +32,7 @@
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "storage/WriteFailures.hpp"
 
 namespace haylen::lua::storage {
 
@@ -117,7 +118,9 @@ template <StorageBinding::Target Where> int StorageBinding::readText(lua_State* 
 
 template <StorageBinding::Target Where> int StorageBinding::writeText(lua_State* L) {
     const Located located = locate(L, Where);
-    located.storage.writeText(lua::Stack::read<std::string_view>(L, located.first), lua::Stack::read<std::string_view>(L, located.first + 1));
+    const auto path = lua::Stack::read<std::string_view>(L, located.first);
+    const auto text = lua::Stack::read<std::string_view>(L, located.first + 1);
+    WriteFailures::run([&] { located.storage.writeText(path, text); });
     return 0;
 }
 
@@ -131,7 +134,8 @@ template <StorageBinding::Target Where> int StorageBinding::readJson(lua_State* 
 template <StorageBinding::Target Where> int StorageBinding::writeJson(lua_State* L) {
     const Located located = locate(L, Where);
     const std::string_view path = lua::Stack::read<std::string_view>(L, located.first);
-    located.storage.writeText(path, readStorable(L, located.first + 1).dump(2));
+    const std::string text = readStorable(L, located.first + 1).dump(2);
+    WriteFailures::run([&] { located.storage.writeText(path, text); });
     return 0;
 }
 
@@ -265,7 +269,9 @@ int StorageBinding::exportSlot(lua_State* L) {
 // Takes the bytes of `exportSlot` with `importSlot(slot, bytes[, {policy = 'keepNewer'}])` and returns whether they replaced the slot.
 int StorageBinding::importSlot(lua_State* L) {
     const haylen::storage::SaveSlots::ImportPolicy policy = readImportPolicy(L, 3, {kImportOptions});
-    const bool imported = getSaveSlots(L).importSlot(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string_view>(L, 2), policy);
+    const auto slot = lua::Stack::read<std::string_view>(L, 1);
+    const auto bytes = lua::Stack::read<std::string_view>(L, 2);
+    const bool imported = WriteFailures::run([&] { return getSaveSlots(L).importSlot(slot, bytes, policy); });
     if (imported) {
         getUserStorage(L).flush();
     }
@@ -277,7 +283,9 @@ int StorageBinding::importSlot(lua_State* L) {
 // Saves a slot with `writeSlot(slot, data[, summary])`, where the summary is a small table shown by load menus, and makes it durable at once.
 int StorageBinding::writeSlot(lua_State* L) {
     const haylen::core::Json summary = lua_isnoneornil(L, 3) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 3);
-    const haylen::storage::SaveSlots::Info written = getSaveSlots(L).write(lua::Stack::read<std::string_view>(L, 1), lua::JsonConverter::read(L, 2), summary);
+    const auto slot = lua::Stack::read<std::string_view>(L, 1);
+    const haylen::core::Json data = lua::JsonConverter::read(L, 2);
+    const haylen::storage::SaveSlots::Info written = WriteFailures::run([&] { return getSaveSlots(L).write(slot, data, summary); });
     getUserStorage(L).flush();
     publishWrite(L, written);
     return 0;

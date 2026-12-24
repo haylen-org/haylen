@@ -44,6 +44,31 @@ TEST(StorageTest, ReadsAndWritesUserFiles) {
     EXPECT_NE(fixture.lua("storage.writeJson('bad.json', {callback = print})").find("cannot be converted to JSON"), std::string::npos);
 }
 
+// A game tells a full device or a missing folder from any other failure by the code, whichever way it writes.
+TEST(StorageTest, TellsWhyAWriteFailedByItsCode) {
+    test::LuaFixture fixture;
+    std::filesystem::create_directories(fixture.engine().getStorage().getRoot());
+    // clang-format off
+    fixture.runLua(R"(
+        local storage, preferences = require('haylen.storage'), require('haylen.preferences')
+        storage.writeText('notes', 'a file')
+        storage.writeText('saves', 'a file where the slots need a folder')
+        codes = {}
+        for _, write in ipairs({function() storage.writeText('notes/deeper', 'lost') end, function() storage.writeJson('notes/deeper', {}) end, function() storage.writeSlot('hero', {}) end}) do
+            local _, failure = pcall(write)
+            codes[#codes + 1] = type(failure) == 'table' and failure.code or tostring(failure)
+        end
+        require('async').spawn(function()
+            local _, _, failure = storage.writeSlotAsync('hero', {}):await()
+            codes[#codes + 1] = failure.code
+            done = true
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(done)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(codes, ' ')"), "folderMissing folderMissing folderMissing folderMissing");
+}
+
 TEST(StorageTest, ReadsAndWritesTheFilesOfAnAppGroup) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Haylen Notes", "identifier": "com.haylen.app.notes", "storage": {"appGroups": ["group.com.haylen.app.notes"]}})"}});
     // clang-format off

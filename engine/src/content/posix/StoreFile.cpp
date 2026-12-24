@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 
 #include "haylen/content/Error.hpp"
 
@@ -79,6 +80,13 @@ void StoreFile::sync() {
     }
 }
 
+// The descriptor is gone whatever the call answers, so an interrupted close is never tried again.
+void StoreFile::close() {
+    if (::close(std::exchange(native->descriptor, -1)) != 0 && errno != EINTR) {
+        fail("close");
+    }
+}
+
 void StoreFile::truncate(std::uint64_t size) {
     if (::ftruncate(native->descriptor, static_cast<off_t>(size)) != 0) {
         fail("truncate");
@@ -103,8 +111,12 @@ bool StoreFile::isRemoved() const {
     return status.st_nlink == 0;
 }
 
-bool StoreFile::replace(const std::filesystem::path& source, const std::filesystem::path& target) {
-    return std::rename(source.c_str(), target.c_str()) == 0;
+std::error_code StoreFile::replace(const std::filesystem::path& source, const std::filesystem::path& target) {
+    return std::rename(source.c_str(), target.c_str()) == 0 ? std::error_code() : std::error_code(errno, std::generic_category());
+}
+
+bool StoreFile::isFull(const std::error_code& error) noexcept {
+    return error == std::errc::no_space_on_device || error == std::error_code(EDQUOT, std::generic_category()) || error == std::error_code(EDQUOT, std::system_category());
 }
 
 void StoreFile::syncFolder(const std::filesystem::path& folder) {
@@ -118,7 +130,7 @@ void StoreFile::syncFolder(const std::filesystem::path& folder) {
 void StoreFile::fail(const char* action) const {
     const int code = errno;
     const std::string message = "The content store could not " + std::string(action) + " the file \"" + path.generic_string() + "\": " + std::strerror(code) + ".";
-    if (code == ENOSPC || code == EDQUOT) {
+    if (isFull(std::error_code(code, std::generic_category()))) {
         throw Error(Error::Code::DiskFull, message, {.platformMessage = std::strerror(code)});
     }
 

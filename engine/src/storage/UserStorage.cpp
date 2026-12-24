@@ -4,6 +4,7 @@
 #include <format>
 #include <fstream>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -156,61 +157,80 @@ void UserStorage::write(std::string_view path, std::span<const std::uint8_t> byt
     // The data goes to a sibling file first so a crash mid-write never leaves a truncated save behind, and each write has a sibling of its own, so writes of the same file on two threads never mix.
     std::filesystem::path temporary = file;
     temporary += std::format(".{}.{}.tmp", writer, ++writeCount);
-    if (!replace(file, temporary, bytes, durability)) {
+    if (const std::optional<WriteError::Reason> refused = replace(file, temporary, bytes, durability)) {
         std::error_code ignored;
         std::filesystem::remove(temporary, ignored);
-        throw std::runtime_error("The storage file \"" + std::string(path) + "\" could not be written.");
+        throw WriteError(*refused, path);
     }
 }
 
-// The bytes reach the disk before the file is renamed over the old one, and the rename reaches it through the folder.
-bool UserStorage::writeDurably(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
+WriteError::Reason UserStorage::reasonOf(const std::error_code& error) {
+    if (content::StoreFile::isFull(error)) {
+        return WriteError::Reason::DiskFull;
+    }
+
+    if (error == std::errc::permission_denied || error == std::errc::operation_not_permitted || error == std::errc::read_only_file_system) {
+        return WriteError::Reason::PermissionDenied;
+    }
+
+    if (error == std::errc::no_such_file_or_directory || error == std::errc::not_a_directory || error == std::errc::file_exists) {
+        return WriteError::Reason::FolderMissing;
+    }
+
+    return WriteError::Reason::Failed;
+}
+
+// The bytes of a durable write reach the disk before the file is renamed over the old one, and the rename reaches it through the folder.
+std::optional<WriteError::Reason> UserStorage::writeWhole(const std::filesystem::path& file, std::span<const std::uint8_t> bytes, Durability durability) {
     try {
         content::StoreFile written(file, content::StoreFile::Mode::Replace);
         static_cast<void>(written.append(bytes));
-        written.sync();
-        return true;
-    } catch (const content::Error&) {
-        return false;
+        if (durability == Durability::Durable) {
+            written.sync();
+        }
+
+        written.close();
+        return std::nullopt;
+    } catch (const content::Error& error) {
+        switch (error.getCode()) {
+        case content::Error::Code::DiskFull:
+            return WriteError::Reason::DiskFull;
+        case content::Error::Code::PermissionDenied:
+            return WriteError::Reason::PermissionDenied;
+        default:
+            return WriteError::Reason::Failed;
+        }
     }
 }
 
-bool UserStorage::replace(const std::filesystem::path& file, const std::filesystem::path& temporary, std::span<const std::uint8_t> bytes, Durability durability) {
+std::optional<WriteError::Reason> UserStorage::replace(const std::filesystem::path& file, const std::filesystem::path& temporary, std::span<const std::uint8_t> bytes, Durability durability) {
     std::error_code error;
     std::filesystem::create_directories(file.parent_path(), error);
-
     if (error) {
-        return false;
+        return reasonOf(error);
     }
 
-    if (durability == Durability::Durable) {
-        if (!writeDurably(temporary, bytes)) {
-            return false;
-        }
-    } else {
-        std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
-        stream.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-
-        // Closing flushes the last buffered bytes, so only a stream that also closed cleanly may replace the file.
-        stream.close();
-        if (!stream) {
-            return false;
-        }
+    if (const std::optional<WriteError::Reason> refused = writeWhole(temporary, bytes, durability)) {
+        return refused;
     }
 
     // Windows refuses to replace or remove a file that another thread is replacing or reading whole, so those steps wait for each other, while a reader of ranges keeps the file it opened. A file that another program holds fails the write.
     {
         const std::scoped_lock lock(mutex);
-        if (!content::StoreFile::replace(temporary, file)) {
-            return false;
-        }
+        error = content::StoreFile::replace(temporary, file);
+    }
+
+    // The systems answer a folder in the place of the file each in its own way, as a missing right among them.
+    if (error) {
+        std::error_code status;
+        return std::filesystem::is_directory(file, status) ? WriteError::Reason::Failed : reasonOf(error);
     }
 
     if (durability == Durability::Durable) {
         content::StoreFile::syncFolder(file.parent_path());
     }
 
-    return true;
+    return std::nullopt;
 }
 
 void UserStorage::writeText(std::string_view path, std::string_view text, Durability durability) {

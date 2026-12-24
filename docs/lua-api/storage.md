@@ -78,6 +78,27 @@ These values raise an error:
 
 JSON read back becomes plain Lua values. Objects become tables with string keys, arrays become sequences and `null` becomes `nil`. A document nested deeper than 128 levels raises `JSON value is nested too deeply to push to Lua.`.
 
+### Failures of a write
+
+A write that the system refuses for a reason that the app may act on raises a table `{code, message}`. Its `code` tells the reason, so a game shows `Your device is full.` in its own words. Every function that writes raises it: `storage.writeText`, `storage.writeJson`, `storage.writeSlot`, `storage.importSlot`, the methods of a [`SharedStorage`](#sharedstorage) and [`preferences.save`](preferences.md#preferencessave). The functions whose names end in `Async` reject with the same table as the third value of `await`.
+
+| Code | Meaning |
+| --- | --- |
+| `diskFull` | The device has no room for the file, or the person has used up their share of it. |
+| `permissionDenied` | The system does not let the app write there, such as in a folder without the right to it. On Windows it is also a file that another program holds open. |
+| `folderMissing` | The folder of the file is gone, or the path leads through a file. |
+
+Every other failure, such as a write over a folder, raises the sentence `The storage file "<path>" could not be written.`, and rejects with the code `failed`. A page of the web learns nothing of a full browser storage from a write, since the browser copies the files after the call, and the console of the browser shows that failure.
+
+```lua
+local storage = require('haylen.storage')
+
+local saved, failure = pcall(storage.writeSlot, 'slot-1', {day = 4})
+if not saved and type(failure) == 'table' and failure.code == 'diskFull' then
+    print('Your device is full. Free some space and save again.')
+end
+```
+
 ### Calls on the I/O pool
 
 The functions without a suffix work on the frame thread. They return once the disk work is done. Small files on local storage take little time, so these functions suit settings, small saves and loads at the start of a scene. A large file or slow storage holds up the frame, and the player sees a hitch.
@@ -129,7 +150,7 @@ end
 
 Writes `text` to a file. It replaces any previous content and creates the missing folders. The text goes to a temporary sibling file first, which then replaces the file. So a crash of the app never leaves a half-written file.
 
-A write fails when Windows refuses to replace a file that another program holds open, such as a virus scanner after the file changed. A write that fails raises `The storage file "<path>" could not be written.`, such as a write over a folder or below a path that names a file. It leaves the previous content and no temporary file behind.
+A write fails when Windows refuses to replace a file that another program holds open, such as a virus scanner after the file changed. A write that fails leaves the previous content and no temporary file behind. It raises one of the [failures of a write](#failures-of-a-write).
 
 ```lua
 local storage = require('haylen.storage')
@@ -992,7 +1013,10 @@ These messages come from the files and their paths.
 | `The storage path "<path>" ends with ".tmp", which the storage keeps for the temporary files of its writes.` | The path has the `.tmp` extension. |
 | `The storage file "<path>" was not found.` | The file to read does not exist. |
 | `The storage file "<path>" could not be read.` | The system refused to read the file. |
-| `The storage file "<path>" could not be written.` | The write failed, such as over a folder or below a path that names a file. |
+| `The storage file "<path>" could not be written, because the device is full. Free some space on it and write the file again.` | The write failed with the code `diskFull`. |
+| `The storage file "<path>" could not be written, because the system does not let the app write there. Check the rights of its folder and that no other program holds the file open.` | The write failed with the code `permissionDenied`. |
+| `The storage file "<path>" could not be written, because its folder is gone or its path leads through a file. Check the path and that the drive of the folder is still there.` | The write failed with the code `folderMissing`. |
+| `The storage file "<path>" could not be written.` | The write failed for another reason, such as over a folder. |
 | `The storage file "<path>" could not be removed.` | The system keeps the file, such as one that another program holds open on Windows. |
 | `The storage folder "<directory>" could not be listed, and the file system reported "<reason>".` | A folder below `directory` cannot be read. |
 | `The user storage could not be listed, and the file system reported "<reason>".` | A folder cannot be read while the whole storage is listed. |

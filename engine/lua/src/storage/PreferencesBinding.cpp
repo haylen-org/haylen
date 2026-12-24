@@ -16,6 +16,7 @@
 #include "haylen/storage/PreferencesClient.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
 #include "haylen/storage/StoredJson.hpp"
+#include "storage/WriteFailures.hpp"
 
 namespace haylen::lua::storage {
 
@@ -60,7 +61,7 @@ int PreferencesBinding::clear(lua_State* L) {
 }
 
 int PreferencesBinding::save(lua_State* L) {
-    getPreferences(L).save();
+    WriteFailures::run([L] { getPreferences(L).save(); });
     return 0;
 }
 
