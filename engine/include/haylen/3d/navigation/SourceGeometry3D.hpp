@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string>
 #include <string_view>
@@ -124,8 +125,12 @@ class SourceGeometry3D final {
     [[nodiscard]] static SourceGeometry3D fromLists(const Lists& lists);
 
   private:
+    static constexpr float kNoPoint = std::numeric_limits<float>::max();
+
     static math::Vec3 requireFinite(math::Vec3 point, std::string_view what);
+    // Makes room for more vertices and triangles. Throws `std::invalid_argument` past the vertices that a geometry holds.
     void reserve(std::size_t vertexCount, std::size_t triangleCount);
+    template <typename Value> static void makeRoom(std::vector<Value>& list, std::size_t count);
     std::int32_t addVertex(math::Vec3 point);
     void addTriangle(std::int32_t a, std::int32_t b, std::int32_t c, std::uint8_t area);
 
@@ -138,7 +143,9 @@ class SourceGeometry3D final {
     std::vector<std::uint8_t> triangleAreas;
     std::vector<MarkedVolume> volumes;
     std::vector<NavLink3D> links;
-    math::Box3D bounds;
+
+    // The bounds of no point on any axis, which the first vertex replaces.
+    math::Box3D bounds{{kNoPoint, kNoPoint, kNoPoint}, {-kNoPoint, -kNoPoint, -kNoPoint}};
 };
 
 } // namespace haylen::navigation3d

@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 #include <numbers>
 #include <stdexcept>
 #include <string>
@@ -12,7 +11,7 @@
 
 namespace haylen::navigation3d {
 
-SourceGeometry3D::SourceGeometry3D() : areas{std::string(kGround)}, bounds{math::Vec3{std::numeric_limits<float>::max()}, math::Vec3{std::numeric_limits<float>::lowest()}} {}
+SourceGeometry3D::SourceGeometry3D() : areas{std::string(kGround)} {}
 
 math::Vec3 SourceGeometry3D::requireFinite(math::Vec3 point, std::string_view what) {
     const bool near = std::fabs(point.x) <= kMaxCoordinate && std::fabs(point.y) <= kMaxCoordinate && std::fabs(point.z) <= kMaxCoordinate;
@@ -45,14 +44,22 @@ std::uint8_t SourceGeometry3D::requireArea(std::string_view name) {
     return static_cast<std::uint8_t>(areas.size());
 }
 
+template <typename Value> void SourceGeometry3D::makeRoom(std::vector<Value>& list, std::size_t count) {
+    // The room at least doubles, so a geometry of many small shapes moves its lists only a few times.
+    const std::size_t needed = list.size() + count;
+    if (needed > list.capacity()) {
+        list.reserve(std::max(needed, list.capacity() * 2));
+    }
+}
+
 void SourceGeometry3D::reserve(std::size_t vertexCount, std::size_t triangleCount) {
     if (vertices.size() / 3 + vertexCount > kMaxVertices) {
         throw std::invalid_argument("The geometry of a navigation mesh holds at most 268435456 vertices.");
     }
 
-    vertices.reserve(vertices.size() + vertexCount * 3);
-    triangles.reserve(triangles.size() + triangleCount * 3);
-    triangleAreas.reserve(triangleAreas.size() + triangleCount);
+    makeRoom(vertices, vertexCount * 3);
+    makeRoom(triangles, triangleCount * 3);
+    makeRoom(triangleAreas, triangleCount);
 }
 
 std::int32_t SourceGeometry3D::addVertex(math::Vec3 point) {
