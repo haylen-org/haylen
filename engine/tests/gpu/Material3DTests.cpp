@@ -23,6 +23,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
@@ -40,6 +41,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -785,12 +787,72 @@ TEST_P(GpuMaterial3DTest, BlendsAProjectedTextureByTheFacingOfItsPlanes) {
                 continue;
             }
 
-            // The plane that faces the x axis runs along z, and the one that faces the z axis along x.
-            const math::Vec3 expected = (readSplit(point.z) * side + readSplit(point.x) * front) * (1.0F / (side + front));
+            // The plane that faces the x axis runs against z, and the one that faces the z axis along x.
+            const math::Vec3 expected = (readSplit(-point.z) * side + readSplit(point.x) * front) * (1.0F / (side + front));
             expectLight(getLight(light, x, kSize / 2), expected, 0.01F, x, kSize / 2, "The projected texture");
             ++compared;
         }
         EXPECT_GT(compared, kSize / 2);
+    }
+}
+
+// An image that a projection lays on a box stands upright and never mirrored on its four walls, lies with its top toward negative z on its top face, and shows whole from below on its bottom face, along the world and along the box, lit by its normals and unlit by its faces alone.
+TEST_P(GpuMaterial3DTest, StandsAProjectedImageUprightOnEverySide) {
+    constexpr std::array<math::Color, 4> kQuarters{{{1.0F, 0.0F, 0.0F, 1.0F}, {0.0F, 1.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 0.0F, 1.0F}}};
+    struct Side {
+        std::string_view name;
+        math::Vec3 facing;
+        math::Vec3 up;
+    };
+
+    const std::array<Side, 6> sides{{
+        {"front", {0.0F, 0.0F, 1.0F}, math::Vec3::up()},
+        {"right", {1.0F, 0.0F, 0.0F}, math::Vec3::up()},
+        {"back", {0.0F, 0.0F, -1.0F}, math::Vec3::up()},
+        {"left", {-1.0F, 0.0F, 0.0F}, math::Vec3::up()},
+        {"top", {0.0F, 1.0F, 0.0F}, {0.0F, 0.0F, -1.0F}},
+        {"bottom", {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}},
+    }};
+    using Material = graphics3d::Material3D;
+    using Look = std::pair<Material::Projection, Material::Model>;
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const auto& [projection, model] : {Look{Material::Projection::World, Material::Model::Unlit}, Look{Material::Projection::Object, Material::Model::Unlit}, Look{Material::Projection::World, Material::Model::Lit}, Look{Material::Projection::Object, Material::Model::Lit}}) {
+        // The image spans the 2 meters of a side, from its middle outward.
+        const Material material = Material::create({.model = model, .baseColorTexture = makeTexels(2, 2, kQuarters), .roughness = 1.0F, .baseColorTransform = {.offset = {0.5F, 0.5F}}, .projection = projection, .projectionScale = 0.5F, .specular = 0.0F});
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addSky();
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}})), .materials = {material}}));
+        for (const Side& side : sides) {
+            camera.position = side.facing * 4.0F;
+            camera.rotation = math::Quat::lookRotation(side.facing * -1.0F, side.up);
+            const math::Vec3 right = math::Vec3::cross(side.up, side.facing);
+            const graphics::Device::TargetLight light = readLight(3);
+            for (std::size_t quarter = 0; quarter < kQuarters.size(); ++quarter) {
+                const math::Vec3 across = right * (quarter % 2 == 0 ? -0.5F : 0.5F);
+                const math::Vec3 above = side.up * (quarter < 2 ? 0.5F : -0.5F);
+                const math::Vec3 pixel = camera.project(side.facing + across + above, destination);
+                expectLight(getLight(light, static_cast<int>(pixel.x), static_cast<int>(pixel.y)), getLinear(kQuarters.at(quarter)), 0.01F, static_cast<int>(pixel.x), static_cast<int>(pixel.y), side.name);
+            }
+        }
+    }
+}
+
+// Both sides of a sheet show one projected image, which its back shows from behind, so a hole of the image goes through.
+TEST_P(GpuMaterial3DTest, ShowsAProjectedImageFromBehindOnTheBackOfASheet) {
+    using Projection = graphics3d::Material3D::Projection;
+    constexpr std::array<math::Color, 2> kHalves{{{1.0F, 0.0F, 0.0F, 1.0F}, {0.0F, 1.0F, 0.0F, 1.0F}}};
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const Projection projection : {Projection::World, Projection::Object}) {
+        coverView({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = makeTexels(2, 1, kHalves), .baseColorTransform = {.offset = {0.5F, 0.0F}}, .projection = projection, .projectionScale = 0.5F, .doubleSided = true});
+        for (const float side : {1.0F, -1.0F}) {
+            camera.position = {0.0F, 0.0F, side * 4.0F};
+            camera.rotation = math::Quat::lookRotation({0.0F, 0.0F, -side}, math::Vec3::up());
+            const graphics::Device::TargetLight light = readLight(3);
+            for (std::size_t half = 0; half < kHalves.size(); ++half) {
+                const math::Vec3 pixel = camera.project({half == 0 ? -0.5F : 0.5F, 0.0F, 0.0F}, destination);
+                expectLight(getLight(light, static_cast<int>(pixel.x), static_cast<int>(pixel.y)), getLinear(kHalves.at(half)), 0.01F, static_cast<int>(pixel.x), static_cast<int>(pixel.y), side > 0.0F ? "The front" : "The back");
+            }
+        }
     }
 }
 
@@ -1222,6 +1284,45 @@ TEST_P(GpuMaterial3DTest, LightsTheLayerOfATerrainAsAMaterialOfItsColor) {
         const graphics::Device::TargetLight drawn = readLight(3);
         for (const std::array<int, 2>& pixel : kPixels) {
             expectLight(getLight(drawn, pixel[0], pixel[1]), getLight(expected, pixel[0], pixel[1]), 0.002F, pixel[0], pixel[1], core::EnumNames<graphics::Texture::ColorSpace>::name(colorSpace));
+        }
+    }
+}
+
+// The normals of a layer of a terrain that lean up its image lean toward negative z on flat ground, where the top of the image lies, and up on a cliff.
+TEST_P(GpuMaterial3DTest, LeansTheNormalsOfATerrainUpTheImagesOfItsLayers) {
+    constexpr std::array<std::uint8_t, 4> kLean{128, 191, 238, 255};
+    const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(kLean))};
+    graphics::Device& device = fixture->engine().getGraphics();
+    constexpr graphics::Device::TextureData kLayer{.type = Device::TextureType::Array, .width = 1, .height = 1, .layers = 1};
+    graphics3d::Material3D::Options options;
+    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("terrain");
+    graphics3d::Material3D material = graphics3d::Material3D::create(options);
+    material.setTexture("terrain_colors", device.createTexture(kLayer, math::Color::white()));
+    material.setTexture("terrain_normals", device.createTexture({.type = Device::TextureType::Array, .width = 1, .height = 1, .layers = 1, .levels = levels}, {.colorSpace = graphics::Texture::ColorSpace::Linear}));
+
+    const auto terrain = std::make_shared<terrain3d::Terrain3D>(terrain3d::Terrain3D::Options{.resolution = 17, .size = 64.0F, .position = {-32.0F, 0.0F, -32.0F}, .chunkCells = 8, .layers = 1});
+    terrain3d::TerrainSurface3D ground({.layers = {{.roughness = 1.0F}}});
+    ground.update(device, terrain, material);
+    struct Slope {
+        std::string_view name;
+        math::Vec3 facing;
+        math::Vec3 up;
+    };
+
+    const std::array<Slope, 2> slopes{{{"The ground", math::Vec3::up(), {0.0F, 0.0F, -1.0F}}, {"The cliff", {0.0F, 0.0F, 1.0F}, math::Vec3::up()}}};
+    for (const Slope& slope : slopes) {
+        for (const float side : {1.0F, -1.0F}) {
+            world = std::make_shared<graphics3d::RenderWorld3D>();
+            static_cast<void>(world->add({.mesh = makeQuad(20.0F), .materials = {material}, .transform = placedAt({}, math::Quat::lookRotation(slope.facing * -1.0F, slope.up))}));
+            addSun(slope.facing * 0.5F + slope.up * (side * std::sin(math::Math::kPi / 3.0F)));
+            camera.position = slope.facing * 3.0F;
+            camera.rotation = math::Quat::lookRotation(slope.facing * -1.0F, slope.up);
+            const float seen = getLight(readLight(3), kSize / 2, kSize / 2).x;
+            if (side > 0.0F) {
+                EXPECT_NEAR(seen, std::cos(math::Math::kPi / 6.0F), 0.08F) << slope.name;
+            } else {
+                EXPECT_LT(seen, 0.03F) << slope.name;
+            }
         }
     }
 }

@@ -211,15 +211,13 @@ uint layer_hash(uvec2 cell) {
     return value ^ (value >> 16u);
 }
 
-// The triplanar lookup of the projection of the material, in the world or in the space of the mesh, whose normal there a mesh without normals takes from its face.
+// The triplanar lookup of the projection of the material, in the world or in the space of the mesh, by the normal of the front of the surface, so both sides of a sheet show one image, which its back shows from behind.
 HaylenTriplanar projection_lookup(HaylenFragment f) {
     if (projection.x < 1.5) {
-        return haylen_triplanar(f.world_position, normalize(f.face_normal), projection.y, projection.z);
+        vec3 front = gl_FrontFacing ? f.face_normal : -f.face_normal;
+        return haylen_triplanar(f.world_position, normalize(front), projection.y, projection.z);
     }
-
-    vec3 face = cross(dFdx(f.object_position), dFdy(f.object_position));
-    vec3 normal = dot(f.object_normal, f.object_normal) > 1e-12 ? f.object_normal : face;
-    return haylen_triplanar(f.object_position, normalize(normal), projection.y, projection.z);
+    return haylen_triplanar(f.object_position, normalize(f.object_normal), projection.y, projection.z);
 }
 #endif
 
@@ -265,7 +263,7 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
         reads.samples[index] = vec4(0.0);
     }
 #ifdef HAYLEN_EXTENSIONS
-    reads.planes = HaylenTriplanar(vec2(0.0), vec2(0.0), vec2(0.0), vec3(1.0, 0.0, 0.0));
+    reads.planes = HaylenTriplanar(vec2(0.0), vec2(0.0), vec2(0.0), vec3(1.0, 0.0, 0.0), vec3(1.0));
     for (int plane = 0; plane < kMostPlanes; ++plane) {
         reads.starts[plane] = vec2(0.0);
         reads.tiles[plane] = HaylenStochastic(vec2(0.0), vec2(0.0), vec2(0.0), vec3(1.0, 0.0, 0.0), vec2(0.0), vec2(0.0));
@@ -282,9 +280,9 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
     vec2 period = vec2(0.0);
     if (projection.x > 0.5 && projection.x < 1.5) {
         vec3 start = haylen_world_start() * projection.y;
-        reads.starts[0] = scale_coordinates(first, second, start.zy);
-        reads.starts[1] = scale_coordinates(first, second, start.xz);
-        reads.starts[2] = scale_coordinates(first, second, start.xy);
+        for (int plane = 0; plane < kMostPlanes; ++plane) {
+            reads.starts[plane] = scale_coordinates(first, second, haylen_triplanar_place(plane, start, reads.planes.sides));
+        }
         period = scale_coordinates(abs(first), abs(second), vec2(kHaylenWorldRepeat * projection.y));
     }
 #endif

@@ -304,13 +304,13 @@ class GpuRenderer3DReferenceTest : public test::Renderer3DFixture {
         return makeGroundLayers(texels, graphics::Texture::ColorSpace::Srgb);
     }
 
-    // The normals of the layers of `makeGroundColors`: flat grass and stones that lean away from their middles.
+    // The normals of the layers of `makeGroundColors`: flat grass and stones that lean away from their middles. The green of a normal points up the image, against the rows.
     [[nodiscard]] graphics::Texture makeGroundNormals() {
         constexpr std::array<std::uint8_t, 4> kLeans{128, 78, 128, 178};
         std::vector<std::array<std::uint8_t, 4>> texels(static_cast<std::size_t>(kGroundTexels) * kGroundTexels, {128, 128, 255, 255});
         for (std::size_t y = 0; y < kGroundTexels; ++y) {
             for (std::size_t x = 0; x < kGroundTexels; ++x) {
-                texels.push_back({kLeans.at(x % 4), kLeans.at(y % 4), 240, 255});
+                texels.push_back({kLeans.at(x % 4), kLeans.at((4 - y % 4) % 4), 240, 255});
             }
         }
 

@@ -1,6 +1,9 @@
 // The surfaces that the paths of `pathtrace3d.glsl` meet: the values of the standard material at the point of a triangle, read from the records that `graphics3d::TraceMaterials3D` writes, which hold the numbers of the standard surface of `mesh3d.glsl` in its order. A program that pastes `haylen_path_material3d` has the block `haylen_trace3d` and the blocks of the reflection before it.
+@include haylen/3d/sampling3d.glsl
+
 @block haylen_path_material3d
 @include_block haylen_trace_directions
+@include_block haylen_triplanar_places3d
 // The texture coordinates of each vertex in one vector, and its tangent with the side of the bitangent and its color in the next.
 layout(binding=4) readonly buffer haylen_path_details {
     uvec4 path_details[];
@@ -162,22 +165,18 @@ vec3 path_attenuate(vec3 color, float crossed) {
     return pow(max(color, vec3(1e-4)), vec3(crossed));
 }
 
-// Lays the textures of a point on a plane of a triplanar projection, picked by the random number at the weights that the raster blends the planes by: the texture coordinates of both sets, which run over the plane as those of `haylen_triplanar` do, and the axes that they grow along.
+// Lays the textures of a point on a plane of a triplanar projection, picked by the random number at the weights that the raster blends the planes by: the texture coordinates of both sets, as `haylen_triplanar` gives them, and the directions that they grow along.
 void path_project(inout PathPoint point, vec4 projection, float random) {
     bool in_world = projection.x < 1.5;
     vec3 place = (in_world ? point.position : point.mesh_position) * projection.y;
-    vec3 weights = pow(abs(in_world ? point.normal : point.mesh_normal), vec3(max(projection.z, 1.0)));
+    vec3 facing = in_world ? (point.front ? point.normal : -point.normal) : point.mesh_normal;
+    vec3 sides = haylen_triplanar_sides(facing);
+    vec3 weights = pow(abs(facing), vec3(max(projection.z, 1.0)));
     float picked = random * (weights.x + weights.y + weights.z);
-    vec2 plane = place.xy;
-    vec3 across = vec3(1.0, 0.0, 0.0);
-    vec3 down = vec3(0.0, 1.0, 0.0);
-    if (picked < weights.x) {
-        plane = place.zy;
-        across = vec3(0.0, 0.0, 1.0);
-    } else if (picked < weights.x + weights.y) {
-        plane = place.xz;
-        down = vec3(0.0, 0.0, 1.0);
-    }
+    int axis = picked < weights.x ? 0 : (picked < weights.x + weights.y ? 1 : 2);
+    vec2 plane = haylen_triplanar_place(axis, place, sides);
+    vec3 across = axis == 0 ? vec3(0.0, 0.0, -sides.x) : vec3(axis == 1 ? 1.0 : sides.z, 0.0, 0.0);
+    vec3 down = axis == 1 ? vec3(0.0, 0.0, sides.y) : vec3(0.0, -1.0, 0.0);
 
     point.coordinates = vec4(plane, plane);
     point.tangent = vec4(0.0);

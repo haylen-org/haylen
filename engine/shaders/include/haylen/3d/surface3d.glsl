@@ -288,8 +288,13 @@ void main() {
     haylen_object_position = position;
 #endif
 #if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT) && !defined(HAYLEN_DISPLAY)
+#ifdef HAYLEN_NORMAL
     // The transpose of the world matrix takes a normal of the world back into the space of the mesh, whatever the scale of each axis, up to its length.
     haylen_object_normal = transpose(mat3(model)) * v.world_normal;
+#else
+    // A draw without normals hands on the side that the world matrix turns the faces to in their place, -1 for a mirrored instance, which the fragment stage finds the normal of each face with.
+    haylen_object_normal = vec3(determinant(mat3(model)) < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+#endif
 #endif
 #if defined(HAYLEN_EXTENSIONS) && (defined(HAYLEN_LIT) || defined(HAYLEN_DISPLAY))
     // The normal matrix keeps a length near 1, so its numbers stay well inside the range of the fragment stage at any scale of the instance.
@@ -479,6 +484,16 @@ struct HaylenLight {
     float specular;
 };
 
+#ifdef HAYLEN_EXTENSIONS
+// The normal of the front of the face in the space of the mesh, not of unit length, from how the point changes across the pixels. The order of the pixels is up to the graphics API, so the plane of the face in the world, which faces the eye where the eye sees the front, gives its side, which a mirrored instance, whose number is negative, turns over.
+vec3 haylen_object_face(HaylenFragment f, float mirrored) {
+    vec3 face = cross(dFdx(f.object_position), dFdy(f.object_position));
+    vec3 plane = cross(dFdx(f.world_position), dFdy(f.world_position));
+    bool outward = (dot(plane, f.view_direction) >= 0.0) == gl_FrontFacing;
+    return outward == (mirrored >= 0.0) ? face : -face;
+}
+#endif
+
 HaylenFragment haylen_fragment() {
     HaylenFragment f;
     f.world_position = haylen_world_place.xyz;
@@ -541,9 +556,13 @@ HaylenFragment haylen_fragment() {
     // The inverse of the normal matrix takes the normal of the mesh back into its space, up to its length, so no value of its own carries it from the vertex stage.
     vec3 cofactor = cross(haylen_normal_column1, haylen_normal_column2);
     f.object_normal = vec3(dot(cofactor, haylen_world_normal), dot(cross(haylen_normal_column2, first_column), haylen_world_normal), dot(cross(first_column, haylen_normal_column1), haylen_world_normal)) * (dot(first_column, cofactor) < 0.0 ? -1.0 : 1.0);
+#else
+    f.object_normal = haylen_object_face(f, dot(first_column, cross(haylen_normal_column1, haylen_normal_column2)));
 #endif
-#elif defined(HAYLEN_EXTENSIONS)
+#elif defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_NORMAL)
     f.object_normal = haylen_object_normal;
+#elif defined(HAYLEN_EXTENSIONS)
+    f.object_normal = haylen_object_face(f, haylen_object_normal.x);
 #endif
     f.time = haylen_draw_time;
     return f;

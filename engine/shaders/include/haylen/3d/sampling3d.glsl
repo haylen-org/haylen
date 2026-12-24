@@ -1,23 +1,47 @@
 // The ways a surface of 3D samples its textures without seams or repeats, which a program pastes into its fragment stage with `@include_block haylen_sampling3d` and every surface shader has: triplanar mapping, which projects a texture along the three axes of the world and blends the projections by the normal, so a steep slope or a cave shows no stretched texels, and stochastic tiling, which samples a texture three times at shifted places on a grid of hexagons and blends them, so a texture repeated over a large surface shows no pattern. Each function gives the places to sample and the weights to blend, and the surface samples its own textures there, since the shader languages pass no texture to a function.
+
+// The places of a projection along the axes of the world, which reads nothing, so any stage pastes it.
+@block haylen_triplanar_places3d
+// The side of each axis that a normal faces, 1 along the axis and -1 against it.
+vec3 haylen_triplanar_sides(vec3 normal) {
+    return vec3(normal.x < 0.0 ? -1.0 : 1.0, normal.y < 0.0 ? -1.0 : 1.0, normal.z < 0.0 ? -1.0 : 1.0);
+}
+
+// The place of a point on the plane that faces an axis, 0 for x, 1 for y and 2 for z, as the texture coordinates of an image that stands upright on it and never mirrored, seen from the side that the surface faces: its top up on a wall, and on a floor toward negative z with its right along x.
+vec2 haylen_triplanar_place(int axis, vec3 point, vec3 sides) {
+    if (axis == 0) {
+        return vec2(-sides.x * point.z, -point.y);
+    }
+    if (axis == 1) {
+        return vec2(point.x, sides.y * point.z);
+    }
+    return vec2(sides.z * point.x, -point.y);
+}
+@end
+
 @block haylen_sampling3d
+@include_block haylen_triplanar_places3d
+
 // The meters after which the patterns that lie along the world start again. A texture repeats over them without a seam while its repeats in each meter have up to three decimals.
 const float kHaylenWorldRepeat = 1000.0;
 
-// The places of a triplanar lookup, from the projections of a point of the world along the x, y and z axes, and the weight of each projection.
+// The places of a triplanar lookup, from the projections of a point of the world along the x, y and z axes, the weight of each projection, and the side of each axis that the surface faces, 1 or -1.
 struct HaylenTriplanar {
     vec2 x;
     vec2 y;
     vec2 z;
     vec3 weights;
+    vec3 sides;
 };
 
 // The triplanar lookup of a point with a normal, at a scale in repeats of the texture per meter, whose weights follow the normal raised to the sharpness, so a higher sharpness narrows the blends between the projections.
 HaylenTriplanar haylen_triplanar(vec3 position, vec3 normal, float scale, float sharpness) {
     HaylenTriplanar lookup;
     vec3 point = position * scale;
-    lookup.x = point.zy;
-    lookup.y = point.xz;
-    lookup.z = point.xy;
+    lookup.sides = haylen_triplanar_sides(normal);
+    lookup.x = haylen_triplanar_place(0, point, lookup.sides);
+    lookup.y = haylen_triplanar_place(1, point, lookup.sides);
+    lookup.z = haylen_triplanar_place(2, point, lookup.sides);
     vec3 weights = pow(abs(normal), vec3(max(sharpness, 1.0)));
     lookup.weights = weights / max(weights.x + weights.y + weights.z, 1e-6);
     return lookup;
@@ -28,11 +52,11 @@ vec4 haylen_triplanar_blend(HaylenTriplanar lookup, vec4 x, vec4 y, vec4 z) {
     return x * lookup.weights.x + y * lookup.weights.y + z * lookup.weights.z;
 }
 
-// Blends the normals of a normal texture sampled in the three projections, each from -1 to 1 in the space of its projection, into a normal of the world, each laid over the normal of the surface along its axis, so the bumps of every projection keep their direction.
+// Blends the normals of a normal texture sampled in the three projections, each from -1 to 1 in the space of its projection, with its x to the right of the image and its y up it, into a normal of the world, each laid over the normal of the surface along its axis, so the bumps of every projection keep their direction.
 vec3 haylen_triplanar_normal(HaylenTriplanar lookup, vec3 normal, vec3 x, vec3 y, vec3 z) {
-    vec3 along_x = vec3(x.xy + normal.zy, abs(x.z) * normal.x);
-    vec3 along_y = vec3(y.xy + normal.xz, abs(y.z) * normal.y);
-    vec3 along_z = vec3(z.xy + normal.xy, abs(z.z) * normal.z);
+    vec3 along_x = vec3(vec2(-lookup.sides.x * x.x, x.y) + normal.zy, abs(x.z) * normal.x);
+    vec3 along_y = vec3(vec2(y.x, -lookup.sides.y * y.y) + normal.xz, abs(y.z) * normal.y);
+    vec3 along_z = vec3(vec2(lookup.sides.z * z.x, z.y) + normal.xy, abs(z.z) * normal.z);
     return normalize(along_x.zyx * lookup.weights.x + along_y.xzy * lookup.weights.y + along_z.xyz * lookup.weights.z);
 }
 

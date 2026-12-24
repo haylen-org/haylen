@@ -158,7 +158,7 @@ TEST_P(GpuPathTracer3DTest, ShowsTheSurfacesWhereTheRasterDrawsThem) {
     expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The frustum");
 }
 
-// A texture projected on the planes of the world or of a mesh shows on every side of a box as the raster shows it.
+// A texture projected on the planes of the world or of a mesh shows on every side of a box as the raster shows it, also on a mirrored box.
 TEST_P(GpuPathTracer3DTest, ProjectsTexturesAsTheRasterDoes) {
     constexpr int kSide = 64;
     graphics::Image image(kSide, kSide);
@@ -171,14 +171,13 @@ TEST_P(GpuPathTracer3DTest, ProjectsTexturesAsTheRasterDoes) {
     graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Srgb};
     options.setWrap(graphics::Texture::Wrap::Repeat);
     const graphics::Texture quarters = fixture->engine().getGraphics().createTexture(image, options);
-    camera.position = {1.6F, 1.8F, 2.6F};
     for (const Material3D::Projection projection : {Material3D::Projection::World, Material3D::Projection::Object}) {
         SCOPED_TRACE(core::EnumNames<Material3D::Projection>::name(projection));
         for (const float side : {1.0F, -1.0F}) {
             world = std::make_shared<RenderWorld3D>();
             camera.position = {side * 1.6F, side * 1.8F, side * 2.6F};
             camera.rotation = math::Quat::lookRotation(camera.position * -1.0F, math::Vec3::up());
-            static_cast<void>(add(Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}}), {.model = Material3D::Model::Unlit, .baseColorTexture = quarters, .projection = projection, .projectionScale = 0.45F}));
+            static_cast<void>(add(Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}}), {.model = Material3D::Model::Unlit, .baseColorTexture = quarters, .projection = projection, .projectionScale = 0.45F}, math::Mat4::compose({}, math::Quat::identity(), {side, 1.0F, 1.0F})));
             expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), side > 0.0F ? "The front, the right and the top" : "The back, the left and the bottom");
         }
     }
