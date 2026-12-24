@@ -23,12 +23,13 @@ function Indicators:init(entry)
     self.left = {sword = 0, potion = 0, gem = 0}
 end
 
-function Indicators.toneGrid(make)
+-- One badge in each tone, each as wide as its text, so large text wraps to more lines instead of cutting a word.
+function Indicators.toneRow(make)
     local nodes = {}
     for index, tone in ipairs(Indicators.tones) do
         nodes[index] = make(tone:sub(1, 1):upper() .. tone:sub(2), tone)
     end
-    return ui.grid{columns = 2, gap = 10, children = nodes}
+    return ui.row{wrap = true, gap = 10, children = nodes}
 end
 
 function Indicators:enter()
@@ -64,8 +65,8 @@ function Indicators:columns()
     return layout.columns{
         ui.column{grow = 1, gap = 24, align = 'stretch',
             layout.section('Component "badge"', {
-                Indicators.toneGrid(function(text, tone) return ui.badge{text = text, tone = tone} end),
-                Indicators.toneGrid(function(text, tone) return ui.badge{text = text, tone = tone, solid = true} end),
+                Indicators.toneRow(function(text, tone) return ui.badge{text = text, tone = tone} end),
+                Indicators.toneRow(function(text, tone) return ui.badge{text = text, tone = tone, solid = true} end),
             }),
             layout.section('Status and busy indicators', {grow = 1,
                 ui.row{wrap = true, gap = 24, ui.statusIndicator{text = 'Online'}, ui.statusIndicator{text = 'Away', tone = 'warning'}, ui.statusIndicator{text = 'Offline', tone = 'danger'}},
