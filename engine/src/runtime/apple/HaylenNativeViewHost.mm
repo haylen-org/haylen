@@ -190,7 +190,7 @@ using haylen::platform::apple::Strings;
         return;
     }
 
-    const CGFloat scale = [views pixelsPerPoint];
+    const CGFloat scale = [self pixelsPerPoint];
     _dragsHorizontally = frame.dragsHorizontally ? YES : NO;
     _dragsVertically = frame.dragsVertically ? YES : NO;
     regions.clear();
@@ -225,6 +225,10 @@ using haylen::platform::apple::Strings;
     [CATransaction commit];
 
     [views placeChild:self order:static_cast<std::uint64_t>(frame.layer) * 2];
+}
+
+- (CGFloat)pixelsPerPoint {
+    return [views pixelsPerPoint];
 }
 
 #if TARGET_OS_OSX

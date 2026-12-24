@@ -41,6 +41,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)startWithFactory:(nullable HaylenViewFactory)factory plugin:(NSString*)plugin name:(NSString*)name;
 
 - (void)place:(const haylen::platform::NativeViewClient::Frame&)frame;
+// The framebuffer pixels in each point of the window that shows the view, which on another display is not the one of the app.
+- (CGFloat)pixelsPerPoint;
 - (void)setParams:(NSDictionary<NSString*, id>*)params;
 - (void)pointer:(NSDictionary<NSString*, id>*)event;
 - (void)key:(NSDictionary<NSString*, id>*)event;

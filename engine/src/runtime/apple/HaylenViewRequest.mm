@@ -4,12 +4,10 @@
 
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
-#include "runtime/NativeWindow.hpp"
 #import "runtime/apple/HaylenNativeViewHost.h"
 
 using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeViewsClient;
-using haylen::platform::NativeWindow;
 
 @implementation HaylenViewRequest {
     __weak HaylenNativeViewHost* host;
@@ -56,8 +54,9 @@ using haylen::platform::NativeWindow;
 - (void)setPreferredSize:(CGSize)size {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
-        const float scale = NativeWindow::getScale();
-        [host report:NativeViewsClient::Event{.kind = NativeViewsClient::EventKind::PreferredSize, .size = {static_cast<float>(size.width) * scale, static_cast<float>(size.height) * scale}}];
+        HaylenNativeViewHost* target = host;
+        const auto scale = static_cast<float>([target pixelsPerPoint]);
+        [target report:NativeViewsClient::Event{.kind = NativeViewsClient::EventKind::PreferredSize, .size = {static_cast<float>(size.width) * scale, static_cast<float>(size.height) * scale}}];
     });
     // clang-format on
 }
