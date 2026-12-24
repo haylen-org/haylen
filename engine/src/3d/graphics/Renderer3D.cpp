@@ -711,7 +711,7 @@ struct Renderer3D::State {
         std::shared_ptr<ViewCells3D> cells{};
     };
 
-    // A capture that waits or draws: what it draws, the size of its image, the resolution scale and the reach of its tiles, the tiles of the image in pixels, the core of each tile and the part with its guard band, the tile it draws, the step it takes, whether its camera adapts its exposure, its number, the number of the tile that draws and its frames so far, the target of the tile or of the view of the whole image, the exposure that the tiles read, the image it fills, what it changed, the callback that takes the image and its owner.
+    // The core of a tile of a capture in the pixels of its image, and the part of the image with its guard band that draws it.
     struct CaptureTile {
         math::Rect2D core{};
         math::Rect2D part{};
@@ -844,6 +844,7 @@ struct Renderer3D::State {
     // The direction that each face of a sky looks along and its up, in the order of the faces of a cube.
     static constexpr std::array<std::pair<math::Vec3, math::Vec3>, 6> kSkyFaces{{{{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, {{-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, {{0.0F, 1.0F, 0.0F}, {0.0F, 0.0F, -1.0F}}, {{0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}}, {{0.0F, 0.0F, 1.0F}, {0.0F, 1.0F, 0.0F}}, {{0.0F, 0.0F, -1.0F}, {0.0F, 1.0F, 0.0F}}}};
 
+    // A capture that waits or draws: what it draws, the size of its image, the resolution scale and the reach of its tiles, the tiles of the image in pixels, the core of each tile and the part with its guard band, the tile it draws, the step it takes, whether its camera adapts its exposure, its number, the number of the tile that draws and its frames so far, the target of the tile or of the view of the whole image, the exposure that the tiles read, the image it fills, what it changed, the callback that takes the image and its owner.
     struct CaptureJob {
         std::shared_ptr<RenderWorld3D> world{};
         Camera3D camera{};
@@ -1542,7 +1543,6 @@ struct Renderer3D::State {
         Reactive,
     };
 
-    // The blocks of the output program: the settings of its fragment stage, with the area that the view covers in pixels of the destination, and the turn of the pass in clip space of its vertex stage. The resolve program takes the turn block too, and the settings of its fragment stage hold the count of samples in their first number.
     // The block of the output program, whose rows `output3d.glsl` describes.
     struct OutputBlock {
         std::array<float, 4> settings{};
@@ -1572,10 +1572,12 @@ struct Renderer3D::State {
 
     static constexpr std::array<AgxLookValues, 3> kAgxLooks{{{{1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F}, 1.0F}, {{1.0F, 1.0F, 1.0F}, {1.35F, 1.35F, 1.35F}, 1.4F}, {{1.0F, 0.9F, 0.5F}, {0.8F, 0.8F, 0.8F}, 0.8F}}};
 
+    // The turn of the pass in clip space, which the vertex stages of the output, the resolve and the other passes over a whole image take.
     struct TurnBlock {
         std::array<float, 4> turn{};
     };
 
+    // The settings of the fragment stage of the resolve program, with the count of samples in their first number.
     struct ResolveBlock {
         std::array<float, 4> settings{};
     };
@@ -7670,7 +7672,6 @@ void Renderer3D::State::chooseDecals(View& view) const {
     }
 }
 
-// A view takes the boxes of one kind that it can see, at most `most`: those that cover the most of it, in the order they give their light. Returns the count of the others.
 int Renderer3D::State::getBoxLevels(const lighting3d::LightProbeGrid3D& grid) const noexcept {
     return LightProbeGrids3D::getLevelCount(grid, device.getGpu().getCapabilities());
 }
@@ -7687,6 +7688,7 @@ float Renderer3D::State::getBoxReach(const lighting3d::ReflectionProbe3D& probe,
     return probe.getReach();
 }
 
+// A view takes the boxes of one kind that it can see, at most `most`: those that cover the most of it, in the order they give their light. Returns the count of the others.
 template <typename Held, typename Options> std::size_t Renderer3D::State::chooseBoxes(View& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<BoxCandidate>& chosen) const {
     chosen.clear();
     if (held.empty() || view.picks || view.prepares) {
@@ -14118,7 +14120,6 @@ gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const View& 
     return skyShader->keepPipeline(key, std::move(made));
 }
 
-// The samples of the view resolve into its image of one sample through a pass that weighs each sample by 1 / (1 + luma), which equals the average of the samples tone mapped by x / (1 + luma) and mapped back by x / (1 - luma), so a very bright sample on an edge does not wash the dark samples of its pixel out, while a pixel of one light keeps it.
 // A view takes the slot of the next view of the frame with what it draws through and where it lands, inside the scissor of its camera, and returns its slot.
 std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect2D& destination, int samples, gpu::Device::PixelFormat format) {
     loadShaders();
@@ -14448,6 +14449,7 @@ gpu::Device::Pipeline Renderer3D::State::getExposurePipeline(std::string_view pr
     return exposureShader->keepPipeline(key, std::move(pipeline));
 }
 
+// The samples of the view resolve into its image of one sample through a pass that weighs each sample by 1 / (1 + luma), which equals the average of the samples tone mapped by x / (1 + luma) and mapped back by x / (1 - luma), so a very bright sample on an edge does not wash the dark samples of its pixel out, while a pixel of one light keeps it.
 void Renderer3D::State::resolveView(const View& view, std::size_t index) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = view.target.getTexture(index).getResource()->getImage(), .load = gpu::Device::Load::DontCare};
@@ -14727,7 +14729,6 @@ void Renderer3D::requireRunning() const {
     }
 }
 
-// The view takes everything from its camera before it joins the frame, so a camera that cannot draw leaves no entry behind. A stereo camera draws a view for each eye, which lay out on its area by the layout of its stereo, and both eyes are checked before either joins the frame.
 // The checks of a camera that every view of it takes, which return the format of its light and the samples of its pixels.
 std::pair<gpu::Device::PixelFormat, int> Renderer3D::State::checkCamera(const Camera3D& camera) {
     camera.checkLogarithmicDepth();
@@ -15914,6 +15915,7 @@ bool Renderer3D::hasAnchor(const Anchor3D& anchor) const noexcept {
     return state->anchors.contains(anchor);
 }
 
+// The view takes everything from its camera before it joins the frame, so a camera that cannot draw leaves no entry behind. A stereo camera draws a view for each eye, which lay out on its area by the layout of its stereo, and both eyes are checked before either joins the frame.
 void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options) {
     requireRunning();
     State& current = *state;
