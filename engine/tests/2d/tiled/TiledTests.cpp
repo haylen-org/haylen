@@ -21,13 +21,42 @@
 #include "haylen/math/Math.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/Failure.hpp"
-#include "support/TestFiles.hpp"
 #include "support/TiledHelper.hpp"
 #include "support/TiledMaps.hpp"
 
 namespace haylen::tiled {
 
-TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
+class MapTest : public ::testing::Test {
+  protected:
+    // Returns the sentence that refuses the map, or "no error" for one that parses.
+    static std::string parseBroken(const haylen::core::Json& document) {
+        // clang-format off
+        return test::Failure::describe([&document] { static_cast<void>(Map2D::parse(document, "maps/broken.tmj", test::TiledMaps::reader())); });
+        // clang-format on
+    }
+
+    // A group layer that holds another one until the given count of levels.
+    static haylen::core::Json nestGroups(int levels) {
+        haylen::core::Json group{{"id", 100}, {"name", "deepest"}, {"type", "group"}};
+        for (int level = 1; level < levels; ++level) {
+            group = haylen::core::Json{{"id", 100 + level}, {"name", "level"}, {"type", "group"}, {"layers", haylen::core::Json::array({group})}};
+        }
+
+        return group;
+    }
+
+    // The value of a list property that holds another list until the given count of levels.
+    static haylen::core::Json nestLists(int levels) {
+        haylen::core::Json items = haylen::core::Json::array();
+        for (int level = 1; level < levels; ++level) {
+            items = haylen::core::Json::array({haylen::core::Json{{"type", "list"}, {"value", items}}});
+        }
+
+        return items;
+    }
+};
+
+TEST_F(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     const Map2D map = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
 
     EXPECT_EQ(map.path, "maps/island.tmj");
@@ -113,154 +142,86 @@ TEST(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     EXPECT_EQ(images.back().path, "maps/backgrounds/sky.png");
 }
 
-TEST(MapTest, RejectsBrokenData) {
+TEST_F(MapTest, RejectsBrokenData) {
+    struct Case {
+        std::string_view name{};
+        haylen::core::Json document{};
+        void (*change)(haylen::core::Json& map) = nullptr;
+        std::string_view sentence{};
+    };
+
     // clang-format off
-    const auto failure = [](const haylen::core::Json& document) {
-        return test::Failure::describe([&document] { static_cast<void>(Map2D::parse(document, "maps/broken.tmj", test::TiledMaps::reader())); });
+    const haylen::core::Json plain = test::TiledMaps::orthogonalMap();
+    const haylen::core::Json endless = test::TiledMaps::infiniteMap();
+    const std::vector<Case> cases{
+        {"orientation", plain, [](haylen::core::Json& map) { map["orientation"] = "diagonal"; }, R"(The key "orientation" of "maps/broken.tmj" needs "orthogonal", "isometric", "staggered", "hexagonal" or "oblique", not "diagonal".)"},
+        {"hexagon side", plain, [](haylen::core::Json& map) { map["hexsidelength"] = -16; }, R"(The Tiled map "maps/broken.tmj" has a negative "hexsidelength".)"},
+        {"render order", plain, [](haylen::core::Json& map) { map["renderorder"] = "down"; }, R"(The key "renderorder" of "maps/broken.tmj" needs "right-down", "right-up", "left-down" or "left-up", not "down".)"},
+        {"width of another type", plain, [](haylen::core::Json& map) { map["width"] = "wide"; }, R"(The key "width" of "maps/broken.tmj" needs a whole number, not "wide".)"},
+        {"negative height", plain, [](haylen::core::Json& map) { map["height"] = -1; }, R"(The Tiled map "maps/broken.tmj" has a negative size.)"},
+        {"tile without a width", plain, [](haylen::core::Json& map) { map["tilewidth"] = 0; }, R"(The Tiled map "maps/broken.tmj" needs a positive tile size.)"},
+        {"background color", plain, [](haylen::core::Json& map) { map["backgroundcolor"] = "blue"; }, R"(The key "backgroundcolor" of "maps/broken.tmj" needs a color such as "#RRGGBB" or "#AARRGGBB", not "blue".)"},
+        {"property of another type", plain, [](haylen::core::Json& map) { map["properties"][3]["value"] = "yes"; }, R"(The key "properties[3].value" of "maps/broken.tmj" needs true or false, not "yes".)"},
+        {"kind of layer", plain, [](haylen::core::Json& map) { map["layers"][0]["type"] = "shapelayer"; }, R"(The key "layers[0].type" of "maps/broken.tmj" needs "tilelayer", "objectgroup", "imagelayer" or "group", not "shapelayer".)"},
+        // Layer caches tell layers apart by their ids.
+        {"layer without an id", plain, [](haylen::core::Json& map) { map["layers"][2].erase("id"); }, R"(The file "maps/broken.tmj" lacks the key "layers[2].id".)"},
+        {"tileset that a template needs", plain, [](haylen::core::Json& map) { map["tilesets"].erase(0); }, R"(The tile template "maps/templates/rock.tj" uses the tileset "maps/tiles/terrain.tsj", which the Tiled map "maps/broken.tmj" does not list.)"},
+        {"negative color of a wang tile", plain, [](haylen::core::Json& map) { map["tilesets"][1]["wangsets"] = haylen::core::Json::parse(R"([{"name": "cliff", "type": "corner", "colors": [{"name": "rock"}], "wangtiles": [{"tileid": 1, "wangid": [0, 1, 0, -1, 0, 1, 0, 1]}]}])"); }, R"(The key "tilesets[1].wangsets[0].wangtiles[0].wangid[3]" of "maps/broken.tmj" needs a whole number from 0 to 255, not -1.)"},
+        {"large color of a wang tile", plain, [](haylen::core::Json& map) { map["tilesets"][1]["wangsets"] = haylen::core::Json::parse(R"([{"name": "cliff", "type": "corner", "colors": [{"name": "rock"}], "wangtiles": [{"tileid": 1, "wangid": [0, 1, 0, 300, 0, 1, 0, 1]}]}])"); }, R"(The key "tilesets[1].wangsets[0].wangtiles[0].wangid[3]" of "maps/broken.tmj" needs a whole number from 0 to 255, not 300.)"},
+        {"compression", plain, [](haylen::core::Json& map) { map["layers"][0]["compression"] = "lz4"; }, R"(The compression of the tile layer "ground" of the Tiled map "maps/broken.tmj" must be "zlib", "gzip" or "zstd", not "lz4".)"},
+        {"data of another compression", plain, [](haylen::core::Json& map) { map["layers"][0]["compression"] = "zstd"; }, R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" could not be decompressed.)"},
+        {"data that is no base64", plain, [](haylen::core::Json& map) { map["layers"][0]["data"] = "!!!!"; }, R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" is not valid base64.)"},
+        {"data of another size", plain, [](haylen::core::Json& map) { map["layers"][0]["data"] = haylen::core::Json::array({1, 2}); }, R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" does not match the size of the layer.)"},
+        {"negative tile", plain, [](haylen::core::Json& map) { map["layers"][6]["layers"][0]["data"][5] = -1; }, R"(The key "layers[6].layers[0].data[5]" of "maps/broken.tmj" needs a whole number from 0 to 4294967295, not -1.)"},
+        // Sizes are checked before any cell is read, so a layer whose cell count overflows cannot pass with empty data.
+        {"layer of too many cells", plain, [](haylen::core::Json& map) { map["layers"][3].update({{"width", 65536}, {"height", 65536}, {"data", haylen::core::Json::array()}}); }, R"(The tile layer "raw" of the Tiled map "maps/broken.tmj" has more cells than a layer can hold.)"},
+        {"layer of a negative size", plain, [](haylen::core::Json& map) { map["layers"][3].update({{"width", -4}, {"height", -3}, {"data", haylen::core::Json::array()}}); }, R"(The tile layer "raw" of the Tiled map "maps/broken.tmj" has a negative size.)"},
+        {"chunk of a negative size", endless, [](haylen::core::Json& map) { map["layers"][0]["chunks"][1]["width"] = -2; }, R"(The tile layer "ground" of the Tiled map "maps/broken.tmj" has a negative size.)"},
+        // A chunk whose cells reach far from the origin would overflow the arithmetic over its cells, so it is refused like any hostile file.
+        {"chunk at the last cell that a layer reaches", endless, [](haylen::core::Json& map) { map["layers"][0]["chunks"][1]["x"] = 16777214; }, "no error"},
+        {"chunk one cell too far", endless, [](haylen::core::Json& map) { map["layers"][0]["chunks"][1]["x"] = 16777215; }, R"(The chunk at 16777215, 0 of the tile layer "ground" of the Tiled map "maps/broken.tmj" reaches farther than 16777216 cells from the origin.)"},
+        {"chunk at the end of 32 bits", endless, [](haylen::core::Json& map) { map["layers"][0]["chunks"][1]["x"] = 2147483646; }, R"(The chunk at 2147483646, 0 of the tile layer "ground" of the Tiled map "maps/broken.tmj" reaches farther than 16777216 cells from the origin.)"},
+        {"chunk at the end of 64 bits", endless, [](haylen::core::Json& map) { map["layers"][0]["chunks"][1]["x"] = -9223372036854775807LL; }, R"(The chunk at -9223372036854775807, 0 of the tile layer "ground" of the Tiled map "maps/broken.tmj" reaches farther than 16777216 cells from the origin.)"},
+        {"chunk past 64 bits", endless, [](haylen::core::Json& map) { map["layers"][0]["chunks"][1]["x"] = 18446744073709551615ULL; }, R"(The key "layers[0].chunks[1].x" of "maps/broken.tmj" needs a whole number that fits in 64 bits, not 18446744073709551615.)"},
+        {"chunk at a fraction", endless, [](haylen::core::Json& map) { map["layers"][0]["chunks"][1]["x"] = 1e20; }, R"(The key "layers[0].chunks[1].x" of "maps/broken.tmj" needs a whole number, not 1e+20.)"},
+        // Group layers and lists of properties nest only so deep, so a hostile file never runs out of stack in the code that walks them.
+        {"deepest groups", plain, [](haylen::core::Json& map) { map["layers"].push_back(nestGroups(Map2D::kMaxNesting)); }, "no error"},
+        {"groups one level too deep", plain, [](haylen::core::Json& map) { map["layers"].push_back(nestGroups(Map2D::kMaxNesting + 1)); }, R"(The Tiled map "maps/broken.tmj" nests its group layers deeper than 64 levels.)"},
+        {"deepest lists", plain, [](haylen::core::Json& map) { map["properties"].push_back({{"name", "nested"}, {"type", "list"}, {"value", nestLists(Map2D::kMaxNesting)}}); }, "no error"},
+        {"lists one level too deep", plain, [](haylen::core::Json& map) { map["properties"].push_back({{"name", "nested"}, {"type", "list"}, {"value", nestLists(Map2D::kMaxNesting + 1)}}); }, "The list properties of a Tiled map nest deeper than 64 levels."},
     };
     // clang-format on
-    haylen::core::Json map = test::TiledMaps::orthogonalMap();
-    map["orientation"] = "diagonal";
-    EXPECT_EQ(failure(map), R"(The key "orientation" of "maps/broken.tmj" needs "orthogonal", "isometric", "staggered", "hexagonal" or "oblique", not "diagonal".)");
+    for (const Case& broken : cases) {
+        SCOPED_TRACE(broken.name);
+        haylen::core::Json map = broken.document;
+        broken.change(map);
+        EXPECT_EQ(parseBroken(map), broken.sentence);
+    }
+}
 
-    map = test::TiledMaps::orthogonalMap();
-    map["hexsidelength"] = -16;
-    EXPECT_EQ(failure(map), R"(The Tiled map "maps/broken.tmj" has a negative "hexsidelength".)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["renderorder"] = "down";
-    EXPECT_EQ(failure(map), R"(The key "renderorder" of "maps/broken.tmj" needs "right-down", "right-up", "left-down" or "left-up", not "down".)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["width"] = "wide";
-    EXPECT_EQ(failure(map), R"(The key "width" of "maps/broken.tmj" needs a whole number, not "wide".)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["properties"][3]["value"] = "yes";
-    EXPECT_EQ(failure(map), R"(The key "properties[3].value" of "maps/broken.tmj" needs true or false, not "yes".)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["layers"][0]["compression"] = "lz4";
-    EXPECT_EQ(failure(map), R"(The compression of the tile layer "ground" of the Tiled map "maps/broken.tmj" must be "zlib", "gzip" or "zstd", not "lz4".)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["layers"][0]["data"] = "!!!!";
-    EXPECT_EQ(failure(map), R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" is not valid base64.)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["layers"][0]["compression"] = "zstd";
-    EXPECT_EQ(failure(map), R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" could not be decompressed.)");
-
-    // A layer that claims far more cells than its compressed data holds fails without allocating them.
+// A layer that claims far more cells than its compressed data holds fails without allocating them, and a map counts the cells of all its layers before it decompresses them.
+TEST_F(MapTest, RefusesLayersOfMoreCellsThanTheyHoldWithoutAllocatingThem) {
     for (const std::string compression : {"zlib", "zstd"}) {
-        map = test::TiledMaps::orthogonalMap();
-        map["layers"][0]["width"] = 4096;
-        map["layers"][0]["height"] = 4096;
-        map["layers"][0]["compression"] = compression;
-        map["layers"][0]["data"] = test::TiledMaps::encodeTiles({1, 2, 3}, compression);
+        SCOPED_TRACE(compression);
+        haylen::core::Json map = test::TiledMaps::orthogonalMap();
+        map["layers"][0].update({{"width", 4096}, {"height", 4096}, {"compression", compression}, {"data", test::TiledMaps::encodeTiles({1, 2, 3}, compression)}});
         const test::AllocationTracker allocations;
-        const std::string reason = failure(map);
-        EXPECT_EQ(reason, R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" could not be decompressed.)");
+        const std::string sentence = parseBroken(map);
+        EXPECT_EQ(sentence, R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" could not be decompressed.)");
         EXPECT_LT(allocations.getLargest(), std::size_t{1} << 20U);
     }
 
-    map = test::TiledMaps::orthogonalMap();
-    map["layers"][0]["data"] = haylen::core::Json::array({1, 2});
-    EXPECT_EQ(failure(map), R"(The tile data of the layer "ground" of the Tiled map "maps/broken.tmj" does not match the size of the layer.)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["layers"][6]["layers"][0]["data"][5] = -1;
-    EXPECT_EQ(failure(map), R"(The key "layers[6].layers[0].data[5]" of "maps/broken.tmj" needs a whole number from 0 to 4294967295, not -1.)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["layers"][0]["type"] = "shapelayer";
-    EXPECT_EQ(failure(map), R"(The key "layers[0].type" of "maps/broken.tmj" needs "tilelayer", "objectgroup", "imagelayer" or "group", not "shapelayer".)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["backgroundcolor"] = "blue";
-    EXPECT_EQ(failure(map), R"(The key "backgroundcolor" of "maps/broken.tmj" needs a color such as "#RRGGBB" or "#AARRGGBB", not "blue".)");
-
-    // The rock template needs the terrain tileset.
-    map = test::TiledMaps::orthogonalMap();
-    map["tilesets"].erase(0);
-    EXPECT_EQ(failure(map), R"(The tile template "maps/templates/rock.tj" uses the tileset "maps/tiles/terrain.tsj", which the Tiled map "maps/broken.tmj" does not list.)");
-
-    // Layer caches tell layers apart by their ids.
-    map = test::TiledMaps::orthogonalMap();
-    map["layers"][2].erase("id");
-    EXPECT_EQ(failure(map), R"(The file "maps/broken.tmj" lacks the key "layers[2].id".)");
-
-    // Sizes are checked before any cell is read, so a layer whose cell count overflows cannot pass with empty data.
-    map = test::TiledMaps::orthogonalMap();
-    map["layers"][3]["width"] = 65536;
-    map["layers"][3]["height"] = 65536;
-    map["layers"][3]["data"] = haylen::core::Json::array();
-    EXPECT_EQ(failure(map), R"(The tile layer "raw" of the Tiled map "maps/broken.tmj" has more cells than a layer can hold.)");
-    map["layers"][3]["width"] = -4;
-    map["layers"][3]["height"] = -3;
-    EXPECT_EQ(failure(map), R"(The tile layer "raw" of the Tiled map "maps/broken.tmj" has a negative size.)");
-    map = test::TiledMaps::infiniteMap();
-    map["layers"][0]["chunks"][1]["width"] = -2;
-    EXPECT_EQ(failure(map), R"(The tile layer "ground" of the Tiled map "maps/broken.tmj" has a negative size.)");
-    // A chunk whose cells reach far from the origin would overflow the arithmetic over its cells, so it is refused like any hostile file.
-    map = test::TiledMaps::infiniteMap();
-    map["layers"][0]["chunks"][1]["x"] = 2147483646;
-    EXPECT_EQ(failure(map), R"(The chunk at 2147483646, 0 of the tile layer "ground" of the Tiled map "maps/broken.tmj" reaches farther than 16777216 cells from the origin.)");
-    map["layers"][0]["chunks"][1]["x"] = 16777215;
-    EXPECT_EQ(failure(map), R"(The chunk at 16777215, 0 of the tile layer "ground" of the Tiled map "maps/broken.tmj" reaches farther than 16777216 cells from the origin.)");
-    map["layers"][0]["chunks"][1]["x"] = -9223372036854775807LL;
-    EXPECT_EQ(failure(map), R"(The chunk at -9223372036854775807, 0 of the tile layer "ground" of the Tiled map "maps/broken.tmj" reaches farther than 16777216 cells from the origin.)");
-    map["layers"][0]["chunks"][1]["x"] = 18446744073709551615ULL;
-    EXPECT_EQ(failure(map), R"(The key "layers[0].chunks[1].x" of "maps/broken.tmj" needs a whole number that fits in 64 bits, not 18446744073709551615.)");
-    map["layers"][0]["chunks"][1]["x"] = 1e20;
-    EXPECT_EQ(failure(map), R"(The key "layers[0].chunks[1].x" of "maps/broken.tmj" needs a whole number, not 1e+20.)");
-    map["layers"][0]["chunks"][1]["x"] = 16777214;
-    EXPECT_EQ(failure(map), "no error");
-    map = test::TiledMaps::orthogonalMap();
-    map["height"] = -1;
-    EXPECT_EQ(failure(map), "The Tiled map \"maps/broken.tmj\" has a negative size.");
-    map = test::TiledMaps::orthogonalMap();
-    map["tilesets"][1]["wangsets"] = haylen::core::Json::parse(R"([{"name": "cliff", "type": "corner", "colors": [{"name": "rock"}], "wangtiles": [{"tileid": 1, "wangid": [0, 1, 0, -1, 0, 1, 0, 1]}]}])");
-    EXPECT_EQ(failure(map), R"(The key "tilesets[1].wangsets[0].wangtiles[0].wangid[3]" of "maps/broken.tmj" needs a whole number from 0 to 255, not -1.)");
-    map["tilesets"][1]["wangsets"][0]["wangtiles"][0]["wangid"][3] = 300;
-    EXPECT_EQ(failure(map), R"(The key "tilesets[1].wangsets[0].wangtiles[0].wangid[3]" of "maps/broken.tmj" needs a whole number from 0 to 255, not 300.)");
-
-    map = test::TiledMaps::orthogonalMap();
-    map["tilewidth"] = 0;
-    EXPECT_EQ(failure(map), "The Tiled map \"maps/broken.tmj\" needs a positive tile size.");
-
-    // Group layers and lists of properties nest only so deep, so a hostile file never runs out of stack in the code that walks them.
-    haylen::core::Json group{{"id", 100}, {"name", "deepest"}, {"type", "group"}};
-    for (int level = 1; level < Map2D::kMaxNesting; ++level) {
-        group = haylen::core::Json{{"id", 100 + level}, {"name", "level"}, {"type", "group"}, {"layers", haylen::core::Json::array({group})}};
-    }
-
-    map = test::TiledMaps::orthogonalMap();
-    map["layers"].push_back(group);
-    EXPECT_EQ(failure(map), "no error");
-    map["layers"].back() = haylen::core::Json{{"id", 200}, {"name", "outer"}, {"type", "group"}, {"layers", haylen::core::Json::array({group})}};
-    EXPECT_EQ(failure(map), "The Tiled map \"maps/broken.tmj\" nests its group layers deeper than 64 levels.");
-
-    haylen::core::Json items = haylen::core::Json::array();
-    for (int level = 1; level < Map2D::kMaxNesting; ++level) {
-        items = haylen::core::Json::array({haylen::core::Json{{"type", "list"}, {"value", items}}});
-    }
-
-    map = test::TiledMaps::orthogonalMap();
-    map["properties"].push_back(haylen::core::Json{{"name", "nested"}, {"type", "list"}, {"value", items}});
-    EXPECT_EQ(failure(map), "no error");
-    map["properties"].back()["value"] = haylen::core::Json::array({haylen::core::Json{{"type", "list"}, {"value", items}}});
-    EXPECT_EQ(failure(map), "The list properties of a Tiled map nest deeper than 64 levels.");
-
-    // Every layer may hold the most cells a layer holds, but the map refuses more cells in all before it decompresses them, so the last layer never gets to say that its data is broken.
+    // The last layer never gets to say that its data is broken.
     const std::string zeros = test::TiledMaps::encodeTiles(std::vector<std::uint32_t>(static_cast<std::size_t>(Map2D::kMaxCells), 0), "zstd");
-    map = test::TiledMaps::orthogonalMap();
+    haylen::core::Json map = test::TiledMaps::orthogonalMap();
     for (int index = 0; index < 4; ++index) {
         map["layers"].push_back(haylen::core::Json{{"id", 300 + index}, {"name", "large"}, {"type", "tilelayer"}, {"width", 4096}, {"height", 4096}, {"encoding", "base64"}, {"compression", "zstd"}, {"data", index < 3 ? zeros : "!!!!"}});
     }
 
-    EXPECT_EQ(failure(map), "The tile layers of the Tiled map \"maps/broken.tmj\" hold more than the 67108864 cells that a map holds in all.");
+    EXPECT_EQ(parseBroken(map), "The tile layers of the Tiled map \"maps/broken.tmj\" hold more than the 67108864 cells that a map holds in all.");
+}
 
+TEST_F(MapTest, RefusesCellsTilesAndPropertiesThatItDoesNotHold) {
     Layer2D layer{.width = 2, .height = 2, .gids = std::vector<std::uint32_t>(4, 0)};
     EXPECT_THROW(layer.setGid(2, 0, 1), std::out_of_range);
     Layer2D chunked{.chunks = {{.x = 0, .y = 0, .width = 1, .height = 1, .gids = {0}}}, .infinite = true};
@@ -278,7 +239,7 @@ TEST(MapTest, RejectsBrokenData) {
     }
 }
 
-TEST(MapTest, FindsTheTilesOfImageCollectionsPastTheirTileCount) {
+TEST_F(MapTest, FindsTheTilesOfImageCollectionsPastTheirTileCount) {
     // Tiled keeps the ids of the tiles removed from a collection unused, so the rock keeps the id 3 in a collection of two tiles.
     haylen::core::Json document = test::TiledMaps::orthogonalMap();
     document["tilesets"][1]["tiles"][1]["id"] = 3;
@@ -300,7 +261,7 @@ TEST(MapTest, FindsTheTilesOfImageCollectionsPastTheirTileCount) {
     EXPECT_EQ(test::TiledHelper::tileset(map, 103).firstGid, 100U);
 }
 
-TEST(MapTest, ConvertsCellsForEveryOrientation) {
+TEST_F(MapTest, ConvertsCellsForEveryOrientation) {
     Map2D map;
     map.width = 10;
     map.height = 10;
@@ -344,7 +305,7 @@ TEST(MapTest, ConvertsCellsForEveryOrientation) {
     EXPECT_EQ(Object2D::shapeName(Object2D::Shape::Polyline), "polyline");
 }
 
-TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
+TEST_F(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     Map2D map = Map2D::parse(test::TiledMaps::obliqueMap(), "maps/oblique.tmj", test::TiledMaps::reader());
     EXPECT_EQ(map.orientation, Map2D::Orientation::Oblique);
     EXPECT_EQ(core::EnumNames<Map2D::Orientation>::name(map.orientation), "oblique");
@@ -406,7 +367,7 @@ TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     EXPECT_EQ(test::TiledHelper::layer(Map2D::parse(blendedGroup, "maps/group.tmj", test::TiledMaps::reader()), "group").blend, haylen::graphics::BlendMode::Type::Alpha);
 }
 
-TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
+TEST_F(MapTest, ReadsInfiniteMapsAndWorlds) {
     const Map2D infinite = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
     EXPECT_TRUE(infinite.infinite);
     EXPECT_EQ(test::TiledHelper::layer(infinite, "ground").getGid(-1, 1), 4U);
@@ -438,7 +399,7 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
     }
 }
 
-TEST(MapTest, RecordsItsEditsAsChanges) {
+TEST_F(MapTest, RecordsItsEditsAsChanges) {
     Map2D map = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
     const std::uint32_t ground = test::TiledHelper::layer(map, "ground").id;
     ASSERT_EQ(map.getRevision(), 0U);
@@ -520,7 +481,7 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
 }
 
 // Maps of the editor often name a tile layer and an object layer alike, so a call for tiles finds the tiles and a call for objects the objects.
-TEST(MapTest, FindsALayerByItsNameAndItsKind) {
+TEST_F(MapTest, FindsALayerByItsNameAndItsKind) {
     Map2D map;
     map.width = 2;
     map.height = 2;
@@ -539,7 +500,7 @@ TEST(MapTest, FindsALayerByItsNameAndItsKind) {
 }
 
 // Painting changes the tiles whose colors it changes and no other, so tiles of other sets and chosen variants beside it stay.
-TEST(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
+TEST_F(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
     WangSet2D paths{.name = "path", .kind = "edge", .colors = {{.name = "stone"}}};
     for (std::uint32_t id = 0; id < 16; ++id) {
         WangSet2D::Tile tile{.tileId = id};
@@ -573,7 +534,7 @@ TEST(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
 }
 
 // The flags of a hexagonal map turn a tile by 60 and by 120 degrees, and its collision shapes turn with the image.
-TEST(MapTest, TurnsTheTilesOfHexagonalMaps) {
+TEST_F(MapTest, TurnsTheTilesOfHexagonalMaps) {
     Map2D map = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
     map.orientation = Map2D::Orientation::Hexagonal;
     Tileset2D tileset;
@@ -591,7 +552,7 @@ TEST(MapTest, TurnsTheTilesOfHexagonalMaps) {
     EXPECT_NEAR(top.y, 14.0F - 7.0F, 1e-3F);
 }
 
-TEST(MapTest, SpawnsObjectsThroughFactories) {
+TEST_F(MapTest, SpawnsObjectsThroughFactories) {
     haylen::core::Json document = test::TiledMaps::orthogonalMap();
     document["layers"][6]["layers"].push_back(haylen::core::Json::parse(R"({"id": 9, "name": "camp", "type": "objectgroup", "offsetx": 10, "offsety": 20, "objects": [{"id": 20, "type": "player", "x": 1, "y": 2}]})"));
     const Map2D map = Map2D::parse(document, "maps/island.tmj", test::TiledMaps::reader());
@@ -633,7 +594,7 @@ TEST(MapTest, SpawnsObjectsThroughFactories) {
     EXPECT_EQ(spawned[1].first, "once rock");
 }
 
-TEST(MapTest, WritesMapsThatReadBackUnchanged) {
+TEST_F(MapTest, WritesMapsThatReadBackUnchanged) {
     const Map2D original = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
     const haylen::core::Json written = MapWriter2D::write(original, "maps/copies/island.tmj");
     EXPECT_EQ(written.at("tilesets")[0].at("image"), "../images/terrain.png");
@@ -717,7 +678,7 @@ TEST(MapTest, WritesMapsThatReadBackUnchanged) {
 }
 
 // A project fills in the members the map leaves at their defaults, in the properties of its class and in class values, nested classes and the class items of lists alike, and keeps what the map sets.
-TEST(MapTest, FillsInTheClassMembersOfItsProject) {
+TEST_F(MapTest, FillsInTheClassMembersOfItsProject) {
     Map2D map = Map2D::parse(test::TiledMaps::orthogonalMap(), "maps/island.tmj", test::TiledMaps::reader());
     map.applyPropertyTypes(PropertyTypes2D::parse(test::TiledMaps::gameProject(), "maps/game.tiled-project"));
     EXPECT_EQ(map.properties.getNumber("difficulty", 0.0), 1.0);
