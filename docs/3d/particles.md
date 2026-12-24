@@ -157,7 +157,7 @@ local rain = particles3d.newEmitter({
     shape = 'box', shapeSize = {4, 0, 4}, gravity = {0, -9.81, 0},
     collision = {type = 'field', bounce = 0.2, friction = 0.3},
 })
-rain:setPosition({0, 6, 0})
+rain.position = {0, 6, 0}
 rain:setCollisionField(statue, {position = {0, 0, 0}})
 ```
 

@@ -436,7 +436,7 @@ local procedural3d = require('haylen.procedural3d')
 
 local ball = procedural3d.newDistanceField({origin = {-4, -4, -4}, edits = {{radius = 2}}})
 local sparks = particles3d.newEmitter({gravity = {0, -9.81, 0}, collision = {type = 'field', bounce = 0.4}})
-sparks:setPosition({0, 5, 0})
+sparks.position = {0, 5, 0}
 sparks:setCollisionField(ball, {position = {0, 1, 0}})
 ```
 
