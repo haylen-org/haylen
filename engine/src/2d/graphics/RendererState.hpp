@@ -258,10 +258,11 @@ struct RendererState {
     std::vector<std::pair<std::uint32_t, std::uint32_t>> placements;
     std::vector<std::pair<LightDraw*, const Canvas*>> shadowCasts;
 
-    // The corners of the outlines that the sprites of the frame draw instead of their quads, two floats each in the order of triangle strips, with the outline and the flips of the last strip, which the sprites that follow with the same frame share. The state holds the last outline, so no other outline takes its place in memory while a sprite compares with it.
+    // The corners of the outlines that the sprites of the frame draw instead of their quads, two floats each in the order of triangle strips, with the outline and the flips and the mipmap level of the last strip, which the sprites that follow with the same frame share. The state holds the last outline, so no other outline takes its place in memory while a sprite compares with it.
     std::vector<float> outlineStrips;
     std::shared_ptr<const graphics::ImageOutline> lastOutline;
     SpriteFlip lastFlip{};
+    std::size_t lastLevel = 0;
     std::uint32_t lastCornerFirst = 0;
 
     graphics::GpuObject<gpu::Device::Buffer> instanceBuffer;
@@ -389,8 +390,11 @@ struct RendererState {
     static void scaleCoverage(std::span<GpuVertex> data, float distortion) noexcept;
     DrawItem& addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY, std::uint8_t features = 0);
 
-    // Makes the instances of the item draw the strip of the outline, mirrored as the sprite flips, instead of the quad.
-    void addOutline(DrawItem& item, const std::shared_ptr<const graphics::ImageOutline>& outline, SpriteFlip flip);
+    // Makes the instances of the item draw the strip of the outline, mirrored as the sprite flips, instead of the quad, which stays for a sprite drawn so small that its mipmaps fill about all of it.
+    void addOutline(DrawItem& item, const std::shared_ptr<const graphics::ImageOutline>& outline, const graphics::Texture& texture, const SpriteInstance& sprite);
+
+    // The pixels of the source that a pixel of the destination spans along the side that the sprite shrinks the most, above 1 for a sprite drawn smaller than its source.
+    [[nodiscard]] float getTexelsPerPixel(const SpriteInstance& sprite);
     void writeCorner(math::Vec2 corner, SpriteFlip flip);
 
     // Records a shape whose quad reaches a pixel of the destination past its edge, where the edge fades out, and half its softness further. A shape stands on the lowest point of its turned rectangle.

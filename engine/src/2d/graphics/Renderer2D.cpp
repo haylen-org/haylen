@@ -415,7 +415,7 @@ void Renderer2D::draw(const Sprite& sprite) {
     }
 
     if (sprite.outline) {
-        state->addOutline(*item, sprite.outline, sprite.flip);
+        state->addOutline(*item, sprite.outline, sprite.texture, instance);
     }
 }
 

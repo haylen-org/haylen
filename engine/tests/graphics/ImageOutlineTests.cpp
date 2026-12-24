@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstddef>
 #include <numbers>
 #include <optional>
@@ -78,6 +79,32 @@ TEST_F(ImageOutlineTest, HoldsEveryVisiblePixelWithATexelOfRoomInAFewCorners) {
     ASSERT_TRUE(square.has_value());
     EXPECT_LE(square->getCorners().size(), 4U);
     EXPECT_GT(square->getCoverage(), outline->getCoverage());
+}
+
+// Each smaller mipmap spreads a visible pixel over twice the room, so an outline that kept its first polygon would cut the soft edge of a sprite drawn small.
+TEST_F(ImageOutlineTest, GivesEachMipmapTheRoomThatItsPixelsSpreadOver) {
+    const Image disc = makeDisc(64, 16.0F);
+    const std::optional<ImageOutline> outline = ImageOutline::trace(disc, disc.getArea(), 8);
+    ASSERT_TRUE(outline.has_value());
+    ASSERT_EQ(outline->getLevelCount(), 3U);
+    EXPECT_TRUE(outline->getCorners(3).empty());
+
+    for (std::size_t level = 0; level < outline->getLevelCount(); ++level) {
+        // A pixel lies in one texel of the level, whose lookups reach one more texel from its middle.
+        const float reach = std::ldexp(1.5F, static_cast<int>(level)) - 1.0F;
+        for (int y = 0; y < 64; ++y) {
+            for (int x = 0; x < 64; ++x) {
+                if (disc.getPixel(x, y).a == 0.0F) {
+                    continue;
+                }
+
+                for (const math::Vec2 corner : {math::Vec2{-reach, -reach}, math::Vec2{1.0F + reach, -reach}, math::Vec2{-reach, 1.0F + reach}, math::Vec2{1.0F + reach, 1.0F + reach}}) {
+                    const math::Vec2 point = (math::Vec2{static_cast<float>(x), static_cast<float>(y)} + corner) / 64.0F;
+                    EXPECT_TRUE(contains(outline->getCorners(level), point)) << level << " " << x << " " << y;
+                }
+            }
+        }
+    }
 }
 
 TEST_F(ImageOutlineTest, TracesOnlyTheAreaItIsGiven) {

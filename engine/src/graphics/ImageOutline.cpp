@@ -18,35 +18,46 @@ std::optional<ImageOutline> ImageOutline::trace(const Image& image, const Image:
         throw std::invalid_argument(std::format("An outline has from {} to {} corners, while it was given {}.", kMinCorners, kMaxCorners, maxCorners));
     }
 
-    std::vector<math::Vec2> points = collectPoints(image, area);
-    if (points.empty()) {
+    const std::vector<Row> rows = findRows(image, area);
+    if (rows.empty()) {
         return std::nullopt;
     }
 
+    // A lookup of a level reaches less than two of its texels past a pixel that it holds. The margin of each level is about twice the one before, so the polygons soon cover the whole area and the levels end.
     const math::Vec2 size{static_cast<float>(area.width), static_cast<float>(area.height)};
-    std::vector<math::Vec2> hull = findHull(std::move(points));
-    if (!reduce(hull, maxCorners, size)) {
+    ImageOutline outline;
+    for (float texel = 1.0F;; texel *= 2.0F) {
+        std::vector<math::Vec2> hull = findHull(collectPoints(rows, size, texel * 2.0F - 1.0F));
+        if (!reduce(hull, maxCorners, size)) {
+            break;
+        }
+
+        const float share = getArea(hull) / (size.x * size.y);
+        if (share > kMaxCoverage) {
+            break;
+        }
+
+        for (math::Vec2& corner : hull) {
+            corner = corner / size;
+        }
+
+        if (outline.levels.empty()) {
+            outline.coverage = share;
+        }
+
+        outline.levels.push_back(std::move(hull));
+    }
+
+    if (outline.levels.empty()) {
         return std::nullopt;
     }
 
-    const float coverage = getArea(hull) / (size.x * size.y);
-    if (coverage > kMaxCoverage) {
-        return std::nullopt;
-    }
-
-    for (math::Vec2& corner : hull) {
-        corner = corner / size;
-    }
-
-    return ImageOutline(std::move(hull), coverage);
+    return outline;
 }
 
-// A pixel that the filter blends reaches a texel past its cell, so each row grows by a texel on every side.
-std::vector<math::Vec2> ImageOutline::collectPoints(const Image& image, const Image::Area& area) {
+std::vector<ImageOutline::Row> ImageOutline::findRows(const Image& image, const Image::Area& area) {
     const std::span<const std::uint8_t> pixels = image.getPixels();
-    const auto width = static_cast<float>(area.width);
-    const auto height = static_cast<float>(area.height);
-    std::vector<math::Vec2> points;
+    std::vector<Row> rows;
     for (int row = 0; row < area.height; ++row) {
         int left = area.width;
         int right = -1;
@@ -58,14 +69,22 @@ std::vector<math::Vec2> ImageOutline::collectPoints(const Image& image, const Im
             }
         }
 
-        if (right < left) {
-            continue;
+        if (left <= right) {
+            rows.push_back({.row = row, .left = left, .right = right});
         }
+    }
 
-        const float x0 = std::max(0.0F, static_cast<float>(left - 1));
-        const float x1 = std::min(width, static_cast<float>(right + 2));
-        const float y0 = std::max(0.0F, static_cast<float>(row - 1));
-        const float y1 = std::min(height, static_cast<float>(row + 2));
+    return rows;
+}
+
+std::vector<math::Vec2> ImageOutline::collectPoints(std::span<const Row> rows, math::Vec2 size, float margin) {
+    std::vector<math::Vec2> points;
+    points.reserve(rows.size() * 4);
+    for (const Row& row : rows) {
+        const float x0 = std::max(0.0F, static_cast<float>(row.left) - margin);
+        const float x1 = std::min(size.x, static_cast<float>(row.right + 1) + margin);
+        const float y0 = std::max(0.0F, static_cast<float>(row.row) - margin);
+        const float y1 = std::min(size.y, static_cast<float>(row.row + 1) + margin);
         points.insert(points.end(), {{x0, y0}, {x1, y0}, {x0, y1}, {x1, y1}});
     }
 

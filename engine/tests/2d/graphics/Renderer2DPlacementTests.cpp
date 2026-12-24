@@ -353,6 +353,35 @@ TEST_F(Renderer2DPlacementTest, DrawsSpritesThroughTheStripOfTheirOutline) {
     EXPECT_TRUE(written);
 }
 
+// A sprite drawn far smaller than its source reads mipmaps that spread its pixels over about the whole rectangle, which it then draws, while a texture without mipmaps keeps the outline at any size.
+TEST_F(Renderer2DPlacementTest, DrawsAShrunkenSpriteThroughItsRectangleOnceItsMipmapsFillIt) {
+    graphics::Image gem(32, 32);
+    for (int row = 0; row < 16; ++row) {
+        const int half = row < 8 ? row + 1 : 16 - row;
+        gem.fill({16 - half, 8 + row, half * 2, 1}, math::Color::white());
+    }
+
+    std::optional<graphics::ImageOutline> traced = graphics::ImageOutline::trace(gem, gem.getArea(), 6);
+    ASSERT_TRUE(traced.has_value());
+    const auto outline = std::make_shared<const graphics::ImageOutline>(std::move(*traced));
+    const graphics::Texture smooth = fixture.engine().getGraphics().createTexture(gem, {.filter = graphics::Texture::Filter::Linear});
+    const graphics::Texture single = fixture.engine().getGraphics().createTexture(gem, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+
+    // clang-format off
+    const std::vector<gpu::NullDevice::DrawRecord> drawn = drawFrame([&](Renderer2D& drawing) {
+        drawing.beginScreen();
+        drawing.draw({.texture = smooth, .position = {20.0F, 20.0F}, .rotation = 0.6F, .outline = outline});
+        drawing.draw({.texture = smooth, .position = {60.0F, 20.0F}, .size = {32.0F, 2.0F}, .rotation = 0.6F, .outline = outline});
+        drawing.draw({.texture = single, .position = {100.0F, 20.0F}, .size = {2.0F, 2.0F}, .outline = outline});
+    });
+    // clang-format on
+
+    ASSERT_EQ(drawn.size(), 3U);
+    EXPECT_EQ(drawn[0].vertices, 6);
+    EXPECT_EQ(drawn[1].vertices, 4);
+    EXPECT_EQ(drawn[2].vertices, 6);
+}
+
 // A distance field draws as one quad whose fragment block holds its style, the light of its shadows, the size of its cells and its area, and only once its texture is on the device.
 TEST_F(Renderer2DPlacementTest, DrawsADistanceFieldWithItsStyle) {
     DistanceField2D field({.area = {10.0F, 20.0F, 64.0F, 32.0F}, .columns = 32, .rows = 16});

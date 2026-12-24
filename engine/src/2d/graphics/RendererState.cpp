@@ -839,16 +839,32 @@ DrawItem& RendererState::addInstances(Program program, const DrawOrder& order, c
 }
 
 // The vertex stage looks a corner up mirrored first and with its axes swapped last, so the strip swaps first and mirrors last to put each corner of the outline where the quad shows it. The strip goes from side to side across the polygon, which a convex polygon allows.
-void RendererState::addOutline(DrawItem& item, const std::shared_ptr<const graphics::ImageOutline>& outline, SpriteFlip flip) {
-    const std::span<const math::Vec2> outlineCorners = outline->getCorners();
+void RendererState::addOutline(DrawItem& item, const std::shared_ptr<const graphics::ImageOutline>& outline, const graphics::Texture& texture, const SpriteInstance& sprite) {
+    // A sprite drawn smaller than its source reads the mipmap past its size, unless the next level weighs less than the GPU tells apart, as the rounding of a sprite in its own size makes it.
+    constexpr float kLeastBlend = 1.0F / 512.0F;
+    std::size_t level = 0;
+    if (texture.getOptions().mipmaps.value_or(false)) {
+        const float texels = getTexelsPerPixel(sprite);
+        for (float texel = 1.0F + kLeastBlend; texels > texel && level < outline->getLevelCount(); texel *= 2.0F) {
+            ++level;
+        }
+    }
+
+    const SpriteFlip flip = sprite.flip;
+    const std::span<const math::Vec2> outlineCorners = outline->getCorners(level);
     item.cornerCount = static_cast<std::uint32_t>(outlineCorners.size());
-    if (outline == lastOutline && flip == lastFlip) {
+    if (outlineCorners.empty()) {
+        return;
+    }
+
+    if (outline == lastOutline && flip == lastFlip && level == lastLevel) {
         item.cornerFirst = lastCornerFirst;
         return;
     }
 
     lastOutline = outline;
     lastFlip = flip;
+    lastLevel = level;
     lastCornerFirst = static_cast<std::uint32_t>(outlineStrips.size() / 2);
     item.cornerFirst = lastCornerFirst;
     FrameStorage::reserveFor(outlineStrips, outlineStrips.size() + outlineCorners.size() * 2);
@@ -859,6 +875,26 @@ void RendererState::addOutline(DrawItem& item, const std::shared_ptr<const graph
     for (bool fromFront = true; front < back; fromFront = !fromFront) {
         writeCorner(fromFront ? outlineCorners[++front] : outlineCorners[back--], flip);
     }
+}
+
+// The two axes of the quad reach the destination turned and tilted by the sprite and moved by the view, as two sides of a parallelogram for each pixel of the source. The shortest way across that parallelogram is the smallest stretch of the two axes, the area over the largest stretch.
+float RendererState::getTexelsPerPixel(const SpriteInstance& sprite) {
+    const Canvas& canvas = getCanvas();
+    const math::Vec2 pixels = getPassRect(canvas).getSize() / canvas.viewSize;
+    const float cosine = std::cos(sprite.rotation);
+    const float sine = std::sin(sprite.rotation);
+    const float shortening = std::cos(sprite.tilt);
+    const math::Transform2D turn{.a = cosine, .b = sine * shortening, .c = -sine, .d = cosine * shortening};
+    const math::Transform2D placed = canvas.view * transform * turn;
+
+    // The columns of the source run down the quad of a sprite mirrored across its diagonal.
+    const math::Vec2 shown = sprite.flip.diagonal ? math::Vec2{sprite.source.height, sprite.source.width} : sprite.source.getSize();
+    const math::Vec2 across = placed.applyVector({sprite.size.x / shown.x, 0.0F}) * pixels;
+    const math::Vec2 down = placed.applyVector({0.0F, sprite.size.y / shown.y}) * pixels;
+    const float area = std::fabs(across.x * down.y - across.y * down.x);
+    const float sum = across.getLengthSquared() + down.getLengthSquared();
+    const float largest = std::sqrt((sum + std::sqrt(std::max(0.0F, sum * sum - 4.0F * area * area))) * 0.5F);
+    return largest / area;
 }
 
 void RendererState::writeCorner(math::Vec2 corner, SpriteFlip flip) {

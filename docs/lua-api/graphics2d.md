@@ -3247,7 +3247,7 @@ Vector and color properties return copies, so assign a new value instead of chan
 | `color` | Color | `'#FFFFFFFF'` | Multiplies the texture color. |
 | `flash` | Color | `'#00000000'` | Mixes the result toward this color by its alpha. |
 | `source` | Rect | empty | The region of the texture in pixels. An empty rectangle covers the whole texture, and a region that reaches past the texture shows it again by its `wrap`. Setting it drops the outline. |
-| `outline` | list of Vec2 or nil | `nil` | Read only. The corners of the outline of the frame that [`atlas:apply`](animation2d.md#atlasapplysprite-name) gave the sprite, as shares of its source. The sprite draws this polygon instead of its rectangle, so the GPU fills none of the transparent corners of the frame, while a sprite with an effect still draws its rectangle. |
+| `outline` | list of Vec2 or nil | `nil` | Read only. The corners of the outline of the frame that [`atlas:apply`](animation2d.md#atlasapplysprite-name) gave the sprite, as shares of its source. The sprite draws this polygon instead of its rectangle, so the GPU fills none of the transparent corners of the frame. A sprite drawn smaller than its frame draws a wider polygon, or its rectangle, since the mipmaps spread its pixels, and a sprite with an effect always draws its rectangle. |
 | `flipHorizontal`, `flipVertical` | boolean | `false` | Mirror the image. |
 | `flipDiagonal` | boolean | `false` | Mirrors the image across its diagonal from the top-left corner. |
 | `layer`, `depth`, `sortOffset`, `sortId`, `visibility`, `blend` | | `0`, `0`, `0`, `0`, `1`, `'alpha'` | The [draw order](#draw-order). |

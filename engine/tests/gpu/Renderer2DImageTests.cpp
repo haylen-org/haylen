@@ -199,7 +199,7 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
     graphics::RenderTarget target;
 };
 
-// A sprite draws the same pixels through the tight outline of its image as through its whole rectangle, whatever its flip, turn, scale and tint, with and without lights.
+// A sprite draws the same pixels through the tight outline of its image as through its whole rectangle, whatever its flip, turn, scale and tint, with and without lights. The texture takes one sample in each lookup, since anisotropic filtering picks its samples by the ratio of the two sides of a pixel, which the rounding of the triangles alone tips over at the ratio of 1, and hides how far the smaller mipmaps of a shrunken sprite reach.
 TEST_P(GpuRenderer2DTest, DrawsSpritesThroughTheirOutlineAsThroughTheirRectangle) {
     // A leaning drop of soft edges that no flip maps onto itself, whose corners stay empty.
     graphics::Image drop(32, 32, math::Color::transparent());
@@ -215,7 +215,7 @@ TEST_P(GpuRenderer2DTest, DrawsSpritesThroughTheirOutlineAsThroughTheirRectangle
     std::optional<graphics::ImageOutline> traced = graphics::ImageOutline::trace(drop, drop.getArea(), 6);
     ASSERT_TRUE(traced.has_value());
     const auto outline = std::make_shared<const graphics::ImageOutline>(std::move(*traced));
-    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(drop, {.filter = graphics::Texture::Filter::Linear});
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(drop, {.filter = graphics::Texture::Filter::Linear, .anisotropy = 1});
     for (const bool lit : {false, true}) {
         // clang-format off
         const auto drawSprites = [&](const std::shared_ptr<const graphics::ImageOutline>& shape) {
@@ -232,6 +232,8 @@ TEST_P(GpuRenderer2DTest, DrawsSpritesThroughTheirOutlineAsThroughTheirRectangle
                 renderer.draw({.texture = texture, .position = cellCenter(3), .flip = {.horizontal = true, .diagonal = true}, .outline = shape});
                 renderer.draw({.texture = texture, .position = cellCenter(4), .rotation = 0.6F, .outline = shape});
                 renderer.draw({.texture = texture, .position = cellCenter(5), .size = {30.0F, 58.0F}, .outline = shape});
+                renderer.draw({.texture = texture, .position = {16.0F, 8.0F}, .size = {16.0F, 16.0F}, .outline = shape});
+                renderer.draw({.texture = texture, .position = {48.0F, 8.0F}, .size = {12.0F, 12.0F}, .outline = shape});
                 renderer.draw({.texture = texture, .position = cellCenter(6), .color = math::Color::fromHex(0xFF9A3CB0U), .outline = shape});
                 renderer.draw({.texture = texture, .position = cellCenter(7), .flash = math::Color{1.0F, 1.0F, 1.0F, 0.5F}, .outline = shape});
                 if (lit) {
