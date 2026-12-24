@@ -137,6 +137,17 @@ void Environment3D::checkShader(const Options& options) {
     }
 }
 
+bool Environment3D::isFinite(const math::Color& color) noexcept {
+    return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
+}
+
+void Environment3D::checkColors(const Options& options) {
+    const std::array<math::Color, 7> colors{options.color, options.gradient.zenithColor, options.gradient.horizonColor, options.gradient.groundColor, options.atmosphere.groundColor, options.ambientColor, options.groundColor};
+    if (!std::ranges::all_of(colors, &Environment3D::isFinite)) {
+        throw std::invalid_argument("The colors of an environment must hold finite numbers.");
+    }
+}
+
 void Environment3D::checkAtmosphere(const Atmosphere& atmosphere) {
     const std::array<std::pair<float, std::string_view>, 3> densities{{{atmosphere.airDensity, "air"}, {atmosphere.hazeDensity, "haze"}, {atmosphere.ozoneDensity, "ozone"}}};
     for (const auto& [value, name] : densities) {
@@ -184,6 +195,10 @@ void Environment3D::checkClouds(const Options& options) {
 
         if (options.sky != Sky::Atmosphere) {
             throw std::invalid_argument("The layers of clouds of an environment need a sky of the kind \"atmosphere\", whose air, sun and moon light them.");
+        }
+
+        if (!isFinite(layer->color)) {
+            throw std::invalid_argument("The color of a layer of clouds must hold finite numbers.");
         }
 
         const std::array<std::pair<float, std::string_view>, 2> shares{{{layer->coverage, "coverage"}, {layer->shadow, "shadow"}}};
@@ -252,6 +267,7 @@ void Environment3D::check(const Options& options) {
         checkShader(options);
     }
 
+    checkColors(options);
     if (!std::isfinite(options.lightInterval) || options.lightInterval < 0.0F) {
         throw std::invalid_argument("The light interval of an environment must be a finite number of seconds of at least 0.");
     }

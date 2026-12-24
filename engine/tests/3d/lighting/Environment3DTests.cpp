@@ -34,6 +34,8 @@ TEST_F(Environment3DTest, RefusesOptionsOutOfTheirRanges) {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Panorama})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Cube})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Environment3D::create({.color = {.g = nan}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Gradient, .gradient = {.horizonColor = {.r = nan}}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.intensity = -1.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.rotation = {.x = nan}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.rotation = {.x = 1.0F, .w = 1.0F}})), std::invalid_argument);
@@ -45,7 +47,7 @@ TEST_F(Environment3DTest, RefusesOptionsOutOfTheirRanges) {
     EXPECT_THROW(static_cast<void>(Environment3D::create({.atmosphere = {.hazeAnisotropy = 1.0F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.atmosphere = {.airHeight = 0.0F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Gradient, .clouds = {Environment3D::CloudLayer{}}})), std::invalid_argument);
-    for (const Environment3D::CloudLayer& layer : {Environment3D::CloudLayer{.coverage = 1.5F}, Environment3D::CloudLayer{.density = -1.0F}, Environment3D::CloudLayer{.height = 0.0F}, Environment3D::CloudLayer{.height = 2e5F}, Environment3D::CloudLayer{.size = 0.0F}, Environment3D::CloudLayer{.wind = {nan, 0.0F}}, Environment3D::CloudLayer{.shadow = 2.0F}}) {
+    for (const Environment3D::CloudLayer& layer : {Environment3D::CloudLayer{.color = {.b = nan}}, Environment3D::CloudLayer{.coverage = 1.5F}, Environment3D::CloudLayer{.density = -1.0F}, Environment3D::CloudLayer{.height = 0.0F}, Environment3D::CloudLayer{.height = 2e5F}, Environment3D::CloudLayer{.size = 0.0F}, Environment3D::CloudLayer{.wind = {nan, 0.0F}}, Environment3D::CloudLayer{.shadow = 2.0F}}) {
         EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Atmosphere, .clouds = {layer}})), std::invalid_argument);
     }
 

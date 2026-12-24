@@ -159,7 +159,7 @@ class Environment3D final {
     // Throws `std::invalid_argument` with a sentence for options that `setOptions` refuses.
     [[nodiscard]] static Environment3D create(const Options& options);
 
-    // Takes new options, which the next frame bakes, while options that it already holds change nothing. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity, a star intensity or a blur that is not a finite number in its range, a rotation that is no quaternion of length one, an atmosphere or a layer of clouds with numbers outside their ranges, a layer of clouds over another sky than an atmosphere, a sky of a shader without a shader for skies, values that do not fit it, a light interval that is not a finite number of at least 0, ambient harmonics that are not finite, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
+    // Takes new options, which the next frame bakes, while options that it already holds change nothing. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, a color that is not finite, an intensity, a star intensity or a blur that is not a finite number in its range, a rotation that is no quaternion of length one, an atmosphere or a layer of clouds with numbers outside their ranges, a layer of clouds over another sky than an atmosphere, a sky of a shader without a shader for skies, values that do not fit it, a light interval that is not a finite number of at least 0, ambient harmonics that are not finite, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
     void setOptions(const Options& value);
     [[nodiscard]] const Options& getOptions() const noexcept;
 
@@ -205,6 +205,8 @@ class Environment3D final {
     explicit Environment3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
     static void check(const Options& options);
+    [[nodiscard]] static bool isFinite(const math::Color& color) noexcept;
+    static void checkColors(const Options& options);
     static void checkAtmosphere(const Atmosphere& atmosphere);
     static void checkClouds(const Options& options);
     static void checkGround(const Options& options);
