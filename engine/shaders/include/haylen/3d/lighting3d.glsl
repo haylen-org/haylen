@@ -1931,7 +1931,7 @@ vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, fl
         behind.b = haylen_transmission_light(p, blue, blue_leaving, level, medium).b;
     }
 
-    vec3 tint = attenuation > 0.0 ? pow(attenuation_color, vec3(crossed * attenuation)) : vec3(1.0);
+    vec3 tint = attenuation > 0.0 ? pow(max(attenuation_color, vec3(1e-4)), vec3(crossed * attenuation)) : vec3(1.0);
     float reflectance = (ior - 1.0) / (ior + 1.0);
     float f0 = reflectance * reflectance;
     float fresnel = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
