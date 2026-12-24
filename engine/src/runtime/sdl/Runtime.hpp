@@ -254,6 +254,9 @@ class Runtime final {
     void updateCallbackRate();
     void followPresents();
     [[nodiscard]] int getRefreshRate() const;
+
+    // The refreshes per second of the display of the window, or 0 where the platform does not tell them, such as in a browser.
+    [[nodiscard]] double getDisplayRate() const;
     [[nodiscard]] static SDL_SystemCursor toSystemCursor(platform::Window::Cursor cursor) noexcept;
 
     Window window;

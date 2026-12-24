@@ -440,7 +440,7 @@ SDL_AppResult Runtime::iterate() {
     }
 
     const std::uint64_t now = SDL_GetTicksNS();
-    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(static_cast<double>(now) / 1.0e9, timer.next(now));
+    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(static_cast<double>(now) / 1.0e9, timer.next(now, getDisplayRate()));
     if (!start.plays) {
         if (pacer != nullptr) {
             pacer->skipFrame();
@@ -470,7 +470,7 @@ void Runtime::playBackgroundFrame() {
         return;
     }
 
-    Player::frame(timer.next(SDL_GetTicksNS()));
+    Player::frame(timer.next(SDL_GetTicksNS(), 0.0));
 }
 
 bool Runtime::playFrame() {
@@ -742,12 +742,22 @@ void Runtime::followPresents() {
 
 // A display that reports no refresh paces like a hidden window.
 int Runtime::getRefreshRate() const {
+    const double rate = getDisplayRate();
+    return rate > 0.0 ? static_cast<int>(std::lround(rate)) : kHiddenRate;
+}
+
+double Runtime::getDisplayRate() const {
     const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window.get()));
-    if (mode == nullptr || mode->refresh_rate <= 0.0F) {
-        return kHiddenRate;
+    if (mode == nullptr) {
+        return 0.0;
     }
 
-    return static_cast<int>(std::lround(mode->refresh_rate));
+    // The fraction is exact, such as 60000 refreshes in 1001 seconds, which the rate rounds.
+    if (mode->refresh_rate_numerator > 0 && mode->refresh_rate_denominator > 0) {
+        return static_cast<double>(mode->refresh_rate_numerator) / static_cast<double>(mode->refresh_rate_denominator);
+    }
+
+    return static_cast<double>(mode->refresh_rate);
 }
 
 } // namespace haylen::platform::sdl

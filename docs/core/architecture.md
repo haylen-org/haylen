@@ -647,6 +647,8 @@ The platform layer plays a frame for every refresh of the display by default, at
 
 Then the frame driver of the process decides which refreshes play a frame, as the next section describes, and the driver of the engine does it through `platform::FrameRateGate`. A refresh plays when it comes no more than a quarter of a frame early, so frames always come a whole number of refreshes apart, and they average the rate when the display refreshes faster than it. A display of 120 hertz shows an app of 60 frames per second at every other refresh, and a display of 144 hertz shows it two or three refreshes apart. The app measures each frame from the one it played before, so the time it sees grows by the real time between its frames.
 
+The desktops and Apple platforms wake the app a little early or late at each refresh, so the time between two frames is never quite even. The engine smooths it, and a frame that lasts nearly a whole number of refreshes of the display counts as exactly that many. So on a display of 60 hertz, an app whose fixed step is 1/60 of a second runs one step in every frame, and nothing it moves in its fixed steps stutters. A display never refreshes at exactly the rate that it says, and one with a variable refresh changes it. What the frames then miss of the real time comes back in shares of at most one percent of a frame, so the clock of the app stays with the real one. Android gives each frame the time of its refresh, and a browser tells no refresh rate, so its frames are only smoothed.
+
 ```lua
 local window = require('haylen.window')
 

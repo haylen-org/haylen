@@ -239,7 +239,7 @@ void Runtime::frame() {
     }
 
     const double milliseconds = emscripten_get_now();
-    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(milliseconds / 1000.0, timer.next(static_cast<std::uint64_t>(milliseconds * 1.0e6)));
+    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(milliseconds / 1000.0, timer.next(static_cast<std::uint64_t>(milliseconds * 1.0e6), 0.0));
     if (!start.plays) {
         return;
     }
