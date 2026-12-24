@@ -286,6 +286,13 @@ bool TransformHandle::dragMove(const Context& context, const math::Ray3D& ray) {
             return false;
         }
         travel = *moved;
+        if (!world && context.moveStep > 0.0F) {
+            travel = {};
+            for (int index = 0; index < 3; ++index) {
+                const math::Vec3 axis = getAxis(context, index);
+                travel += axis * GizmoDrag::snap(math::Vec3::dot(*moved, axis), context.moveStep);
+            }
+        }
         break;
     }
     }

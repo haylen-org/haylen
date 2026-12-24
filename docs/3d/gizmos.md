@@ -67,7 +67,7 @@ The handles keep the same size on the screen at any distance, so a far tree and 
 
 ## Snapping
 
-Snapping rounds what a drag changes to steps: the meters of a grid for a move, the radians of an angle for a turn and the share of the scale for a scale. The option `snap` holds the steps, and `snapping` turns them on. Holding either Control turns snapping the other way while it is down, so a person snaps a free gizmo for one drag or frees a snapping one.
+Snapping rounds what a drag changes to steps: the meters of a grid for a move, the radians of an angle for a turn and the share of the scale for a scale. In the space of the world a move lands on the grid, and in local space it steps along the axes of the target from where the drag began. The option `snap` holds the steps, and `snapping` turns them on. Holding either Control turns snapping the other way while it is down, so a person snaps a free gizmo for one drag or frees a snapping one.
 
 ```lua
 local gizmo = graphics3d.newGizmo({world = world, snap = {move = 0.5, rotate = math.rad(15), scale = 0.1}, snapping = true})

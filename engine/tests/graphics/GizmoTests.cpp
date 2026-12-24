@@ -267,6 +267,21 @@ TEST_F(GizmoTest, MovesAlongTheAxesOfTheTargetInLocalSpace) {
     EXPECT_NEAR(position.z, -1.0F, 1.0e-3F);
 }
 
+// The center moves the target on the plane that faces the eye, and with snapping on it steps along the axes of a turned target as the arrows do.
+TEST_F(GizmoTest, SnapsTheMoveOfTheCenterAlongTheAxesOfTheTargetInLocalSpace) {
+    Gizmo gizmo({.space = Gizmo::Space::Local, .snap = {.move = 0.5F, .rotate = 0.0F, .scale = 0.0F}, .snapping = true});
+    gizmo.setTransform({.position = {}, .rotation = math::Quat::fromAxisAngle(kZ, math::Math::kPi / 4.0F), .scale = {1.0F, 1.0F, 1.0F}});
+    const GizmoView seen = view({0.0F, 0.0F, 6.0F});
+    const math::Vec3 first = gizmo.getTransform().rotation.rotate(kX);
+    const math::Vec3 second = gizmo.getTransform().rotation.rotate(kY);
+    EXPECT_EQ(slide(gizmo, seen, at(seen, {}), at(seen, first * 1.1F + second * 0.4F)), "moveView");
+
+    const math::Vec3 position = gizmo.getTransform().position;
+    EXPECT_NEAR(math::Vec3::dot(position, first), 1.0F, 1.0e-4F);
+    EXPECT_NEAR(math::Vec3::dot(position, second), 0.5F, 1.0e-4F);
+    EXPECT_NEAR(position.z, 0.0F, 1.0e-4F);
+}
+
 // The gizmo keeps its size on the screen, so its length in the world grows with the distance of the eye.
 TEST_F(GizmoTest, KeepsItsSizeOnTheScreen) {
     const Gizmo gizmo({});
