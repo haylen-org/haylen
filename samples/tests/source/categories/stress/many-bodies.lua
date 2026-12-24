@@ -42,7 +42,6 @@ ManyBodies.actions = {actions = {
 }}
 
 function ManyBodies:enter()
-    self:hearInput({'mouseScroll'}, ManyBodies.zoomWithWheel)
     self.atlas = assets.texture('stress/playroom/playroom.png', {filter = 'linear', mipmaps = true})
     self.wallpaper = assets.texture('stress/playroom/wallpaper.png', {filter = 'linear', wrap = 'repeat'})
     self.bin = ToyBin.new(scene.world(self), self.atlas, m.random(11))
@@ -166,19 +165,15 @@ function ManyBodies:readPointer(stage, dt)
     if #input.touches() < 2 then
         self.pinchScale = 1
     end
+    local x, y = input.mousePosition()
+    local _, wheel = input.mouseScroll()
+    if wheel ~= 0 and stage:contains({x, y}) and not ui.usingPointer() then
+        self:zoomAt(1.15 ^ wheel, x, y)
+    end
     local zoom = input.value('zoom')
     if zoom ~= 0 then
         local center = stage:center()
         self:zoomAt(math.exp(zoom * ManyBodies.zoomSpeed * dt), center.x, center.y)
-    end
-end
-
-function ManyBodies:zoomWithWheel(event)
-    if self.stage and not ui.usingPointer() then
-        local x, y = input.mousePosition()
-        if self.stage:contains({x, y}) then
-            self:zoomAt(event.scrollY > 0 and 1.15 or 1 / 1.15, x, y)
-        end
     end
 end
 
