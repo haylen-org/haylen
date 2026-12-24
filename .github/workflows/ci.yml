@@ -426,6 +426,7 @@ jobs:
   # An engine port and a backend installed from outside the tooling build, verify and run an app with a plugin, and the test port plays its app under ThreadSanitizer, which checks the worker threads of the loop that the port pumps.
   port:
     if: inputs.platform == 'linux' || inputs.platform == 'all'
+    needs: linux-sdk
     name: Port
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -438,10 +439,14 @@ jobs:
           dependencies: port
           shaders: linux-debug
           engine-packages: "true"
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
       - name: Prove an external port
         env:
           HAYLEN_JOBS: ${{ env.JOBS }}
-        run: uv run --locked pytest -m port tools/tests/extensions --verbose
+        run: uv run --locked pytest -m port tools/tests/extensions --verbose --exitfirst
       - name: Port under ThreadSanitizer
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --port --sanitizer thread
       - name: Report the compiler cache
