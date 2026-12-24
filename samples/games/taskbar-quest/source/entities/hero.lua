@@ -102,8 +102,19 @@ function hero:cheer()
         self.quest.effects:text(self.x, self.y - 64, 'Zzz', '#FFC0D8EC')
         return
     end
-    tween.to(self, 0.16, {lift = -24}, {ease = 'quadOut', repeatCount = 1, loopMode = 'yoyo', overwrite = true, owner = self.quest.owner})
+    self:hop()
     self.quest.effects:text(self.x, self.y - 70, greetings[math.random(#greetings)], '#FFFFFFFF')
+end
+
+-- A hop rises from wherever the last one left the hero and always lands on the ground.
+function hero:hop()
+    local owner = self.quest.owner
+    tween.to(self, 0.16, {lift = -24}, {
+        ease = 'quadOut',
+        overwrite = true,
+        owner = owner,
+        onComplete = function() tween.to(self, 0.16, {lift = 0}, {ease = 'quadIn', owner = owner}) end,
+    })
 end
 
 function hero:draw()

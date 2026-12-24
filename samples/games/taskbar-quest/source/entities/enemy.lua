@@ -35,9 +35,15 @@ function enemy:update(dt, hero, lane)
         self.x = self.x + self.facing * self.kind.speed * dt
     elseif self.cooldown == 0 then
         self.cooldown = self.kind.interval
-        tween.punch(self, 0.3, self.facing * 12, {field = 'push', vibrato = 2, overwrite = true, owner = self.quest.owner})
+        self:shove(self.facing * 12, 2)
         self.quest:enemyStrikes(self)
     end
+end
+
+-- Swings the body around its place. A punch ends where it starts, so one that cuts another short starts from the place of the enemy, or every blow would leave the body a little further off.
+function enemy:shove(offset, vibrato)
+    self.push = 0
+    tween.punch(self, 0.3, offset, {field = 'push', vibrato = vibrato, overwrite = true, owner = self.quest.owner})
 end
 
 -- Takes a hit, flashes white and bounces back, and returns `true` when it has no health left.
@@ -45,7 +51,7 @@ function enemy:hit(damage)
     self.health = self.health - damage
     self.flash = 1
     tween.to(self, 0.25, {flash = 0}, {overwrite = true, owner = self.quest.owner})
-    tween.punch(self, 0.3, -self.facing * 16, {field = 'push', vibrato = 3, overwrite = true, owner = self.quest.owner})
+    self:shove(-self.facing * 16, 3)
     return self.health <= 0
 end
 
