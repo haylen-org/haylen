@@ -353,7 +353,7 @@ set(HAYLEN_TEST_SOURCES
   content/CompressionTests.cpp
   content/ContentContractTests.cpp
   content/ContentBuilderTests.cpp
-  content/CryptoTests.cpp
+  content/ContentCryptoTests.cpp
   content/HttpTransportTests.cpp
   content/LocalStoreTests.cpp
   content/RecordCacheTests.cpp

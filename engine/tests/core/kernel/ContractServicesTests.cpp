@@ -826,7 +826,6 @@ TEST_F(ContractServicesTest, SavesTheSnapshotPartsOfPluginsUntilTheirOwnerEnds) 
     EXPECT_EQ(resultOf([&] { snapshots.remove(part); }), HAYLEN_RESULT_STALE);
 }
 
-// The events that a plugin publishes every frame, which a plugin of C and a plugin of C++ hear and read through the type registry, allocate nothing once the frame repeats.
 TEST_F(ContractServicesTest, APluginPausesSlowsRestartsAndQuitsTheApp) {
     test::EngineFixture fixture({}, nullptr, {.arguments = {"--level", "castle"}});
     fixture.frames(1);
@@ -855,6 +854,7 @@ TEST_F(ContractServicesTest, APluginPausesSlowsRestartsAndQuitsTheApp) {
     EXPECT_EQ(engine.getExitStatus(), 3);
 }
 
+// The events that a plugin publishes every frame, which a plugin of C and a plugin of C++ hear and read through the type registry, allocate nothing once the frame repeats.
 TEST_F(ContractServicesTest, AllocatesNothingForTheEventsOfPluginsThatRepeatEveryFrame) {
     Fixture fixture(nullptr, &ContractServicesTest::addCounter);
     Engine& engine = fixture.engine();

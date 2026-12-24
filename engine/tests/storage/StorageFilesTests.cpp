@@ -30,7 +30,7 @@
 namespace haylen::storage {
 
 // Plugins and language runtimes keep files and save slots through the contract, and a plugin encodes everything that the storage writes, such as one that encrypts the saves.
-class FilesServiceTest : public ::testing::Test {
+class StorageFilesTest : public ::testing::Test {
   protected:
     // Turns every bit of a file around behind a mark, and returns the files without the mark as they are.
     class Codec final : public core::Plugin, public FileCodecProvider {
@@ -78,7 +78,7 @@ class FilesServiceTest : public ::testing::Test {
     static constexpr std::string_view kManifest = R"({"name": "Files", "identifier": "com.haylen.app.files"})";
 };
 
-TEST_F(FilesServiceTest, APluginKeepsFilesAndSlots) {
+TEST_F(StorageFilesTest, APluginKeepsFilesAndSlots) {
     test::EngineFixture fixture({{"haylen.json", std::string(kManifest)}});
     fixture.frames(1);
     const auto files = fixture.engine().getClient<FilesClient>();
@@ -120,7 +120,7 @@ TEST_F(FilesServiceTest, APluginKeepsFilesAndSlots) {
     EXPECT_THROW(slots.write({.slot = "hero", .data = "{"}, {}), core::ContractError);
 }
 
-TEST_F(FilesServiceTest, ACodecEncodesWhatTheStorageWritesAndReadsTheFilesOfBefore) {
+TEST_F(StorageFilesTest, ACodecEncodesWhatTheStorageWritesAndReadsTheFilesOfBefore) {
     test::EngineFixture fixture({{"haylen.json", std::string(kManifest)}}, std::make_unique<test::TestApplication>(nullptr, [](core::PluginSet& set) { set.add(std::make_unique<Codec>()); }));
     fixture.frames(1);
     UserStorage& storage = fixture.engine().getStorage();

@@ -23,7 +23,7 @@
 
 namespace haylen::content {
 
-class CryptoTest : public ::testing::Test {
+class ContentCryptoTest : public ::testing::Test {
   protected:
     static std::vector<std::uint8_t> fromHex(std::string_view text) {
         std::vector<std::uint8_t> bytes;
@@ -53,14 +53,14 @@ class CryptoTest : public ::testing::Test {
     }
 };
 
-TEST_F(CryptoTest, HashesWithBlake2b) {
+TEST_F(ContentCryptoTest, HashesWithBlake2b) {
     EXPECT_EQ(Digest::of({}).toHex(), "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8");
     EXPECT_EQ(Digest::of(test::TestFiles::bytes("abc")).toHex(), "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319");
     EXPECT_TRUE(Digest().isZero());
     EXPECT_FALSE(Digest::of({}).isZero());
 }
 
-TEST_F(CryptoTest, ReadsDigestsFromTheirTextAndFiles) {
+TEST_F(ContentCryptoTest, ReadsDigestsFromTheirTextAndFiles) {
     const Digest digest = Digest::of(test::TestFiles::bytes("abc"));
     EXPECT_EQ(Digest::fromHex(digest.toHex()), digest);
     EXPECT_FALSE(Digest::fromHex(digest.toHex().substr(2)).has_value()) << "A digest has exactly 64 digits.";
@@ -80,7 +80,7 @@ TEST_F(CryptoTest, ReadsDigestsFromTheirTextAndFiles) {
     }
 }
 
-TEST_F(CryptoTest, IdentifiesChunksAndApps) {
+TEST_F(ContentCryptoTest, IdentifiesChunksAndApps) {
     // These digests pin the identifiers of HPAK version 1, as an independent BLAKE2b computes them.
     const std::vector<std::uint8_t> chunk = test::TestFiles::bytes("abc");
     EXPECT_EQ(ChunkRecord::identifyContent(chunk).toHex(), "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319");
@@ -89,7 +89,7 @@ TEST_F(CryptoTest, IdentifiesChunksAndApps) {
     EXPECT_EQ(Manifest::identifyApplication("com.haylen.app.tests").toHex(), "de2b706f9d14ac700328ffc6edfc9dc2f9b988b262ed2118376afc5da5c20d40");
 }
 
-TEST_F(CryptoTest, EncryptsWithXChaCha20Poly1305) {
+TEST_F(ContentCryptoTest, EncryptsWithXChaCha20Poly1305) {
     const std::array<std::uint8_t, 32> key = toArray<32>("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
     const Aead::Nonce nonce = toArray<24>("404142434445464748494a4b4c4d4e4f5051525354555657");
     const std::vector<std::uint8_t> additional = fromHex("50515253c0c1c2c3c4c5c6c7");
@@ -105,7 +105,7 @@ TEST_F(CryptoTest, EncryptsWithXChaCha20Poly1305) {
     EXPECT_EQ(opened, plain);
 }
 
-TEST_F(CryptoTest, RejectsAnyChangeToAuthenticatedData) {
+TEST_F(ContentCryptoTest, RejectsAnyChangeToAuthenticatedData) {
     const std::array<std::uint8_t, 32> key = test::ReleaseFixture::makeKey(1);
     const Aead::Nonce nonce{};
     const std::vector<std::uint8_t> additional = test::TestFiles::bytes("header");
@@ -128,7 +128,7 @@ TEST_F(CryptoTest, RejectsAnyChangeToAuthenticatedData) {
     EXPECT_EQ(opened, std::vector<std::uint8_t>(plain.size(), 0x55)) << "A failed decryption leaves its output untouched.";
 }
 
-TEST_F(CryptoTest, SignsWithEd25519) {
+TEST_F(ContentCryptoTest, SignsWithEd25519) {
     // The first test vector of RFC 8032.
     const std::array<std::uint8_t, 32> seed = toArray<32>("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60");
     const SigningKey signingKey(seed);
@@ -138,7 +138,7 @@ TEST_F(CryptoTest, SignsWithEd25519) {
     EXPECT_TRUE(signingKey.getVerifyingKey().verify({}, signature));
 }
 
-TEST_F(CryptoTest, RejectsWrongSignaturesAndKeys) {
+TEST_F(ContentCryptoTest, RejectsWrongSignaturesAndKeys) {
     const SigningKey signingKey(test::ReleaseFixture::makeKey(101));
     const SigningKey otherKey(test::ReleaseFixture::makeKey(102));
     const std::vector<std::uint8_t> message = test::TestFiles::bytes("manifest envelope");
@@ -157,7 +157,7 @@ TEST_F(CryptoTest, RejectsWrongSignaturesAndKeys) {
     EXPECT_NE(signingKey.getVerifyingKey().getId(), otherKey.getVerifyingKey().getId());
 }
 
-TEST_F(CryptoTest, DerivesStableSeparateSubkeys) {
+TEST_F(ContentCryptoTest, DerivesStableSeparateSubkeys) {
     const ContentKey key(test::ReleaseFixture::makeKey(1));
 
     // These values pin the key derivation of HPAK version 1, which every shipped package depends on, as an independent BLAKE2b computes them.
@@ -173,7 +173,7 @@ TEST_F(CryptoTest, DerivesStableSeparateSubkeys) {
     EXPECT_NE(ContentKey(test::ReleaseFixture::makeKey(2)).getId(), key.getId());
 }
 
-TEST_F(CryptoTest, DerivesNoncesFromTheWholeMessage) {
+TEST_F(ContentCryptoTest, DerivesNoncesFromTheWholeMessage) {
     const ContentKey key(test::ReleaseFixture::makeKey(1));
     const std::vector<std::uint8_t> identity = test::TestFiles::bytes("record header and payload digest");
     const Aead::Nonce nonce = key.deriveNonce(ContentKey::Purpose::Chunk, identity);
@@ -195,7 +195,7 @@ TEST_F(CryptoTest, DerivesNoncesFromTheWholeMessage) {
     EXPECT_EQ(nonces.size(), identity.size() + 2);
 }
 
-TEST_F(CryptoTest, FindsKeysByIdForRotation) {
+TEST_F(ContentCryptoTest, FindsKeysByIdForRotation) {
     KeyRing keys;
     const Digest first = keys.add(test::ReleaseFixture::makeKey(1));
     const Digest second = keys.add(test::ReleaseFixture::makeKey(2));
