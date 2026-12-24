@@ -1361,7 +1361,7 @@ class Render3DBenchmark final {
         camera.samples = 1;
         for (const auto& [capped, name] : {std::pair{false, "3D view, a cut body"}, std::pair{true, "3D view, a cut body with its cap"}}) {
             const auto world = std::make_shared<graphics3d::RenderWorld3D>();
-            const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .doubleSided = true, .clipPlanes = {{.normal = {0.0F, 0.0F, -1.0F}}}, .clipCap = {.closes = capped}});
+            const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .doubleSided = true, .clipPlanes = {{.normal = {0.0F, 0.0F, -1.0F}}}, .clipCap = graphics3d::Material3D::ClipCap{.closes = capped}});
             static_cast<void>(world->add({.mesh = ball, .materials = {material}}));
             addDaylight(*world);
             // clang-format off

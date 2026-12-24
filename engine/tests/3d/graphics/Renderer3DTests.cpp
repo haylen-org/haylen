@@ -559,7 +559,7 @@ TEST_F(Renderer3DTest, DrawsOnlyWhatTheClipPlanesKeep) {
 // A cap closes the cut of a whole batch with two draws, one that marks where its copies are solid and the face, whatever the count of the copies, and only for an eye on the side that the plane cut away, without allocating in a frame that repeats the one before it.
 TEST_F(Renderer3DTest, ClosesTheCutOfABatchWithTwoDraws) {
     Material3D::Options options;
-    options.clipCap.closes = true;
+    options.clipCap = Material3D::ClipCap{.closes = true};
     const MeshInstance3D row = addAt({0.0F, 0.0F, 0.0F}, Material3D::create(options));
     world->setBatch(row, std::vector{placedAt({-0.2F, 0.0F, 0.0F}), placedAt({0.0F, 0.0F, 0.0F}), placedAt({0.2F, 0.0F, 0.0F})});
     // clang-format off
@@ -584,7 +584,7 @@ TEST_F(Renderer3DTest, ClosesTheCutOfABatchWithTwoDraws) {
     EXPECT_EQ(drawn, nothing.getTotal());
 }
 
-// The cap of a clip group closes the solid members and leaves a glow open, which would otherwise wear a flat plate over its cut.
+// The cap of a clip group closes the solid members and leaves a glow, a sprite and a material that asks for it open, which would otherwise wear a flat plate over their cuts, and the faces that stay open in a mesh with a solid part mark no body.
 TEST_F(Renderer3DTest, ClosesOnlyTheSolidMembersOfAClipGroup) {
     const ClipGroup3D group = world->addClipGroup({.planes = {{.normal = {0.0F, 0.0F, -1.0F}}}, .cap = Material3D::create({})});
     const MeshInstance3D member = addAt({0.0F, 0.0F, 0.0F}, Material3D::create({}));
@@ -593,7 +593,26 @@ TEST_F(Renderer3DTest, ClosesOnlyTheSolidMembersOfAClipGroup) {
     fixture.frames(2);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
 
-    world->setMaterials(member, {Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Never})});
+    const Material3D open = Material3D::create({.clipCap = Material3D::ClipCap{}});
+    for (const Material3D& look : {Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Never}), open}) {
+        world->setMaterials(member, {look});
+        fixture.frames(2);
+        EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+    }
+
+    MeshData3D halves = Primitives3D::box({});
+    const auto half = static_cast<std::uint32_t>(halves.indices.size() / 2);
+    halves.submeshes = {{.firstIndex = 0, .indexCount = half}, {.firstIndex = half, .indexCount = half, .material = 1}};
+    world->setMesh(member, Mesh3D::create(fixture.engine().getGraphics(), halves));
+    world->setMaterials(member, {Material3D::create({}), open});
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 4);
+
+    world->remove(member);
+    const graphics::Texture picture = fixture.engine().getGraphics().createTexture(graphics::Image(2, 2), {});
+    const std::shared_ptr<Sprite3D> sprite = fixture.engine().getService<Graphics3DPlugin>().createSprite({.texture = picture});
+    world->addPart(sprite);
+    sprite->setClipGroup(group);
     fixture.frames(2);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
 }

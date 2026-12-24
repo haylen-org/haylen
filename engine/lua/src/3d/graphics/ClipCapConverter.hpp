@@ -9,7 +9,7 @@
 
 namespace haylen::lua {
 
-// The cap of a material crosses into Lua as `false` for none, `true` for the material itself, or the `Material3D` that closes its cuts.
+// The cap of a material crosses into Lua as `false` for a cut that stays open, `true` for the material itself, or the `Material3D` that closes its cuts.
 template <> struct Converter<haylen::graphics3d::Material3D::ClipCap> {
     using ClipCap = haylen::graphics3d::Material3D::ClipCap;
 

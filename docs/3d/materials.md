@@ -339,7 +339,7 @@ const float roughness = paint.getOption<&Material3D::Options::roughness>();
 
 ### Material files
 
-A `.material3d` file describes a material outside the code, as a JSON object whose keys are the options of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) with the same names and values. Colors are texts such as `"#FF8000"`, vectors are lists of numbers, and the transforms of the textures, the maps, `blendEquation`, `colorWrite`, `stencil` and each plane of the list `clipPlanes`, such as `{"normal": [0, 1, 0], "distance": 1.5}`, are objects with the fields they take in Lua. A texture is the path of an image in the package, or an object with its `path` and the options of a [texture load](../lua-api/assets.md#asset-types), such as `filter`. The metallic and roughness, normal and occlusion textures hold values instead of colors, so they load with the color space `linear` unless the object names another. The `mapTexture` is a list of the paths of its images, one for each layer in order, and the layer of a map counts them from 1. The `shader` is the path of a surface or raw shader, and the file then takes `values`, the uniforms of the shader by name with a number, a list of numbers or a color text, and `textures`, the textures of the shader by name. The `preset` names a [ready material](#ready-materials) in place of a `shader`, whose options the file changes and whose shader takes the same `values` and `textures`. The `clipCap` of a file is `true` or `false`, since a cap of another material is set in code. Only the reflection environment stays out of a file, since a script makes the environment it gives a material.
+A `.material3d` file describes a material outside the code, as a JSON object whose keys are the options of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) with the same names and values. Colors are texts such as `"#FF8000"`, vectors are lists of numbers, and the transforms of the textures, the maps, `blendEquation`, `colorWrite`, `stencil` and each plane of the list `clipPlanes`, such as `{"normal": [0, 1, 0], "distance": 1.5}`, are objects with the fields they take in Lua. A texture is the path of an image in the package, or an object with its `path` and the options of a [texture load](../lua-api/assets.md#asset-types), such as `filter`. The metallic and roughness, normal and occlusion textures hold values instead of colors, so they load with the color space `linear` unless the object names another. The `mapTexture` is a list of the paths of its images, one for each layer in order, and the layer of a map counts them from 1. The `shader` is the path of a surface or raw shader, and the file then takes `values`, the uniforms of the shader by name with a number, a list of numbers or a color text, and `textures`, the textures of the shader by name. The `preset` names a [ready material](#ready-materials) in place of a `shader`, whose options the file changes and whose shader takes the same `values` and `textures`. The `clipCap` of a file is `true` or `false`, or left out for the caps of the clip groups, since a cap of another material is set in code. Only the reflection environment stays out of a file, since a script makes the environment it gives a material.
 
 ```json
 {
@@ -704,7 +704,8 @@ A cut leaves a mesh hollow, like a shell. A cap closes the cut with a flat face 
 
 | Value | What closes the cut |
 | --- | --- |
-| `false` | Nothing, the default. The inside of the mesh shows. |
+| `nil` | The material in the `cap` of the nearest [clip group](#clip-groups) that has one, the default. Without such a group the inside of the mesh shows. |
+| `false` | Nothing, in a group with a cap too, for a surface that has no inside, such as a fence, a leaf or a cloth. |
 | `true` | The material itself, such as wood that is wood inside too. |
 | A `Material3D` | Another material, such as the red face of the section of a drawing. |
 
@@ -717,7 +718,19 @@ local paint = graphics3d.newMaterial({baseColor = '#2F6FB0', clipCap = section})
 world:add({mesh = block, materials = {paint}, clipGroup = opened})
 ```
 
-A clip group takes a material in its `cap`, which closes the cuts through every member whose own material has no `clipCap`. A member whose material has a `depthWrite` of `'never'`, such as a glow or a [volume](volumes.md), is no solid body and stays open. A member of a group without a cap takes the one of the nearest group around it. On nodes, the property `cap` of the `clipGroup3d` component is the path of a [`.material3d` file](#material-files), and `graphics3d.setClipCap(component, material)` takes a material that the app made itself:
+A clip group takes a material in its `cap`, which closes the cuts through every member whose own material leaves `clipCap` out. A member of a group without a cap takes the one of the nearest group around it. Some members have no inside that a cap could fill, so they stay open:
+
+- A material with `clipCap = false`, which an app gives to flat or open meshes, such as leaves, a cloth, a [terrain](terrain.md) or the surface of a lake.
+- Sprites, texts, captions, panels, lines, points, trails, impostors, a terrain component without a `material` and particles without materials of the app.
+- A material without a `clipCap` whose `depthWrite` is `'never'`, such as a glow or a [volume](volumes.md).
+
+```lua
+-- The section of the garden closes the trunks of the trees and leaves their leaves as they are.
+local leaves = graphics3d.newMaterial({baseColorTexture = foliage, alphaMode = 'mask', doubleSided = true, clipCap = false})
+world:add({mesh = tree, materials = {bark, leaves}, clipGroup = garden})
+```
+
+On nodes, the property `cap` of the `clipGroup3d` component is the path of a [`.material3d` file](#material-files), and `graphics3d.setClipCap(component, material)` takes a material that the app made itself:
 
 ```lua
 model:addComponent('clipGroup3d', {planes = {m.vec4(-1, 0, 0, 0)}, cap = 'materials/section.material3d'})
@@ -739,7 +752,7 @@ end
 Every plane that cuts the body gets its cap, whether the camera, a clip group or the material holds the plane. In a `'union'` the cap of a plane ends where another plane cuts, and in an `'intersection'` it shows only where the other planes of the list cut too, so the faces of a corner that was taken out meet at its edges.
 
 - The mesh has to be closed, with its front faces outside, as a box or a scanned bone without holes is. The renderer counts the faces that the eye passes to know where the body is solid, so a hole in the mesh lets the cap leak along the ray through the hole.
-- A mesh of several materials is one body. It takes the cap of the first of its materials that has one.
+- A mesh of several materials is one body, besides the faces whose material has `clipCap = false`, which belong to no body. It takes the cap of the first of its materials that has one.
 - The textures of a cap repeat once for each meter along the plane, whatever the size of the body, so the hatching of two parts that touch runs on across both. The `baseColorTransform` of the material changes the size of the pattern.
 - The pattern stands still in the `frame` of the clip group whose plane is cut. The frame of a `clipGroup3d` component is its node, so the hatching stays on a model that moves and turns with its cut. A group made in code has its pattern in the world until the app gives it a frame, as above. The planes of a camera and of a material keep their pattern in the world, so it slides over a body that moves through them. The meters of a pattern count anew at every whole kilometer from the origin of its frame, which shows no seam while the scale of the `baseColorTransform` has at most three decimals.
 - A cap is a flat face among the opaque surfaces, so its material is opaque and tone mapped, writes its depth, and has no transmission, `overlay`, `stencil`, `shells` or displacement map. A blended or masked material closes its cuts with another material.

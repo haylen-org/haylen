@@ -10,7 +10,7 @@
 namespace haylen::graphics3d {
 
 Material3D ImpostorMaterial3D::create(const Shaders3D& shaders, const Material3D::Options& look, const ModelData3D::Impostor& impostor, const graphics::Texture& normalDepth) {
-    Material3D material = Material3D::create({.model = look.model, .alphaMode = look.alphaMode, .alphaCutoff = look.alphaCutoff, .doubleSided = look.doubleSided, .shader = shaders.get("octahedral3d")});
+    Material3D material = Material3D::create({.model = look.model, .alphaMode = look.alphaMode, .alphaCutoff = look.alphaCutoff, .doubleSided = look.doubleSided, .clipCap = Material3D::ClipCap{}, .shader = shaders.get("octahedral3d")});
     const auto encoded = [](const graphics::Texture& texture) { return texture.isValid() && texture.isSampledEncoded() ? 1.0F : 0.0F; };
     const float views = static_cast<float>(impostor.views);
     const float hemisphere = impostor.hemisphere ? 1.0F : 0.0F;

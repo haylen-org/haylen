@@ -127,10 +127,14 @@ TerrainComponent3D::Pool::~Pool() {
     }
 }
 
+graphics3d::Material3D TerrainComponent3D::Pool::makeGround() {
+    return graphics3d::Material3D::create({.clipCap = graphics3d::Material3D::ClipCap{}});
+}
+
 void TerrainComponent3D::Pool::add(const nodes::Node& node) {
     Entry& entry = entries.emplace_back();
     entry.node = nodes3d::Node3D::from(node);
-    entry.material = graphics3d::Material3D::create();
+    entry.material = makeGround();
     entry.chunks = std::make_shared<TerrainChunks3D>(services.drawing);
     if (services.physics != nullptr) {
         entry.ground = std::make_unique<TerrainGround3D>(*services.physics);
@@ -175,7 +179,7 @@ void TerrainComponent3D::Pool::apply(std::size_t index) {
         entry.loadedTerrain = settings.terrain;
     }
     if (settings.material != entry.loadedMaterial) {
-        entry.material = settings.material.empty() ? graphics3d::Material3D::create() : services.assets.load<graphics3d::Material3D>("material3d", settings.material);
+        entry.material = settings.material.empty() ? makeGround() : services.assets.load<graphics3d::Material3D>("material3d", settings.material);
         entry.loadedMaterial = settings.material;
     }
 

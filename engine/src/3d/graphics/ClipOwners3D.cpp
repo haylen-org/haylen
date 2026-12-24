@@ -49,12 +49,13 @@ ClipGroups3D::Frame ClipOwners3D::findFrame(std::size_t plane, const math::DVec3
 }
 
 const Material3D* ClipOwners3D::findCap() const noexcept {
-    if (const Material3D* const own = material.findClipCap()) {
-        return own;
+    const Material3D::Options& options = material.getOptions();
+    if (options.clipCap) {
+        return material.findClipCap();
     }
 
     // A surface that never writes its depth, such as a glow or the box of a volume, is no solid body that a group could close.
-    return material.getOptions().depthWrite != Material3D::DepthWrite::Never ? groups.findCap(group) : nullptr;
+    return options.depthWrite != Material3D::DepthWrite::Never ? groups.findCap(group) : nullptr;
 }
 
 std::uint32_t ClipOwners3D::getNumber() const noexcept {

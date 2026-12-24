@@ -1339,7 +1339,7 @@ std::optional<std::uint32_t> RenderWorld3D::findCapped(std::uint32_t place, cons
     return std::nullopt;
 }
 
-// A front face adds 1 and a back face takes 1 away, so any other sum than 0 tells that the ray starts inside. A ray through an edge or a corner meets every triangle that shares it at one distance, where the faces of each side count once.
+// A front face adds 1 and a back face takes 1 away, so any other sum than 0 tells that the ray starts inside. A ray through an edge or a corner meets every triangle that shares it at one distance, where the faces of each side count once. The faces of a surface that stays open belong to no body.
 bool RenderWorld3D::startsInside(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray) const {
     constexpr float kRounding = 1e-5F;
     const math::Mat4 inverse = transform.getAffineInverse();
@@ -1352,6 +1352,10 @@ bool RenderWorld3D::startsInside(std::uint32_t place, const math::Mat4& transfor
     bool entered = false;
     bool left = false;
     for (const Mesh3D::Hit& hit : hits) {
+        if (getSurface(place, hit.submesh).staysOpen()) {
+            continue;
+        }
+
         if (hit.distance > shared) {
             shared = hit.distance + kRounding * (hit.distance + local.origin.getLength());
             entered = false;
@@ -1423,11 +1427,15 @@ ClipPlanes3D RenderWorld3D::gatherClip(std::uint32_t place, std::uint32_t submes
 }
 
 // The slots past the list of materials take its last one, as the renderer draws them.
-ClipOwners3D RenderWorld3D::getClipOwners(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const {
+const Material3D& RenderWorld3D::getSurface(std::uint32_t place, std::uint32_t submesh) const noexcept {
     const std::span<const MeshData3D::Submesh> submeshes = meshes[place].getSubmeshes();
     const std::size_t slot = submesh < submeshes.size() ? submeshes[submesh].material : 0;
     const std::vector<Material3D>& worn = materials[place];
-    return {camera, clips, clipGroups[place], worn[std::min(slot, worn.size() - 1)]};
+    return worn[std::min(slot, worn.size() - 1)];
+}
+
+ClipOwners3D RenderWorld3D::getClipOwners(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const {
+    return {camera, clips, clipGroups[place], getSurface(place, submesh)};
 }
 
 // An instance whose shader draws it away from its sphere is never cut away by it.

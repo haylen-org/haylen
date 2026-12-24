@@ -129,7 +129,7 @@ class Material3D final {
         friend bool operator==(const ColorWrite&, const ColorWrite&) = default;
     };
 
-    // What closes the cut that clip planes make through a body: nothing, the material of the body itself, or another material.
+    // What closes the cut that clip planes make through a body: nothing, so it stays open, the material of the body itself, or another material.
     struct ClipCap {
         bool closes = false;
 
@@ -410,8 +410,8 @@ class Material3D final {
         ClipPlanes3D::Mode clipMode = ClipPlanes3D::Mode::Union;
         bool clipShadows = false;
 
-        // Whether a solid face closes the cut of every clip plane that crosses the surface, those of the camera and of its clip groups too, with this material or another one, which `checkClipCap` has to take. The cap fills the inside of the whole mesh of the instance, so the mesh has to be closed, and a mesh of several materials takes the cap of the first one that has it. Its textures repeat once for each meter along the plane.
-        ClipCap clipCap{};
+        // Whether a solid face closes the cut of every clip plane that crosses the surface, those of the camera and of its clip groups too, with this material or another one, which `checkClipCap` has to take. Without a value the cap of the nearest clip group closes a surface that does not keep from writing its depth, and one that closes nothing leaves the surface open in every group, such as a fence, a leaf or a cloth, whose mesh has no inside. The cap fills the inside of the whole mesh of the instance, so the mesh has to be closed, and a mesh of several materials takes the cap of the first one that has it. Its textures repeat once for each meter along the plane.
+        std::optional<ClipCap> clipCap{};
 
         // Whether the surface draws in the overlay queue, after every other surface of its view, sorted from back to front and over whatever lies in front of it, as gizmos, markers and outlines that show through walls do. It still draws as its alpha mode says, and casts no shadow and takes no effect of the screen.
         bool overlay = false;
@@ -497,8 +497,11 @@ class Material3D final {
     // Throws `std::invalid_argument` for the options of a material that cannot close a cut. A cap is a flat face among the opaque surfaces, so its material is opaque and tone mapped, writes its depth and has no transmission, overlay, stencil, shells, displacement or other material as a cap of its own.
     static void checkClipCap(const Options& options);
 
-    // The material that closes the cuts through this one, itself or another one, or null for a material without a cap.
+    // The material that closes the cuts through this one, itself or another one, or null for a material that names none.
     [[nodiscard]] const Material3D* findClipCap() const noexcept;
+
+    // Whether the material keeps every cut through the surface open, so its faces belong to no body that the cap of another surface of the mesh closes.
+    [[nodiscard]] bool staysOpen() const noexcept;
 
     // Whether the lights of the world reach a surface of the model.
     [[nodiscard]] static bool isLit(Model model) noexcept;

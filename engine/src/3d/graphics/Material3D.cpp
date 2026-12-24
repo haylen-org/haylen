@@ -290,9 +290,9 @@ const Material3D::Options& Material3D::getOptions() const noexcept {
 
 // A material whose cap names the material itself holds no handle of itself, which would keep it alive for good.
 void Material3D::setOptions(const Options& value) {
-    if (value.clipCap.material && *value.clipCap.material == *this) {
+    if (value.clipCap && value.clipCap->material && *value.clipCap->material == *this) {
         Options own = value;
-        own.clipCap.material.reset();
+        own.clipCap->material.reset();
         setOptions(own);
         return;
     }
@@ -384,12 +384,17 @@ bool Material3D::ClipCap::operator==(const ClipCap& other) const noexcept {
 }
 
 const Material3D* Material3D::findClipCap() const noexcept {
-    const ClipCap& cap = state->options.clipCap;
-    if (!cap.closes) {
+    const std::optional<ClipCap>& cap = state->options.clipCap;
+    if (!cap || !cap->closes) {
         return nullptr;
     }
 
-    return cap.material ? cap.material.get() : this;
+    return cap->material ? cap->material.get() : this;
+}
+
+bool Material3D::staysOpen() const noexcept {
+    const std::optional<ClipCap>& cap = state->options.clipCap;
+    return cap && !cap->closes;
 }
 
 bool Material3D::hasContour() const noexcept {
@@ -727,8 +732,8 @@ void Material3D::check(const Options& options) {
     }
 
     ClipPlanes3D::check(options.clipPlanes);
-    if (options.clipCap.closes) {
-        checkClipCap(options.clipCap.material ? options.clipCap.material->getOptions() : options);
+    if (options.clipCap && options.clipCap->closes) {
+        checkClipCap(options.clipCap->material ? options.clipCap->material->getOptions() : options);
     }
 
     checkContour(options);
@@ -756,7 +761,7 @@ void Material3D::checkClipCap(const Options& options) {
         throw std::invalid_argument("A cap is one flat face that the renderer finds with the stencil, so its material takes no stencil, no shells and no displacement map. Give the cap another material with \"clipCap\", or set \"clipCap\" to false.");
     }
 
-    if (options.clipCap.closes && options.clipCap.material) {
+    if (options.clipCap && options.clipCap->material) {
         throw std::invalid_argument("The material of a cap closes its own cuts with another material. Set \"clipCap\" of the material of the cap to true or false.");
     }
 }

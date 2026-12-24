@@ -145,6 +145,7 @@ Material3D VertexAnimation3D::makeMaterial(const graphics::Shader& surface, cons
     options.clipPlanes = look.clipPlanes;
     options.clipMode = look.clipMode;
     options.clipShadows = look.clipShadows;
+    options.clipCap = look.clipCap;
     if (const Material3D* const cap = source.findClipCap()) {
         options.clipCap = Material3D::ClipCap::of(*cap);
     }

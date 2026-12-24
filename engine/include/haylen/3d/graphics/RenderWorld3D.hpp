@@ -1139,7 +1139,8 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     [[nodiscard]] bool startsInside(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray) const;
     [[nodiscard]] Mesh3D::Pose getPose(std::uint32_t place) const noexcept;
 
-    // What cuts a submesh of the instance at a place, the clip planes of all of it, and whether planes cut everything in a sphere around it away for every one of its materials.
+    // The material of a submesh of the instance at a place, what cuts that submesh, the clip planes of all of it, and whether planes cut everything in a sphere around it away for every one of its materials.
+    [[nodiscard]] const Material3D& getSurface(std::uint32_t place, std::uint32_t submesh) const noexcept;
     [[nodiscard]] ClipOwners3D getClipOwners(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const;
     [[nodiscard]] ClipPlanes3D gatherClip(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const;
     [[nodiscard]] bool isCutAway(std::uint32_t place, const math::Sphere3D& sphere, const Camera3D* camera) const;

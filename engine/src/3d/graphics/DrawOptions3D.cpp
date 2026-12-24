@@ -19,6 +19,7 @@ Material3D::Options DrawOptions3D::makeMaterial(const graphics::Shader& shader, 
     options.renderOrder = renderOrder;
     options.doubleSided = true;
     options.singlePass = true;
+    options.clipCap = Material3D::ClipCap{};
     options.overlay = !depthTest;
     options.toneMapped = toneMapped;
     options.fog = fog;

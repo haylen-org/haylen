@@ -6995,7 +6995,8 @@ void Renderer3D::State::listCapDraws(View& view, const RenderWorld3D::Instances&
     const std::span<const MeshData3D::Submesh> submeshes = instances.meshes[place].getSubmeshes(level);
     for (const CopyRange& range : ranges) {
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-            if (getMaterial(instances.materials[place], submeshes[submesh].material).getId() != view.without) {
+            const Material3D& material = getMaterial(instances.materials[place], submeshes[submesh].material);
+            if (material.getId() != view.without && !material.staysOpen()) {
                 view.capDraws.push_back({.key = range.mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = place, .submesh = submesh, .level = level, .part = Part::CapMarks, .range = range, .clips = kCapClips | (cap * 2U), .cap = cap});
             }
         }

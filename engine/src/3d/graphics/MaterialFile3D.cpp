@@ -136,7 +136,12 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     file.readInto("shadowFaces", options.shadowFaces);
     file.readInto("clipMode", options.clipMode);
     file.readInto("clipShadows", options.clipShadows);
-    file.readInto("clipCap", options.clipCap.closes);
+    std::optional<bool> closes;
+    file.readInto("clipCap", closes);
+    if (closes) {
+        options.clipCap = Material3D::ClipCap{.closes = *closes};
+    }
+
     file.readInto("overlay", options.overlay);
     file.readInto("toneMapped", options.toneMapped);
     file.readInto("fog", options.fog);

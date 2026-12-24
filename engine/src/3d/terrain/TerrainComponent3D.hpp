@@ -124,6 +124,9 @@ class TerrainComponent3D final : public nodes::ComponentType {
         }
 
       private:
+        // The material of a terrain whose component names none. The ground is an open sheet, so no cap closes its cuts.
+        [[nodiscard]] static graphics3d::Material3D makeGround();
+
         void take(Entry& entry, TerrainSource3D value);
         void refreshLook(Entry& entry) const;
         void release(const Entry& entry) noexcept;

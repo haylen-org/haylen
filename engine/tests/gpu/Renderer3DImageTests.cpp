@@ -5570,7 +5570,7 @@ TEST_P(GpuRenderer3DTest, ChangesOnlyThePixelsOfTheMaskOfAnEffect) {
     world->remove(right);
     graphics3d::Material3D::Options opened = gray.getOptions();
     opened.clipPlanes = {{.normal = {0.0F, 0.0F, -1.0F}, .distance = -1.0F}};
-    opened.clipCap.closes = true;
+    opened.clipCap = graphics3d::Material3D::ClipCap{.closes = true};
     const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
     static_cast<void>(world->add({.mesh = box, .materials = {graphics3d::Material3D::create(opened)}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .stencil = 1}));
     const graphics::Image closed = readScene();

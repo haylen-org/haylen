@@ -26,7 +26,7 @@ class ClipGroups3D final {
         // Whether the planes cut the shadows of the instances too. Without it an open machine casts the shadow of the whole one.
         bool shadows = false;
 
-        // The material that closes the cuts through the instances whose own materials have no cap and do not keep from writing their depth, which `Material3D::checkClipCap` has to take, or none, which shows their inside.
+        // The material that closes the cuts through the instances whose own materials leave `Material3D::Options::clipCap` without a value and do not keep from writing their depth, which `Material3D::checkClipCap` has to take, or none, which shows their inside.
         std::optional<Material3D> cap{};
 
         // The placement of what the group cuts, such as the transform of a turntable that carries an engine and its planes, which moves with the origin of the world. The pattern of a cap stands still in this frame, counted in meters whatever its scale, so it turns and moves with the frame while the planes stay in the world. The identity lays the pattern in the world.
