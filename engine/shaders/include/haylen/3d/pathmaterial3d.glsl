@@ -284,6 +284,11 @@ vec3 path_untilt(vec4 first, vec4 second, vec3 texel, float scale) {
     return vec3(turned_length > 0.0 ? turned * (length(tilt) / turned_length) : tilt, tilted.z);
 }
 
+// A direction along the surface that a map holds, across and up its coordinates, turned back in the same way, up to its length and its sign.
+vec2 path_untilt_direction(vec4 first, vec4 second, vec2 along) {
+    return mat2(second.y, second.x, first.y, first.x) * along;
+}
+
 vec3 path_map_normal(PathPoint point, vec3 around, vec3 tilted) {
     vec3 normal = path_frame(point, around) * tilted;
     return dot(normal, normal) > 1e-12 ? normalize(normal) : around;
@@ -353,6 +358,10 @@ PathSurface path_find_surface(PathPoint point, vec3 view) {
     layers.iridescence_thickness = mix(film.z, film.w, path_map(point, 8u, vec4(1.0)).g);
     vec3 stretched = path_map(point, 9u, vec4(1.0, 0.5, 1.0, 1.0)).rgb;
     vec2 along = stretched.rg * 2.0 - 1.0;
+    vec4 stretch_first = path_material(material, kPathMapRows + 18u);
+    if (stretch_first.w > -0.5) {
+        along = path_untilt_direction(stretch_first, path_material(material, kPathMapRows + 19u), along);
+    }
     along = vec2(stretch.y * along.x - stretch.z * along.y, stretch.z * along.x + stretch.y * along.y);
     layers.anisotropy = stretch.x * stretched.b;
     layers.anisotropy_direction = path_frame(point, point.normal) * vec3(along, 0.0);
