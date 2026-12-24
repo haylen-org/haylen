@@ -260,10 +260,16 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
 
     ScrollFocus::add(context, scroller, {.id = area, .view = box, .firstTarget = firstTarget, .horizontal = isHorizontal(), .mirrored = mirrored});
 
-    // A scroll without motion jumps to its node until the node stays where it shows, since a scroll inside this one moves the node in the same frame.
+    // A scroll without motion jumps to its node until the node stays where it shows. The way that its content still goes tells the scrolls around it where the node ends.
+    ahead = {};
     if (request) {
         const std::optional<double> target = findTarget(*request, origin, view, mirrored);
         const bool reached = target && std::fabs(*target - scroller.getOffset()) <= kSettleDistance;
+        if (target) {
+            const auto way = static_cast<float>(*target - offset);
+            ahead = isHorizontal() ? math::Vec2{mirrored ? way : -way, 0.0F} : math::Vec2{0.0F, -way};
+        }
+
         if (!target) {
             request.reset();
         } else if (!request->animated && reached) {
@@ -319,7 +325,7 @@ math::Rect2D Scroll::place(Context& context, Component& child, math::Vec2 size, 
     return {std::floor(context.alignHorizontally(alignment, view.x, view.width, width)), view.y, width, fill ? std::max(size.y, view.height) : size.y};
 }
 
-// A node scrolls only as far as it needs to show whole with `nearest`, and aligns its start, middle or end with the view otherwise. The node counts where it drew in this frame from where the start of the content drew, so a node that a scroll inside this one moved comes into view where the person sees it.
+// A node scrolls only as far as it needs to show whole with `nearest`, and aligns its start, middle or end with the view otherwise. The node counts from where the start of the content drew in this frame, at the place where the scrolls inside this one that still move toward it leave it, so this one moves no farther than the node needs at the end.
 std::optional<double> Scroll::findTarget(const Request& value, math::Vec2 origin, double view, bool mirrored) const {
     if (value.offset) {
         return std::clamp(static_cast<double>(*value.offset), 0.0, scroller.getMaximum());
@@ -330,7 +336,13 @@ std::optional<double> Scroll::findTarget(const Request& value, math::Vec2 origin
         return std::nullopt;
     }
 
-    const math::Rect2D area = node->getBounds();
+    math::Rect2D area = node->getBounds();
+    for (const Component* above = node->getParent(); above != nullptr && above != this; above = above->getParent()) {
+        if (const auto* inner = dynamic_cast<const Scroll*>(above)) {
+            area = area.translated(inner->ahead);
+        }
+    }
+
     const double along = mirrored ? origin.x - area.getRight() : area.x - origin.x;
     const double position = isHorizontal() ? along : area.y - origin.y;
     const double length = isHorizontal() ? area.width : area.height;

@@ -116,6 +116,9 @@ class Scroll final : public Component {
     ScrollFinger finger;
     std::vector<float> points;
     std::optional<Request> request;
+
+    // How far the content still moves to bring the node of the request into view, from where it drew in the last frame.
+    math::Vec2 ahead;
     Scrollbar scrollbar;
     Scrollbar::Look barLook{.alpha = 0.0F};
 };

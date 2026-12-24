@@ -809,6 +809,28 @@ TEST_F(GameComponentTest, CapturesBindingsForRemapping) {
     EXPECT_EQ(KeyCapture::describeBinding("button:start", input::GamepadLabels::Letters), "Button start");
 }
 
+// A scroll that brings a node into view moves the page around it only as far as the node needs once both rest, at once or with a motion, so a row that shows inside its list never moves a page that shows the list.
+TEST_F(GameComponentTest, KeepsThePageStillWhileAListInsideItScrollsToARow) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "scroll", "id": "page", "height": 800, "children": [{"kind": "column", "id": "content", "gap": 0, "children": [
+        {"kind": "spacer", "height": 300},
+        {"kind": "scroll", "id": "list", "height": 400, "children": [{"kind": "column", "gap": 0, "children": [{"kind": "spacer", "id": "first", "height": 50}, {"kind": "spacer", "height": 1900}, {"kind": "spacer", "id": "last", "height": 50}]}]},
+        {"kind": "spacer", "height": 900}
+    ]}]})");
+    // clang-format on
+    frames(2);
+    const float rest = getBounds(*gui, "content").y;
+    for (const bool animated : {true, false}) {
+        for (const std::string row : {"last", "first"}) {
+            gui->command(getUi().getContext(), "list", "scrollTo", {{"node", row}, {"animated", animated}});
+            frames(120);
+            EXPECT_NEAR(getBounds(*gui, "content").y, rest, 1.0F) << row;
+            EXPECT_GE(getBounds(*gui, row).y, getBounds(*gui, "list").y - 1.0F) << row;
+            EXPECT_LE(getBounds(*gui, row).getBottom(), getBounds(*gui, "list").getBottom() + 1.0F) << row;
+        }
+    }
+}
+
 TEST_F(GameComponentTest, SnapsScrolledItemsIntoPlace) {
     std::string buttons;
     for (int index = 0; index < 6; ++index) {
