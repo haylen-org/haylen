@@ -5,6 +5,7 @@ target_include_directories(haylen-vhacd SYSTEM PUBLIC "${vhacd_SOURCE_DIR}/inclu
 find_package(Threads REQUIRED)
 target_link_libraries(haylen-vhacd PUBLIC Threads::Threads)
 haylen_disable_warnings(haylen-vhacd)
+haylen_license_targets(v-hacd haylen-vhacd)
 
 # The bakers and the preparation read glTF files with the reader, the meshes of the 3D renderer, the 3D physics and the booleans of meshes of the engine.
 foreach(plugin_option IN ITEMS HAYLEN_PLUGIN_GLTF HAYLEN_PLUGIN_GRAPHICS3D HAYLEN_PLUGIN_PHYSICS3D HAYLEN_PLUGIN_PHYSICS3D_JOLT HAYLEN_PLUGIN_PROCEDURAL3D HAYLEN_PLUGIN_PROCEDURAL3D_MANIFOLD)
@@ -21,6 +22,7 @@ target_include_directories(haylen-tinyexr SYSTEM PUBLIC "${tinyexr_SOURCE_DIR}/i
 target_include_directories(haylen-tinyexr PRIVATE "${tinyexr_SOURCE_DIR}/src" "${tinyexr_SOURCE_DIR}/deps/math")
 target_link_libraries(haylen-tinyexr PRIVATE libzstd_static)
 haylen_disable_warnings(haylen-tinyexr)
+haylen_license_targets(tinyexr haylen-tinyexr)
 
 # The encoder of Basis Universal compiles in a library of its own without the warnings of the engine, on the transcoder and the Zstandard of the engine, without its readers of image files, OpenCL and the decoder of ASTC that it brings for its own checks, with its kernels of SSE4.1 on x64, whose instructions every x64 build of the engine compiles with.
 set(haylen_basis_encoder_sources basisu_astc_hdr_6x6_enc basisu_astc_hdr_common basisu_astc_ldr_common basisu_astc_ldr_encode basisu_astc_ldr_fencode basisu_backend basisu_basis_file basisu_bc15_spmd basisu_bc15_spmd_sse basisu_bc7e_scalar basisu_bc7enc basisu_comp basisu_dds_export basisu_enc basisu_etc basisu_frontend basisu_gpu_texture basisu_kernels_sse basisu_opencl basisu_pvrtc1_4 basisu_resample_filters basisu_resampler basisu_ssim basisu_uastc_enc basisu_uastc_hdr_4x4_enc basisu_xbc7_encode)
@@ -35,6 +37,7 @@ if(HAYLEN_X64_INSTRUCTIONS OR (MSVC AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCH
 endif()
 target_compile_definitions(haylen-basis-encoder PUBLIC BASISU_USE_WUFFS_LDR_LOADER=0 BASISU_SUPPORT_OPENCL=0 BASISU_SUPPORT_SSE=${haylen_basis_encoder_sse})
 haylen_disable_warnings(haylen-basis-encoder)
+haylen_license_targets(basis-universal haylen-basis-encoder)
 
 # The encoder of ASTC compiles its core in a library of its own without the warnings of the engine, without its command line, with the instructions of x86-64-v2 on x64 and of NEON on arm64, which every build of the engine runs on, named for each architecture, since MSVC defines no macro that tells SSE4.2 and POPCNT.
 file(GLOB haylen_astc_encoder_sources CONFIGURE_DEPENDS "${astc_encoder_SOURCE_DIR}/Source/astcenc_*.cpp")
@@ -48,6 +51,7 @@ elseif(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64" OR (NOT CMAKE_OSX_ARCHITECTURES 
 endif()
 target_compile_definitions(haylen-astc-encoder PRIVATE ${haylen_astc_encoder_instructions} ASTCENC_AVX=0 ASTCENC_F16C=0 ASTCENC_SVE=0)
 haylen_disable_warnings(haylen-astc-encoder)
+haylen_license_targets(astc-encoder haylen-astc-encoder)
 
 add_library(haylen-model-tool STATIC
   AstcEncoder.cpp

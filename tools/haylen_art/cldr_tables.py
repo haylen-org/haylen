@@ -1,4 +1,4 @@
-"""Writes the forms of numbers, dates and lists of every language of modern coverage of the Unicode CLDR into `engine/data/cldr-locales.json`, which the formatter of the headless platform reads, since that platform has no formatter of a system, and the plural rules of every language of the CLDR into `engine/data/plural-rules.json`, which the engine reads on every platform.
+"""Writes the forms of numbers, dates and lists of every language of modern coverage of the Unicode CLDR into `engine/data/cldr-locales.json`, which the formatter of the headless platform reads, since that platform has no formatter of a system, and the plural rules of every language of the CLDR into `engine/data/plural-rules.json`, which the engine reads on every platform. The license of the CLDR, which every app that carries this data shows, goes beside them into `engine/data/cldr-license.txt`.
 
 The tool downloads the pinned release of the JSON of the CLDR into `.tools/cldr`, checked against its SHA-256, and keeps of each locale what the formatter writes: the digits, marks and patterns of its default numbering system with its short compact forms and the symbols of the currencies that are not their code, the patterns of the dates and times of the Gregorian calendar with the names of its months, days, periods and eras, the day that starts its weeks, which the region of the locale or of its likely subtags settles, and its patterns of lists. Tags that name a locale through another, such as `en-US` for `en` and `zh-TW` for `zh-Hant-TW`, are aliases. It fails on a pattern that holds a field the formatter does not write, so the data and the formatter never disagree. The languages that share their plural rules share one entry, and a language without an entry takes the rules of its tag without the last subtag, down to no rules at all, where every count is `other`. Run it with `uv run python -m haylen_art.cldr_tables` to write the files, and with `--check` to build them again and fail when one differs from the file of the repository.
 """
@@ -24,6 +24,7 @@ class CldrTables:
     SHA256 = "3b1f5d684d29c541d3acf91fe834b3fe36ae0f34775e3ee50e93558bf14ca174"
     PATH = Repository.ENGINE / "data" / "cldr-locales.json"
     PLURALS_PATH = Repository.ENGINE / "data" / "plural-rules.json"
+    LICENSE_PATH = Repository.ENGINE / "data" / "cldr-license.txt"
     # The fields of the patterns of dates and times that the formatter of the headless platform writes.
     DATE_FIELDS = frozenset(
         {"G", "y", "yy", "M", "MM", "MMM", "MMMM", "L", "LL", "LLL", "LLLL", "d", "dd", "E", "EE", "EEE", "EEEE", "c", "cc", "ccc", "cccc", "a", "B", "h", "hh", "H", "HH", "m", "mm"}
@@ -254,10 +255,14 @@ class CldrTables:
         return "{\n" + head + ',\n  "locales": {\n' + ",\n".join(f"  {line}" for line in lines) + "\n  }\n}\n"
 
     @staticmethod
+    def license(package: zipfile.ZipFile) -> str:
+        return package.read("LICENSE").decode("utf-8").replace("\r\n", "\n")
+
+    @staticmethod
     def main() -> None:
         try:
             with CldrTables.archive() as package:
-                tables = {CldrTables.PATH: CldrTables.build_locales(package), CldrTables.PLURALS_PATH: CldrTables.build_plurals(package)}
+                tables = {CldrTables.PATH: CldrTables.build_locales(package), CldrTables.PLURALS_PATH: CldrTables.build_plurals(package), CldrTables.LICENSE_PATH: CldrTables.license(package)}
         except BuildError as error:
             print(error.message)
             sys.exit(1)
@@ -266,12 +271,12 @@ class CldrTables:
             shown = path.relative_to(Repository.ROOT)
             if not checks:
                 path.write_text(text, encoding="utf-8")
-                print(f"Wrote the table `{shown}` from the CLDR {CldrTables.VERSION}.")
+                print(f"Wrote `{shown}` from the CLDR {CldrTables.VERSION}.")
             elif not path.exists() or path.read_text(encoding="utf-8") != text:
-                print(f"The table `{shown}` differs from what `haylen_art.cldr_tables` builds from the CLDR {CldrTables.VERSION}, so run it again.")
+                print(f"The file `{shown}` differs from what `haylen_art.cldr_tables` builds from the CLDR {CldrTables.VERSION}, so run it again.")
                 sys.exit(1)
             else:
-                print(f"The table `{shown}` is the one the tool builds.")
+                print(f"The file `{shown}` is the one the tool builds.")
 
 
 if __name__ == "__main__":

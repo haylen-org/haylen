@@ -21,6 +21,8 @@ if(CMAKE_HOST_WIN32 AND NOT PATCH_EXECUTABLE)
   endif()
 endif()
 
+haylen_license(haylen NAME "Haylen" SPDX MIT FILES "${CMAKE_CURRENT_LIST_DIR}/../../LICENSE" TARGETS haylen-engine)
+
 # Varn uses nlohmann/json too, so it is resolved here first and Varn reuses it.
 CPMAddPackage(
   NAME nlohmann_json
@@ -30,6 +32,7 @@ CPMAddPackage(
   OPTIONS "JSON_BuildTests OFF" "JSON_Install OFF"
   SYSTEM YES
 )
+haylen_license(nlohmann-json NAME "JSON for Modern C++" SPDX MIT FILES "${nlohmann_json_SOURCE_DIR}/LICENSE.MIT" TARGETS nlohmann_json PACKAGES nlohmann_json)
 
 if(HAYLEN_PLATFORM STREQUAL "android")
   set(HAYLEN_VARN_TARGET "android")
@@ -93,6 +96,8 @@ CPMAddPackage(
   SYSTEM YES
 )
 
+include(haylen-varn-licenses)
+
 # The page shares data views with the engine through the class `VarnDataView` of Varn, which every web build links before the runtime of the page.
 set(HAYLEN_VARN_DATAVIEW_SCRIPT "${varn_SOURCE_DIR}/src/wasm/varn-dataview.js" CACHE INTERNAL "The JavaScript class of Varn data views.")
 
@@ -123,6 +128,7 @@ if(VARN_ENABLE_TLS)
     EXCLUDE_FROM_ALL YES
     SYSTEM YES
   )
+  haylen_license(ngtcp2 NAME "ngtcp2" SPDX MIT FILES "${ngtcp2_SOURCE_DIR}/COPYING" TARGETS ngtcp2_static ngtcp2_crypto_ossl_static PACKAGES ngtcp2)
   target_compile_definitions(ngtcp2_static PUBLIC NGTCP2_USE_GENERIC_SOCKADDR NGTCP2_AF_INET=2 NGTCP2_AF_INET6=10)
   haylen_disable_warnings(ngtcp2_static ngtcp2_crypto_ossl_static)
 endif()
@@ -141,24 +147,28 @@ if(VARN_ENABLE_TLS AND NOT HAYLEN_PORT_PLATFORM)
     CUSTOM_CACHE_KEY ${datachannel_cache_key}
     DOWNLOAD_ONLY YES
   )
+  haylen_license(libdatachannel NAME "libdatachannel" SPDX MPL-2.0 FILES "${libdatachannel_SOURCE_DIR}/LICENSE" TARGETS haylen-datachannel PACKAGES libdatachannel SOURCE "https://github.com/paullouisageneau/libdatachannel/archive/refs/tags/v0.25.0.tar.gz" PATCHES ${datachannel_patches})
   CPMAddPackage(
     NAME libjuice
     URL "https://github.com/paullouisageneau/libjuice/archive/refs/tags/v1.7.6.tar.gz"
     URL_HASH SHA256=eeff67ebd5c163e219d93dc1957ec0c60bf9d9e3df5fcf4e7560fdd71d4db062
     DOWNLOAD_ONLY YES
   )
+  haylen_license(libjuice NAME "libjuice" SPDX MPL-2.0 FILES "${libjuice_SOURCE_DIR}/LICENSE" TARGETS haylen-juice PACKAGES libjuice SOURCE "https://github.com/paullouisageneau/libjuice/archive/refs/tags/v1.7.6.tar.gz")
   CPMAddPackage(
     NAME usrsctp
     URL "https://github.com/paullouisageneau/usrsctp/archive/b80710d09ae9e5921d32fa23d1f9db22fa851c83.tar.gz"
     URL_HASH SHA256=aca2934d38e0b60150e7c76364ab974ffb7e7e69121ea9c3cb625c6c6aee4246
     DOWNLOAD_ONLY YES
   )
+  haylen_license(usrsctp NAME "usrsctp" SPDX BSD-3-Clause FILES "${usrsctp_SOURCE_DIR}/LICENSE.md" TARGETS haylen-usrsctp PACKAGES usrsctp)
   CPMAddPackage(
     NAME plog
     URL "https://github.com/SergiusTheBest/plog/archive/refs/tags/1.1.11.tar.gz"
     URL_HASH SHA256=d60b8b35f56c7c852b7f00f58cbe9c1c2e9e59566c5b200512d0cdbb6309a7c2
     DOWNLOAD_ONLY YES
   )
+  haylen_license(plog NAME "plog" SPDX MIT FILES "${plog_SOURCE_DIR}/LICENSE" TARGETS haylen-datachannel PACKAGES plog)
   find_package(Threads REQUIRED)
 
   file(GLOB usrsctp_sources "${usrsctp_SOURCE_DIR}/usrsctplib/*.c" "${usrsctp_SOURCE_DIR}/usrsctplib/netinet/*.c" "${usrsctp_SOURCE_DIR}/usrsctplib/netinet6/*.c")
@@ -256,6 +266,7 @@ if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
   if(HAYLEN_CATALYST)
     set(CMAKE_SYSTEM_NAME Darwin)
   endif()
+  haylen_license(sdl NAME "SDL" SPDX "Zlib AND BSD-3-Clause" FILES "${SDL3_SOURCE_DIR}/LICENSE.txt" "${SDL3_SOURCE_DIR}/src/hidapi/LICENSE-bsd.txt" "${SDL3_SOURCE_DIR}/src/video/yuv2rgb/LICENSE" TARGETS SDL3-static SDL3_Headers PACKAGES SDL3)
   haylen_disable_warnings(SDL3-static)
 
   # SDL compiles every source with a precompiled header of its own, which holds its build configuration. A compiler cache refuses every compile of MSVC that uses or makes one, and with GCC it finds an object by a hash that leaves the configuration in the header out, so an object built with other options of SDL would come back. So SDL builds without it, and the hash of each of its sources covers every header and option.
@@ -298,6 +309,7 @@ if(HAYLEN_OPENXR)
     EXCLUDE_FROM_ALL YES
     SYSTEM YES
   )
+  haylen_license(openxr NAME "OpenXR Loader" SPDX "Apache-2.0 AND MIT" FILES "${OpenXR_SOURCE_DIR}/LICENSE" "${OpenXR_SOURCE_DIR}/src/external/jsoncpp/LICENSE" TARGETS openxr_loader headers PACKAGES OpenXR)
   haylen_disable_warnings(openxr_loader)
 endif()
 
@@ -307,6 +319,7 @@ CPMAddPackage(
   URL_HASH SHA256=1b59a668a789a28a8fd4e01ff1413eec7eaeb28688bafdc66ec7068f4e7095e1
   DOWNLOAD_ONLY YES
 )
+haylen_license(stb NAME "stb" SPDX "MIT OR Unlicense" FILES "${stb_SOURCE_DIR}/LICENSE" TARGETS haylen-stb haylen-stb-vorbis PACKAGES stb)
 
 # NanoSVG reads SVG documents into cubic curves and rasterizes them with anti-aliasing, which vector images rasterize their sizes with. It publishes no releases, so it is pinned to a commit of its default branch.
 # NanoSVG hides the shapes of `display` none but draws those whose `visibility` is hidden, such as the background a drawing program leaves in a logo, so a patch hides those too.
@@ -322,6 +335,7 @@ CPMAddPackage(
   CUSTOM_CACHE_KEY ${nanosvg_cache_key}
   DOWNLOAD_ONLY YES
 )
+haylen_license(nanosvg NAME "NanoSVG" SPDX Zlib FILES "${nanosvg_SOURCE_DIR}/LICENSE.txt" TARGETS haylen-nanosvg PACKAGES nanosvg)
 
 # msdfgen measures how far a point lies from the edges of the outline of a glyph, the cubic curves of OpenType CFF fonts included.
 CPMAddPackage(
@@ -330,6 +344,7 @@ CPMAddPackage(
   URL_HASH SHA256=93cd1ad8918c1a78c5c96e82d4f4c77f0eb86c2e7e8579a0967e54196c4b7167
   DOWNLOAD_ONLY YES
 )
+haylen_license(msdfgen NAME "msdfgen" SPDX MIT FILES "${msdfgen_SOURCE_DIR}/LICENSE.txt" TARGETS haylen-msdfgen PACKAGES msdfgen)
 
 # HarfBuzz shapes text with the OpenType tables of its font: ligatures, contextual forms, mark positioning and kerning.
 CPMAddPackage(
@@ -338,6 +353,7 @@ CPMAddPackage(
   URL_HASH SHA256=968536e9abd782f07f7954044c0c4020199fcdd39b41d221ec42d2a3be4a44df
   DOWNLOAD_ONLY YES
 )
+haylen_license(harfbuzz NAME "HarfBuzz" SPDX MIT-Modern-Variant FILES "${harfbuzz_SOURCE_DIR}/COPYING" TARGETS haylen-harfbuzz PACKAGES harfbuzz)
 
 # SheenBidi resolves the bidirectional levels and the visual order of paragraphs and finds their script runs.
 CPMAddPackage(
@@ -346,6 +362,7 @@ CPMAddPackage(
   URL_HASH SHA256=86c56014034739ba39a24c23eb00323b0bf6f737354f665786015fca842af786
   DOWNLOAD_ONLY YES
 )
+haylen_license(sheenbidi NAME "SheenBidi" SPDX Apache-2.0 FILES "${sheenbidi_SOURCE_DIR}/LICENSE" TARGETS haylen-sheenbidi PACKAGES sheenbidi)
 
 # The libunibreak library finds the line break opportunities and the grapheme clusters of Unicode text.
 CPMAddPackage(
@@ -354,6 +371,7 @@ CPMAddPackage(
   URL_HASH SHA256=9c4fad6e517338a098373acc9f35579ae2c325e6446666fb9ac2666ba15ceba4
   DOWNLOAD_ONLY YES
 )
+haylen_license(libunibreak NAME "libunibreak" SPDX Zlib FILES "${libunibreak_SOURCE_DIR}/LICENCE" TARGETS haylen-unibreak PACKAGES libunibreak)
 
 # PCRE2 runs the regular expressions of the searches of text, with the Unicode properties and bounds on the work of each match.
 CPMAddPackage(
@@ -362,6 +380,7 @@ CPMAddPackage(
   URL_HASH SHA256=6b82c13aec938cc8187e31d067277160ebd2262524c3ecd2dbf392511d623e4d
   DOWNLOAD_ONLY YES
 )
+haylen_license(pcre2 NAME "PCRE2" SPDX "BSD-3-Clause WITH PCRE2-exception" FILES "${pcre2_SOURCE_DIR}/LICENCE.md" TARGETS haylen-pcre2 _BUNDLED_PCRE2 PACKAGES pcre2)
 
 # The Thai model of BudouX finds where Thai text, which has no spaces between words, may break into lines.
 CPMAddPackage(
@@ -370,6 +389,16 @@ CPMAddPackage(
   URL_HASH SHA256=4f652e7f1ea1d8b3850743ad1a8aa4866fcbb6ce7c9b7c34a86cc8d548b34a86
   DOWNLOAD_ONLY YES
 )
+haylen_license(budoux NAME "BudouX" SPDX Apache-2.0 FILES "${budoux_SOURCE_DIR}/LICENSE" TARGETS haylen-engine PACKAGES budoux)
+# The libraries of AndroidX and Kotlin that the Android libraries of the engine bring hold no license file, so their license comes from BudouX, whose file holds the text of that license alone.
+if(ANDROID)
+  haylen_license(androidx NAME "AndroidX" SPDX Apache-2.0 FILES "${budoux_SOURCE_DIR}/LICENSE" TARGETS haylen-runtime haylen-game-activity PACKAGES games_activity)
+  haylen_license(kotlin NAME "Kotlin" SPDX Apache-2.0 FILES "${budoux_SOURCE_DIR}/LICENSE" TARGETS haylen-runtime)
+elseif(EMSCRIPTEN)
+  # The programs of the web carry the runtime and the C library of Emscripten.
+  haylen_license(emscripten NAME "Emscripten" SPDX "MIT OR NCSA" FILES "${EMSCRIPTEN_ROOT_PATH}/LICENSE" TARGETS haylen-runtime)
+  haylen_license(musl NAME "musl" SPDX MIT FILES "${EMSCRIPTEN_ROOT_PATH}/system/lib/libc/musl/COPYRIGHT" TARGETS haylen-runtime)
+endif()
 
 # Parses floating point numbers the way `std::from_chars` does, which the C++ library of Apple platforms offers only from iOS and tvOS 26 and macOS 26.
 CPMAddPackage(
@@ -378,6 +407,7 @@ CPMAddPackage(
   URL_HASH SHA256=4dd695f051893c8218faf2ed9871fa4a4990aa6aee2d3190ed7bfa2e83092245
   DOWNLOAD_ONLY YES
 )
+haylen_license(fast-float NAME "fast_float" SPDX MIT FILES "${fast_float_SOURCE_DIR}/LICENSE-MIT" TARGETS haylen-fast-float PACKAGES fast_float)
 
 CPMAddPackage(
   NAME miniaudio
@@ -385,6 +415,7 @@ CPMAddPackage(
   URL_HASH SHA256=838ba55a21c9142adf7b76bdc4351e5cd8b7ae128f46b25ec25f94ae9969c600
   DOWNLOAD_ONLY YES
 )
+haylen_license(miniaudio NAME "miniaudio" SPDX "Unlicense OR MIT-0" FILES "${miniaudio_SOURCE_DIR}/LICENSE" TARGETS haylen-miniaudio PACKAGES miniaudio)
 
 # Box2D recycles the contacts of shapes that barely moved with the material they had, so a patch makes a new material of a shape reach its contacts in the next step, another one finds the points that lie on a diagonal of a polygon inside it, a third one lets the pre-solve callback change the friction and restitution of a contact and makes the pre-solve flag of a shape and the recycling flag of a body reach the contacts they have, and the last two write the snapshot of a world into the memory of the caller and read it back into the memory that the world already holds, keeping the largest size it reached.
 set(box2d_patches "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-material-contacts.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-point-in-polygon.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-contact-listeners.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-snapshot-in-place.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-snapshot-restore-in-place.patch")
@@ -398,6 +429,7 @@ CPMAddPackage(
   CUSTOM_CACHE_KEY ${box2d_cache_key}
   SYSTEM YES
 )
+haylen_license(box2d NAME "Box2D" SPDX MIT FILES "${box2d_SOURCE_DIR}/LICENSE" TARGETS box2d PACKAGES box2d)
 haylen_disable_warnings(box2d)
 
 # Jolt Physics simulates the 3D worlds in single precision. The worlds run its jobs on the job system of the engine and its memory through the allocator of the engine, so its own job system, profiler, object streams and GPU compute stay out, and its debug renderer builds into every configuration, since the debug drawing `physics3d` draws through it in every build while the drawing is on.
@@ -450,6 +482,7 @@ CPMAddPackage(
   EXCLUDE_FROM_ALL YES
   SYSTEM YES
 )
+haylen_license(jolt NAME "Jolt Physics" SPDX MIT FILES "${jolt_SOURCE_DIR}/LICENSE" TARGETS Jolt PACKAGES jolt)
 haylen_disable_warnings(Jolt)
 # A precompiled header keeps the objects of Jolt out of compiler caches, so its sources compile on their own.
 set_property(TARGET Jolt PROPERTY DISABLE_PRECOMPILE_HEADERS ON)
@@ -468,6 +501,7 @@ CPMAddPackage(
   OPTIONS "CLIPPER2_UTILS OFF" "CLIPPER2_EXAMPLES OFF" "CLIPPER2_TESTS OFF" "CLIPPER2_USINGZ OFF"
   SYSTEM YES
 )
+haylen_license(clipper2 NAME "Clipper2" SPDX BSL-1.0 FILES "${clipper2_SOURCE_DIR}/LICENSE" TARGETS Clipper2 PACKAGES clipper2)
 haylen_disable_warnings(Clipper2)
 # Clipper2 links the math library by name, which Apple platforms keep in libSystem, and libuv links it too, so the Apple linker warns about the duplicate.
 if(APPLE)
@@ -481,6 +515,7 @@ CPMAddPackage(
   URL_HASH SHA256=aeba65ddee85a679133d510d71d00b108f603752f90b15b9ecf7777033f6e351
   DOWNLOAD_ONLY YES
 )
+haylen_license(mikktspace NAME "MikkTSpace" SPDX Zlib SECTION "${mikktspace_SOURCE_DIR}/mikktspace.h" "Copyright (C) 2011" "This notice may not be removed or altered from any source distribution." TARGETS haylen-mikktspace PACKAGES mikktspace)
 
 # The library `meshoptimizer` simplifies the meshes of 3D into levels of detail, orders their triangles and vertices for the GPU and splits them into meshlets for `graphics3d::MeshTools3D`, and decodes the buffer views of glTF files that the extensions `EXT_meshopt_compression` and `KHR_meshopt_compression` compress for `gltf::Reader`.
 CPMAddPackage(
@@ -489,6 +524,7 @@ CPMAddPackage(
   URL_HASH SHA256=ca4f47d451201593904b9e3067fa54b65db94bc34ab5173864950862b748a145
   DOWNLOAD_ONLY YES
 )
+haylen_license(meshoptimizer NAME "meshoptimizer" SPDX MIT FILES "${meshoptimizer_SOURCE_DIR}/LICENSE.md" TARGETS haylen-meshoptimizer PACKAGES meshoptimizer)
 
 # The decoder of Draco decodes the meshes of glTF files that the extension `KHR_draco_mesh_compression` compresses, for `gltf::Reader`, and its encoder writes them for the plugin `haylen.gltf.draco`. The engine compiles only the sources of meshes, with the features of the default build of Draco, and only an app that adds the plugin carries the encoder.
 CPMAddPackage(
@@ -497,6 +533,7 @@ CPMAddPackage(
   URL_HASH SHA256=5b84e0e212ccc7b03ace681760a65a66fe2481a5f54df65154cfc8f0cbb87148
   DOWNLOAD_ONLY YES
 )
+haylen_license(draco NAME "Draco" SPDX Apache-2.0 FILES "${draco_SOURCE_DIR}/LICENSE" TARGETS haylen-draco-decoder haylen-draco-encoder PACKAGES draco)
 
 # Manifold joins, cuts and intersects the closed meshes of 3D for the plugin `haylen.procedural3d.manifold`, which only an app that adds it carries. Its project also brings bindings of other languages, so its sources compile in a library of the engine.
 CPMAddPackage(
@@ -505,6 +542,7 @@ CPMAddPackage(
   URL_HASH SHA256=9de660d74004d2fd0ee13f5c05638069130e3ca9afc4ef75d2089283788ab13e
   DOWNLOAD_ONLY YES
 )
+haylen_license(manifold NAME "Manifold" SPDX Apache-2.0 FILES "${manifold_SOURCE_DIR}/LICENSE" TARGETS haylen-manifold PACKAGES manifold)
 
 # The library `xatlas` unwraps the meshes of 3D into the charts of lightmaps for `graphics3d::MeshTools3D`. It publishes no releases, so it is pinned to a commit of its default branch. Its source calls `realloc` and `qsort` without the header `stdlib.h` that declares them, which the standard library of Emscripten does not bring in through another header, so a patch includes it. A second patch works out its angles without the cosines, sines and arc functions of the C library, whose last bits differ from one system to another, and tells its `qsort` apart what is in order from what is equal, so a mesh takes the same charts on every machine.
 set(xatlas_patches "${CMAKE_CURRENT_LIST_DIR}/patches/xatlas-standard-library.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/xatlas-same-charts.patch")
@@ -518,6 +556,7 @@ CPMAddPackage(
   CUSTOM_CACHE_KEY ${xatlas_cache_key}
   DOWNLOAD_ONLY YES
 )
+haylen_license(xatlas NAME "xatlas" SPDX MIT FILES "${xatlas_SOURCE_DIR}/LICENSE" TARGETS haylen-xatlas PACKAGES xatlas)
 
 # Recast bakes the navigation meshes of 3D from triangles, and Detour holds them with their tiles, answers their queries and gives the crowds of `navigation3d` their corridors, boundaries, avoidance and path requests. Its project asks for a version of CMake that CMake 4 no longer takes, so its four libraries compile from the sources in a library of the engine. The path search of Detour takes a straight shortcut past a polygon whenever a ray finds one clear, even through areas that cost more than the way around, so a patch takes the shortcut only when it costs less. The tile cache counts the edges around a vertex it removes in a buffer a third of their size, fills the hole of the vertex even when it has fewer than three corners, from numbers nothing wrote, and lays the corners of the hole out four numbers apart in a buffer of three for each, so a second patch gives the buffers room, gives up the removal past them and leaves a hole without area unfilled. A third patch takes the cosines and sines of the avoidance and of the walkable slope from the engine, whose math is the same on every platform.
 set(recastnavigation_patches "${CMAKE_CURRENT_LIST_DIR}/patches/detour-any-angle-costs.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/detour-tile-cache-vertex-removal.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/recast-own-angles.patch")
@@ -531,6 +570,7 @@ CPMAddPackage(
   CUSTOM_CACHE_KEY ${recastnavigation_cache_key}
   DOWNLOAD_ONLY YES
 )
+haylen_license(recast NAME "Recast Navigation" SPDX Zlib FILES "${recastnavigation_SOURCE_DIR}/License.txt" TARGETS haylen-recast PACKAGES recastnavigation)
 
 # The transcoder of Basis Universal turns the textures of KTX2 files in ETC1S, UASTC, UASTC HDR and ASTC HDR into the compressed format that each device samples, behind `graphics::BasisTexture`. The engine compiles its one source in a library of its own, and the model tool of the desktop SDK compiles its encoder too, which writes the textures of apps in ETC1S, UASTC, UASTC HDR, BC7 and BC6H. A patch builds both on the Zstandard of the engine instead of the copy that the project bundles, and another leaves the readers and writers of image files out of the encoder, since the tool hands it the pixels that the engine decoded.
 set(basis_universal_patches "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-engine-zstd.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-encoder-pixels.patch")
@@ -544,6 +584,7 @@ CPMAddPackage(
   CUSTOM_CACHE_KEY ${basis_universal_cache_key}
   DOWNLOAD_ONLY YES
 )
+haylen_license(basis-universal NAME "Basis Universal" SPDX Apache-2.0 FILES "${basis_universal_SOURCE_DIR}/NOTICE" "${basis_universal_SOURCE_DIR}/LICENSE" TARGETS haylen-basis-transcoder PACKAGES basis_universal)
 
 # Zstandard decompresses the layers of Tiled maps, and it compresses every chunk of protected content on its own, which keeps random access and decodes faster than the other codecs at a similar ratio.
 CPMAddPackage(
@@ -562,6 +603,7 @@ CPMAddPackage(
     "ZSTD_MULTITHREAD_SUPPORT OFF"
   SYSTEM YES
 )
+haylen_license(zstd NAME "Zstandard" SPDX BSD-3-Clause FILES "${zstd_SOURCE_DIR}/LICENSE" TARGETS libzstd_static PACKAGES zstd)
 haylen_disable_warnings(libzstd_static)
 
 # The decoder of libwebp reads WebP images, lossy, lossless and with alpha, behind `graphics::Image::decode`, on every target, the web included. The engine links its decoder alone, without threads of its own, since images decode on the task pool.
@@ -585,6 +627,11 @@ CPMAddPackage(
   EXCLUDE_FROM_ALL YES
   SYSTEM YES
 )
+haylen_license(libwebp NAME "libwebp" SPDX BSD-3-Clause FILES "${libwebp_SOURCE_DIR}/COPYING" TARGETS webpdecoder webpdecode webpdspdecode webputilsdecode PACKAGES libwebp)
+# On Android the decoder asks the processor what it runs through a source file of the NDK.
+if(TARGET cpufeatures-webp)
+  haylen_license(android-cpufeatures NAME "Android cpufeatures" SPDX BSD-2-Clause SECTION "${ANDROID_NDK}/sources/android/cpufeatures/cpu-features.c" "Copyright (C)" "SUCH DAMAGE." TARGETS cpufeatures-webp)
+endif()
 haylen_disable_warnings(webpdecoder webpdecode webpdspdecode webputilsdecode)
 # The decoder gives its users the root of its sources, while its headers sit under `src/` by the names they install with, such as `webp/decode.h`, so the engine adds that folder.
 target_include_directories(webpdecoder SYSTEM INTERFACE "$<BUILD_INTERFACE:${libwebp_SOURCE_DIR}/src>")
@@ -601,6 +648,7 @@ CPMAddPackage(
   URL_HASH SHA256=8cc9bc341a66249016db9bd70e9142d8d0aef9945973744b1ac05dbc55d8ee66
   DOWNLOAD_ONLY YES
 )
+haylen_license(monocypher NAME "Monocypher" SPDX "BSD-2-Clause OR CC0-1.0" FILES "${monocypher_SOURCE_DIR}/LICENCE.md" TARGETS haylen-monocypher PACKAGES monocypher)
 
 # The Vulkan device draws through the headers of Vulkan, opens the loader of the system at run time through volk and allocates its memory through the Vulkan Memory Allocator, so building it needs no Vulkan SDK.
 if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)
@@ -610,12 +658,14 @@ if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)
     URL_HASH SHA256=0df7d58b5df617e0a6a17dec521af459206719f9c7cb12d05d09275597c16f70
     DOWNLOAD_ONLY YES
   )
+  haylen_license(vulkan-headers NAME "Vulkan Headers" SPDX "Apache-2.0 OR MIT" FILES "${vulkan_headers_SOURCE_DIR}/LICENSE.md" "${vulkan_headers_SOURCE_DIR}/LICENSES/MIT.txt" TARGETS haylen-volk PACKAGES vulkan_headers)
   CPMAddPackage(
     NAME volk
     URL "https://github.com/zeux/volk/archive/refs/tags/1.4.350.tar.gz"
     URL_HASH SHA256=e47c6efe5294bb03729a976b385864bba5daf46ec60f0bdea11e1d1446345f9a
     DOWNLOAD_ONLY YES
   )
+  haylen_license(volk NAME "volk" SPDX MIT FILES "${volk_SOURCE_DIR}/LICENSE.md" TARGETS haylen-volk PACKAGES volk)
   # The allocator keeps one empty memory block of each memory type once its allocations are freed, so a patch adds the function that frees the empty blocks, which the device calls some time after a burst of loads and when the system runs low on memory.
   set(vulkan_memory_allocator_patches "${CMAKE_CURRENT_LIST_DIR}/patches/vulkan-memory-allocator-empty-blocks.patch")
   set(vulkan_memory_allocator_hash c5f3db848fca9cb9726b41f256cc3007773321fa92a86d1e0902e66474e8a9e3)
@@ -628,6 +678,7 @@ if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)
     CUSTOM_CACHE_KEY ${vulkan_memory_allocator_cache_key}
     DOWNLOAD_ONLY YES
   )
+  haylen_license(vulkan-memory-allocator NAME "Vulkan Memory Allocator" SPDX MIT FILES "${vulkan_memory_allocator_SOURCE_DIR}/LICENSE.txt" TARGETS haylen-vulkan-memory-allocator PACKAGES vulkan_memory_allocator)
 endif()
 
 # V-HACD splits a concave mesh into convex hulls, which the model tool writes into glTF files for the bodies that move. Only the model tool of the desktop SDK compiles it, so no app carries it.
@@ -638,6 +689,7 @@ if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
     URL_HASH SHA256=9fe895cd10ec995d2171b11bde97aaaa221b418a3aaed0f5d9a068ae057d626b
     DOWNLOAD_ONLY YES
   )
+  haylen_license(v-hacd NAME "V-HACD" SPDX BSD-3-Clause FILES "${vhacd_SOURCE_DIR}/LICENSE" PACKAGES vhacd)
 endif()
 
 # TinyEXR reads OpenEXR images, which the model tool of the desktop SDK converts into KTX2 textures of half floats while it builds an app, so no app carries it and no device decodes an OpenEXR file. A patch builds its Zstandard codec on the Zstandard of the engine, and another one compiles it with MSVC.
@@ -656,6 +708,7 @@ if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
     CUSTOM_CACHE_KEY ${tinyexr_cache_key}
     DOWNLOAD_ONLY YES
   )
+  haylen_license(tinyexr NAME "TinyEXR" SPDX BSD-3-Clause FILES "${tinyexr_SOURCE_DIR}/LICENSE" "${tinyexr_SOURCE_DIR}/NOTICE" PACKAGES tinyexr)
 endif()
 
 # The encoder of ASTC writes the textures of apps in ASTC while the model tool of the desktop SDK builds them, so no app carries it.
@@ -666,6 +719,7 @@ if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
     URL_HASH SHA256=37ff3928c4c156fb3ac0d1adb5df144ff9c5cdbc8a8e1ffeb20229cc7f35c767
     DOWNLOAD_ONLY YES
   )
+  haylen_license(astc-encoder NAME "ASTC Encoder" SPDX Apache-2.0 FILES "${astc_encoder_SOURCE_DIR}/LICENSE.txt" PACKAGES astc_encoder)
 endif()
 
 # The WebGPU device draws through Emdawnwebgpu, the port of Dawn for Emscripten, which the web builds compile and link through its port file, pinned here to a release of Dawn instead of the release that the port of Emscripten names.
@@ -682,6 +736,7 @@ if("webGpu" IN_LIST HAYLEN_GRAPHICS_APIS)
     CUSTOM_CACHE_KEY ${emdawnwebgpu_cache_key}
     DOWNLOAD_ONLY YES
   )
+  haylen_license(emdawnwebgpu NAME "Emdawnwebgpu" SPDX "(MIT OR NCSA) AND BSD-3-Clause" FILES "${emdawnwebgpu_SOURCE_DIR}/webgpu/src/LICENSE" "${emdawnwebgpu_SOURCE_DIR}/webgpu_cpp/LICENSE" TARGETS haylen-gpu PACKAGES emdawnwebgpu)
 endif()
 
 # The engine tests run on GoogleTest, which the SDK of the desktops also carries in its test kit for the tests of plugins.
@@ -693,6 +748,7 @@ if((HAYLEN_BUILD_TESTS AND (HAYLEN_DESKTOP OR HAYLEN_GPU_TESTS_ALONE)) OR (HAYLE
     OPTIONS "BUILD_GMOCK OFF" "INSTALL_GTEST OFF" "gtest_force_shared_crt ON"
     SYSTEM YES
   )
+  haylen_license(googletest NAME "GoogleTest" SPDX BSD-3-Clause FILES "${googletest_SOURCE_DIR}/LICENSE" TARGETS gtest gtest_main PACKAGES googletest)
   haylen_disable_warnings(gtest gtest_main)
 endif()
 
@@ -952,3 +1008,5 @@ if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)
   endif()
   target_link_libraries(haylen-vulkan-memory-allocator PUBLIC haylen-volk)
 endif()
+
+haylen_check_licenses()
