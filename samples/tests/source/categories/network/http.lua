@@ -44,7 +44,7 @@ function Http:enter()
                     end)
                 end},
                 ui.sectionTitle{text = 'Any address', margin = {12, 0, 0, 0}},
-                ui.textField{id = 'address', value = self.address, keyboard = 'url', returnKey = 'go', onChange = function(event)
+                ui.textField{id = 'address', accessibilityLabel = 'Any address', value = self.address, keyboard = 'url', returnKey = 'go', onChange = function(event)
                     self.address = event.value
                 end, onSubmit = function()
                     self:getAddress()

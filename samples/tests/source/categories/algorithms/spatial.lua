@@ -40,7 +40,7 @@ function Spatial:enter()
         hint = 'The query follows the pointer. Q and E or the shoulder buttons switch the query, and the moving boxes update the structure every frame.',
         code = Spatial.code,
         controls = {
-            ui.combo{id = 'structure', items = kStructures, selected = 'hash', onChange = function(event) self:use(event.value) end},
+            ui.combo{id = 'structure', accessibilityLabel = 'Structure', items = kStructures, selected = 'hash', onChange = function(event) self:use(event.value) end},
             ui.radioGroup{id = 'query', items = kQueries, selected = 'rect', onChange = function(event) self.query = event.value end},
             ui.toggle{id = 'moving', text = 'Moving boxes', checked = true, onChange = function(event) self.moving = event.checked end},
         },

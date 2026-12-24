@@ -35,7 +35,7 @@ function CenterOfMass:enter()
         controls = {
             ui.button{id = 'tip', text = 'Tip them over', onClick = function() self:tip() end},
             ui.label{text = 'How low the weight sits on the right, in percent of the way from the middle to the foot', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'center', value = 80, min = 0, max = 100, step = 5, showValue = true, decimals = 0, onChange = function(event) self:setCenter(event.value) end},
+            ui.slider{id = 'center', accessibilityLabel = 'How low the weight sits on the right, in percent of the way from the middle to the foot', value = 80, min = 0, max = 100, step = 5, showValue = true, decimals = 0, onChange = function(event) self:setCenter(event.value) end},
             ui.button{id = 'reset', text = 'Stand them up', onClick = function() self:build() end},
         },
         focus = 'tip',

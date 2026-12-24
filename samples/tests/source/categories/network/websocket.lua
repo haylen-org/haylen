@@ -60,7 +60,7 @@ function WebSocket:enter()
                     end},
                 },
                 ui.sectionTitle{text = 'Send', margin = {12, 0, 0, 0}},
-                ui.textField{id = 'message', value = self.text, maxLength = 200, returnKey = 'send', onChange = function(event)
+                ui.textField{id = 'message', accessibilityLabel = 'Message', value = self.text, maxLength = 200, returnKey = 'send', onChange = function(event)
                     self.text = event.value
                 end, onSubmit = function()
                     self:sendText(self.text)

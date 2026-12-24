@@ -48,7 +48,7 @@ function Planets:enter()
         controls = {
             ui.button{id = 'dock', text = 'Launch from the dock', onClick = function() self:launchFromDock(self.dockSpeed) end},
             ui.label{text = 'Dock speed in orbital speeds', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'speed', value = 1, min = 0.5, max = 1.5, step = 0.05, showValue = true, onChange = function(event) self.dockSpeed = event.value end},
+            ui.slider{id = 'speed', accessibilityLabel = 'Dock speed in orbital speeds', value = 1, min = 0.5, max = 1.5, step = 0.05, showValue = true, onChange = function(event) self.dockSpeed = event.value end},
             ui.checkbox{id = 'fields', text = 'Show the fields', checked = true, onChange = function(event) self.showFields = event.checked end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },

@@ -76,7 +76,7 @@ function TextFields:columns()
         }),
         ui.column{grow = 1, gap = 24,
             layout.section('Component "textArea"', {
-                ui.textArea{rows = 5, value = TextFields.diary, autocorrect = true, onChange = function(event)
+                ui.textArea{rows = 5, accessibilityLabel = 'Diary', value = TextFields.diary, autocorrect = true, onChange = function(event)
                     self:set('status', {text = string.format('The diary has %d characters.', utf8.len(event.value))})
                 end},
                 ui.label{text = 'Enter starts a new line, so a text area never submits, and the keyboard corrects its words.', color = 'textMuted'},

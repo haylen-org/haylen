@@ -56,7 +56,7 @@ function BestMatch:content()
                     localization.setLanguage(self.deviceMatch)
                 end},
                 ui.sectionTitle{text = 'Any tag'},
-                ui.textField{id = 'tag', value = self.typed, maxLength = 35, autocorrect = false, autocapitalize = 'none', returnKey = 'done', onChange = function(event)
+                ui.textField{id = 'tag', accessibilityLabel = 'Any tag', value = self.typed, maxLength = 35, autocorrect = false, autocapitalize = 'none', returnKey = 'done', onChange = function(event)
                     self:typeTag(event.value)
                 end, onSubmit = function(event)
                     local valid, match = pcall(localization.findBestMatch, event.value)

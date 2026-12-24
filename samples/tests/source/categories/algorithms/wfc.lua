@@ -58,7 +58,7 @@ function Wfc:enter()
         code = Wfc.code,
         controls = {
             ui.label{text = 'Tile to pin', font = 'caption', color = 'textMuted'},
-            ui.combo{id = 'tile', items = items, selected = '5', onChange = function(event) self.pin = tonumber(event.value) end},
+            ui.combo{id = 'tile', accessibilityLabel = 'Tile to pin', items = items, selected = '5', onChange = function(event) self.pin = tonumber(event.value) end},
             ui.checkbox{id = 'periodic', text = 'Seamless edges', onChange = function(event)
                 self.periodic = event.checked
                 self:generate()

@@ -26,7 +26,7 @@ function Animations:enter()
         controls = {
             ui.toggle{id = 'play', text = 'Play', checked = true, onChange = function(event) self.playing = event.checked end},
             ui.label{text = 'Speed', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'speed', value = 1, min = 0.25, max = 4, step = 0.25, showValue = true, onChange = function(event) self.speed = event.value end},
+            ui.slider{id = 'speed', accessibilityLabel = 'Speed', value = 1, min = 0.25, max = 4, step = 0.25, showValue = true, onChange = function(event) self.speed = event.value end},
             ui.label{text = 'Under the pointer', font = 'caption', color = 'textMuted'},
             ui.label{id = 'details', text = '', color = 'textMuted'},
         },

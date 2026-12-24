@@ -51,7 +51,7 @@ function Engine:enter()
     for _, bus in ipairs(settings.buses) do
         rows[#rows + 1] = ui.row{gap = 16,
             ui.label{text = Engine.busNames[bus], width = 200},
-            ui.slider{id = 'volume-' .. bus, value = audio.busVolume(bus), showValue = true, grow = 1, onChange = function(event)
+            ui.slider{id = 'volume-' .. bus, accessibilityLabel = Engine.busNames[bus], value = audio.busVolume(bus), showValue = true, grow = 1, onChange = function(event)
                 audio.setBusVolume(bus, event.value)
                 self:tick(bus)
             end},
@@ -94,13 +94,13 @@ function Engine:enter()
             ui.sectionTitle{text = 'Window and controls'},
             ui.row{gap = 16,
                 ui.label{text = 'Fullscreen', width = 200},
-                ui.toggle{id = 'fullscreen', checked = window.fullscreen(), onChange = function(event)
+                ui.toggle{id = 'fullscreen', accessibilityLabel = 'Fullscreen', checked = window.fullscreen(), onChange = function(event)
                     window.setFullscreenAsync(event.checked)
                 end},
             },
             ui.row{gap = 16,
                 ui.label{text = 'Jump', width = 200},
-                ui.keyCapture{id = 'jump', value = self:binding(), prompt = 'Press a key or a button', width = 420, onChange = function(event)
+                ui.keyCapture{id = 'jump', accessibilityLabel = 'Jump', value = self:binding(), prompt = 'Press a key or a button', width = 420, onChange = function(event)
                     self:rebind(event.value)
                 end},
             },

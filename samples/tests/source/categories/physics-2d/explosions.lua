@@ -38,7 +38,7 @@ function Explosions:enter()
             ui.radioGroup{id = 'falloff', items = {{id = 'none', text = 'None'}, {id = 'linear', text = 'Linear'}, {id = 'quadratic', text = 'Quadratic'}}, selected = 'linear', onChange = function(event) self.falloff = event.value end},
             ui.checkbox{id = 'occlusion', text = 'Walls shield what is behind them', onChange = function(event) self.occlusion = event.checked end},
             ui.label{text = 'Strength of the blast', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'impulse', value = 900, min = 100, max = 2000, step = 50, showValue = true, decimals = 0, onChange = function(event) self.impulse = event.value end},
+            ui.slider{id = 'impulse', accessibilityLabel = 'Strength of the blast', value = 900, min = 100, max = 2000, step = 50, showValue = true, decimals = 0, onChange = function(event) self.impulse = event.value end},
             ui.button{id = 'blast', text = 'Blast at random', onClick = function() self:explode(self.random:range(-500, 500), self.random:range(0, 300)) end},
             ui.button{id = 'reset', text = 'Rebuild', onClick = function() self:build() end},
         },

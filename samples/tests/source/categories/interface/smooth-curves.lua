@@ -93,7 +93,7 @@ function SmoothCurves:cards()
                 ui.row{gap = 24, ui.checkbox{id = 'checkbox', text = 'Check', checked = true}, ui.radioGroup{id = 'radio', items = {{id = 'one', text = 'One'}, {id = 'two', text = 'Two'}}, selected = 'one', horizontal = true}},
             }),
             layout.section('Values', {
-                ui.slider{id = 'slider', value = 0},
+                ui.slider{id = 'slider', accessibilityLabel = 'A slider', value = 0},
                 ui.progress{id = 'progress', value = 0.6, tone = 'success'},
                 ui.row{gap = 16, ui.circularProgress{id = 'ring', value = 0.7, size = 56}, ui.busyIndicator{}, ui.statusIndicator{text = 'Online'}},
             }),

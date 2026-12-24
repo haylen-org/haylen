@@ -52,7 +52,7 @@ function SlopesSteps:enter()
         hint = 'Walk with A and D, the arrows, the left stick or the touch buttons, and jump with Space, W or the south button. Both heroes get the same input. R or the X button starts over.',
         controls = {
             ui.label{text = 'Steepest slope the character walks', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'slope', value = 50, min = 10, max = 80, step = 5, showValue = true, decimals = 0, onChange = function(event) self:setMaxSlope(event.value) end},
+            ui.slider{id = 'slope', accessibilityLabel = 'Steepest slope the character walks', value = 50, min = 10, max = 80, step = 5, showValue = true, decimals = 0, onChange = function(event) self:setMaxSlope(event.value) end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
         play = true,

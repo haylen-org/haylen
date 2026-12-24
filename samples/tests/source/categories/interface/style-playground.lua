@@ -62,7 +62,7 @@ function StylePlayground:columns()
     return layout.columns{
         layout.section('Styled controls', {grow = 1, align = 'stretch', gap = 24,
             ui.row{gap = 16, wrap = true, lineGap = 16, ui.button{id = 'button', text = 'Button'}, ui.toggle{id = 'toggle', text = 'Toggle'}},
-            ui.slider{id = 'slider', value = 0.4, align = 'stretch'},
+            ui.slider{id = 'slider', accessibilityLabel = 'A slider', value = 0.4, align = 'stretch'},
             ui.card{id = 'card', gap = 8, ui.label{text = 'A card', font = 'heading'}, ui.label{text = 'Its corners, border and shadow follow the panel.', color = 'textMuted'}},
         }),
         layout.section('The style table', {grow = 1, align = 'stretch', ui.label{id = 'table', font = 'monospace', text = ''}}),

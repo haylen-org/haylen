@@ -51,7 +51,7 @@ function TopDownCar:enter()
                 self:place()
             end},
             ui.label{text = 'Grip of the tires', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'grip', value = 1400, min = 400, max = 3000, step = 100, showValue = true, decimals = 0, onChange = function(event)
+            ui.slider{id = 'grip', accessibilityLabel = 'Grip of the tires', value = 1400, min = 400, max = 3000, step = 100, showValue = true, decimals = 0, onChange = function(event)
                 self.grip = event.value
                 self:place()
             end},

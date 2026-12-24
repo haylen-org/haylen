@@ -40,12 +40,12 @@ function Pickers:columns()
     return layout.columns{
         ui.column{grow = 1, gap = 24,
             layout.section('Component "combo"', {
-                ui.combo{id = 'language', items = languages, selected = 'en', onChange = self:report('language')},
-                ui.combo{items = regions, placeholder = 'Pick a region', onChange = self:report('region')},
+                ui.combo{id = 'language', accessibilityLabel = 'Language', items = languages, selected = 'en', onChange = self:report('language')},
+                ui.combo{items = regions, accessibilityLabel = 'Region', placeholder = 'Pick a region', onChange = self:report('region')},
             }),
             layout.section('Component "colorField"', {
-                ui.row{gap = 16, ui.label{text = 'Flag', width = 120}, ui.colorField{value = '#FF2E7D32', alpha = false, grow = 1, onChange = self:report('flag')}},
-                ui.row{gap = 16, ui.label{text = 'Glass', width = 120}, ui.colorField{value = '#804FC3F7', grow = 1, onChange = self:report('glass')}},
+                ui.row{gap = 16, ui.label{text = 'Flag', width = 120}, ui.colorField{accessibilityLabel = 'Flag', value = '#FF2E7D32', alpha = false, grow = 1, onChange = self:report('flag')}},
+                ui.row{gap = 16, ui.label{text = 'Glass', width = 120}, ui.colorField{accessibilityLabel = 'Glass', value = '#804FC3F7', grow = 1, onChange = self:report('glass')}},
                 ui.row{gap = 16,
                     ui.panel{id = 'glass-preview', padding = 10, style = {colors = {panel = '#804FC3F7'}}, ui.image{id = 'flag-preview', image = 'interface/icons/flag-white.svg', scale = 1.4, tint = '#FF2E7D32'}},
                     ui.label{text = 'The white flag takes the first color, and the glass behind it the second.', color = 'textMuted', grow = 1},

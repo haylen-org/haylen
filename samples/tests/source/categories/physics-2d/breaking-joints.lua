@@ -56,7 +56,7 @@ function BreakingJoints:enter()
         controls = {
             ui.button{id = 'drop', text = 'Drop a weight', onClick = function() self:drop() end},
             ui.label{text = 'Break force, in weights of a crate', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'strength', value = 12, min = 2, max = 60, step = 1, showValue = true, decimals = 0, onChange = function(event)
+            ui.slider{id = 'strength', accessibilityLabel = 'Break force, in weights of a crate', value = 12, min = 2, max = 60, step = 1, showValue = true, decimals = 0, onChange = function(event)
                 self.strength = event.value
                 self:build()
             end},

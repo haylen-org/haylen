@@ -82,7 +82,7 @@ function ConstraintLayout:columns()
                 end},
             }),
             layout.section('A row with "wrap" that narrows', {grow = 1,
-                ui.slider{id = 'width', value = self.share, min = 0.3, max = 1, step = 0.05, showValue = true, align = 'stretch', onChange = function(event)
+                ui.slider{id = 'width', accessibilityLabel = 'Width of the region', value = self.share, min = 0.3, max = 1, step = 0.05, showValue = true, align = 'stretch', onChange = function(event)
                     self.share = event.value
                     self:narrow()
                 end},

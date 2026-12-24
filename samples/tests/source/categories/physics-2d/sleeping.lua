@@ -40,7 +40,7 @@ function Sleeping:enter()
             ui.button{id = 'ball', text = 'Drop a ball on both piles', onClick = function() self:dropBall() end},
             ui.button{id = 'wake', text = 'Wake every block', onClick = function() self:wakeAll() end},
             ui.label{text = 'Blocks sleep below this speed', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'threshold', value = 3.2, min = 0.5, max = 40, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:setThreshold(event.value) end},
+            ui.slider{id = 'threshold', accessibilityLabel = 'Blocks sleep below this speed', value = 3.2, min = 0.5, max = 40, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:setThreshold(event.value) end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
         focus = 'ball',

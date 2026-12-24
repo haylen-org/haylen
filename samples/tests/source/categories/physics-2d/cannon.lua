@@ -48,9 +48,9 @@ function Cannon:enter()
         hint = 'Raise and lower the barrel with W and S, the arrows or the left stick, change the power with A and D, and hold Space or the south button to fire. R or the X button builds the tower again.',
         controls = {
             ui.label{text = 'Angle of the barrel, in degrees', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'angle', value = 20, min = 5, max = 75, step = 1, showValue = true, decimals = 0, onChange = function(event) self.angle = event.value end},
+            ui.slider{id = 'angle', accessibilityLabel = 'Angle of the barrel, in degrees', value = 20, min = 5, max = 75, step = 1, showValue = true, decimals = 0, onChange = function(event) self.angle = event.value end},
             ui.label{text = 'Power of the shot', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'power', value = 1300, min = 800, max = 2200, step = 50, showValue = true, decimals = 0, onChange = function(event) self.power = event.value end},
+            ui.slider{id = 'power', accessibilityLabel = 'Power of the shot', value = 1300, min = 800, max = 2200, step = 50, showValue = true, decimals = 0, onChange = function(event) self.power = event.value end},
             ui.button{id = 'fire', text = 'Fire', onClick = function() self:fire() end},
             ui.button{id = 'reset', text = 'Build the tower again', onClick = function() self:build() end},
         },

@@ -29,7 +29,7 @@ function JointStability:enter()
         hint = 'A dashed line marks where each load hangs at rest, and an arrow how far below it the load sags. Drag the weights and the balls to load the joints harder, or make the loads heavier. R or the X button starts over.',
         controls = {
             ui.label{text = 'Density of the loads', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'density', value = 15, min = 5, max = 100, step = 5, showValue = true, decimals = 0, onChange = function(event)
+            ui.slider{id = 'density', accessibilityLabel = 'Density of the loads', value = 15, min = 5, max = 100, step = 5, showValue = true, decimals = 0, onChange = function(event)
                 self.density = event.value
                 self:build()
             end},

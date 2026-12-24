@@ -35,7 +35,7 @@ function BouncesHits:enter()
         controls = {
             ui.button{id = 'drop', text = 'Drop the balls again', onClick = function() self:drop() end},
             ui.label{text = 'Bounciness of the balls', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'restitution', value = 0.9, min = 0.3, max = 1, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self:setRestitution(event.value) end},
+            ui.slider{id = 'restitution', accessibilityLabel = 'Bounciness of the balls', value = 0.9, min = 0.3, max = 1, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self:setRestitution(event.value) end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
         pointer = false,

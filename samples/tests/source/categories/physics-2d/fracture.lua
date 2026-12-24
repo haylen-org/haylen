@@ -42,7 +42,7 @@ function Fracture:enter()
         hint = 'Tap or click an object to break it where you hit it, or swing the wrecking ball. R or the X button rebuilds.',
         controls = {
             ui.label{text = 'Pieces of every break', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'pieces', value = 10, min = 2, max = 30, step = 1, showValue = true, decimals = 0, onChange = function(event) self.pieces = event.value end},
+            ui.slider{id = 'pieces', accessibilityLabel = 'Pieces of every break', value = 10, min = 2, max = 30, step = 1, showValue = true, decimals = 0, onChange = function(event) self.pieces = event.value end},
             ui.button{id = 'swing', text = 'Swing the wrecking ball', onClick = function() self:swing() end},
             ui.checkbox{id = 'outlines', text = 'Show the physics shapes', onChange = function(event) self.outlines = event.checked end},
             ui.button{id = 'reset', text = 'Rebuild', onClick = function() self:build() end},

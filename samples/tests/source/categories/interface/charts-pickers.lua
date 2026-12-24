@@ -56,11 +56,11 @@ function ChartsPickers:content()
         }),
         layout.section('Components "datePicker" and "timePicker"', {grow = 1, align = 'stretch',
             ui.label{text = 'The voyage leaves on'},
-            ui.datePicker{id = 'day', value = '2026-12-21', minimum = '2026-12-01', maximum = '2027-02-28', dateStyle = 'long', align = 'stretch', onChange = function(event)
+            ui.datePicker{id = 'day', accessibilityLabel = 'The voyage leaves on', value = '2026-12-21', minimum = '2026-12-01', maximum = '2027-02-28', dateStyle = 'long', align = 'stretch', onChange = function(event)
                 self:status(string.format('The voyage leaves on %s.', event.value))
             end},
             ui.label{text = 'At'},
-            ui.timePicker{id = 'hour', value = '06:30', minuteStep = 15, align = 'stretch', onChange = function(event)
+            ui.timePicker{id = 'hour', accessibilityLabel = 'The voyage leaves at', value = '06:30', minuteStep = 15, align = 'stretch', onChange = function(event)
                 self:status(string.format('The voyage leaves at %s.', event.value))
             end},
             ui.label{id = 'calendar', text = '', color = 'textMuted', align = 'stretch'},

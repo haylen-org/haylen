@@ -39,7 +39,7 @@ function Dragging:enter()
         controls = {
             ui.checkbox{id = 'automatic', text = 'Pull the hands by themselves', checked = true, onChange = function(event) self:setAutomatic(event.checked) end},
             ui.label{text = 'Strength, in times the weight the hand holds', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'strength', value = Dragging.strength, min = 2, max = 80, step = 1, showValue = true, decimals = 0, onChange = function(event) self:setStrength(event.value) end},
+            ui.slider{id = 'strength', accessibilityLabel = 'Strength, in times the weight the hand holds', value = Dragging.strength, min = 2, max = 80, step = 1, showValue = true, decimals = 0, onChange = function(event) self:setStrength(event.value) end},
             ui.checkbox{id = 'outlines', text = 'Show the capsules', onChange = function(event) self.outlines = event.checked end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },

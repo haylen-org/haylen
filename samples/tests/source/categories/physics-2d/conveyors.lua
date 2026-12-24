@@ -40,7 +40,7 @@ function Conveyors:enter()
         hint = 'Crates ride the belts from the top down. Drag them against the flow, and change the speed or turn the belts around. R or the X button clears the crates.',
         controls = {
             ui.label{text = 'Speed of the belts', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'speed', value = 1, min = 0, max = 3, step = 0.1, showValue = true, onChange = function(event) self:setSpeed(event.value, self.direction) end},
+            ui.slider{id = 'speed', accessibilityLabel = 'Speed of the belts', value = 1, min = 0, max = 3, step = 0.1, showValue = true, onChange = function(event) self:setSpeed(event.value, self.direction) end},
             ui.button{id = 'reverse', text = 'Turn the belts around', onClick = function() self:setSpeed(self.speed, -self.direction) end},
             ui.toggle{id = 'spawn', text = 'Drop crates', checked = true, onChange = function(event) self.spawning = event.checked end},
             ui.button{id = 'reset', text = 'Clear the crates', onClick = function() self:clear() end},

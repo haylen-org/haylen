@@ -75,7 +75,7 @@ function Layouts:columns()
     return layout.columns{
         ui.column{grow = 1, gap = 24,
             layout.section('Width, "justify" and "alignItems"', {
-                ui.slider{id = 'width', value = self.share, min = 0.3, max = 1, step = 0.05, showValue = true, align = 'stretch', onChange = function(event)
+                ui.slider{id = 'width', accessibilityLabel = 'Width of the region', value = self.share, min = 0.3, max = 1, step = 0.05, showValue = true, align = 'stretch', onChange = function(event)
                     self.share = event.value
                     self:apply()
                 end},

@@ -46,7 +46,7 @@ function TileSeams:enter()
         hint = 'Every 1.2 seconds each row launches a box that may tumble, a box that stays upright or a ball. Red marks show the joints where a body caught. R or the X button starts over.',
         controls = {
             ui.label{text = 'Launch speed', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'speed', value = 700, min = 200, max = 1600, step = 50, showValue = true, decimals = 0, onChange = function(event) self.speed = event.value end},
+            ui.slider{id = 'speed', accessibilityLabel = 'Launch speed', value = 700, min = 200, max = 1600, step = 50, showValue = true, decimals = 0, onChange = function(event) self.speed = event.value end},
             ui.button{id = 'launch', text = 'Launch now', onClick = function() self:launch() end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },

@@ -53,7 +53,7 @@ function Mouse:enter()
             ui.label{text = 'A locked mouse stays hidden and reports only its movement, which moves the white crosshair, and a click frees it. With the raw movement it also reports the counts of the device, without the acceleration of the system. A confined mouse stays inside the window.', color = 'textMuted', font = 'caption'},
             ui.button{id = 'reset', text = 'Reset the wheel totals', onClick = function() self.scrollX, self.scrollY = 0, 0 end},
             ui.label{text = 'Scroll speed', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'scrollSpeed', value = self.scrollSpeed, min = 0.25, max = 3, step = 0.25, showValue = true, onChange = function(event) input.setScrollSpeed(event.value) end},
+            ui.slider{id = 'scrollSpeed', accessibilityLabel = 'Scroll speed', value = self.scrollSpeed, min = 0.25, max = 3, step = 0.25, showValue = true, onChange = function(event) input.setScrollSpeed(event.value) end},
         },
     })
 end

@@ -72,7 +72,7 @@ function Switch:content()
             ui.label{id = 'state', text = '', color = 'textMuted'},
             ui.row{gap = 16,
                 ui.label{text = 'Cycle every two seconds', grow = 1},
-                ui.toggle{id = 'cycle', onChange = function(event)
+                ui.toggle{id = 'cycle', accessibilityLabel = 'Cycle every two seconds', onChange = function(event)
                     self:cycle(event.checked)
                 end},
             },

@@ -41,7 +41,7 @@ function Tunneling:enter()
         hint = 'Every 0.6 seconds both sides fire a ball at a thin steel wall and a ball at a thin moving plate and drop a crate onto a thin shelf. Raise the speed to see more of them pass on the left. R or the X button starts over.',
         controls = {
             ui.label{text = 'Speed of the shots', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'speed', value = 6000, min = 1000, max = 12000, step = 500, showValue = true, decimals = 0, onChange = function(event) self.speed = event.value end},
+            ui.slider{id = 'speed', accessibilityLabel = 'Speed of the shots', value = 6000, min = 1000, max = 12000, step = 500, showValue = true, decimals = 0, onChange = function(event) self.speed = event.value end},
             ui.button{id = 'shoot', text = 'Shoot now', onClick = function() self:shoot() end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },

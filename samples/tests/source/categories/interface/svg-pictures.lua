@@ -58,14 +58,14 @@ function SvgPictures:columns()
     end
     return layout.columns{
         ui.column{grow = 1, gap = 24,
-            layout.section('UI scale', {ui.slider{id = 'scale', min = 0.5, max = 2, step = 0.25, value = self.started, showValue = true, onChange = function(event) ui.setScale(event.value) end}}),
+            layout.section('UI scale', {ui.slider{id = 'scale', accessibilityLabel = 'UI scale', min = 0.5, max = 2, step = 0.25, value = self.started, showValue = true, onChange = function(event) ui.setScale(event.value) end}}),
             layout.section('One document at every size', {ui.row{gap = 24, wrap = true, alignItems = 'end', children = sizes}, ui.label{text = 'The same heart at sizes from 16 to 128 units.', font = 'caption', color = 'textMuted'}}),
             layout.section('Buttons', {ui.row{gap = 12, wrap = true,
                 ui.button{id = 'plain', text = 'Own colors', icon = SvgPictures.picture('heart')},
                 ui.button{id = 'tinted', text = 'Tinted', icon = SvgPictures.picture('bolt'), iconColor = 'accent'},
                 ui.button{id = 'primary', text = 'Primary', icon = SvgPictures.picture('leaf'), variant = 'primary', iconColor = 'onAccent'},
                 ui.button{id = 'toolbar', text = 'Toolbar', icon = SvgPictures.picture('gear'), variant = 'toolbar'},
-                ui.imageButton{id = 'picture', image = SvgPictures.picture('star'), scale = 1.5},
+                ui.imageButton{id = 'picture', accessibilityLabel = 'Star', image = SvgPictures.picture('star'), scale = 1.5},
             }}),
         },
         ui.column{grow = 1, gap = 24,

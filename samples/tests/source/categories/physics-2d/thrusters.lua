@@ -55,7 +55,7 @@ function Thrusters:enter()
         hint = 'A, the left arrow or the left trigger fires the left thruster, which turns the lander right, D, the right arrow or the right trigger fires the right one, and W, Space or the south button fires both. Land slowly and upright on the pad.',
         controls = {
             ui.label{text = 'Thruster acceleration', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'thrust', value = 300, min = 200, max = 500, step = 10, showValue = true, decimals = 0, onChange = function(event) self.thrust = event.value end},
+            ui.slider{id = 'thrust', accessibilityLabel = 'Thruster acceleration', value = 300, min = 200, max = 500, step = 10, showValue = true, decimals = 0, onChange = function(event) self.thrust = event.value end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
         play = true,

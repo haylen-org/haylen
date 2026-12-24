@@ -26,10 +26,10 @@ PopupEdges.actions = {{id = 'open', text = 'Open'}, {id = 'stack', text = 'Stack
 -- A combo, a menu and a label with a tooltip lined up along one edge, from its start to its end.
 function PopupEdges:edge(name)
     return ui.row{justify = 'spaceBetween', alignItems = 'center',
-        ui.combo{id = name .. 'Start', width = 260, items = PopupEdges.harbors(), selected = 'harbor1', onChange = function(event) self:report(event.value) end},
+        ui.combo{id = name .. 'Start', accessibilityLabel = 'Harbor at the start', width = 260, items = PopupEdges.harbors(), selected = 'harbor1', onChange = function(event) self:report(event.value) end},
         ui.menuButton{id = name .. 'Menu', text = 'Crate', items = PopupEdges.actions, onSelect = function(event) self:report(event.item) end},
         ui.label{id = name .. 'Tip', text = 'Tide', tooltip = 'High tide at noon, low tide at dusk.'},
-        ui.combo{id = name .. 'End', width = 260, items = PopupEdges.harbors(), selected = 'harbor40', onChange = function(event) self:report(event.value) end},
+        ui.combo{id = name .. 'End', accessibilityLabel = 'Harbor at the end', width = 260, items = PopupEdges.harbors(), selected = 'harbor40', onChange = function(event) self:report(event.value) end},
     }
 end
 

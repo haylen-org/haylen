@@ -46,7 +46,7 @@ function Water:enter()
             ui.button{id = 'log', text = 'Drop a log', onClick = function() self:dropLog(self.random:range(-500, 500), Water.dropY) end},
             ui.button{id = 'anvil', text = 'Drop an anvil', onClick = function() self:dropAnvil(self.random:range(-500, 500), Water.dropY) end},
             ui.label{text = 'Current', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'current', value = 0, min = -200, max = 200, step = 10, showValue = true, decimals = 0, onChange = function(event) self.current = event.value end},
+            ui.slider{id = 'current', accessibilityLabel = 'Current', value = 0, min = -200, max = 200, step = 10, showValue = true, decimals = 0, onChange = function(event) self.current = event.value end},
             ui.toggle{id = 'waves', text = 'Waves', checked = true, onChange = function(event) self.waves = event.checked end},
             ui.button{id = 'reset', text = 'Refill', onClick = function() self:build() end},
         },

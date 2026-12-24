@@ -35,7 +35,7 @@ function Liquids:enter()
             ui.button{id = 'flood', text = 'Pour a wave', onClick = function() self.water:fill({-560, -380, 300, 160}, {200, 0}) end},
             ui.checkbox{id = 'particles', text = 'Show the particles', onChange = function(event) self.showParticles = event.checked end},
             ui.label{text = 'Threshold of the surface', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'threshold', value = 0.5, min = 0.2, max = 0.8, step = 0.05, showValue = true, onChange = function(event) self.threshold = event.value end},
+            ui.slider{id = 'threshold', accessibilityLabel = 'Threshold of the surface', value = 0.5, min = 0.2, max = 0.8, step = 0.05, showValue = true, onChange = function(event) self.threshold = event.value end},
             ui.button{id = 'drain', text = 'Drain', onClick = function() self.water:clear() end},
             ui.button{id = 'reset', text = 'Refill', onClick = function() self:build() end},
         },

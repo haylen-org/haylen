@@ -43,7 +43,7 @@ function Interpolation:enter()
         hint = 'Slow the time down to see the steps: the ghosts on the left show a jump at every step, and the tail on the right shows the glide in between. The world is the same on both sides, only the drawing differs. R or the X button starts over.',
         controls = {
             ui.label{text = 'Speed of the time', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'scale', value = 0.1, min = 0.02, max = 1, step = 0.02, showValue = true, decimals = 2, onChange = function(event) haylen.setTimeScale(event.value) end},
+            ui.slider{id = 'scale', accessibilityLabel = 'Speed of the time', value = 0.1, min = 0.02, max = 1, step = 0.02, showValue = true, decimals = 2, onChange = function(event) haylen.setTimeScale(event.value) end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
         pointer = false,

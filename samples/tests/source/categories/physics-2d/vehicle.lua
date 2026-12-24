@@ -45,7 +45,7 @@ function Vehicle:enter()
                 self:place(self.car.body.x, self.car.body.y - 40)
             end},
             ui.label{text = 'Anti-roll between the axles', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'antiRoll', value = 0.5, min = 0, max = 1, showValue = true, decimals = 2, onChange = function(event)
+            ui.slider{id = 'antiRoll', accessibilityLabel = 'Anti-roll between the axles', value = 0.5, min = 0, max = 1, showValue = true, decimals = 2, onChange = function(event)
                 self.antiRoll = event.value
                 self:place(self.car.body.x, self:surfaceAt(self.car.body.x) - 100)
             end},

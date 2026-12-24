@@ -53,7 +53,7 @@ function Wind:enter()
             ui.checkbox{id = 'vortex', text = 'Vortex', checked = true, onChange = function(event) self:switch('vortex', event.checked) end},
             ui.toggle{id = 'gusts', text = 'Gusts', checked = true, onChange = function(event) self.gusts = event.checked end},
             ui.label{text = 'Fan force', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'force', value = 14, min = 0, max = 60, step = 1, showValue = true, decimals = 0, onChange = function(event) self.force = event.value end},
+            ui.slider{id = 'force', accessibilityLabel = 'Fan force', value = 14, min = 0, max = 60, step = 1, showValue = true, decimals = 0, onChange = function(event) self.force = event.value end},
             ui.button{id = 'leaves', text = 'Drop leaves', onClick = function() self:dropLeaves(6) end},
             ui.button{id = 'reset', text = 'Rebuild', onClick = function() self:build() end},
         },

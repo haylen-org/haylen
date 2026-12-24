@@ -39,7 +39,7 @@ function Ragdoll:enter()
             ui.button{id = 'drop', text = 'Drop a ragdoll', onClick = function() self:drop() end},
             ui.button{id = 'push', text = 'Push them all', onClick = function() self:push() end},
             ui.label{text = 'Stiffness of new ragdolls', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'stiffness', value = 0.2, min = 0, max = 1, showValue = true, decimals = 2, onChange = function(event) self.stiffness = event.value end},
+            ui.slider{id = 'stiffness', accessibilityLabel = 'Stiffness of new ragdolls', value = 0.2, min = 0, max = 1, showValue = true, decimals = 2, onChange = function(event) self.stiffness = event.value end},
             ui.checkbox{id = 'outlines', text = 'Show the capsules', onChange = function(event) self.outlines = event.checked end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },

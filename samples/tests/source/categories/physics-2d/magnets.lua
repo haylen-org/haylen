@@ -41,7 +41,7 @@ function Magnets:enter()
             ui.checkbox{id = 'pull', text = 'Red magnet on', checked = true, onChange = function(event) self:switch(1, event.checked) end},
             ui.checkbox{id = 'push', text = 'Blue magnet on', checked = true, onChange = function(event) self:switch(2, event.checked) end},
             ui.label{text = 'Strength', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'strength', value = 2600, min = 500, max = 5000, step = 100, showValue = true, decimals = 0, onChange = function(event) self:setStrength(event.value) end},
+            ui.slider{id = 'strength', accessibilityLabel = 'Strength', value = 2600, min = 500, max = 5000, step = 100, showValue = true, decimals = 0, onChange = function(event) self:setStrength(event.value) end},
             ui.toggle{id = 'sweep', text = 'Sweep the magnets', onChange = function(event) self.sweeping = event.checked end},
             ui.button{id = 'reset', text = 'Rebuild', onClick = function() self:build() end},
         },

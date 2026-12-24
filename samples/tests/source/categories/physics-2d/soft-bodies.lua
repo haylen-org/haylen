@@ -46,7 +46,7 @@ function SoftBodies:enter()
         controls = {
             ui.button{id = 'drop', text = 'Drop a blob', onClick = function() self:blob(self.random:range(-600, 500), -260) end},
             ui.label{text = 'Spring stiffness in hertz', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'stiffness', value = 5, min = 1, max = 10, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:setStiffness(event.value) end},
+            ui.slider{id = 'stiffness', accessibilityLabel = 'Spring stiffness in hertz', value = 5, min = 1, max = 10, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:setStiffness(event.value) end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
         focus = 'drop',

@@ -44,7 +44,7 @@ end
 function Wind:build()
     return ui.column{gap = 12, padding = 24,
         ui.label{text = 'A popover holds any screen, such as these controls.'},
-        ui.slider{value = 0.4, showValue = true, autofocus = true, onChange = function(event) self.test:report(string.format('The wind is %.2f.', event.value)) end},
+        ui.slider{value = 0.4, accessibilityLabel = 'Wind', showValue = true, autofocus = true, onChange = function(event) self.test:report(string.format('The wind is %.2f.', event.value)) end},
         ui.toggle{text = 'Gusts', onChange = function(event) self.test:report(event.checked and 'Gusts are on.' or 'Gusts are off.') end},
     }
 end

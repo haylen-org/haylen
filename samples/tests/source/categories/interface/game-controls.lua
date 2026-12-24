@@ -92,9 +92,9 @@ function GameControls:controls()
         ui.column{grow = 1, gap = 12,
             layout.section('Component "rangeSlider"', {
                 ui.label{text = 'Price filter in steps of 10'},
-                ui.rangeSlider{min = 0, max = 500, low = 50, high = 300, step = 10, showValue = true, decimals = 0, onChange = self:report('price')},
+                ui.rangeSlider{min = 0, accessibilityLabel = 'Price filter', max = 500, low = 50, high = 300, step = 10, showValue = true, decimals = 0, onChange = self:report('price')},
                 ui.label{text = 'Free range with two decimals'},
-                ui.rangeSlider{low = 0.2, high = 0.6, showValue = true, onChange = self:report('range')},
+                ui.rangeSlider{low = 0.2, accessibilityLabel = 'Free range', high = 0.6, showValue = true, onChange = self:report('range')},
             }),
             layout.section('Component "keyCapture"', self:captureRows()),
         },

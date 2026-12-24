@@ -110,7 +110,7 @@ function ScrollBars:cards()
         }},
     })
     local textArea = layout.section('Component "textArea"', {
-        ui.textArea{rows = 4, scrollbar = true, value = 'A line of the diary long enough to wrap onto the next line of the field\n' .. table.concat(ScrollBars.lines('A line of the diary', 24), '\n')},
+        ui.textArea{rows = 4, accessibilityLabel = 'Diary', scrollbar = true, value = 'A line of the diary long enough to wrap onto the next line of the field\n' .. table.concat(ScrollBars.lines('A line of the diary', 24), '\n')},
     })
     local plain = layout.section('Without "scrollbar"', {
         ui.label{text = 'The rows take the whole width and fade where they go on.', font = 'caption', color = 'textMuted'},
