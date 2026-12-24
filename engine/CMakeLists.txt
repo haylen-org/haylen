@@ -868,6 +868,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/FailureHint.cpp
   src/net/HostLimits.cpp
   src/net/Http.cpp
+  src/net/HttpFailures.cpp
+  src/net/HttpInterceptorChain.cpp
+  src/net/HttpInterceptorChainPlugin.cpp
   src/net/HttpService.cpp
   src/net/LobbiesService.cpp
   src/net/Lobby.cpp

@@ -243,7 +243,7 @@ A C++ app sends its requests through `haylen::net::Http`, which runs on the even
 - The function `send(request, done, options)` answers with the whole response, whose body the client holds in memory up to `maxResponseBytes`.
 - The function `stream(request, callbacks, options)` calls `onHead` first, then `onChunk` with each piece of the body as it arrives and `onProgress` after each piece, and `onComplete` once at the end, so a large body never sits in memory whole.
 
-Every callback runs on the frame thread. Both functions answer with a [`core::Result`](../core/architecture.md#results-and-failures). A status such as `404` is a response, and a request that fails answers with an `Http::Failure`, whose code tells why: `invalid`, `unavailable`, `offline`, `interrupted`, `tls`, `timeout`, `cancelled`, `tooLarge`, `redirect` or `callback`. The `owner` of the options ends the request before it leaves or at its next news, and no callback runs for an owner that ended. A completion that throws becomes an error of the engine. The `Transfer` that both functions return cancels the request from any thread.
+Every callback runs on the frame thread. Both functions answer with a [`core::Result`](../core/architecture.md#results-and-failures). A status such as `404` is a response, and a request that fails answers with an `Http::Failure`, whose code tells why: `invalid`, `unavailable`, `offline`, `interrupted`, `tls`, `timeout`, `cancelled`, `tooLarge`, `redirect` or `callback`. The `owner` of the options ends the request as it ends, and no callback runs for an owner that ended. A completion that throws becomes an error of the engine. The `Transfer` that both functions return cancels the request from any thread.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
@@ -277,7 +277,14 @@ class Leaderboard final {
 
 ### Interceptors
 
-Every request of the HTTP client of the engine passes through interceptors, which plugins add for what every request needs, such as signing requests in, answering them from a cache or writing them to a log. An interceptor runs on the frame thread in two steps. Its `prepare` changes the address and the headers of the request before it leaves, or answers the request with a response of its own, which skips the server and the interceptors after it. Its `complete` hears how the request ended, with the request as it left. The interceptors run in the order they were added, and each one leaves when its owner ends. The client of the engine is the one that `NetPlugin::getHttp` returns, which also sends the requests of the service `haylen.net.Http` and loads the files that assets name by the address of a server. A `haylen::net::Http` that a C++ app makes itself passes only through the interceptors that the app adds to it with `addInterceptor`, and a request that a script sends through the `http` module of Lua runs on its own client and passes none.
+The HTTP requests of an app pass through interceptors, which plugins add for what every request needs, such as signing requests in, answering them from a cache or writing them to a log. An interceptor runs on the frame thread in two steps. Its `prepare` changes the address and the headers of the request before it leaves, or answers the request with a response of its own, which skips the server and the interceptors after it. Its `complete` hears how the request ended, with the request as it left. The interceptors run in the order they were added, and each one leaves when its owner ends. These requests pass through them:
+
+- The requests of plugins and of C++, which the service `haylen.net.Http` and `NetPlugin::getHttp` send.
+- The files that assets name by the address of a server.
+- The requests of scripts through the `http` module of Lua.
+- The downloads of the protected content of the app, only for an interceptor whose `hearsContent` returns `true`. Any other one never sees the server of the content, so a sign-in of the app never travels there. An interceptor that takes them hears their status and headers and never their bytes, and one that answers a download itself changes nothing of what the app trusts, since every byte still passes the signature and the hashes of the release.
+
+An interceptor hears the whole answer of a request whose caller takes the body at once, such as `http.client.request`, and the status and the headers alone of a body that streams. A header that it sets stays with the server that the request was for: a redirect to another origin drops it, whatever its name. A browser follows redirects by itself and drops only `Authorization` there, and it asks a server of another origin first whether it takes a header that the request did not have, as the rules of CORS say. A `haylen::net::Http` that a C++ app makes itself passes only through the interceptors that the app adds to it with `addInterceptor`.
 
 An interceptor reads the address, the headers and the answer of what it passes, so a request with a secret sets `confidential`, a field of `Http::Request` and of the request of the service `haylen.net.Http`, such as one that fetches a content key or signs the player in. Interceptors hear neither that it left nor how it ended. The log names each interceptor as a plugin adds it, so whoever builds the app sees which plugins hear its requests.
 
@@ -304,6 +311,11 @@ class SignIn final : public haylen::net::HttpInterceptorProvider {
 
     void complete(const haylen::net::HttpClient::Request&, const haylen::net::HttpClient::Answer& answer) override {
         expired = answer.response.status == 401;
+    }
+
+    // The sign-in belongs to the server of the game, not to the one of its content.
+    bool hearsContent() noexcept override {
+        return false;
     }
 
     std::string token;

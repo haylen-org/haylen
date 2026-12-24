@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ca2cbd1ce64bdf924ef6ae4af61e5ea88d5f8c9dfe8ee064b63166d708f5b3fc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bd1a252e47f7aa7f490e746eb6e83dce62659d5e8df02d08d6eb4d10224fbbac`.
 #pragma once
 
 #include <array>
@@ -15,7 +15,7 @@
 
 namespace haylen::lua::net {
 
-// The client of the service `haylen.net.HttpInterceptors` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added.
+// The client of the service `haylen.net.HttpInterceptors` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The interceptors that plugins add to the HTTP requests of the app that are not confidential, in the order they were added.
 class HttpInterceptorsClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.net.HttpInterceptors";

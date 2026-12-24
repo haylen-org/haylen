@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6685736d195ed83e6ca367d747e0e2c8a3525ec3d941fdc41cd6a777abee568c`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e8a902467a5600e4cc34b1cb85be9bd0bcf474677812542f464ad906980b652c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -655,10 +655,12 @@ typedef struct HaylenNetAuthenticatorTable {
     HaylenResult (*signOut)(void* self, HaylenError* error);
 } HaylenNetAuthenticatorTable;
 
-// A step that every HTTP request of the engine passes through, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.
+// A step that the HTTP requests of the app pass through, those of its scripts, its plugins and its files of the network, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.
 typedef struct HaylenNetHttpInterceptorTable {
     // Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor.
     HaylenResult (*prepare)(void* self, uint64_t request, const HaylenNetHttpRequest* info, HaylenError* error);
+    // Returns whether the interceptor also takes the requests that download the protected content of the app, whose bytes it never hears. Without it, neither the address of the content server nor a request to it reaches the interceptor, so a sign-in of the app never travels there. The engine asks for each of these requests.
+    bool (*hearsContent)(void* self);
     // Hears how a request ended, whether a server or an interceptor answered it. A request whose body its caller streams hands over its status and headers with an empty body.
     HaylenResult (*complete)(void* self, const HaylenNetHttpRequest* info, const HaylenNetHttpAnswer* answer, HaylenError* error);
 } HaylenNetHttpInterceptorTable;
@@ -795,7 +797,7 @@ typedef struct HaylenNetHttpTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenNetHttpInterceptorsTable`.
 static const char HAYLEN_NET_HTTP_INTERCEPTORS_SERVICE[] = "haylen.net.HttpInterceptors";
 
-// The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added.
+// The interceptors that plugins add to the HTTP requests of the app that are not confidential, in the order they were added.
 typedef struct HaylenNetHttpInterceptorsTable {
     // Adds an interceptor under a name and an owner, whose end removes it, after which it neither prepares a request nor hears how one ended.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject interceptor, HaylenOwner owner, HaylenHandle* result, HaylenError* error);

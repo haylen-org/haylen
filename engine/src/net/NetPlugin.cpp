@@ -19,6 +19,7 @@
 #include "haylen/net/AuthenticatorsClient.hpp"
 #include "haylen/net/ConnectTokensClient.hpp"
 #include "haylen/net/HttpClient.hpp"
+#include "haylen/net/HttpInterceptorChain.hpp"
 #include "haylen/net/HttpInterceptorsClient.hpp"
 #include "haylen/net/LobbiesClient.hpp"
 #include "haylen/net/MatchmakersClient.hpp"
@@ -56,6 +57,7 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(core::TypesClient::kName, typesObject);
     definition.require(core::EventsClient::kName, eventsObject);
+    definition.require(HttpInterceptorChain::kService, httpChainObject);
     definition.require(platform::NetworkClient::kName, networkObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::WebSocketsClient::kName, webSocketsObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::SocketsClient::kName, platformSocketsObject, core::PluginDefinition::Need::Optional);
@@ -84,12 +86,12 @@ void NetPlugin::start(core::Engine& engine) {
     sharedPeers->start(lifetimes);
     matchmakers->start(lifetimes);
     authenticators->start(lifetimes);
-    httpService->start(*jobs, network.isPresent() ? std::string(network.getRequirement()) : std::string());
+    httpService->start(*jobs, network.isPresent() ? std::string(network.getRequirement()) : std::string(), engine.getService<HttpInterceptorChain>());
     httpInterceptors->start(lifetimes);
     // clang-format off
     httpInterceptors->setAdding([this](std::string_view name, const core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>::Entry& entry) {
         httpService->addInterceptor(entry.client, entry.lifetime);
-        core::Log::info("The HTTP interceptor \"{}\" hears the requests of plugins and of files of the network, besides the confidential ones.", name);
+        core::Log::info("The HTTP interceptor \"{}\" hears the HTTP requests of the app{}, besides the confidential ones of plugins.", name, entry.client.hearsContent() ? " and of its content" : "");
     });
     // clang-format on
 }

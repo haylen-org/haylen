@@ -48,6 +48,7 @@ class HttpTransportPlugin final : public core::Plugin, public TransportProvider 
         std::shared_ptr<Transport::Transfer> transfer;
     };
 
+    HaylenObject chainObject{};
     std::optional<HttpTransport> http;
 };
 

@@ -69,7 +69,7 @@ class SocketsService;
 // The plugin provides `haylen.net.Sessions`, through which plugins of every language open the sessions of the engine as a server, a client or a member, and `haylen.net.Peers`, where the app and its plugins share their peers by name.
 // A `LobbyConnection` of the app joins the same registries under a name that the app picks, so the lobbies of its own server answer where those of a store do, and the plugin updates the connections and the lobby servers of the app after the peers that carry them.
 // The plugin provides `haylen.net.Lobbies`, through which plugins of every language connect to a lobby server and open one, and `haylen.net.ConnectTokens`, which makes and reads the connect tokens of UDP sessions.
-// The plugin owns the HTTP client of the engine, which the files of the network send through, and provides it to plugins of every language as `haylen.net.Http`, with `haylen.net.HttpInterceptors`, where plugins add by name the interceptors that every request of that client passes through, such as one that signs requests in.
+// The plugin owns the HTTP client of the engine, which the files of the network send through, and provides it to plugins of every language as `haylen.net.Http`, with `haylen.net.HttpInterceptors`, where plugins add by name the interceptors of the chain of `haylen.net.http`, which the requests of that client, of the scripts and of the content pass through, such as one that signs requests in.
 // A plugin that replaces a part of the network provides or wraps a service of the contract, such as `haylen.net.Sockets`, under an id of its own.
 class NetPlugin final : public core::Plugin {
   public:
@@ -184,6 +184,7 @@ class NetPlugin final : public core::Plugin {
     platform::PeerConnectionsClient peerConnections;
     HaylenObject webTransportsObject{};
     platform::WebTransportsClient webTransports;
+    HaylenObject httpChainObject{};
     HaylenObject typesObject{};
     HaylenObject eventsObject{};
     HaylenObject lifetimesObject{};

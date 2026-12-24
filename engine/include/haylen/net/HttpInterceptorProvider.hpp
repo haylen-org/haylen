@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `f1adcf46e5db5bd7b553800e3b2d25f87c80ab57e1187c9fe316911c1f526d15`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e13d164755606b118334b7db30fc9c85a2253d812c12b1b1369c0cf0bd591c45`.
 #pragma once
 
 #include <cstdint>
@@ -41,6 +41,7 @@ class HttpInterceptorProvider {
     }
 
     virtual void prepare(std::uint64_t request, const HttpClient::Request& info) = 0;
+    [[nodiscard]] virtual bool hearsContent() noexcept = 0;
     virtual void complete(const HttpClient::Request& info, const HttpClient::Answer& answer) = 0;
 
   protected:
@@ -56,6 +57,10 @@ class HttpInterceptorProvider {
         // clang-format on
     }
 
+    static bool hearsContentEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, HttpInterceptorClient::kName, "hearsContent", {}}, [&]() noexcept { return static_cast<HttpInterceptorProvider*>(self)->hearsContent(); });
+    }
+
     static HaylenResult completeEntry(void* self, const HaylenNetHttpRequest* info, const HaylenNetHttpAnswer* answer, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpInterceptorClient::kName, "complete", {{info == nullptr ? nullptr : &info->header, HAYLEN_NET_HTTP_REQUEST_TYPE, "haylen.net.Http.Request"}, {answer == nullptr ? nullptr : &answer->header, HAYLEN_NET_HTTP_ANSWER_TYPE, "haylen.net.Http.Answer"}}}, [&] {
@@ -67,7 +72,7 @@ class HttpInterceptorProvider {
     }
 
     [[nodiscard]] static const HaylenNetHttpInterceptorTable& getTable() noexcept {
-        static constexpr HaylenNetHttpInterceptorTable table{.prepare = &HttpInterceptorProvider::prepareEntry, .complete = &HttpInterceptorProvider::completeEntry};
+        static constexpr HaylenNetHttpInterceptorTable table{.prepare = &HttpInterceptorProvider::prepareEntry, .hearsContent = &HttpInterceptorProvider::hearsContentEntry, .complete = &HttpInterceptorProvider::completeEntry};
         return table;
     }
 };

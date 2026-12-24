@@ -117,6 +117,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
 
     haylen::core::Engine* owner = nullptr;
     HaylenObject pluginsObject{};
+    HaylenObject httpChainObject{};
     HaylenObject lifetimesObject{};
     HaylenOwner scripts = 0;
     haylen::platform::DevelopmentSession* session = nullptr;

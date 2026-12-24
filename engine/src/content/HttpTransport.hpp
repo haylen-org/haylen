@@ -20,7 +20,8 @@ class Scheduler;
 
 namespace varn::http::client {
 class HttpClient;
-}
+class HttpClientInterceptor;
+} // namespace varn::http::client
 
 namespace haylen::content {
 
@@ -41,7 +42,8 @@ class HttpTransport final : public Transport {
         std::shared_ptr<State> state;
     };
 
-    explicit HttpTransport(varn::runtime::Scheduler& scheduler);
+    // The interceptor sees every download before it leaves, and none does without one.
+    explicit HttpTransport(varn::runtime::Scheduler& scheduler, std::shared_ptr<varn::http::client::HttpClientInterceptor> interceptor = nullptr);
     ~HttpTransport() override;
 
     HttpTransport(const HttpTransport&) = delete;

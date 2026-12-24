@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Result.hpp"
+#include "haylen/net/HttpInterceptorChain.hpp"
 
 namespace haylen::content {
 
@@ -17,10 +18,11 @@ void HttpTransportPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.content.http");
     definition.setName("HTTP transport");
     definition.provide(TransportClient::kName, getObject());
+    definition.require(net::HttpInterceptorChain::kService, chainObject);
 }
 
 void HttpTransportPlugin::start(core::Engine& engine) {
-    http.emplace(engine.getJobs().getScheduler());
+    http.emplace(engine.getJobs().getScheduler(), engine.getService<net::HttpInterceptorChain>().getHook(net::HttpInterceptorChain::Origin::Content));
 }
 
 void HttpTransportPlugin::stop(core::Engine&) {

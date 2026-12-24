@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 460 of the contract.
+The engine follows version 461 of the contract.
 
 ## The context ai
 
@@ -11363,13 +11363,14 @@ How a sign-in ended, with the account, which stays valid while the callback runs
 
 ### `haylen.net.HttpInterceptor`
 
-An interface. A step that every HTTP request of the engine passes through, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it. The C++ layer calls it through `net::HttpInterceptorClient` and implements it through `net::HttpInterceptorProvider`.
+An interface. A step that the HTTP requests of the app pass through, those of its scripts, its plugins and its files of the network, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it. The C++ layer calls it through `net::HttpInterceptorClient` and implements it through `net::HttpInterceptorProvider`.
 
 In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `prepare(request: u64, info: struct<Http.Request>)` | Nothing | `frame` | `failed`, `unsupported` | Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor. |
+| `hearsContent()` | `bool` | `frame` | None | Returns whether the interceptor also takes the requests that download the protected content of the app, whose bytes it never hears. Without it, neither the address of the content server nor a request to it reaches the interceptor, so a sign-in of the app never travels there. The engine asks for each of these requests. |
 | `complete(info: struct<Http.Request>, answer: struct<Http.Answer>)` | Nothing | `frame` | `failed`, `unsupported` | Hears how a request ended, whether a server or an interceptor answered it. A request whose body its caller streams hands over its status and headers with an empty body. |
 
 ### `haylen.net.Sockets`
@@ -11756,7 +11757,7 @@ How a request ended, which stays valid while the callback runs.
 
 ### `haylen.net.HttpInterceptors`
 
-A registry service. The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added. The C++ layer calls it through `net::HttpInterceptorsClient` and implements it through `net::HttpInterceptorsProvider`.
+A registry service. The interceptors that plugins add to the HTTP requests of the app that are not confidential, in the order they were added. The C++ layer calls it through `net::HttpInterceptorsClient` and implements it through `net::HttpInterceptorsProvider`.
 
 In Lua: the module `haylen.net` reaches it.
 

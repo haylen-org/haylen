@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fb3a2394c450331b967f33ba7af0e2995151607c83e4fb88d8c8b9fb3644fe28`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cba78b8ac1d0f612fd51f81a1d989c88b9a6201e0ceac5844929c72db5830ab2`.
 #pragma once
 
 #include <array>
@@ -14,15 +14,16 @@
 
 namespace haylen::lua::net {
 
-// The client of the interface `haylen.net.HttpInterceptor` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A step that every HTTP request of the engine passes through, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.
+// The client of the interface `haylen.net.HttpInterceptor` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A step that the HTTP requests of the app pass through, those of its scripts, its plugins and its files of the network, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.
 class HttpInterceptorClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.net.HttpInterceptor";
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 3> methods{{
+        static constexpr std::array<luaL_Reg, 4> methods{{
             {"prepare", &prepare},
+            {"hearsContent", &hearsContent},
             {"complete", &complete},
             {nullptr, nullptr},
         }};
@@ -39,6 +40,17 @@ class HttpInterceptorClientBinding final {
             const auto info = readNetHttpRequest(L, 3, storage);
             client.prepare(request, info);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int hearsContent(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::net::HttpInterceptorClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.hearsContent();
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

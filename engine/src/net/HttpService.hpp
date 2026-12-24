@@ -24,13 +24,15 @@ class JobSystem;
 
 namespace haylen::net {
 
+class HttpInterceptorChain;
+
 // The service `haylen.net.Http`, which owns the HTTP client of the engine and sends the requests of plugins of every language through it, and the bridge that hands the requests of that client to the interceptors of `haylen.net.HttpInterceptors`. While an interceptor of the contract prepares a request, the functions that change a request reach it by its number.
 class HttpService final : public HttpProvider {
   public:
     HttpService() = default;
 
-    // Makes the client on the event loop of the job system with the failure hint of the platform, which `stop` lets go of.
-    void start(core::JobSystem& jobs, std::string failureHint);
+    // Makes the client on the event loop of the job system with the failure hint of the platform and the interceptors of the engine, which `stop` lets go of.
+    void start(core::JobSystem& jobs, std::string failureHint, HttpInterceptorChain& chain);
     void stop() noexcept;
 
     // Throws `std::logic_error` before `start`.
@@ -54,6 +56,7 @@ class HttpService final : public HttpProvider {
 
         [[nodiscard]] std::optional<Http::Response> prepare(std::uint64_t number, Http::Request& request) override;
         void complete(const Http::Request& request, const Http::Result& result) override;
+        [[nodiscard]] bool hearsContent() const override;
 
       private:
         HttpService& service;

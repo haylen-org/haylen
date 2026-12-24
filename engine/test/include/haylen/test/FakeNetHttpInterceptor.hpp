@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d129696ee9fb2ee9855d8f7d149dd0ab28c0c3853d9c8419d293a88367df264d`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6b04c2f63b9f1712abf0475d8b26e049bf309ceed1b3445316196bd0cb171a13`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,7 @@ class FakeNetHttpInterceptor final : public haylen::net::HttpInterceptorProvider
   public:
     struct Answers {
         std::function<void(std::uint64_t request, const haylen::net::HttpClient::Request& info)> prepare;
+        std::function<bool()> hearsContent;
         std::function<void(const haylen::net::HttpClient::Request& info, const haylen::net::HttpClient::Answer& answer)> complete;
     };
 
@@ -25,6 +26,14 @@ class FakeNetHttpInterceptor final : public haylen::net::HttpInterceptorProvider
         if (answers.prepare) {
             answers.prepare(request, info);
         }
+    }
+
+    [[nodiscard]] bool hearsContent() noexcept override {
+        calls.emplace_back("hearsContent");
+        if (answers.hearsContent) {
+            return answers.hearsContent();
+        }
+        return {};
     }
 
     void complete(const haylen::net::HttpClient::Request& info, const haylen::net::HttpClient::Answer& answer) override {

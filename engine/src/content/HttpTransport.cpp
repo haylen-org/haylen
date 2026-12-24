@@ -51,7 +51,7 @@ bool HttpTransport::Download::isActive() const {
     return state->handle.active();
 }
 
-HttpTransport::HttpTransport(varn::runtime::Scheduler& scheduler) : client(std::make_unique<client::HttpClient>(scheduler)) {}
+HttpTransport::HttpTransport(varn::runtime::Scheduler& scheduler, std::shared_ptr<client::HttpClientInterceptor> interceptor) : client(std::make_unique<client::HttpClient>(scheduler, std::move(interceptor))) {}
 
 // A request that never completes, such as one that the app cancels as it stops, keeps its state and the transfer of the client alive through each other, so the transport lets both go when it ends.
 HttpTransport::~HttpTransport() {

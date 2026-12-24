@@ -235,6 +235,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   math/WaveSpectrum3DTests.cpp
   net/CommandHistoryTests.cpp
   net/HttpDownloadTests.cpp
+  net/HttpInterceptorTests.cpp
   net/MatchClockTests.cpp
   net/NetPluginTests.cpp
   net/NetTests.cpp

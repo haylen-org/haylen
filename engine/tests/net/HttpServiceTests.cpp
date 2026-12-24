@@ -9,6 +9,8 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/content/TransferClient.hpp"
+#include "haylen/content/TransportClient.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -33,13 +35,17 @@ class HttpServiceTest : public ::testing::Test {
         std::string body;
     };
 
-    // Asks for the first bytes of every request, or answers it with a body of its own while `cached` holds one, and keeps what it heard.
+    // Asks for the first bytes of every request, answers it with a body of its own while `cached` holds one or changes nothing while it only `listens`, and keeps what it heard. It takes the requests of the content with `content`.
     class Interceptor final : public HttpInterceptorProvider {
       public:
         explicit Interceptor(HttpClient service) : http(service) {}
 
         void prepare(std::uint64_t request, const HttpClient::Request& info) override {
             prepared.emplace_back(info.url);
+            if (listens) {
+                return;
+            }
+
             if (!cached.empty()) {
                 http.answer(request, {.status = 200, .url = info.url, .headers = core::Variant::fromList({}), .body = std::as_bytes(std::span(cached)), .next = nullptr});
                 return;
@@ -51,13 +57,21 @@ class HttpServiceTest : public ::testing::Test {
         void complete(const HttpClient::Request& info, const HttpClient::Answer& answer) override {
             completedHeaders = info.headers;
             completedStatus = answer.response.status;
+            completedBytes = answer.response.body.size();
+        }
+
+        [[nodiscard]] bool hearsContent() noexcept override {
+            return content;
         }
 
         HttpClient http;
         std::string cached;
+        bool listens = false;
+        bool content = false;
         std::vector<std::string> prepared;
         core::Variant completedHeaders;
         std::int32_t completedStatus = 0;
+        std::size_t completedBytes = 0;
     };
 
     HttpServiceTest() {
@@ -90,6 +104,24 @@ class HttpServiceTest : public ::testing::Test {
         }
 
         return outcome;
+    }
+
+    // Downloads the file through the transport of the content and plays frames until it ends, and answers the bytes that arrived.
+    [[nodiscard]] std::size_t download() {
+        std::optional<bool> completed;
+        std::size_t bytes = 0;
+        // clang-format off
+        const content::TransferClient transfer = fixture.engine().getClient<content::TransportClient>().fetch({.url = url(), .maximumSize = 1024, .timeoutMilliseconds = 10000}, core::ContractCallback::make<content::TransportClient::Event>([&](const content::TransportClient::Event& event) {
+            bytes += event.data.size();
+            if (event.kind == content::TransportClient::EventKind::Completed || event.kind == content::TransportClient::EventKind::Failed) {
+                completed = event.kind == content::TransportClient::EventKind::Completed;
+            }
+        }));
+        // clang-format on
+        EXPECT_TRUE(fixture.frameUntil([&completed] { return completed.has_value(); }));
+        EXPECT_TRUE(completed.value_or(false));
+        transfer.release();
+        return bytes;
     }
 
     [[nodiscard]] std::string url() const {
@@ -168,6 +200,23 @@ TEST_F(HttpServiceTest, KeepsAConfidentialRequestFromTheInterceptors) {
     EXPECT_EQ(outcome->body, "0123456789abcdefghij");
     static_cast<void>(send(url()));
     EXPECT_EQ(interceptor.prepared.size(), 1U);
+}
+
+// A sign-in of the app never travels to the server of the content, so an interceptor takes the downloads of the content only when it asks for them, and it never hears their bytes.
+TEST_F(HttpServiceTest, HearsTheDownloadsOfTheContentOnlyWhenItAsksForThem) {
+    Interceptor interceptor(getHttp());
+    interceptor.listens = true;
+    static_cast<void>(addInterceptor(interceptor));
+
+    EXPECT_EQ(download(), 20U);
+    EXPECT_TRUE(interceptor.prepared.empty());
+
+    interceptor.content = true;
+    EXPECT_EQ(download(), 20U);
+    EXPECT_EQ(interceptor.prepared, std::vector<std::string>{url()});
+    ASSERT_TRUE(fixture.frameUntil([&interceptor] { return interceptor.completedStatus != 0; }));
+    EXPECT_EQ(interceptor.completedStatus, 200);
+    EXPECT_EQ(interceptor.completedBytes, 0U);
 }
 
 // A request changes only while an interceptor prepares it, and the service refuses an address that is no HTTP address.

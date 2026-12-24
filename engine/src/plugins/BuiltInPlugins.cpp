@@ -34,6 +34,7 @@
 #include "haylen/text/TextPlugin.hpp"
 #include "input/GesturesPlugin.hpp"
 #include "input/InputPlugin.hpp"
+#include "net/HttpInterceptorChainPlugin.hpp"
 #include "net/NetworkToolsPlugin.hpp"
 #include "net/Quic.hpp"
 #include "platform/LaunchStack.hpp"
@@ -90,6 +91,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<tweens::TweensPlugin>());
     set.addBuiltIn(std::make_unique<graphics::GraphicsPlugin>());
     set.addBuiltIn(std::make_unique<text::TextPlugin>());
+    set.addBuiltIn(std::make_unique<net::HttpInterceptorChainPlugin>());
     set.addBuiltIn(std::make_unique<content::HttpTransportPlugin>());
     set.addBuiltIn(std::make_unique<content::ContentPlugin>());
     set.addBuiltIn(std::make_unique<animation::AnimationPlugin>());

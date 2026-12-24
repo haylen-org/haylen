@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ed05f6d0c1255ebce7e2903398874718f7bd917c7f3a467cb38d772d82d74429`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0460a662e81e92d327bba7fe40ca1ab4bbab857129b0d27f9d102e3e463ebb77`.
 #pragma once
 
+#include <exception>
 #include <lua.hpp>
 #include <string_view>
 
@@ -14,7 +15,7 @@
 
 namespace haylen::lua::net {
 
-// The provider of the interface `haylen.net.HttpInterceptor` that a Lua table gives, calling the method of the table with the name of each function. A step that every HTTP request of the engine passes through, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.
+// The provider of the interface `haylen.net.HttpInterceptor` that a Lua table gives, calling the method of the table with the name of each function. A step that the HTTP requests of the app pass through, those of its scripts, its plugins and its files of the network, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.
 class ScriptedHttpInterceptorProvider final : public haylen::net::HttpInterceptorProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedHttpInterceptorProvider() noexcept : ScriptedProvider(kName) {}
@@ -33,6 +34,21 @@ class ScriptedHttpInterceptorProvider final : public haylen::net::HttpIntercepto
             callMethod(L, 2, 0);
         });
         // clang-format on
+    }
+
+    [[nodiscard]] bool hearsContent() noexcept override {
+        bool result{};
+        try {
+            // clang-format off
+            runMethod("hearsContent", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<bool>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
     }
 
     void complete(const haylen::net::HttpClient::Request& info, const haylen::net::HttpClient::Answer& answer) override {

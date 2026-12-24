@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9f1e5ffeedf5b92d37d389dbdc3141308e61417118868f3ee35e0c0296b5a15e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9b7b71be3d698c04821da75c97abac4190a131b5cafd28642d2c7e34fa7c6b7b`.
 #pragma once
 
 #include <lua.hpp>
@@ -15,7 +15,7 @@
 
 namespace haylen::lua::net {
 
-// The provider of the service `haylen.net.HttpInterceptors` that a Lua table gives, calling the method of the table with the name of each function. The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added.
+// The provider of the service `haylen.net.HttpInterceptors` that a Lua table gives, calling the method of the table with the name of each function. The interceptors that plugins add to the HTTP requests of the app that are not confidential, in the order they were added.
 class ScriptedHttpInterceptorsProvider final : public haylen::net::HttpInterceptorsProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedHttpInterceptorsProvider() noexcept : ScriptedProvider(kName) {}

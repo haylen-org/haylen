@@ -1178,7 +1178,7 @@
     },
     {
       "name": "HttpInterceptor",
-      "documentation": "A step that every HTTP request of the engine passes through, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.",
+      "documentation": "A step that the HTTP requests of the app pass through, those of its scripts, its plugins and its files of the network, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.",
       "lua": {"module": "haylen.net"},
       "functions": [
         {
@@ -1190,6 +1190,14 @@
             {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
             {"name": "info", "type": "struct<Http.Request>", "documentation": "The request as the interceptors before this one left it, which stays valid while the call runs."}
           ]
+        },
+        {
+          "name": "hearsContent",
+          "documentation": "Returns whether the interceptor also takes the requests that download the protected content of the app, whose bytes it never hears. Without it, neither the address of the content server nor a request to it reaches the interceptor, so a sign-in of the app never travels there. The engine asks for each of these requests.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the requests of the content pass through the interceptor."}
         },
         {
           "name": "complete",
@@ -2014,7 +2022,7 @@
     {
       "name": "HttpInterceptors",
       "kind": "registry",
-      "documentation": "The interceptors that plugins add to every HTTP request of the engine that is not confidential, in the order they were added.",
+      "documentation": "The interceptors that plugins add to the HTTP requests of the app that are not confidential, in the order they were added.",
       "lua": {"module": "haylen.net"},
       "functions": [
         {

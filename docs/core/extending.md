@@ -666,7 +666,7 @@ The services `haylen.graphics3d.Meshes3D`, `Materials3D`, `Models3D`, `RenderWor
 | `haylen.io.FileSystems` | File systems by scheme. | - | [File systems of plugins](architecture.md#file-systems-of-plugins) |
 | `haylen.io.Mounts` | Packages over the package of the app, such as mods, as an object of the plugin or as a folder or a zip file of the disk. | - | [Mounted packages](architecture.md#mounted-packages) |
 | `haylen.net.Authenticators` | Ways to sign the player in. | `contributes` | [Below](#an-authenticator) |
-| `haylen.net.HttpInterceptors` | Steps of every HTTP request. | `contributes` | [Interceptors](../network/networking.md#interceptors) |
+| `haylen.net.HttpInterceptors` | Steps of the HTTP requests of the app, its plugins and its scripts. | `contributes` | [Interceptors](../network/networking.md#interceptors) |
 | `haylen.net.Matchmakers` | Places where players meet before a match. | `contributes` | [Below](#a-matchmaker) |
 | `haylen.net.Peers` | Peers that the app and its plugins share. | `net.addSharedPeer` | [Shared peers](../network/architecture.md#shared-peers) |
 | `haylen.net.Transports` | Ways to carry the messages of a match. | `contributes` | [Transports of plugins](../network/architecture.md#transports-of-plugins) |

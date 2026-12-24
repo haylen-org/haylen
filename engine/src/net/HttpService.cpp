@@ -15,8 +15,8 @@
 
 namespace haylen::net {
 
-void HttpService::start(core::JobSystem& jobs, std::string failureHint) {
-    http = std::make_unique<Http>(jobs, std::move(failureHint));
+void HttpService::start(core::JobSystem& jobs, std::string failureHint, HttpInterceptorChain& chain) {
+    http = std::make_unique<Http>(jobs, std::move(failureHint), chain);
 }
 
 // The client ends every request it still runs, and the answers of the requests of plugins never arrive after it.
@@ -105,6 +105,10 @@ void HttpService::Interceptor::complete(const Http::Request& request, const Http
     }
 
     client.complete(info, answer);
+}
+
+bool HttpService::Interceptor::hearsContent() const {
+    return client.hearsContent();
 }
 
 HttpService::Preparing& HttpService::findPreparing(std::uint64_t number) {

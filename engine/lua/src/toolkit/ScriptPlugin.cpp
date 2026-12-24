@@ -28,6 +28,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/SearchersClient.hpp"
 #include "haylen/lua/ServicesClient.hpp"
+#include "haylen/net/HttpInterceptorChain.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "modules/BuiltInModules.hpp"
 #include "runtime/Autoloads.hpp"
@@ -41,6 +42,7 @@
 #include "runtime/SearchersService.hpp"
 #include "runtime/Warnings.hpp"
 #include "storage/StorageBinding.hpp"
+#include "varn/http/HttpClientModule.h"
 #include "varn/runtime/Runtime.h"
 
 namespace haylen::lua {
@@ -55,6 +57,7 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.provide(ServicesClient::kName, publishedServices->getObject());
     definition.require(haylen::core::PluginsClient::kName, pluginsObject);
     definition.require(haylen::core::LifetimesClient::kName, lifetimesObject);
+    definition.require(haylen::net::HttpInterceptorChain::kService, httpChainObject);
     definition.hook<&ScriptPlugin::requestFrames>(haylen::core::Stages::kPlatform);
     definition.readSection(Config::kSection);
     definition.hook<&ScriptPlugin::fixedUpdate>(haylen::core::Stages::kFixedUpdate);
@@ -108,6 +111,7 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     scripts = getLifetimes().create({});
     session = engine.getDevelopmentSession();
     runtime = std::make_unique<varn::runtime::Runtime>(engine.getJobs().getScheduler(), std::vector<std::string>{"haylen", std::string(engine.getPackage().getName())}, 1, varn::runtime::Runtime::Options{.seed = config->hashSeed});
+    varn::http::HttpClientModule::setInterceptor(runtime->luaState(), engine.getService<haylen::net::HttpInterceptorChain>().getHook(haylen::net::HttpInterceptorChain::Origin::App));
 
     // The events of the Lua layer register before any script listens to an event by its name.
     haylen::core::TypeRegistry& types = engine.getTypes();
