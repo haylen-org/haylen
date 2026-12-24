@@ -478,6 +478,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/JsonValidator.cpp
   src/core/Kernel.cpp
   src/core/kernel/AppConfigService.cpp
+  src/core/kernel/AppService.cpp
   src/core/kernel/ApplicationsService.cpp
   src/core/kernel/BackgroundTasksService.cpp
   src/core/kernel/ContractApplication.cpp

@@ -1219,6 +1219,25 @@ void openOverview(haylen::core::Engine& engine, Overview& overview, HaylenOwner 
 }
 ```
 
+### The app from a plugin
+
+A plugin of any language controls the app through the service `haylen.core.App` of the plugin contract, on the frame thread. The function `quit` stops the app with an exit status, `canQuit` tells whether the platform then closes it, `restart` starts it again from its package once the frame ends, `setPaused` pauses the game, `setTimeScale` slows its time down and `listArguments` writes the [launch arguments](../lua-api/haylen.md#haylenlauncharguments). A plugin hears the changes of the app, such as `Paused`, through `haylen.core.Events`. A plugin that shows native UI over the app never pauses the game itself, since a cover of `haylen.platform.Covers` halts and mutes the whole app, as [Covered by native UI](#covered-by-native-ui) describes.
+
+```cpp
+// A photo mode freezes the game while the person frames the picture.
+void PhotoMode::open() {
+    app.setTimeScale(0.0);
+}
+
+void PhotoMode::close() {
+    app.setTimeScale(1.0);
+}
+
+void PhotoMode::start(core::Engine& engine) {
+    app = engine.getClient<core::AppClient>();
+}
+```
+
 ### Signals
 
 C++ code uses the typed `core::Signal` template, which has the same priorities, `once` listeners, owners and blocking. A slot whose option `queue` is the frame queue of the engine runs at the end of the frame, like a deferred listener. A `core::ScopedConnection`, which code makes from a connection only explicitly, disconnects its listener when it is destroyed, and a `core::ConnectionScope` disconnects every connection it holds.

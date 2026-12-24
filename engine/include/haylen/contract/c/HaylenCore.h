@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6c089cec72d12f26c9cfdebd4bde3f7da16fc3ab9df0d5889384f43e9b045910`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `89869e76b939ca8c2750e901a138b1bbcaef208327024449fa53d8cbdfcf7b80`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -99,6 +99,15 @@ typedef struct HaylenCorePluginsInfo {
 
 // The id of the type of `HaylenCorePluginsInfo`, the hash of `haylen.core.Plugins.Info`.
 static const uint64_t HAYLEN_CORE_PLUGINS_INFO_TYPE = 0x7175892B14356917ULL;
+
+// An argument that the launch of the process gave the app.
+typedef struct HaylenCoreAppArgument {
+    HaylenStruct header;
+    HaylenString text;
+} HaylenCoreAppArgument;
+
+// The id of the type of `HaylenCoreAppArgument`, the hash of `haylen.core.App.Argument`.
+static const uint64_t HAYLEN_CORE_APP_ARGUMENT_TYPE = 0xD2090FF37471CED5ULL;
 
 // How serious a record is.
 enum HaylenCoreLogLevel { HAYLEN_CORE_LOG_LEVEL_DEBUG = 0, HAYLEN_CORE_LOG_LEVEL_INFO = 1, HAYLEN_CORE_LOG_LEVEL_WARNING = 2, HAYLEN_CORE_LOG_LEVEL_ERROR = 3 };
@@ -566,6 +575,29 @@ typedef struct HaylenCorePluginsTable {
     // Describes the plugin at a place of the start order.
     HaylenResult (*describe)(void* self, uint32_t index, HaylenCorePluginsInfo* result, HaylenError* error);
 } HaylenCorePluginsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreAppTable`.
+static const char HAYLEN_CORE_APP_SERVICE[] = "haylen.core.App";
+
+// The app that the engine plays, which plugins and language runtimes quit, restart, pause and slow down.
+typedef struct HaylenCoreAppTable {
+    // Stops the app and asks the platform to close it, so no more frames run. Where `canQuit` answers `false` the app only stops.
+    HaylenResult (*quit)(void* self, uint32_t status, HaylenError* error);
+    // Returns whether `quit` closes the app, which it does not on iPhones, iPads, Apple TVs, Mac Catalyst windows and web pages, which close only through the system or the browser.
+    bool (*canQuit)(void* self);
+    // Starts the app again from its package once the frame ends, with a new engine, such as after a purchase that changes what the app holds.
+    void (*restart)(void* self);
+    // Pauses the game or lets it run again: the scenes, autoloads, timers and tweens that a pause stops stop, those that run only while the game is paused start, and the engine publishes `Paused` or `Unpaused`.
+    HaylenResult (*setPaused)(void* self, bool paused, HaylenError* error);
+    // Returns whether the game is paused.
+    bool (*isPaused)(void* self);
+    // Sets how fast the time of the app runs, such as 0.5 for slow motion. A negative scale counts as 0, which freezes the time of the app.
+    HaylenResult (*setTimeScale)(void* self, double scale, HaylenError* error);
+    // Returns how fast the time of the app runs.
+    double (*getTimeScale)(void* self);
+    // Writes the arguments that the launch of the process gave the app, in their order. An app that another app launched has none.
+    HaylenResult (*listArguments)(void* self, HaylenSink arguments, HaylenError* error);
+} HaylenCoreAppTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreAppConfigTable`.
 static const char HAYLEN_CORE_APP_CONFIG_SERVICE[] = "haylen.core.AppConfig";

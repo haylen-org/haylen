@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <future>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -18,6 +19,7 @@
 
 #include "CounterPlugin.h"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/AppClient.hpp"
 #include "haylen/core/AppConfigClient.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -78,6 +80,11 @@ class ContractServicesTest : public ::testing::Test {
       public:
         Fixture(std::function<void(Engine&)> start, std::function<void(PluginSet&)> configure) : EngineFixture({}, nullptr, {}, [start = std::move(start), configure = std::move(configure)] { return std::make_unique<test::TestApplication>(start, configure); }) {}
     };
+
+    static void collectArgument(void* user, const void* item) {
+        const AppClient::Argument argument = AppClient::Argument::fromC(*static_cast<const HaylenCoreAppArgument*>(item));
+        static_cast<std::vector<std::string>*>(user)->emplace_back(argument.text);
+    }
 
     // An event of the tests that C++ publishes and plugins hear through the contract.
     struct Pinged {
@@ -820,6 +827,34 @@ TEST_F(ContractServicesTest, SavesTheSnapshotPartsOfPluginsUntilTheirOwnerEnds) 
 }
 
 // The events that a plugin publishes every frame, which a plugin of C and a plugin of C++ hear and read through the type registry, allocate nothing once the frame repeats.
+TEST_F(ContractServicesTest, APluginPausesSlowsRestartsAndQuitsTheApp) {
+    test::EngineFixture fixture({}, nullptr, {.arguments = {"--level", "castle"}});
+    fixture.frames(1);
+    Engine& engine = fixture.engine();
+    const auto app = engine.getClient<AppClient>();
+
+    std::vector<std::string> arguments;
+    app.listArguments({.write = &ContractServicesTest::collectArgument, .user = &arguments});
+    EXPECT_EQ(arguments, (std::vector<std::string>{"--level", "castle"}));
+
+    app.setPaused(true);
+    EXPECT_TRUE(engine.isPaused());
+    app.setPaused(false);
+    EXPECT_FALSE(app.isPaused());
+
+    app.setTimeScale(0.5);
+    EXPECT_DOUBLE_EQ(engine.getClock().getTimeScale(), 0.5);
+    EXPECT_THROW(app.setTimeScale(std::numeric_limits<double>::quiet_NaN()), ContractError);
+
+    app.restart();
+    EXPECT_TRUE(engine.isRestartRequested());
+    EXPECT_THROW(app.quit(256), ContractError);
+    EXPECT_TRUE(engine.isRunning());
+    app.quit(3);
+    EXPECT_FALSE(engine.isRunning());
+    EXPECT_EQ(engine.getExitStatus(), 3);
+}
+
 TEST_F(ContractServicesTest, AllocatesNothingForTheEventsOfPluginsThatRepeatEveryFrame) {
     Fixture fixture(nullptr, &ContractServicesTest::addCounter);
     Engine& engine = fixture.engine();

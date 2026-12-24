@@ -25,6 +25,7 @@
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/TypesClient.hpp"
 #include "haylen/content/PackSourcesClient.hpp"
+#include "haylen/core/AppClient.hpp"
 #include "haylen/core/AppConfigClient.hpp"
 #include "haylen/core/ErrorScreensClient.hpp"
 #include "haylen/core/EventsClient.hpp"
@@ -116,7 +117,7 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, st
 }
 
 bool Engine::provides(std::string_view service) noexcept {
-    static constexpr std::array<std::string_view, 21> kServices{kService, PluginsClient::kName, AppConfigClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, SnapshotsClient::kName, StageHooksClient::kName, ErrorScreensClient::kName, io::FileSystemsClient::kName, io::FilesClient::kName, io::MountsClient::kName, assets::TypesClient::kName, assets::AssetsClient::kName, content::PackSourcesClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName, graphics::PresenterClient::kName};
+    static constexpr std::array<std::string_view, 22> kServices{kService, AppClient::kName, PluginsClient::kName, AppConfigClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, SnapshotsClient::kName, StageHooksClient::kName, ErrorScreensClient::kName, io::FileSystemsClient::kName, io::FilesClient::kName, io::MountsClient::kName, assets::TypesClient::kName, assets::AssetsClient::kName, content::PackSourcesClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName, graphics::PresenterClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
@@ -173,6 +174,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
 
     // The engine, its plugin set and the services of the contract that belong to one engine are services of the engine, and the plugins of the process start their parts of the engine first.
     LifetimesService& lifetimes = current.kernel.getLifetimes();
+    current.appService = std::make_unique<AppService>(*this);
     current.appConfigService = std::make_unique<AppConfigService>(current.config);
     current.typesService = std::make_unique<TypesService>(current.types);
     current.eventsService = std::make_unique<EventsService>(current.events, current.types, lifetimes);
@@ -189,6 +191,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.packSourcesService = std::make_unique<content::PackSourcesService>(*current.content, lifetimes);
     current.services.set(kService, {nullptr, this});
     current.services.set(PluginsClient::kName, current.pluginsService.getObject());
+    current.services.set(AppClient::kName, current.appService->getObject());
     current.services.set(AppConfigClient::kName, current.appConfigService->getObject());
     current.services.set(TypesClient::kName, current.typesService->getObject());
     current.services.set(EventsClient::kName, current.eventsService->getObject());

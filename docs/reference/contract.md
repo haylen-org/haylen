@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 346 of the contract.
+The engine follows version 347 of the contract.
 
 ## The context ai
 
@@ -1945,6 +1945,31 @@ What the plugin set knows of a plugin, whose texts stay valid while its engine l
 | `version` | `string` | The version of the plugin. |
 | `scope` | `enum<Scope>` | The scope of the plugin. |
 | `started` | `bool` | Whether the plugin runs now. |
+
+### `haylen.core.App`
+
+A singleton service. The app that the engine plays, which plugins and language runtimes quit, restart, pause and slow down. The C++ layer calls it through `core::AppClient` and implements it through `core::AppProvider`.
+
+In Lua: Scripts do the same through `haylen.quit`, `haylen.requestRestart`, `haylen.setPaused`, `haylen.setTimeScale` and `haylen.launchArguments`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `quit(status: u32)` | Nothing | `frame` | `invalid` | Stops the app and asks the platform to close it, so no more frames run. Where `canQuit` answers `false` the app only stops. |
+| `canQuit()` | `bool` | `frame` | None | Returns whether `quit` closes the app, which it does not on iPhones, iPads, Apple TVs, Mac Catalyst windows and web pages, which close only through the system or the browser. |
+| `restart()` | Nothing | `frame` | None | Starts the app again from its package once the frame ends, with a new engine, such as after a purchase that changes what the app holds. |
+| `setPaused(paused: bool)` | Nothing | `frame` | `failed` | Pauses the game or lets it run again: the scenes, autoloads, timers and tweens that a pause stops stop, those that run only while the game is paused start, and the engine publishes `Paused` or `Unpaused`. |
+| `isPaused()` | `bool` | `frame` | None | Returns whether the game is paused. |
+| `setTimeScale(scale: f64)` | Nothing | `frame` | `invalid` | Sets how fast the time of the app runs, such as 0.5 for slow motion. A negative scale counts as 0, which freezes the time of the app. |
+| `getTimeScale()` | `f64` | `frame` | None | Returns how fast the time of the app runs. |
+| `listArguments(arguments: sink<Argument>)` | Nothing | `frame` | `failed` | Writes the arguments that the launch of the process gave the app, in their order. An app that another app launched has none. |
+
+#### The struct `App.Argument` of core
+
+An argument that the launch of the process gave the app.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `string` | The text of the argument. |
 
 ### `haylen.core.AppConfig`
 

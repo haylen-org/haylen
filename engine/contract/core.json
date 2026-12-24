@@ -185,6 +185,90 @@
       ]
     },
     {
+      "name": "App",
+      "kind": "singleton",
+      "documentation": "The app that the engine plays, which plugins and language runtimes quit, restart, pause and slow down.",
+      "lua": {"reason": "Scripts do the same through `haylen.quit`, `haylen.requestRestart`, `haylen.setPaused`, `haylen.setTimeScale` and `haylen.launchArguments`."},
+      "structs": [
+        {
+          "name": "Argument",
+          "documentation": "An argument that the launch of the process gave the app.",
+          "fields": [
+            {"name": "text", "type": "string", "documentation": "The text of the argument."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "quit",
+          "documentation": "Stops the app and asks the platform to close it, so no more frames run. Where `canQuit` answers `false` the app only stops.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "status", "type": "u32", "documentation": "The exit status of the process on macOS, Windows and Linux, from 0 to 255, where 0 means success. The other platforms have none and ignore it."}
+          ]
+        },
+        {
+          "name": "canQuit",
+          "documentation": "Returns whether `quit` closes the app, which it does not on iPhones, iPads, Apple TVs, Mac Catalyst windows and web pages, which close only through the system or the browser.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether `quit` closes the app."}
+        },
+        {
+          "name": "restart",
+          "documentation": "Starts the app again from its package once the frame ends, with a new engine, such as after a purchase that changes what the app holds.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "setPaused",
+          "documentation": "Pauses the game or lets it run again: the scenes, autoloads, timers and tweens that a pause stops stop, those that run only while the game is paused start, and the engine publishes `Paused` or `Unpaused`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "paused", "type": "bool", "documentation": "Whether the game is paused."}
+          ]
+        },
+        {
+          "name": "isPaused",
+          "documentation": "Returns whether the game is paused.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the game is paused."}
+        },
+        {
+          "name": "setTimeScale",
+          "documentation": "Sets how fast the time of the app runs, such as 0.5 for slow motion. A negative scale counts as 0, which freezes the time of the app.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "scale", "type": "f64", "documentation": "The scale of the time, where 1 is the real time."}
+          ]
+        },
+        {
+          "name": "getTimeScale",
+          "documentation": "Returns how fast the time of the app runs.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f64", "documentation": "The scale of the time."}
+        },
+        {
+          "name": "listArguments",
+          "documentation": "Writes the arguments that the launch of the process gave the app, in their order. An app that another app launched has none.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "arguments", "type": "sink<Argument>", "documentation": "The sink that receives each argument."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "AppConfig",
       "kind": "singleton",
       "documentation": "The sections of `haylen.json` that the plugins of the app read, which the `sections` of their `plugin.json` and the sections that their definitions read name, as the engine read them when the app started.",
