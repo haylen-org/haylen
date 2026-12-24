@@ -2132,6 +2132,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ShadingRates3D.cpp
     src/3d/graphics/ShadowAtlas3D.cpp
     src/3d/graphics/ShadowCache3D.cpp
+    src/3d/graphics/ShadowMaps3D.cpp
     src/3d/graphics/ShadowPlanner3D.cpp
     src/3d/graphics/ShadowVolume3D.cpp
     src/3d/graphics/ShieldHits3D.cpp
