@@ -1,5 +1,4 @@
 -- The same pyramid of blocks in two worlds: with sleeping off every block stays awake and the solver works on the settled pile every step, and with sleeping on the pile falls asleep once it rests, costs almost nothing, and wakes where something touches it. The cost of each world is the average time of its steps over half a second, which the plates and the status show alike.
-local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')

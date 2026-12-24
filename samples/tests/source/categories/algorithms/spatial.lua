@@ -183,7 +183,6 @@ function Spatial:draw(area)
         graphics2d.drawShape(rect, found[entity] and lit or plain)
     end
     local x, y = self.queryX, self.queryY
-    local order = {layer = 3}
     local edge = {width = 3, color = '#FFFFFFFF', closed = true, dashes = {12, 8}, layer = 3}
     if self.query == 'rect' then
         graphics2d.drawStroke({x - 150, y - 100, x + 150, y - 100, x + 150, y + 100, x - 150, y + 100}, edge)

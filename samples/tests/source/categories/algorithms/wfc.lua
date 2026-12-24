@@ -2,7 +2,6 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
-local assets = require('haylen.assets')
 local procedural2d = require('haylen.procedural2d')
 local spatial2d = require('haylen.spatial2d')
 local ui = require('haylen.ui')

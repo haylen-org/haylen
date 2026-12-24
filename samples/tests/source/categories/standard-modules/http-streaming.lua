@@ -3,7 +3,6 @@ local datetime = require('datetime')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local http = require('http')
-local timer = require('haylen.timer')
 
 local Test = require('harness.test')
 local localServer = require('categories.standard-modules.local-server')

@@ -1,6 +1,5 @@
 -- Drags the dynamic body under the pointer with a grabber of the world, whose pull scales with the mass of everything joined to the held body, so a coin and a ragdoll follow the pointer alike with the mouse, a finger or a gamepad.
 local haylen = require('haylen')
-local physics2d = require('haylen.physics2d')
 
 local Look = require('categories.physics-2d.look')
 

@@ -74,7 +74,7 @@ function Clones:enter()
 
     self.prefab = self:makePrefab()
     world:add({mesh = Props.cylinder(0.5, 0.55, 20), materials = {parts.material('stone')}, transform = m.compose(Clones.pedestal + m.vec3(0, 0.1, 0), nil, {0.9, 0.2, 0.9})})
-    self.prefabLabel = self:label({at = Clones.pedestal, text = self:prefabText(), box = Clones.postBox, side = 'above'})
+    self:label({at = Clones.pedestal, text = self:prefabText(), box = Clones.postBox, side = 'above'})
 
     for index = 1, 3 do
         self.parent = 'street'

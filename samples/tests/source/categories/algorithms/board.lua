@@ -42,17 +42,6 @@ function Board:drawPicture(texture, order)
     graphics2d.draw(texture, self.left, self.top, {pivotX = 0, pivotY = 0, width = self.width, height = self.height, layer = order and order.layer, depth = order and order.depth})
 end
 
-function Board:drawLines(color, order)
-    for column = 0, self.columns do
-        local x = self.left + column * self.cellSize
-        graphics2d.drawLine(x, self.top, x, self.top + self.height, 1, color, order)
-    end
-    for row = 0, self.rows do
-        local y = self.top + row * self.cellSize
-        graphics2d.drawLine(self.left, y, self.left + self.width, y, 1, color, order)
-    end
-end
-
 -- Draws a path given as cells through the centers of its cells, as one stroke with round joins and ends.
 function Board:drawPath(path, thickness, color, order)
     if path == nil or #path < 2 then

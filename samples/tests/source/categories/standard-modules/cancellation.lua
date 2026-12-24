@@ -3,7 +3,6 @@ local async = require('async')
 local datetime = require('datetime')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 
 local Test = require('harness.test')
