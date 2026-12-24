@@ -40,7 +40,10 @@ class ModelReach3D final {
 
     void rest();
     void playClip(const animation3d::Clip3D& clip);
-    void readTrack(const animation3d::Clip3D& clip, std::size_t track, std::span<const float> values);
+
+    // The node that each track of the clip moves, or none for a track of something else.
+    [[nodiscard]] std::vector<std::optional<std::size_t>> findTargets(const animation3d::Clip3D& clip) const;
+    void readTrack(const animation3d::Track3D& track, std::size_t node, std::span<const float> value);
     void addPose();
     void addNode(std::size_t node, const math::Mat4& parent);
     void addMesh(std::size_t node);

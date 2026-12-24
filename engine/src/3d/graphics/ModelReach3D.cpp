@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <string_view>
+#include <unordered_map>
 
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/PoseSampler3D.hpp"
@@ -54,6 +56,7 @@ void ModelReach3D::playClip(const animation3d::Clip3D& clip) {
     const auto steps = std::clamp<std::size_t>(static_cast<std::size_t>(std::ceil(clip.getDuration() * kStepsPerSecond)), 1, kMaxSteps);
     std::vector<float> values(clip.getValueCount());
     std::vector<std::size_t> cursors(clip.getTracks().size());
+    const std::vector<std::optional<std::size_t>> targets = findTargets(clip);
     std::optional<animation3d::PoseSampler3D> bones;
     std::vector<std::size_t> boneCursors;
     if (pose) {
@@ -66,7 +69,10 @@ void ModelReach3D::playClip(const animation3d::Clip3D& clip) {
         const float time = clip.getDuration() * static_cast<float>(step) / static_cast<float>(steps);
         clip.sample(time, values, cursors);
         for (std::size_t track = 0; track < clip.getTracks().size(); ++track) {
-            readTrack(clip, track, values);
+            const animation3d::Track3D& read = clip.getTracks()[track];
+            if (targets[track]) {
+                readTrack(read, *targets[track], std::span(values).subspan(clip.getValueOffset(track), read.getComponentCount()));
+            }
         }
 
         if (bones) {
@@ -77,24 +83,32 @@ void ModelReach3D::playClip(const animation3d::Clip3D& clip) {
     }
 }
 
-void ModelReach3D::readTrack(const animation3d::Clip3D& clip, std::size_t track, std::span<const float> values) {
-    using Type = animation3d::Track3D::Type;
-    const animation3d::Track3D& read = clip.getTracks()[track];
+std::vector<std::optional<std::size_t>> ModelReach3D::findTargets(const animation3d::Clip3D& clip) const {
     const std::span<const ModelData3D::Node> nodes = model.getNodes();
-    const auto found = std::ranges::find(nodes, read.getTarget(), &ModelData3D::Node::name);
-    if (found == nodes.end()) {
-        return;
+    std::unordered_map<std::string_view, std::size_t> places;
+    for (std::size_t node = 0; node < nodes.size(); ++node) {
+        places.try_emplace(nodes[node].name, node);
     }
 
-    const auto node = static_cast<std::size_t>(found - nodes.begin());
-    const std::span<const float> value = values.subspan(clip.getValueOffset(track), read.getComponentCount());
-    if (read.getType() == Type::Vec3 && read.getProperty() == "position") {
+    std::vector<std::optional<std::size_t>> targets;
+    targets.reserve(clip.getTracks().size());
+    for (const animation3d::Track3D& track : clip.getTracks()) {
+        const auto found = places.find(track.getTarget());
+        targets.push_back(found != places.end() ? std::optional(found->second) : std::nullopt);
+    }
+
+    return targets;
+}
+
+void ModelReach3D::readTrack(const animation3d::Track3D& track, std::size_t node, std::span<const float> value) {
+    using Type = animation3d::Track3D::Type;
+    if (track.getType() == Type::Vec3 && track.getProperty() == "position") {
         transforms[node].position = {value[0], value[1], value[2]};
-    } else if (read.getType() == Type::Quat && read.getProperty() == "rotation") {
+    } else if (track.getType() == Type::Quat && track.getProperty() == "rotation") {
         transforms[node].rotation = {value[0], value[1], value[2], value[3]};
-    } else if (read.getType() == Type::Vec3 && read.getProperty() == "scale") {
+    } else if (track.getType() == Type::Vec3 && track.getProperty() == "scale") {
         transforms[node].scale = {value[0], value[1], value[2]};
-    } else if (read.getType() == Type::Weights && read.getProperty() == "weights") {
+    } else if (track.getType() == Type::Weights && track.getProperty() == "weights") {
         weights[node].assign(value.begin(), value.end());
     }
 }
