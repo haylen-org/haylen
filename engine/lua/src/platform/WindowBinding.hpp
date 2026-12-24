@@ -97,6 +97,8 @@ class WindowBinding final {
     static int setKeepScreenOn(lua_State* L);
     static int frameRate(lua_State* L);
     static int setFrameRate(lua_State* L);
+    static int vsync(lua_State* L);
+    static int setVsync(lua_State* L);
     static int maxPixelDensity(lua_State* L);
     static int setMaxPixelDensity(lua_State* L);
     static int canBeTransparent(lua_State* L);

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 339 of the contract.
+The engine follows version 340 of the contract.
 
 ## The context ai
 
@@ -12972,6 +12972,7 @@ In Lua: the module `haylen.window` reaches it.
 | `suspendScreenSaver(answer: callback<Answer>)` | Nothing | `frame` | None | Keeps the screen on and the screen saver away while the app runs, and answers once with `granted` or with the state and the sentence that say why the platform cannot. |
 | `resumeScreenSaver(answer: callback<Answer>)` | Nothing | `frame` | None | Lets the screen turn off and the screen saver start again, and answers once as `suspendScreenSaver` does. |
 | `setFrameRate(framesPerSecond: i32)` | Nothing | `frame` | None | Paces the frames at the frames per second, or at every refresh of the display for 0. |
+| `setVsync(value: bool)` | Nothing | `frame` | None | Whether the frames wait for the refresh of the display, which the surfaces that the platform describes from now on carry. The engine then hands it to the GPU device. |
 | `setMaxPixelDensity(cap: f32)` | Nothing | `frame` | None | Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, as `platform::PixelDensityCap` computes it. The engine then resizes the GPU device to the surface of the window. |
 
 #### The enum `Window.Cursor` of platform

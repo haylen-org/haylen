@@ -2464,6 +2464,9 @@ void Device::resizeSurface(const Surface::Size& size) {
     }
 }
 
+// The browser shows each frame of a canvas with the refresh of the page, and WebGPU offers a page no other way.
+void Device::setVsync(bool) {}
+
 void Device::detachSurface() {
     rules.releaseSurface(0);
     swapchain.reset();

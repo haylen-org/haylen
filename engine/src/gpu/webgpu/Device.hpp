@@ -155,6 +155,7 @@ class Device final : public gpu::Device {
     // Releases the chunks of the uniform ring and of the uploads that the last frame did not reach, with the bind groups of the uniform ring. The browser holds every other upload and frees each object that the device releases, so the rings are all that the device keeps for later.
     void trim() override;
     void resizeSurface(const Surface::Size& size) override;
+    void setVsync(bool value) override;
     void detachSurface() override;
     void attachSurface(const Surface& surface) override;
     [[nodiscard]] int addSurface(const Surface& surface) override;

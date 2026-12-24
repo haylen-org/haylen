@@ -160,6 +160,7 @@ class Device final : public gpu::Device {
     // Asks the driver, through `IDXGIDevice3::Trim`, to give back the memory it keeps for the device, such as the copies of dynamic buffers and the memory of released objects.
     void trim() override;
     void resizeSurface(const Surface::Size& size) override;
+    void setVsync(bool value) override;
     void detachSurface() override;
     void attachSurface(const Surface& target) override;
     [[nodiscard]] int addSurface(const Surface& added) override;

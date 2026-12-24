@@ -38,6 +38,11 @@ class Window final : public platform::NativeWindow {
     // Reads the size of the canvas box that the page reported and sizes the drawable after it and the pixel density cap, with the drawing buffer of a WebGL2 canvas, which WebGPU sizes as it configures the canvas.
     void refresh();
 
+    // Whether the surfaces that the window describes from now on wait for the refresh of the display.
+    void setVsync(bool value) noexcept {
+        vsync = value;
+    }
+
     void setMaxPixelDensity(float value) noexcept {
         maxPixelDensity = value;
     }

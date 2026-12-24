@@ -119,6 +119,7 @@ class Device final : public gpu::Device {
     void trim() override;
 
     void resizeSurface(const Surface::Size& size) override;
+    void setVsync(bool value) override;
     void detachSurface() override;
     void attachSurface(const Surface& surface) override;
     [[nodiscard]] int addSurface(const Surface& surface) override;

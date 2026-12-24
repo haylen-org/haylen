@@ -1007,6 +1007,17 @@ void Device::resizeSurface(const Surface::Size& size) {
     window.dirty = true;
 }
 
+// A swapchain keeps its present mode, so the next frame makes a new one.
+void Device::setVsync(bool value) {
+    rules.requireNoPass();
+    for (const std::unique_ptr<SurfaceChain>& chain : chains) {
+        if (chain != nullptr && chain->settings.vsync != value) {
+            chain->settings.vsync = value;
+            chain->dirty = true;
+        }
+    }
+}
+
 void Device::detachSurface() {
     rules.releaseSurface(0);
     SurfaceChain& window = *chains.front();

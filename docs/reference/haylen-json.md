@@ -26,7 +26,7 @@ Colors are written as `"#RRGGBB"` or `"#AARRGGBB"`. A key marked "absent" has no
 | `window.fullscreen` | boolean | `false` | Starts in fullscreen. |
 | `window.maxPixelDensity` | number | `0` | The most framebuffer pixels in each window point, or `0` for every pixel of the display, as [`window.setMaxPixelDensity`](../lua-api/window.md#windowsetmaxpixeldensitycap) describes. |
 | `window.resizable` | boolean | `true` | Whether the player may resize a desktop window. [`window.setResizable`](../lua-api/window.md#desktop-windows) changes it later. The canvas of a web page follows the size of the page whatever it says, since the page decides that size. |
-| `window.vsync` | boolean | `true` | Waits for the refresh of the display before it shows a frame. |
+| `window.vsync` | boolean | `true` | Waits for the refresh of the display before it shows a frame. [`window.setVsync`](../lua-api/window.md#windowsetvsyncenabled) changes it while the app runs. |
 | `window.frameRate` | integer | `0` | The frames per second the app aims for, from 1 to 1000, or `0` for every refresh of the display. [`window.setFrameRate`](../lua-api/window.md#windowsetframerateframespersecond) changes it later. |
 | `window.sampleCount` | integer | `1` | The sample count of multisampling. |
 | `window.decorated` | boolean | `true` | Whether the desktop window has a title bar and a border. |

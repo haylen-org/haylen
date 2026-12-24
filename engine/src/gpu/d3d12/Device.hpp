@@ -161,6 +161,7 @@ class Device final : public gpu::Device {
     // Releases the objects that the GPU finished with, the upload chunks that the last frames left empty and the blocks of buffers that hold no buffer.
     void trim() override;
     void resizeSurface(const Surface::Size& size) override;
+    void setVsync(bool value) override;
     void detachSurface() override;
     void attachSurface(const Surface& target) override;
     [[nodiscard]] int addSurface(const Surface& added) override;

@@ -149,6 +149,7 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] bool paceWindow(int framesPerSecond, std::function<void()> due) override;
     void trim() override;
     void resizeSurface(const Surface::Size& size) override;
+    void setVsync(bool value) override;
     void detachSurface() override;
     void attachSurface(const Surface& surface) override;
     [[nodiscard]] int addSurface(const Surface& surface) override;

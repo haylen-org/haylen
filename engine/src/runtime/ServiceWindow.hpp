@@ -61,6 +61,8 @@ class ServiceWindow final : public Window {
     [[nodiscard]] bool hasPointerDevice() const noexcept override;
     [[nodiscard]] bool hasKeyRepeats() const noexcept override;
     [[nodiscard]] bool isScreenKeptOn() const noexcept override;
+    [[nodiscard]] bool isVsync() const noexcept override;
+    void setVsync(bool value) override;
     [[nodiscard]] float getMaxPixelDensity() const noexcept override;
     void setMaxPixelDensity(float value) override;
     [[nodiscard]] bool isTransparent() const noexcept override;
@@ -127,6 +129,7 @@ class ServiceWindow final : public Window {
     bool focusable = true;
     bool screenKeptOn = false;
     float maxPixelDensity = 0.0F;
+    bool vsync = true;
 };
 
 } // namespace haylen::platform

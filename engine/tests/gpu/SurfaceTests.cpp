@@ -100,6 +100,16 @@ TEST_P(GpuSurfaceTest, DrawsIntoSurfacesBeyondTheWindow) {
         device().commit();
     }
 
+    // Every surface changes between frames whether it waits for the refresh of its display.
+    for (const bool waits : {false, true}) {
+        device().setVsync(waits);
+        for (int frame = 0; frame < 3; ++frame) {
+            drawInto(board, {0.1F, 0.1F, 0.4F, 1.0F});
+            drawInto(side, {0.4F, 0.1F, 0.1F, 1.0F});
+            device().commit();
+        }
+    }
+
     const Pixels pixels = clearAndRead({0.2F, 0.4F, 0.6F, 0.8F}, 4, 4);
     EXPECT_TRUE(isNear(pixels.at(2, 2), {0.2F, 0.4F, 0.6F, 0.8F}));
 

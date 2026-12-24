@@ -1235,7 +1235,7 @@ void Device::beginFrame() {
         return;
     }
 
-    applySizes();
+    applySurfaceChanges();
     frameStarted = true;
 
     if (ring) {
@@ -2493,7 +2493,17 @@ void Device::resizeSurface(const Surface::Size& size) {
     nextSurfaceSize = size;
 
     if (!frameStarted) {
-        applySizes();
+        applySurfaceChanges();
+    }
+}
+
+// Setting the interval of a drawable makes it current, which only happens between frames.
+void Device::setVsync(bool value) {
+    rules.requireNoPass();
+    nextVsync = value;
+
+    if (!frameStarted) {
+        applySurfaceChanges();
     }
 }
 
@@ -2605,11 +2615,11 @@ void Device::resizeSurface(int number, const Surface::Size& size) {
     drawable.nextSize = size;
 
     if (!frameStarted) {
-        applySizes();
+        applySurfaceChanges();
     }
 }
 
-void Device::applySizes() {
+void Device::applySurfaceChanges() {
     if (nextSurfaceSize) {
         surfaceSize = *nextSurfaceSize;
         scaleDrawable(surfaceScaled, surfaceSize);
@@ -2623,6 +2633,27 @@ void Device::applySizes() {
             scaleDrawable(drawable.scaled, drawable.size);
             drawable.nextSize.reset();
         }
+    }
+
+    if (nextVsync) {
+        applyVsync(*nextVsync);
+        nextVsync.reset();
+    }
+}
+
+// Some platforms keep the interval with the context rather than with the drawable, so every drawable takes it while it is current, and the window comes last.
+void Device::applyVsync(bool value) {
+    surfaceVsync = value;
+    for (std::size_t index = 0; index < drawables.size(); ++index) {
+        if (GlContext* drawable = drawables[index].context) {
+            makeDrawableCurrent(static_cast<int>(index) + 1, *drawable);
+            drawable->setSwapInterval(value ? 1 : 0);
+        }
+    }
+
+    if (surfaceAttached) {
+        makeDrawableCurrent(0, *surfaceContext);
+        surfaceContext->setSwapInterval(value ? 1 : 0);
     }
 }
 

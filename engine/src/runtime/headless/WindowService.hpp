@@ -40,6 +40,7 @@ class WindowService final : public WindowProvider {
     void suspendScreenSaver(HaylenCallback answer) noexcept override;
     void resumeScreenSaver(HaylenCallback answer) noexcept override;
     void setFrameRate(std::int32_t framesPerSecond) noexcept override;
+    void setVsync(bool value) noexcept override;
     void setMaxPixelDensity(float cap) noexcept override;
 
   private:

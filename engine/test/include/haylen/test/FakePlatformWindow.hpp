@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1636adbd6dbd5ba039dfa6be6fa5479f6fa1d93f24e9b0ad776702cc646e9670`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `84cd28d5a7656c4326db846f3b66a8ffbc0c9c4f609b4adba8145ca2a95a2af4`.
 #pragma once
 
 #include <functional>
@@ -40,6 +40,7 @@ class FakePlatformWindow final : public haylen::platform::WindowProvider {
         std::function<void(HaylenCallback answer)> suspendScreenSaver;
         std::function<void(HaylenCallback answer)> resumeScreenSaver;
         std::function<void(std::int32_t framesPerSecond)> setFrameRate;
+        std::function<void(bool value)> setVsync;
         std::function<void(float cap)> setMaxPixelDensity;
     };
 
@@ -246,6 +247,13 @@ class FakePlatformWindow final : public haylen::platform::WindowProvider {
         calls.emplace_back("setFrameRate");
         if (answers.setFrameRate) {
             answers.setFrameRate(framesPerSecond);
+        }
+    }
+
+    void setVsync(bool value) noexcept override {
+        calls.emplace_back("setVsync");
+        if (answers.setVsync) {
+            answers.setVsync(value);
         }
     }
 

@@ -158,6 +158,7 @@ class Device final : public gpu::Device {
     void trim() override;
 
     void resizeSurface(const Surface::Size& size) override;
+    void setVsync(bool value) override;
     void detachSurface() override;
     void attachSurface(const Surface& surface) override;
     [[nodiscard]] int addSurface(const Surface& added) override;
@@ -304,7 +305,8 @@ class Device final : public gpu::Device {
     void landPipelines();
 
     void beginFrame();
-    void applySizes();
+    void applySurfaceChanges();
+    void applyVsync(bool value);
     void waitForFrame(std::size_t slot);
     void bindApplied();
     void selectShader(std::span<const Image> textures);
@@ -358,6 +360,7 @@ class Device final : public gpu::Device {
     std::string displayP3Missing;
     Surface::Size surfaceSize;
     std::optional<Surface::Size> nextSurfaceSize;
+    std::optional<bool> nextVsync;
     int surfaceSamples = 1;
     std::unique_ptr<ScaledDrawable> surfaceScaled;
     bool surfaceAttached = false;

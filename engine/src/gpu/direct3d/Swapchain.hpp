@@ -52,6 +52,11 @@ class Swapchain final {
         return inputAge;
     }
 
+    // Whether each present from the next one waits for the refresh of the display.
+    void setVsync(bool value) noexcept {
+        vsync = value;
+    }
+
     // Gives the buffers the size of the drawable and shows them at the size of the window, once the device let go of every reference to them.
     [[nodiscard]] HRESULT resize(const Surface::Size& value);
 

@@ -47,15 +47,22 @@ void Swapchain::attach(const Surface& surface) {
     layer.framebufferOnly = YES;
     layer.maximumDrawableCount = kDrawables;
     layer.opaque = surface.transparent ? NO : YES;
-#if TARGET_OS_OSX || TARGET_OS_MACCATALYST
-    layer.displaySyncEnabled = surface.vsync ? YES : NO;
-#endif
+    setVsync(surface.vsync);
     resize(surface.size);
 
     if (paced) {
         startLink();
     }
 }
+
+#if TARGET_OS_OSX || TARGET_OS_MACCATALYST
+void Swapchain::setVsync(bool value) noexcept {
+    layer.displaySyncEnabled = value ? YES : NO;
+}
+#else
+// A layer of iOS, tvOS and visionOS always shows its frames at the refresh of the display.
+void Swapchain::setVsync(bool) noexcept {}
+#endif
 
 // The frame that records may draw the drawable already, which then waits for the frame in the retire queue, while the next drawable takes a room of its own.
 void Swapchain::detach() {

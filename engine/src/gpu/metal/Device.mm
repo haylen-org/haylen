@@ -2856,6 +2856,16 @@ void Device::resizeSurface(const Surface::Size& size) {
     native->swapchain.resize(size);
 }
 
+void Device::setVsync(bool value) {
+    native->rules.requireNoPass();
+    native->swapchain.setVsync(value);
+    for (const std::unique_ptr<Swapchain>& surface : native->surfaces) {
+        if (surface != nullptr) {
+            surface->setVsync(value);
+        }
+    }
+}
+
 void Device::detachSurface() {
     native->rules.releaseSurface(0);
     native->swapchain.detach();

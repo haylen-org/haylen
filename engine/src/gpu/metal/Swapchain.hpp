@@ -36,6 +36,9 @@ class Swapchain final {
     void detach();
     void resize(const Surface::Size& size) noexcept;
 
+    // Whether the frames wait for the refresh of the display, on macOS and Mac Catalyst.
+    void setVsync(bool value) noexcept;
+
     [[nodiscard]] int getSampleCount() const noexcept {
         return sampleCount;
     }

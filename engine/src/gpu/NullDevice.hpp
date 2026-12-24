@@ -284,6 +284,7 @@ class NullDevice final : public Device {
     }
 
     void resizeSurface(const Surface::Size& size) override;
+    void setVsync(bool value) override;
     void detachSurface() override;
     void attachSurface(const Surface& surface) override;
     [[nodiscard]] int addSurface(const Surface& surface) override;
@@ -293,6 +294,11 @@ class NullDevice final : public Device {
     // The size of the drawable of the window and of the window that shows it, as the platform gave it last.
     [[nodiscard]] const Surface::Size& getSurfaceSize() const noexcept {
         return surfaceSize;
+    }
+
+    // Whether the window waits for the refresh of its display.
+    [[nodiscard]] bool isVsync() const noexcept {
+        return surfaceVsync;
     }
 
     // The surfaces beyond the window that the device draws into now, with the size of each.
@@ -595,6 +601,7 @@ class NullDevice final : public Device {
     // The surface the swapchain passes draw into, which a headless window has from the start, and the surfaces beyond it by their numbers.
     bool surfaceAttached = true;
     Surface::Size surfaceSize;
+    bool surfaceVsync = true;
     // The samples of the window, which the surfaces beyond it draw with too.
     int surfaceSamples = 1;
     bool extendedRange = false;

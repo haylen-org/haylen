@@ -103,6 +103,9 @@ class Player final {
     // Resizes the GPU device of the running app to the surface of the window, whose drawable changed size, as the player does before the app hears the event `Resized`. A window without area leaves the device with the last surface that had one, since the engine draws nothing until the window has an area again. It runs on the frame thread.
     static void followSurface();
 
+    // Makes the surfaces of the GPU device wait for the refresh of the display, or not, as the window asks now.
+    static void followVsync();
+
     // Starts the app once the window of the platform layer is open.
     static void initialize();
 

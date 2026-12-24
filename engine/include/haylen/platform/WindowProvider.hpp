@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4b27ca94a3f943270267dcb8f2f6afebf56ad18cd72b4de222a718d2cf92e43f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e10402123325b9fbffacd69a6388949ec655466be5d7d67036de8bd2f90c7196`.
 #pragma once
 
 #include <cstdint>
@@ -70,6 +70,7 @@ class WindowProvider {
     virtual void suspendScreenSaver(HaylenCallback answer) noexcept = 0;
     virtual void resumeScreenSaver(HaylenCallback answer) noexcept = 0;
     virtual void setFrameRate(std::int32_t framesPerSecond) noexcept = 0;
+    virtual void setVsync(bool value) noexcept = 0;
     virtual void setMaxPixelDensity(float cap) noexcept = 0;
 
   protected:
@@ -190,12 +191,16 @@ class WindowProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "setFrameRate", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->setFrameRate(framesPerSecond); });
     }
 
+    static void setVsyncEntry(void* self, bool value) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "setVsync", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->setVsync(value); });
+    }
+
     static void setMaxPixelDensityEntry(void* self, float cap) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "setMaxPixelDensity", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->setMaxPixelDensity(cap); });
     }
 
     [[nodiscard]] static const HaylenPlatformWindowTable& getTable() noexcept {
-        static constexpr HaylenPlatformWindowTable table{.openFor = &WindowProvider::openForEntry, .getApi = &WindowProvider::getApiEntry, .hasArea = &WindowProvider::hasAreaEntry, .getSurface = &WindowProvider::getSurfaceEntry, .isContextLost = &WindowProvider::isContextLostEntry, .renewContext = &WindowProvider::renewContextEntry, .closeSurface = &WindowProvider::closeSurfaceEntry, .getFramebufferSize = &WindowProvider::getFramebufferSizeEntry, .getDpiScale = &WindowProvider::getDpiScaleEntry, .isFullscreen = &WindowProvider::isFullscreenEntry, .enterFullscreen = &WindowProvider::enterFullscreenEntry, .leaveFullscreen = &WindowProvider::leaveFullscreenEntry, .setTitle = &WindowProvider::setTitleEntry, .setCursor = &WindowProvider::setCursorEntry, .setMouseMode = &WindowProvider::setMouseModeEntry, .canBeTransparent = &WindowProvider::canBeTransparentEntry, .isTakingFrames = &WindowProvider::isTakingFramesEntry, .requestClose = &WindowProvider::requestCloseEntry, .close = &WindowProvider::closeEntry, .canQuit = &WindowProvider::canQuitEntry, .endSplashScreen = &WindowProvider::endSplashScreenEntry, .pumpHaltedEvents = &WindowProvider::pumpHaltedEventsEntry, .setFocusable = &WindowProvider::setFocusableEntry, .suspendScreenSaver = &WindowProvider::suspendScreenSaverEntry, .resumeScreenSaver = &WindowProvider::resumeScreenSaverEntry, .setFrameRate = &WindowProvider::setFrameRateEntry, .setMaxPixelDensity = &WindowProvider::setMaxPixelDensityEntry};
+        static constexpr HaylenPlatformWindowTable table{.openFor = &WindowProvider::openForEntry, .getApi = &WindowProvider::getApiEntry, .hasArea = &WindowProvider::hasAreaEntry, .getSurface = &WindowProvider::getSurfaceEntry, .isContextLost = &WindowProvider::isContextLostEntry, .renewContext = &WindowProvider::renewContextEntry, .closeSurface = &WindowProvider::closeSurfaceEntry, .getFramebufferSize = &WindowProvider::getFramebufferSizeEntry, .getDpiScale = &WindowProvider::getDpiScaleEntry, .isFullscreen = &WindowProvider::isFullscreenEntry, .enterFullscreen = &WindowProvider::enterFullscreenEntry, .leaveFullscreen = &WindowProvider::leaveFullscreenEntry, .setTitle = &WindowProvider::setTitleEntry, .setCursor = &WindowProvider::setCursorEntry, .setMouseMode = &WindowProvider::setMouseModeEntry, .canBeTransparent = &WindowProvider::canBeTransparentEntry, .isTakingFrames = &WindowProvider::isTakingFramesEntry, .requestClose = &WindowProvider::requestCloseEntry, .close = &WindowProvider::closeEntry, .canQuit = &WindowProvider::canQuitEntry, .endSplashScreen = &WindowProvider::endSplashScreenEntry, .pumpHaltedEvents = &WindowProvider::pumpHaltedEventsEntry, .setFocusable = &WindowProvider::setFocusableEntry, .suspendScreenSaver = &WindowProvider::suspendScreenSaverEntry, .resumeScreenSaver = &WindowProvider::resumeScreenSaverEntry, .setFrameRate = &WindowProvider::setFrameRateEntry, .setVsync = &WindowProvider::setVsyncEntry, .setMaxPixelDensity = &WindowProvider::setMaxPixelDensityEntry};
         return table;
     }
 };

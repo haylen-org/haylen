@@ -367,6 +367,9 @@ void EmbeddedDevice::trim() {
 
 void EmbeddedDevice::resizeSurface(const Surface::Size&) {}
 
+// The app around it owns the window that shows the texture, and with it whether the frames wait for the display.
+void EmbeddedDevice::setVsync(bool) {}
+
 void EmbeddedDevice::detachSurface() {}
 
 void EmbeddedDevice::attachSurface(const Surface&) {}

@@ -534,6 +534,10 @@ void Runtime::setMaxPixelDensity(float cap) {
     window.refresh();
 }
 
+void Runtime::setVsync(bool value) noexcept {
+    graphics.setVsync(value);
+}
+
 void Runtime::setFrameRate(int framesPerSecond) {
     frameRate = framesPerSecond;
     voteFrameRate();

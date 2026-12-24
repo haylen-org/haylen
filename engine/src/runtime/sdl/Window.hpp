@@ -73,6 +73,10 @@ class Window final : public platform::NativeWindow {
         return sampleCount;
     }
 
+    // Whether the surfaces that the window describes from now on wait for the refresh of the display.
+    void setVsync(bool value) noexcept {
+        vsync = value;
+    }
     [[nodiscard]] bool isVsync() const noexcept {
         return vsync;
     }

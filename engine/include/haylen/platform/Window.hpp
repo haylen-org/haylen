@@ -213,6 +213,10 @@ class Window {
     void setFrameRate(int value);
     core::Connection addFrameRate(int value, const core::Lifetime& owner);
 
+    // Whether the frames of the window and its outputs wait for the refresh of the display before they show. Without the wait a frame shows sooner, and may tear where the display allows it, and the app plays as many frames as it can unless `setFrameRate` caps them. A system that always waits keeps its frames at the refresh, as the page of the window in the reference lists.
+    [[nodiscard]] virtual bool isVsync() const noexcept = 0;
+    virtual void setVsync(bool value) = 0;
+
     // The most framebuffer pixels that the app draws in each point of the window, or 0 for every pixel of the display. On a denser display the framebuffer shrinks to the cap and the system or the GPU device stretches it over the window, which trades sharpness for fill rate, while the window keeps its size and every size in points and design units stays the same. Throws `std::invalid_argument` as `requireMaxPixelDensity` does.
     [[nodiscard]] virtual float getMaxPixelDensity() const noexcept = 0;
     virtual void setMaxPixelDensity(float value) = 0;

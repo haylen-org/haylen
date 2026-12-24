@@ -331,6 +331,21 @@ TEST(WindowTest, AimsForTheFrameRateTheAppAsks) {
     EXPECT_EQ(fixture.device().getFrameRate(), 30);
 }
 
+// The window and the GPU device follow the wait for the refresh of the display that the app picks while it runs, and a restarted app starts again with the value of haylen.json.
+TEST(WindowTest, WaitsForTheRefreshOfTheDisplayAsTheAppAsks) {
+    test::LuaFixture fixture({{"haylen.json", R"({"window": {"vsync": false}})"}});
+    fixture.runLua("window = require('haylen.window')");
+    EXPECT_FALSE(fixture.device().getGpu().isVsync());
+    EXPECT_EQ(fixture.lua("return window.vsync()"), "false");
+
+    fixture.runLua("window.setVsync(true)");
+    EXPECT_TRUE(fixture.device().getGpu().isVsync());
+    EXPECT_EQ(fixture.lua("return window.vsync()"), "true");
+
+    fixture.restart();
+    EXPECT_FALSE(fixture.device().getGpu().isVsync());
+}
+
 // A dense screen draws a framebuffer of the cap of haylen.json, which a script lowers or lifts, while the window keeps its size, the points of the window stay the same and the GPU device takes the smaller drawable with the size of its window. A restarted app starts again with the cap of haylen.json.
 TEST(WindowTest, CapsThePixelDensityOfTheFramebuffer) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"maxPixelDensity": 2}})"}});

@@ -564,7 +564,7 @@ Aims for `framesPerSecond` frames per second, from 1 to 1000, or for a frame at 
 
 - The displays of iPhones, iPads and Android devices slow down to the rate where they can.
 - Every platform plays a frame every few refreshes when the display refreshes faster, so the frames average the rate.
-- A rate above the refresh of the display plays every refresh while `window.vsync` is on, and caps the frames of a window without vsync.
+- A rate above the refresh of the display plays every refresh while [`window.vsync()`](#windowvsync) is on, and caps the frames of a window without vsync.
 
 The rate ends with the app, and a restarted app starts with the value of `haylen.json` again. A rate out of range raises `The frame rate <rate> is out of range. It is 0 for every refresh of the display, or from 1 to 1000 frames per second.`.
 
@@ -585,6 +585,36 @@ end
 
 openMenu()
 startRace()
+```
+
+#### window.vsync()
+
+Returns whether the frames wait for the refresh of the display before they show. It starts as `window.vsync` of `haylen.json` says, `true` by default.
+
+#### window.setVsync(enabled)
+
+Turns the wait for the refresh of the display on or off, for the window and the [outputs](display.md) of the app, from the next frame. With the wait, every frame shows whole. Without it, a frame shows as soon as it is ready, so the app feels a little quicker, but fast motion may tear: the top of the screen shows one frame and the bottom the next. On Windows and Linux, an app without the wait also draws as many frames as it can, which heats a laptop and drains its battery, so cap them with [`window.setFrameRate`](#windowsetframerateframespersecond).
+
+| Platform | Without the wait |
+| --- | --- |
+| Windows | Frames show at once, and tear where the display allows it. |
+| macOS and Mac Catalyst | A frame shows as soon as the GPU finished it, while the display still starts one frame at each refresh. |
+| Linux and Android | Frames show at once, or replace the one that waits, where the graphics API of the window offers it. Elsewhere they still wait, and with Vulkan the log says so once. |
+| iPhone, iPad, Apple TV, Apple Vision Pro and browsers | The system always waits, and the call changes nothing on the screen. |
+
+The choice ends with the app, and a restarted app starts with the value of `haylen.json` again.
+
+```lua
+local window = require('haylen.window')
+
+-- The settings of a game let the player choose between whole frames and the quickest answer.
+local function setQuickFrames(quick)
+    window.setVsync(not quick)
+    window.setFrameRate(quick and 240 or 0)
+end
+
+setQuickFrames(true)
+print(window.vsync()) -- false
 ```
 
 ### Requests of other owners

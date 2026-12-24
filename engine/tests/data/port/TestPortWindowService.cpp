@@ -122,6 +122,9 @@ void TestPortWindowService::resumeScreenSaver(HaylenCallback answer) noexcept {
 // The runtime of the test port plays frames of a fixed length that no display paces.
 void TestPortWindowService::setFrameRate(std::int32_t) noexcept {}
 
+// The device of the test port shows nothing on a display, so nothing waits for its refresh.
+void TestPortWindowService::setVsync(bool) noexcept {}
+
 void TestPortWindowService::setMaxPixelDensity(float cap) noexcept {
     runtime.getWindow().setMaxPixelDensity(cap);
 }

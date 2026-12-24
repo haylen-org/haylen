@@ -308,6 +308,13 @@ void Player::followSurface() {
     runtime.engine->getGraphics().getGpu().resizeSurface(surface.size);
 }
 
+void Player::followVsync() {
+    const Player& runtime = getCurrent();
+    if (runtime.engine != nullptr) {
+        runtime.engine->getGraphics().getGpu().setVsync(runtime.appWindow.isVsync());
+    }
+}
+
 void Player::end() {
     getCurrent().appWindow.closeWindow();
 }

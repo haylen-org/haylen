@@ -179,6 +179,21 @@ void ServiceWindow::applyFrameRate(int value) {
     window.setFrameRate(value);
 }
 
+bool ServiceWindow::isVsync() const noexcept {
+    return vsync;
+}
+
+// The service keeps the choice for the surfaces that it describes later, such as the one of an Android app that comes back, and the device follows it now.
+void ServiceWindow::setVsync(bool value) {
+    if (value == vsync) {
+        return;
+    }
+
+    vsync = value;
+    window.setVsync(value);
+    Player::followVsync();
+}
+
 float ServiceWindow::getMaxPixelDensity() const noexcept {
     return maxPixelDensity;
 }

@@ -1,4 +1,4 @@
--- Frame rate: the app aims for every refresh of the display or for a rate the control picks, and the test measures the frames it plays each second, draws a ball that swings by the real time and a strip with a mark for each frame, so a lower rate shows as wider steps, and gives back the rate of the project when it ends.
+-- Frame rate: the app aims for every refresh of the display or for a rate the control picks, with or without the wait for the refresh of the display, and the test measures the frames it plays each second, draws a ball that swings by the real time and a strip with a mark for each frame, so a lower rate shows as wider steps, and gives back the rate and the wait of the project when it ends.
 local display = require('haylen.display')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -16,10 +16,12 @@ FrameRate.margin = 48
 FrameRate.code = [[
 window.setFrameRate(30)  -- A calm screen saves battery.
 window.setFrameRate(0)   -- Every refresh of the display.
+window.setVsync(false)   -- Shows a frame without the wait for the refresh.
 print(window.frameRate(), display.current().refreshRate)]]
 
 function FrameRate:enter()
     self.previous = window.frameRate()
+    self.previousVsync = window.vsync()
     self.time = 0
     self.frames = {}
     self.marks = {}
@@ -31,12 +33,17 @@ function FrameRate:enter()
                 window.setFrameRate(tonumber(event.value))
                 self.frames = {}
             end}},
+            ui.toggle{id = 'vsync', text = 'Wait for the refresh', checked = self.previousVsync, onChange = function(event)
+                window.setVsync(event.checked)
+                self.frames = {}
+            end},
         },
     }
 end
 
 function FrameRate:exit()
     window.setFrameRate(self.previous)
+    window.setVsync(self.previousVsync)
     FrameRate.super.exit(self)
 end
 

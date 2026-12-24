@@ -84,6 +84,9 @@ class Runtime final {
     // Plays a frame every few refreshes of the display for a frame rate below its refresh, and asks Android for the refresh that suits the rate, or for the highest refresh of the display for 0. It runs on the frame thread.
     void setFrameRate(int framesPerSecond);
 
+    // Whether the surfaces of the window and its outputs wait for the refresh of the display from now on.
+    void setVsync(bool value) noexcept;
+
     // Caps the framebuffer pixels in each point of the window, or takes every pixel for 0, and reads the size of the window again.
     void setMaxPixelDensity(float cap);
 

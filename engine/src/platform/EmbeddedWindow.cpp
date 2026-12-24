@@ -91,6 +91,15 @@ bool EmbeddedWindow::isScreenKeptOn() const noexcept {
     return false;
 }
 
+bool EmbeddedWindow::isVsync() const noexcept {
+    return vsync;
+}
+
+// The app around it shows the frames, so the choice stays a value that the embedded app reads back.
+void EmbeddedWindow::setVsync(bool value) {
+    vsync = value;
+}
+
 float EmbeddedWindow::getMaxPixelDensity() const noexcept {
     return maxPixelDensity;
 }

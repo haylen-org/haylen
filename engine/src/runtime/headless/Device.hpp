@@ -221,6 +221,10 @@ class Device : public NativeWindow {
     void setFrameRate(int value) noexcept {
         frameRate = value;
     }
+    // Whether the frames wait for the refresh of the display, as the app asks.
+    void setVsync(bool value) noexcept {
+        vsync = value;
+    }
     void setMaxPixelDensity(float value) noexcept {
         maxPixelDensity = value;
     }
@@ -298,6 +302,7 @@ class Device : public NativeWindow {
     math::Vec2 windowSize;
     float dpiScale = 1.0F;
     float maxPixelDensity = 0.0F;
+    bool vsync = true;
     bool fullscreen = false;
     Window::Fullscreen fullscreenTarget;
     std::string title;

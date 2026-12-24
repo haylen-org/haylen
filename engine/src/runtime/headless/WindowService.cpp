@@ -111,6 +111,10 @@ void WindowService::setFrameRate(std::int32_t framesPerSecond) noexcept {
     device.setFrameRate(framesPerSecond);
 }
 
+void WindowService::setVsync(bool value) noexcept {
+    device.setVsync(value);
+}
+
 void WindowService::setMaxPixelDensity(float cap) noexcept {
     device.setMaxPixelDensity(cap);
 }

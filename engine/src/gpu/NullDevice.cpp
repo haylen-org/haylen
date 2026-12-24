@@ -1049,6 +1049,14 @@ void NullDevice::resizeSurface(const Surface::Size& size) {
     surfaceSize = size;
 }
 
+void NullDevice::setVsync(bool value) {
+    rules.requireNoPass();
+    surfaceVsync = value;
+    for (auto& [number, surface] : addedSurfaces) {
+        surface.vsync = value;
+    }
+}
+
 void NullDevice::detachSurface() {
     rules.releaseSurface(0);
 
@@ -1063,6 +1071,7 @@ void NullDevice::attachSurface(const Surface& surface) {
     SurfaceRules::checkSurface(features, surface);
     surfaceAttached = true;
     surfaceSize = surface.size;
+    surfaceVsync = surface.vsync;
     surfaceSamples = surface.sampleCount;
 }
 

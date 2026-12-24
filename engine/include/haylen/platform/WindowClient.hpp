@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a842a489feac9a7df35fe77dd61324f4a092a88fcaf2588ab78b2fd5b285ad39`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a477e8e118bc33d5392762b705e929f60b3349d312b8425594e3de02390f7e4d`.
 #pragma once
 
 #include <array>
@@ -307,6 +307,13 @@ class WindowClient final {
             return;
         }
         table->setFrameRate(self, framesPerSecond);
+    }
+
+    void setVsync(bool value) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setVsync(self, value);
     }
 
     void setMaxPixelDensity(float cap) const noexcept {

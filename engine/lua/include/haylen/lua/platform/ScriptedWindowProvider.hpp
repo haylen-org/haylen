@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `902ab50f863e31509a66802f432dea8327b2e436f3b828e95ab2d44bcaa55d54`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `249fa14b09c1ad769feeffebc73df6e73657595b20e1f822dcc7f9992c7bf590`.
 #pragma once
 
 #include <array>
@@ -366,6 +366,19 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
             // clang-format off
             runMethod("setFrameRate", [&](lua_State* L) {
                 haylen::lua::Stack::push(L, framesPerSecond);
+                callMethod(L, 1, 0);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+    }
+
+    void setVsync(bool value) noexcept override {
+        try {
+            // clang-format off
+            runMethod("setVsync", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, value);
                 callMethod(L, 1, 0);
             });
             // clang-format on

@@ -27,6 +27,11 @@ class Graphics final {
         settings = value;
     }
 
+    // Whether the surfaces that the graphics describe from now on wait for the refresh of the display.
+    void setVsync(bool value) noexcept {
+        settings.vsync = value;
+    }
+
     [[nodiscard]] gpu::Api getApi() const noexcept {
         return api;
     }

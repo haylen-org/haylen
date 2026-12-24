@@ -173,6 +173,10 @@ void WindowService::setFrameRate(std::int32_t framesPerSecond) noexcept {
     Runtime::find()->setFrameRate(framesPerSecond);
 }
 
+void WindowService::setVsync(bool value) noexcept {
+    Runtime::find()->getWindow().setVsync(value);
+}
+
 void WindowService::setMaxPixelDensity(float cap) noexcept {
     Window& window = Runtime::find()->getWindow();
     window.setMaxPixelDensity(cap);

@@ -51,6 +51,8 @@ class EmbeddedWindow final : public Window {
     [[nodiscard]] SystemGestures getSystemGestures() const noexcept override;
     void setSystemGestures(SystemGestures value) override;
     [[nodiscard]] bool isScreenKeptOn() const noexcept override;
+    [[nodiscard]] bool isVsync() const noexcept override;
+    void setVsync(bool value) override;
     [[nodiscard]] float getMaxPixelDensity() const noexcept override;
     void setMaxPixelDensity(float value) override;
     [[nodiscard]] TextInput& getTextInput() noexcept override;
@@ -92,6 +94,7 @@ class EmbeddedWindow final : public Window {
     EmbeddedRuntime::WindowRequests requests;
     SystemGestures systemGestures = SystemGestures::System;
     float maxPixelDensity = 0.0F;
+    bool vsync = true;
     bool takingFrames = true;
     bool resizable = false;
     bool transparent = false;

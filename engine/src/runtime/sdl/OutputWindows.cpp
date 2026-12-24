@@ -90,7 +90,6 @@ void OutputWindows::open(std::uint32_t number, const Display& display, const Out
     }
 
     entry.report.surface->sampleCount = main.getSampleCount();
-    entry.report.surface->vsync = main.isVsync();
 
     entry.placement = OutputPlacement(options.fullscreen);
     refresh(entry);
@@ -113,7 +112,17 @@ void OutputWindows::closeAll() noexcept {
 
 OutputReport OutputWindows::getReport(std::uint32_t number) const {
     const auto found = std::ranges::find(entries, number, &Entry::number);
-    return found != entries.end() ? found->report : OutputReport{.ending = Output::Ending::App};
+    if (found == entries.end()) {
+        return OutputReport{.ending = Output::Ending::App};
+    }
+
+    // An output waits for the display as the window of the app does now.
+    OutputReport report = found->report;
+    if (report.surface) {
+        report.surface->vsync = Runtime::find()->getWindow().isVsync();
+    }
+
+    return report;
 }
 
 void OutputWindows::renewGlContexts(const GlContext& context) {

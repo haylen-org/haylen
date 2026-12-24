@@ -1161,6 +1161,9 @@ class Device {
     // Makes the swapchain follow a new size of the drawable and of its window in pixels, from the next frame.
     virtual void resizeSurface(const Surface::Size& size) = 0;
 
+    // Makes the swapchains of the window and of every surface beyond it wait for the refresh of their display before they show a frame, or show it without the wait, from the next frame, since one surface that waits would hold back the others. A surface that comes later follows the `vsync` of its `Surface`. A device whose graphics API always waits says why in its code.
+    virtual void setVsync(bool value) = 0;
+
     // Lets go of the surface while the platform has none, such as an Android app in the background, and takes the new one when it comes back, keeping every object the device made. It lets go between a commit and the first swapchain pass of the next frame, since a frame that drew into the surface presents it. A frame without a surface records nothing into the swapchain.
     virtual void detachSurface() = 0;
     virtual void attachSurface(const Surface& surface) = 0;

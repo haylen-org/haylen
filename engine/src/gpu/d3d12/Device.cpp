@@ -3082,6 +3082,20 @@ void Device::resizeSurface(const Surface::Size& size) {
     }
 }
 
+void Device::setVsync(bool value) {
+    rules.requireNoPass();
+    for (const std::unique_ptr<SurfaceChain>& chain : chains) {
+        if (chain == nullptr || !chain->surface) {
+            continue;
+        }
+
+        chain->surface->vsync = value;
+        if (chain->swapchain != nullptr) {
+            chain->swapchain->setVsync(value);
+        }
+    }
+}
+
 void Device::detachSurface() {
     rules.releaseSurface(0);
     SurfaceChain& window = *chains.front();

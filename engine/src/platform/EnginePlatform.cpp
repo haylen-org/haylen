@@ -108,6 +108,7 @@ void EnginePlatform::applyWindowOptions() {
     // clang-format on
 
     window.setFrameRate(configured.frameRate);
+    window.setVsync(configured.vsync);
     window.setMaxPixelDensity(configured.maxPixelDensity);
     statusBarColor = configured.statusBarColor;
     window.setMousePassthrough(configured.mousePassthrough ? Window::Passthrough::Whole : Window::Passthrough::Off, {});

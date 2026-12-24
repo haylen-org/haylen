@@ -106,6 +106,8 @@ class PlainWindow : public platform::WindowProvider {
 
     void setFrameRate(std::int32_t) noexcept override {}
 
+    void setVsync(bool) noexcept override {}
+
     void setMaxPixelDensity(float) noexcept override {}
 
   private:

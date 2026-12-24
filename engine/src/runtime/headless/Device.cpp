@@ -132,7 +132,7 @@ void Device::openWindowFor(gpu::Api value) {
 
 // The null device draws into the window, while a device that a test made draws offscreen.
 GpuSurface Device::getSurface() const {
-    GpuSurface surface = ContractOutputs::write({.kind = gpu::SurfaceKind::Port, .size = getSurfaceSize(), .sampleCount = sampleCount, .vsync = true, .transparent = transparencySupported});
+    GpuSurface surface = ContractOutputs::write({.kind = gpu::SurfaceKind::Port, .size = getSurfaceSize(), .sampleCount = sampleCount, .vsync = vsync, .transparent = transparencySupported});
     surface.detached = static_cast<bool>(gpuDeviceMaker);
     return surface;
 }

@@ -4409,6 +4409,15 @@
           ]
         },
         {
+          "name": "setVsync",
+          "documentation": "Whether the frames wait for the refresh of the display, which the surfaces that the platform describes from now on carry. The engine then hands it to the GPU device.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "bool", "documentation": "Whether the frames wait."}
+          ]
+        },
+        {
           "name": "setMaxPixelDensity",
           "documentation": "Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, as `platform::PixelDensityCap` computes it. The engine then resizes the GPU device to the surface of the window.",
           "thread": "frame",

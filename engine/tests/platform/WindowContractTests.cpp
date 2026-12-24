@@ -124,6 +124,8 @@ class WindowContractTest : public ::testing::Test {
             frameRate = value;
         }
 
+        void setVsync(bool) noexcept override {}
+
         void setMaxPixelDensity(float) noexcept override {}
 
         SystemAnswer reply{.state = SystemAnswer::State::Granted};
