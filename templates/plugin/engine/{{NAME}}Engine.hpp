@@ -31,12 +31,12 @@ class {{NAME}}Engine final {
     static void cancel(void* self, std::uint64_t id);
 
     // Tells whether a native part of the plugin in the language of the platform answers its calls, such as its Swift part in the macOS app.
-    [[nodiscard]] bool hasPlatformPart() const;
+    HaylenResult findPlatformPart(bool& found, HaylenError* error) const;
     HaylenResult addHandler(HaylenError* error);
 
     // Answers `{{ID}}.echo` with the message it receives, and sends it to the app again as the `{{ID}}.echoed` event.
-    void echo(std::uint64_t call, const nlohmann::json& params) const;
-    void resolve(std::uint64_t call, bool ok, std::string_view json) const;
+    HaylenResult echo(std::uint64_t call, const nlohmann::json& params, HaylenError* error) const;
+    HaylenResult resolve(std::uint64_t call, bool ok, std::string_view json, HaylenError* error) const;
 
     HaylenObject log{};
     HaylenObject lifetimes{};

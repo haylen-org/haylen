@@ -53,8 +53,10 @@ HaylenResult {{NAME}}Engine::define(HaylenPluginDefinition* definition) {
 
 HaylenResult {{NAME}}Engine::start(void* self, const HaylenKernel*, HaylenError* error) {
     auto* plugin = static_cast<{{NAME}}Engine*>(self);
-    if (plugin->hasPlatformPart()) {
-        return HAYLEN_RESULT_OK;
+    bool answered = false;
+    const HaylenResult found = plugin->findPlatformPart(answered, error);
+    if (found != HAYLEN_RESULT_OK || answered) {
+        return found;
     }
 
     return plugin->addHandler(error);
@@ -90,8 +92,7 @@ HaylenResult {{NAME}}Engine::call(void* self, const HaylenPlatformNativeCallsCal
     const auto* plugin = static_cast<const {{NAME}}Engine*>(self);
     try {
         const std::string_view params(call->params.data, call->params.size);
-        plugin->echo(call->id, nlohmann::json::parse(params, nullptr, false));
-        return HAYLEN_RESULT_OK;
+        return plugin->echo(call->id, nlohmann::json::parse(params, nullptr, false), error);
     } catch (const std::exception& failure) {
         return {{NAME}}Contract::fail(error, failure.what());
     }
@@ -100,19 +101,22 @@ HaylenResult {{NAME}}Engine::call(void* self, const HaylenPlatformNativeCallsCal
 // The echo answers before a cancel of the app matters.
 void {{NAME}}Engine::cancel(void*, std::uint64_t) {}
 
-bool {{NAME}}Engine::hasPlatformPart() const {
+HaylenResult {{NAME}}Engine::findPlatformPart(bool& found, HaylenError* error) const {
+    found = false;
     if (calls.table == nullptr) {
-        return false;
+        return HAYLEN_RESULT_OK;
     }
 
     HaylenPlatformNativeCallsPlugins plugins{};
     plugins.header.type = HAYLEN_PLATFORM_NATIVE_CALLS_PLUGINS_TYPE;
-    if (static_cast<const HaylenPlatformNativeCallsTable*>(calls.table)->getPlugins(calls.self, &plugins, nullptr) != HAYLEN_RESULT_OK) {
-        return false;
+    const HaylenResult listed = static_cast<const HaylenPlatformNativeCallsTable*>(calls.table)->getPlugins(calls.self, &plugins, error);
+    if (listed != HAYLEN_RESULT_OK) {
+        return listed;
     }
 
     const std::span ids(plugins.ids, plugins.idsCount);
-    return std::ranges::any_of(ids, [](HaylenString id) { return std::string_view(id.data, id.size) == {{NAME}}Contract::kId; });
+    found = std::ranges::any_of(ids, [](HaylenString id) { return std::string_view(id.data, id.size) == {{NAME}}Contract::kId; });
+    return HAYLEN_RESULT_OK;
 }
 
 // Adds the handler under an owner that ends when the engine stops the part.
@@ -129,12 +133,12 @@ HaylenResult {{NAME}}Engine::addHandler(HaylenError* error) {
     return static_cast<const HaylenPlatformBridgeHandlersTable*>(handlers.table)->add(handlers.self, {{NAME}}Contract::text("{{ID}}.echo"), handler, owner, &handle, error);
 }
 
-void {{NAME}}Engine::echo(std::uint64_t call, const nlohmann::json& params) const {
+// The app hears a failure of the event as the failure of its call.
+HaylenResult {{NAME}}Engine::echo(std::uint64_t call, const nlohmann::json& params, HaylenError* error) const {
     const auto message = params.find("message");
     if (!params.is_object() || message == params.end() || !message->is_string()) {
         const nlohmann::json failure = {{"message", "The method \"{{ID}}.echo\" needs a \"message\" text."}, {"code", "invalidParams"}};
-        resolve(call, false, failure.dump());
-        return;
+        return resolve(call, false, failure.dump(), error);
     }
 
     const nlohmann::json echoed = {{"message", *message}};
@@ -143,17 +147,21 @@ void {{NAME}}Engine::echo(std::uint64_t call, const nlohmann::json& params) cons
     event.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
     event.name = {{NAME}}Contract::text("{{ID}}.echoed");
     event.payload = {{NAME}}Contract::text(json);
-    static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->emit(replies.self, &event, nullptr);
-    resolve(call, true, json);
+    const HaylenResult sent = static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->emit(replies.self, &event, error);
+    if (sent != HAYLEN_RESULT_OK) {
+        return sent;
+    }
+
+    return resolve(call, true, json, error);
 }
 
-void {{NAME}}Engine::resolve(std::uint64_t call, bool ok, std::string_view json) const {
+HaylenResult {{NAME}}Engine::resolve(std::uint64_t call, bool ok, std::string_view json, HaylenError* error) const {
     HaylenPlatformNativeRepliesReply reply{};
     reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
     reply.id = call;
     reply.ok = ok;
     reply.value = {{NAME}}Contract::text(json);
-    static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->resolve(replies.self, &reply, nullptr);
+    return static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->resolve(replies.self, &reply, error);
 }
 
 } // namespace {{SYMBOL}}
