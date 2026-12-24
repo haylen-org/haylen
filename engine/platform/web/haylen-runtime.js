@@ -1894,10 +1894,6 @@ class HaylenPageLink {
         this.callPage("lockOrientation", [id, value]);
     }
 
-    declareOrientation(value) {
-        this.callPage("declareOrientation", [value]);
-    }
-
     openOutput(number, display, title, fullscreen, width, height) {
         this.callPage("openOutput", [number, display, title, fullscreen, width, height]);
     }

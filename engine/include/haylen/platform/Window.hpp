@@ -165,7 +165,7 @@ class Window {
     // Returns `Landscape` or `Portrait`. Desktop windows always count as landscape.
     [[nodiscard]] virtual Orientation getOrientation() const = 0;
 
-    // Keeps the screen in the given orientations, or lets it turn freely again with `Any`, and answers like `setFullscreen`: with `Granted` once the window turned to an orientation of the lock, which iPhones and Android do, and at once for `Any`, and with `Unsupported` and the sentence that says why where the system keeps the orientation of the window itself, as iPadOS does for the windows that it turns and resizes, where the window does not turn, as on desktops, Mac Catalyst, TVs and headsets, and where a browser refuses the lock, which it does outside a fullscreen page. While a request of another owner decides the lock, the window answers `Denied` and takes the lock of the app once no request lasts.
+    // Keeps the screen in the given orientations, or lets it turn freely again with `Any`, and answers like `setFullscreen`: with `Granted` once the window turned to an orientation of the lock, which iPhones and Android do, and at once for `Any`, and with `Unsupported` and the sentence that says why where the system keeps the orientation of the window itself, as iPadOS does for the windows that it turns and resizes, where the window does not turn, as on desktops, Mac Catalyst, TVs and headsets, and where a browser refuses the lock, which it does outside a fullscreen page. Every app starts with the lock of the `orientation` of its `haylen.json`. While a request of another owner decides the lock, the window answers `Denied` and takes the lock of the app once no request lasts.
     void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
 
     // Adds a request of an orientation lock, which answers like `lockOrientation` once the window applied what the requests combine to.
@@ -303,6 +303,7 @@ class Window {
         Resource resource;
         Wanted wanted;
         core::Connection ending;
+        bool granted = false;
         bool ended = false;
     };
 

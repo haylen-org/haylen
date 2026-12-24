@@ -69,6 +69,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // What outlives the activity, which `HaylenProcess` keeps, so an activity that the system creates again applies it too.
     static final class State {
+        // The orientation that the engine asked for, as a value of `ActivityInfo.screenOrientation`. The one of the manifest holds until the engine asks for one.
+        private volatile int orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
         // The link that `HaylenLinkActivity` received while no activity ran, which the next activity of the process takes. A launch that brings an existing task to the front keeps the intent that the task started with, even when Android restores its activity after the end of the process, so the link waits here instead of in the intent. Only the main thread reaches it.
         private Intent pendingLink;
         // The launch arguments of the intent that started the activity, which the activity reads before the frame thread starts and before a link replaces its intent.
@@ -200,10 +202,18 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
         controller.hide(WindowInsetsCompat.Type.systemBars());
         controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        applyOrientation();
         launchedStatusBar = launchStatusBar();
         applyStatusBar();
         applySystemGestures();
         applyScreenKeptOn();
+    }
+
+    private void applyOrientation() {
+        int requested = state().orientation;
+        if (requested != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+            setRequestedOrientation(requested);
+        }
     }
 
     private void applyScreenKeptOn() {
@@ -427,13 +437,11 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine with 0 for landscape, 1 for portrait and 2 for any orientation, the values `haylen.json` gives the manifest.
     static void lockOrientation(int value) {
+        state().orientation = value == 0 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : value == 1 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
         HaylenActivity activity = HaylenBridge.activity();
-        if (activity == null) {
-            return;
+        if (activity != null) {
+            activity.runOnUiThread(activity::applyOrientation);
         }
-
-        int requested = value == 0 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : value == 1 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
-        activity.runOnUiThread(() -> activity.setRequestedOrientation(requested));
     }
 
     // Called from the frame thread of the engine with the value of `Window::StatusBar`, which follows the order of the names in `STATUS_BARS`.

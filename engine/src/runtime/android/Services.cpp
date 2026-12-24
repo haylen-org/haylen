@@ -260,19 +260,19 @@ DeviceScreenService::Functions Services::describeScreen(const std::shared_ptr<Ac
 }
 // clang-format on
 
-// The activity takes the orientation that the app asks for, except on a large screen where Android turns and resizes the window whatever the app asks, and the screen of a TV stays in landscape.
+// The activity takes the orientation that the app asks for, while the screen of a TV stays in landscape. On a large screen Android turns and resizes the window whatever the app asks, and the orientation holds again once the device shows the app on a smaller one, such as a foldable device that closes.
 void Services::lockOrientation(Activity& activity, Orientation value, const std::function<void(SystemAnswer answer)>& callback) {
     if (activity.isTelevision()) {
         callback({.state = SystemAnswer::State::Unsupported, .message = "The screen of a TV stays in landscape, so it takes no lock of its orientation."});
         return;
     }
 
+    activity.lockOrientation(static_cast<int>(value));
     if (value != Orientation::Any && activity.isWindowShapeFree()) {
         callback({.state = SystemAnswer::State::Unsupported, .message = "Android turns and resizes the window of an app on a large screen with the device and the person, so it ignores a lock of its orientation."});
         return;
     }
 
-    activity.lockOrientation(static_cast<int>(value));
     callback({.state = SystemAnswer::State::Granted});
 }
 

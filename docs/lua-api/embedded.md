@@ -104,7 +104,7 @@ An `EmbeddedRuntime` is an app that runs inside the app, which [`embedded.newRun
 | `fullscreen` | boolean | read | Whether the app asked for fullscreen, which holds for its surface, so the app around it may show the surface over the whole window. |
 | `cursor` | string | read | The cursor that the app shows over its surface, with the names of [`window.setCursor`](window.md#windowsetcursorname). |
 | `mouseMode` | string | read | `'normal'` or `'hidden'`, as the app asked for the pointer over its surface. |
-| `orientation` | string | read | The orientation that the app locked with [`window.lockOrientationAsync`](window.md#windowlockorientationasyncorientation-options), `'landscape'` or `'portrait'`, which the app around it turns the surface to, or `'any'` without a lock. |
+| `orientation` | string | read | The orientation of the app, `'landscape'`, `'portrait'` or `'any'`, which the app around it turns the surface to. It is the `orientation` of the `haylen.json` of the app once it started, until the app locks another with [`window.lockOrientationAsync`](window.md#windowlockorientationasyncorientation-options), and `'any'` before the first start. |
 
 | `recording` | boolean | read | Whether [`runtime:startRecording()`](#runtimestartrecording) records the input of the app. |
 | `playing` | boolean | read | Whether the app plays a recording. |

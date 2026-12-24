@@ -39,10 +39,6 @@ EM_JS(void, haylen_js_started, (const char* json), {
     Module.haylenRuntime.page.reportStarted(JSON.parse(UTF8ToString(json)));
 });
 
-EM_JS(void, haylen_js_declare_orientation, (int value), {
-    Module.haylenRuntime.page.declareOrientation(value);
-});
-
 EM_JS(double, haylen_js_project_budget, (int bytes), {
     const budget = Module.haylenRuntime.projectBudget;
     return bytes !== 0 ? budget.bytes : budget.files;
@@ -88,7 +84,6 @@ void Editor::hearError(std::string_view report) {
     Process::getCurrent().getCapabilities().get<Editor>().reportError(report);
 }
 
-// The page learns the orientation of `haylen.json` with the start of the app, so a handheld page held the other way asks the person to turn the device.
 // A frame without an engine, such as the empty screen of a stopped player, still answers the changes that the editor applied.
 void Editor::hear(const core::EmbeddingClient::Report& report) {
     core::Engine* engine = Player::getEngine();
@@ -118,7 +113,6 @@ void Editor::reportStarted(core::Engine& engine) {
     lastStats = emscripten_get_now();
     const core::AppConfig& config = engine.getConfig();
     const core::Json app{{"name", config.name}, {"identifier", config.identifier}, {"version", config.version}, {"build", config.build}};
-    haylen_js_declare_orientation(static_cast<int>(config.orientation));
     haylen_js_started(app.dump().c_str());
     const core::Json error = engine.getErrorRecord();
     for (const PendingRequest& pending : std::exchange(pendingRuns, {})) {

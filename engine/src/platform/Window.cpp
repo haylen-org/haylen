@@ -252,7 +252,16 @@ core::Connection Window::add(Resource resource, const Wanted& value, const core:
     });
     // clang-format on
 
-    apply(resource, std::move(answer));
+    // clang-format off
+    apply(resource, [held = std::weak_ptr<Request>(request), answer = std::move(answer)](SystemAnswer result) {
+        if (const std::shared_ptr<Request> asked = held.lock()) {
+            asked->granted = result.state == SystemAnswer::State::Granted;
+        }
+
+        answer(std::move(result));
+    });
+    // clang-format on
+
     return core::Connection(request);
 }
 
@@ -260,7 +269,7 @@ void Window::Request::disconnect() {
     window.end(*this);
 }
 
-// What the window applies once a request ended reaches no caller, so an answer that does not grant it goes to the log.
+// What the window applies once a request ended reaches no caller, so an answer that does not grant it goes to the log, unless the window never took the value of the request either.
 void Window::end(Request& request) noexcept {
     if (request.ended) {
         return;
@@ -272,8 +281,8 @@ void Window::end(Request& request) noexcept {
     std::erase_if(requests, [&request](const std::shared_ptr<Request>& held) { return held.get() == &request; });
 
     // clang-format off
-    std::function<void(SystemAnswer answer)> report = [](SystemAnswer answer) {
-        if (answer.state != SystemAnswer::State::Granted) {
+    std::function<void(SystemAnswer answer)> report = [granted = request.granted](SystemAnswer answer) {
+        if (granted && answer.state != SystemAnswer::State::Granted) {
             core::Log::warning("The window kept a value that a request of a plugin asked for after the request ended. {}", answer.message);
         }
     };

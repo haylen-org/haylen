@@ -20,7 +20,7 @@ platform::Orientation Orientation::get() {
     return UIInterfaceOrientationIsPortrait(orientation) ? platform::Orientation::Portrait : platform::Orientation::Landscape;
 }
 
-// UIKit refuses a request that it cannot serve during the call, as iPadOS does for a window that it turns and resizes, so a lock that UIKit took waits only for the turn of the window, and a lock to every orientation asks nothing of the window.
+// UIKit refuses a request that it cannot serve during the call, as iPadOS does for a window that it turns and resizes, so a lock that UIKit took waits only for the turn of the window, and a lock to every orientation asks nothing of the window. A lock that keeps the orientations as they are, such as the one that every app starts with, asks nothing either, since UIKit already holds the window in them.
 void Orientation::lock(platform::Orientation value, std::function<void(SystemAnswer answer)> callback) {
     answer({.state = SystemAnswer::State::Denied, .message = "A newer lock of the orientation replaced this one before the window turned."});
 
@@ -32,6 +32,11 @@ void Orientation::lock(platform::Orientation value, std::function<void(SystemAns
     pending = std::move(callback);
     if (value == platform::Orientation::Any) {
         answer({.state = SystemAnswer::State::Granted});
+        return;
+    }
+
+    if (mask == previous.get()) {
+        settle();
         return;
     }
 

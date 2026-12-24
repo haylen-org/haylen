@@ -459,7 +459,7 @@ Player& Player::getCurrent() noexcept {
     return *Process::getCurrent().getPlayer();
 }
 
-// Creates the application with the plugins of its engine and reads the package configuration with the sections that those plugins read, turning any failure into an app that shows the error. A package that opened stays with the failed app, so a restart tries it again, and an app in development restarts as soon as its files change.
+// Creates the application with the plugins of its engine and reads the package configuration with the sections that those plugins read, turning any failure into an app that shows the error in every orientation. A package that opened stays with the failed app, so a restart tries it again, and an app in development restarts as soon as its files change.
 Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& open) {
     App app;
     try {
@@ -484,6 +484,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
         }
 
         app.config = {};
+        app.config.orientation = Orientation::Any;
         failLoad(app, error);
     }
 
@@ -506,6 +507,7 @@ Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
     }
 
     App stopped{.package = std::move(source), .config = {}, .application = std::make_unique<StoppedApplication>(), .plugins = std::nullopt, .playing = false};
+    stopped.config.orientation = Orientation::Any;
     stopped.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *stopped.application, getKernel().getProgram().builtIns));
     return stopped;
 }

@@ -45,6 +45,29 @@ TEST_F(WindowRequestsTest, ALockOfAPluginHoldsOverTheLockOfTheAppUntilItsOwnerEn
     EXPECT_EQ(fixture.device().getOrientationLock(), Orientation::Landscape);
 }
 
+// Every app starts with the orientation of its own `haylen.json`, so a request that ends gives the window back to it, and an app that starts again, launches or comes back after another app never keeps the lock of the one before it.
+TEST_F(WindowRequestsTest, EveryAppStartsWithTheOrientationOfItsPackage) {
+    test::EngineFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "orientation": "landscape"})"}});
+    const auto getLock = [&fixture] { return fixture.device().getOrientationLock(); };
+    EXPECT_EQ(getLock(), Orientation::Landscape);
+
+    core::Connection request = fixture.engine().getWindow().addOrientationLock(Orientation::Portrait, core::Lifetime(), {});
+    EXPECT_EQ(getLock(), Orientation::Portrait);
+    request.disconnect();
+    EXPECT_EQ(getLock(), Orientation::Landscape);
+
+    fixture.engine().getWindow().lockOrientation(Orientation::Portrait, {});
+    fixture.restart();
+    fixture.frames(1);
+    EXPECT_EQ(getLock(), Orientation::Landscape);
+
+    fixture.launch({{"haylen.json", R"({"name": "Test Child", "identifier": "com.haylen.app.child", "orientation": "portrait"})"}});
+    EXPECT_EQ(getLock(), Orientation::Portrait);
+    fixture.engine().quit();
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().isLaunched(); }));
+    EXPECT_EQ(getLock(), Orientation::Landscape);
+}
+
 // The newest request decides the cursor and the status bar and the fastest rate wins, a removed request leaves the values of the app, and a request that the window cannot take fails with its code.
 TEST_F(WindowRequestsTest, RequestsCombineWithTheValuesOfTheAppByTheirRules) {
     test::EngineFixture fixture;

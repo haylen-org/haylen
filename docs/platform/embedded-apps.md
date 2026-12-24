@@ -54,7 +54,7 @@ It shares with the host the services of the process that every app shares: the s
 | Fullscreen | Kept in `runtime.fullscreen`, so the host may show the surface over its whole window, and granted. A fullscreen on a named display or in a mode is unsupported. |
 | Cursor | Kept in `runtime.cursor`, which a `runtimeView` shows while the pointer is over it. |
 | Mouse modes | `normal` and `hidden` are kept in `runtime.mouseMode`, and the modes that hold the pointer in place or inside the window are unsupported. |
-| Orientation lock | Kept in `runtime.orientation`, which the host turns the surface to. |
+| Orientation | The `orientation` of its `haylen.json`, or the lock it asked for, is kept in `runtime.orientation`, which the host turns the surface to. |
 | Keeping the screen on | Unsupported, since the screen belongs to the host. |
 
 Each change of these requests reaches the host as the event `window` of the runtime, with every request in one table, so the host follows a fullscreen without reading the properties in every frame.

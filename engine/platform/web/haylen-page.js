@@ -4171,14 +4171,13 @@ class HaylenClipboard {
     }
 }
 
-// The orientation of the app is the one it locked with `window.lockOrientationAsync`, or else the one of `haylen.json`, each as 0 for landscape, 1 for portrait and 2 for any. A phone or a tablet turns the screen for a native app, but a browser locks it only where the Screen Orientation API allows, which usually means a fullscreen page, so a handheld page held the other way shows the turn screen of the page shell until the device turns, while the app runs under it.
+// The orientation of the app is its lock, which the engine declares from the `orientation` of `haylen.json` as the app starts and which `window.lockOrientationAsync` changes, as 0 for landscape, 1 for portrait and 2 for any. A phone or a tablet turns the screen for a native app, but a browser locks it only where the Screen Orientation API allows, which usually means a fullscreen page, so a handheld page held the other way shows the turn screen of the page shell until the device turns, while the app runs under it.
 class HaylenOrientation {
     static kNames = ["landscape", "portrait", "any"];
 
     constructor(page) {
         this.page = page;
-        this.declared = 2;
-        this.locked = null;
+        this.wanted = 2;
         this.handheld = matchMedia("(hover: none) and (pointer: coarse)");
         this.turnShown = false;
     }
@@ -4189,12 +4188,8 @@ class HaylenOrientation {
         return type.startsWith("portrait") ? 1 : 0;
     }
 
-    wanted() {
-        return this.locked === null ? this.declared : this.locked;
-    }
-
     updateTurnScreen() {
-        const wanted = this.wanted();
+        const wanted = this.wanted;
         const turn = wanted !== 2 && this.handheld.matches && HaylenOrientation.current() !== wanted;
         if (turn === this.turnShown) {
             return;
@@ -4211,7 +4206,7 @@ class HaylenOrientation {
     // Browsers refuse the lock outside fullscreen pages on phones, which the turn screen then covers, so the page asks again whenever it enters fullscreen. It answers whether the browser took the lock, with a state of the vocabulary of `platform::SystemAnswer`.
     async apply() {
         const orientation = screen.orientation;
-        const wanted = this.wanted();
+        const wanted = this.wanted;
         this.updateTurnScreen();
         if (!orientation || !orientation.lock) {
             return { state: "unsupported", message: "The browser cannot lock the orientation of the screen, since it lacks the Screen Orientation API." };
@@ -4232,18 +4227,8 @@ class HaylenOrientation {
     }
 
     lock(id, value) {
-        this.locked = value;
+        this.wanted = value;
         this.page.gated.settle(id, () => this.apply());
-    }
-
-    // The engine declares the orientation of `haylen.json` once the app started, and an app that stops takes its lock with it.
-    declare(value) {
-        this.declared = value;
-        this.apply();
-    }
-
-    forgetLock() {
-        this.locked = null;
     }
 
     follow() {
@@ -6859,7 +6844,6 @@ class HaylenPage {
 
     // The app ended, with the status that its quit named, 0 unless it named another.
     reportStopped(status) {
-        this.screenOrientation.forgetLock();
         this.notify("onStopped", { status });
     }
 
@@ -7003,10 +6987,6 @@ class HaylenPage {
 
     lockOrientation(id, value) {
         this.screenOrientation.lock(id, value);
-    }
-
-    declareOrientation(value) {
-        this.screenOrientation.declare(value);
     }
 
     streamOpened(key, opened, room) {

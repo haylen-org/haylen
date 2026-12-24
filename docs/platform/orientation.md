@@ -31,7 +31,9 @@ The engine reads the shape of the window from the system. On an iPad it compares
 
 ## Locking the orientation
 
-The function `window.lockOrientationAsync` asks the system to keep the window in an orientation while the app runs, such as for a minigame played in portrait. It returns a promise, which resolves once the system turned the window, or rejects with the code `'unsupported'` and the reason where the system keeps the orientation of the window itself.
+Every app starts with the lock of the `orientation` of its `haylen.json`, on every platform. An app that starts again and an app that another app launches each take their own, and the app that launched the other one takes its own back when it returns. A screen that tells that an app did not load turns freely.
+
+The function `window.lockOrientationAsync` changes the lock of the app. It asks the system to keep the window in an orientation while the app runs, such as for a minigame played in portrait. It returns a promise, which resolves once the system turned the window, or rejects with the code `'unsupported'` and the reason where the system keeps the orientation of the window itself.
 
 ```lua
 local async = require('async')
@@ -49,8 +51,8 @@ end)
 | --- | --- |
 | iPhone | UIKit turns the screen at once, and the promise resolves once it turned. |
 | iPad | iPadOS refuses it for the windows that it turns and resizes, so the promise rejects with the reason of the system. |
-| Android phone | The activity takes the orientation, and the promise resolves. |
-| Android large screen | Android ignores it for an app that is no game, so the promise rejects without asking. |
+| Android phone | The activity takes the orientation, and the promise resolves. An activity that the system creates again while the app runs takes it too. |
+| Android large screen | Android ignores it for an app that is no game, so the promise rejects. The lock holds once a foldable device closes and shows the app on its small screen. |
 | Android TV | The screen stays in landscape, so the promise rejects. |
 | Web | The Screen Orientation API locks a fullscreen page on a phone or a tablet, and the promise rejects where the browser refuses it. |
 | Desktops, Mac Catalyst, Apple TV and Apple Vision Pro | The window does not turn, so the promise rejects. |
@@ -59,7 +61,7 @@ The lock `'any'` lets the window turn freely again, and resolves at once on iPho
 
 ## Requests of other owners
 
-The orientation lock, like the status bar, fullscreen, the mouse, the cursor, the frame rate and keeping the screen on, is a resource of the device that the app shares with its plugins. The lock of `window.lockOrientationAsync` is the lock of the app, and a plugin or a part of the app that needs another lock for a while adds a request with an owner, which lasts until the owner ends. The newest request that lasts decides the lock, and the lock of the app comes back once no request lasts, while a lock of the app that a request holds rejects with the code `'denied'`. The [reference](../lua-api/window.md#requests-of-other-owners) lists the rule of every resource.
+The orientation lock, like the status bar, fullscreen, the mouse, the cursor, the frame rate and keeping the screen on, is a resource of the device that the app shares with its plugins. The lock of the app is the `orientation` of its `haylen.json`, or the last one that `window.lockOrientationAsync` asked for, and a plugin or a part of the app that needs another lock for a while adds a request with an owner, which lasts until the owner ends. The newest request that lasts decides the lock, and the lock of the app comes back once no request lasts, while a lock of the app that a request holds rejects with the code `'denied'`. The [reference](../lua-api/window.md#requests-of-other-owners) lists the rule of every resource.
 
 ```lua
 local window = require('haylen.window')

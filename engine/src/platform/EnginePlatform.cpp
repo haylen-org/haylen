@@ -80,7 +80,7 @@ void EnginePlatform::readWindow() {
     ambient = window.getAmbient();
 }
 
-// Every start applies the window options of haylen.json again, so an app that restarts from its package gets the window it asks for, with the mouse, the cursor and the keyboard as a new window has them. The position only applies when the window opens, so a restart leaves the window where the player moved it.
+// Every start applies the window options of haylen.json again, so an app that restarts from its package gets the window it asks for in its own orientation, with the mouse, the cursor and the keyboard as a new window has them. The position only applies when the window opens, so a restart leaves the window where the player moved it.
 void EnginePlatform::applyWindowOptions() {
     const core::AppConfig::Window& configured = state.config.window;
     Window& window = state.window;
@@ -94,6 +94,9 @@ void EnginePlatform::applyWindowOptions() {
     window.setFocusable(configured.focusable);
     window.setStatusBar(configured.statusBar);
     window.setSystemGestures(configured.systemGestures);
+
+    // A platform that keeps the orientation of the window itself refuses the lock, and the viewport fits the design of the app into the window there.
+    window.lockOrientation(state.config.orientation, {});
     platformOutputs.setExternalDisplays(configured.externalDisplays);
 
     // clang-format off

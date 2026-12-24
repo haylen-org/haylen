@@ -374,9 +374,10 @@ TEST_F(EmbeddedRuntimeTest, FindsEachAppByItsNumber) {
     EXPECT_EQ(runtimes.find(id), nullptr);
 }
 
-// The app around it hears what the app asks of its window once it changes.
+// The app around it hears the orientation of the app as it starts and what the app asks of its window once it changes.
 TEST_F(EmbeddedRuntimeTest, ReportsWhatTheAppAsksOfItsWindow) {
     std::vector<std::string> titles;
+    std::vector<Orientation> orientations;
     // clang-format off
     onUpdate = [this](core::Engine& engine) {
         if (updates == 2) {
@@ -384,13 +385,19 @@ TEST_F(EmbeddedRuntimeTest, ReportsWhatTheAppAsksOfItsWindow) {
         }
     };
     // clang-format on
-    const std::shared_ptr<EmbeddedRuntime> runtime = create();
-    runtime->windowRequested.connect([&titles](const EmbeddedRuntime::WindowRequests& requests) { titles.push_back(requests.title); });
+    const std::shared_ptr<EmbeddedRuntime> runtime = create(R"({"name": "Test Child", "identifier": "com.haylen.app.child", "orientation": "portrait"})");
+    // clang-format off
+    runtime->windowRequested.connect([&](const EmbeddedRuntime::WindowRequests& requests) {
+        titles.push_back(requests.title);
+        orientations.push_back(requests.orientation);
+    });
+    // clang-format on
     runtime->start();
 
-    ASSERT_TRUE(app.frameUntil([&titles] { return !titles.empty(); }));
+    ASSERT_TRUE(app.frameUntil([&titles] { return titles.size() == 2; }));
     app.frames(2);
-    EXPECT_EQ(titles, std::vector<std::string>{"Racer"});
+    EXPECT_EQ(titles, (std::vector<std::string>{"", "Racer"}));
+    EXPECT_EQ(orientations, (std::vector<Orientation>{Orientation::Portrait, Orientation::Portrait}));
     EXPECT_EQ(runtime->getWindowRequests().title, "Racer");
 }
 

@@ -13,7 +13,7 @@
 
 namespace haylen::platform::apple {
 
-// The orientation of the screen of an iPhone or iPad. Until an app locks it, the orientations of its `haylen.json` apply on an iPhone, and every orientation on an iPad, whose system turns and resizes the window of every app.
+// The orientation of the screen of an iPhone or iPad. Until the app locks another, the orientations of its `haylen.json` apply on an iPhone, and every orientation on an iPad, whose system turns and resizes the window of every app and refuses each lock.
 class Orientation final {
   public:
     [[nodiscard]] static platform::Orientation get();
