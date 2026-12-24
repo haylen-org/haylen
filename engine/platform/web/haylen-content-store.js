@@ -143,14 +143,14 @@ class HaylenContentStore {
 
         try {
             if (!HaylenContentStore.kOperations.has(message.op)) {
-                throw new Error("The content store has no operation \"" + message.op + "\".");
+                throw new Error("The runtime and its file \"haylen-content-store.js\" come from different builds of Haylen, since the file does not know the change \"" + message.op + "\". Upload every file of the runtime from one build and load the page again.");
             }
 
             const result = (await this[message.op](message)) || {};
             const transfer = result.bytes ? [result.bytes.buffer] : result.files ? result.files.map((file) => file.bytes.buffer) : [];
             self.postMessage({ op: message.op, id: message.id, size: message.size, ok: true, ...result }, transfer);
         } catch (error) {
-            const failure = { quota: error.name === "QuotaExceededError", message: String(error.message || error) };
+            const failure = { quota: error.name === "QuotaExceededError", held: error.name === "NoModificationAllowedError", message: String(error.message || error) };
             if (HaylenContentStore.kChanges.has(message.op)) {
                 this.refused = failure;
             }

@@ -3,7 +3,7 @@ class HaylenWorker {
     static receive(event) {
         const message = event.data;
         if (message.type !== "start") {
-            throw new Error("The worker of the runtime received the message \"" + message.type + "\" before it started.");
+            throw new Error("The page and the worker of the runtime come from different builds of Haylen, since the page sent \"" + message.type + "\" before it started the worker. Upload every file of the runtime from one build and load the page again.");
         }
 
         const { wasmBinary, ...options } = message.options;

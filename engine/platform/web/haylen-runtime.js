@@ -7,7 +7,7 @@ class HaylenEngineCalls {
     static allocate(size) {
         const address = Module._malloc(size);
         if (address === 0) {
-            throw new Error("The runtime could not reserve " + size + " bytes of WebAssembly memory.");
+            throw new Error("The app ran out of memory, since the page has no room for " + size + " more bytes that it hands the app. Load smaller files, or let go of what the app no longer uses.");
         }
 
         return address;
@@ -141,7 +141,7 @@ class HaylenEditorHost {
                     }
 
                     if (!HaylenEditorHost.kMethods.includes(method)) {
-                        throw HaylenEngineCalls.failure("invalidRequest", "The editor has no request \"" + method + "\".");
+                        throw HaylenEngineCalls.failure("invalidRequest", "The editor has no request \"" + method + "\". It takes \"" + HaylenEditorHost.kMethods.join("\", \"") + "\".");
                     }
 
                     Promise.resolve(this[method](request, params)).then((result) => resolve({ request, ...result }), (error) => reject(HaylenEngineCalls.describe(error)));
@@ -238,7 +238,7 @@ class HaylenEditorHost {
     // A write carries its content as a string, which goes as UTF-8, or as bytes, an `ArrayBuffer` or a view of one.
     static encodeEdits(operations) {
         if (!Array.isArray(operations)) {
-            throw HaylenEngineCalls.failure("invalidRequest", "The edits of a batch are a list of operations.");
+            throw HaylenEngineCalls.failure("invalidRequest", "The request \"edit\" needs its \"operations\" as a list, each a \"write\", a \"remove\" or a \"rename\".");
         }
 
         const buffers = [];
@@ -506,7 +506,7 @@ class HaylenSockets {
 
         socket.binaryType = "arraybuffer";
         socket.onopen = () => HaylenSockets.report(id, "haylen_web_socket_opened", ["string"], [socket.protocol]);
-        socket.onerror = () => HaylenSockets.report(id, "haylen_web_socket_failed", ["string"], ["The WebSocket connection to \"" + url + "\" failed."]);
+        socket.onerror = () => HaylenSockets.report(id, "haylen_web_socket_failed", ["string"], ["The WebSocket connection to \"" + url + "\" failed. A browser hides the reason from the app, and its console may show it."]);
         socket.onclose = (event) => {
             this.open.delete(id);
             HaylenSockets.report(id, "haylen_web_socket_closed", ["number", "string"], [event.code, event.reason]);
@@ -1082,7 +1082,7 @@ class HaylenContentStoreLink {
         this.worker.onmessage = (event) => this.receive(event.data);
         const store = await this.ask({ op: "open", identifier });
         if (!store.ok) {
-            console.warn("The downloaded content of the app is held by another tab or the browser refused it, so this visit keeps its downloads in memory: " + store.message);
+            console.warn(store.held ? "Another tab of this site holds the downloaded content of the app, so this visit keeps its downloads in memory. Close the other tab and load this page again to keep them." : "The browser did not open the downloaded content of the app, so this visit keeps its downloads in memory: " + store.message);
             if (this.worker) {
                 this.worker.terminate();
                 this.worker = null;
@@ -1237,12 +1237,12 @@ class HaylenDownloads {
 
         Module.instantiateWasm = (imports, receive) => {
             const supplied = Module.wasmBinary;
-            const source = supplied ? "the supplied bytes" : findWasmBinary();
-            const bytes = supplied ? Promise.resolve(supplied) : this.fetch(source);
+            const address = supplied ? null : findWasmBinary();
+            const bytes = supplied ? Promise.resolve(supplied) : this.fetch(address);
             bytes
                 .then((bytes) => WebAssembly.instantiate(bytes, imports))
                 .then((result) => receive(result.instance))
-                .catch((error) => this.runtime.refuseStart("The WebAssembly module could not be loaded from " + source + ": " + error.message));
+                .catch((error) => this.runtime.refuseStart("The WebAssembly module " + (supplied ? "that the page handed over" : "\"" + address + "\"") + " did not load: " + error.message + ". Update the browser, or upload every file of the runtime again."));
         };
     }
 
@@ -1404,7 +1404,7 @@ class HaylenUserData {
     }
 
     static write() {
-        return new Promise((resolve, reject) => FS.syncfs(false, (error) => (error ? reject(HaylenEngineCalls.failure("failed", "Saving user data failed: " + error)) : resolve())));
+        return new Promise((resolve, reject) => FS.syncfs(false, (error) => (error ? reject(HaylenEngineCalls.failure("failed", "The browser did not save the user data of this page, so the next visit finds it as it was before: " + (error.message || error))) : resolve())));
     }
 
     // The runtime that ends lets the next one, in this tab or another, take the user data.
@@ -2128,7 +2128,7 @@ class HaylenPageLink {
             this.outputCanvases.set(message.number, message.canvas);
             return;
         default:
-            throw new Error("The page sent the worker of the runtime the unknown message \"" + message.type + "\".");
+            throw new Error("The page and the worker of the runtime come from different builds of Haylen, since the worker does not know the message \"" + message.type + "\" of the page. Upload every file of the runtime from one build and load the page again.");
         }
     }
 

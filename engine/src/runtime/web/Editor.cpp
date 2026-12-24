@@ -240,7 +240,7 @@ std::string Editor::readPath(const core::Json& operation, const char* key) {
 std::vector<Editor::Edit> Editor::readEdits(const char* operations, std::span<const std::vector<std::byte>> contents) {
     const core::Json list = core::Json::parse(operations, nullptr, false);
     if (!list.is_array()) {
-        throw Call::Error("invalidRequest", "The edits of a batch are a list of operations.");
+        throw Call::Error("invalidRequest", "The request \"edit\" needs its \"operations\" as a list, each a \"write\", a \"remove\" or a \"rename\".");
     }
 
     std::vector<Edit> edits;

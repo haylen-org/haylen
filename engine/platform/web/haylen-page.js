@@ -132,7 +132,7 @@ class HaylenDevice {
             this.followBattery(options);
             return;
         default:
-            throw new Error("The engine asked the page to follow \"" + report + "\", which is no report of the system that the page knows.");
+            throw new Error("The page and the runtime come from different builds of Haylen, since the page cannot follow \"" + report + "\" for the app. Upload every file of the runtime from one build and load the page again.");
         }
     }
 
@@ -765,7 +765,7 @@ class HaylenPlugins {
     async importModules(address) {
         const response = await fetch(address);
         if (!response.ok) {
-            throw new Error("The list of the plugins \"" + address.href + "\" could not be downloaded, and the server answered " + response.status + ".");
+            throw new Error("The list of the plugins \"" + address.href + "\" could not be downloaded, and the server answered " + response.status + ". Upload every file of the site again.");
         }
 
         const { plugins } = await response.json();
@@ -4587,7 +4587,7 @@ class HaylenPeerConnections {
         connection.onconnectionstatechange = () => {
             if (connection.connectionState === "failed") {
                 const opened = entry.open === entry.channels.length;
-                this.fail(id, opened ? "The WebRTC connection heard nothing of the other player any more, such as after a loss of the network." : "The WebRTC connection found no way to the other player, such as through a TURN server.");
+                this.fail(id, opened ? "The WebRTC connection to the other player was lost, such as when one of the two lost the network." : "The WebRTC connection found no way between the networks of the two players. Some networks let players meet only through a TURN server, which \"iceServers\" names.");
             }
         };
         entry.channels = HaylenPeerConnections.kChannels.map((options, channel) => {
@@ -6963,7 +6963,7 @@ class HaylenWorkerBridge {
         const owner = names.slice(0, -1).reduce((value, name) => value[name], this.page);
         const name = names[names.length - 1];
         if (typeof owner[name] !== "function") {
-            throw new Error("The worker of the runtime called the unknown function \"" + path + "\" of the page.");
+            throw new Error("The page and the worker of the runtime come from different builds of Haylen, since the page has no \"" + path + "\" that the worker asks for. Upload every file of the runtime from one build and load the page again.");
         }
 
         owner[name](...values);
@@ -6987,7 +6987,7 @@ class HaylenWorkerBridge {
             this.heartbeat = performance.now();
             return;
         default:
-            throw new Error("The worker of the runtime sent the unknown message \"" + message.type + "\".");
+            throw new Error("The page and the worker of the runtime come from different builds of Haylen, since the page does not know the message \"" + message.type + "\" of the worker. Upload every file of the runtime from one build and load the page again.");
         }
     }
 
@@ -6999,7 +6999,7 @@ class HaylenWorkerBridge {
             return;
         }
 
-        this.refuseStart(event.message ? "The worker of the runtime failed before it started: " + event.message : "The script \"haylen-worker.js\" of the worker could not be loaded from next to the runtime script.");
+        this.refuseStart(event.message ? "The worker of the runtime failed before it started: " + event.message : "The script \"haylen-worker.js\" of the runtime did not load. Upload it next to \"haylen-page.js\", from the same build, and load the page again.");
     }
 
     // Nothing starts without the worker, so the page and every request of the editor hear why.

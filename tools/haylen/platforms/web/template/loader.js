@@ -215,7 +215,7 @@ class HaylenLoader {
         const config = this.config;
         const compressed = config.wasmEncoding === "gzip";
         if (!compressed && config.wasmEncoding !== "identity") {
-            throw new Error("The WebAssembly encoding must be \"identity\" or \"gzip\".");
+            throw new Error("The \"wasmEncoding\" of the file \"config.json\" is \"" + config.wasmEncoding + "\", which the page does not know. Write \"identity\" or \"gzip\".");
         }
         if (compressed && typeof DecompressionStream !== "function") {
             throw new Error("This browser cannot decompress the WebAssembly module. Update the browser to run this app.");
@@ -228,14 +228,16 @@ class HaylenLoader {
         const downloads = this.downloadAll([{ url: this.addressOf(moduleFile), size: config.sizes[moduleFile] }, ...files]);
         const [runtime, ...packageFiles] = await downloads;
         const decoded = compressed ? new Blob([runtime]).stream().pipeThrough(new DecompressionStream("gzip")) : null;
-        const wasm = decoded === null ? runtime : new Uint8Array(await new Response(decoded).arrayBuffer());
+        const wasm = decoded === null ? runtime : new Uint8Array(await new Response(decoded).arrayBuffer().catch(() => {
+            throw new Error("The file \"" + moduleFile + "\" arrived as something else than gzip data. Upload it again, and let the server send it without the header \"Content-Encoding\".");
+        }));
         if (Module.haylen.hosting === "worker") {
             Module.wasmBinary = wasm;
         } else {
             Module.instantiateWasm = (imports, receive) => {
                 WebAssembly.instantiate(wasm, imports).then(
                     (result) => receive(result.instance),
-                    (error) => this.splash.fail("The app could not be loaded.", String(error.message || error)),
+                    (error) => this.splash.fail("The app could not be loaded.", "The browser could not run the file \"" + moduleFile + "\": " + (error.message || error) + ". Update the browser, or upload every file of the site again."),
                 );
             };
         }
