@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <exception>
 #include <memory>
 #include <utility>
 
@@ -124,8 +125,14 @@ void DistanceField2DBinding::settleBuild(haylen::core::Engine& engine, const lua
         return;
     }
 
-    if (field->take(std::move(*result.getValue()))) {
-        field->upload(engine.getGraphics());
+    // A texture that finds no room on the device rejects the promise like a build that failed.
+    try {
+        if (field->take(std::move(*result.getValue()))) {
+            field->upload(engine.getGraphics());
+        }
+    } catch (const std::exception& error) {
+        promise.reject(haylen::core::Failure::from(error));
+        return;
     }
 
     promise.resolveWith([field](lua_State* state) { lua::Userdata::emplace<haylen::graphics2d::DistanceField2D>(state, field); });
