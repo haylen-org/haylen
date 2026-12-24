@@ -60,6 +60,7 @@ A link to someone or something the app lacks, such as `haylenphotos://post/9999`
 | Move between controls, cells and tabs | The arrows and Tab, or the pointer | The directional pad and the left stick | A tap | The directions |
 | Press | Enter, Space or a click | The south button | A tap | Select or a click |
 | Step through the stories | The left and right arrows, or a click on the picture | The directional pad and the left stick | A tap on the picture | The directions |
+| Go from a story to its reply | The down arrow, or a click | Down on the directional pad or the left stick | A tap | Down |
 | Hold a story | A press on the picture | | A press on the picture | |
 | Go back | Escape or the back button | The east button | The back button | Back or Menu |
 

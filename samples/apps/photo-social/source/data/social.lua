@@ -115,7 +115,7 @@ function Social.build()
             local photo = Photos.list[(index * 3 + frame * 5) % #Photos.list + 1]
             frames[frame] = {image = Photos.look(photo.id, frame % 2 == 0 and 'close' or 'full'), note = random:pick(Social.storyNotes) or ''}
         end
-        Social.stories[index] = {id = 'story-' .. person.id, type = 'story', person = person.id, name = person.handle, avatar = person.avatar, frames = frames, seen = false, ring = 'images/ring.svg', age = random:pick({'1 hour', '3 hours', '6 hours', '12 hours'})}
+        Social.stories[index] = {id = 'story-' .. person.id, type = 'story', person = person.id, name = person.handle, avatar = person.avatar, frames = frames, seen = false, liked = false, ring = 'images/ring.svg', age = random:pick({'1 hour', '3 hours', '6 hours', '12 hours'})}
     end
 end
 

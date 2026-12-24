@@ -1,4 +1,4 @@
--- The stories, full screen: every picture of a person shows for five seconds under bars that fill as it plays, then the next one, then the stories of the next person. A tap on the left third goes back and anywhere else goes on, a press holds the story, the arrows, the directional pad and a remote step through it while it has the focus, and the field at the bottom replies in the direct messages. A phone shows the pictures from edge to edge, and a wide window shows them in a tall frame with arrows beside it.
+-- The stories, full screen: every picture of a person shows for five seconds under bars that fill as it plays, then the next one, then the stories of the next person. A tap on the left third goes back and anywhere else goes on, a press holds the story, the arrows, the directional pad and a remote step through it while it has the focus and go down to the reply, and the field at the bottom replies in the direct messages. A phone shows the pictures from edge to edge, and a wide window shows them in a tall frame with arrows beside it.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')
@@ -32,7 +32,9 @@ function Story:appear()
     window.setStatusBar('light')
 end
 
+-- The parts of the new layout start without a press or the keyboard, so a story that either one held plays on.
 function Story:layoutChanged(wide)
+    self.held, self.typing = false, false
     self.gui:replaceChildren('root', {self:stage(wide), self:closeButton(wide)})
     self:showStory()
     self.gui:command('area', 'focus')
@@ -121,7 +123,7 @@ function Story:overlay(wide)
         ui.label{id = 'note', text = '', font = 'title', color = 'onAccent', outline = '#73000000', outlineWidth = 3, textAlign = 'center', align = 'stretch'},
         ui.spacer{grow = 1},
         ui.row{gap = space.xs,
-            ui.textField{id = 'reply', placeholder = 'Send a message', grow = 1, returnKey = 'send', style = Story.field,
+            ui.textField{id = 'reply', value = self.draft or '', placeholder = 'Send a message', grow = 1, returnKey = 'send', style = Story.field,
                 onFocus = function()
                     self.typing = true
                 end,
@@ -162,8 +164,7 @@ function Story:showStory()
     self.gui:set('name', {text = person.handle})
     self.gui:set('age', {text = story.age .. ' ago'})
     self.gui:set('reply', {placeholder = 'Reply to ' .. person.handle})
-    self.liked = false
-    self.gui:set('like', {icon = Shell.icon('heart')})
+    self:showLike()
     self:showFrame()
 end
 
@@ -205,8 +206,13 @@ function Story:previous()
 end
 
 function Story:toggleLike()
-    self.liked = not self.liked
-    self.gui:set('like', {icon = Shell.icon(self.liked and 'heart-filled' or 'heart')})
+    local story = self:story()
+    story.liked = not story.liked
+    self:showLike()
+end
+
+function Story:showLike()
+    self.gui:set('like', {icon = Shell.icon(self:story().liked and 'heart-filled' or 'heart')})
 end
 
 function Story:reply(text)
@@ -234,6 +240,8 @@ function Story:update(dt)
             self:next()
         elseif input.pressed('storyPrevious') then
             self:previous()
+        elseif input.pressed('storyReply') then
+            self.gui:command('reply', 'focus')
         end
     end
     if self.held or self.typing or self.exiting then
@@ -258,6 +266,5 @@ function Story:disappear()
     self.exiting = true
     window.setStatusBar(self.appStatusBar)
 end
-
 
 return Story

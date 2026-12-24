@@ -12,9 +12,10 @@ local Photos = require('photos')
 local Shell = require('shell')
 local Tour = require('tour')
 
--- The arrows, the directional pad and the left stick step through the stories while their picture has the focus.
+-- The arrows, the directional pad and the left stick step through the stories while their picture has the focus, and go down to the reply under it.
 input.defineAction({name = 'storyPrevious', type = 'button', bindings = {'key:left', 'button:dpadLeft', 'axis:leftX-'}})
 input.defineAction({name = 'storyNext', type = 'button', bindings = {'key:right', 'button:dpadRight', 'axis:leftX+'}})
+input.defineAction({name = 'storyReply', type = 'button', bindings = {'key:down', 'button:dpadDown', 'axis:leftY+'}})
 
 -- The interface keeps its size in points on every screen, and a television, seen from the couch, draws it half as large again.
 if system.info().deviceKind == 'tv' then

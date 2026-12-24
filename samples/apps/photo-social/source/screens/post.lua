@@ -127,7 +127,7 @@ function Post:commentBar()
     local space = Style.space
     return ui.row{gap = space.s, padding = {space.s, space.m},
         ui.avatar{image = Social.me.avatar, size = Style.size.avatarSmall},
-        ui.textField{id = 'draft', placeholder = 'Add a comment for ' .. self.post.authorName, grow = 1, returnKey = 'send', maxLength = 300, style = {metrics = {controlRadius = Style.radius.field}},
+        ui.textField{id = 'draft', value = self.draft or '', placeholder = 'Add a comment for ' .. self.post.authorName, grow = 1, returnKey = 'send', maxLength = 300, style = {metrics = {controlRadius = Style.radius.field}},
             onChange = function(event)
                 self.draft = event.value
             end,
