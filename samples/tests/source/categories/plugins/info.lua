@@ -21,7 +21,7 @@ function Info:enter()
     self:frame{
         hint = 'Every other test of the category needs the native part that this one reports.',
         controls = {
-            ui.label{text = 'The platform reports the plugins whose native part it loaded: the Apple runtime the classes that the "plugin.json" files of the bundled package name, the Android library the classes of the manifest, the web page the modules of "config.json", and the desktops the libraries that declared themselves with "registerPlugin".', color = 'textMuted', font = 'caption'},
+            ui.label{text = 'The platform reports the plugins whose native part it loaded: the classes that "haylen-plugins.json" of the app names on Apple platforms and Android, the web modules that it names on the web, and the engine parts on Windows, on Linux and in the desktop player.', color = 'textMuted', font = 'caption'},
         },
         showcase = {
             ui.card{grow = 1, align = 'stretch', gap = 12,

@@ -86,7 +86,6 @@ function DataViews:stream()
     end
 end
 
--- Fills a view in Lua, which the native part sums and marks in place, so the mark reaches Lua through the same memory and not through the answer.
 -- The bytes in hexadecimal, such as "4E 41 54".
 function DataViews.hex(bytes)
     local parts = {}
@@ -96,6 +95,7 @@ function DataViews.hex(bytes)
     return table.concat(parts, ' ')
 end
 
+-- Fills a view in Lua, which the native part sums and marks in place, so the mark reaches Lua through the same memory and not through the answer.
 function DataViews:share()
     self.results:set('shared', 'waiting', DataViews.sharedName, string.format('Sharing a view of %d bytes.', DataViews.viewSize))
     local view = dataview.new(DataViews.viewSize)
