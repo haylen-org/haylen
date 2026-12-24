@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `22c7a536c1a8e635dc462384d8aac116d357ce4219f79188c697357977d7d77f`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `b6ba08774c6247e76d4554355501fb49282bc9071231614a1cb05b4e64a6c683`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -158,7 +158,7 @@ typedef struct HaylenTweensTweensTable {
     HaylenResult (*animateTrack)(void* self, HaylenObject track, HaylenCallback finished, const HaylenTweensTweensOptions* options, HaylenHandle* result, HaylenError* error);
     // Cancels a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call.
     HaylenResult (*cancel)(void* self, HaylenHandle tween, HaylenError* error);
-    // Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call.
+    // Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call. A tween that repeats forever has no end and plays on.
     HaylenResult (*complete)(void* self, HaylenHandle tween, HaylenError* error);
     // Pauses a tween where it is.
     HaylenResult (*pause)(void* self, HaylenHandle tween, HaylenError* error);
@@ -178,11 +178,11 @@ typedef struct HaylenTweensTweensTable {
     HaylenResult (*getState)(void* self, HaylenHandle tween, HaylenTweensTweensState* result, HaylenError* error);
     // Cancels every tween with the tag. A callback of a tween that fails as it hears the end fails the call.
     HaylenResult (*cancelTag)(void* self, HaylenString tag, HaylenError* error);
-    // Plays a tween that its maker built whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update.
+    // Plays a tween that the engine made whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update. Fails with `unsupported` for a tween that a plugin implements itself, which animates through `animate` and `animateTrack`.
     HaylenResult (*play)(void* self, HaylenObject tween, HaylenHandle* result, HaylenError* error);
     // Makes a tween the only one that animates its fields, so every other tween gives up the same fields of the same targets and a tween left with nothing to animate is cancelled.
     HaylenResult (*overwrite)(void* self, HaylenHandle tween, HaylenError* error);
-    // Moves every tween with the tag to its end at once. A callback of a tween that fails as it hears the end fails the call.
+    // Moves every tween with the tag to its end at once. A callback of a tween that fails as it hears the end fails the call. A tween that repeats forever has no end and plays on.
     HaylenResult (*completeTag)(void* self, HaylenString tag, const HaylenTweensTweensCompletion* options, HaylenError* error);
     // Pauses every tween with the tag where it is.
     HaylenResult (*pauseTag)(void* self, HaylenString tag, HaylenError* error);

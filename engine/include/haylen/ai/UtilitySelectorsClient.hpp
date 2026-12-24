@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `153a488978528791d4db424b13f87bd596625b1136d199e9c705bab8af174f3d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `40282e923f5794f4907022cb34f0033d73051ae0ce27de0189bdd6670032e629`.
 #pragma once
 
 #include <cstdint>
@@ -12,7 +12,7 @@
 
 namespace haylen::ai {
 
-// The client of the service `haylen.ai.UtilitySelectors`, which calls the table of its provider. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations and choose the best one. The plugin sets the input of each consideration before it scores.
+// The client of the service `haylen.ai.UtilitySelectors`, which calls the table of its provider. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations times its weight and choose the best one. Each consideration counts a little more than its own value the more considerations its option has, so an option does not fall behind for having many. The plugin sets the input of each consideration before it scores.
 class UtilitySelectorsClient final {
   public:
     // How a selector chooses.

@@ -73,9 +73,9 @@
           "name": "create",
           "documentation": "Makes an empty index of a structure, kept until it is released or the owner ends.",
           "thread": "frame",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "unsupported", "stale"],
           "parameters": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the index."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the index, or 0 for one that stays until `release`."},
             {"name": "options", "type": "struct<Options>", "documentation": "How the index is made."}
           ],
           "returns": {"type": "handle<Index3D>", "documentation": "The handle of the index."}

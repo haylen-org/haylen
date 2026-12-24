@@ -395,7 +395,7 @@
           "documentation": "Returns a view of the frame that `beginFrame` read.",
           "thread": "frame",
           "errors": ["invalid"],
-          "parameters": [{"name": "index", "type": "u32", "documentation": "The view, from 0 to the views of the frame."}],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The view, from 0 to less than the `viewCount` of the frame."}],
           "returns": {"type": "struct<View>", "documentation": "The view."}
         },
         {
@@ -403,7 +403,7 @@
           "documentation": "Returns the image that the engine draws a view of the frame that `beginFrame` read into. The engine draws every view of a frame that the person sees before `endFrame`, and draws nothing of a frame that nobody sees.",
           "thread": "frame",
           "errors": ["invalid", "failed"],
-          "parameters": [{"name": "index", "type": "u32", "documentation": "The view, from 0 to the views of the frame."}],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The view, from 0 to less than the `viewCount` of the frame."}],
           "returns": {"type": "struct<Target>", "documentation": "The image of the view."}
         },
         {

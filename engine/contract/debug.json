@@ -30,7 +30,7 @@
         },
         {
           "name": "getUnitSize",
-          "documentation": "Returns the length in the coordinates of the destination of one unit of what shows it, a design unit of the screen or a pixel of a target, so lines keep their thickness at any zoom.",
+          "documentation": "Returns the thickness of one unit of what shows the destination, a design unit of the screen or a pixel of a target, in the unit that the thicknesses of the lines take, so lines keep their thickness at any zoom. It is 1 in a view of 3D, whose thicknesses count in points of the screen.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
@@ -44,7 +44,7 @@
           "parameters": [
             {"name": "from", "type": "vec3", "documentation": "Where the line starts."},
             {"name": "to", "type": "vec3", "documentation": "Where the line ends."},
-            {"name": "thickness", "type": "f32", "documentation": "The thickness of the line in the coordinates of the destination."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the line in the coordinates of a canvas of 2D and in points of the screen in a view of 3D."},
             {"name": "color", "type": "color", "documentation": "The color of the drawing."}
           ]
         },
@@ -55,7 +55,7 @@
           "errors": [],
           "parameters": [
             {"name": "points", "type": "list<vec3>", "documentation": "The points."},
-            {"name": "thickness", "type": "f32", "documentation": "The thickness of the lines in the coordinates of the destination."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the lines in the coordinates of a canvas of 2D and in points of the screen in a view of 3D."},
             {"name": "color", "type": "color", "documentation": "The color of the drawing."}
           ]
         },
@@ -66,7 +66,7 @@
           "errors": [],
           "parameters": [
             {"name": "points", "type": "list<vec3>", "documentation": "The corners of the outline."},
-            {"name": "thickness", "type": "f32", "documentation": "The thickness of the lines in the coordinates of the destination."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the lines in the coordinates of a canvas of 2D and in points of the screen in a view of 3D."},
             {"name": "color", "type": "color", "documentation": "The color of the drawing."}
           ]
         },
@@ -89,7 +89,7 @@
           "parameters": [
             {"name": "center", "type": "vec3", "documentation": "The center of the ring."},
             {"name": "radius", "type": "f32", "documentation": "The radius of the ring."},
-            {"name": "thickness", "type": "f32", "documentation": "The thickness of the ring."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the ring in the coordinates of a canvas of 2D and in points of the screen in a view of 3D."},
             {"name": "color", "type": "color", "documentation": "The color of the drawing."}
           ]
         },
@@ -101,7 +101,7 @@
           "parameters": [
             {"name": "center", "type": "vec3", "documentation": "The center of the ring."},
             {"name": "radius", "type": "f32", "documentation": "The radius of the ring."},
-            {"name": "thickness", "type": "f32", "documentation": "The thickness of the ring."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the ring in the coordinates of a canvas of 2D and in points of the screen in a view of 3D."},
             {"name": "startAngle", "type": "f32", "documentation": "The angle where the arc starts, in radians."},
             {"name": "endAngle", "type": "f32", "documentation": "The angle where the arc ends, in radians."},
             {"name": "color", "type": "color", "documentation": "The color of the drawing."}

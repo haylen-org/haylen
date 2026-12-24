@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `30368abc25f41f395516f2c1a3250199a1b0c15eb2c8995ec607f86972c3faf2`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `3946c8624f47d1ca11e9d3834ea1bd329606f6f235d53e3f5f606ef1e802de07`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -47,7 +47,7 @@ typedef struct HaylenAiCurveShapeCurve {
 // The id of the type of `HaylenAiCurveShapeCurve`, the hash of `haylen.ai.CurveShape.Curve`.
 static const uint64_t HAYLEN_AI_CURVE_SHAPE_CURVE_TYPE = 0x3633DC0AE6F6B36BULL;
 
-// The grid of a map.
+// The grid of a map, of at most 16777216 cells.
 typedef struct HaylenAiInfluenceMapsOptions {
     HaylenStruct header;
     int32_t columns;
@@ -326,7 +326,7 @@ typedef struct HaylenAiStateMachinesTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenAiUtilitySelectorsTable`.
 static const char HAYLEN_AI_UTILITY_SELECTORS_SERVICE[] = "haylen.ai.UtilitySelectors";
 
-// The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations and choose the best one. The plugin sets the input of each consideration before it scores.
+// The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations times its weight and choose the best one. Each consideration counts a little more than its own value the more considerations its option has, so an option does not fall behind for having many. The plugin sets the input of each consideration before it scores.
 typedef struct HaylenAiUtilitySelectorsTable {
     // Makes a selector without options, kept until it is released or the owner ends.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAiUtilitySelectorsOptions* options, HaylenHandle* result, HaylenError* error);

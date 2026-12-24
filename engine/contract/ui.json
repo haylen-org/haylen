@@ -5230,7 +5230,7 @@
             {
               "name": "order",
               "type": "i32",
-              "documentation": "The place of the layer, under the GUIs of the app below 0 and over them above 0, where layers of the same order draw in the order they were added."
+              "documentation": "The place of the layer, under the GUIs of the app below 0 and over them from 0 on, where layers of the same order draw in the order they were added."
             },
             {
               "name": "owner",

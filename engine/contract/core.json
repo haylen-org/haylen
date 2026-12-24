@@ -603,7 +603,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end ends the hold."
+              "documentation": "The owner whose end ends the hold, which a hold needs, so 0 is `invalid`."
             }
           ]
         }

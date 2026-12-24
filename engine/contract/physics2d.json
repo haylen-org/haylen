@@ -3636,7 +3636,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end removes the backend."
+              "documentation": "The owner, whose end removes the backend, or 0 for a backend that stays until it is removed."
             }
           ],
           "returns": {
@@ -7466,7 +7466,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end ends the listening."
+              "documentation": "The owner, whose end ends the listening, or 0 to listen for the life of the world."
             }
           ]
         },
@@ -7497,7 +7497,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end removes the hook."
+              "documentation": "The owner, whose end removes the hook, or 0 for a hook that stays until it is removed."
             }
           ],
           "returns": {
@@ -7542,7 +7542,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end removes the helper."
+              "documentation": "The owner, whose end removes the helper, or 0 for a helper that stays until it is removed."
             }
           ],
           "returns": {

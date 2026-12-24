@@ -467,12 +467,12 @@
             {
               "name": "from",
               "type": "variant",
-              "documentation": "The value the tween starts at, or nil to start at the value the property has when the tween starts."
+              "documentation": "The value the tween starts at, or null to start at the value the property has when the tween starts."
             },
             {
               "name": "to",
               "type": "variant",
-              "documentation": "The value the tween ends at, or nil to end at the value the property has when the tween is made. One of `from` and `to` must hold a value of the kind of the property."
+              "documentation": "The value the tween ends at, or null to end at the value the property has when the tween is made. One of `from` and `to` must hold a value of the kind of the property."
             },
             {
               "name": "duration",
@@ -641,7 +641,7 @@
         },
         {
           "name": "complete",
-          "documentation": "Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call.",
+          "documentation": "Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call. A tween that repeats forever has no end and plays on.",
           "thread": "frame",
           "errors": [
             "stale",
@@ -814,7 +814,7 @@
         },
         {
           "name": "play",
-          "documentation": "Plays a tween that its maker built whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update.",
+          "documentation": "Plays a tween that the engine made whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update. Fails with `unsupported` for a tween that a plugin implements itself, which animates through `animate` and `animateTrack`.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -852,7 +852,7 @@
         },
         {
           "name": "completeTag",
-          "documentation": "Moves every tween with the tag to its end at once. A callback of a tween that fails as it hears the end fails the call.",
+          "documentation": "Moves every tween with the tag to its end at once. A callback of a tween that fails as it hears the end fails the call. A tween that repeats forever has no end and plays on.",
           "thread": "frame",
           "errors": [
             "failed",

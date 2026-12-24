@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `377a63018ed6a4fad8080ff3462673e3858ce0ed498adc572dd6d9c41978a221`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `ac43a708dca3960ec707a1de4e9feb97172dc771900c462b5a98cd0f7bb085f9`.
 #pragma once
 
 #include <array>
@@ -7,7 +7,7 @@
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::gpu {
-// The formats of the images of the GPU device. The depth formats belong to the depth of render targets, and a device without `depth24Stencil8` gives `depth32FloatStencil8` its place. The formats of the BC, ETC2, EAC and ASTC families hold compressed blocks of pixels, which a device samples as they are and which no pass draws into. `Device.getCapabilities` tells which families a device samples.
+// The formats of the images of the GPU device. The depth formats belong to the depth of render targets, and a device without `depth24Stencil8` gives `depth32FloatStencil8` its place. The formats of the BC, ETC2, EAC and ASTC families hold compressed blocks of pixels, which a device samples as they are and which no pass draws into. `GraphicsDevice.getFormatSupport` tells what a device does with a format.
 enum class PixelFormat : std::uint32_t {
     R8,
     Rg8,

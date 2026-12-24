@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `21133bffbcbdd04a07d22a8eba576e1be1f855e8f6342c541d6c0731d37771dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `d4347dcb2cf2c8d3654cadb5d30f15d7f4903fa0d3abb6360064c4a66e74477d`.
 #pragma once
 
 #include <cstddef>
@@ -13,7 +13,7 @@
 
 namespace haylen::graphics2d {
 
-// The client of the service `haylen.graphics2d.Materials2D`, which calls the table of its provider. The materials of plugins, each one a shader of its own with values for its uniforms and textures, which the shapes, images and meshes of `DrawLists2D` draw with, such as the flames of an effects runtime. A material is kept until it is released or its owner ends, and a list that draws with it keeps what it needs.
+// The client of the service `haylen.graphics2d.Materials2D`, which calls the table of its provider. The materials of plugins, each one a shader of its own with values for its uniforms and textures, which the shapes, images, paths and meshes of `DrawLists2D` draw with, such as the flames of an effects runtime. A material is kept until it is released or its owner ends, and a list that draws with it keeps what it needs.
 class Materials2DClient final {
   public:
     // How a material shades.

@@ -47,7 +47,7 @@
     {
       "name": "cancel",
       "from": "tooling",
-      "documentation": "Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited within the bound of its task.",
+      "documentation": "Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited within the `seconds` that its contribution `toolExtension` gives the task.",
       "schema": {"type": "object", "additionalProperties": false, "required": ["message"], "properties": {"message": {"const": "cancel"}}}
     },
     {
@@ -128,7 +128,7 @@
         "properties": {
           "source": {"type": "string", "description": "The absolute path of the file."},
           "path": {"type": "string", "description": "The package path of the file, such as `content/maps/island.tmx`."},
-          "output": {"type": "string", "description": "The folder where the extension writes the assets, which the package carries in the folder of the file."}
+          "output": {"type": "string", "description": "The absolute path of the folder where the extension writes the assets, which the package carries in the folder of the file."}
         }
       },
       "result": {
@@ -165,7 +165,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["project"],
-        "properties": {"project": {"type": "string", "description": "The folder of the generated project."}}
+        "properties": {"project": {"type": "string", "description": "The absolute path of the folder of the generated project."}}
       },
       "result": {"type": "object"}
     },
@@ -176,7 +176,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["product"],
-        "properties": {"product": {"type": "string", "description": "The path of the built product, such as the app bundle or the folder of the executable."}}
+        "properties": {"product": {"type": "string", "description": "The absolute path of the built product, such as the app bundle or the folder of the executable."}}
       },
       "result": {"type": "object"}
     },
@@ -188,7 +188,7 @@
         "additionalProperties": false,
         "required": ["product", "format"],
         "properties": {
-          "product": {"type": "string", "description": "The path of the built product."},
+          "product": {"type": "string", "description": "The absolute path of the built product."},
           "format": {"type": "string", "description": "The format that the command packages, such as `installer`."}
         }
       },
@@ -202,9 +202,9 @@
         "additionalProperties": false,
         "required": ["product", "format", "output"],
         "properties": {
-          "product": {"type": "string", "description": "The path of the built product."},
+          "product": {"type": "string", "description": "The absolute path of the built product."},
           "format": {"type": "string", "description": "The format of the plugin that the command packages."},
-          "output": {"type": "string", "description": "The folder where the extension writes the packages."}
+          "output": {"type": "string", "description": "The absolute path of the folder where the extension writes the packages."}
         }
       },
       "result": {
@@ -221,7 +221,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["symbols"],
-        "properties": {"symbols": {"type": "string", "description": "The folder `symbols/` of the product."}}
+        "properties": {"symbols": {"type": "string", "description": "The absolute path of the folder `symbols/` of the product."}}
       },
       "result": {"type": "object"}
     },
@@ -233,7 +233,7 @@
         "additionalProperties": false,
         "required": ["release", "channel", "profile"],
         "properties": {
-          "release": {"type": "string", "description": "The folder of the publication tree that the command wrote."},
+          "release": {"type": "string", "description": "The absolute path of the folder of the publication tree that the command wrote."},
           "channel": {"type": "string", "description": "The channel of the update, such as `stable`."},
           "profile": {"type": "string", "description": "The content profile of the release, such as `android`."}
         }
@@ -248,7 +248,7 @@
         "additionalProperties": false,
         "required": ["file", "format"],
         "properties": {
-          "file": {"type": "string", "description": "The package to sign in place."},
+          "file": {"type": "string", "description": "The absolute path of the package to sign in place."},
           "format": {"type": "string", "description": "The format of the package."}
         }
       },

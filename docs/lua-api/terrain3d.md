@@ -163,7 +163,7 @@ Applies a brush. With `undo = true` it returns a `TerrainEdit3D` with what the s
 | `layer` | integer | `1` | The paint layer of `paint` or the density map of `density`. |
 | `undo` | boolean | `false` | Whether the call returns the edit that undoes it, which copies the samples that the brush reaches. |
 
-The weights of the paint layers of each sample add up to 255, so painting a layer takes its share from the others. The brushes `hole` and `fill` cut and close holes where the brush has at least half its strength. A brush outside the terrain changes nothing, and its edit is empty. A brush for a layer that the terrain lacks raises `A brush paints one of the paint layers of the terrain, and this terrain has <count>.`
+The weights of the paint layers of each sample add up to 255, so painting a layer takes its share from the others. The brushes `hole` and `fill` cut and close holes where at least half of the brush is left after its `falloff`, whatever its `strength`. A brush outside the terrain changes nothing, and its edit is empty. A brush for a layer that the terrain lacks raises `A brush paints one of the paint layers of the terrain, and this terrain has <count>.`
 
 ```lua
 local terrain3d = require('haylen.terrain3d')

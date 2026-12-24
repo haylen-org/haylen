@@ -49,10 +49,10 @@
           "name": "load",
           "documentation": "Loads the map of a `.tmj` file of the package and its images without waiting, or takes it from the cache, and holds it until it is released or the owner ends. A map that downloads only when the app asks for it fails with `notFound` until a load in the background brought it.",
           "thread": "frame",
-          "errors": ["notFound", "failed"],
+          "errors": ["notFound", "failed", "stale"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The path of the map relative to the `content/` folder of the package."},
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the map."}
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the map, or 0 for one that stays until `release`."}
           ],
           "returns": {"type": "handle<Map2D>", "documentation": "The handle of the map."}
         },

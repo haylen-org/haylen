@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 429 of the contract.
+The engine follows version 430 of the contract.
 
 ## The context ai
 
@@ -114,7 +114,7 @@ In Lua: the module `haylen.ai` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<InfluenceMap>` | `frame` | `invalid`, `unsupported` | Makes a map whose cells hold 0, kept until it is released or the owner ends. |
+| `create(owner: owner, options: struct<Options>)` | `handle<InfluenceMap>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a map whose cells hold 0, kept until it is released or the owner ends. |
 | `release(map: handle<InfluenceMap>)` | Nothing | `frame` | `stale` | Lets go of a map. |
 | `getCell(map: handle<InfluenceMap>, column: i32, row: i32)` | `f32` | `frame` | `invalid`, `stale` | Returns the value of a cell. |
 | `setCell(map: handle<InfluenceMap>, column: i32, row: i32, value: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes the value of a cell. |
@@ -129,7 +129,7 @@ In Lua: the module `haylen.ai` reaches it.
 
 #### The struct `InfluenceMaps.Options` of ai
 
-The grid of a map.
+The grid of a map, of at most 16777216 cells.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ In Lua: the module `haylen.ai` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<Perception>` | `frame` | `invalid`, `unsupported` | Makes a perception that knows no target, kept until it is released or the owner ends. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Perception>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a perception that knows no target, kept until it is released or the owner ends. |
 | `release(perception: handle<Perception>)` | Nothing | `frame` | `stale` | Lets go of a perception. |
 | `report(perception: handle<Perception>, stimulus: struct<Stimulus>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Hands a perception a stimulus at its time, which the next update turns into events. |
 | `update(perception: handle<Perception>, seconds: f32, events: sink<Event>)` | Nothing | `frame` | `invalid`, `stale` | Advances the clock of a perception, loses the targets that sight did not see since the update before, forgets the records sensed too long ago and writes the events of the changes in the order they happened. |
@@ -240,7 +240,7 @@ In Lua: the module `haylen.ai` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<BehaviorTree>` | `frame` | `invalid`, `unsupported` | Makes a tree from a description, kept until it is released or the owner ends. A description is a map with the `kind` of the node, which names a composite, a decorator or `wait` of the engine or a kind of node of `haylen.ai.BehaviorNodes`, its `children` as a list of descriptions, its `count` and `seconds` where its kind takes them, and the `options` that a kind of a plugin reads. |
+| `create(owner: owner, options: struct<Options>)` | `handle<BehaviorTree>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a tree from a description, kept until it is released or the owner ends. A description is a map with the `kind` of the node, which names a composite, a decorator or `wait` of the engine or a kind of node of `haylen.ai.BehaviorNodes`, its `children` as a list of descriptions, its `count` and `seconds` where its kind takes them, and the `options` that a kind of a plugin reads. |
 | `release(tree: handle<BehaviorTree>)` | Nothing | `frame` | `stale` | Lets go of a tree. |
 | `tick(tree: handle<BehaviorTree>, deltaSeconds: f32)` | `enum<BehaviorStatus>` | `frame` | `stale`, `failed` | Ticks the root of a tree, which returns to its first child after it finishes. |
 | `reset(tree: handle<BehaviorTree>)` | Nothing | `frame` | `stale`, `failed` | Forgets the running children, counters, timers and the memory of the nodes of a tree, keeping its blackboard. |
@@ -268,7 +268,7 @@ In Lua: the module `haylen.ai` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<StateMachine>` | `frame` | `unsupported` | Makes a machine without states, kept until it is released or the owner ends. |
+| `create(owner: owner, options: struct<Options>)` | `handle<StateMachine>` | `frame` | `unsupported`, `stale` | Makes a machine without states, kept until it is released or the owner ends. |
 | `release(machine: handle<StateMachine>)` | Nothing | `frame` | `stale` | Lets go of a machine. |
 | `addState(machine: handle<StateMachine>, name: string, state: object<MachineState>)` | Nothing | `frame` | `invalid`, `stale` | Adds a state to a machine, which stays while the machine lives. |
 | `change(machine: handle<StateMachine>, name: string)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Leaves the current state and enters the state of the name, after the change that runs, in the order of the requests. |
@@ -287,13 +287,13 @@ How a machine starts.
 
 ### `haylen.ai.UtilitySelectors`
 
-A singleton service. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations and choose the best one. The plugin sets the input of each consideration before it scores. The C++ layer calls it through `ai::UtilitySelectorsClient` and implements it through `ai::UtilitySelectorsProvider`.
+A singleton service. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations times its weight and choose the best one. Each consideration counts a little more than its own value the more considerations its option has, so an option does not fall behind for having many. The plugin sets the input of each consideration before it scores. The C++ layer calls it through `ai::UtilitySelectorsClient` and implements it through `ai::UtilitySelectorsProvider`.
 
 In Lua: the module `haylen.ai` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<UtilitySelector>` | `frame` | `invalid`, `unsupported` | Makes a selector without options, kept until it is released or the owner ends. |
+| `create(owner: owner, options: struct<Options>)` | `handle<UtilitySelector>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a selector without options, kept until it is released or the owner ends. |
 | `release(selector: handle<UtilitySelector>)` | Nothing | `frame` | `stale` | Lets go of a selector. |
 | `addOption(selector: handle<UtilitySelector>, name: string, weight: f32)` | `u32` | `frame` | `invalid`, `stale` | Adds an option to a selector. |
 | `addConsideration(selector: handle<UtilitySelector>, option: u32, consideration: struct<Consideration>)` | `u32` | `frame` | `invalid`, `stale`, `notFound`, `unsupported` | Adds a consideration to an option of a selector, whose input is 0 until the plugin sets it. |
@@ -1940,7 +1940,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `getMusic()` | `object<Sound>` | `frame` | `notFound` | Returns the music track that plays, failing with `notFound` while none plays. |
 | `playStream(stream: taken object<SoundStream>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts a voice of a live stream, such as the sound of a video or the samples that a script or a plugin pushes, which never ends by itself and plays until it is stopped. A read of the stream that returns fewer frames than the view holds means that the rest has not arrived yet, so the voice plays silence for them and reads again, and the voice never seeks the stream. |
 | `stopMusic(fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades the music track out and stops it. |
-| `stop(voice: handle<Voice>, fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades a voice out and stops it, which ends it at once. |
+| `stop(voice: handle<Voice>, fadeOut: f32)` | Nothing | `frame` | `invalid` | Stops a voice, which counts as ended from the call on, while its sound still fades out. |
 | `stopAll(fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades every voice out and stops it. |
 | `pause(voice: handle<Voice>)` | Nothing | `frame` | None | Pauses a voice for the app, which stays paused when a pause of the engine or of every voice ends. |
 | `resume(voice: handle<Voice>)` | Nothing | `frame` | None | Resumes a voice that the app paused. |
@@ -2100,7 +2100,7 @@ How a voice plays.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `bus` | `handle<Bus>` | The bus that the voice plays through. |
+| `bus` | `handle<Bus>` | The bus that the voice plays through, a bus of `addBus` or `findBus`, since 0 names none. |
 | `volume` | `f32` | The volume from 0. |
 | `pitch` | `f32` | The pitch, above 0. |
 | `pitchVariation` | `f32` | The range around the pitch that each play picks its pitch from at random. |
@@ -2124,7 +2124,7 @@ How a music track plays.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `bus` | `handle<Bus>` | The bus that the track plays through. |
+| `bus` | `handle<Bus>` | The bus that the track plays through, a bus of `addBus` or `findBus`, since 0 names none. |
 | `volume` | `f32` | The volume from 0. |
 | `fade` | `f32` | The seconds of the crossfade from the track before. |
 | `loop` | `bool` | Whether the track repeats from the loop start. |
@@ -2176,7 +2176,7 @@ How a bus is made.
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | `string` | The name of the bus, which no other bus has. |
-| `parent` | `handle<Bus>` | The bus that the new bus plays through. |
+| `parent` | `handle<Bus>` | The bus that the new bus plays through, a bus of `addBus` or `findBus`, since 0 names none. |
 
 #### The struct `Mixer.EffectEntry` of audio
 
@@ -3809,7 +3809,7 @@ In Lua: the module `haylen.debug` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getDestination()` | `enum<DrawingDestination>` | `frame` | None | Returns the kind of the canvas or view that the drawing draws into. |
-| `getUnitSize()` | `f32` | `frame` | None | Returns the length in the coordinates of the destination of one unit of what shows it, a design unit of the screen or a pixel of a target, so lines keep their thickness at any zoom. |
+| `getUnitSize()` | `f32` | `frame` | None | Returns the thickness of one unit of what shows the destination, a design unit of the screen or a pixel of a target, in the unit that the thicknesses of the lines take, so lines keep their thickness at any zoom. It is 1 in a view of 3D, whose thicknesses count in points of the screen. |
 | `drawLine(from: vec3, to: vec3, thickness: f32, color: color)` | Nothing | `frame` | None | Draws a line. |
 | `drawPolyline(points: list<vec3>, thickness: f32, color: color)` | Nothing | `frame` | None | Draws the lines between the points in order. |
 | `drawOutline(points: list<vec3>, thickness: f32, color: color)` | Nothing | `frame` | None | Draws the lines between the points in order and back to the first, such as the outline of a shape. |
@@ -4171,7 +4171,7 @@ The span of the values of the luma and chroma of a frame of video.
 
 #### The enum `PixelFormat` of gpu
 
-The formats of the images of the GPU device. The depth formats belong to the depth of render targets, and a device without `depth24Stencil8` gives `depth32FloatStencil8` its place. The formats of the BC, ETC2, EAC and ASTC families hold compressed blocks of pixels, which a device samples as they are and which no pass draws into. `Device.getCapabilities` tells which families a device samples.
+The formats of the images of the GPU device. The depth formats belong to the depth of render targets, and a device without `depth24Stencil8` gives `depth32FloatStencil8` its place. The formats of the BC, ETC2, EAC and ASTC families hold compressed blocks of pixels, which a device samples as they are and which no pass draws into. `GraphicsDevice.getFormatSupport` tells what a device does with a format.
 
 | Value | Description |
 | --- | --- |
@@ -4784,7 +4784,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `destroyBuffer(buffer: handle<Buffer>)` | Nothing | `frame` | None | Destroys a buffer once the frames in flight that use it finished on the GPU. |
 | `destroyImage(image: handle<Image>)` | Nothing | `frame` | None | Destroys an image or a view once the frames in flight that use it finished on the GPU. |
 | `destroySampler(sampler: handle<Sampler>)` | Nothing | `frame` | None | Destroys a sampler once the frames in flight that use it finished on the GPU. |
-| `destroyProgram(program: handle<Program>)` | Nothing | `frame` | None | Destroys a program, whose pipelines go on drawing once the frames in flight that use it finished on the GPU. |
+| `destroyProgram(program: handle<Program>)` | Nothing | `frame` | None | Destroys a program once the frames in flight that use it finished on the GPU, while its pipelines go on drawing. |
 | `destroyPipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | None | Destroys a pipeline once the frames in flight that use it finished on the GPU. |
 | `destroyBundle(bundle: handle<Bundle>)` | Nothing | `frame` | None | Destroys a bundle once the frames in flight that use it finished on the GPU. |
 | `destroyQuerySet(queries: handle<QuerySet>)` | Nothing | `frame` | None | Destroys a set of queries once the frames in flight that use it finished on the GPU. |
@@ -4932,8 +4932,8 @@ An image to make.
 | `width` | `i32` | The width in pixels. |
 | `height` | `i32` | The height in pixels. |
 | `layers` | `i32` | The slices of a volume, the layers of an array, the six faces of a cube or six faces for each cube of a cube array, in the order +X, -X, +Y, -Y, +Z and -Z, and 1 for a flat image. |
-| `mipLevels` | `i32` | The mip levels. |
-| `sampleCount` | `i32` | The samples of each pixel. |
+| `mipLevels` | `i32` | The mip levels, 1 for the full size alone. |
+| `sampleCount` | `i32` | The samples of each pixel, 1 for an image without multisampling. |
 | `format` | `enum<PixelFormat>` | The pixel format. |
 | `kind` | `enum<ImageKind>` | What it serves as. |
 | `transient` | `bool` | Whether its contents never leave the pass that draws into it, which takes no memory on a device with `memorylessAttachments`. |
@@ -4950,9 +4950,9 @@ A view of a range of the mip levels and layers of an image, which bindings take 
 | `image` | `handle<Image>` | The image, which is no view. |
 | `type` | `enum<TextureType>` | The type of the image, or `array` for faces of a cube or a cube array. |
 | `baseMipLevel` | `i32` | The first mip level. |
-| `mipLevels` | `i32` | How many mip levels. |
+| `mipLevels` | `i32` | How many mip levels, at least 1. |
 | `baseLayer` | `i32` | The first layer, which counts faces, and 0 for a volume. |
-| `layers` | `i32` | How many layers, every slice of a volume. |
+| `layers` | `i32` | How many layers, at least 1, and every slice of a volume. |
 | `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
 | `kept` | `handle<Image>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
 
@@ -4969,9 +4969,9 @@ A sampler to make.
 | `wrapV` | `enum<Wrap>` | The wrap along the second axis. |
 | `wrapW` | `enum<Wrap>` | The wrap along the third axis. |
 | `minLod` | `f32` | The smallest level of detail. |
-| `maxLod` | `f32` | The largest level of detail. |
+| `maxLod` | `f32` | The largest level of detail, where 0 reads the full size alone. |
 | `lodBias` | `f32` | What a lookup adds to its level of detail. |
-| `maxAnisotropy` | `i32` | The most samples of anisotropic filtering. |
+| `maxAnisotropy` | `i32` | The most samples of anisotropic filtering, 1 for none. |
 | `compares` | `bool` | Whether it compares a depth. |
 | `compare` | `enum<CompareFunction>` | The comparison of a sampler that compares. |
 | `borderColor` | `enum<BorderColor>` | The color that `clampToBorder` reads. |
@@ -4989,7 +4989,7 @@ An image of the graphics API that something outside the device owns, such as the
 | `width` | `i32` | The width in pixels. |
 | `height` | `i32` | The height in pixels. |
 | `layer` | `i32` | The layer of an array or the face of a cube to draw into. |
-| `layers` | `i32` | The layers of the image. |
+| `layers` | `i32` | The layers of the image, 1 for a flat one. |
 | `format` | `enum<PixelFormat>` | The pixel format, a color for a render target and a depth for a depth stencil image. |
 | `foveation` | `u64` | The object by which passes shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` on Metal and the `VkImage` of a map of density on Vulkan, or 0 for none. |
 | `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
@@ -5156,7 +5156,7 @@ How a pipeline steps through a vertex buffer.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `stride` | `i32` | The bytes from one element to the next, a multiple of 4. |
+| `stride` | `i32` | The bytes from one element to the next, a multiple of 4 above 0. |
 | `perInstance` | `bool` | Whether it steps once for each instance rather than for each vertex. |
 
 #### The struct `GraphicsDevice.VertexAttribute` of gpu
@@ -5191,7 +5191,7 @@ A color target of a pipeline.
 | Field | Type | Description |
 | --- | --- | --- |
 | `format` | `enum<PixelFormat>` | The pixel format, which a pipeline of the swapchain takes from it. |
-| `writeMask` | `u32` | The channels that draws write, as bits: 1 red, 2 green, 4 blue and 8 alpha. |
+| `writeMask` | `u32` | The channels that draws write, as bits: 1 red, 2 green, 4 blue and 8 alpha, so 15 writes them all and 0 none. |
 | `blend` | `struct<Blend>` | The blend. |
 
 #### The struct `GraphicsDevice.StencilFace` of gpu
@@ -5238,7 +5238,7 @@ A pipeline of draws to make.
 | `depthStencil` | `struct<DepthStencil>` | The depth and stencil tests. |
 | `cullMode` | `enum<CullMode>` | The faces that it leaves out. |
 | `frontFace` | `enum<FrontFace>` | The order of the vertices of a front face. |
-| `sampleCount` | `i32` | The samples of its attachments. |
+| `sampleCount` | `i32` | The samples of its attachments, 1 without multisampling. |
 | `alphaToCoverage` | `bool` | Whether the alpha of the first color decides how many samples a pixel covers. |
 | `swapchain` | `bool` | Whether it draws into the swapchain, whose formats and samples it takes whatever its targets name. |
 | `coarseShading` | `bool` | Whether its draws take the shading rates of the image of their pass. |
@@ -5307,7 +5307,7 @@ A pass of draws. A pass without attachments draws into the swapchain of its surf
 | `clearStencil` | `u32` | The stencil that a swapchain pass clears with, in the lowest byte. |
 | `label` | `string` | The name of the pass in the captures of GPU debuggers and in the times of the passes. |
 | `surface` | `i32` | The surface of a swapchain pass, 0 for the window or the number that `addSurface` returned. |
-| `views` | `i32` | The views that each draw draws at once, the layer of every attachment and the ones after it. |
+| `views` | `i32` | The views that each draw draws at once, the layer of every attachment and the ones after it, 1 or 2. |
 | `queries` | `handle<QuerySet>` | The set whose occlusion queries the pass runs, or 0 for none. |
 | `shadingRates` | `handle<Image>` | The image of the shading rates of the pass, or 0 for none. |
 
@@ -5351,8 +5351,8 @@ The attachments of the passes that a bundle runs in.
 | `colors` | `list<enum<PixelFormat>>` | The formats of the colors. |
 | `hasDepthStencil` | `bool` | Whether the passes have a depth stencil attachment. |
 | `depthStencil` | `enum<PixelFormat>` | The format of that attachment. |
-| `sampleCount` | `i32` | The samples of the attachments. |
-| `views` | `i32` | The views of the passes. |
+| `sampleCount` | `i32` | The samples of the attachments, 1 without multisampling. |
+| `views` | `i32` | The views of the passes, 1 or 2. |
 | `swapchain` | `bool` | Whether the passes draw into the swapchain, whatever formats the bundle names. |
 | `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
 
@@ -6632,7 +6632,7 @@ In Lua: Scripts make the same shapes with `newPolygon` and `newMorph` of `haylen
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Polygon>)` | `handle<PolygonShape2D>` | `frame` | `invalid`, `unsupported` | Makes a polygon, kept until it is released or the owner ends. |
+| `create(owner: owner, options: struct<Polygon>)` | `handle<PolygonShape2D>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a polygon, kept until it is released or the owner ends. |
 | `createMorph(owner: owner, start: handle<PolygonShape2D>, finish: handle<PolygonShape2D>, options: struct<Morph>)` | `handle<PolygonShape2D>` | `frame` | `stale`, `invalid`, `unsupported` | Makes the morph from what one shape shows to what another one shows. |
 | `release(shape: handle<PolygonShape2D>)` | Nothing | `frame` | `stale` | Lets go of a shape, which the draws that hold it keep until their list clears. |
 | `setProgress(shape: handle<PolygonShape2D>, progress: f32)` | Nothing | `frame` | `stale`, `invalid` | Moves a morph, which every draw that holds it follows. A shape that does not morph keeps its form at any progress. |
@@ -6692,7 +6692,7 @@ In Lua: Scripts make paths with `newPath` of `haylen.graphics2d`, which fill and
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Commands>)` | `handle<Path>` | `frame` | `invalid`, `unsupported` | Makes a path, kept until it is released or the owner ends. Fails with `invalid` for a line or a curve without a point to go on from, a close without an open outline, a value that is not finite, and points or arcs of another count than the commands take. |
+| `create(owner: owner, options: struct<Commands>)` | `handle<Path>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a path, kept until it is released or the owner ends. Fails with `invalid` for a line or a curve without a point to go on from, a close without an open outline, a value that is not finite, and points or arcs of another count than the commands take. |
 | `release(path: handle<Path>)` | Nothing | `frame` | `stale` | Lets go of a path, which the draws that hold it keep until their list clears. |
 | `setCommands(path: handle<Path>, commands: struct<Commands>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Replaces the outlines of a path, which every draw that holds it follows. The path keeps its storage, and it keeps its triangles too when the commands are the ones it has. Fails as `create` does and leaves the path as it was then. |
 | `trace(path: handle<Path>, shape: handle<PolygonShape2D>, area: rect)` | Nothing | `frame` | `stale`, `invalid` | Adds the outline of a shape of `PolygonShapes2D` that fills an area to a path, as one closed outline of curves. A morph gives the outline of its progress now, and an area without a size adds nothing. Fails with `invalid` for an area whose place is not finite. |
@@ -6750,7 +6750,7 @@ In Lua: Scripts draw through the canvases and the draw functions of `haylen.grap
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<DrawList2D>` | `frame` | `unsupported` | Makes an empty list, kept until it is released or the owner ends. |
+| `create(owner: owner, options: struct<Options>)` | `handle<DrawList2D>` | `frame` | `unsupported`, `stale` | Makes an empty list, kept until it is released or the owner ends. |
 | `release(list: handle<DrawList2D>)` | Nothing | `frame` | `stale` | Lets go of a list. |
 | `clear(list: handle<DrawList2D>)` | Nothing | `frame` | `stale` | Forgets the draws of a list and keeps its storage, so the draws that it records next reuse it. |
 | `addShape(list: handle<DrawList2D>, shape: struct<Shape>)` | Nothing | `frame` | `stale`, `unsupported` | Records a shape. |
@@ -7137,7 +7137,7 @@ How the draws fade out toward the edges of a rectangle, over a length inward fro
 
 ### `haylen.graphics2d.Materials2D`
 
-A singleton service. The materials of plugins, each one a shader of its own with values for its uniforms and textures, which the shapes, images and meshes of `DrawLists2D` draw with, such as the flames of an effects runtime. A material is kept until it is released or its owner ends, and a list that draws with it keeps what it needs. The C++ layer calls it through `graphics2d::Materials2DClient` and implements it through `graphics2d::Materials2DProvider`.
+A singleton service. The materials of plugins, each one a shader of its own with values for its uniforms and textures, which the shapes, images, paths and meshes of `DrawLists2D` draw with, such as the flames of an effects runtime. A material is kept until it is released or its owner ends, and a list that draws with it keeps what it needs. The C++ layer calls it through `graphics2d::Materials2DClient` and implements it through `graphics2d::Materials2DProvider`.
 
 In Lua: Scripts make materials with `graphics2d.newMaterial` and give them to the draws of `haylen.graphics2d`, which reach the 2D renderer itself.
 
@@ -8056,7 +8056,7 @@ In Lua: Scripts make meshes with `graphics3d.newMesh`, whose data they fill or m
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<Mesh3D>` | `frame` | `invalid`, `unsupported` | Makes a mesh, whose memory the call reads and does not keep. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Mesh3D>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a mesh, whose memory the call reads and does not keep. |
 | `updateVertices(mesh: handle<Mesh3D>, firstVertex: u32, vertexCount: u32, attributes: list<struct<Attribute>>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the values of a range of the vertices of a dynamic mesh, which names every semantic that the mesh was made with. The bounds of the mesh stay, so a mesh that grows takes the box of `setBounds`. |
 | `updateIndices(mesh: handle<Mesh3D>, firstIndex: u32, indexType: enum<gpu.IndexType>, indices: bytes)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes a range of the indices of a dynamic mesh. |
 | `setDrawRange(mesh: handle<Mesh3D>, firstIndex: u32, indexCount: u32)` | Nothing | `frame` | `invalid`, `stale` | Draws only a range of the triangles of a mesh, such as a trail that grows. |
@@ -8245,7 +8245,7 @@ In Lua: Scripts make models with `graphics3d.newModel` and `graphics3d.newModelA
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(owner: owner, options: struct<Options>)` | `handle<Model3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a model of nodes with meshes and materials at once, as a loader of a format of its own does in `finalize`. The model keeps its meshes and materials, so the handles may go. A mesh without a material and a parent that does not stand before its node fail with `invalid`. |
-| `decode(encoded: view, options: struct<DecodeOptions>, owner: owner, decoded: callback<Decoded>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Reads the bytes of a GLB file, or of a glTF file whose buffers and images lie inside it, on a worker thread, and makes a model of it. The callback runs once on the frame thread. The end of the owner gives the decode up and drops the callback. |
+| `decode(encoded: view, options: struct<DecodeOptions>, owner: owner, decoded: callback<Decoded>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported`, `stale` | Reads the bytes of a GLB file, or of a glTF file whose buffers and images lie inside it, on a worker thread, and makes a model of it. The callback runs once on the frame thread. The end of the owner gives the decode up and drops the callback. |
 | `describe(model: handle<Model3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a model holds. |
 | `getMesh(model: handle<Model3D>, mesh: u32, owner: owner)` | `handle<Meshes3D.Mesh3D>` | `frame` | `invalid`, `stale` | Returns a handle of a mesh of a model, which stays after the model is released. |
 | `getMaterial(model: handle<Model3D>, material: u32, owner: owner)` | `handle<Materials3D.Material3D>` | `frame` | `invalid`, `stale` | Returns a handle of a material of a model, whose changes every instance that draws with it shows. |
@@ -8372,9 +8372,9 @@ In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, options: struct<Options>, owner: owner)` | `handle<PostEffect3D>` | `frame` | `invalid`, `unsupported` | Adds an effect under a name until its owner ends or it is removed. |
+| `add(name: string, options: struct<Options>, owner: owner)` | `handle<PostEffect3D>` | `frame` | `invalid`, `unsupported`, `stale` | Adds an effect under a name until its owner ends or it is removed. |
 | `remove(effect: handle<PostEffect3D>)` | Nothing | `frame` | `stale` | Removes an effect. |
-| `set(effect: handle<PostEffect3D>, name: string, values: list<f32>)` | Nothing | `frame` | `stale`, `invalid` | Sets a uniform of the shader of a effect by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order. |
+| `set(effect: handle<PostEffect3D>, name: string, values: list<f32>)` | Nothing | `frame` | `stale`, `invalid` | Sets a uniform of the shader of an effect by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order. |
 
 #### The enum `PostEffects3D.Stage` of graphics3d
 
@@ -8414,8 +8414,8 @@ In Lua: Scripts take the render world of a world of nodes with `graphics3d.rende
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<WorldOptions>)` | `handle<RenderWorld3D>` | `frame` | `invalid`, `unsupported` | Makes an empty world, which shows once a view draws it. |
-| `getOfTree(tree: u64, owner: owner)` | `handle<RenderWorld3D>` | `frame` | `notFound` | Returns the world that shows the nodes of a tree of 3D nodes, which the tree makes the first time it is asked for, so what a plugin adds shows among the nodes of the scene. The world ends with its tree, whatever the handle. |
+| `create(owner: owner, options: struct<WorldOptions>)` | `handle<RenderWorld3D>` | `frame` | `invalid`, `unsupported`, `stale` | Makes an empty world, which shows once a view draws it. |
+| `getOfTree(tree: u64, owner: owner)` | `handle<RenderWorld3D>` | `frame` | `notFound`, `stale` | Returns the world that shows the nodes of a tree of 3D nodes, which the tree makes the first time it is asked for, so what a plugin adds shows among the nodes of the scene. The world ends with its tree, whatever the handle. |
 | `getDefaults()` | `struct<Options>` | `frame` | None | Returns the options of an instance that draws with its shadows on every layer, which a plugin changes before it adds one. |
 | `getDefaultLight()` | `struct<Light>` | `frame` | None | Returns a white directional light of 1 lux from above without shadows, which a plugin changes before it adds one. |
 | `addMesh(world: handle<RenderWorld3D>, mesh: handle<Meshes3D.Mesh3D>, transform: mat4, options: struct<Options>, owner: owner)` | `handle<Instance3D>` | `frame` | `invalid`, `stale`, `unsupported` | Adds an instance of a mesh to a world. |
@@ -8549,7 +8549,7 @@ How an instance draws. A plugin starts from the options of `getDefaults` and cha
 | `shadowOnly` | `bool` | Whether only the shadow of the instance draws. |
 | `visible` | `bool` | Whether the instance draws. |
 | `minDistance` | `f32` | The distance from the camera in meters where the instance starts to draw. |
-| `maxDistance` | `f32` | The distance from the camera in meters where the instance ends to draw. |
+| `maxDistance` | `f32` | The distance from the camera in meters where the instance ends to draw, or infinity to draw at any distance. |
 | `lodBias` | `f32` | What multiplies the size on the screen that picks the level of detail. |
 | `setsSortPoint` | `bool` | Whether `sortPoint` orders the blended surfaces of the instance in place of the middle of its bounds. |
 | `sortPoint` | `vec3` | The point in the space of the instance, read only when `setsSortPoint` is true. |
@@ -8578,7 +8578,7 @@ A light of a render world. A plugin starts from the light of `getDefaultLight` a
 | `type` | `enum<LightType>` | Where the light shines from. |
 | `color` | `color` | The color. |
 | `groundColor` | `color` | The color that a hemisphere light sends from below. |
-| `temperature` | `f32` | The temperature in kelvin that tints the color, 6500 for white. |
+| `temperature` | `f32` | The temperature in kelvin that tints the color, from 1000 to 40000, with 6500 for white. |
 | `intensity` | `f32` | The strength in the unit of `intensityUnit`. |
 | `intensityUnit` | `enum<IntensityUnit>` | What the intensity counts. |
 | `specular` | `f32` | What multiplies the highlights of the light. |
@@ -8587,7 +8587,7 @@ A light of a render world. A plugin starts from the light of `getDefaultLight` a
 | `position` | `vec3` | The position in meters. |
 | `direction` | `vec3` | The direction that the light shines along, or that a hemisphere light sends its ground color against. |
 | `range` | `f32` | How far a light with a position reaches in meters. |
-| `maxDistance` | `f32` | The distance from the camera in meters where a light with a position is gone. |
+| `maxDistance` | `f32` | The distance from the camera in meters where a light with a position is gone, or infinity for one that shines at any distance. |
 | `fadeDistance` | `f32` | The meters before that distance over which the light fades. |
 | `innerConeAngle` | `f32` | The angle in radians from the middle of the cone of a spot light where its light starts to fade. |
 | `outerConeAngle` | `f32` | The angle in radians from the middle of the cone where the light ends. |
@@ -8638,7 +8638,7 @@ In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, shader: bytes, owner: owner)` | `handle<ToneMapping3D>` | `frame` | `invalid` | Adds a tone mapping under a name until its owner ends or it is removed. |
+| `add(name: string, shader: bytes, owner: owner)` | `handle<ToneMapping3D>` | `frame` | `invalid`, `stale` | Adds a tone mapping under a name until its owner ends or it is removed. |
 | `remove(toneMapping: handle<ToneMapping3D>)` | Nothing | `frame` | `stale` | Removes a tone mapping. |
 
 ### `haylen.graphics3d.ViewEffects3D`
@@ -9518,7 +9518,7 @@ In Lua: Scripts make probes with `lighting3d.newLightProbes` and give them to a 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<LightProbes3D>` | `frame` | `invalid`, `unsupported` | Makes the probes of a grid of light that is already baked. |
+| `create(owner: owner, options: struct<Options>)` | `handle<LightProbes3D>` | `frame` | `invalid`, `unsupported`, `stale` | Makes the probes of a grid of light that is already baked. |
 | `setOfComponent(probes: handle<LightProbes3D>, tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Gives the `lightProbeGrid3d` component of a node the probes in place of captures of the world, or captures again for 0. The component keeps its box, its blend distance and its other properties. A saved node leaves the probes out. |
 | `getOfComponent(tree: u64, node: u64, owner: owner)` | `handle<LightProbes3D>` | `frame` | `notFound`, `stale`, `invalid` | Returns a handle of the baked probes of the `lightProbeGrid3d` component of a node. It fails with `notFound` for a component without baked probes. |
 | `getInstance(probes: handle<LightProbes3D>)` | `instance` | `frame` | `stale` | Returns the probes as an object of the registered type `LightProbes3D`, which reaches a script as an object of `haylen.lighting3d`. The object is valid while the handle is, and a script keeps the probes itself for as long as it needs it. |
@@ -9545,8 +9545,8 @@ In Lua: Scripts make profiles with `lighting3d.newLightProfile` and `lighting3d.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<LightProfile3D>` | `frame` | `invalid`, `unsupported` | Makes a profile of its shares, such as those of a measurement in a format of its own. |
-| `read(owner: owner, text: string, name: string)` | `handle<LightProfile3D>` | `frame` | `invalid` | Reads the text of an IES file of LM-63, as the asset type `lightProfile3d` does. |
+| `create(owner: owner, options: struct<Options>)` | `handle<LightProfile3D>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a profile of its shares, such as those of a measurement in a format of its own. |
+| `read(owner: owner, text: string, name: string)` | `handle<LightProfile3D>` | `frame` | `invalid`, `stale` | Reads the text of an IES file of LM-63, as the asset type `lightProfile3d` does. |
 | `getInstance(profile: handle<LightProfile3D>)` | `instance` | `frame` | `stale` | Returns a profile as an object of the registered type `LightProfile3D`, which reaches a script as an object of `haylen.lighting3d`. The object is valid while the handle is, and a script keeps the profile itself for as long as it needs it. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<LightProfile3D>` | `frame` | `invalid`, `stale` | Returns a handle of a profile that a script or another plugin hands over as an object of the registered type `LightProfile3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the profile takes its handle here. |
 | `release(profile: handle<LightProfile3D>)` | Nothing | `frame` | `stale` | Lets a profile go. The lights that shine by it keep it. |
@@ -10940,7 +10940,7 @@ How the connection to a player performs.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `roundTrip` | `f64` | The seconds that a message and its answer take. |
+| `roundTrip` | `f64` | The seconds that a message and its answer take, or 0 before the first measurement and for a transport that does not measure them, such as a WebSocket server. |
 | `loss` | `f32` | The share of the packets to the player that the network lost, from 0 to 1. |
 | `sentBytes` | `u64` | The bytes of the messages sent to the player. |
 | `receivedBytes` | `u64` | The bytes of the messages received from the player. |
@@ -11697,12 +11697,12 @@ A request to send.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `method` | `string` | The method, such as `GET` or `POST`. |
+| `method` | `string` | The method, such as `POST`, or an empty text for `GET`. |
 | `url` | `string` | The address, which starts with `http://` or `https://`. |
 | `headers` | `variant` | The headers, a list in which each header is a list of its name and its value, in the order they are sent or arrived. |
 | `body` | `bytes` | The body, which is empty for none. |
 | `timeout` | `f32` | The seconds that the whole request takes at most, above 0. |
-| `maxResponseBytes` | `u64` | The most bytes of the body of the response. |
+| `maxResponseBytes` | `u64` | The most bytes of the body of the response, where 0 takes no body. A longer body fails the request. |
 | `confidential` | `bool` | Whether the request passes no interceptor of `HttpInterceptors`, so no other plugin reads its address, its headers or its answer, such as one that fetches a content key or signs a player in. |
 
 #### The struct `Http.Response` of net
@@ -14208,8 +14208,8 @@ A new wheeled vehicle on its chassis.
 | `hasLean` | `bool` | Whether `lean` is set. |
 | `lean` | `struct<Lean>` | The lean. |
 | `steeringSpeed` | `f32` | How fast it steers. |
-| `highSpeedLock` | `f32` | The share of the steer that high speed keeps. |
-| `highSpeed` | `f32` | The speed where the lock is whole. |
+| `highSpeedLock` | `f32` | The share of the largest steer of each wheel that is left at `highSpeed` and above. |
+| `highSpeed` | `f32` | The speed at which the steer is that share, in meters each second. |
 
 ### `haylen.physics3d.TrackedVehicleMotion3D`
 
@@ -17424,10 +17424,10 @@ An event, whose fields beyond `type` carry what its type tells.
 | `field` | `u64` | The text field of a text event. |
 | `revision` | `u64` | The revision of the text of the field that a `textEdited` event reports. |
 | `text` | `string` | The text of the field that a `textEdited` event reports, or the whole value that a `textAutofilled` event gives the field. |
-| `selectionStart` | `i32` | The start of the selection of the field, in bytes of the text. |
-| `selectionEnd` | `i32` | The end of the selection of the field, in bytes of the text. |
-| `compositionStart` | `i32` | The start of the text that an input method composes, or -1 without one. |
-| `compositionEnd` | `i32` | The end of the text that an input method composes, or -1 without one. |
+| `selectionStart` | `i32` | The start of the selection of the field, in code points of the text. |
+| `selectionEnd` | `i32` | The end of the selection of the field, in code points of the text. |
+| `compositionStart` | `i32` | The start of the text that an input method composes, in code points of the text, or -1 without one. |
+| `compositionEnd` | `i32` | The end of the text that an input method composes, in code points of the text, or -1 without one. |
 | `textAction` | `enum<TextAction>` | The action of a `textAction` event. |
 | `textCommand` | `enum<TextInput.EditCommand>` | The command of a `textCommand` event. |
 | `keyboardFrame` | `rect` | The area that the on-screen keyboard covers, which is empty while it is hidden. |
@@ -18853,7 +18853,7 @@ How a dungeon lays out rooms joined by corridors, so every room reaches every ot
 | `height` | `i32` | The rows of the map. |
 | `minimumRoomSize` | `i32` | The smallest side of a room. |
 | `maximumRoomSize` | `i32` | The largest side of a room. |
-| `minimumLeafSize` | `i32` | The smallest side of a part that `bsp` splits no further than twice of. |
+| `minimumLeafSize` | `i32` | The smallest side of a part, so `bsp` splits no side shorter than twice this size. |
 | `maximumRooms` | `i32` | The most rooms that `placement` drops. |
 | `roomAttempts` | `i32` | The positions that `placement` tries. |
 | `padding` | `i32` | The wall cells that keep a room from its part and from other rooms. |
@@ -19992,7 +19992,7 @@ In Lua: the module `haylen.spatial2d` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<Index2D>` | `frame` | `invalid`, `unsupported` | Makes an empty index of a structure, kept until it is released or the owner ends. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Index2D>` | `frame` | `invalid`, `unsupported`, `stale` | Makes an empty index of a structure, kept until it is released or the owner ends. |
 | `release(index: handle<Index2D>)` | Nothing | `frame` | `stale` | Lets go of an index and its entries. |
 | `set(index: handle<Index2D>, id: u64, bounds: rect)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry with its bounds to a tree of boxes, a spatial hash or a quadtree, or moves an entry that it holds. |
 | `setAll(index: handle<Index2D>, ids: list<u64>, bounds: list<rect>)` | Nothing | `frame` | `invalid`, `stale` | Sets every entry of a batch in order, as `set` does for each id with the bounds at the same place, and checks every entry before it sets any, so a batch with a wrong entry or with counts that differ changes nothing. |
@@ -20073,7 +20073,7 @@ In Lua: the module `haylen.spatial3d` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<Index3D>` | `frame` | `invalid`, `unsupported` | Makes an empty index of a structure, kept until it is released or the owner ends. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Index3D>` | `frame` | `invalid`, `unsupported`, `stale` | Makes an empty index of a structure, kept until it is released or the owner ends. |
 | `release(index: handle<Index3D>)` | Nothing | `frame` | `stale` | Lets go of an index and its entries. |
 | `set(index: handle<Index3D>, id: u64, bounds: box3d)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry with its bounds to a tree of boxes, a spatial hash or an octree, or moves an entry that it holds. |
 | `setAll(index: handle<Index3D>, ids: list<u64>, bounds: list<box3d>)` | Nothing | `frame` | `invalid`, `stale` | Sets every entry of a batch in order, as `set` does for each id with the bounds at the same place, and checks every entry before it sets any, so a batch with a wrong entry or with counts that differ changes nothing. |
@@ -20317,7 +20317,7 @@ What a write keeps.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `slot` | `string` | The name of the slot, of letters, digits, dashes and underscores. |
+| `slot` | `string` | The name of the slot, of 1 to 64 letters, digits, dashes and underscores. The answer of the write tells of another name as a failure. |
 | `data` | `string` | The data as JSON text. |
 | `summary` | `string` | The summary as the JSON text of an object, or an empty text for none. |
 | `owner` | `owner` | The owner whose end drops the answer, or 0 for one that lasts as long as the app. |
@@ -20527,7 +20527,7 @@ In Lua: Scripts make terrains with `terrain3d.newTerrain` and give them to a com
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<Terrain3D>` | `frame` | `invalid`, `unsupported` | Makes a flat terrain, which `writeRegion` shapes. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Terrain3D>` | `frame` | `invalid`, `unsupported`, `stale` | Makes a flat terrain, which `writeRegion` shapes. |
 | `describe(terrain: handle<Terrain3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a terrain is now, such as to see by its revision whether something changed it. |
 | `setPosition(terrain: handle<Terrain3D>, position: vec3)` | Nothing | `frame` | `invalid`, `stale` | Moves the sample of the smallest x and z of a terrain that no component holds, such as with the origin of a large world. |
 | `setOfComponent(terrain: handle<Terrain3D>, tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | The `terrain3d` component of a node draws the terrain and collides with it, in place of what it had, or none for 0. The component moves the terrain to its node, and a saved node leaves it out. One component of a tree holds a terrain at a time. |
@@ -20556,7 +20556,7 @@ What a brush does.
 | `flatten` | It pulls the ground toward the height `target`. |
 | `paint` | It adds to a paint layer, which takes its share from the others. |
 | `density` | It raises a density map, or lowers it with a strength below 0. |
-| `hole` | It cuts holes where it has half its strength at least. |
+| `hole` | It cuts holes where at least half of the brush is left after its falloff, whatever its strength. |
 | `fill` | It closes holes there. |
 
 #### The struct `Terrains3D.Options` of terrain3d
@@ -20617,7 +20617,7 @@ A brush over a circle.
 | `kind` | `enum<BrushKind>` | What it does. |
 | `center` | `vec2` | The middle of the circle on x and z, in meters. |
 | `radius` | `f32` | The radius in meters, above 0. |
-| `strength` | `f32` | Meters for `raise` and `lower`, a share from 0 to 1 for `smooth`, `flatten` and `paint` and from -1 to 1 for `density`. |
+| `strength` | `f32` | Meters for `raise` and `lower`, a share from 0 to 1 for `smooth`, `flatten` and `paint` and from -1 to 1 for `density`. The kinds `hole` and `fill` do not read it. |
 | `falloff` | `f32` | The outer share of the radius that fades to nothing, from 0 to 1. |
 | `target` | `f32` | The height in the world that `flatten` moves toward. |
 | `layer` | `u32` | The paint layer or the density map, counted from 0. |
@@ -20747,8 +20747,8 @@ A box of cells.
 | Field | Type | Description |
 | --- | --- | --- |
 | `x` | `i32` | The first cell along x, from -1048576 to 1048576. |
-| `y` | `i32` | The first cell along y. |
-| `z` | `i32` | The first cell along z. |
+| `y` | `i32` | The first cell along y, in the same range. |
+| `z` | `i32` | The first cell along z, in the same range. |
 | `width` | `u32` | The cells along x. |
 | `height` | `u32` | The cells along y. |
 | `depth` | `u32` | The cells along z. |
@@ -21142,7 +21142,7 @@ In Lua: the module `haylen.tiled` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `load(path: string, owner: owner)` | `handle<Map2D>` | `frame` | `notFound`, `failed` | Loads the map of a `.tmj` file of the package and its images without waiting, or takes it from the cache, and holds it until it is released or the owner ends. A map that downloads only when the app asks for it fails with `notFound` until a load in the background brought it. |
+| `load(path: string, owner: owner)` | `handle<Map2D>` | `frame` | `notFound`, `failed`, `stale` | Loads the map of a `.tmj` file of the package and its images without waiting, or takes it from the cache, and holds it until it is released or the owner ends. A map that downloads only when the app asks for it fails with `notFound` until a load in the background brought it. |
 | `release(map: handle<Map2D>)` | Nothing | `frame` | `stale` | Lets go of a map, which leaves the cache once nothing else holds it. |
 | `getInstance(map: handle<Map2D>)` | `instance` | `frame` | `stale` | Returns a map as an object of the registered type `Map2D`, by which another service of the engine takes the map of a handle. The object is valid while the handle is. |
 | `getInfo(map: handle<Map2D>)` | `struct<Info>` | `frame` | `stale` | Returns the size of a map. |
@@ -21348,7 +21348,7 @@ In Lua: the module `haylen.tween` reaches it.
 | `animate(object: instance, property: string, finished: callback<Finished>, options: struct<Options>)` | `handle<Tween>` | `frame` | `invalid`, `stale`, `unsupported` | Plays a tween of a property of an object from the value of `from` to the value of `to`. The callback is released on the frame thread once the tween ended. |
 | `animateTrack(track: taken object<TweenTrack>, finished: callback<Finished>, options: struct<Options>)` | `handle<Tween>` | `frame` | `invalid`, `stale`, `unsupported` | Plays a tween that writes its values through a track of the caller, with the timing, the easing and the callbacks of the options, whose `from`, `to`, `interpolator` and `motion` the track replaces and stay empty. The track and the callback are released on the frame thread once the tween ended. |
 | `cancel(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Cancels a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call. |
-| `complete(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call. |
+| `complete(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call. A tween that repeats forever has no end and plays on. |
 | `pause(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Pauses a tween where it is. |
 | `resume(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Lets a paused tween run again from where it stood. |
 | `restart(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Takes a tween back to its start, waits its delay again and plays it forward. |
@@ -21358,9 +21358,9 @@ In Lua: the module `haylen.tween` reaches it.
 | `setTweenTimeScale(tween: handle<Tween>, scale: f32)` | Nothing | `frame` | `invalid`, `stale` | Scales the time of one tween, on top of the time scale of its tag. |
 | `getState(tween: handle<Tween>)` | `struct<State>` | `frame` | `stale` | Tells where a tween is and how it plays. |
 | `cancelTag(tag: string)` | Nothing | `frame` | `failed` | Cancels every tween with the tag. A callback of a tween that fails as it hears the end fails the call. |
-| `play(tween: taken object<Tween>)` | `handle<Tween>` | `frame` | `invalid`, `unsupported` | Plays a tween that its maker built whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update. |
+| `play(tween: taken object<Tween>)` | `handle<Tween>` | `frame` | `invalid`, `unsupported` | Plays a tween that the engine made whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update. Fails with `unsupported` for a tween that a plugin implements itself, which animates through `animate` and `animateTrack`. |
 | `overwrite(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `unsupported`, `failed` | Makes a tween the only one that animates its fields, so every other tween gives up the same fields of the same targets and a tween left with nothing to animate is cancelled. |
-| `completeTag(tag: string, options: struct<Completion>)` | Nothing | `frame` | `failed`, `unsupported` | Moves every tween with the tag to its end at once. A callback of a tween that fails as it hears the end fails the call. |
+| `completeTag(tag: string, options: struct<Completion>)` | Nothing | `frame` | `failed`, `unsupported` | Moves every tween with the tag to its end at once. A callback of a tween that fails as it hears the end fails the call. A tween that repeats forever has no end and plays on. |
 | `pauseTag(tag: string)` | Nothing | `frame` | `failed` | Pauses every tween with the tag where it is. |
 | `resumeTag(tag: string)` | Nothing | `frame` | `failed` | Lets every paused tween with the tag run again from where it stood. |
 | `cancelAll()` | Nothing | `frame` | `failed` | Cancels every tween. A callback of a tween that fails as it hears the end fails the call. |
@@ -21404,8 +21404,8 @@ How a tween plays.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `from` | `variant` | The value the tween starts at, or nil to start at the value the property has when the tween starts. |
-| `to` | `variant` | The value the tween ends at, or nil to end at the value the property has when the tween is made. One of `from` and `to` must hold a value of the kind of the property. |
+| `from` | `variant` | The value the tween starts at, or null to start at the value the property has when the tween starts. |
+| `to` | `variant` | The value the tween ends at, or null to end at the value the property has when the tween is made. One of `from` and `to` must hold a value of the kind of the property. |
 | `duration` | `f32` | The seconds of one loop, which must be finite and positive. |
 | `delay` | `f32` | The seconds before the tween starts, which must be finite and not negative. |
 | `ease` | `string` | The name of a standard easing curve, such as `quadOut`, or of a curve of the registry `Easings`, or an empty text for `linear`. |
@@ -23659,7 +23659,7 @@ The [guide of tool extensions](../tools/extensions.md) explains how a plugin dec
 | Message | From | Description |
 | --- | --- | --- |
 | `start` | The tooling | The task of the extension, which the tooling writes once, first. |
-| `cancel` | The tooling | Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited within the bound of its task. |
+| `cancel` | The tooling | Asks the extension to stop its task, after which it writes a `failure` and exits. The tooling ends a process that has not exited within the `seconds` that its contribution `toolExtension` gives the task. |
 | `log` | The extension | A line for the person who runs the command, which the tooling prints as one of its own steps at its level. |
 | `progress` | The extension | How much of the task is done, which the tooling shows while the task runs. |
 | `result` | The extension | The end of a task that succeeded, with the result that its kind describes. |
@@ -23761,7 +23761,7 @@ The request:
 | --- | --- | --- | --- |
 | `source` | `string` | Yes | The absolute path of the file. |
 | `path` | `string` | Yes | The package path of the file, such as `content/maps/island.tmx`. |
-| `output` | `string` | Yes | The folder where the extension writes the assets, which the package carries in the folder of the file. |
+| `output` | `string` | Yes | The absolute path of the folder where the extension writes the assets, which the package carries in the folder of the file. |
 
 The result:
 
@@ -23793,7 +23793,7 @@ The request:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `project` | `string` | Yes | The folder of the generated project. |
+| `project` | `string` | Yes | The absolute path of the folder of the generated project. |
 
 The result:
 
@@ -23805,7 +23805,7 @@ The request:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `product` | `string` | Yes | The path of the built product, such as the app bundle or the folder of the executable. |
+| `product` | `string` | Yes | The absolute path of the built product, such as the app bundle or the folder of the executable. |
 
 The result:
 
@@ -23817,7 +23817,7 @@ The request:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `product` | `string` | Yes | The path of the built product. |
+| `product` | `string` | Yes | The absolute path of the built product. |
 | `format` | `string` | Yes | The format that the command packages, such as `installer`. |
 
 The result:
@@ -23830,9 +23830,9 @@ The request:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `product` | `string` | Yes | The path of the built product. |
+| `product` | `string` | Yes | The absolute path of the built product. |
 | `format` | `string` | Yes | The format of the plugin that the command packages. |
-| `output` | `string` | Yes | The folder where the extension writes the packages. |
+| `output` | `string` | Yes | The absolute path of the folder where the extension writes the packages. |
 
 The result:
 
@@ -23846,7 +23846,7 @@ The request:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `symbols` | `string` | Yes | The folder `symbols/` of the product. |
+| `symbols` | `string` | Yes | The absolute path of the folder `symbols/` of the product. |
 
 The result:
 
@@ -23858,7 +23858,7 @@ The request:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `release` | `string` | Yes | The folder of the publication tree that the command wrote. |
+| `release` | `string` | Yes | The absolute path of the folder of the publication tree that the command wrote. |
 | `channel` | `string` | Yes | The channel of the update, such as `stable`. |
 | `profile` | `string` | Yes | The content profile of the release, such as `android`. |
 
@@ -23872,7 +23872,7 @@ The request:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `file` | `string` | Yes | The package to sign in place. |
+| `file` | `string` | Yes | The absolute path of the package to sign in place. |
 | `format` | `string` | Yes | The format of the package. |
 
 The result:

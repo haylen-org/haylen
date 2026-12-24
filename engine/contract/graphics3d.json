@@ -431,7 +431,7 @@
             {
               "name": "rotation",
               "type": "quat",
-              "documentation": "The rotation."
+              "documentation": "The rotation, or zeros for the identity."
             }
           ]
         },
@@ -1169,7 +1169,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner whose end releases the material."
+              "documentation": "The owner whose end releases the material, or 0 for one that stays until `release`."
             },
             {
               "name": "options",
@@ -1826,7 +1826,8 @@
           "thread": "frame",
           "errors": [
             "invalid",
-            "unsupported"
+            "unsupported",
+            "stale"
           ],
           "parameters": [
             {
@@ -2294,7 +2295,8 @@
           "errors": [
             "invalid",
             "notFound",
-            "unsupported"
+            "unsupported",
+            "stale"
           ],
           "parameters": [
             {
@@ -2745,7 +2747,8 @@
           "thread": "frame",
           "errors": [
             "invalid",
-            "unsupported"
+            "unsupported",
+            "stale"
           ],
           "parameters": [
             {
@@ -2786,7 +2789,7 @@
         },
         {
           "name": "set",
-          "documentation": "Sets a uniform of the shader of a effect by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.",
+          "documentation": "Sets a uniform of the shader of an effect by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.",
           "thread": "frame",
           "errors": [
             "stale",
@@ -3086,7 +3089,7 @@
             {
               "name": "maxDistance",
               "type": "f32",
-              "documentation": "The distance from the camera in meters where the instance ends to draw."
+              "documentation": "The distance from the camera in meters where the instance ends to draw, or infinity to draw at any distance."
             },
             {
               "name": "lodBias",
@@ -3173,7 +3176,7 @@
             {
               "name": "temperature",
               "type": "f32",
-              "documentation": "The temperature in kelvin that tints the color, 6500 for white."
+              "documentation": "The temperature in kelvin that tints the color, from 1000 to 40000, with 6500 for white."
             },
             {
               "name": "intensity",
@@ -3218,7 +3221,7 @@
             {
               "name": "maxDistance",
               "type": "f32",
-              "documentation": "The distance from the camera in meters where a light with a position is gone."
+              "documentation": "The distance from the camera in meters where a light with a position is gone, or infinity for one that shines at any distance."
             },
             {
               "name": "fadeDistance",
@@ -3406,7 +3409,8 @@
           "thread": "frame",
           "errors": [
             "invalid",
-            "unsupported"
+            "unsupported",
+            "stale"
           ],
           "parameters": [
             {
@@ -3430,7 +3434,8 @@
           "documentation": "Returns the world that shows the nodes of a tree of 3D nodes, which the tree makes the first time it is asked for, so what a plugin adds shows among the nodes of the scene. The world ends with its tree, whatever the handle.",
           "thread": "frame",
           "errors": [
-            "notFound"
+            "notFound",
+            "stale"
           ],
           "parameters": [
             {
@@ -3974,7 +3979,8 @@
           "documentation": "Adds a tone mapping under a name until its owner ends or it is removed.",
           "thread": "frame",
           "errors": [
-            "invalid"
+            "invalid",
+            "stale"
           ],
           "parameters": [
             {

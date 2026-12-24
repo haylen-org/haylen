@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e49dc63eb4774cec4ca5fef25efe61c6bce716ce262e96fae0ccb96a100090eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `232aae45d72c74b1081185afba177d51eb89ed98ec544792669cfa8a0ef16be4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1187,7 +1187,7 @@ typedef struct HaylenGraphics3DPostEffects3DTable {
     HaylenResult (*add)(void* self, HaylenString name, const HaylenGraphics3DPostEffects3DOptions* options, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes an effect.
     HaylenResult (*remove)(void* self, HaylenHandle effect, HaylenError* error);
-    // Sets a uniform of the shader of a effect by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.
+    // Sets a uniform of the shader of an effect by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.
     HaylenResult (*set)(void* self, HaylenHandle effect, HaylenString name, const float* values, size_t valuesCount, HaylenError* error);
 } HaylenGraphics3DPostEffects3DTable;
 

@@ -72,7 +72,7 @@
             {"name": "height", "type": "i32", "documentation": "The rows of the map."},
             {"name": "minimumRoomSize", "type": "i32", "documentation": "The smallest side of a room."},
             {"name": "maximumRoomSize", "type": "i32", "documentation": "The largest side of a room."},
-            {"name": "minimumLeafSize", "type": "i32", "documentation": "The smallest side of a part that `bsp` splits no further than twice of."},
+            {"name": "minimumLeafSize", "type": "i32", "documentation": "The smallest side of a part, so `bsp` splits no side shorter than twice this size."},
             {"name": "maximumRooms", "type": "i32", "documentation": "The most rooms that `placement` drops."},
             {"name": "roomAttempts", "type": "i32", "documentation": "The positions that `placement` tries."},
             {"name": "padding", "type": "i32", "documentation": "The wall cells that keep a room from its part and from other rooms."},

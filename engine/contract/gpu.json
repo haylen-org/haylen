@@ -114,7 +114,7 @@
     },
     {
       "name": "PixelFormat",
-      "documentation": "The formats of the images of the GPU device. The depth formats belong to the depth of render targets, and a device without `depth24Stencil8` gives `depth32FloatStencil8` its place. The formats of the BC, ETC2, EAC and ASTC families hold compressed blocks of pixels, which a device samples as they are and which no pass draws into. `Device.getCapabilities` tells which families a device samples.",
+      "documentation": "The formats of the images of the GPU device. The depth formats belong to the depth of render targets, and a device without `depth24Stencil8` gives `depth32FloatStencil8` its place. The formats of the BC, ETC2, EAC and ASTC families hold compressed blocks of pixels, which a device samples as they are and which no pass draws into. `GraphicsDevice.getFormatSupport` tells what a device does with a format.",
       "values": [
         {"name": "r8", "documentation": "One channel of 8 bits."},
         {"name": "rg8", "documentation": "Two channels of 8 bits."},
@@ -925,8 +925,8 @@
             {"name": "width", "type": "i32", "documentation": "The width in pixels."},
             {"name": "height", "type": "i32", "documentation": "The height in pixels."},
             {"name": "layers", "type": "i32", "documentation": "The slices of a volume, the layers of an array, the six faces of a cube or six faces for each cube of a cube array, in the order +X, -X, +Y, -Y, +Z and -Z, and 1 for a flat image."},
-            {"name": "mipLevels", "type": "i32", "documentation": "The mip levels."},
-            {"name": "sampleCount", "type": "i32", "documentation": "The samples of each pixel."},
+            {"name": "mipLevels", "type": "i32", "documentation": "The mip levels, 1 for the full size alone."},
+            {"name": "sampleCount", "type": "i32", "documentation": "The samples of each pixel, 1 for an image without multisampling."},
             {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format."},
             {"name": "kind", "type": "enum<ImageKind>", "documentation": "What it serves as."},
             {"name": "transient", "type": "bool", "documentation": "Whether its contents never leave the pass that draws into it, which takes no memory on a device with `memorylessAttachments`."},
@@ -942,9 +942,9 @@
             {"name": "image", "type": "handle<Image>", "documentation": "The image, which is no view."},
             {"name": "type", "type": "enum<TextureType>", "documentation": "The type of the image, or `array` for faces of a cube or a cube array."},
             {"name": "baseMipLevel", "type": "i32", "documentation": "The first mip level."},
-            {"name": "mipLevels", "type": "i32", "documentation": "How many mip levels."},
+            {"name": "mipLevels", "type": "i32", "documentation": "How many mip levels, at least 1."},
             {"name": "baseLayer", "type": "i32", "documentation": "The first layer, which counts faces, and 0 for a volume."},
-            {"name": "layers", "type": "i32", "documentation": "How many layers, every slice of a volume."},
+            {"name": "layers", "type": "i32", "documentation": "How many layers, at least 1, and every slice of a volume."},
             {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
             {"name": "kept", "type": "handle<Image>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
           ]
@@ -960,9 +960,9 @@
             {"name": "wrapV", "type": "enum<Wrap>", "documentation": "The wrap along the second axis."},
             {"name": "wrapW", "type": "enum<Wrap>", "documentation": "The wrap along the third axis."},
             {"name": "minLod", "type": "f32", "documentation": "The smallest level of detail."},
-            {"name": "maxLod", "type": "f32", "documentation": "The largest level of detail."},
+            {"name": "maxLod", "type": "f32", "documentation": "The largest level of detail, where 0 reads the full size alone."},
             {"name": "lodBias", "type": "f32", "documentation": "What a lookup adds to its level of detail."},
-            {"name": "maxAnisotropy", "type": "i32", "documentation": "The most samples of anisotropic filtering."},
+            {"name": "maxAnisotropy", "type": "i32", "documentation": "The most samples of anisotropic filtering, 1 for none."},
             {"name": "compares", "type": "bool", "documentation": "Whether it compares a depth."},
             {"name": "compare", "type": "enum<CompareFunction>", "documentation": "The comparison of a sampler that compares."},
             {"name": "borderColor", "type": "enum<BorderColor>", "documentation": "The color that `clampToBorder` reads."},
@@ -979,7 +979,7 @@
             {"name": "width", "type": "i32", "documentation": "The width in pixels."},
             {"name": "height", "type": "i32", "documentation": "The height in pixels."},
             {"name": "layer", "type": "i32", "documentation": "The layer of an array or the face of a cube to draw into."},
-            {"name": "layers", "type": "i32", "documentation": "The layers of the image."},
+            {"name": "layers", "type": "i32", "documentation": "The layers of the image, 1 for a flat one."},
             {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format, a color for a render target and a depth for a depth stencil image."},
             {"name": "foveation", "type": "u64", "documentation": "The object by which passes shade fewer pixels away from where the person looks, an `id<MTLRasterizationRateMap>` on Metal and the `VkImage` of a map of density on Vulkan, or 0 for none."},
             {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
@@ -1133,7 +1133,7 @@
           "name": "VertexBufferLayout",
           "documentation": "How a pipeline steps through a vertex buffer.",
           "fields": [
-            {"name": "stride", "type": "i32", "documentation": "The bytes from one element to the next, a multiple of 4."},
+            {"name": "stride", "type": "i32", "documentation": "The bytes from one element to the next, a multiple of 4 above 0."},
             {"name": "perInstance", "type": "bool", "documentation": "Whether it steps once for each instance rather than for each vertex."}
           ]
         },
@@ -1165,7 +1165,7 @@
           "documentation": "A color target of a pipeline.",
           "fields": [
             {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format, which a pipeline of the swapchain takes from it."},
-            {"name": "writeMask", "type": "u32", "documentation": "The channels that draws write, as bits: 1 red, 2 green, 4 blue and 8 alpha."},
+            {"name": "writeMask", "type": "u32", "documentation": "The channels that draws write, as bits: 1 red, 2 green, 4 blue and 8 alpha, so 15 writes them all and 0 none."},
             {"name": "blend", "type": "struct<Blend>", "documentation": "The blend."}
           ]
         },
@@ -1209,7 +1209,7 @@
             {"name": "depthStencil", "type": "struct<DepthStencil>", "documentation": "The depth and stencil tests."},
             {"name": "cullMode", "type": "enum<CullMode>", "documentation": "The faces that it leaves out."},
             {"name": "frontFace", "type": "enum<FrontFace>", "documentation": "The order of the vertices of a front face."},
-            {"name": "sampleCount", "type": "i32", "documentation": "The samples of its attachments."},
+            {"name": "sampleCount", "type": "i32", "documentation": "The samples of its attachments, 1 without multisampling."},
             {"name": "alphaToCoverage", "type": "bool", "documentation": "Whether the alpha of the first color decides how many samples a pixel covers."},
             {"name": "swapchain", "type": "bool", "documentation": "Whether it draws into the swapchain, whose formats and samples it takes whatever its targets name."},
             {"name": "coarseShading", "type": "bool", "documentation": "Whether its draws take the shading rates of the image of their pass."},
@@ -1274,7 +1274,7 @@
             {"name": "clearStencil", "type": "u32", "documentation": "The stencil that a swapchain pass clears with, in the lowest byte."},
             {"name": "label", "type": "string", "documentation": "The name of the pass in the captures of GPU debuggers and in the times of the passes."},
             {"name": "surface", "type": "i32", "documentation": "The surface of a swapchain pass, 0 for the window or the number that `addSurface` returned."},
-            {"name": "views", "type": "i32", "documentation": "The views that each draw draws at once, the layer of every attachment and the ones after it."},
+            {"name": "views", "type": "i32", "documentation": "The views that each draw draws at once, the layer of every attachment and the ones after it, 1 or 2."},
             {"name": "queries", "type": "handle<QuerySet>", "documentation": "The set whose occlusion queries the pass runs, or 0 for none."},
             {"name": "shadingRates", "type": "handle<Image>", "documentation": "The image of the shading rates of the pass, or 0 for none."}
           ]
@@ -1315,8 +1315,8 @@
             {"name": "colors", "type": "list<enum<PixelFormat>>", "documentation": "The formats of the colors."},
             {"name": "hasDepthStencil", "type": "bool", "documentation": "Whether the passes have a depth stencil attachment."},
             {"name": "depthStencil", "type": "enum<PixelFormat>", "documentation": "The format of that attachment."},
-            {"name": "sampleCount", "type": "i32", "documentation": "The samples of the attachments."},
-            {"name": "views", "type": "i32", "documentation": "The views of the passes."},
+            {"name": "sampleCount", "type": "i32", "documentation": "The samples of the attachments, 1 without multisampling."},
+            {"name": "views", "type": "i32", "documentation": "The views of the passes, 1 or 2."},
             {"name": "swapchain", "type": "bool", "documentation": "Whether the passes draw into the swapchain, whatever formats the bundle names."},
             {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."}
           ]
@@ -1750,7 +1750,7 @@
         },
         {
           "name": "destroyProgram",
-          "documentation": "Destroys a program, whose pipelines go on drawing once the frames in flight that use it finished on the GPU.",
+          "documentation": "Destroys a program once the frames in flight that use it finished on the GPU, while its pipelines go on drawing.",
           "thread": "frame",
           "errors": [],
           "parameters": [

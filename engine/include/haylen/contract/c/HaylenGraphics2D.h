@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `4876d9c6ed0bde9411694eb322c56ece758694910fb7197ac6c209d7ff25d134`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `c03c2a901d97b1cdfce866a1d0aad58dc97ca647dd8ebfab7dd691343f3ab4e1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -717,7 +717,7 @@ typedef struct HaylenGraphics2DDrawLists2DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DMaterials2DTable`.
 static const char HAYLEN_GRAPHICS2D_MATERIALS2D_SERVICE[] = "haylen.graphics2d.Materials2D";
 
-// The materials of plugins, each one a shader of its own with values for its uniforms and textures, which the shapes, images and meshes of `DrawLists2D` draw with, such as the flames of an effects runtime. A material is kept until it is released or its owner ends, and a list that draws with it keeps what it needs.
+// The materials of plugins, each one a shader of its own with values for its uniforms and textures, which the shapes, images, paths and meshes of `DrawLists2D` draw with, such as the flames of an effects runtime. A material is kept until it is released or its owner ends, and a list that draws with it keeps what it needs.
 typedef struct HaylenGraphics2DMaterials2DTable {
     // Makes a material, whose uniforms are zero and whose textures are empty until `set` and `setTexture` fill them.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics2DMaterials2DOptions* options, HaylenHandle* result, HaylenError* error);

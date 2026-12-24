@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `7fc58b941edb96db1e5e1799e8370f0c436bb54f29b8bfe6892010d67f1d49b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `d96bf548551e950678e1bfc2e6b76f6c2d8594b2bc119065297e8f5eb5e527fe`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -27,7 +27,7 @@ static const uint64_t HAYLEN_DEBUG_CONSOLE_RESULT_TYPE = 0xDBC703925B8164A1ULL;
 typedef struct HaylenDebugDebugDrawTable {
     // Returns the kind of the canvas or view that the drawing draws into.
     uint32_t (*getDestination)(void* self);
-    // Returns the length in the coordinates of the destination of one unit of what shows it, a design unit of the screen or a pixel of a target, so lines keep their thickness at any zoom.
+    // Returns the thickness of one unit of what shows the destination, a design unit of the screen or a pixel of a target, in the unit that the thicknesses of the lines take, so lines keep their thickness at any zoom. It is 1 in a view of 3D, whose thicknesses count in points of the screen.
     float (*getUnitSize)(void* self);
     // Draws a line.
     void (*drawLine)(void* self, HaylenVec3 from, HaylenVec3 to, float thickness, HaylenColor color);

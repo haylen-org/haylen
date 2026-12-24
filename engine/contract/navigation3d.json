@@ -791,7 +791,7 @@
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "backend", "type": "object<Backend3D>", "documentation": "The backend."},
-            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the backend."}
+            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the backend, or 0 for a backend that stays until it is removed."}
           ],
           "returns": {"type": "handle<Backend>", "documentation": "The handle that removes the backend."}
         },

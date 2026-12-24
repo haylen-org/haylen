@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a70deb91e82b206adf5e767b185ae19041fba838cc4e88278d1d200a9618d240`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f700d4cbe40498d018ea5e07cae8ad5f7e0b3501fb9eb584099c77c024db57e5`.
 #pragma once
 
 #include <lua.hpp>
@@ -13,7 +13,7 @@
 
 namespace haylen::lua::ai {
 
-// The provider of the service `haylen.ai.UtilitySelectors` that a Lua table gives, calling the method of the table with the name of each function. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations and choose the best one. The plugin sets the input of each consideration before it scores.
+// The provider of the service `haylen.ai.UtilitySelectors` that a Lua table gives, calling the method of the table with the name of each function. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations times its weight and choose the best one. Each consideration counts a little more than its own value the more considerations its option has, so an option does not fall behind for having many. The plugin sets the input of each consideration before it scores.
 class ScriptedUtilitySelectorsProvider final : public haylen::ai::UtilitySelectorsProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedUtilitySelectorsProvider() noexcept : ScriptedProvider(kName) {}

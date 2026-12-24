@@ -9,7 +9,7 @@ namespace haylen::math {
 struct Mat4;
 struct Plane3D;
 
-// A 3D point in numbers of 64 bits, which keep far below a millimeter over the whole width of a solar system, such as a place in a world of many kilometers, whose nodes, bodies and cameras are `Vec3` near an origin of this type.
+// A 3D point in numbers of 64 bits, which keep steps of about a millimeter over the whole width of a solar system, such as a place in a world of many kilometers, whose nodes, bodies and cameras are `Vec3` near an origin of this type.
 struct DVec3 {
     double x = 0.0;
     double y = 0.0;

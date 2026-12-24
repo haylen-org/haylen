@@ -76,7 +76,7 @@
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "boolean", "type": "object<Boolean3D>", "documentation": "The boolean."},
-            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the boolean."}
+            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the boolean, or 0 for a boolean that stays until it is removed."}
           ],
           "returns": {"type": "handle<Boolean>", "documentation": "The handle that removes the boolean."}
         },

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f3ba2213496d48d0a78f5b43eef651d708150c4983ea0d1efe3ed3fa7eba83b1`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f9c20870bf38f50808645c3fa8d378ef8492451c59f9dfa5b9d885d685e2b9a3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -526,7 +526,7 @@ typedef struct HaylenAudioMixerTable {
     HaylenResult (*playStream)(void* self, HaylenObject stream, const HaylenAudioMixerPlayOptions* options, HaylenHandle* result, HaylenError* error);
     // Fades the music track out and stops it.
     HaylenResult (*stopMusic)(void* self, float fadeOut, HaylenError* error);
-    // Fades a voice out and stops it, which ends it at once.
+    // Stops a voice, which counts as ended from the call on, while its sound still fades out.
     HaylenResult (*stop)(void* self, HaylenHandle voice, float fadeOut, HaylenError* error);
     // Fades every voice out and stops it.
     HaylenResult (*stopAll)(void* self, float fadeOut, HaylenError* error);

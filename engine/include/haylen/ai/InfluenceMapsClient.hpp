@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `07c4d85fb5b8eb7b1f59cccd2ddaec5de7ace37527528ef91ecf34bafb7dab6f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `5c62c91a1753c9add642c25238e14fec6fd2ccf7b11a923bc840d04a07853082`.
 #pragma once
 
 #include <cstdint>
@@ -16,7 +16,7 @@ namespace haylen::ai {
 // The client of the service `haylen.ai.InfluenceMaps`, which calls the table of its provider. The influence maps of plugins, grids of influence over the world, such as the threat of enemies or the pull of resources, each kept until it is released or its owner ends. The cell of the column `c` and the row `r` covers the square from `origin + (c, r) * cellSize`.
 class InfluenceMapsClient final {
   public:
-    // The grid of a map.
+    // The grid of a map, of at most 16777216 cells.
     struct Options {
         std::int32_t columns{};
         std::int32_t rows{};

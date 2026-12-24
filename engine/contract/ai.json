@@ -149,7 +149,7 @@
       "structs": [
         {
           "name": "Options",
-          "documentation": "The grid of a map.",
+          "documentation": "The grid of a map, of at most 16777216 cells.",
           "fields": [
             {"name": "columns", "type": "i32", "documentation": "The columns of the map, at least 1."},
             {"name": "rows", "type": "i32", "documentation": "The rows of the map, at least 1."},
@@ -172,9 +172,9 @@
           "name": "create",
           "documentation": "Makes a map whose cells hold 0, kept until it is released or the owner ends.",
           "thread": "frame",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "unsupported", "stale"],
           "parameters": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the map."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the map, or 0 for one that stays until `release`."},
             {"name": "options", "type": "struct<Options>", "documentation": "The grid of the map."}
           ],
           "returns": {"type": "handle<InfluenceMap>", "documentation": "The handle of the map."}
@@ -356,9 +356,9 @@
           "name": "create",
           "documentation": "Makes a perception that knows no target, kept until it is released or the owner ends.",
           "thread": "frame",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "unsupported", "stale"],
           "parameters": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the perception."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the perception, or 0 for one that stays until `release`."},
             {"name": "options", "type": "struct<Options>", "documentation": "How the perception remembers."}
           ],
           "returns": {"type": "handle<Perception>", "documentation": "The handle of the perception."}
@@ -524,9 +524,9 @@
           "name": "create",
           "documentation": "Makes a tree from a description, kept until it is released or the owner ends. A description is a map with the `kind` of the node, which names a composite, a decorator or `wait` of the engine or a kind of node of `haylen.ai.BehaviorNodes`, its `children` as a list of descriptions, its `count` and `seconds` where its kind takes them, and the `options` that a kind of a plugin reads.",
           "thread": "frame",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "unsupported", "stale"],
           "parameters": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the tree."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the tree, or 0 for one that stays until `release`."},
             {"name": "options", "type": "struct<Options>", "documentation": "The description and the blackboard of the tree."}
           ],
           "returns": {"type": "handle<BehaviorTree>", "documentation": "The handle of the tree."}
@@ -647,9 +647,9 @@
           "name": "create",
           "documentation": "Makes a machine without states, kept until it is released or the owner ends.",
           "thread": "frame",
-          "errors": ["unsupported"],
+          "errors": ["unsupported", "stale"],
           "parameters": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the machine."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the machine, or 0 for one that stays until `release`."},
             {"name": "options", "type": "struct<Options>", "documentation": "The first state of the machine."}
           ],
           "returns": {"type": "handle<StateMachine>", "documentation": "The handle of the machine."}
@@ -729,7 +729,7 @@
     {
       "name": "UtilitySelectors",
       "kind": "singleton",
-      "documentation": "The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations and choose the best one. The plugin sets the input of each consideration before it scores.",
+      "documentation": "The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations times its weight and choose the best one. Each consideration counts a little more than its own value the more considerations its option has, so an option does not fall behind for having many. The plugin sets the input of each consideration before it scores.",
       "lua": {"module": "haylen.ai"},
       "structs": [
         {
@@ -766,9 +766,9 @@
           "name": "create",
           "documentation": "Makes a selector without options, kept until it is released or the owner ends.",
           "thread": "frame",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "unsupported", "stale"],
           "parameters": [
-            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the selector."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the selector, or 0 for one that stays until `release`."},
             {"name": "options", "type": "struct<Options>", "documentation": "How the selector chooses."}
           ],
           "returns": {"type": "handle<UtilitySelector>", "documentation": "The handle of the selector."}

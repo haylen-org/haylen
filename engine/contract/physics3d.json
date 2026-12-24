@@ -1276,12 +1276,12 @@
             {
               "name": "highSpeedLock",
               "type": "f32",
-              "documentation": "The share of the steer that high speed keeps."
+              "documentation": "The share of the largest steer of each wheel that is left at `highSpeed` and above."
             },
             {
               "name": "highSpeed",
               "type": "f32",
-              "documentation": "The speed where the lock is whole."
+              "documentation": "The speed at which the steer is that share, in meters each second."
             }
           ]
         }
@@ -6298,7 +6298,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end removes the backend."
+              "documentation": "The owner, whose end removes the backend, or 0 for a backend that stays until it is removed."
             }
           ],
           "returns": {
@@ -10799,7 +10799,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end ends the listening."
+              "documentation": "The owner, whose end ends the listening, or 0 to listen for the life of the world."
             }
           ]
         },
@@ -10830,7 +10830,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end removes the hook."
+              "documentation": "The owner, whose end removes the hook, or 0 for a hook that stays until it is removed."
             }
           ],
           "returns": {

@@ -246,7 +246,7 @@
           "name": "Save",
           "documentation": "What a write keeps.",
           "fields": [
-            {"name": "slot", "type": "string", "documentation": "The name of the slot, of letters, digits, dashes and underscores."},
+            {"name": "slot", "type": "string", "documentation": "The name of the slot, of 1 to 64 letters, digits, dashes and underscores. The answer of the write tells of another name as a failure."},
             {"name": "data", "type": "string", "documentation": "The data as JSON text."},
             {"name": "summary", "type": "string", "documentation": "The summary as the JSON text of an object, or an empty text for none."},
             {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the answer, or 0 for one that lasts as long as the app."}

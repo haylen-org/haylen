@@ -86,7 +86,7 @@
             },
             {
               "name": "hole",
-              "documentation": "It cuts holes where it has half its strength at least."
+              "documentation": "It cuts holes where at least half of the brush is left after its falloff, whatever its strength."
             },
             {
               "name": "fill",
@@ -247,7 +247,7 @@
             {
               "name": "strength",
               "type": "f32",
-              "documentation": "Meters for `raise` and `lower`, a share from 0 to 1 for `smooth`, `flatten` and `paint` and from -1 to 1 for `density`."
+              "documentation": "Meters for `raise` and `lower`, a share from 0 to 1 for `smooth`, `flatten` and `paint` and from -1 to 1 for `density`. The kinds `hole` and `fill` do not read it."
             },
             {
               "name": "falloff",
@@ -300,7 +300,8 @@
           "thread": "frame",
           "errors": [
             "invalid",
-            "unsupported"
+            "unsupported",
+            "stale"
           ],
           "parameters": [
             {
@@ -737,7 +738,7 @@
             {
               "name": "owner",
               "type": "owner",
-              "documentation": "The owner, whose end removes the source."
+              "documentation": "The owner, whose end removes the source, or 0 for a source that stays until it is removed."
             }
           ],
           "returns": {
@@ -1173,12 +1174,12 @@
             {
               "name": "y",
               "type": "i32",
-              "documentation": "The first cell along y."
+              "documentation": "The first cell along y, in the same range."
             },
             {
               "name": "z",
               "type": "i32",
-              "documentation": "The first cell along z."
+              "documentation": "The first cell along z, in the same range."
             },
             {
               "name": "width",

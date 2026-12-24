@@ -136,7 +136,7 @@
             {
               "name": "roundTrip",
               "type": "f64",
-              "documentation": "The seconds that a message and its answer take."
+              "documentation": "The seconds that a message and its answer take, or 0 before the first measurement and for a transport that does not measure them, such as a WebSocket server."
             },
             {
               "name": "loss",
@@ -1914,12 +1914,12 @@
           "name": "Request",
           "documentation": "A request to send.",
           "fields": [
-            {"name": "method", "type": "string", "documentation": "The method, such as `GET` or `POST`."},
+            {"name": "method", "type": "string", "documentation": "The method, such as `POST`, or an empty text for `GET`."},
             {"name": "url", "type": "string", "documentation": "The address, which starts with `http://` or `https://`."},
             {"name": "headers", "type": "variant", "documentation": "The headers, a list in which each header is a list of its name and its value, in the order they are sent or arrived."},
             {"name": "body", "type": "bytes", "documentation": "The body, which is empty for none."},
             {"name": "timeout", "type": "f32", "documentation": "The seconds that the whole request takes at most, above 0."},
-            {"name": "maxResponseBytes", "type": "u64", "documentation": "The most bytes of the body of the response."},
+            {"name": "maxResponseBytes", "type": "u64", "documentation": "The most bytes of the body of the response, where 0 takes no body. A longer body fails the request."},
             {"name": "confidential", "type": "bool", "documentation": "Whether the request passes no interceptor of `HttpInterceptors`, so no other plugin reads its address, its headers or its answer, such as one that fetches a content key or signs a player in."}
           ]
         },

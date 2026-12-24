@@ -52,7 +52,8 @@
           "thread": "frame",
           "errors": [
             "invalid",
-            "unsupported"
+            "unsupported",
+            "stale"
           ],
           "parameters": [
             {
@@ -222,7 +223,8 @@
           "thread": "frame",
           "errors": [
             "invalid",
-            "unsupported"
+            "unsupported",
+            "stale"
           ],
           "parameters": [
             {
@@ -246,7 +248,8 @@
           "documentation": "Reads the text of an IES file of LM-63, as the asset type `lightProfile3d` does.",
           "thread": "frame",
           "errors": [
-            "invalid"
+            "invalid",
+            "stale"
           ],
           "parameters": [
             {

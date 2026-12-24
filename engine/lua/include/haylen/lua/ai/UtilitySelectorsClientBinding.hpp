@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `085d9ee0eadc335f3f51026a4f38060213f2d22fbddbc8685fa945550e48d147`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `df6920b06200de18ad2f4dc72cb40c111805599e1cef137c477773dc56ad18ac`.
 #pragma once
 
 #include <array>
@@ -12,7 +12,7 @@
 
 namespace haylen::lua::ai {
 
-// The client of the service `haylen.ai.UtilitySelectors` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations and choose the best one. The plugin sets the input of each consideration before it scores.
+// The client of the service `haylen.ai.UtilitySelectors` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations times its weight and choose the best one. Each consideration counts a little more than its own value the more considerations its option has, so an option does not fall behind for having many. The plugin sets the input of each consideration before it scores.
 class UtilitySelectorsClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.ai.UtilitySelectors";
