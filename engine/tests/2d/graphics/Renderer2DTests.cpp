@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -337,9 +338,6 @@ TEST(Renderer2DTest, RejectsInvalidUse) {
     EXPECT_THROW(renderer.drawBatch({}, std::vector<SpriteInstance2D>(1)), std::invalid_argument);
     EXPECT_THROW(renderer.drawNineSlice({}, {}), std::invalid_argument);
     EXPECT_THROW(renderer.drawNineSlice({.texture = texture, .fill = NineSlice2D::Fill::Tile}, {0.0F, 0.0F, 100.0F, 40.0F}, math::Color::white(), {}, 0.0F), std::invalid_argument);
-    Camera2D shapeless;
-    shapeless.viewport = math::Rect2D{0.0F, 0.0F, std::nanf(""), 10.0F};
-    EXPECT_THROW(renderer.beginWorld(shapeless), std::invalid_argument);
     EXPECT_THROW(renderer.drawMesh(texture, std::vector<MeshVertex2D>(1), std::vector<std::uint32_t>{0, 0, 3}), std::invalid_argument);
     EXPECT_THROW(renderer.drawMesh(texture, std::vector<MeshVertex2D>(4), std::vector<std::uint32_t>{0, 1, 2, 3}), std::invalid_argument);
     EXPECT_THROW(renderer.drawLight({}), std::logic_error);
@@ -355,6 +353,67 @@ TEST(Renderer2DTest, RejectsInvalidUse) {
     EXPECT_THROW(static_cast<void>(renderer.createStaticBatch({}, std::vector<SpriteInstance2D>(1))), std::invalid_argument);
     EXPECT_TRUE(fixture.engine().getGraphics().getWhiteTexture().isValid());
     EXPECT_TRUE(renderer.getLightTexture().isValid());
+    fixture.frames(1);
+}
+
+// A camera that shows no area is refused with what is wrong with it, where its numbers would otherwise end the app inside a draw.
+TEST(Renderer2DTest, RefusesACameraThatShowsNoArea) {
+    constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+    constexpr float kInfinity = std::numeric_limits<float>::infinity();
+    test::EngineFixture fixture;
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
+    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
+    // clang-format off
+    const std::vector<std::pair<std::string_view, std::function<void(Camera2D&)>>> cases{
+        {"A camera viewport needs finite numbers and a positive width and height.", [](Camera2D& camera) { camera.viewport = math::Rect2D{0.0F, 0.0F, std::nanf(""), 10.0F}; }},
+        {"A camera viewport needs finite numbers and a positive width and height.", [](Camera2D& camera) { camera.viewport = math::Rect2D{0.0F, 0.0F, 10.0F, 0.0F}; }},
+        {"A canvas draws through a camera with a finite position, while it has inf, 2.", [](Camera2D& camera) { camera.position = {kInfinity, 2.0F}; }},
+        {"A canvas draws through a camera with a finite offset, while it has 3, nan.", [](Camera2D& camera) { camera.offset = {3.0F, kNan}; }},
+        {"A canvas draws through a camera with a finite rotation, while its view turns by nan.", [](Camera2D& camera) { camera.rotation = kNan; }},
+        {"A canvas cannot show the view of a camera at 0, 0 with the zoom 1e+30, 1e+30. Bring the zoom nearer to 1 or the position nearer to 0, 0.", [](Camera2D& camera) {
+            camera.setMaxZoom(1e30F);
+            camera.setZoom({1e30F, 1e30F});
+        }},
+        {"A canvas cannot show the view of a camera at 1e+38, 0 with the zoom 20, 20. Bring the zoom nearer to 1 or the position nearer to 0, 0.", [](Camera2D& camera) {
+            camera.position = {1e38F, 0.0F};
+            camera.setZoom({20.0F, 20.0F});
+        }},
+    };
+    // clang-format on
+
+    for (const auto& [message, change] : cases) {
+        Camera2D camera;
+        change(camera);
+        for (const bool world : {true, false}) {
+            try {
+                if (world) {
+                    renderer.beginWorld(camera);
+                } else {
+                    renderer.beginTarget(target, camera);
+                }
+
+                ADD_FAILURE() << message;
+            } catch (const std::invalid_argument& error) {
+                EXPECT_EQ(error.what(), message);
+            }
+        }
+    }
+
+    // A view that stays upright never reads its rotation, and an eased one draws again once its rotation is a number.
+    Camera2D upright;
+    upright.rotation = kNan;
+    upright.rotationMode = Camera2D::RotationMode::Upright;
+    EXPECT_NO_THROW(renderer.beginWorld(upright));
+
+    Camera2D eased;
+    eased.rotationMode = Camera2D::RotationMode::Smooth;
+    eased.rotation = kNan;
+    eased.update(0.1F);
+    EXPECT_THROW(renderer.beginWorld(eased), std::invalid_argument);
+    eased.rotation = 0.5F;
+    eased.update(0.1F);
+    EXPECT_FLOAT_EQ(eased.getRenderRotation(), 0.5F);
+    EXPECT_NO_THROW(renderer.beginWorld(eased));
     fixture.frames(1);
 }
 

@@ -243,7 +243,7 @@ class Renderer2D final : public graphics::FrameSource {
     void stop() noexcept;
     [[nodiscard]] bool isRunning() const noexcept;
 
-    // World canvases draw through the camera into its viewport, or across the visible area when it has none. Screen canvases use design coordinates of the visible area. Render target canvases draw through the camera into the target, where a camera viewport is in target pixels. World and render target canvases take lighting and post-processing.
+    // World canvases draw through the camera into its viewport, or across the visible area when it has none. Screen canvases use design coordinates of the visible area. Render target canvases draw through the camera into the target, where a camera viewport is in target pixels. World and render target canvases take lighting and post-processing. A camera whose position, offset, shake or rotation is not finite, or whose viewport or zoom shows no area, throws `std::invalid_argument`.
     void beginWorld(const Camera2D& camera, const CanvasOptions& options = kDefaultCanvas);
     void beginScreen(const CanvasOptions& options = kDefaultCanvas);
     void beginTarget(const graphics::RenderTarget& target, const Camera2D& camera, const CanvasOptions& options = kDefaultCanvas);
@@ -473,7 +473,9 @@ class Renderer2D final : public graphics::FrameSource {
     static void checkBlurMap(const BlurMap2D& map);
     static void validatePostProcess(const CanvasOptions& options);
     void validateRange(const CanvasOptions& options) const;
-    static void checkViewport(const Camera2D& camera);
+
+    // Throws `std::invalid_argument` for a camera whose view of the screen has no area that a canvas can show.
+    static void checkCamera(const Camera2D& camera, const math::Rect2D& screen);
     void requireBlendedColor(const graphics::RenderTarget& target) const;
     static void requirePathStyle(const text::Style& style);
     [[nodiscard]] static math::Vec2 getPathMiddle(const text::Layout& layout, const TextPath2D& path, math::Vec2 scale) noexcept;

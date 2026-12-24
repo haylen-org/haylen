@@ -152,9 +152,28 @@ void Renderer2D::checkBlurMap(const BlurMap2D& map) {
     }
 }
 
-void Renderer2D::checkViewport(const Camera2D& camera) {
-    if (camera.viewport && !(camera.viewport->width > 0.0F && camera.viewport->height > 0.0F)) {
-        throw std::invalid_argument("A camera viewport needs a positive width and height.");
+// A view without an inverse has no area of the world, which the bounds of the canvas and the shadows of its lights read without a way to fail.
+void Renderer2D::checkCamera(const Camera2D& camera, const math::Rect2D& screen) {
+    const math::Rect2D area = camera.getViewRect(screen);
+    if (camera.viewport && (area.isEmpty() || !area.getMin().isFinite() || !area.getSize().isFinite())) {
+        throw std::invalid_argument("A camera viewport needs finite numbers and a positive width and height.");
+    }
+
+    const std::array<std::pair<std::string_view, math::Vec2>, 3> places{{{"position", camera.position}, {"offset", camera.offset}, {"shake offset", camera.getShakeOffset()}}};
+    for (const auto& [name, place] : places) {
+        if (!place.isFinite()) {
+            throw std::invalid_argument(std::format("A canvas draws through a camera with a finite {}, while it has {}, {}.", name, place.x, place.y));
+        }
+    }
+
+    if (!std::isfinite(camera.getRenderRotation())) {
+        throw std::invalid_argument(std::format("A canvas draws through a camera with a finite rotation, while its view turns by {}.", camera.getRenderRotation()));
+    }
+
+    const math::Transform2D view = camera.viewTransform(area.getSize());
+    if (!view.isInvertible() || !view.getTranslation().isFinite()) {
+        const math::Vec2 zoom = camera.getZoom();
+        throw std::invalid_argument(std::format("A canvas cannot show the view of a camera at {}, {} with the zoom {}, {}. Bring the zoom nearer to 1 or the position nearer to 0, 0.", camera.position.x, camera.position.y, zoom.x, zoom.y));
     }
 }
 
@@ -261,7 +280,7 @@ void Renderer2D::beginWorld(const Camera2D& camera, const CanvasOptions& options
 
     validatePostProcess(options);
     validateRange(options);
-    checkViewport(camera);
+    checkCamera(camera, state->visibleRect);
 
     const math::Rect2D area = camera.getViewRect(state->visibleRect);
     finishCanvas();
@@ -293,9 +312,10 @@ void Renderer2D::beginTarget(const graphics::RenderTarget& target, const Camera2
     requireBlendedColor(target);
     validatePostProcess(options);
     validateRange(options);
-    checkViewport(camera);
 
     const math::Rect2D whole{0.0F, 0.0F, target.getSize().x, target.getSize().y};
+    checkCamera(camera, whole);
+
     const math::Rect2D area = camera.getViewRect(whole);
     finishCanvas();
     state->clearPlacement();

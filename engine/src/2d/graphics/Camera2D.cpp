@@ -93,7 +93,9 @@ float Camera2D::getViewRotation() const noexcept {
 }
 
 void Camera2D::update(float deltaSeconds) noexcept {
-    smoothedRotation = rotationMode == RotationMode::Smooth ? lerpAngle(smoothedRotation, rotation, math::Math::dampFactor(rotationSmoothingSpeed, deltaSeconds)) : rotation;
+    // An eased rotation that is not a number would never reach a number again, so it starts anew from the rotation.
+    const bool eases = rotationMode == RotationMode::Smooth && std::isfinite(smoothedRotation);
+    smoothedRotation = eases ? lerpAngle(smoothedRotation, rotation, math::Math::dampFactor(rotationSmoothingSpeed, deltaSeconds)) : rotation;
 
     time += deltaSeconds;
     flashLeft = std::max(0.0F, flashLeft - deltaSeconds);
