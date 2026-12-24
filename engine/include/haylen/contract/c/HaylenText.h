@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `80e1831dc3e83021bbbded6afa71b92146cff20c7ca19bbf30b78a1157186e01`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `47417e6e5b34dab233b71fe99fe0bdb2774ba71acf80e23c30d5ddd04087474b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -195,6 +195,7 @@ typedef struct HaylenTextIconsIcon {
     HaylenString path;
     HaylenRect source;
     HaylenVec2 size;
+    HaylenHandle texture;
 } HaylenTextIconsIcon;
 
 // The id of the type of `HaylenTextIconsIcon`, the hash of `haylen.text.Icons.Icon`.
@@ -304,7 +305,7 @@ static const char HAYLEN_TEXT_ICONS_SERVICE[] = "haylen.text.Icons";
 
 // The icons that `[icon=name]` shows inside a rich text, such as the buttons of a gamepad.
 typedef struct HaylenTextIconsTable {
-    // Loads the image of an icon and adds the icon under a name until its owner ends or it is removed. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows the icon lays out again. The image is on the device, since the call never waits for the network.
+    // Adds an icon of a texture, or of the image of a path, which it loads, under a name until its owner ends or it is removed. An icon with both a path and a texture, or with neither, is `invalid`. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows the icon lays out again. The image of a path is on the device, since the call never waits for the network.
     HaylenResult (*add)(void* self, HaylenString name, const HaylenTextIconsIcon* icon, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes an icon.
     HaylenResult (*remove)(void* self, HaylenHandle icon, HaylenError* error);

@@ -735,7 +735,7 @@ Markup that parses can still name what the host does not have, which raises an e
 
 ### Icons of plugins
 
-The tag `[icon=name]` shows an icon by its name. A script adds one with [`graphics2d.addTextIcon`](../lua-api/graphics2d.md#graphics2daddtexticonname-texture-options), C++ with `text::RichTextRegistry::addIcon`, and a plugin of any language with the service `haylen.text.Icons` of the [plugin contract](../reference/contract.md), which takes the path of an image. The icon added last under a name answers, so a plugin replaces an icon of the app by adding one under its name, and the icon before it answers again once the owner of the new one ends.
+The tag `[icon=name]` shows an icon by its name. A script adds one with [`graphics2d.addTextIcon`](../lua-api/graphics2d.md#graphics2daddtexticonname-texture-options), C++ with `text::RichTextRegistry::addIcon`, and a plugin of any language with the service `haylen.text.Icons` of the [plugin contract](../reference/contract.md), which takes the path of an image or a texture of the plugin. The icon added last under a name answers, so a plugin replaces an icon of the app by adding one under its name, and the icon before it answers again once the owner of the new one ends.
 
 ```cpp
 #include "haylen/text/IconsClient.hpp"
@@ -747,7 +747,15 @@ confirm.source = {0.0F, 0.0F, 64.0F, 64.0F};
 icons.add("confirm", confirm, owner);
 ```
 
-The image is on the device before the call, since the call never waits for the network.
+The image of a path is on the device before the call, since the call never waits for the network.
+
+An icon that the plugin paints takes a texture of `haylen.graphics.Textures` in place of the path, such as a badge with a count. The icon keeps the texture, and what the plugin paints into it later shows in every text that holds the icon.
+
+```cpp
+haylen::text::IconsClient::Icon badge;
+badge.texture = textures.create(owner, options);
+icons.add("badge", badge, owner);
+```
 
 ## Effects
 

@@ -150,7 +150,7 @@ void TextPlugin::start(core::Engine& engine) {
     running.restart();
     registry = std::make_shared<RichTextRegistry>();
     effectsService->start(lifetimes, *registry);
-    iconsService->start(lifetimes, manager, *registry);
+    iconsService->start(engine, *registry);
 
     // clang-format off
     // The font formats read a file on the thread of the worker that decodes it, so a format of a plugin that unpacks a font never holds a frame.

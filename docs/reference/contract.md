@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 336 of the contract.
+The engine follows version 337 of the contract.
 
 ## The context ai
 
@@ -14026,7 +14026,7 @@ In Lua: Scripts add icons with `graphics2d.addTextIcon`, whose icons hold textur
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(name: string, icon: struct<Icon>, owner: owner)` | `handle<Icon>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Loads the image of an icon and adds the icon under a name until its owner ends or it is removed. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows the icon lays out again. The image is on the device, since the call never waits for the network. |
+| `add(name: string, icon: struct<Icon>, owner: owner)` | `handle<Icon>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Adds an icon of a texture, or of the image of a path, which it loads, under a name until its owner ends or it is removed. An icon with both a path and a texture, or with neither, is `invalid`. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows the icon lays out again. The image of a path is on the device, since the call never waits for the network. |
 | `remove(icon: handle<Icon>)` | Nothing | `frame` | `stale` | Removes an icon. |
 
 #### The struct `Icons.Icon` of text
@@ -14035,9 +14035,10 @@ The picture of an icon.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `path` | `string` | The path of an image asset, such as `@button-kit/images/buttons.png`. |
+| `path` | `string` | The path of an image asset, such as `@button-kit/images/buttons.png`, or an empty text for an icon of a texture. |
 | `source` | `rect` | The region of the image in its pixels, or a rectangle without a size for the whole image. |
 | `size` | `vec2` | The size of the icon in the units of the text at its natural scale, or zero for an icon that is as tall as its text and keeps the shape of its region. |
+| `texture` | `handle<graphics.Textures.Texture>` | The texture of the icon in place of a path, such as one that the plugin paints, or 0 for the image of the path. The icon keeps the texture, so the plugin may release its handle. |
 
 ### `haylen.text.LanguageSegmenters`
 

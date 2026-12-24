@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `2dd76dd89bb410c4a539409e81cc95bb7450c72c9a58f213924248ee75641bb9`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `3ede20596a2b37e117e77a8d02ac1b006bbada904eea0b3e7a59ae334ab3d173`.
 #pragma once
 
 #include <cstdint>
@@ -21,6 +21,7 @@ class IconsClient final {
         std::string_view path{};
         haylen::math::Rect2D source{};
         haylen::math::Vec2 size{};
+        HaylenHandle texture{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTextIconsIcon toC(const Icon& value) noexcept {
@@ -30,6 +31,7 @@ class IconsClient final {
             result.path = haylen::core::ContractValues::toC(value.path);
             result.source = haylen::core::ContractValues::toC(value.source);
             result.size = haylen::core::ContractValues::toC(value.size);
+            result.texture = value.texture;
             return result;
         }
         [[nodiscard]] static Icon fromC(const HaylenTextIconsIcon& value) noexcept {
@@ -37,6 +39,7 @@ class IconsClient final {
             result.path = haylen::core::ContractValues::fromC(value.path);
             result.source = haylen::core::ContractValues::fromC(value.source);
             result.size = haylen::core::ContractValues::fromC(value.size);
+            result.texture = value.texture;
             result.next = value.header.next;
             return result;
         }

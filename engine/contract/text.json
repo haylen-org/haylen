@@ -291,14 +291,15 @@
           "name": "Icon",
           "documentation": "The picture of an icon.",
           "fields": [
-            {"name": "path", "type": "string", "documentation": "The path of an image asset, such as `@button-kit/images/buttons.png`."},
+            {"name": "path", "type": "string", "documentation": "The path of an image asset, such as `@button-kit/images/buttons.png`, or an empty text for an icon of a texture."},
             {"name": "source", "type": "rect", "documentation": "The region of the image in its pixels, or a rectangle without a size for the whole image."},
-            {"name": "size", "type": "vec2", "documentation": "The size of the icon in the units of the text at its natural scale, or zero for an icon that is as tall as its text and keeps the shape of its region."}
+            {"name": "size", "type": "vec2", "documentation": "The size of the icon in the units of the text at its natural scale, or zero for an icon that is as tall as its text and keeps the shape of its region."},
+            {"name": "texture", "type": "handle<graphics.Textures.Texture>", "documentation": "The texture of the icon in place of a path, such as one that the plugin paints, or 0 for the image of the path. The icon keeps the texture, so the plugin may release its handle."}
           ]
         }
       ],
       "functions": [
-        {"name": "add", "documentation": "Loads the image of an icon and adds the icon under a name until its owner ends or it is removed. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows the icon lays out again. The image is on the device, since the call never waits for the network.", "thread": "frame", "errors": ["failed", "invalid", "stale", "unsupported"], "parameters": [{"name": "name", "type": "string", "documentation": "The name that the tag gives."}, {"name": "icon", "type": "struct<Icon>", "documentation": "The picture of the icon."}, {"name": "owner", "type": "owner", "documentation": "The owner of the icon, or 0 for an icon that stays until it is removed."}], "returns": {"type": "handle<Icon>", "documentation": "The handle of the icon, which `remove` takes."}},
+        {"name": "add", "documentation": "Adds an icon of a texture, or of the image of a path, which it loads, under a name until its owner ends or it is removed. An icon with both a path and a texture, or with neither, is `invalid`. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows the icon lays out again. The image of a path is on the device, since the call never waits for the network.", "thread": "frame", "errors": ["failed", "invalid", "stale", "unsupported"], "parameters": [{"name": "name", "type": "string", "documentation": "The name that the tag gives."}, {"name": "icon", "type": "struct<Icon>", "documentation": "The picture of the icon."}, {"name": "owner", "type": "owner", "documentation": "The owner of the icon, or 0 for an icon that stays until it is removed."}], "returns": {"type": "handle<Icon>", "documentation": "The handle of the icon, which `remove` takes."}},
         {"name": "remove", "documentation": "Removes an icon.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "icon", "type": "handle<Icon>", "documentation": "The handle of the icon."}]}
       ]
     },
