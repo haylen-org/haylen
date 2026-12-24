@@ -53,7 +53,6 @@
 #include "3d/graphics/LightRecord3D.hpp"
 #include "3d/graphics/LightmapBakes3D.hpp"
 #include "3d/graphics/LightsBlock3D.hpp"
-#include "3d/graphics/LinearTints3D.hpp"
 #include "3d/graphics/LiveProbes3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
 #include "3d/graphics/LodPrograms3D.hpp"
@@ -96,6 +95,7 @@
 #include "3d/graphics/ViewBlock3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
 #include "3d/graphics/ViewState3D.hpp"
+#include "3d/graphics/WorldBuffer3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "core/NameSuccession.hpp"
@@ -206,63 +206,6 @@ struct Renderer3D::State {
         const ViewState3D* view = nullptr;
         bool still = false;
         std::size_t offset = 0;
-    };
-
-    // The vertex buffer of the copies of a batched instance, one record for each copy, with the identity of the instance it holds, the revision of its batch, the room it has for copies, the world matrix that each record holds, which becomes the matrix of the frame before when the copy moves, a copy of the records it holds, which leave out the hidden copies, the tints of the copies, the first texel of the attributes that those records count from, whether a compute program writes the buffer, which the app then keeps, and the generation of the blocks that the records follow, 0 for the order of the app.
-    struct BatchBuffer {
-        graphics::Buffer buffer;
-        std::uint64_t identity = 0;
-        std::size_t capacity = 0;
-        std::vector<math::Mat4> transforms{};
-        std::vector<InstanceRecord3D> records{};
-        LinearTints3D tints{};
-        float firstAttribute = 0.0F;
-        bool written = false;
-        std::uint32_t blocks = 0;
-    };
-
-    // An instance that waits for its pipelines: the instance, the signature of its programs and the number of the arrivals it came with.
-    struct Arrival {
-        MeshInstance3D instance{};
-        std::uint64_t signature = 0;
-        std::uint64_t number = 0;
-    };
-
-    // The vertex buffer that holds the record of every instance of a world, one at each place of the world, the buffers of the batches at the places of batched instances, whether a view of the frame draws the world and whether the instances changed in the frame. It keeps the world matrix that each record holds, which becomes the matrix of the frame before when the instance moves, and the places whose records hold a matrix of the frame before that differs from their own, which take their own as that of the frame before in the next frame. It keeps the time of the world in this frame and in the frame before, which the surface shaders read. It keeps a copy of every record, which the streams of the views gather the runs of their draws from, the revision of the records, which every write of a record moves to a number that no buffer held before, and the stream of the runs of the casters of the tiles of the shadow cache that draw the world in the frame.
-    struct WorldBuffer {
-        std::weak_ptr<RenderWorld3D> world;
-        graphics::Buffer buffer;
-        std::size_t capacity = 0;
-        std::vector<InstanceRecord3D> records{};
-        LinearTints3D tints{};
-        std::uint64_t revision = 0;
-        bool drawn = false;
-        bool changed = false;
-        bool tracedChanged = false;
-        bool timed = false;
-        double time = 0.0;
-        double previousTime = 0.0;
-        math::DVec3 origin{};
-        std::vector<math::Mat4> transforms{};
-        std::vector<std::uint64_t> identities{};
-        std::vector<std::uint32_t> moved{};
-        std::vector<std::uint32_t> moving{};
-        std::vector<BatchBuffer> batches{};
-        Deformations3D deformations{};
-        InstanceAttributes3D attributes{};
-        RecordStream3D shadowStream{};
-
-        // The keys of the cameras and the lights whose programs a view of the world drew through or a preparation readied.
-        std::unordered_set<std::uint64_t> sights{};
-
-        // The signatures of the programs that every view of the world draws through, and those that a preparation of the whole world readied for one camera, folded into the key of that camera. After them come the instances that joined while no view on the screen showed the world, one for each new signature, and the instances that wait for their pipelines.
-        std::unordered_set<std::uint64_t> programs{};
-        std::vector<MeshInstance3D> unseen{};
-        std::vector<Arrival> arrivals{};
-
-        // The scene that the rays of the world meet, which lives while a view traces its paths or sees a grid of light probes that follows the world, with a number that no other scene had.
-        std::unique_ptr<TraceScene3D> scene{};
-        std::uint64_t sceneNumber = 0;
     };
 
     // The core of a tile of a capture in the pixels of its image, and the part of the image with its guard band that draws it.
@@ -1136,7 +1079,7 @@ struct Renderer3D::State {
     [[nodiscard]] const graphics::Shader& getSurfaceShader(const Material3D& material) const noexcept;
 
     // Binds the vertex and index buffers of the mesh, the records that the draw draws, those of its run of instances in the stream of the view, of its instance in the stream of its world or of the copies of its batch, and the deformation images of a skinned or morphed mesh, and returns how many copies the draw draws.
-    [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, bool joins = false) const;
+    [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer3D& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, bool joins = false) const;
     std::size_t drawRange(const RecordStream3D& stream, const DrawItem3D& draw, const DrawItem3D::IndexRange& range, int copies, bool joins);
     void drawIndices(const DrawItem3D::IndexRange& range, int copies, bool oneView) const;
     void countDraw(std::size_t triangles) noexcept;
@@ -1153,7 +1096,7 @@ struct Renderer3D::State {
 
     // What a cell shows of an instance, beside what its surfaces are made of, folded into its digest.
     [[nodiscard]] bool foldInstance(std::uint64_t& digest, const RenderWorld3D::Instances& instances, std::uint32_t place) const;
-    [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const;
+    [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer3D& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const;
 
     // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that says to compile the shader again when it was compiled with another version of the shader library, the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and, when the shader has no such variant, the sentence that names what the draw lacks for a surface of the engine, or the features to add to the lines of any other shader.
     [[nodiscard]] std::string getVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass) const;
@@ -1256,17 +1199,17 @@ struct Renderer3D::State {
     void holdLights(ViewState3D& view, std::size_t taken) const;
 
     // The buffer of a world, or null for a world that no view drew yet.
-    [[nodiscard]] WorldBuffer* findBuffer(const std::weak_ptr<RenderWorld3D>& world) noexcept;
+    [[nodiscard]] WorldBuffer3D* findBuffer(const std::weak_ptr<RenderWorld3D>& world) noexcept;
     void prepareComing();
-    void takeArrivals(WorldBuffer& buffer, std::size_t index);
+    void takeArrivals(WorldBuffer3D& buffer, std::size_t index);
 
     // Whether a preparation of the app readied the programs of a signature for every view on the screen that draws the world of the buffer.
-    [[nodiscard]] bool isReady(const WorldBuffer& buffer, std::size_t index, std::uint64_t signature) const;
+    [[nodiscard]] bool isReady(const WorldBuffer3D& buffer, std::size_t index, std::uint64_t signature) const;
 
     // Takes the programs of a job, whose last frame drew them all without waiting, as ready.
     void keepReady(const PreparationJob& job, const ViewState3D& view);
     void prepareArrivals(const RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number);
-    static void showArrivals(RenderWorld3D& world, std::span<const Arrival> arrivals);
+    static void showArrivals(RenderWorld3D& world, std::span<const WorldBuffer3D::Arrival> arrivals);
     void finishPreparation(PreparationJob job, const core::Result<void>& prepared);
     [[nodiscard]] PreparationJob makePreparation(const ViewState3D& view, std::shared_ptr<RenderWorld3D> world);
 
@@ -1322,7 +1265,7 @@ struct Renderer3D::State {
     void choosePaths(ViewState3D& view, const ViewSight3D& sight);
     void updateScenes();
     void planVoxels(std::string_view untracedReason);
-    void planPaths(ViewState3D& view, const WorldBuffer& buffer);
+    void planPaths(ViewState3D& view, const WorldBuffer3D& buffer);
     void drawPaths(const ViewState3D& view, AppliedState3D& applied);
     void prepareShadingRates(ViewState3D& view);
     void measureShadingRates(ViewState3D& view);
@@ -1400,7 +1343,7 @@ struct Renderer3D::State {
     static void listCapDraws(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, std::span<const DrawItem3D::CopyRange> ranges, bool wipes);
     void prepareCaps(ViewState3D& view);
     void writeCapQuads();
-    void writeCaps(ViewState3D& view, const WorldBuffer& buffer);
+    void writeCaps(ViewState3D& view, const WorldBuffer3D& buffer);
     void listParts(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const;
     void listSurface(ViewState3D& view, DrawItem3D draw, const RenderWorld3D::Instances& instances, const Material3D& material, Listing listing, std::span<const DrawItem3D::CopyRange> ranges) const;
     void listPrepared(ViewState3D& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
@@ -1450,11 +1393,11 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getMaterialId(const DrawItem3D& draw, const RenderWorld3D::Instances& instances);
     void writeArguments(RecordStream3D& stream);
     [[nodiscard]] static bool sharesDraw(const DrawItem3D& draw, const DrawItem3D& run, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) noexcept;
-    void writeStream(RecordStream3D& stream, const WorldBuffer& buffer);
+    void writeStream(RecordStream3D& stream, const WorldBuffer3D& buffer);
     void writeStreamIndices(RecordStream3D& stream);
     static void addShells(DrawItem3D& draw, std::span<const DrawItem3D> members, RecordStream3D& stream, const RenderWorld3D::Instances& instances);
-    void writeShells(RecordStream3D::ShellStream& stream, const WorldBuffer& buffer, const RenderWorld3D::Instances& instances);
-    void bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const;
+    void writeShells(RecordStream3D::ShellStream& stream, const WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances);
+    void bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer3D& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const;
     void chooseLights(ViewState3D& view) const;
     void writeFog(ViewState3D& view, std::size_t globals) const;
     static void writeFogOptions(ViewState3D& view);
@@ -1514,17 +1457,17 @@ struct Renderer3D::State {
     void prepareShadowLayers();
     void noteShadows();
     [[nodiscard]] std::size_t countCaustics(const ShadowPlanner3D::Tile& tile, const RenderWorld3D::Instances& instances) const;
-    void writeInstances(WorldBuffer& buffer, RenderWorld3D& world);
-    static void followOrigin(WorldBuffer& buffer, const RenderWorld3D& world);
-    void writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world);
-    void writeLinks(WorldBuffer& buffer, const RenderWorld3D& world);
+    void writeInstances(WorldBuffer3D& buffer, RenderWorld3D& world);
+    static void followOrigin(WorldBuffer3D& buffer, const RenderWorld3D& world);
+    void writeAllInstances(WorldBuffer3D& buffer, const RenderWorld3D& world);
+    void writeLinks(WorldBuffer3D& buffer, const RenderWorld3D& world);
     template <typename Record> void writeRecords(const graphics::Buffer& buffer, std::span<const Record> records);
-    void collectChangedRecords(WorldBuffer& buffer, const RenderWorld3D& world);
-    void assembleRecords(WorldBuffer& buffer, const RenderWorld3D::Instances& instances);
+    void collectChangedRecords(WorldBuffer3D& buffer, const RenderWorld3D& world);
+    void assembleRecords(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances);
     [[nodiscard]] static std::uint32_t getBlocksGeneration(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
-    [[nodiscard]] static std::vector<std::uint32_t> findReordered(const WorldBuffer& buffer, const RenderWorld3D& world);
+    [[nodiscard]] static std::vector<std::uint32_t> findReordered(const WorldBuffer3D& buffer, const RenderWorld3D& world);
     void assignRecords(const RenderWorld3D::Instances& instances, std::uint32_t place);
-    [[nodiscard]] bool writeBatch(WorldBuffer& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
+    [[nodiscard]] bool writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] graphics::Buffer::Options getRecordOptions(std::string_view label) const noexcept;
     void reserveIndices(std::size_t count);
     void preskinCasters();
@@ -1940,7 +1883,7 @@ struct Renderer3D::State {
 
     // Whether the app showed its first complete frame.
     bool appShown = false;
-    std::vector<WorldBuffer> buffers;
+    std::vector<WorldBuffer3D> buffers;
     std::vector<std::uint32_t> changedRecords;
 
     // The meshes whose motion a view followed in this frame and in the frame before.
@@ -2055,8 +1998,8 @@ void Renderer3D::State::forgetImages() {
     capMesh = {};
 
     // The first views of the new device wait for every pipeline, so no instance waits out of sight any more.
-    for (WorldBuffer& buffer : buffers) {
-        const std::vector<Arrival> arrivals = std::exchange(buffer.arrivals, {});
+    for (WorldBuffer3D& buffer : buffers) {
+        const std::vector<WorldBuffer3D::Arrival> arrivals = std::exchange(buffer.arrivals, {});
         if (const std::shared_ptr<RenderWorld3D> world = buffer.world.lock()) {
             showArrivals(*world, arrivals);
         }
@@ -2325,7 +2268,7 @@ const graphics::Shader& Renderer3D::State::getSurfaceShader(const Material3D& ma
     return material.hasShader() ? material.getOptions().shader : *meshShader;
 }
 
-int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, bool joins) const {
+int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer3D& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances, bool joins) const {
     const std::span<const graphics::Buffer> vertexBuffers = mesh.getVertexBuffers();
     for (std::size_t index = 0; index < vertexBuffers.size(); ++index) {
         bindings.vertexBuffers[index] = vertexBuffers[index].getGpuBuffer();
@@ -2463,7 +2406,7 @@ void Renderer3D::State::countDraw(std::size_t triangles) noexcept {
 }
 
 // On the modern tier a draw reads the records of its world, or of its batch, from their storage buffer, by the indices of the stream of its runs, or by the indices from 0 up at the place of a single instance or at the start of a batch.
-int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const {
+int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer3D& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const {
     if (draw.copies > 1) {
         bindings.storageBuffers[SurfaceSlots3D::kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
         bindings.vertexBuffers[slot] = stream.buffer.getGpuBuffer();
@@ -2488,7 +2431,7 @@ int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std:
 }
 
 // The face of a cap takes the record of its instance with the matrices of its quad, whose vertices no skin bends.
-void Renderer3D::State::writeCaps(ViewState3D& view, const WorldBuffer& buffer) {
+void Renderer3D::State::writeCaps(ViewState3D& view, const WorldBuffer3D& buffer) {
     if (view.caps.empty()) {
         return;
     }
@@ -2532,7 +2475,7 @@ void Renderer3D::State::writeCaps(ViewState3D& view, const WorldBuffer& buffer) 
 }
 
 // The shells of a draw read the entries of its stream on the modern tier, whose records lie in the storage buffer of its world or of its batch, and the records of the shells themselves on the portable one.
-void Renderer3D::State::bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const {
+void Renderer3D::State::bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer3D& buffer, const RecordStream3D& stream, const DrawItem3D& draw, const RenderWorld3D::Instances& instances) const {
     bindings.vertexBuffers[slot] = stream.shells.buffer.getGpuBuffer();
     if (deviceSupport.getTier() != Tier3D::Modern) {
         bindings.vertexOffsets[slot] = static_cast<int>(draw.firstShell * sizeof(RecordStream3D::ShellRecord));
@@ -3274,7 +3217,7 @@ math::Rect2D Renderer3D::State::getDestination(std::size_t destination) const {
 
 // A world takes the buffer it had in earlier frames, or a new one.
 void Renderer3D::State::claimBuffer(ViewState3D& view) {
-    if (WorldBuffer* const kept = findBuffer(view.world)) {
+    if (WorldBuffer3D* const kept = findBuffer(view.world)) {
         kept->drawn = true;
         view.buffer = static_cast<std::size_t>(kept - buffers.data());
         return;
@@ -3284,8 +3227,8 @@ void Renderer3D::State::claimBuffer(ViewState3D& view) {
     buffers.push_back({.world = view.world, .buffer = {}, .capacity = 0, .drawn = true});
 }
 
-Renderer3D::State::WorldBuffer* Renderer3D::State::findBuffer(const std::weak_ptr<RenderWorld3D>& world) noexcept {
-    const auto found = std::ranges::find_if(buffers, [&world](const WorldBuffer& buffer) { return !buffer.world.owner_before(world) && !world.owner_before(buffer.world); });
+WorldBuffer3D* Renderer3D::State::findBuffer(const std::weak_ptr<RenderWorld3D>& world) noexcept {
+    const auto found = std::ranges::find_if(buffers, [&world](const WorldBuffer3D& buffer) { return !buffer.world.owner_before(world) && !world.owner_before(buffer.world); });
     return found != buffers.end() ? &*found : nullptr;
 }
 
@@ -3537,7 +3480,7 @@ void Renderer3D::State::updateScenes() {
     std::string_view untracedReason;
     probeWorlds.clear();
     for (std::size_t index = 0; index < buffers.size(); ++index) {
-        WorldBuffer& buffer = buffers[index];
+        WorldBuffer3D& buffer = buffers[index];
         tracedLights.clear();
         const ViewState3D* seer = nullptr;
         for (ViewState3D& view : std::span(views).first(viewCount)) {
@@ -3615,7 +3558,7 @@ void Renderer3D::State::planVoxels(std::string_view untracedReason) {
 }
 
 // The view shows its paths from the frame that gives every pixel a sample, and its surfaces until then.
-void Renderer3D::State::planPaths(ViewState3D& view, const WorldBuffer& buffer) {
+void Renderer3D::State::planPaths(ViewState3D& view, const WorldBuffer3D& buffer) {
     if (!view.traces) {
         return;
     }
@@ -7240,7 +7183,7 @@ void Renderer3D::State::cacheShadows() {
         }
     }
 
-    for (WorldBuffer& buffer : buffers) {
+    for (WorldBuffer3D& buffer : buffers) {
         buffer.shadowStream.clear();
     }
 
@@ -7450,7 +7393,7 @@ void Renderer3D::State::prepareShadowSampler() {
 }
 
 // A buffer without room for the world, or new to it, takes the record of every instance, and the others take the instances that changed, whose world matrix of the frame before is the one their record held. The instances that moved in the frame before take their own matrix as that of the frame before, so they show no motion while they hold still. The batches of the places that changed or moved write their copies the same way. The records of the deformed instances and of those with attributes take their links again when the images of the world laid their blocks out again.
-void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world) {
+void Renderer3D::State::writeInstances(WorldBuffer3D& buffer, RenderWorld3D& world) {
     const bool placesChanged = !world.getChanged().empty();
     buffer.changed = world.hasChanged();
     buffer.tracedChanged = buffer.scene && buffer.scene->isTouched(world);
@@ -7524,7 +7467,7 @@ std::uint32_t Renderer3D::State::getBlocksGeneration(const RenderWorld3D::Instan
 }
 
 // The blocks of a batch may take a new order while its copies stand still, and a material changes without its world, so the batches whose blocks changed and those whose surfaces started or stopped to blend take their records again.
-std::vector<std::uint32_t> Renderer3D::State::findReordered(const WorldBuffer& buffer, const RenderWorld3D& world) {
+std::vector<std::uint32_t> Renderer3D::State::findReordered(const WorldBuffer3D& buffer, const RenderWorld3D& world) {
     const RenderWorld3D::Instances instances = world.getInstances();
     std::vector<std::uint32_t> places;
     for (const std::uint32_t place : world.getBlocked()) {
@@ -7537,7 +7480,7 @@ std::vector<std::uint32_t> Renderer3D::State::findReordered(const WorldBuffer& b
 }
 
 // The world matrices of the frame before move with the origin of the world, so an instance that stands still in the world shows no motion.
-void Renderer3D::State::followOrigin(WorldBuffer& buffer, const RenderWorld3D& world) {
+void Renderer3D::State::followOrigin(WorldBuffer3D& buffer, const RenderWorld3D& world) {
     const math::DVec3 offset = world.getOrigin() - buffer.origin;
     buffer.origin = world.getOrigin();
     if (offset == math::DVec3{}) {
@@ -7548,7 +7491,7 @@ void Renderer3D::State::followOrigin(WorldBuffer& buffer, const RenderWorld3D& w
         transform = offset.rebase(transform);
     }
 
-    for (BatchBuffer& batch : buffer.batches) {
+    for (WorldBuffer3D::BatchBuffer& batch : buffer.batches) {
         for (math::Mat4& transform : batch.transforms) {
             transform = offset.rebase(transform);
         }
@@ -7556,7 +7499,7 @@ void Renderer3D::State::followOrigin(WorldBuffer& buffer, const RenderWorld3D& w
 }
 
 // The places whose records the frame writes, those of the instances that moved in the frame before and of those that changed, each of them once, so a batch that moves in every frame keeps the matrices of the frame before.
-void Renderer3D::State::collectChangedRecords(WorldBuffer& buffer, const RenderWorld3D& world) {
+void Renderer3D::State::collectChangedRecords(WorldBuffer3D& buffer, const RenderWorld3D& world) {
     changedRecords.clear();
     recordMarks.resize(std::max(recordMarks.size(), world.size()));
     for (const std::span<const std::uint32_t> places : {std::span<const std::uint32_t>(buffer.moved), world.getChanged()}) {
@@ -7574,7 +7517,7 @@ void Renderer3D::State::collectChangedRecords(WorldBuffer& buffer, const RenderW
 }
 
 // Assembles the records of the places of `changedRecords`, whose world matrices of the frame before are those that the buffer holds.
-void Renderer3D::State::assembleRecords(WorldBuffer& buffer, const RenderWorld3D::Instances& instances) {
+void Renderer3D::State::assembleRecords(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances) {
     for (const std::uint32_t place : changedRecords) {
         const InstanceAttributes3D::Range attributes = buffer.attributes.getRange(place);
         InstanceRecord3D& record = buffer.records[place];
@@ -7589,7 +7532,7 @@ void Renderer3D::State::assembleRecords(WorldBuffer& buffer, const RenderWorld3D
 }
 
 // The records of an instance and of the copies of its batch take the links that the images of the world give them now, and keep the matrices they hold, so the motion of the frame stays.
-void Renderer3D::State::writeLinks(WorldBuffer& buffer, const RenderWorld3D& world) {
+void Renderer3D::State::writeLinks(WorldBuffer3D& buffer, const RenderWorld3D& world) {
     for (const std::span<const std::uint32_t> places : {world.getDeformed(), world.getAttributed()}) {
         for (const std::uint32_t place : places) {
             const auto directory = static_cast<float>(buffer.deformations.getDirectory(place));
@@ -7601,7 +7544,7 @@ void Renderer3D::State::writeLinks(WorldBuffer& buffer, const RenderWorld3D& wor
                 changedRecords.push_back(place);
             }
 
-            BatchBuffer& batch = buffer.batches[place];
+            WorldBuffer3D::BatchBuffer& batch = buffer.batches[place];
             const float shift = firstAttribute - batch.firstAttribute;
             if (batch.records.empty() || (batch.records.front().deform == directory && shift == 0.0F)) {
                 continue;
@@ -7620,7 +7563,7 @@ void Renderer3D::State::writeLinks(WorldBuffer& buffer, const RenderWorld3D& wor
     }
 }
 
-void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world) {
+void Renderer3D::State::writeAllInstances(WorldBuffer3D& buffer, const RenderWorld3D& world) {
     if (world.size() == 0) {
         return;
     }
@@ -7670,7 +7613,7 @@ void Renderer3D::State::reserveIndices(std::size_t count) {
 }
 
 // A stream holds the records of the runs of its draws one after another, gathered from the copy of the records of its world. A stream with the places of the frame before takes again only the records that changed, and one with other places takes every record. On the modern tier it holds the places of the runs alone, the indices of their records in the storage buffer of the world, which it takes again only when the places change.
-void Renderer3D::State::writeStream(RecordStream3D& stream, const WorldBuffer& buffer) {
+void Renderer3D::State::writeStream(RecordStream3D& stream, const WorldBuffer3D& buffer) {
     if (stream.runPlaces.empty()) {
         return;
     }
@@ -7751,7 +7694,7 @@ void Renderer3D::State::writeArguments(RecordStream3D& stream) {
 }
 
 // The modern tier takes the entries of the shells once they change, and the portable one the records that differ from the ones its buffer holds, gathered from the records of the world and of its batches.
-void Renderer3D::State::writeShells(RecordStream3D::ShellStream& stream, const WorldBuffer& buffer, const RenderWorld3D::Instances& instances) {
+void Renderer3D::State::writeShells(RecordStream3D::ShellStream& stream, const WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances) {
     if (stream.entries.empty()) {
         return;
     }
@@ -7844,8 +7787,8 @@ void Renderer3D::State::assignRecords(const RenderWorld3D::Instances& instances,
 }
 
 // Writes the records of the copies of the batch at the place, the mirrored ones after the others, each placed by the matrix of its instance and tinted by both tints, with the matrix that the record of the copy held as that of the frame before, or its own for a copy new to the buffer, and returns whether a copy moved. A place without a batch keeps no buffer.
-bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place) {
-    BatchBuffer& kept = buffer.batches[place];
+bool Renderer3D::State::writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place) {
+    WorldBuffer3D::BatchBuffer& kept = buffer.batches[place];
     const RenderWorld3D::Batch& batch = instances.batches[place];
     if (!batch.batched) {
         if (kept.buffer.isValid()) {
@@ -7915,7 +7858,7 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
 // The tasks take the storage buffers of their records and their places once the frame wrote them.
 void Renderer3D::State::writeCulling(ViewState3D& view) {
     RecordStream3D& stream = view.stream;
-    const WorldBuffer& buffer = buffers[view.buffer];
+    const WorldBuffer3D& buffer = buffers[view.buffer];
     for (InstanceCulling3D::Task& task : stream.culling.getTasks()) {
         task.records = task.batched ? buffer.batches[task.place].buffer.getGpuBuffer() : buffer.buffer.getGpuBuffer();
         task.places = task.batched && !task.listed ? instanceIndices.getGpuBuffer() : stream.buffer.getGpuBuffer();
@@ -7985,14 +7928,14 @@ void Renderer3D::State::drawPyramid(ViewState3D& view) {
 
 // The skinned and morphed casters of every world that the frame draws bend before the first shadow map. While `preskin3d` compiles, the casters that it bends wait with it and stay listed for the next frame.
 void Renderer3D::State::preskinCasters() {
-    bendsCasters = bendsCasters || std::ranges::any_of(buffers, [](const WorldBuffer& buffer) { return buffer.drawn && buffer.deformations.getPositions().isValid(); });
+    bendsCasters = bendsCasters || std::ranges::any_of(buffers, [](const WorldBuffer3D& buffer) { return buffer.drawn && buffer.deformations.getPositions().isValid(); });
     preskinned = preskinProgram && bendsCasters && preskinProgram->isReady(device);
     if (!preskinned) {
         return;
     }
 
     const gpu::Device::Pipeline pipeline = preskinProgram->getPipeline(device);
-    for (WorldBuffer& buffer : buffers) {
+    for (WorldBuffer3D& buffer : buffers) {
         if (buffer.drawn) {
             buffer.deformations.preskin(device, composer, pipeline);
         }
@@ -13455,7 +13398,7 @@ bool Renderer3D::State::preparesWhole(const PreparationJob& job) noexcept {
 }
 
 void Renderer3D::State::keepReady(const PreparationJob& job, const ViewState3D& view) {
-    WorldBuffer* const buffer = findBuffer(job.source);
+    WorldBuffer3D* const buffer = findBuffer(job.source);
     if (buffer != nullptr) {
         buffer->sights.insert(view.cameraKey);
         buffer->sights.insert(view.lightsKey);
@@ -13489,7 +13432,7 @@ const Quality3D& Renderer3D::State::getPlannedQuality(const ViewState3D& view) c
 bool Renderer3D::State::holdsCamera(ViewState3D& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows) {
     const std::uint64_t key = CameraPrograms3D::getKey(camera);
     const bool changes = shows && pipelineWaits.hasWaited() && view.shownWorld.lock() == world && key != view.cameraKey;
-    const WorldBuffer* const buffer = changes ? findBuffer(world) : nullptr;
+    const WorldBuffer3D* const buffer = changes ? findBuffer(world) : nullptr;
     if (buffer != nullptr && !buffer->sights.contains(key)) {
         view.heldCamera = camera;
         CameraPrograms3D::keep(view.heldCamera, view.camera);
@@ -13574,7 +13517,7 @@ Renderer3D::State::PreparationJob Renderer3D::State::makePreparation(const ViewS
 }
 
 // The instances that joined a world since the last frame show at once where no view shows the world yet, whose first picture waits for them, and where their programs are known. The others wait out of every pass until a preparation readied them, and the programs that no view saw yet prepare once a view shows the world.
-void Renderer3D::State::takeArrivals(WorldBuffer& buffer, std::size_t index) {
+void Renderer3D::State::takeArrivals(WorldBuffer3D& buffer, std::size_t index) {
     const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
     const bool shows = pipelineWaits.hasWaited() && std::ranges::any_of(std::span(views).first(viewCount), [index](const ViewState3D& view) { return view.buffer == index && view.shows; });
     const RenderWorld3D::Instances instances = world->getInstances();
@@ -13616,7 +13559,7 @@ void Renderer3D::State::takeArrivals(WorldBuffer& buffer, std::size_t index) {
             continue;
         }
 
-        const auto known = std::ranges::find(buffer.arrivals, signature, &Arrival::signature);
+        const auto known = std::ranges::find(buffer.arrivals, signature, &WorldBuffer3D::Arrival::signature);
         if (known == buffer.arrivals.end()) {
             coming.push_back(place);
         }
@@ -13632,7 +13575,7 @@ void Renderer3D::State::takeArrivals(WorldBuffer& buffer, std::size_t index) {
     }
 }
 
-bool Renderer3D::State::isReady(const WorldBuffer& buffer, std::size_t index, std::uint64_t signature) const {
+bool Renderer3D::State::isReady(const WorldBuffer3D& buffer, std::size_t index, std::uint64_t signature) const {
     // clang-format off
     return std::ranges::all_of(std::span(views).first(viewCount), [&](const ViewState3D& view) {
         const bool draws = view.buffer == index && view.shows;
@@ -13661,8 +13604,8 @@ void Renderer3D::State::prepareArrivals(const RenderWorld3D& world, std::size_t 
     }
 }
 
-void Renderer3D::State::showArrivals(RenderWorld3D& world, std::span<const Arrival> arrivals) {
-    for (const Arrival& arrival : arrivals) {
+void Renderer3D::State::showArrivals(RenderWorld3D& world, std::span<const WorldBuffer3D::Arrival> arrivals) {
+    for (const WorldBuffer3D::Arrival& arrival : arrivals) {
         if (world.contains(arrival.instance)) {
             world.setAwaitsPipelines(arrival.instance, false);
         }
@@ -13676,7 +13619,7 @@ void Renderer3D::State::finishPreparation(PreparationJob job, const core::Result
     }
 
     const std::shared_ptr<RenderWorld3D> source = job.source.lock();
-    WorldBuffer* const buffer = findBuffer(job.source);
+    WorldBuffer3D* const buffer = findBuffer(job.source);
     if (job.arrival != 0 && source) {
         if (prepared.isOk() && preparesWhole(job)) {
             job.world = gatherPrograms(*source, std::nullopt);
@@ -13689,8 +13632,8 @@ void Renderer3D::State::finishPreparation(PreparationJob job, const core::Result
 
         const bool prepares = std::ranges::any_of(preparations, [&job](const PreparationJob& other) { return other.arrival == job.arrival; });
         if (!prepares && buffer != nullptr) {
-            const auto arrived = std::ranges::stable_partition(buffer->arrivals, [&job](const Arrival& arrival) { return arrival.number != job.arrival; });
-            for (const Arrival& arrival : arrived) {
+            const auto arrived = std::ranges::stable_partition(buffer->arrivals, [&job](const WorldBuffer3D::Arrival& arrival) { return arrival.number != job.arrival; });
+            for (const WorldBuffer3D::Arrival& arrival : arrived) {
                 buffer->programs.insert(arrival.signature);
             }
 
@@ -14903,7 +14846,7 @@ bool Renderer3D::State::foldSurroundings(std::uint64_t& digest, const RenderWorl
 
 // The sky counts as the captures of a grid see it, so a world whose grid rests keeps no bake for another height. What moves by itself takes another digest in every frame, so the captures go on while it does. The pictures of the lights and the decals may change without their world too.
 void Renderer3D::State::followCapturedWorlds() {
-    for (const WorldBuffer& buffer : buffers) {
+    for (const WorldBuffer3D& buffer : buffers) {
         const std::shared_ptr<RenderWorld3D> world = buffer.drawn ? buffer.world.lock() : nullptr;
         const std::optional<math::Vec3> eye = world ? lightProbeGrids.findCapturedLive(*world) : std::nullopt;
         if (!eye) {
@@ -15691,7 +15634,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     static_cast<void>(current.degradations.count(Degradation3D::Kind::StreamedLevels, {}, current.device.getStreaming().reduced, "The streamed textures and meshes that the app draws need more memory than the streaming budget, so some draw with smaller levels. Raise the budget with \"graphics.setStreaming\"."));
 
     // The palettes, the morph weights and the attributes of the worlds that the frame draws reach their images before the textures of the frame upload, and before the renderer takes the changes of the worlds, which the teleports of their instances are part of.
-    for (State::WorldBuffer& buffer : current.buffers) {
+    for (WorldBuffer3D& buffer : current.buffers) {
         if (buffer.drawn) {
             const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
             current.stats.uploadedBytes += buffer.deformations.update(current.device, current.composer, *world, current.preskinProgram.has_value());
@@ -15702,7 +15645,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
 void Renderer3D::upload(graphics::FrameComposer& composer) {
     State& current = *state;
-    for (State::WorldBuffer& buffer : current.buffers) {
+    for (WorldBuffer3D& buffer : current.buffers) {
         if (!buffer.drawn) {
             continue;
         }
@@ -15720,7 +15663,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
     current.updateLightmapBake();
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         ViewState3D& view = current.views[index];
-        const State::WorldBuffer& buffer = current.buffers[view.buffer];
+        const WorldBuffer3D& buffer = current.buffers[view.buffer];
         current.writeStream(view.stream, buffer);
         current.writeArguments(view.stream);
         current.writeShells(view.stream.shells, buffer, view.world->getInstances());
@@ -15731,7 +15674,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         current.writeCulling(view);
     }
 
-    for (State::WorldBuffer& buffer : current.buffers) {
+    for (WorldBuffer3D& buffer : current.buffers) {
         current.writeStream(buffer.shadowStream, buffer);
         current.writeArguments(buffer.shadowStream);
         if (!buffer.shadowStream.shells.entries.empty()) {
@@ -15774,7 +15717,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
     // A view holds still while it draws through the camera and the matrices of the frame before, its world keeps its instances and its lights, no block of its volume of voxels changes, it draws the same surfaces with the same meshes, materials and textures, none of which a render target, and the time of its world stays where it draws surface shaders, which may move with it.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         ViewState3D& view = current.views[index];
-        const State::WorldBuffer& buffer = current.buffers[view.buffer];
+        const WorldBuffer3D& buffer = current.buffers[view.buffer];
         view.block.time = static_cast<float>(buffer.time);
         view.block.previousTime = static_cast<float>(buffer.previousTime);
         view.previousSkyTime = std::exchange(view.skyTime, current.findSkyTime(view, buffer.time));
@@ -16073,7 +16016,7 @@ std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const std::sh
         return view.tracer && view.capture == 0 && view.drawnFrame == state->frame && view.identity.world.lock() == world && view.givenCamera == camera;
     });
     // clang-format on
-    const State::WorldBuffer* const buffer = state->findBuffer(world);
+    const WorldBuffer3D* const buffer = state->findBuffer(world);
     const bool current = found != state->views.end() && buffer != nullptr && found->tracer->isCurrent(*world, camera, buffer->scene.get());
     return current ? found->tracer->getProgress() : PathTracing3D::Progress{.total = camera.pathTracing->samples};
 }
@@ -16704,11 +16647,11 @@ void Renderer3D::endFrame() noexcept {
     current.eyePairs.clear();
     current.depthTargets.clear();
     current.shadowsHeld = 0;
-    for (State::WorldBuffer& buffer : current.buffers) {
+    for (WorldBuffer3D& buffer : current.buffers) {
         buffer.drawn = false;
     }
 
-    std::erase_if(current.buffers, [](const State::WorldBuffer& buffer) { return buffer.world.expired(); });
+    std::erase_if(current.buffers, [](const WorldBuffer3D& buffer) { return buffer.world.expired(); });
     current.anchors.prune();
 }
 
