@@ -496,9 +496,33 @@ state:choose(1)
 print(state.node, state.line.key) -- buy smith.thanks
 ```
 
+### state:refreshChoices()
+
+Asks the conditions of the choices on offer again, with the variables and the functions of [`conversation.addFunction`](#conversationaddfunctionname-function-options) as they are now, and returns `true` when the choices changed and `false` when they stay the same. Call it when something outside the conversation changed that a choice depends on, such as the bag of the player that opens beside the talk.
+
+Everything else of the walk stays: the line, the node, the variables, the choices that are used up and the generator of the variants. The choices keep the order of the file. When no condition holds any longer, `state.choices` is empty and the walk waits in its node. A later call brings the choices back, and `state:advance()` goes on as from a node that offers no choice. While the walk shows a line whose choices are still to come, and once it finished, the call does nothing and returns `false`. A condition that raises an error leaves the choices as they were.
+
+```lua
+local assets = require('haylen.assets')
+local conversation = require('haylen.conversation')
+
+local bag = {coal = 0}
+conversation.addFunction('bag.count', function(item) return bag[item] or 0 end)
+
+-- A choice of the file: {"text": "Here is coal.", "if": "bag.count('coal') > 0", "next": "fire"}
+local state = assets.load('dialogue/smith.conversation'):start('greeting')
+
+local function putIntoBag(item)
+    bag[item] = bag[item] + 1
+    if state:refreshChoices() then
+        print('The smith offers ' .. #state.choices .. ' choices now.')
+    end
+end
+```
+
 ### state:setVariable(name, value)
 
-Sets the variable `name` of the walk to `value`, such as one that the app changed outside the conversation. The value is any value that JSON can hold: `nil`, a boolean, a number, a string or a table of those. Steps and choices that read the variable later see the new value, while choices already on offer stay as they are. A value that JSON cannot hold raises `A <type> cannot be converted to JSON.`.
+Sets the variable `name` of the walk to `value`, such as one that the app changed outside the conversation. The value is any value that JSON can hold: `nil`, a boolean, a number, a string or a table of those. Steps and choices that read the variable later see the new value, while choices already on offer stay as they are until [`state:refreshChoices`](#staterefreshchoices) asks their conditions again. A value that JSON cannot hold raises `A <type> cannot be converted to JSON.`.
 
 ```lua
 local assets = require('haylen.assets')

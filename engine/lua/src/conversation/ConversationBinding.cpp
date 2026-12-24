@@ -196,6 +196,12 @@ int ConversationBinding::choose(lua_State* L) {
     return 0;
 }
 
+// Asks the conditions of the choices on offer again with `state:refreshChoices()`, and returns whether the choices changed.
+int ConversationBinding::refreshChoices(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::conversation::ConversationState>(L, 1).refreshChoices());
+    return 1;
+}
+
 int ConversationBinding::setVariable(lua_State* L) {
     lua::Userdata::check<haylen::conversation::ConversationState>(L, 1).setVariable(lua::Stack::read<std::string>(L, 2), lua_isnoneornil(L, 3) ? haylen::core::Json() : lua::JsonConverter::read(L, 3));
     return 0;
@@ -342,7 +348,7 @@ int ConversationBinding::open(lua_State* L) {
 
 void ConversationBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::conversation::Conversation>(L).function("start", &lua::Binding::native<&start>).function("restore", &lua::Binding::native<&restore>).property("texts", &lua::Binding::native<&texts>).property("nodes", &lua::Binding::native<&nodes>).install();
-    lua::ClassBuilder<haylen::conversation::ConversationState>(L).property("line", &lua::Binding::native<&line>).property("choices", &lua::Binding::native<&choices>).property("finished", &lua::Binding::native<&finished>).property("variables", &lua::Binding::native<&variables>).property("node", &lua::Binding::native<&node>).function("advance", &lua::Binding::native<&advance>).function("choose", &lua::Binding::native<&choose>).function("setVariable", &lua::Binding::native<&setVariable>).function("visits", &lua::Binding::native<&visits>).function("save", &lua::Binding::native<&save>).function("on", &lua::Binding::native<&on>).install();
+    lua::ClassBuilder<haylen::conversation::ConversationState>(L).property("line", &lua::Binding::native<&line>).property("choices", &lua::Binding::native<&choices>).property("finished", &lua::Binding::native<&finished>).property("variables", &lua::Binding::native<&variables>).property("node", &lua::Binding::native<&node>).function("advance", &lua::Binding::native<&advance>).function("choose", &lua::Binding::native<&choose>).function("refreshChoices", &lua::Binding::native<&refreshChoices>).function("setVariable", &lua::Binding::native<&setVariable>).function("visits", &lua::Binding::native<&visits>).function("save", &lua::Binding::native<&save>).function("on", &lua::Binding::native<&on>).install();
     lua::Binding::preload(L, "haylen.conversation", &lua::Binding::native<&open>);
 }
 

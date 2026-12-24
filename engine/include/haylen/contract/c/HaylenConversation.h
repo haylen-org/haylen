@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `e58eba519a605cad7329ce2739ea9cc2afe9913833375a92896f9edd70b49a65`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `7e6846f698a6828da5aa1641ccacfde9eb99edd4319f8823894934cc42a273af`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -84,6 +84,8 @@ typedef struct HaylenConversationConversationsTable {
     HaylenResult (*advance)(void* self, HaylenHandle walk, HaylenError* error);
     // Takes a choice of those that `getChoices` returned and goes on from it.
     HaylenResult (*choose)(void* self, HaylenHandle walk, uint32_t place, HaylenError* error);
+    // Asks the conditions of the choices that a walk offers again, with the variables and the functions of now, such as after the bag of the player changed. The line, the place of the walk and the choices already used up stay as they are. A walk that offers no choices changes nothing.
+    HaylenResult (*refreshChoices)(void* self, HaylenHandle walk, bool* result, HaylenError* error);
     // Returns the value of a variable of a walk.
     HaylenResult (*getVariable)(void* self, HaylenHandle walk, HaylenString name, HaylenVariant* result, HaylenError* error);
     // Sets a variable of a walk, which the conditions of the next steps read.

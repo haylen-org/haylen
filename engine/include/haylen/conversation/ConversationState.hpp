@@ -56,6 +56,9 @@ class ConversationState final {
     // Takes the choice at a place of `getChoices`, from 0. Throws `std::logic_error` without choices and `std::out_of_range` for a place outside them.
     void choose(std::size_t place);
 
+    // Asks the conditions of the choices on offer again, with the variables and the functions of now, and returns whether the choices changed. The line, the place of the walk, the used choices and the generator stay as they are. The choices may all go, and a later call brings them back until `advance` leaves the node. Does nothing while no choices are on offer. A condition that throws leaves the choices as they were.
+    bool refreshChoices();
+
     [[nodiscard]] const std::optional<Line>& getLine() const noexcept {
         return line;
     }
@@ -92,7 +95,7 @@ class ConversationState final {
 
     void enter(std::size_t node);
     void run();
-    void offerChoices();
+    [[nodiscard]] std::vector<Choice> findChoices() const;
     [[nodiscard]] core::Json lookup(std::string_view name) const;
     [[nodiscard]] core::Json call(std::string_view name, std::span<const core::Json> arguments) const;
     [[nodiscard]] core::Json evaluate(const Expression& expression) const;
@@ -115,6 +118,9 @@ class ConversationState final {
     std::size_t step = 0;
     bool started = false;
     bool finished = false;
+
+    // Whether the walk stands at the choices of its node, also while their conditions allow none of them.
+    bool offering = false;
     bool delivering = false;
 };
 

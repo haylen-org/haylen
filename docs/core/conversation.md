@@ -67,6 +67,8 @@ A walk always stands in one of three places. It shows a line, it waits for a cho
 
 The last line stays while its choices show. So a question and its answers appear on screen together, which is how most dialogue boxes look.
 
+The conditions of the choices are asked when the walk offers them. When something changes while the choices wait, such as the bag of the player that opens beside the talk, the method [`state:refreshChoices`](../lua-api/conversation.md#staterefreshchoices) asks them again and tells whether the choices changed. The line and the place of the walk stay, so the app only draws the choices again.
+
 ```lua
 local assets = require('haylen.assets')
 
@@ -223,7 +225,7 @@ A walk that runs steps in a circle without ever showing a line stops after a bou
 
 ## Walks from plugins
 
-A plugin of any language walks conversations through the service `haylen.conversation.Conversations` of the plugin contract, which the [contract reference](../reference/contract.md#haylenconversationconversations) lists, such as a dialogue box written in another language or a tool that checks the writing of an app. The plugin hands `create` the JSON text of a `.conversation` file and a node, and gets a handle of the walk, which `getLine`, `getChoices`, `advance`, `choose`, the variables, `takeCommands`, `save` and `restore` take. A walk ends with `release` or with its owner. A document that is no conversation, a node it lacks, a step that the walk cannot take and a place outside its choices fail with `invalid`, and a handle that was released or whose owner ended fails with `stale`.
+A plugin of any language walks conversations through the service `haylen.conversation.Conversations` of the plugin contract, which the [contract reference](../reference/contract.md#haylenconversationconversations) lists, such as a dialogue box written in another language or a tool that checks the writing of an app. The plugin hands `create` the JSON text of a `.conversation` file and a node, and gets a handle of the walk, which `getLine`, `getChoices`, `advance`, `choose`, `refreshChoices`, the variables, `takeCommands`, `save` and `restore` take. A walk ends with `release` or with its owner. A document that is no conversation, a node it lacks, a step that the walk cannot take and a place outside its choices fail with `invalid`, and a handle that was released or whose owner ended fails with `stale`.
 
 ```cpp
 const auto conversations = engine.getClient<haylen::conversation::ConversationsClient>();

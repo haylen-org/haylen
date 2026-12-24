@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `4e9ef1d6efbde8a2baeed19078bdae48f5f013d744c2fc2121be89b9b1812f7a`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `0ca9a60f902ba38a2d7dc482ddb345b86ccc52ea551058c871a827394e249358`.
 #pragma once
 
 #include <cstdint>
@@ -176,6 +176,14 @@ class ConversationsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->choose(self, walk, place, failure.getError());
         failure.check(code, kName, "choose");
+    }
+
+    [[nodiscard]] bool refreshChoices(HaylenHandle walk) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->refreshChoices(self, walk, &result, failure.getError());
+        failure.check(code, kName, "refreshChoices");
+        return result;
     }
 
     [[nodiscard]] haylen::core::Variant getVariable(HaylenHandle walk, std::string_view name) const {

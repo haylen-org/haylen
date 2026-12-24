@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `f5a7c5a898bd6c4be19662f88ee659cee63419223dea66e7ea90557cf048ba92`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `db6bf5b56b8f20139aafe259bfc05045a4cfbcef6bf723f924504a5df55c645a`.
 #pragma once
 
 #include <functional>
@@ -21,6 +21,7 @@ class FakeConversationConversations final : public haylen::conversation::Convers
         std::function<bool(HaylenHandle walk)> isFinished;
         std::function<void(HaylenHandle walk)> advance;
         std::function<void(HaylenHandle walk, std::uint32_t place)> choose;
+        std::function<bool(HaylenHandle walk)> refreshChoices;
         std::function<haylen::core::Variant(HaylenHandle walk, std::string_view name)> getVariable;
         std::function<void(HaylenHandle walk, std::string_view name, const haylen::core::Variant& value)> setVariable;
         std::function<void(HaylenHandle walk, HaylenSink commands)> takeCommands;
@@ -88,6 +89,14 @@ class FakeConversationConversations final : public haylen::conversation::Convers
         if (answers.choose) {
             answers.choose(walk, place);
         }
+    }
+
+    [[nodiscard]] bool refreshChoices(HaylenHandle walk) override {
+        calls.emplace_back("refreshChoices");
+        if (answers.refreshChoices) {
+            return answers.refreshChoices(walk);
+        }
+        return {};
     }
 
     [[nodiscard]] const haylen::core::Variant& getVariable(HaylenHandle walk, std::string_view name) override {

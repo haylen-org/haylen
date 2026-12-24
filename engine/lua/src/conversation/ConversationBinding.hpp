@@ -70,6 +70,7 @@ class ConversationBinding final {
     static int node(lua_State* L);
     static int advance(lua_State* L);
     static int choose(lua_State* L);
+    static int refreshChoices(lua_State* L);
     static int setVariable(lua_State* L);
     static int visits(lua_State* L);
     static int save(lua_State* L);

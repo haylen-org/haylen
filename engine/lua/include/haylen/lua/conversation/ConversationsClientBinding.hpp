@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2fd621d4ba957b268c6e3c935acac6c8112fae050ea935f69d5dc88c59e83031`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1e3343d76e4160ed18cbc47e8bdd06492cb31745929b2d5a739fcfb29dd89707`.
 #pragma once
 
 #include <array>
@@ -23,7 +23,7 @@ class ConversationsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 13> methods{{
+        static constexpr std::array<luaL_Reg, 14> methods{{
             {"create", &create},
             {"restore", &restore},
             {"release", &release},
@@ -32,6 +32,7 @@ class ConversationsClientBinding final {
             {"isFinished", &isFinished},
             {"advance", &advance},
             {"choose", &choose},
+            {"refreshChoices", &refreshChoices},
             {"getVariable", &getVariable},
             {"setVariable", &setVariable},
             {"takeCommands", &takeCommands},
@@ -140,6 +141,18 @@ class ConversationsClientBinding final {
             const auto place = haylen::lua::Stack::read<std::uint32_t>(L, 3);
             client.choose(walk, place);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int refreshChoices(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::conversation::ConversationsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto walk = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.refreshChoices(walk);
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

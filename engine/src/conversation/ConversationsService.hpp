@@ -38,6 +38,7 @@ class ConversationsService final : public ConversationsProvider {
     [[nodiscard]] bool isFinished(HaylenHandle walk) override;
     void advance(HaylenHandle walk) override;
     void choose(HaylenHandle walk, std::uint32_t place) override;
+    [[nodiscard]] bool refreshChoices(HaylenHandle walk) override;
     [[nodiscard]] const core::Variant& getVariable(HaylenHandle walk, std::string_view name) override;
     void setVariable(HaylenHandle walk, std::string_view name, const core::Variant& value) override;
     void takeCommands(HaylenHandle walk, HaylenSink commands) override;

@@ -61,10 +61,11 @@ TEST(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatScriptsAdd) {
         talk = conversation.newConversation({variables = {given = 0}, nodes = {start = {steps = {
             {['inventory.give'] = {item = 'rope'}, ['if'] = "inventory.count('lamp') > 1"},
             {text = 'Done.'}
-        }}}})
+        }, choices = {{text = 'Trade.', ['if'] = "inventory.count('lamp') > 0"}, {text = 'Leave.'}}}}})
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("local walk = talk:start('start') return walk.variables.given .. ' ' .. items.rope .. ' ' .. walk.line.text"), "1 1 Done.");
+    EXPECT_EQ(fixture.lua("walk = talk:start('start') walk:advance() local before = #walk.choices items.lamp = 0 return before .. ' ' .. tostring(walk:refreshChoices()) .. ' ' .. #walk.choices .. ' ' .. walk.choices[1].text .. ' ' .. tostring(walk:refreshChoices())"), "2 true 1 Leave. false");
     EXPECT_NE(fixture.lua("hasItem:disconnect() talk:start('start')").find("The conversation calls the function \"inventory.count\", which no plugin or script adds."), std::string::npos);
     EXPECT_NE(fixture.lua("conversation.addStepType('give', function() end)").find("A kind of step of conversations needs a key of the id of its plugin, a dot and a word"), std::string::npos);
 }

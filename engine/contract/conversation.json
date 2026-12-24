@@ -235,7 +235,7 @@
           ],
           "returns": {
             "type": "struct<Line>",
-            "documentation": "The line, whose text is empty while the walk offers choices or finished."
+            "documentation": "The line, which stays while the choices after it are on offer, and whose text is empty for a walk without one."
           }
         },
         {
@@ -313,6 +313,26 @@
               "documentation": "The place of the choice in the list of `getChoices`, from 0."
             }
           ]
+        },
+        {
+          "name": "refreshChoices",
+          "documentation": "Asks the conditions of the choices that a walk offers again, with the variables and the functions of now, such as after the bag of the player changed. The line, the place of the walk and the choices already used up stay as they are. A walk that offers no choices changes nothing.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the choices changed, so `getChoices` writes others than before."
+          }
         },
         {
           "name": "getVariable",

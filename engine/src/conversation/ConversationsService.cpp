@@ -107,6 +107,15 @@ void ConversationsService::choose(HaylenHandle walk, std::uint32_t place) {
     }
 }
 
+bool ConversationsService::refreshChoices(HaylenHandle walk) {
+    const std::shared_ptr<ConversationState> state = find(walk).state;
+    try {
+        return state->refreshChoices();
+    } catch (const std::logic_error& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
 const core::Variant& ConversationsService::getVariable(HaylenHandle walk, std::string_view name) {
     const core::Json& variables = find(walk).state->getVariables();
     const auto found = variables.find(std::string(name));

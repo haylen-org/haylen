@@ -126,6 +126,12 @@ TEST_F(ConversationsServiceTest, StartsWithTheVariablesOfThePluginAndEndsWithIts
     EXPECT_EQ(conversations.getVariable(walk, "gold").getInteger(), 50);
     EXPECT_TRUE(conversations.getVariable(walk, "silver").isNil());
 
+    // The choices on offer follow the variable once the plugin asks for them again.
+    EXPECT_EQ(choicesOf(walk), "choice.leave");
+    EXPECT_TRUE(conversations.refreshChoices(walk));
+    EXPECT_EQ(choicesOf(walk), "choice.buy,choice.leave");
+    EXPECT_FALSE(conversations.refreshChoices(walk));
+
     lifetimes.end(owner);
     EXPECT_EQ(resultOf([&] { static_cast<void>(conversations.getLine(walk)); }), HAYLEN_RESULT_STALE);
 }

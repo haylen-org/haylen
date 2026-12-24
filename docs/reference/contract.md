@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 377 of the contract.
+The engine follows version 378 of the contract.
 
 ## The context ai
 
@@ -2263,6 +2263,7 @@ In Lua: the module `haylen.conversation` reaches it.
 | `isFinished(walk: handle<Walk>)` | `bool` | `frame` | `stale` | Tells whether a walk reached the end of its conversation. |
 | `advance(walk: handle<Walk>)` | Nothing | `frame` | `invalid`, `stale` | Goes on from the line that a walk shows, to the next line, the next choices or the end. |
 | `choose(walk: handle<Walk>, place: u32)` | Nothing | `frame` | `invalid`, `stale` | Takes a choice of those that `getChoices` returned and goes on from it. |
+| `refreshChoices(walk: handle<Walk>)` | `bool` | `frame` | `invalid`, `stale` | Asks the conditions of the choices that a walk offers again, with the variables and the functions of now, such as after the bag of the player changed. The line, the place of the walk and the choices already used up stay as they are. A walk that offers no choices changes nothing. |
 | `getVariable(walk: handle<Walk>, name: string)` | `variant` | `frame` | `stale` | Returns the value of a variable of a walk. |
 | `setVariable(walk: handle<Walk>, name: string, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Sets a variable of a walk, which the conditions of the next steps read. |
 | `takeCommands(walk: handle<Walk>, commands: sink<Command>)` | Nothing | `frame` | `stale` | Writes the commands of the app that a walk ran since the last call, in the order they ran, and forgets them. |

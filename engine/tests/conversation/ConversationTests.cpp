@@ -360,6 +360,77 @@ TEST_F(ConversationTest, SavesAndRestoresWhereItStood) {
     EXPECT_EQ(refusal("variables", 3), "The key \"variables\" of the saved conversation needs an object, not 3.");
 }
 
+// A bag that opens beside the talk decides the choices on offer at once, while everything else of the walk stays where it was.
+TEST_F(ConversationTest, AsksTheConditionsOfTheChoicesOnOfferAgain) {
+    // clang-format off
+    const std::shared_ptr<const Conversation> forge = read(R"json({
+        "variables": {"lit": false},
+        "nodes": {
+            "forge": {
+                "steps": [{"text": ["cold", "dark", "still"]}],
+                "choices": [
+                    {"text": "news", "once": true, "next": "forge"},
+                    {"text": "coal", "if": "bag.count() > 0 and not lit", "next": "forge"},
+                    {"text": "ashes", "if": "lit"}
+                ]
+            }
+        }
+    })json");
+    // clang-format on
+    haylen::core::LifetimeSource owner;
+    int coal = 0;
+    const haylen::core::Connection count = extensions.addFunction("bag.count", [&coal](std::span<const haylen::core::Json>) { return haylen::core::Json(coal); }, owner.getLifetime());
+    // clang-format off
+    const auto offered = [](const ConversationState& state) {
+        std::string texts;
+        for (const ConversationState::Choice& choice : state.getChoices()) {
+            texts += (texts.empty() ? "" : ",") + choice.text;
+        }
+        return texts;
+    };
+    // clang-format on
+
+    ConversationState state(forge, extensions, haylen::core::Json(), 5);
+    state.start("forge");
+    coal = 1;
+    EXPECT_FALSE(state.refreshChoices()) << "The line shows and no choice is on offer yet.";
+    state.advance();
+    EXPECT_EQ(offered(state), "news,coal");
+    EXPECT_FALSE(state.refreshChoices());
+
+    coal = 0;
+    haylen::core::Json expected = state.save();
+    EXPECT_TRUE(state.refreshChoices());
+    EXPECT_EQ(offered(state), "news");
+    expected["choices"] = haylen::core::Json::array({0});
+    EXPECT_EQ(state.save(), expected);
+
+    // The news stay used up, so a walk without coal keeps its place with no choice, also over a save, until the coal is back.
+    state.choose(0);
+    coal = 1;
+    state.advance();
+    coal = 0;
+    EXPECT_TRUE(state.refreshChoices());
+    EXPECT_EQ(offered(state), "");
+    EXPECT_FALSE(state.isFinished());
+    const std::shared_ptr<ConversationState> restored = ConversationState::restore(forge, extensions, state.save());
+    coal = 1;
+    EXPECT_TRUE(restored->refreshChoices());
+    EXPECT_EQ(offered(*restored), "coal");
+    restored->setVariable("lit", true);
+    EXPECT_TRUE(restored->refreshChoices());
+    EXPECT_EQ(offered(*restored), "ashes");
+
+    // A walk that goes on without a choice ends as its node says, and a condition that fails leaves the choices alone.
+    coal = 0;
+    state.advance();
+    EXPECT_TRUE(state.isFinished());
+    owner.end();
+    restored->setVariable("lit", false);
+    EXPECT_THROW(static_cast<void>(restored->refreshChoices()), std::invalid_argument);
+    EXPECT_EQ(offered(*restored), "ashes");
+}
+
 TEST_F(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatPluginsAdd) {
     // clang-format off
     const std::shared_ptr<const Conversation> chest = read(R"json({

@@ -32,6 +32,7 @@ void ConversationState::start(std::string_view name) {
     // A start in the middle of a walk leaves the line and the choices of the node it stood at behind.
     started = true;
     finished = false;
+    offering = false;
     choices.clear();
     line.reset();
     enter(*found);
@@ -47,6 +48,7 @@ void ConversationState::advance() {
         throw std::logic_error("The conversation waits for a choice. Call \"choose\" with one of its choices.");
     }
 
+    offering = false;
     run();
 }
 
@@ -64,6 +66,7 @@ void ConversationState::choose(std::size_t place) {
         chosen.push_back(std::format("{}:{}", conversation->getNode(node).name, choices[place].index));
     }
 
+    offering = false;
     choices.clear();
     line.reset();
 
@@ -74,6 +77,20 @@ void ConversationState::choose(std::size_t place) {
 
     enter(*choice.next);
     run();
+}
+
+bool ConversationState::refreshChoices() {
+    if (!offering) {
+        return false;
+    }
+
+    std::vector<Choice> allowed = findChoices();
+    if (std::ranges::equal(allowed, choices, {}, &Choice::index, &Choice::index)) {
+        return false;
+    }
+
+    choices = std::move(allowed);
+    return true;
 }
 
 void ConversationState::enter(std::size_t target) {
@@ -87,9 +104,10 @@ void ConversationState::run() {
     for (std::size_t count = 0; count < kMaxSteps; ++count) {
         const Conversation::Node& current = conversation->getNode(node);
         if (step >= current.steps.size()) {
-            offerChoices();
+            choices = findChoices();
 
             if (!choices.empty()) {
+                offering = true;
                 return;
             }
 
@@ -138,15 +156,18 @@ void ConversationState::run() {
 }
 
 // The line before the choices stays, so a question shows with its answers.
-void ConversationState::offerChoices() {
+std::vector<ConversationState::Choice> ConversationState::findChoices() const {
+    std::vector<Choice> allowed;
     const Conversation::Node& current = conversation->getNode(node);
     for (std::size_t index = 0; index < current.choices.size(); ++index) {
         const Conversation::Choice& choice = current.choices[index];
         const bool spent = choice.once && std::ranges::find(chosen, std::format("{}:{}", current.name, index)) != chosen.end();
         if (!spent && allows(choice.condition)) {
-            choices.push_back({.index = index, .text = choice.text});
+            allowed.push_back({.index = index, .text = choice.text});
         }
     }
+
+    return allowed;
 }
 
 core::Json ConversationState::lookup(std::string_view name) const {
@@ -252,7 +273,7 @@ core::Json ConversationState::save() const {
 
     math::Random::State state{};
     random.save(state);
-    return {{"node", conversation->getNode(node).name}, {"step", step}, {"started", started}, {"finished", finished}, {"variables", variables}, {"visits", std::move(visited)}, {"chosen", chosen}, {"line", std::move(shown)}, {"choices", std::move(offered)}, {"random", std::vector<std::string>{std::to_string(state[0]), std::to_string(state[1]), std::to_string(state[2]), std::to_string(state[3])}}};
+    return {{"node", conversation->getNode(node).name}, {"step", step}, {"started", started}, {"finished", finished}, {"variables", variables}, {"visits", std::move(visited)}, {"chosen", chosen}, {"line", std::move(shown)}, {"offering", offering}, {"choices", std::move(offered)}, {"random", std::vector<std::string>{std::to_string(state[0]), std::to_string(state[1]), std::to_string(state[2]), std::to_string(state[3])}}};
 }
 
 std::shared_ptr<ConversationState> ConversationState::restore(std::shared_ptr<const Conversation> graph, const Extensions& added, const core::Json& saved) {
@@ -270,6 +291,7 @@ std::shared_ptr<ConversationState> ConversationState::restore(std::shared_ptr<co
     state.step = std::min(reader.at("step").readWhole<std::size_t>(), state.conversation->getNode(state.node).steps.size());
     state.started = reader.at("started").readBool();
     state.finished = reader.at("finished").readBool();
+    state.offering = reader.at("offering").readBool();
     state.variables = reader.at("variables").requireObject().getValue();
     state.random.restore(readRandom(reader.at("random")));
 

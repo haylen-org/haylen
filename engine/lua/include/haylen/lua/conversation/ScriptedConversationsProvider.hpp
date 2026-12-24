@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ea4feb46e80e9a18277d1493583bcd33da398a1e5f5b1f91190c161b1ffe9edd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `34bf8d3d1b21ebb3a18620af5feb931074818f638950ad3c0763a3c7c83181ff`.
 #pragma once
 
 #include <cstddef>
@@ -119,6 +119,18 @@ class ScriptedConversationsProvider final : public haylen::conversation::Convers
             callMethod(L, 2, 0);
         });
         // clang-format on
+    }
+
+    [[nodiscard]] bool refreshChoices(HaylenHandle walk) override {
+        bool result{};
+        // clang-format off
+        runMethod("refreshChoices", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, walk);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
     }
 
     [[nodiscard]] const haylen::core::Variant& getVariable(HaylenHandle walk, std::string_view name) override {
