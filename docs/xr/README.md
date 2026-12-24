@@ -1,6 +1,6 @@
 # 🥽 XR
 
-XR shows an app in a headset, over the world through the camera of a phone or inside a window that follows the viewer, through the runtimes of XR that the engine, the platform and plugins bring.
+XR shows an app in a headset, over the world through the camera of a phone or inside a window that follows the viewer, through the runtimes of XR that the engine, the platform and plugins bring. Start with [a first session](xr.md#a-first-session), a whole app of a few lines. XR draws through the 3D renderer, so read the [first scene of 3D](../3d/README.md#a-first-scene) before it.
 
 ## Guides
 

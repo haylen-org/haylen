@@ -2,6 +2,106 @@
 
 The 3D block holds what builds 3D games and apps, starting with the conventions that every 3D module follows. The guides then cover the renderer with its cameras, materials, lights and effects, the glTF models and their animation, the nodes that place objects made of parts, the physics, the particles, the navigation that agents walk by, the terrains, the maps of tiles, the generators of content from a seed and the spatial structures that find things in a world. Its Lua modules end with `3d`, next to the 2D modules, while the math of both dimensions lives in `haylen.math`.
 
+## A first scene
+
+This `source/main.lua` is a whole app. It shows a ball and a box that turns on the ground, under a sky with a sun. A drag of the mouse or one finger turns the camera around them:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local Yard = {}
+
+function Yard:load()
+    self.world = graphics3d.renderWorld(scene.world(self))
+    self.world.environment = lighting3d.newEnvironment({sky = 'atmosphere'})
+    self.world:addLight({type = 'directional', intensity = 10, direction = m.vec3(0.3, -0.6, -0.7), castsShadows = true})
+
+    local ground = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(20, 20)}))
+    local ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.5}))
+    local box = graphics3d.newMesh(graphics3d.primitives.box())
+    local grass = graphics3d.newMaterial({baseColor = '#6FA352', roughness = 0.9})
+    local paint = graphics3d.newMaterial({baseColor = '#D8432F', roughness = 0.4})
+    local steel = graphics3d.newMaterial({baseColor = '#C9CED6', metallic = 1, roughness = 0.2})
+
+    self.world:add({mesh = ground, materials = {grass}})
+    self.world:add({mesh = ball, materials = {steel}, transform = m.compose({1, 0.5, 0})})
+    self.box = self.world:add({mesh = box, materials = {paint}, transform = m.compose({-1, 0.5, 0})})
+
+    self.camera = graphics3d.newCamera({position = m.vec3(0, 2, 5), target = m.vec3(0, 0.5, 0), clear = 'environment'})
+    self.orbit = graphics3d.newOrbitControl(self.camera, {target = m.vec3(0, 0.5, 0)})
+    self.angle = 0
+end
+
+function Yard:update(dt)
+    self.angle = self.angle + dt
+    self.box.transform = m.compose({-1, 0.5, 0}, m.fromAxisAngle(m.up(), self.angle))
+    self.orbit:update(dt)
+end
+
+function Yard:render()
+    graphics3d.render(self.world, self.camera)
+end
+
+scene.push(Yard)
+```
+
+Four things make every picture of 3D, and each has its guide:
+
+- The [render world](render-worlds.md) holds what stands in the scene. Each instance places a [mesh](meshes.md), a shape, with its [materials](materials.md), the look of its surface.
+- The [lights](lighting.md) and the [environment](environment.md), the sky around everything, light the world. A lit surface without either stays black.
+- The [camera](cameras.md) says where the eye stands and where it looks.
+- The function [`graphics3d.render`](rendering.md#views) draws the world through the camera. It belongs in the `render` hook of the scene.
+
+The app that `haylen app new` creates starts in 2D, and its `haylen.json` leaves 3D out with an empty list `graphics3d.features`. Remove that key before you draw in 3D. The app then carries every feature of 3D, and the [rendering guide](rendering.md#features-of-3d) shows how to keep only those that it uses.
+
+## How to read the guides
+
+A new reader takes these pages in this order: [coordinates](coordinates.md), [render worlds](render-worlds.md), [cameras](cameras.md), [materials](materials.md), [lighting](lighting.md), [environments](environment.md) and [models](models.md). After them, [nodes](nodes.md) place things made of parts, [animation](animation.md) moves them and [physics](physics.md) lets them fall and collide. Read the other guides when you need them.
+
+The first example of a page names every module that it uses. The later ones go on from it and keep its names, such as `world`, `camera` and `m`. Two names stand for things of your app:
+
+- `self` is the scene, the table that `scene.push` receives, as in the hook `load` of the scene above. A line such as `graphics3d.renderWorld(scene.world(self))` belongs in such a hook.
+- A function such as `Scene:update(dt)` or `Scene:render()` is a hook of that scene, whatever its name in your app.
+
+## Words of 3D
+
+The guides use these words of computer graphics:
+
+| Word | Meaning |
+| --- | --- |
+| Compute program | A program of the GPU that computes numbers without drawing, such as the light of a fog. Some devices, such as one that runs WebGL2, cannot run them. |
+| Diffuse light | The part of the light that a surface scatters into every direction alike, as chalk does. |
+| Draw call | One order to the GPU to draw a mesh, or many copies of it. Fewer of them make a frame cheaper. |
+| Exposure | How much light the camera takes in. A higher one makes the image brighter. |
+| Fragment stage | The part of a shader that runs for each pixel of a surface and gives it its color. |
+| Frustum | The part of the world that a camera sees, a pyramid with its top cut off. |
+| G-buffer | Images that hold the depth, the normal and the roughness of the surface behind each pixel of a view, so an effect of the screen reads the shape of the scene from them. The one of Haylen is thin: it leaves out the colors. |
+| Half float | A number of 16 bits with a fraction. Images of half floats hold light far brighter than white. |
+| Instance | One thing in a render world: a mesh at a place, with its materials. |
+| Jitter | A shift of less than a pixel that a view draws with, another one in each frame, so temporal antialiasing sees what lies between the pixels. |
+| Level of detail | A simpler version of a mesh, which draws where the mesh is small on the screen. |
+| Mip levels | Smaller and smaller copies of a texture. The GPU reads the one that fits the size on the screen, so far surfaces do not flicker. |
+| Morph target | A second shape of a mesh, such as a smile, that a weight blends in. |
+| Normal | The direction that a surface faces at a point. |
+| Normal map | A texture that holds a normal for each texel, so a flat surface takes light as if it had bumps. |
+| Pass | One run of the GPU over the things that it draws into one image, such as the shadow map of a light. |
+| Pipeline | The programs and the settings of a draw, such as how it blends, which the driver of the GPU compiles together. |
+| Quaternion | Four numbers that hold a rotation. The functions of [`haylen.math`](../lua-api/math.md), such as `m.fromAxisAngle`, make them, so you never write the numbers by hand. |
+| Skin | What ties the vertices of a mesh to the bones of a skeleton, so the mesh bends as the bones move. The palette of a skin is the list of the matrices of its bones. |
+| Specular light | The part of the light that a surface mirrors, sharp on polished metal and blurred on rough stone. |
+| Spherical harmonics | A few numbers that hold the soft light that arrives from every direction. |
+| Temporal antialiasing | A way to smooth edges that blends each frame with the frames before it, its history. |
+| Texel | One pixel of a texture. |
+| Tier | One of the two ways the renderer works: `modern` where shaders read buffers of the memory of the GPU, and `portable` on every other device, such as one that runs WebGL2. |
+| Tone mapping | The step at the end of a frame that brings light brighter than the screen can show into the range of the screen. |
+| Transform | A place, a rotation and a scale together, held in one matrix. |
+| Vertex stage | The part of a shader that runs for each corner of a triangle and places it. |
+| View | One camera that looks at one world in one frame. |
+| Voxel | One small cube of a space that is cut into cubes. |
+
 ## Guides
 
 | Name | Description | Link |
@@ -31,9 +131,9 @@ The 3D block holds what builds 3D games and apps, starting with the conventions 
 | Models | The asset `model3d` of glTF files, loading from the package and from bytes, models of other formats that every build converts through Blender, placing a model in a tree of 3D nodes with its skinned meshes, bones and animator, the materials of glTF with their extensions, textures and samplers, and what a model draws. | [`models.md`](models.md) |
 | Navigation | What a navigation mesh is, baking a world in tiles from meshes, shapes and terrain, areas with costs and filters, paths that answer full, partial or none, obstacles that carve tiles while the app runs, links across gaps, crowds that avoid each other on the plane of the mesh, agents on nodes, volumes for agents that fly or swim, graphs of waypoints, steering, teleport arcs and what each part costs. | [`navigation.md`](navigation.md) |
 | Nodes | What a 3D node tree is, local and world transforms in meters, which parts of the parent a node inherits, how a tree computes only the subtrees that changed and spreads them over the job system, visibility, the enabled state, layers, render order, static nodes and tags, finding, moving and cloning nodes, node events with owners, the data of a node, components that run in bulk in the phases of the frame and what an update costs. | [`nodes.md`](nodes.md) |
+| Particles | Emitters and effect files, the shapes they emit from, how particles are born, move, collide and look, observers, sub-emitters, the particles of nodes, trails, liquids, cloth, the modules of plugins, the simulation on the GPU and what particles cost. | [`particles.md`](particles.md) |
 | Path tracing | Views that follow the light through their world for soft shadows, light between surfaces and true reflections: the samples and bounces of an image, how it gathers over the frames and tells its progress, saving a finished image, what the paths see and leave out, and what it costs. | [`path-tracing.md`](path-tracing.md) |
 | Paths and followers | Components of 3D nodes that relate them to other things: paths through points with tilts and an up that a loop carries, followers with a speed, a loop and a turn, nodes that keep the place of another node, markers of places with their debug drawings and the events of a node that comes on the screen and leaves it. | [`paths.md`](paths.md) |
-| Particles | Emitters and effect files, the shapes they emit from, how particles are born, move, collide and look, observers, sub-emitters, the particles of nodes, trails, liquids, cloth, the modules of plugins, the simulation on the GPU and what particles cost. | [`particles.md`](particles.md) |
 | Performance | How to find what holds a frame of 3D up, which tool fits which problem, what a view skips, draw distances and levels of detail, occluders, culling on the GPU, moving many instances, pipelines that compile in the background, a world that is ready before it shows and what reaches the GPU. | [`performance.md`](performance.md) |
 | Physics | 3D worlds in meters: their settings in `haylen.json`, steps and their passes, sleeping, threads on the job system, the memory of a step and the limits a world reports, a state that repeats to the bit, saves and restores, shapes, bodies, joints, articulations, collision filters, characters, vehicles, soft bodies, ragdolls, the physics of glTF files, contacts, rays and other queries, fracture, the common problems with their solutions, and backends that plugins register in place of the built-in Jolt Physics. | [`physics.md`](physics.md) |
 | Pointers over nodes | How the things of a world hear the mouse, fingers, pens and other aims through the `pointer3d` component: clicks, hovers and long presses, drags along an axis or a plane with steps, pinches with two fingers, how the camera and the gameplay share the input, and the behavior graphs of models. | [`pointer.md`](pointer.md) |

@@ -2,6 +2,67 @@
 
 This guide explains how XR works in Haylen: the runtimes that run sessions, the window that an app keeps beside them, the modes and spaces of a session, the states it goes through, the frame that a runtime predicts for each frame of the app, how the device mixes the views with the world, the runtime `inline` that every window has, the runtime `simulator` and the C++ API. The [input of XR](input.md) covers the sources of input, the controllers and the hands, the [rendering of XR](rendering.md) the views, the composition layers and comfort, [WebXR](webxr.md) the runtime of the web and [XR in plugins](plugins.md) the runtimes and extensions that plugins add. The [checks of XR](../tools/hardware-testing.md#xr) list what runs on the test runtime, the simulators and a headset, and the [`haylen.xr` reference](../lua-api/xr.md) lists every function and option.
 
+## A first session
+
+An app of XR is an app of 3D with two more parts. Its `haylen.json` names the kinds of sessions that it opens and turns on the runtime of headsets on Windows, Linux and Android:
+
+```json
+{
+    "xr": {
+        "modes": ["immersiveVr"],
+        "openXr": true
+    }
+}
+```
+
+This `source/main.lua` is a whole app. It shows a box over a floor, first in the window and then in a headset, once the person presses the button:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+local xr = require('haylen.xr')
+
+local Room = {}
+
+function Room:load()
+    self.world = graphics3d.renderWorld(scene.world(self))
+    self.world.environment = lighting3d.newEnvironment({sky = 'atmosphere'})
+    self.world:addLight({type = 'directional', intensity = 10, direction = m.vec3(0.3, -0.6, -0.7), castsShadows = true})
+
+    local floor = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(10, 10)}))
+    local box = graphics3d.newMesh(graphics3d.primitives.box({size = m.vec3(0.5, 0.5, 0.5)}))
+    self.world:add({mesh = floor, materials = {graphics3d.newMaterial({baseColor = '#6FA352'})}})
+    self.world:add({mesh = box, materials = {graphics3d.newMaterial({baseColor = '#D8432F'})}, transform = m.compose({0, 1, -2})})
+
+    -- The flat view stands at the height of a person.
+    self.camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 0), clear = 'environment'})
+    -- The camera of the session stands on the floor, since the space "localFloor" already holds the height of the head.
+    self.origin = graphics3d.newCamera({position = m.vec3(0, 0, 0), nearPlane = 0.05, clear = 'environment'})
+end
+
+function Room:enter()
+    ui.mount(ui.xrButton{mode = 'immersiveVr', space = 'localFloor'}, {placement = 'safe', owner = self})
+end
+
+function Room:render()
+    local session = xr.sessions()[1]
+    if session and session.shown then
+        graphics3d.renderSession(self.world, session, self.origin)
+    else
+        graphics3d.render(self.world, self.camera)
+    end
+end
+
+scene.push(Room)
+```
+
+Run it with `haylen app run`. A machine without a headset opens the session in the [runtime simulator](#the-runtime-simulator), which shows both eyes in the window and takes the mouse and the keyboard as the head and the hands. On visionOS the app also names its [oldest system version](visionos.md#turning-it-on).
+
+The words of 3D that these guides use, such as G-buffer or tone mapping, are in the [list of words of 3D](../3d/README.md#words-of-3d).
+
 ## Runtimes
 
 A runtime of XR is the part that talks to the system of a device: WebXR in a browser, the system of a headset or the AR of a phone. The engine keeps every runtime in the registry `haylen.xr.Runtimes` of the plugin contract, which the built-in plugin `haylen.xr` provides. The engine adds the runtime `inline` first, the runtime `simulator` in development runs after it, the runtime of the platform after them, such as `webXr` on the web, [`openXr`](openxr.md) on Windows, Linux and Android or [`compositorServices`](visionos.md) on visionOS, which the platform hands the engine through the service `haylen.xr.SystemRuntime`, and a plugin adds its own runtime with `add` under an owner, so it leaves when the plugin ends.

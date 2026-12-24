@@ -2,6 +2,59 @@
 
 This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies, characters, vehicles, soft bodies and ragdolls move, what a world reports about contacts, sensors and sleep, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
 
+## Five crates that fall
+
+This `source/main.lua` is a whole app. Five crates fall on the ground, push each other and come to rest:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
+
+local Yard = {}
+
+-- Adds a node that shows a box and collides as one.
+function Yard:addBox(name, body, position, color)
+    local node = nodes3d.tree(scene.world(self)):add({name = name, position = position})
+    local mesh = graphics3d.newMesh(graphics3d.primitives.box({size = body.size}))
+    graphics3d.setMesh(node:addComponent('mesh3d'), mesh, {graphics3d.newMaterial({baseColor = color})})
+    node:addComponent('body3d', body)
+    return node
+end
+
+function Yard:load()
+    self.physics = physics3d.world(scene.world(self), {interpolate = true})
+    self:addBox('ground', {type = 'static', shape = 'box', size = m.vec3(20, 1, 20)}, m.vec3(0, -0.5, 0), '#6FA352')
+    for index = 1, 5 do
+        self:addBox('crate' .. index, {type = 'dynamic', shape = 'box', size = m.vec3(1, 1, 1)}, m.vec3(index * 0.2, index * 1.5, 0), '#D8432F')
+    end
+
+    self.view = graphics3d.renderWorld(scene.world(self))
+    self.view.environment = lighting3d.newEnvironment({sky = 'atmosphere'})
+    self.view:addLight({type = 'directional', intensity = 10, direction = m.vec3(0.3, -0.6, -0.7), castsShadows = true})
+    self.camera = graphics3d.newCamera({position = m.vec3(0, 4, 12), target = m.vec3(0, 1, 0), clear = 'environment'})
+end
+
+function Yard:fixedUpdate(seconds)
+    self.physics:step(seconds)
+end
+
+function Yard:render()
+    graphics3d.render(self.view, self.camera)
+end
+
+scene.push(Yard)
+```
+
+- Each [3D node](nodes.md) has a component `mesh3d`, which shows it, and a component `body3d`, which gives it a [body](#bodies-made-of-nodes). The physics moves the body, and the node follows it.
+- The ground is `static`, so it never moves. The crates are `dynamic`, so they fall and push each other.
+- The hook `fixedUpdate` steps the [world](#worlds) at a fixed rate, and `interpolate` keeps the crates [smooth](#smooth-drawing-between-fixed-steps) on a display with another rate.
+
+A new app of `haylen app new` draws in 3D once you remove the empty list `graphics3d.features` from its `haylen.json`, as the [first scene](README.md#a-first-scene) says.
+
 ## Worlds
 
 A world is one 3D simulation. It holds bodies and moves them each time the app steps it. Everything in a world is in meters, seconds and kilograms, with `y` up, as the [units of 3D](coordinates.md#units) list, so a box one unit wide is one meter wide and falls as a real box of that size falls. The default gravity pulls down with the standard gravity of the Earth, `m.standardGravity`.
@@ -19,6 +72,8 @@ scene.push({
     end,
 })
 ```
+
+The shorter examples below call this physics world `world`.
 
 A physics world belongs to a [world of nodes](../lua-api/nodes.md#world), such as the one that every scene owns, and [`physics3d.world`](../lua-api/physics3d.md#physics3dworldworld-options) makes it the first time it is asked for and returns the same one afterward. It ends with its world of nodes, so a physics world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters, vehicles, soft bodies and ragdolls end with it, so their `valid` turns `false`, and destroying one of them afterward does nothing.
 
@@ -53,7 +108,7 @@ Each step solves in passes. The velocity passes, `velocitySteps`, make bodies pu
 local racing = physics3d.world(scene.world(self), {collisionSteps = 2, velocitySteps = 12})
 ```
 
-Contacts start a little before bodies touch, within `speculativeContactDistance`, so a fast body stops at the surface instead of sinking into it. The solver leaves `penetrationSlop` of overlap between resting bodies, so a pile does not jitter, and a body bounces only when it hits faster than `restitutionThreshold`, so a box set down gently stays down.
+Contacts start a little before bodies touch, within `speculativeContactDistance`, so a fast body stops at the surface instead of sinking into it. The solver, the part of a step that works out how the bodies push each other, leaves `penetrationSlop` of overlap between resting bodies, so a pile does not jitter, and a body bounces only when it hits faster than `restitutionThreshold`, so a box set down gently stays down.
 
 ## Sleeping
 
@@ -130,7 +185,6 @@ world:step(1 / 60)
 ```
 
 In C++ the world joins through `core::StatePart<physics3d::World>`, as the [network architecture guide](../network/architecture.md#the-pieces-of-a-network-model) shows for a timer scheduler.
-
 
 ### The portable state
 
@@ -307,7 +361,7 @@ boat:applyForce({0, 0, -900}, boat.worldCenter + m.vec3(0, -0.5, 0))
 A kinematic platform moves with `moveTo`, which gives it the velocity that brings it to its target after one step, so it carries what stands on it and pushes what it meets. Writing the position teleports a body instead, which suits spawning and respawning, since a teleport moves nothing out of the way.
 
 ```lua
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     self.lift:moveTo({0, self.liftHeight, 0}, m.quat(), seconds)
     self.world:step(seconds)
 end
@@ -376,11 +430,11 @@ local tree = nodes3d.tree(scene.world(self))
 local crate = tree:add({name = 'crate', position = m.vec3(0, 3, 0), children = {{name = 'model'}}})
 local component = crate:addComponent('body3d', {shape = 'box', size = m.vec3(1, 1, 1), mass = 20})
 
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     world:step(seconds)
 end
 
-function scene:update()
+function Scene:update()
     local body = physics3d.body(component)
     if body and input.pressed('jump') then
         body:applyImpulse(m.vec3(0, 200, 0))
@@ -582,7 +636,7 @@ local car = world:addWheeledVehicle({
     antiRollBars = {{leftWheel = 1, rightWheel = 2}, {leftWheel = 3, rightWheel = 4}},
 })
 
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     car.forward = input.value('throttle')
     car.right = input.value('steer')
     self.world:step(seconds)
@@ -592,7 +646,7 @@ end
 A [`TrackedVehicle3D`](../lua-api/physics3d.md#trackedvehicle3d), which `world:addTrackedVehicle` makes, runs on two tracks, such as a tank or a bulldozer. Each track lists its wheels and names the driven wheel, which the engine turns through the gearbox, and the track turns its other wheels at the same speed. A track grips the ground under all of its wheels with much more friction than a tire, so a tracked vehicle climbs slopes that a car of the same mass cannot. It has no steering wheels: it steers by running its tracks at different speeds. The inputs `leftRatio` and `rightRatio` set how fast each track runs as a share of the speed the engine gives it, so `0.5` on one side turns toward that side, and a ratio of `-1` on one side with the throttle open turns the vehicle on the spot.
 
 ```lua
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     local steer = input.value('steer')
     tank.forward = math.max(input.value('throttle'), math.abs(steer))
     tank.leftRatio = steer < 0 and -1 or 1
@@ -606,7 +660,7 @@ A [`Boat3D`](../lua-api/physics3d.md#boat3d), which `world:addBoat` makes, drive
 ```lua
 local boat = world:addBoat({body = hull, water = lake, thrustPoint = {0, -0.4, 2.4}, maxThrust = 12000})
 
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     boat.forward = input.value('throttle')
     boat.right = input.value('steer')
     self.world:step(seconds)
@@ -667,7 +721,7 @@ for index, place in ipairs({{-0.9, -1.4, true}, {0.9, -1.4, true}, {-0.9, 1.4, f
 end
 local vehicle = physics3d.vehicle(chassis)
 
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     vehicle.forward = input.value('throttle')
     vehicle.right = input.value('steer')
     world:step(seconds)
@@ -903,7 +957,7 @@ The world owns its bodies and joints, so `World::addBody` and `World::addJoint` 
 ```lua
 local feet = world:addShapeCast({body = hero, shape = physics3d.newSphere(0.25), position = {0, -0.7, 0}, motion = {0, -0.15, 0}})
 
-function scene:fixedUpdate(seconds)
+function Scene:fixedUpdate(seconds)
     self.world:step(seconds)
     self.grounded = feet.hit ~= nil and feet.hit.normal.y > 0.7
 end
@@ -945,7 +999,7 @@ A world steps at the fixed rate of the app, and the screen refreshes at its own 
 ```lua
 local world = physics3d.world(scene.world(self), {interpolate = true})
 
-function scene:draw()
+function Scene:render()
     self.world:readTransforms(self.crates, self.transforms, 1, true)
 end
 ```
@@ -1038,7 +1092,7 @@ local fracture = world:addFracture({maxPieces = 200, pieceLifetime = 12})
 fracture:add(statueBody, {energy = 1500, pieces = physics3d.piecesFromGltf(document, statue)})
 fracture:add(crate, {energy = 250, cuts = 3})
 
-function scene:fixedUpdate(step)
+function Scene:fixedUpdate(step)
     world:step(step)
     for _, broken in ipairs(fracture.breaks) do
         print('Broke into ' .. #broken.pieces .. ' pieces with ' .. math.floor(broken.energy) .. ' joules.')
