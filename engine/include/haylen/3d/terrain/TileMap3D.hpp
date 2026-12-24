@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "haylen/3d/terrain/TileOrientation3D.hpp"
 #include "haylen/3d/terrain/Tileset3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -31,7 +33,7 @@ class SourceGeometry3D;
 namespace haylen::terrain3d {
 
 // The tiles of a tileset laid out in the cells of a grid without bounds, such as the rooms of a dungeon or what players build out of blocks, each in one of 24 orientations. Only the chunks of cells that hold tiles take memory. The cell `(0, 0, 0)` has its lowest corner at the origin of the map, which a transform places in the world, and a tile stands on the middle of the floor of its cell and turns around the center of the cell. The `tileMap3d` component draws a map and collides with it, and shows every change in its next frame.
-class TileMap3D final {
+class TileMap3D final : public std::enable_shared_from_this<TileMap3D> {
   public:
     // The cells along each side of a chunk, the most chunks of a map and the farthest a cell lies from the first one along each axis.
     static constexpr int kChunkCells = 16;
@@ -53,6 +55,17 @@ class TileMap3D final {
         spatial3d::Cell cell{};
         Tile tile{};
     };
+
+    // A box of cells, from the one of its smallest `x`, `y` and `z`, with its cells along each axis.
+    struct Region {
+        spatial3d::Cell corner{};
+        int width = 0;
+        int height = 0;
+        int depth = 0;
+    };
+
+    // The most cells of a region that a call reads or writes.
+    static constexpr std::size_t kMaxRegionCells = procedural3d::TileGrid3D::kMaxCells;
 
     // Where a ray enters a cell that holds a tile: the cell, the side of the cell that it enters through as the map sees it, the empty or full cell at that side, such as where a person puts the next block, and the point, the normal of the side, the distance and the fraction of the ray, in the world.
     struct Hit {
@@ -93,6 +106,8 @@ class TileMap3D final {
         std::uint64_t revision = 0;
     };
 
+    static void describe(core::TypeBuilder<TileMap3D>& type);
+
     // Starts empty with cells of the size in meters. Throws `std::invalid_argument` without a tileset and for a size that is not finite or not above 0.
     explicit TileMap3D(std::shared_ptr<Tileset3D> tileset, math::Vec3 cellSize = {1.0F, 1.0F, 1.0F});
 
@@ -117,6 +132,13 @@ class TileMap3D final {
 
     // Fills every cell of the box between two corners, both of them included, or empties it. Throws as `setTile` does.
     void fill(const spatial3d::Cell& corner, const spatial3d::Cell& opposite, const Tile& tile);
+
+    // Copies the tiles of every cell of a region, the empty ones too, along `x` first, then along `y` and then along `z`, the order that `writeCells` takes them back in, such as to keep a room before it changes. Throws `std::invalid_argument` for a region without cells, with more than `kMaxRegionCells` or past `kMaxCoordinate`. A caller that reads in every frame hands over the same list, whose storage the read reuses.
+    [[nodiscard]] std::vector<Tile> readCells(const Region& region) const;
+    void readCells(const Region& region, std::vector<Tile>& cells) const;
+
+    // Writes the tiles of every cell of a region, where an empty one empties its cell. Throws as `readCells` and `setTile` do and `std::invalid_argument` for another count of tiles, and changes nothing then.
+    void writeCells(const Region& region, std::span<const Tile> cells);
 
     // Takes every cell of a grid, the empty ones too, with its first cell at the corner, such as the building that `procedural3d::WaveFunctionCollapse3D` made. Each tile stands as `procedural3d::TileGrid3D::getTransforms` places it. Throws as `setTile` does.
     void setTiles(const procedural3d::TileGrid3D& grid, const spatial3d::Cell& corner);
@@ -173,6 +195,9 @@ class TileMap3D final {
     [[nodiscard]] static Tile unpack(std::uint32_t value) noexcept;
     static void checkCell(const spatial3d::Cell& cell);
     static void checkCellSize(math::Vec3 value);
+
+    // Refuses a region without cells, with too many or past the last cell, and returns its highest cell.
+    static spatial3d::Cell checkRegion(const Region& region);
     void checkTile(const Tile& tile) const;
 
     // Refuses a box whose chunks do not fit into the map next to those that it has.

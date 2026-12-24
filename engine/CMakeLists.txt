@@ -2432,6 +2432,7 @@ haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEAD
     src/3d/terrain/TileMapColliders3D.cpp
     src/3d/terrain/TileMapComponent3D.cpp
     src/3d/terrain/TileMapFile3D.cpp
+    src/3d/terrain/TileMaps3DService.cpp
     src/3d/terrain/TileOrientation3D.cpp
     src/3d/terrain/TileSources3D.cpp
     src/3d/terrain/TileSources3DService.cpp

@@ -98,7 +98,7 @@ function Builder.place(map, camera, x, y, tile)
 end
 ```
 
-An edit builds only its own part of 16 cells again, so it costs the same in a small map and in a large one. Call `fill` or `setTiles` for many cells at once.
+An edit builds only its own part of 16 cells again, so it costs the same in a small map and in a large one. Call `fill`, `setTiles` or `writeCells` for many cells at once. The function [`map:readCells`](../lua-api/terrain3d.md#mapreadcellsregion-and-mapwritecellsregion) keeps a box of cells, and `writeCells` puts it back, such as to undo an explosion or to paste a room somewhere else.
 
 The function `map:save` returns the cells as a table of plain values, which fits a save of the game, and `map:restore` takes it back. The table names the tiles, so a save still loads after the tileset grew or changed its order.
 
@@ -135,9 +135,68 @@ The pieces lie in the space of the map, so they stand right below the node of th
 
 To bake the light of the lamps and of the sky into a finished map, write the pieces into a GLB file and run `haylen app bake lightmaps`, as the [lightmaps guide](lightmaps.md#tile-maps-and-meshes-from-code) shows. The option `lightmap` is only for an app that computes the light itself.
 
+## Tile maps of plugins
+
+A plugin of any language that calls C reads and changes the map of a `tileMap3d` component through the service `haylen.terrain3d.TileMaps3D` of the [plugin contract](../tools/contract.md), such as a tool that digs, a generator of levels or a server that sends the blocks of the players. It takes the map by the keys of the tree and the node, copies the tiles of a region into data views and writes them back. The component shows and collides with the change from the next frame.
+
+This class of an engine part clears a cube around a cell and puts it back:
+
+```cpp
+#include <array>
+#include <cstdint>
+#include <span>
+
+#include "haylen/3d/terrain/TileMaps3DClient.hpp"
+#include "haylen/platform/DataViewsClient.hpp"
+
+class Blast final {
+  public:
+    using Maps = haylen::terrain3d::TileMaps3DClient;
+
+    Blast(Maps value, haylen::platform::DataViewsClient memory, std::uint64_t tree, std::uint64_t node, HaylenOwner owner) : maps(value), views(memory) {
+        map = maps.getOfComponent(tree, node, owner);
+        kept = {.tiles = views.allocate(kCells * sizeof(std::int32_t)), .orientations = views.allocate(kCells)};
+        cleared = {.tiles = views.allocate(kCells * sizeof(std::int32_t))};
+        std::array<std::int32_t, kCells> empty{};
+        empty.fill(-1);
+        views.write(cleared.tiles, 0, std::as_bytes(std::span(empty)));
+    }
+
+    void clear(std::int32_t x, std::int32_t y, std::int32_t z) {
+        cube = {.x = x - 2, .y = y - 2, .z = z - 2, .width = kSide, .height = kSide, .depth = kSide};
+        maps.readCells(map, cube, kept);
+        maps.writeCells(map, cube, cleared);
+    }
+
+    void putBack() {
+        maps.writeCells(map, cube, kept);
+    }
+
+    // Runs as the plugin stops, since the views have no owner.
+    void stop() {
+        views.release(kept.tiles);
+        views.release(kept.orientations);
+        views.release(cleared.tiles);
+    }
+
+  private:
+    static constexpr std::uint32_t kSide = 5;
+    static constexpr std::size_t kCells = kSide * kSide * kSide;
+
+    Maps maps;
+    haylen::platform::DataViewsClient views;
+    HaylenHandle map = 0;
+    Maps::Region cube{};
+    Maps::Cells kept{};
+    Maps::Cells cleared{};
+};
+```
+
+The function `findTile` gives the number of a tile by its name, since the numbers follow the order of the tileset.
+
 ## From C++
 
-The classes live in `haylen/3d/terrain/`: `Tileset3D`, `TileMap3D`, `TileOrientation3D` and `TileMapBake3D`. The component is of the type `terrain3d::Terrain3DPlugin::getTileMapType`, whose plugin gives it a map with `setTileMap`.
+The classes live in `haylen/3d/terrain/`: `Tileset3D`, `TileMap3D`, `TileOrientation3D` and `TileMapBake3D`. The component is of the type `terrain3d::Terrain3DPlugin::getTileMapType`, whose plugin gives it a map with `setTileMap`. The calls `TileMap3D::readCells` and `writeCells` copy the tiles of a region.
 
 ```cpp
 #include "haylen/3d/terrain/TileMap3D.hpp"

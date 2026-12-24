@@ -10,6 +10,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/terrain/TileMap3D.hpp"
 #include "haylen/3d/terrain/TileMapBake3D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -33,6 +34,7 @@ class TileMap3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 3> kMapFields{"tileset", "cellSize", "transform"};
+    static constexpr std::array<std::string_view, 6> kRegionFields{"corner", "width", "height", "depth", "tiles", "orientations"};
     static constexpr std::array<std::string_view, 2> kBakeFields{"pieceCells", "lightmap"};
 
     // A piece of a bake as Lua gets it, whose mesh every coroutine that awaits the bake shares.
@@ -55,6 +57,10 @@ class TileMap3DBinding final {
     static int tileAt(lua_State* L);
     static int setTiles(lua_State* L);
     static int clear(lua_State* L);
+
+    // `readCells({corner, width, height, depth})` returns the region with the lists `tiles` and `orientations`, which `writeCells` takes.
+    static int readCells(lua_State* L);
+    static int writeCells(lua_State* L);
 
     // `cellAt(point)`, `centerOf(cell)` and `placement(cell[, turns[, up]])`.
     static int cellAt(lua_State* L);
@@ -82,6 +88,7 @@ class TileMap3DBinding final {
     // Reads the turns at index and the side after them, which may both be absent.
     [[nodiscard]] static haylen::terrain3d::TileOrientation3D readOrientation(lua_State* L, int index);
     [[nodiscard]] static haylen::terrain3d::TileMap3D::Tile readTile(lua_State* L, int index, const haylen::terrain3d::TileMap3D& map);
+    [[nodiscard]] static haylen::terrain3d::TileMap3D::Region readRegion(lua_State* L, const lua::Options& fields);
     [[nodiscard]] static haylen::terrain3d::TileMapBake3D makeBake(lua_State* L, std::span<const std::string_view> extra);
     [[nodiscard]] static std::vector<Piece> run(const haylen::terrain3d::TileMapBake3D& bake);
     static void pushPieces(lua_State* L, const std::vector<Piece>& pieces);

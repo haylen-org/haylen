@@ -9,12 +9,18 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/core/JsonReader.hpp"
 
 namespace haylen::terrain3d {
+
+void TileMap3D::describe(core::TypeBuilder<TileMap3D>& type) {
+    type.name("TileMap3D");
+    type.property<&TileMap3D::getCellSize>("cellSize").property<&TileMap3D::size>("tileCount").property<&TileMap3D::getRevision>("revision");
+}
 
 TileMap3D::TileMap3D(std::shared_ptr<Tileset3D> tileset, math::Vec3 size) : tiles(std::move(tileset)), cellSize(size) {
     if (!tiles) {
@@ -181,25 +187,76 @@ void TileMap3D::fill(const spatial3d::Cell& corner, const spatial3d::Cell& oppos
     }
 }
 
-void TileMap3D::setTiles(const procedural3d::TileGrid3D& grid, const spatial3d::Cell& corner) {
-    checkCell(corner);
-    const spatial3d::Cell highest{corner.x + grid.getWidth() - 1, corner.y + grid.getHeight() - 1, corner.z + grid.getDepth() - 1};
-    checkCell(highest);
-    checkRoom(corner, highest);
-    const std::span<const procedural3d::TileGrid3D::Tile> items = grid.getTiles();
-    for (const procedural3d::TileGrid3D::Tile& item : items) {
-        checkTile({.tile = item.tile});
+spatial3d::Cell TileMap3D::checkRegion(const Region& region) {
+    checkCell(region.corner);
+    std::size_t count = 1;
+    for (const int side : {region.width, region.height, region.depth}) {
+        if (side < 1 || static_cast<std::size_t>(side) > kMaxRegionCells / count) {
+            throw std::invalid_argument(std::format("A region of a tile map holds from 1 to {} cells, and one of {} by {} by {} does not.", kMaxRegionCells, region.width, region.height, region.depth));
+        }
+
+        count *= static_cast<std::size_t>(side);
     }
 
-    std::size_t index = 0;
-    for (int z = corner.z; z <= highest.z; ++z) {
-        for (int y = corner.y; y <= highest.y; ++y) {
-            for (int x = corner.x; x <= highest.x; ++x) {
-                const procedural3d::TileGrid3D::Tile& item = items[index++];
-                write({x, y, z}, pack({.tile = item.tile, .orientation = {.turns = item.turns}}));
+    const spatial3d::Cell highest{region.corner.x + region.width - 1, region.corner.y + region.height - 1, region.corner.z + region.depth - 1};
+    checkCell(highest);
+    return highest;
+}
+
+std::vector<TileMap3D::Tile> TileMap3D::readCells(const Region& region) const {
+    std::vector<Tile> cells;
+    readCells(region, cells);
+    return cells;
+}
+
+// Each row crosses the chunks along `x`, which are looked up once for their cells of the row.
+void TileMap3D::readCells(const Region& region, std::vector<Tile>& cells) const {
+    const spatial3d::Cell highest = checkRegion(region);
+    cells.clear();
+    for (int z = region.corner.z; z <= highest.z; ++z) {
+        for (int y = region.corner.y; y <= highest.y; ++y) {
+            for (int x = region.corner.x; x <= highest.x;) {
+                const ChunkPlace place = getChunkPlace({x, y, z});
+                const int end = std::min(highest.x + 1, (place.x + 1) * kChunkCells);
+                const auto found = chunks.find(place);
+                for (; x < end; ++x) {
+                    cells.push_back(found == chunks.end() ? Tile{} : unpack(found->second.cells[getIndex({x, y, z})]));
+                }
             }
         }
     }
+}
+
+void TileMap3D::writeCells(const Region& region, std::span<const Tile> cells) {
+    const spatial3d::Cell highest = checkRegion(region);
+    const std::size_t count = static_cast<std::size_t>(region.width) * static_cast<std::size_t>(region.height) * static_cast<std::size_t>(region.depth);
+    if (cells.size() != count) {
+        throw std::invalid_argument(std::format("A region of {} cells of a tile map takes as many tiles, but it was given {}.", count, cells.size()));
+    }
+
+    checkRoom(region.corner, highest);
+    for (const Tile& tile : cells) {
+        checkTile(tile);
+    }
+
+    std::size_t index = 0;
+    for (int z = region.corner.z; z <= highest.z; ++z) {
+        for (int y = region.corner.y; y <= highest.y; ++y) {
+            for (int x = region.corner.x; x <= highest.x; ++x) {
+                write({x, y, z}, pack(cells[index++]));
+            }
+        }
+    }
+}
+
+void TileMap3D::setTiles(const procedural3d::TileGrid3D& grid, const spatial3d::Cell& corner) {
+    std::vector<Tile> cells;
+    cells.reserve(grid.getTiles().size());
+    for (const procedural3d::TileGrid3D::Tile& item : grid.getTiles()) {
+        cells.push_back({.tile = item.tile, .orientation = {.turns = item.turns}});
+    }
+
+    writeCells({.corner = corner, .width = grid.getWidth(), .height = grid.getHeight(), .depth = grid.getDepth()}, cells);
 }
 
 void TileMap3D::clear() {

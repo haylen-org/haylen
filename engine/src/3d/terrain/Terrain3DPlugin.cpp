@@ -9,12 +9,14 @@
 #include "3d/terrain/Terrains3DService.hpp"
 #include "3d/terrain/TileMapComponent3D.hpp"
 #include "3d/terrain/TileMapFile3D.hpp"
+#include "3d/terrain/TileMaps3DService.hpp"
 #include "3d/terrain/TileSources3DService.hpp"
 #include "3d/terrain/TilesetFile3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Materials3DClient.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/3d/terrain/Terrains3DClient.hpp"
+#include "haylen/3d/terrain/TileMaps3DClient.hpp"
 #include "haylen/3d/terrain/TileSources3DClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -26,7 +28,7 @@
 
 namespace haylen::terrain3d {
 
-Terrain3DPlugin::Terrain3DPlugin() : terrainsService(std::make_unique<Terrains3DService>(*this)), tileSourcesService(std::make_unique<TileSources3DService>(tileSources)) {}
+Terrain3DPlugin::Terrain3DPlugin() : terrainsService(std::make_unique<Terrains3DService>(*this)), tileSourcesService(std::make_unique<TileSources3DService>(tileSources)), tileMapsService(std::make_unique<TileMaps3DService>(*this)) {}
 
 Terrain3DPlugin::~Terrain3DPlugin() = default;
 
@@ -36,6 +38,7 @@ void Terrain3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.provide(Terrains3DClient::kName, terrainsService->getObject());
     definition.provide(TileSources3DClient::kName, tileSourcesService->getObject());
+    definition.provide(TileMaps3DClient::kName, tileMapsService->getObject());
     definition.require(graphics3d::Graphics3DPlugin::kService, graphicsObject);
     definition.require(graphics3d::Materials3DClient::kName, materialsObject);
     definition.require(physics3d::Physics3DPlugin::kService, physicsObject, core::PluginDefinition::Need::Optional);
@@ -44,8 +47,10 @@ void Terrain3DPlugin::define(core::PluginDefinition& definition) {
 
 void Terrain3DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<Terrain3D>();
+    engine.getTypes().add<TileMap3D>();
     terrainsService->start(engine, materialsObject);
     tileSourcesService->start(engine.getKernel().getLifetimes());
+    tileMapsService->start(engine);
 
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<Terrain3D>, std::shared_ptr<Terrain3D>, Terrain3D>({
@@ -83,6 +88,7 @@ void Terrain3DPlugin::start(core::Engine& engine) {
 
 void Terrain3DPlugin::stop(core::Engine&) {
     tileSourcesService->stop();
+    tileMapsService->stop();
     terrainsService->stop();
 }
 

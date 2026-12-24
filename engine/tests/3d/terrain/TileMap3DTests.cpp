@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -55,6 +56,31 @@ class TileMap3DTest : public ::testing::Test {
     std::shared_ptr<Tileset3D> tileset = makeTileset({"floor", "wall", "stairs"});
     TileMap3D map{tileset, {2.0F, 3.0F, 4.0F}};
 };
+
+// A region reads back as it was written across the chunks on both sides of the first cell, and a region that does not fit leaves every cell as it is.
+TEST_F(TileMap3DTest, ReadsAndWritesTheCellsOfARegion) {
+    const TileMap3D::Region region{.corner = {-18, -1, 15}, .width = 36, .height = 2, .depth = 2};
+    std::vector<TileMap3D::Tile> cells(36U * 2U * 2U);
+    for (std::size_t index = 0; index < cells.size(); index += 3) {
+        cells[index] = {.tile = static_cast<std::int32_t>(index % 2), .orientation = TileOrientation3D::fromIndex(static_cast<int>(index % 24))};
+    }
+
+    map.setTile({17, 0, 16}, {.tile = 2});
+    map.setTile({18, 0, 16}, {.tile = 2});
+    map.writeCells(region, cells);
+    EXPECT_EQ(map.readCells(region), cells);
+    EXPECT_EQ(map.getTile({-15, -1, 15}), cells[3]);
+    EXPECT_EQ(map.getTile({-18, 0, 15}), cells[36]);
+    EXPECT_EQ(map.getTile({17, 0, 16}), TileMap3D::Tile{});
+    EXPECT_EQ(map.getTile({18, 0, 16}).tile, 2);
+
+    std::vector<TileMap3D::Tile> refused(cells.size());
+    refused.back().tile = 3;
+    EXPECT_THROW(map.writeCells(region, refused), std::out_of_range);
+    EXPECT_THROW(map.writeCells(region, std::span(cells).first(5)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(map.readCells({.corner = {TileMap3D::kMaxCoordinate, 0, 0}, .width = 2, .height = 1, .depth = 1})), std::invalid_argument);
+    EXPECT_EQ(map.readCells(region), cells);
+}
 
 // Each orientation is another rotation that points the top of the tile at its side, keeps the center of the cell in place and comes back from its rotation and from its number.
 TEST_F(TileMap3DTest, TurnsATileIntoTwentyFourOrientationsAroundTheCenterOfItsCell) {

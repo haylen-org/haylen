@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `57f076174d664f5180265d7163134f17272b29fe93fd31ef62111fb33ed78577`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `431e176ee020f81a798c7ffa7c6be6e7e1c51c350b008f602a27ac2fa6b2f955`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The terrains of 3D, which the built-in plugin `haylen.terrain3d` provides: grounds of heights with paint layers, density maps and holes, which plugins of every language make, import, dig and read by their handles, in meters.
+// The grounds of 3D worlds, which the built-in plugin `haylen.terrain3d` provides: terrains of heights with paint layers, density maps and holes, the sources of the tiles of large worlds, and the maps of tiles in a 3D grid, which plugins of every language read and change by their handles, in meters.
 
 // What a brush does.
 enum HaylenTerrain3DTerrains3DBrushKind { HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_RAISE = 0, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_LOWER = 1, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_SMOOTH = 2, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_FLATTEN = 3, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_PAINT = 4, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_DENSITY = 5, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_HOLE = 6, HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_KIND_FILL = 7 };
@@ -93,6 +93,42 @@ typedef struct HaylenTerrain3DTerrains3DHit {
 // The id of the type of `HaylenTerrain3DTerrains3DHit`, the hash of `haylen.terrain3d.Terrains3D.Hit`.
 static const uint64_t HAYLEN_TERRAIN3D_TERRAINS3D_HIT_TYPE = 0x0DEB8F1983387E00ULL;
 
+// A box of cells.
+typedef struct HaylenTerrain3DTileMaps3DRegion {
+    HaylenStruct header;
+    int32_t x;
+    int32_t y;
+    int32_t z;
+    uint32_t width;
+    uint32_t height;
+    uint32_t depth;
+} HaylenTerrain3DTileMaps3DRegion;
+
+// The id of the type of `HaylenTerrain3DTileMaps3DRegion`, the hash of `haylen.terrain3d.TileMaps3D.Region`.
+static const uint64_t HAYLEN_TERRAIN3D_TILE_MAPS3D_REGION_TYPE = 0x789F008D1EEE1A70ULL;
+
+// The tiles of a region, the cells along x next to each other, then the rows along y and then the layers along z.
+typedef struct HaylenTerrain3DTileMaps3DCells {
+    HaylenStruct header;
+    varn_dataview* tiles;
+    varn_dataview* orientations;
+} HaylenTerrain3DTileMaps3DCells;
+
+// The id of the type of `HaylenTerrain3DTileMaps3DCells`, the hash of `haylen.terrain3d.TileMaps3D.Cells`.
+static const uint64_t HAYLEN_TERRAIN3D_TILE_MAPS3D_CELLS_TYPE = 0x9455B452E49D9959ULL;
+
+// What a map is now.
+typedef struct HaylenTerrain3DTileMaps3DDescription {
+    HaylenStruct header;
+    HaylenVec3 cellSize;
+    uint32_t tileCount;
+    HaylenTerrain3DTileMaps3DRegion extent;
+    uint64_t revision;
+} HaylenTerrain3DTileMaps3DDescription;
+
+// The id of the type of `HaylenTerrain3DTileMaps3DDescription`, the hash of `haylen.terrain3d.TileMaps3D.Description`.
+static const uint64_t HAYLEN_TERRAIN3D_TILE_MAPS3D_DESCRIPTION_TYPE = 0x02D7B4C92EBD9156ULL;
+
 // Where the ground of a large world comes from, such as the files of a survey, a format of a studio or a generator. The streams of an app ask it for the tiles around the viewer. The source stays valid while it is added.
 typedef struct HaylenTerrain3DTileSource3DTable {
     // Writes the samples of a tile into its views, which stay valid for the call alone and hold a flat tile without holes that shows its first layer, so a source writes only the kinds that it has. Workers call it, several at once for tiles of their own, and it may read files and take its time. A tile whose call fails stays out until the viewer comes back to it, and the app hears the sentence.
@@ -148,6 +184,29 @@ typedef struct HaylenTerrain3DTileSources3DTable {
     // Removes a source of tiles.
     HaylenResult (*remove)(void* self, HaylenHandle source, HaylenError* error);
 } HaylenTerrain3DTileSources3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenTerrain3DTileMaps3DTable`.
+static const char HAYLEN_TERRAIN3D_TILE_MAPS3D_SERVICE[] = "haylen.terrain3d.TileMaps3D";
+
+// The maps of tiles of the `tileMap3d` components of nodes, such as the rooms of a dungeon or what players build out of blocks, whose cells plugins read and write. The component draws every change and collides with it from the next frame.
+typedef struct HaylenTerrain3DTileMaps3DTable {
+    // Returns a handle of the map that the `tileMap3d` component of a node draws and collides with, such as the one of a `.tilemap3d` file, whose changes the component shows. It fails with `notFound` for a component without a map.
+    HaylenResult (*getOfComponent)(void* self, uint64_t tree, uint64_t node, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Returns what a map is now, such as to see by its revision whether something changed it.
+    HaylenResult (*describe)(void* self, HaylenHandle map, HaylenTerrain3DTileMaps3DDescription* result, HaylenError* error);
+    // Returns the number of the tile of a name in the tileset of a map. It fails with `notFound` for a name that the tileset lacks.
+    HaylenResult (*findTile)(void* self, HaylenHandle map, HaylenString name, int32_t* result, HaylenError* error);
+    // Copies the tiles of a region into views, each of the size that its kind takes. Every size is checked before anything is written.
+    HaylenResult (*readCells)(void* self, HaylenHandle map, const HaylenTerrain3DTileMaps3DRegion* region, const HaylenTerrain3DTileMaps3DCells* cells, HaylenError* error);
+    // Writes the tiles of a region, where -1 empties its cell. Every size, number and orientation is checked before a cell changes, and only the parts of the map that hold a changed cell build again. What `readCells` read before puts the region back.
+    HaylenResult (*writeCells)(void* self, HaylenHandle map, const HaylenTerrain3DTileMaps3DRegion* region, const HaylenTerrain3DTileMaps3DCells* cells, HaylenError* error);
+    // Returns a tile map as an object of the registered type `TileMap3D`, which reaches a script as a map of `haylen.terrain3d`. The object is valid while the handle is, and a script keeps the tile map itself for as long as it needs it.
+    HaylenResult (*getInstance)(void* self, HaylenHandle map, HaylenInstance* result, HaylenError* error);
+    // Returns a handle of a tile map that a script or another plugin hands over as an object of the registered type `TileMap3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the tile map takes its handle here.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Lets a map go. The component that holds it keeps it.
+    HaylenResult (*release)(void* self, HaylenHandle map, HaylenError* error);
+} HaylenTerrain3DTileMaps3DTable;
 
 #ifdef __cplusplus
 }

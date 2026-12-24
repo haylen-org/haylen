@@ -38,6 +38,23 @@ class TileMap3DTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
+// A script keeps a region of cells before it changes and puts it back, and lays a region out of the names of tiles.
+TEST_F(TileMap3DTest, ReadsAndWritesARegionOfCells) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        map:setTile({-1, 0, 0}, 'block', 3, 'left')
+        local before = map:readCells({corner = {-1, 0, 0}, width = 2, height = 1, depth = 2})
+        map:writeCells({corner = {-1, 0, 0}, width = 2, height = 1, depth = 2, tiles = {'water', -1, -1, 'block'}})
+        local tile, turns, up = map:tileAt({0, 0, 1})
+        local laid = map:tileAt({-1, 0, 0}) .. ' ' .. tile .. ' ' .. turns .. ' ' .. up
+        map:writeCells(before)
+        tile, turns, up = map:tileAt({-1, 0, 0})
+        return laid .. ', ' .. tile .. ' ' .. turns .. ' ' .. up .. ' ' .. map.tileCount .. ' ' .. table.concat(before.tiles, ' ')
+    )"), "1 0 0 up, 0 3 left 1 0 -1 -1 -1");
+    // clang-format on
+    EXPECT_EQ(failure("map:writeCells({corner = {0, 0, 0}, width = 2, height = 1, depth = 1, tiles = {0}})"), "test:1: A region of 2 cells of a tile map takes as many tiles, but it was given 1.");
+}
+
 // Tiles go by their number or their name, and a cell answers its tile with the turns and the side that its top points at.
 TEST_F(TileMap3DTest, EditsAndReadsCells) {
     // clang-format off

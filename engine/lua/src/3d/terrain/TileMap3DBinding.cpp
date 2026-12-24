@@ -2,9 +2,13 @@
 
 #include <lua.hpp>
 
+#include <cstddef>
+#include <format>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/MeshData3DBinding.hpp"
@@ -21,6 +25,7 @@
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -109,6 +114,79 @@ int TileMap3DBinding::setTiles(lua_State* L) {
 
 int TileMap3DBinding::clear(lua_State* L) {
     lua::Userdata::check<TileMap3D>(L, 1).clear();
+    return 0;
+}
+
+TileMap3D::Region TileMap3DBinding::readRegion(lua_State* L, const lua::Options& fields) {
+    TileMap3D::Region region;
+    if (fields.push("corner")) {
+        region.corner = CellBinding::read(L, lua_gettop(L));
+        lua_pop(L, 1);
+    }
+
+    fields.read("width", region.width);
+    fields.read("height", region.height);
+    fields.read("depth", region.depth);
+    return region;
+}
+
+int TileMap3DBinding::readCells(lua_State* L) {
+    const TileMap3D& map = lua::Userdata::check<TileMap3D>(L, 1);
+    const TileMap3D::Region region = readRegion(L, lua::Options(L, 2, {std::span(kRegionFields).first(4)}));
+    const std::vector<TileMap3D::Tile> cells = map.readCells(region);
+    lua_createtable(L, 0, static_cast<int>(kRegionFields.size()));
+    CellBinding::push(L, region.corner);
+    lua_setfield(L, -2, "corner");
+    lua_pushinteger(L, region.width);
+    lua_setfield(L, -2, "width");
+    lua_pushinteger(L, region.height);
+    lua_setfield(L, -2, "height");
+    lua_pushinteger(L, region.depth);
+    lua_setfield(L, -2, "depth");
+    lua_createtable(L, static_cast<int>(cells.size()), 0);
+    lua_createtable(L, static_cast<int>(cells.size()), 0);
+    for (std::size_t index = 0; index < cells.size(); ++index) {
+        const auto place = static_cast<lua_Integer>(index + 1);
+        lua_pushinteger(L, cells[index].tile);
+        lua_rawseti(L, -3, place);
+        lua_pushinteger(L, cells[index].orientation.getIndex());
+        lua_rawseti(L, -2, place);
+    }
+
+    lua_setfield(L, -3, "orientations");
+    lua_setfield(L, -2, "tiles");
+    return 1;
+}
+
+int TileMap3DBinding::writeCells(lua_State* L) {
+    TileMap3D& map = lua::Userdata::check<TileMap3D>(L, 1);
+    const lua::Options fields(L, 2, {kRegionFields});
+    const TileMap3D::Region region = readRegion(L, fields);
+    if (!fields.push("tiles") || !lua_istable(L, -1)) {
+        throw std::invalid_argument("A region of cells needs its \"tiles\", a list with the number or the name of the tile of each cell, or -1 for an empty one.");
+    }
+
+    std::vector<TileMap3D::Tile> cells(lua_rawlen(L, -1));
+    for (std::size_t index = 0; index < cells.size(); ++index) {
+        lua_rawgeti(L, -1, static_cast<lua_Integer>(index + 1));
+        cells[index].tile = Tileset3DBinding::readTile(L, lua_gettop(L), *map.getTileset());
+        lua_pop(L, 1);
+    }
+
+    lua_pop(L, 1);
+    if (fields.push("orientations")) {
+        const auto orientations = lua::Stack::read<std::vector<int>>(L, -1);
+        lua_pop(L, 1);
+        if (orientations.size() != cells.size()) {
+            throw std::invalid_argument(std::format("A region of cells needs an orientation for each of its {} tiles, but it was given {}.", cells.size(), orientations.size()));
+        }
+
+        for (std::size_t index = 0; index < cells.size(); ++index) {
+            cells[index].orientation = TileOrientation3D::fromIndex(orientations[index]);
+        }
+    }
+
+    map.writeCells(region, cells);
     return 0;
 }
 
@@ -282,7 +360,8 @@ void TileMap3DBinding::addFunctions(lua_State* L) {
 }
 
 void TileMap3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<TileMap3D>(L).function("setTile", &lua::Binding::native<&setTile>).function("fill", &lua::Binding::native<&fill>).function("tileAt", &lua::Binding::native<&tileAt>).function("setTiles", &lua::Binding::native<&setTiles>).function("clear", &lua::Binding::native<&clear>).function("cellAt", &lua::Binding::native<&cellAt>).function("centerOf", &lua::Binding::native<&centerOf>).function("placement", &lua::Binding::native<&placement>).function("raycast", &lua::Binding::native<&raycast>).function("addTo", &lua::Binding::native<&addTo>).function("save", &lua::Binding::native<&save>).function("restore", &lua::Binding::native<&restore>).function("bake", &lua::Binding::native<&bake>).function("bakeAsync", &lua::Binding::native<&bakeAsync>).property("tileset", &lua::Binding::native<&getTileset>).property("cellSize", &lua::Binding::native<&getCellSize>).property("transform", &lua::Binding::native<&getTransform>, &lua::Binding::native<&setTransform>).property("tileCount", &lua::Binding::native<&getTileCount>).property("extent", &lua::Binding::native<&getExtent>).property("revision", &lua::Binding::native<&getRevision>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<TileMap3D>>).install();
+    lua::ClassBuilder<TileMap3D>(L).function("setTile", &lua::Binding::native<&setTile>).function("fill", &lua::Binding::native<&fill>).function("tileAt", &lua::Binding::native<&tileAt>).function("setTiles", &lua::Binding::native<&setTiles>).function("clear", &lua::Binding::native<&clear>).function("readCells", &lua::Binding::native<&readCells>).function("writeCells", &lua::Binding::native<&writeCells>).function("cellAt", &lua::Binding::native<&cellAt>).function("centerOf", &lua::Binding::native<&centerOf>).function("placement", &lua::Binding::native<&placement>).function("raycast", &lua::Binding::native<&raycast>).function("addTo", &lua::Binding::native<&addTo>).function("save", &lua::Binding::native<&save>).function("restore", &lua::Binding::native<&restore>).function("bake", &lua::Binding::native<&bake>).function("bakeAsync", &lua::Binding::native<&bakeAsync>).property("tileset", &lua::Binding::native<&getTileset>).property("cellSize", &lua::Binding::native<&getCellSize>).property("transform", &lua::Binding::native<&getTransform>, &lua::Binding::native<&setTransform>).property("tileCount", &lua::Binding::native<&getTileCount>).property("extent", &lua::Binding::native<&getExtent>).property("revision", &lua::Binding::native<&getRevision>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<TileMap3D>>).install();
+    lua::RegisteredObjects::add<TileMap3D>(L);
 }
 
 } // namespace haylen::lua::terrain3d

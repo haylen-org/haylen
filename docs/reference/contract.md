@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 409 of the contract.
+The engine follows version 410 of the contract.
 
 ## The context ai
 
@@ -19713,7 +19713,7 @@ In Lua: the module `haylen.storage` reaches it.
 
 ## The context terrain3d
 
-The terrains of 3D, which the built-in plugin `haylen.terrain3d` provides: grounds of heights with paint layers, density maps and holes, which plugins of every language make, import, dig and read by their handles, in meters.
+The grounds of 3D worlds, which the built-in plugin `haylen.terrain3d` provides: terrains of heights with paint layers, density maps and holes, the sources of the tiles of large worlds, and the maps of tiles in a 3D grid, which plugins of every language read and change by their handles, in meters.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.terrain3d`.
 
@@ -19851,6 +19851,56 @@ In Lua: Sources fill tiles on the workers of the task pool, where Lua never runs
 | --- | --- | --- | --- | --- |
 | `add(name: string, source: object<TileSource3D>, owner: owner)` | `handle<TileSource>` | `frame` | `invalid`, `stale` | Adds a source of tiles under a name and an owner. The source added last under a name answers for it, and the one before it answers again once that one left. The call that removes a source, or the end of its owner, returns once the calls that workers run inside it ended, and the tiles that it did not fill wait for the next source of the name. |
 | `remove(source: handle<TileSource>)` | Nothing | `frame` | `stale` | Removes a source of tiles. |
+
+### `haylen.terrain3d.TileMaps3D`
+
+A singleton service. The maps of tiles of the `tileMap3d` components of nodes, such as the rooms of a dungeon or what players build out of blocks, whose cells plugins read and write. The component draws every change and collides with it from the next frame. The C++ layer calls it through `terrain3d::TileMaps3DClient` and implements it through `terrain3d::TileMaps3DProvider`.
+
+In Lua: Scripts take the map of a component with `terrain3d.tileMap` and make one with `terrain3d.newTileMap`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getOfComponent(tree: u64, node: u64, owner: owner)` | `handle<TileMap3D>` | `frame` | `notFound`, `stale`, `invalid` | Returns a handle of the map that the `tileMap3d` component of a node draws and collides with, such as the one of a `.tilemap3d` file, whose changes the component shows. It fails with `notFound` for a component without a map. |
+| `describe(map: handle<TileMap3D>)` | `struct<Description>` | `frame` | `stale` | Returns what a map is now, such as to see by its revision whether something changed it. |
+| `findTile(map: handle<TileMap3D>, name: string)` | `i32` | `frame` | `notFound`, `stale` | Returns the number of the tile of a name in the tileset of a map. It fails with `notFound` for a name that the tileset lacks. |
+| `readCells(map: handle<TileMap3D>, region: struct<Region>, cells: struct<Cells>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Copies the tiles of a region into views, each of the size that its kind takes. Every size is checked before anything is written. |
+| `writeCells(map: handle<TileMap3D>, region: struct<Region>, cells: struct<Cells>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Writes the tiles of a region, where -1 empties its cell. Every size, number and orientation is checked before a cell changes, and only the parts of the map that hold a changed cell build again. What `readCells` read before puts the region back. |
+| `getInstance(map: handle<TileMap3D>)` | `instance` | `frame` | `stale` | Returns a tile map as an object of the registered type `TileMap3D`, which reaches a script as a map of `haylen.terrain3d`. The object is valid while the handle is, and a script keeps the tile map itself for as long as it needs it. |
+| `fromInstance(instance: instance, owner: owner)` | `handle<TileMap3D>` | `frame` | `invalid`, `stale` | Returns a handle of a tile map that a script or another plugin hands over as an object of the registered type `TileMap3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the tile map takes its handle here. |
+| `release(map: handle<TileMap3D>)` | Nothing | `frame` | `stale` | Lets a map go. The component that holds it keeps it. |
+
+#### The struct `TileMaps3D.Region` of terrain3d
+
+A box of cells.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `x` | `i32` | The first cell along x, from -1048576 to 1048576. |
+| `y` | `i32` | The first cell along y. |
+| `z` | `i32` | The first cell along z. |
+| `width` | `u32` | The cells along x. |
+| `height` | `u32` | The cells along y. |
+| `depth` | `u32` | The cells along z. |
+
+#### The struct `TileMaps3D.Cells` of terrain3d
+
+The tiles of a region, the cells along x next to each other, then the rows along y and then the layers along z.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tiles` | `view` | The number of the tile of each cell as an `int32_t`, or -1 for an empty cell. |
+| `orientations` | `view` | How each tile stands, one byte for each cell from 0 to 23: the side that its top points at times 4, with 0 for x, 1 for y, 2 for z, 3 for -x, 4 for -y and 5 for -z, plus the quarter turns that it makes around its own y before that, counterclockwise seen from above. So 4 stands upright. It is null to read the numbers alone and to write tiles that stand upright. |
+
+#### The struct `TileMaps3D.Description` of terrain3d
+
+What a map is now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `cellSize` | `vec3` | The sides of a cell, in meters. |
+| `tileCount` | `u32` | The tiles of its tileset, whose numbers count from 0. |
+| `extent` | `struct<Region>` | The box around the cells that hold a tile, without cells for an empty map. |
+| `revision` | `u64` | A number that grows with every change of a cell. |
 
 ## The context text
 

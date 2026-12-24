@@ -816,6 +816,31 @@ town:setTiles(street, {10, 0, -4})
 print(town:tileAt({10, 0, -4})) -- 0 3 up
 ```
 
+### map:readCells(region) and map:writeCells(region)
+
+The first copies the tiles of a box of cells, and the second writes them, such as to keep a room before it changes and to put it back. The table `region` takes these keys, and `readCells` returns such a table with all of them:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `corner` | `Vec3` | `{0, 0, 0}` | The cell of the box with the smallest `x`, `y` and `z`. |
+| `width`, `height`, `depth` | integer | required | The cells along `x`, `y` and `z`, 4194304 in all at most. |
+| `tiles` | list | required to write | The number or the name of the tile of each cell, or `-1` for an empty one, along `x` first, then along `y` and then along `z`. |
+| `orientations` | list of integers | upright tiles | How each tile stands, from 0 to 23: the side that its top points at times 4, with 0 for `'right'`, 1 for `'up'`, 2 for `'back'`, 3 for `'left'`, 4 for `'down'` and 5 for `'forward'`, plus its `turns`. So `4` stands upright. |
+
+A list of another length raises `A region of <count> cells of a tile map takes as many tiles, but it was given <count>.` An error changes no cell.
+
+```lua
+local terrain3d = require('haylen.terrain3d')
+
+local map = terrain3d.newTileMap({tileset = terrain3d.newTileset({{name = 'stone'}, {name = 'stairs'}})})
+map:fill({0, 0, 0}, {7, 3, 7}, 'stone')
+local before = map:readCells({corner = {2, 0, 2}, width = 3, height = 4, depth = 3})
+map:fill({2, 0, 2}, {4, 3, 4})
+print(map.tileCount) -- 220
+map:writeCells(before)
+print(map.tileCount) -- 256
+```
+
 ### map:clear()
 
 Empties every cell.
@@ -1034,9 +1059,13 @@ A `.tilemap3d` file is a JSON object that loads as the asset type `tileMap3d`. T
 | `The cells of a tile map need finite sides above zero.` | Raised for a `cellSize` out of range. |
 | `The transform of a tile map must move, turn and scale it alone, without a projection.` | Raised for a `transform` that is not affine and finite. |
 | `Cells, voxels and chunks are vectors of whole numbers from -1048576 to 1048576.` | Raised for a cell that is none. |
-| `The cell (<x>, <y>, <z>) lies too far away. A tile map reaches 1048576 cells from the first one along each axis.` | Raised by `map:setTiles` for a grid that reaches past the last cell. |
-| `The box from the cell (<x>, <y>, <z>) to the cell (<x>, <y>, <z>) does not fit into the tile map, which holds at most 16384 chunks of 16 cells on a side.` | Raised by `map:fill` and `map:setTiles`. |
+| `The cell (<x>, <y>, <z>) lies too far away. A tile map reaches 1048576 cells from the first one along each axis.` | Raised by `map:setTiles`, `map:readCells` and `map:writeCells` for cells past the last one. |
+| `The box from the cell (<x>, <y>, <z>) to the cell (<x>, <y>, <z>) does not fit into the tile map, which holds at most 16384 chunks of 16 cells on a side.` | Raised by `map:fill`, `map:setTiles` and `map:writeCells`. |
 | `A tile map holds at most 16384 chunks of 16 cells on a side. Split a world this large into several maps.` | Raised by `map:setTile` and `map:restore`. |
+| `A region of a tile map holds from 1 to 4194304 cells, and one of <width> by <height> by <depth> does not.` | Raised by `map:readCells` and `map:writeCells`. |
+| `A region of <count> cells of a tile map takes as many tiles, but it was given <count>.` | Raised by `map:writeCells`, as its section explains. |
+| `A region of cells needs its "tiles", a list with the number or the name of the tile of each cell, or -1 for an empty one.` | Raised by `map:writeCells`. |
+| `A region of cells needs an orientation for each of its <count> tiles, but it was given <count>.` | Raised by `map:writeCells`. |
 | `The transform of the tile map flattens it, so no cell lies around a point.` | Raised by `map:cellAt`. |
 | `The point (<x>, <y>, <z>) lies in no cell. A tile map reaches 1048576 cells from the first one along each axis.` | Raised by `map:cellAt`. |
 | `A ray needs a finite origin, a finite direction with a length above 0 and a length of 0 or more.` | Raised by `map:raycast`. |
