@@ -78,7 +78,7 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{
         .style = [window](const WindowStyle& value) { window->setStyle(value); },
         .background = &Services::setWindowBackground,
-        .frame = &Desktop::setFrame,
+        .frame = [windowsDesktop](const math::Rect2D& value) { windowsDesktop->setFrame(value); },
         .passthrough = [windowsDesktop](Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions) { windowsDesktop->setPassthrough(mode, regions); },
         .drag = &Desktop::startDrag,
         .watch = [windowsDesktop] { windowsDesktop->watch(); },

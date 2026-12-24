@@ -1094,7 +1094,7 @@ print(string.format('The window is at %d, %d.', frame.x, frame.y))
 
 #### window.setFrame(x, y, width, height)
 
-Moves the content area of the window to `x`, `y` and resizes it to `width` by `height`, all in desktop points. The change reaches the app as the events `windowMoved` and `windowResized` when the window lands there. On visionOS the person places the window, so it asks the system for the size alone, which the system keeps within the sizes it allows, and the window, which is the one display of the app there, also publishes `displayChanged`. A width that is not positive raises `bad argument #3 to 'setFrame' (positive width expected)`, and a height that is not positive raises `bad argument #4 to 'setFrame' (positive height expected)`.
+Moves the content area of the window to `x`, `y` and resizes it to `width` by `height`, all in desktop points. The change reaches the app as the events `windowMoved` and `windowResized` when the window lands there. A minimized window lands there as it returns, while `window.frame()` answers the new frame at once. On visionOS the person places the window, so it asks the system for the size alone, which the system keeps within the sizes it allows, and the window, which is the one display of the app there, also publishes `displayChanged`. A width that is not positive raises `bad argument #3 to 'setFrame' (positive width expected)`, and a height that is not positive raises `bad argument #4 to 'setFrame' (positive height expected)`.
 
 ```lua
 local window = require('haylen.window')

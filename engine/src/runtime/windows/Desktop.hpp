@@ -27,14 +27,14 @@ class Desktop final {
     explicit Desktop(std::shared_ptr<Accessibility> value);
 
     static void setStyle(const WindowStyle& value);
-    static void setFrame(const math::Rect2D& value);
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();
     static void startDrag();
     static void raise();
 
-    // The frame of the content area, which a minimized window keeps, since Windows parks its real one off the screen.
+    // The frame of the content area, which a minimized window keeps, since Windows parks its real one off the screen. A frame that a minimized window gets is the one it returns to.
     [[nodiscard]] math::Rect2D getFrame() const;
+    void setFrame(const math::Rect2D& value);
     void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon2D::Outline> value);
     void watch();
     void update();
@@ -61,6 +61,7 @@ class Desktop final {
     [[nodiscard]] static float getDesktopScale();
     [[nodiscard]] static RECT getContent(HWND window);
     [[nodiscard]] static RECT toOuterFrame(HWND window, RECT content);
+    static void setRestoredFrame(HWND window, RECT frame);
     [[nodiscard]] static Identity identify(std::wstring_view device);
     [[nodiscard]] static std::vector<Display::Mode> getModes(const wchar_t* device, float scale);
     static BOOL CALLBACK addDisplay(HMONITOR monitor, HDC context, LPRECT area, LPARAM list);
@@ -76,6 +77,7 @@ class Desktop final {
     std::unique_ptr<gpu::AdvancedColorChanges> colorChanges;
     WNDPROC sdlProcedure = nullptr;
     RECT shownContent{};
+    bool placing = false;
     Window::Passthrough passthrough = Window::Passthrough::Off;
     std::vector<math::Polygon2D::Outline> regions;
     math::Vec2 pointer{};

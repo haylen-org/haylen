@@ -92,12 +92,40 @@ math::Rect2D Desktop::getFrame() const {
     return {static_cast<float>(content.left) / scale, static_cast<float>(content.top) / scale, static_cast<float>(content.right - content.left) / scale, static_cast<float>(content.bottom - content.top) / scale};
 }
 
+// The window procedure of SDL holds a window that the person cannot resize at its size, so the frame of the app passes it until the window takes the frame.
 void Desktop::setFrame(const math::Rect2D& value) {
     const HWND window = getWindow();
     const float scale = getDesktopScale();
     const RECT content{.left = std::lround(value.x * scale), .top = std::lround(value.y * scale), .right = std::lround(value.getRight() * scale), .bottom = std::lround(value.getBottom() * scale)};
     const RECT frame = toOuterFrame(window, content);
+    placing = true;
+    if (IsIconic(window) != FALSE) {
+        setRestoredFrame(window, frame);
+        shownContent = content;
+        Player::postEvent({.type = Event::Type::WindowMoved});
+        return;
+    }
+
     SetWindowPos(window, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    placing = false;
+}
+
+// Windows keeps the normal position that a minimized window returns to, which counts from the work area of its monitor, except for a tool window.
+void Desktop::setRestoredFrame(HWND window, RECT frame) {
+    if ((GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0) {
+        MONITORINFO monitor{};
+        monitor.cbSize = sizeof(monitor);
+        GetMonitorInfoW(MonitorFromRect(&frame, MONITOR_DEFAULTTONEAREST), &monitor);
+        OffsetRect(&frame, monitor.rcMonitor.left - monitor.rcWork.left, monitor.rcMonitor.top - monitor.rcWork.top);
+    }
+
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    GetWindowPlacement(window, &placement);
+    placement.flags = 0;
+    placement.showCmd = SW_SHOWMINNOACTIVE;
+    placement.rcNormalPosition = frame;
+    SetWindowPlacement(window, &placement);
 }
 
 // The paths of the display configuration join the source that a monitor of the desktop draws from to the monitor itself, whose device path stays the same across runs and reconnections, and whose friendly name the settings of Windows show. A source without a path, such as the display of a remote session, keeps the name of its device as its id, and a monitor without a friendly name keeps it as its name.
@@ -241,6 +269,7 @@ void Desktop::raise() {
 void Desktop::watch() {
     const HWND window = getWindow();
     shownContent = getContent(window);
+    placing = false;
     SetPropW(window, kProperty, this);
     sdlProcedure = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&windowProcedure)));
 
@@ -319,6 +348,13 @@ LRESULT Desktop::handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
     case WM_WINDOWPOSCHANGED:
         if (IsIconic(window) == FALSE) {
             shownContent = getContent(window);
+            placing = false;
+        }
+
+        break;
+    case WM_GETMINMAXINFO:
+        if (placing) {
+            return DefWindowProcW(window, message, wParam, lParam);
         }
 
         break;
