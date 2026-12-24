@@ -39,12 +39,18 @@ void TraceScene3D::update(const RenderWorld3D& world, std::span<const std::span<
         return;
     }
 
-    const bool waits = followShown(follows, frame);
+    bool waits = followShown(follows, frame);
+    const std::uint64_t shownRevision = revision;
     if (stale || draft) {
         advanceDraft(world, changed, follows, frame);
     }
 
     upload();
+
+    // The meshes and the materials may have changed while the scene that took its place in this frame was made.
+    if (revision != shownRevision) {
+        waits = followShown(follows, frame);
+    }
 
     // A next scene may hold less than the one whose records found no room.
     const bool goesOn = draft.has_value();
