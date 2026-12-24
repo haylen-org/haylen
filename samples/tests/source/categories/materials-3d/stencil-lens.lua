@@ -21,6 +21,7 @@ StencilLens.gripBox = m.box3d({-0.45, 0.12, 0.85}, {0.45, 0.6, 0.85})
 
 -- What the lens does to the paper, by the comparison that lets the paper draw.
 StencilLens.looks = {{id = 'notEqual', text = 'Opens the paper'}, {id = 'equal', text = 'Shows the paper'}}
+StencilLens.rules = {notEqual = 'The paper skips the marked pixels', equal = 'The paper draws only the marked pixels'}
 
 function StencilLens:enter()
     self.grip = StencilLens.gripAt
@@ -32,7 +33,7 @@ function StencilLens:enter()
     self:addPresent(world)
     self:addLens(world)
     self:addHandle({id = 'lens', text = 'Lens', plane = 'wall', box = StencilLens.gripBox, size = 0.05, get = function() return self.grip end, set = function(point) self.grip = point end})
-    self:label({text = 'The paper skips the marked pixels', at = m.vec3(0.55, 0.8, 0.3), around = StencilLens.bounds})
+    self.rule = self:label({text = StencilLens.rules.notEqual, at = m.vec3(0.55, 0.8, 0.3), around = StencilLens.bounds})
     self:show('notEqual')
     self:frame({
         hint = 'The glass draws first and writes 1 to the stencil of the pixels it covers, and nothing else. The paper then draws only where its comparison with the stencil passes, so the duck and the inside of the box show through the hole.',
@@ -120,6 +121,7 @@ function StencilLens:show(compare)
         material.stencil = StencilLens.stencil(compare)
     end
     self.compare = compare
+    StencilLens.setLabel(self.rule, StencilLens.rules[compare])
     self:setCode(string.format([[
 local mark = graphics3d.newMaterial({renderOrder = -1, depthWrite = 'never', stencil = {pass = 'replace', reference = 1},
     colorWrite = {red = false, green = false, blue = false, alpha = false}})
