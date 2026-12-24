@@ -414,6 +414,23 @@ TEST_F(Articulation3DTest, FallsAsleepOnceStillAndWakesWhenSomethingReachesIt) {
     EXPECT_TRUE(articulation.isAwake());
 }
 
+TEST_F(Articulation3DTest, FallsOnceTheGroundItSleepsOnLeaves) {
+    World world({}, backend);
+    Body ground = world.addBody({.type = Body::Type::Static, .shape = box({20.0F, 1.0F, 20.0F}), .position = {0.0F, -0.5F, 0.0F}});
+    const Articulation3D articulation(world, slab(0.2F, true));
+    for (int step = 0; step < 180 && articulation.isAwake(); ++step) {
+        world.step(kStep);
+    }
+
+    ASSERT_FALSE(articulation.isAwake());
+    ground.destroy();
+    for (int step = 0; step < 60; ++step) {
+        world.step(kStep);
+    }
+
+    EXPECT_LT(articulation.getRootTransform().position.y, -2.0F);
+}
+
 TEST_F(Articulation3DTest, WakesWhenTheTargetOfAJointMoves) {
     World world({}, backend);
     Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({1.0F, 0.1F, 0.1F}), .position = {0.5F, 2.0F, 0.0F}, .mass = 2.0F, .point = {0.0F, 2.0F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .damping = 10.0F, .stiffness = 400.0F}}});

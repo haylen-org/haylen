@@ -696,8 +696,10 @@ void Articulation3D::moveParent(float deltaSeconds) {
     parent.setAwake(true);
 }
 
+// The world wakes the bodies that a body held once it leaves or changes, and the links are among them, so a tree that slept on the ground falls once the ground goes.
 bool Articulation3D::isDisturbed() {
-    if (options.parent && options.parent->isAwake()) {
+    const bool woken = std::ranges::any_of(links, [](const Body& link) { return link.isAwake(); });
+    if (woken || (options.parent && options.parent->isAwake())) {
         return true;
     }
 
