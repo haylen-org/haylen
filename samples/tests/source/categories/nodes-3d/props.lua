@@ -47,10 +47,9 @@ function Props.lattice(length, side, bays)
     return Props.mesh(string.format('lattice %.3f %.3f %d', length, side, bays), function()
         local rod = primitives.cylinder({topRadius = 0.5, bottomRadius = 0.5, height = 1, radialSegments = 10})
         local chord, brace = side * 0.16, side * 0.09
-        local meshes, transforms = {}, {}
+        local parts = {}
         local function add(from, to, width)
-            meshes[#meshes + 1] = rod
-            transforms[#transforms + 1] = Props.between(from, to, width)
+            parts[#parts + 1] = {mesh = rod, transform = Props.between(from, to, width)}
         end
         local half = side / 2
         local corners = {{-half, -half}, {half, -half}, {half, half}, {-half, half}}
@@ -66,7 +65,7 @@ function Props.lattice(length, side, bays)
                 add(m.vec3(x0, first[1], first[2]), m.vec3(x1, second[1], second[2]), brace)
             end
         end
-        return meshTools.merge(meshes, transforms)
+        return meshTools.merge(parts)
     end)
 end
 
@@ -74,22 +73,20 @@ end
 function Props.crate(side)
     return Props.mesh(string.format('crate %.3f', side), function()
         local body = primitives.roundedBox({size = m.vec3(side * 0.94, side * 0.94, side * 0.94), radius = side * 0.03, segments = 2})
-        local meshes, transforms = {body}, {m.mat4()}
+        local parts = {{mesh = body}}
         local bar = side * 0.12
         local edge = primitives.roundedBox({size = m.vec3(bar, side, bar), radius = bar * 0.25, segments = 2})
         local half = side / 2 - bar / 2
         for _, x in ipairs({-half, half}) do
             for _, z in ipairs({-half, half}) do
-                meshes[#meshes + 1] = edge
-                transforms[#transforms + 1] = m.compose({x, 0, z})
+                parts[#parts + 1] = {mesh = edge, transform = m.compose({x, 0, z})}
                 for _, turn in ipairs({m.fromAxisAngle(m.vec3(0, 0, 1), math.pi / 2), m.fromAxisAngle(m.vec3(1, 0, 0), math.pi / 2)}) do
-                    meshes[#meshes + 1] = edge
                     local along = turn:rotate(m.vec3(x, 0, z))
-                    transforms[#transforms + 1] = m.compose(along, turn)
+                    parts[#parts + 1] = {mesh = edge, transform = m.compose(along, turn)}
                 end
             end
         end
-        return meshTools.merge(meshes, transforms)
+        return meshTools.merge(parts)
     end)
 end
 

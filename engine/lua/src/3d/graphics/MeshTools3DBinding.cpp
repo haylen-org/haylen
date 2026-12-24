@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -73,17 +74,57 @@ void MeshTools3DBinding::pushUnwrapped(lua_State* L, const Unwrapped& unwrapped)
     setField(L, "height", unwrapped.height);
 }
 
-std::vector<MeshData3D> MeshTools3DBinding::readMeshes(lua_State* L, int index) {
+// A part is a mesh on its own, which stays where it is, or a table.
+std::vector<MeshTools3DBinding::MergePart> MeshTools3DBinding::readParts(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
     const auto count = static_cast<lua_Integer>(lua_rawlen(L, index));
-    std::vector<MeshData3D> meshes;
-    meshes.reserve(static_cast<std::size_t>(count));
-    for (lua_Integer item = 1; item <= count; ++item) {
-        lua_rawgeti(L, index, item);
-        meshes.push_back(lua::Userdata::check<MeshData3D>(L, -1));
+    std::vector<MergePart> parts;
+    parts.reserve(static_cast<std::size_t>(count));
+    for (lua_Integer place = 1; place <= count; ++place) {
+        lua_rawgeti(L, index, place);
+        if (lua_istable(L, -1)) {
+            parts.push_back(readPart(L, place));
+        } else {
+            parts.push_back({.mesh = &lua::Userdata::check<MeshData3D>(L, -1)});
+        }
+
         lua_pop(L, 1);
     }
-    return meshes;
+    return parts;
+}
+
+// Reads the table on top of the stack, whose slots count from 1.
+MeshTools3DBinding::MergePart MeshTools3DBinding::readPart(lua_State* L, lua_Integer place) {
+    const lua::Options fields(L, -1, {kPartFields});
+    if (!fields.push("mesh")) {
+        throw std::invalid_argument(std::format("The part {} of a merge needs its \"mesh\", a \"MeshData3D\".", place));
+    }
+
+    MergePart part{.mesh = &lua::Userdata::check<MeshData3D>(L, -1)};
+    lua_pop(L, 1);
+    fields.read("transform", part.transform);
+    std::vector<lua_Integer> slots;
+    fields.read("slots", slots);
+    part.slots.reserve(slots.size());
+    for (const lua_Integer slot : slots) {
+        if (slot < 1 || slot > lua_Integer{UINT32_MAX}) {
+            throw std::invalid_argument(std::format("The slots of the part {} of a merge count from 1.", place));
+        }
+
+        part.slots.push_back(static_cast<std::uint32_t>(slot - 1));
+    }
+
+    return part;
+}
+
+MeshData3D MeshTools3DBinding::mergeParts(std::span<const MergePart> parts) {
+    std::vector<MeshTools3D::PlacedMesh> placed;
+    placed.reserve(parts.size());
+    for (const MergePart& part : parts) {
+        placed.push_back({.mesh = part.mesh, .transform = part.transform, .slots = part.slots});
+    }
+
+    return MeshTools3D::merge(placed);
 }
 
 MeshTools3D::WeldOptions MeshTools3DBinding::readWeld(lua_State* L, int index, std::span<const std::string_view> extra) {
@@ -146,11 +187,8 @@ MeshTools3D::UnwrapOptions MeshTools3DBinding::readUnwrap(lua_State* L, int inde
     return options;
 }
 
-// Takes a list of data and an optional list of transforms, one for each data from the first.
 int MeshTools3DBinding::merge(lua_State* L) {
-    const std::vector<MeshData3D> meshes = readMeshes(L, 1);
-    const auto transforms = lua_isnoneornil(L, 2) ? std::vector<haylen::math::Mat4>{} : lua::Stack::read<std::vector<haylen::math::Mat4>>(L, 2);
-    return pushData(L, MeshTools3D::merge(meshes, transforms));
+    return pushData(L, mergeParts(readParts(L, 1)));
 }
 
 int MeshTools3DBinding::weld(lua_State* L) {
@@ -451,10 +489,13 @@ int MeshTools3DBinding::encodeLightmap(lua_State* L) {
 }
 
 int MeshTools3DBinding::mergeAsync(lua_State* L) {
-    std::vector<MeshData3D> meshes = readMeshes(L, 1);
-    auto transforms = lua_isnoneornil(L, 2) ? std::vector<haylen::math::Mat4>{} : lua::Stack::read<std::vector<haylen::math::Mat4>>(L, 2);
-    lua::Promise::checkOptions(L, 3);
-    return lua::AsyncJob::share<MeshData3D>(L, 3, "meshTools.mergeAsync", [meshes = std::move(meshes), transforms = std::move(transforms)] { return MeshTools3D::merge(meshes, transforms); });
+    const auto work = std::make_shared<MergeWork>(MergeWork{.meshes = {}, .parts = readParts(L, 1)});
+    for (MergePart& part : work->parts) {
+        part.mesh = &work->meshes.try_emplace(part.mesh, *part.mesh).first->second;
+    }
+
+    lua::Promise::checkOptions(L, 2);
+    return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.mergeAsync", [work] { return mergeParts(work->parts); });
 }
 
 int MeshTools3DBinding::weldAsync(lua_State* L) {

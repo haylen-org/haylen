@@ -212,6 +212,51 @@ MeshData3D MeshTools3D::merge(std::span<const MeshData3D> meshes, std::span<cons
     return merge(placed);
 }
 
+MeshTools3D::MergedSlots MeshTools3D::placeSlots(std::span<const PlacedMesh> meshes) {
+    MergedSlots placed;
+    std::uint64_t next = 0;
+    for (std::size_t place = 0; place < meshes.size(); ++place) {
+        const std::span<const std::uint32_t> given = meshes[place].slots;
+        const std::vector<MeshData3D::Submesh> submeshes = meshes[place].mesh->getSubmeshes();
+        const std::uint64_t count = std::uint64_t{std::ranges::max(submeshes, {}, &MeshData3D::Submesh::material).material} + 1;
+        if (!given.empty() && given.size() != count) {
+            throw std::invalid_argument(std::format("The part {} of a merge, counted from 1, has {} material slots, but its list of slots holds {}. Give it one slot of the merged mesh for each of them, or no list.", place + 1, count, given.size()));
+        }
+
+        // The slots after the last one of a part count in 32 bits too.
+        const std::uint64_t end = given.empty() ? next + count : std::uint64_t{std::ranges::max(given)} + 1;
+        if (end > std::numeric_limits<std::uint32_t>::max()) {
+            throw std::invalid_argument(std::format("The part {} of a merge, counted from 1, takes a material slot past the {} that a mesh has. Give it lower slots.", place + 1, std::numeric_limits<std::uint32_t>::max()));
+        }
+
+        for (const MeshData3D::Submesh& submesh : submeshes) {
+            if (submesh.indexCount == 0) {
+                continue;
+            }
+
+            const std::uint32_t slot = given.empty() ? static_cast<std::uint32_t>(next) + submesh.material : given[submesh.material];
+            placed.slots.push_back(slot);
+            placed.submeshes[slot].indexCount += submesh.indexCount;
+            placed.indexCount += submesh.indexCount;
+        }
+
+        next = std::max(next, end);
+    }
+
+    if (placed.indexCount > std::numeric_limits<std::uint32_t>::max()) {
+        throw std::invalid_argument(std::format("The merge would make {} indices, past the most of {} that a mesh takes.", placed.indexCount, std::numeric_limits<std::uint32_t>::max()));
+    }
+
+    std::uint32_t first = 0;
+    for (auto& [slot, submesh] : placed.submeshes) {
+        submesh.material = slot;
+        submesh.firstIndex = first;
+        first += submesh.indexCount;
+    }
+
+    return placed;
+}
+
 // Places that name one mesh after another check it once.
 MeshData3D MeshTools3D::merge(std::span<const PlacedMesh> meshes) {
     if (meshes.empty()) {
@@ -238,14 +283,22 @@ MeshData3D MeshTools3D::merge(std::span<const PlacedMesh> meshes) {
     }
     checkCount(vertexCount, "merge");
 
+    const MergedSlots merged = placeSlots(meshes);
     MeshData3D result{};
+    result.indices.resize(merged.indexCount);
+    std::map<std::uint32_t, std::size_t> ends;
+    for (const auto& [slot, submesh] : merged.submeshes) {
+        result.submeshes.push_back(submesh);
+        ends.emplace(slot, submesh.firstIndex);
+    }
+
     const bool normals = anyHas(meshes, MeshData3D::Semantic::Normal);
     const bool tangents = anyHas(meshes, MeshData3D::Semantic::Tangent);
     const bool uv0 = anyHas(meshes, MeshData3D::Semantic::Uv0);
     const bool uv1 = anyHas(meshes, MeshData3D::Semantic::Uv1);
     const bool colors = anyHas(meshes, MeshData3D::Semantic::Color);
     const bool barycentrics = anyHas(meshes, MeshData3D::Semantic::Barycentric);
-    std::uint32_t materialBase = 0;
+    std::size_t joined = 0;
     for (const PlacedMesh& placed : meshes) {
         const MeshData3D& mesh = *placed.mesh;
         const math::Mat4& transform = placed.transform;
@@ -284,19 +337,21 @@ MeshData3D MeshTools3D::merge(std::span<const PlacedMesh> meshes) {
             }
         }
 
-        std::uint32_t materials = 0;
         for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {
-            const auto firstIndex = static_cast<std::uint32_t>(result.indices.size());
+            if (submesh.indexCount == 0) {
+                continue;
+            }
+
+            std::size_t& end = ends.at(merged.slots[joined++]);
             for (std::uint32_t corner = 0; corner < submesh.indexCount; corner += 3) {
                 const std::uint32_t a = base + mesh.getCorner(submesh.firstIndex + corner);
                 const std::uint32_t b = base + mesh.getCorner(submesh.firstIndex + corner + 1);
                 const std::uint32_t c = base + mesh.getCorner(submesh.firstIndex + corner + 2);
-                result.indices.insert(result.indices.end(), {a, mirrored ? c : b, mirrored ? b : c});
+                result.indices[end++] = a;
+                result.indices[end++] = mirrored ? c : b;
+                result.indices[end++] = mirrored ? b : c;
             }
-            result.submeshes.push_back({firstIndex, submesh.indexCount, materialBase + submesh.material});
-            materials = std::max(materials, submesh.material + 1);
         }
-        materialBase += materials;
     }
 
     result.recomputeBounds();

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -51,8 +52,10 @@ class ModelShape3D final {
     // Joins the parts where the nodes and the pose have them now, with their tangents when asked for. The joined mesh keeps the count and the order of its vertices from one join to the next, so a part that a node hides shrinks to one point, whose triangles draw nothing.
     [[nodiscard]] MeshData3D join(bool tangents) const;
 
-    // Draws the triangles of the same material of the model through one slot, which costs one draw, and returns the material of each slot by its place among the materials, or none for the default material of glTF.
-    [[nodiscard]] std::vector<std::optional<std::size_t>> joinSlots(MeshData3D& mesh) const;
+    // The material of each slot of the joined mesh by its place among the materials of the model, or none for the default material of glTF. The triangles of one material draw through one slot, which costs one draw.
+    [[nodiscard]] const std::vector<std::optional<std::size_t>>& getMaterials() const noexcept {
+        return materials;
+    }
 
   private:
     // A mesh that a node shows, or one of its copies by its matrix in the space of the node.
@@ -63,11 +66,16 @@ class ModelShape3D final {
     };
 
     void collectParts(std::size_t node);
+    void placeSlots();
     void place(std::size_t node, const math::Mat4& parent, bool shown);
     [[nodiscard]] MeshData3D posePart(const Part& part, bool tangents) const;
 
     const ModelData3D& model;
     std::vector<Part> parts;
+    std::vector<std::optional<std::size_t>> materials;
+
+    // The slot of the joined mesh for each slot of a mesh of the model, by the place of the mesh.
+    std::map<std::size_t, std::vector<std::uint32_t>> slotsOfMeshes;
     std::vector<NodeState> states;
     std::optional<animation3d::Pose3D> pose;
     math::Vec3 origin{};

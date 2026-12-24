@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2773679ec4dcb5afa9275ad034d9183f0e89a034b158516c971ff8e961a541f9`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e49dc63eb4774cec4ca5fef25efe61c6bce716ce262e96fae0ccb96a100090eb`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -607,6 +607,8 @@ typedef struct HaylenGraphics3DMeshes3DMergePart {
     HaylenStruct header;
     HaylenHandle mesh;
     HaylenMat4 transform;
+    const uint32_t* slots;
+    size_t slotsCount;
 } HaylenGraphics3DMeshes3DMergePart;
 
 // The id of the type of `HaylenGraphics3DMeshes3DMergePart`, the hash of `haylen.graphics3d.Meshes3D.MergePart`.
@@ -1123,7 +1125,7 @@ typedef struct HaylenGraphics3DMeshes3DTable {
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Lets a mesh go, whose memory returns once nothing draws it.
     HaylenResult (*release)(void* self, HaylenHandle mesh, HaylenError* error);
-    // Joins meshes into a new one on a worker thread, and welds, simplifies and gives levels of detail to what it joined. The new mesh holds every attribute that one of its parts has and the material slots of each part one after another, so an instance names the materials of the first part, then those of the second. The levels of detail and the morph targets of the parts stay behind, and the parts stay as they are. The callback runs once on the frame thread. The end of the owner gives the merge up and drops the callback.
+    // Joins meshes into a new one on a worker thread, and welds, simplifies and gives levels of detail to what it joined. The new mesh holds every attribute that one of its parts has. Without `slots` it holds the material slots of each part one after another, so an instance names the materials of the first part, then those of the second, and parts whose `slots` name one slot draw there at once. The submeshes stand in the order of their slots, and a slot without triangles has none. The levels of detail and the morph targets of the parts stay behind, and the parts stay as they are. The callback runs once on the frame thread. The end of the owner gives the merge up and drops the callback.
     HaylenResult (*merge)(void* self, const HaylenGraphics3DMeshes3DMergePart* parts, size_t partsCount, const HaylenGraphics3DMeshes3DMergeOptions* options, HaylenOwner owner, HaylenCallback merged, HaylenError* error);
 } HaylenGraphics3DMeshes3DTable;
 

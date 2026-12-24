@@ -1218,7 +1218,7 @@ local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
 
 local left = graphics3d.primitives.quad({size = m.vec2(1, 0.6)})
-local right = graphics3d.meshTools.merge({left}, {m.compose({0, 0, 0}, m.fromAxisAngle(m.up(), 0.4))})
+local right = graphics3d.meshTools.merge({{mesh = left, transform = m.compose({0, 0, 0}, m.fromAxisAngle(m.up(), 0.4))}})
 local data = graphics3d.newVertexAnimationData({mesh = left, clips = {{name = 'Swing', framesPerSecond = 2, frames = {left, right}}}})
 local flag = graphics3d.newVertexAnimation(data, 'flag')
 world:add({mesh = flag.mesh, materials = flag:newMaterials({}), customData = flag:customData({clip = 'Swing', worldTime = world.time})})

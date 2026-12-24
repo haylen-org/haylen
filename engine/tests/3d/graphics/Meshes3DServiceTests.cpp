@@ -52,10 +52,11 @@ class Meshes3DServiceTest : public ::testing::Test {
     std::optional<Answer> answer;
 };
 
-// Two tiles side by side become one wall whose shared edge has two vertices, and each tile keeps a material slot of its own.
+// Two tiles side by side become one wall whose shared edge has two vertices and which draws at once, since both tiles take one slot.
 TEST_F(Meshes3DServiceTest, JoinsPlacedMeshesIntoOneWithoutASeam) {
     const HaylenHandle tile = makeTile(true);
-    const std::array parts{Meshes3DClient::MergePart::toC({.mesh = tile, .transform = placeAt(-0.5F)}), Meshes3DClient::MergePart::toC({.mesh = tile, .transform = placeAt(0.5F)})};
+    static constexpr std::array<std::uint32_t, 1> kStone{0};
+    const std::array parts{Meshes3DClient::MergePart::toC({.mesh = tile, .transform = placeAt(-0.5F), .slots = kStone}), Meshes3DClient::MergePart::toC({.mesh = tile, .transform = placeAt(0.5F), .slots = kStone})};
     meshes.merge(parts, {.weld = true}, 0, listen());
     ASSERT_TRUE(fixture.frameUntil([this] { return answer.has_value(); }));
     ASSERT_EQ(answer->outcome, Meshes3DClient::Outcome::Completed) << answer->message;
@@ -63,7 +64,7 @@ TEST_F(Meshes3DServiceTest, JoinsPlacedMeshesIntoOneWithoutASeam) {
     const Meshes3DClient::Description wall = meshes.describe(answer->mesh);
     EXPECT_EQ(wall.vertexCount, 6U);
     EXPECT_EQ(wall.indexCount, 12U);
-    EXPECT_EQ(wall.submeshes, 2U);
+    EXPECT_EQ(wall.submeshes, 1U);
     EXPECT_NEAR(wall.bounds.min.x, -1.0F, 1e-5F);
     EXPECT_NEAR(wall.bounds.max.x, 1.0F, 1e-5F);
 }

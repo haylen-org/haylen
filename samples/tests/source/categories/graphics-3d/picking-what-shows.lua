@@ -180,11 +180,11 @@ function PickingWhatShows:buildGrille()
     local upright = graphics3d.primitives.roundedBox({size = m.vec3(bar, middle.y + side / 2 + bar, 0.09), radius = 0.02, segments = 4})
     local across = graphics3d.primitives.roundedBox({size = m.vec3(side, bar, 0.07), radius = 0.02, segments = 4})
     local top, low = side / 2 + bar / 2, -side / 2
-    local frame = graphics3d.meshTools.merge({upright, upright, across, across}, {
-        m.compose({-top, (top - middle.y + bar / 2) / 2, 0}),
-        m.compose({top, (top - middle.y + bar / 2) / 2, 0}),
-        m.compose({0, top, 0}),
-        m.compose({0, low, 0}),
+    local frame = graphics3d.meshTools.merge({
+        {mesh = upright, transform = m.compose({-top, (top - middle.y + bar / 2) / 2, 0})},
+        {mesh = upright, transform = m.compose({top, (top - middle.y + bar / 2) / 2, 0})},
+        {mesh = across, transform = m.compose({0, top, 0})},
+        {mesh = across, transform = m.compose({0, low, 0})},
     })
     self:subject('the frame', self.world:add({mesh = graphics3d.newMesh(frame, {pickable = true}), materials = {self:material('wood')}, transform = m.compose(middle)}))
     local ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = PickingWhatShows.hiddenRadius, widthSegments = 64, heightSegments = 32}), {pickable = true})

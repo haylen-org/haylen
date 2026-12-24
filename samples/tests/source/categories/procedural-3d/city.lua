@@ -106,9 +106,9 @@ function City:buildLand()
     world:add({mesh = graphics3d.newMesh(primitives.shape({road})), materials = {paint.street}, transform = m.compose({0, -0.05, 0}), castsShadows = false})
 
     local tree = graphics3d.meshTools.merge({
-        primitives.cylinder({topRadius = 0.25, bottomRadius = 0.35, height = 2, tangents = false}),
-        primitives.icosphere({radius = 2.2, subdivisions = 2, tangents = false}),
-    }, {m.compose({0, 1, 0}), m.compose({0, 3.6, 0})})
+        {mesh = primitives.cylinder({topRadius = 0.25, bottomRadius = 0.35, height = 2, tangents = false}), transform = m.compose({0, 1, 0})},
+        {mesh = primitives.icosphere({radius = 2.2, subdivisions = 2, tangents = false}), transform = m.compose({0, 3.6, 0})},
+    })
     self.trees = world:add({mesh = graphics3d.newMesh(tree), materials = {paint.trunk, paint.leaves}, transform = m.compose({0, City.curb, 0})})
     world:setBatch(self.trees, collections.newFloatBuffer(0))
 end
@@ -280,17 +280,18 @@ function City:mark(index)
     end
     self.marked = index
 
-    local meshes, places = {}, {}
+    local parts = {}
     for corner, from in ipairs(lot.outline) do
         local to = lot.outline[corner % #lot.outline + 1]
         local way = to - from
         local width = corner == lot.front and 2.4 or 0.8
-        meshes[corner] = primitives.box({size = m.vec3(way:length() + 0.8, 0.5, width), tangents = false})
-        places[corner] = m.compose({(from.x + to.x) / 2, City.curb + 0.25, (from.y + to.y) / 2}, m.fromAxisAngle(m.up(), -math.atan(way.y, way.x)))
+        local side = primitives.box({size = m.vec3(way:length() + 0.8, 0.5, width), tangents = false})
+        local place = m.compose({(from.x + to.x) / 2, City.curb + 0.25, (from.y + to.y) / 2}, m.fromAxisAngle(m.up(), -math.atan(way.y, way.x)))
+        parts[corner] = {mesh = side, transform = place}
     end
-    local border = graphics3d.meshTools.merge(meshes, places)
+    local border = graphics3d.meshTools.merge(parts)
     local paints = {}
-    for slot = 1, #meshes do
+    for slot = 1, #parts do
         paints[slot] = self.paint.mark
     end
     self.border = world:add({mesh = graphics3d.newMesh(border), materials = paints})

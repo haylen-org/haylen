@@ -44,7 +44,7 @@ VertexAnimationData3D VertexAnimationBaker3D::run() {
         joined = MeshTools3D::generateLods(*joined, *options.lods);
     }
 
-    return VertexAnimationData3D::fromFrames(*joined, sequences, std::move(materials));
+    return VertexAnimationData3D::fromFrames(*joined, sequences, shape.getMaterials());
 }
 
 std::vector<std::shared_ptr<const animation3d::Clip3D>> VertexAnimationBaker3D::pickClips() const {
@@ -122,7 +122,6 @@ VertexAnimationData3D::Sequence VertexAnimationBaker3D::bakeClip(const std::shar
         MeshData3D mesh = shape.join(options.tangents);
         sequence.frames.push_back(VertexAnimationData3D::Frame::fromMesh(mesh));
         if (!joined) {
-            materials = shape.joinSlots(mesh);
             joined = std::move(mesh);
         }
     }

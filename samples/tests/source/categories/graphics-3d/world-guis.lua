@@ -78,14 +78,12 @@ function WorldGuis:buildTurbine()
     self.world:add({mesh = housing, materials = {self:material('stone')}, transform = m.compose({hub.x, hub.y, -0.03})})
 
     local blade = graphics3d.primitives.roundedBox({size = m.vec3(0.11, WorldGuis.blade, 0.03), radius = 0.014, segments = 3})
-    local parts = {graphics3d.primitives.sphere({radius = 0.09, widthSegments = 32, heightSegments = 16})}
-    local places = {m.compose({0, 0, 0})}
+    local parts = {{mesh = graphics3d.primitives.sphere({radius = 0.09, widthSegments = 32, heightSegments = 16})}}
     for index = 1, 3 do
         local turn = m.fromAxisAngle(m.vec3(0, 0, 1), index * math.pi * 2 / 3)
-        parts[#parts + 1] = blade
-        places[#places + 1] = m.compose(turn:rotate(m.vec3(0, WorldGuis.blade / 2 + 0.04, 0)), turn)
+        parts[#parts + 1] = {mesh = blade, transform = m.compose(turn:rotate(m.vec3(0, WorldGuis.blade / 2 + 0.04, 0)), turn)}
     end
-    local rotor = graphics3d.newMesh(graphics3d.meshTools.merge(parts, places))
+    local rotor = graphics3d.newMesh(graphics3d.meshTools.merge(parts))
     self.rotor = self.world:add({mesh = rotor, materials = {self:material('accent')}, transform = m.compose(hub)})
 end
 

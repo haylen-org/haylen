@@ -239,14 +239,16 @@ A level of detail of a mesh saves triangles, but a far town of ten thousand smal
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
--- Joins the parts of a block into one mesh, which `simplify` makes light, and shows it once the block covers less than 30 percent of the view.
+-- Joins the parts of a block into one mesh, which draws at once because every part takes slot 1, and shows it once the block covers less than 30 percent of the view.
 local block = world:addLodGroup({screenSizes = {0.3}})
+local joined = {}
 for index, part in ipairs(parts) do
+    joined[index] = {mesh = part, transform = places[index], slots = {1}}
     world:add({mesh = partMeshes[index], materials = {stone}, transform = places[index], lodGroup = block})
 end
 
-local joined = graphics3d.meshTools.simplify(graphics3d.meshTools.merge(parts, places), {ratio = 0.1})
-world:add({mesh = graphics3d.newMesh(joined), materials = {stone}, lodGroup = block, lodGroupLevel = 1})
+local light = graphics3d.meshTools.simplify(graphics3d.meshTools.merge(joined), {ratio = 0.1})
+world:add({mesh = graphics3d.newMesh(light), materials = {stone}, lodGroup = block, lodGroupLevel = 1})
 print(block.lodLevel) -- 0 while the block is large on the screen
 ```
 

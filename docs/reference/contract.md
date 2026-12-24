@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 416 of the contract.
+The engine follows version 417 of the contract.
 
 ## The context ai
 
@@ -7715,7 +7715,7 @@ In Lua: Scripts make meshes with `graphics3d.newMesh`, whose data they fill or m
 | `getInstance(mesh: handle<Mesh3D>)` | `instance` | `frame` | `stale` | Returns a mesh as an object of the registered type `Mesh3D`, which reaches a script as a mesh of `haylen.graphics3d`. The object is valid while the handle is, and a script keeps the mesh itself for as long as it needs it. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<Mesh3D>` | `frame` | `invalid`, `stale` | Returns a handle of a mesh that a script or another plugin hands over as an object of the registered type `Mesh3D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps the mesh takes its handle here. |
 | `release(mesh: handle<Mesh3D>)` | Nothing | `frame` | `stale` | Lets a mesh go, whose memory returns once nothing draws it. |
-| `merge(parts: list<struct<MergePart>>, options: struct<MergeOptions>, owner: owner, merged: callback<Merged>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Joins meshes into a new one on a worker thread, and welds, simplifies and gives levels of detail to what it joined. The new mesh holds every attribute that one of its parts has and the material slots of each part one after another, so an instance names the materials of the first part, then those of the second. The levels of detail and the morph targets of the parts stay behind, and the parts stay as they are. The callback runs once on the frame thread. The end of the owner gives the merge up and drops the callback. |
+| `merge(parts: list<struct<MergePart>>, options: struct<MergeOptions>, owner: owner, merged: callback<Merged>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Joins meshes into a new one on a worker thread, and welds, simplifies and gives levels of detail to what it joined. The new mesh holds every attribute that one of its parts has. Without `slots` it holds the material slots of each part one after another, so an instance names the materials of the first part, then those of the second, and parts whose `slots` name one slot draw there at once. The submeshes stand in the order of their slots, and a slot without triangles has none. The levels of detail and the morph targets of the parts stay behind, and the parts stay as they are. The callback runs once on the frame thread. The end of the owner gives the merge up and drops the callback. |
 
 #### The enum `Meshes3D.Semantic` of graphics3d
 
@@ -7848,6 +7848,7 @@ A mesh that a merge places. Several parts may name one mesh, such as the blocks 
 | --- | --- | --- |
 | `mesh` | `handle<Mesh3D>` | The mesh, made with `keepData`. |
 | `transform` | `mat4` | Where the mesh stands in the merged one. A matrix of zeros leaves it as it is. |
+| `slots` | `list<u32>` | The slot of the merged mesh that each material slot of the mesh takes, counted from 0. The triangles that share a slot draw at once as one submesh. An empty list gives the mesh slots of its own after every slot that the parts before it take. |
 
 #### The struct `Meshes3D.MergeOptions` of graphics3d
 

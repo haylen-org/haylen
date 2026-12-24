@@ -57,9 +57,6 @@ class TileMapBake3D final {
     [[nodiscard]] TileMap3D::ChunkPlace getPiecePlace(const spatial3d::Cell& cell) const noexcept;
     [[nodiscard]] Piece makePiece(std::span<const Placed> cells) const;
 
-    // Gives the merged mesh one submesh for each material that the slots of its submeshes name, and puts those materials into the piece.
-    void joinMaterials(Piece& piece, std::span<const std::uint32_t> slots) const;
-
     Options options;
     std::vector<Source> sources;
     std::vector<graphics3d::Material3D> materials;

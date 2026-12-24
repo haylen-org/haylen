@@ -453,13 +453,13 @@ class Render3DBenchmark final {
         frames.measure("3D view, 10000 rocks, bias of detail 0.5", draw);
 
         const graphics3d::MeshData3D stone = graphics3d::Primitives3D::sphere({.radius = 0.7F, .widthSegments = 6, .heightSegments = 4, .tangents = false});
-        const std::vector<graphics3d::MeshData3D> stones(100, stone);
-        std::vector<math::Mat4> places;
+        static constexpr std::array<std::uint32_t, 1> kOneSlot{0};
+        std::vector<graphics3d::MeshTools3D::PlacedMesh> stones;
         for (int index = 0; index < 100; ++index) {
-            places.push_back(math::Mat4::fromLinear(math::Mat3::identity(), {static_cast<float>(index % 10) * 4.0F, 0.0F, -static_cast<float>(index / 10) * 4.0F}));
+            stones.push_back({.mesh = &stone, .transform = math::Mat4::fromLinear(math::Mat3::identity(), {static_cast<float>(index % 10) * 4.0F, 0.0F, -static_cast<float>(index / 10) * 4.0F}), .slots = kOneSlot});
         }
 
-        const graphics3d::Mesh3D joined = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::MeshTools3D::merge(stones, places));
+        const graphics3d::Mesh3D joined = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::MeshTools3D::merge(stones));
         std::vector<graphics3d::LodGroup3D> blocks;
         for (int block = 0; block < 100; ++block) {
             blocks.push_back(world->addLodGroup({.screenSizes = {0.4F}}));

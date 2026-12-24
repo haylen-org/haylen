@@ -69,7 +69,6 @@ class VertexAnimationBaker3D final {
 
     // The joined mesh of the first frame, whose triangles, coordinates and colors every frame shares.
     std::optional<MeshData3D> joined;
-    std::vector<std::optional<std::size_t>> materials;
 };
 
 } // namespace haylen::graphics3d

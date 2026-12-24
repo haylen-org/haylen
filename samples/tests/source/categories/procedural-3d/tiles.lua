@@ -97,15 +97,14 @@ end
 
 -- Joins parts into one mesh, each with its paint, a name of the palette or a list of them for a part with several materials.
 function Tiles:join(parts)
-    local meshes, places, materials = {}, {}, {}
+    local placed, materials = {}, {}
     for index, part in ipairs(parts) do
-        meshes[index] = part.mesh
-        places[index] = m.compose(part.at or m.vec3(0, 0, 0))
+        placed[index] = {mesh = part.mesh, transform = m.compose(part.at or m.vec3(0, 0, 0))}
         for _, name in ipairs(type(part.paint) == 'table' and part.paint or {part.paint}) do
             materials[#materials + 1] = self:material(name)
         end
     end
-    return {mesh = graphics3d.newMesh(graphics3d.meshTools.merge(meshes, places)), materials = materials}
+    return {mesh = graphics3d.newMesh(graphics3d.meshTools.merge(placed)), materials = materials}
 end
 
 -- A slab of a cell with the size and the middle of its top on the ground of the cell.

@@ -40,12 +40,10 @@ MeshData3D MeshBooleans3D::combine(const MeshData3D& first, const MeshData3D& se
         turnAround(mesh, first.getVertexCount());
     }
 
-    const std::size_t firstSubmeshes = first.getSubmeshes().size();
     std::vector<std::uint32_t> materials;
     materials.reserve(count);
-    for (std::size_t index = 0; index < mesh.submeshes.size(); ++index) {
-        const MeshData3D::Submesh& submesh = mesh.submeshes[index];
-        materials.insert(materials.end(), submesh.indexCount / 3, index < firstSubmeshes ? submesh.material : options.material.value_or(submesh.material));
+    for (const MeshData3D::Submesh& submesh : mesh.submeshes) {
+        materials.insert(materials.end(), submesh.indexCount / 3, submesh.firstIndex / 3 < firstCount ? submesh.material : options.material.value_or(submesh.material));
     }
 
     const Solid base = makeSolid(mesh, 0, firstCount, "first");

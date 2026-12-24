@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `8d8a966f1be2558adc103f2e03cce2c0c21db016d43a2c1261fdc6eb2a1a8ae4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `65ca988b7596f3db49403e2c8e260196b465432de69f048bc356c9b9a3c5d88e`.
 #pragma once
 
 #include <array>
@@ -275,6 +275,7 @@ class Meshes3DClient final {
     struct MergePart {
         HaylenHandle mesh{};
         haylen::math::Mat4 transform{};
+        std::span<const uint32_t> slots{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DMeshes3DMergePart toC(const MergePart& value) noexcept {
@@ -283,12 +284,15 @@ class Meshes3DClient final {
             result.header.next = value.next;
             result.mesh = value.mesh;
             result.transform = haylen::core::ContractValues::toC(value.transform);
+            result.slots = value.slots.data();
+            result.slotsCount = value.slots.size();
             return result;
         }
         [[nodiscard]] static MergePart fromC(const HaylenGraphics3DMeshes3DMergePart& value) noexcept {
             MergePart result;
             result.mesh = value.mesh;
             result.transform = haylen::core::ContractValues::fromC(value.transform);
+            result.slots = value.slotsCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.slots, value.slotsCount);
             result.next = value.header.next;
             return result;
         }

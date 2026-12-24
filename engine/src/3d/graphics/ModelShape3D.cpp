@@ -1,6 +1,7 @@
 #include "3d/graphics/ModelShape3D.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
 #include <span>
 #include <stdexcept>
@@ -32,6 +33,8 @@ ModelShape3D::ModelShape3D(const ModelData3D& source, std::string_view node) : m
     if (parts.empty()) {
         throw std::invalid_argument(node.empty() ? std::format("The model \"{}\" shows no mesh to bake.", model.file) : std::format("The node \"{}\" of the model \"{}\" holds no mesh to bake.", node, model.file));
     }
+
+    placeSlots();
 }
 
 std::size_t ModelShape3D::getVertexCount() const noexcept {
@@ -57,6 +60,29 @@ void ModelShape3D::collectParts(std::size_t node) {
 
     for (const std::size_t child : source.children) {
         collectParts(child);
+    }
+}
+
+void ModelShape3D::placeSlots() {
+    for (const Part& part : parts) {
+        const auto [slots, added] = slotsOfMeshes.try_emplace(part.mesh);
+        if (!added) {
+            continue;
+        }
+
+        // A slot that no submesh draws takes the first one, which gains no triangle from it.
+        const ModelData3D::Mesh& mesh = model.meshes[part.mesh];
+        for (const MeshData3D::Submesh& submesh : mesh.data.getSubmeshes()) {
+            const std::optional<std::size_t> material = submesh.material < mesh.materials.size() ? mesh.materials[submesh.material] : std::nullopt;
+            const auto found = std::ranges::find(materials, material);
+            const auto slot = static_cast<std::uint32_t>(found - materials.begin());
+            if (found == materials.end()) {
+                materials.push_back(material);
+            }
+
+            slots->second.resize(std::max<std::size_t>(slots->second.size(), submesh.material + 1));
+            slots->second[submesh.material] = slot;
+        }
     }
 }
 
@@ -100,19 +126,19 @@ void ModelShape3D::place(std::size_t node, const math::Mat4& parent, bool shown)
 // A mesh of a skin stands where its joints carry it, whatever its node does.
 MeshData3D ModelShape3D::join(bool tangents) const {
     std::vector<MeshData3D> meshes;
-    std::vector<math::Mat4> transforms;
+    std::vector<MeshTools3D::PlacedMesh> placed;
     meshes.reserve(parts.size());
-    transforms.reserve(parts.size());
+    placed.reserve(parts.size());
     const math::Mat4 toOrigin = math::Mat4::compose(-origin, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
     for (const Part& part : parts) {
         const NodeState& state = states[part.node];
         const bool skinned = model.nodes[part.node].skin.has_value();
         const math::Mat4 matrix = skinned ? math::Mat4::identity() : state.matrix;
-        meshes.push_back(posePart(part, tangents));
-        transforms.push_back(toOrigin * (part.copy ? matrix * *part.copy : matrix));
+        const MeshData3D& mesh = meshes.emplace_back(posePart(part, tangents));
+        placed.push_back({.mesh = &mesh, .transform = toOrigin * (part.copy ? matrix * *part.copy : matrix), .slots = slotsOfMeshes.at(part.mesh)});
     }
 
-    MeshData3D result = MeshTools3D::merge(meshes, transforms);
+    MeshData3D result = MeshTools3D::merge(placed);
     std::size_t first = 0;
     for (std::size_t index = 0; index < parts.size(); ++index) {
         const std::size_t count = meshes[index].getVertexCount();
@@ -151,46 +177,6 @@ MeshData3D ModelShape3D::posePart(const Part& part, bool tangents) const {
     }
 
     return posed;
-}
-
-std::vector<std::optional<std::size_t>> ModelShape3D::joinSlots(MeshData3D& mesh) const {
-    // The slots of the joined mesh are those of the meshes of the parts, one after another.
-    std::vector<std::optional<std::size_t>> slots;
-    for (const Part& part : parts) {
-        const ModelData3D::Mesh& source = model.meshes[part.mesh];
-        std::size_t count = 0;
-        for (const MeshData3D::Submesh& submesh : source.data.getSubmeshes()) {
-            count = std::max(count, static_cast<std::size_t>(submesh.material) + 1);
-        }
-        for (std::size_t slot = 0; slot < count; ++slot) {
-            slots.push_back(slot < source.materials.size() ? source.materials[slot] : std::nullopt);
-        }
-    }
-
-    std::vector<std::optional<std::size_t>> materials;
-    std::vector<std::uint32_t> indices;
-    std::vector<MeshData3D::Submesh> submeshes;
-    indices.reserve(mesh.indices.size());
-    for (const MeshData3D::Submesh& submesh : mesh.submeshes) {
-        if (std::ranges::find(materials, slots.at(submesh.material)) == materials.end()) {
-            materials.push_back(slots.at(submesh.material));
-        }
-    }
-    for (std::size_t slot = 0; slot < materials.size(); ++slot) {
-        const auto first = static_cast<std::uint32_t>(indices.size());
-        for (const MeshData3D::Submesh& submesh : mesh.submeshes) {
-            if (slots.at(submesh.material) == materials[slot]) {
-                const auto begin = mesh.indices.begin() + static_cast<std::ptrdiff_t>(submesh.firstIndex);
-                indices.insert(indices.end(), begin, begin + static_cast<std::ptrdiff_t>(submesh.indexCount));
-            }
-        }
-
-        submeshes.push_back({.firstIndex = first, .indexCount = static_cast<std::uint32_t>(indices.size()) - first, .material = static_cast<std::uint32_t>(slot)});
-    }
-
-    mesh.indices = std::move(indices);
-    mesh.submeshes = std::move(submeshes);
-    return materials;
 }
 
 } // namespace haylen::graphics3d

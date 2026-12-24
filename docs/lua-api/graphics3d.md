@@ -406,7 +406,7 @@ The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU,
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
-| `meshTools.merge(meshes, transforms)` | `MeshData3D` | Joins the list `meshes`, each placed by the `Mat4` at its place in the optional list `transforms`, or as it is past the list. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0 and white for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it. The levels of detail and the morph targets stay behind. |
+| `meshTools.merge(parts)` | `MeshData3D` | Joins the list `parts`. A part is a `MeshData3D`, or a table with the `MeshData3D` in `mesh`, the optional `Mat4` that places it in `transform` and an optional list of material slots, `slots`. The joined mesh has every attribute that one of the parts has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0 and white for the vertices of the parts that lack one. The list `slots` holds the slot of the joined mesh for each material slot of the part, counted from 1. A part without it takes slots of its own after every slot that the parts before it take. The triangles that share a slot become one submesh, which draws at once. The submeshes stand in the order of their slots, and a slot without triangles has none. The levels of detail and the morph targets stay behind. |
 | `meshTools.weld(data, options)` | `MeshData3D` | Joins the vertices whose positions lie within `tolerance` meters, `0.0001`, and whose other attributes differ by at most `attributeTolerance`, `0.0001`, so a seam of texture coordinates stays apart. The joined vertex keeps the attributes of the first. The triangles that lose their area go, and the data is empty when none is left. |
 | `meshTools.deindex(data)` | `MeshData3D` | Gives every corner of the triangles a vertex of its own. |
 | `meshTools.reindex(data)` | `MeshData3D` | Shares one vertex among the corners whose attributes are the same, in the order the corners first name them. |
@@ -446,7 +446,11 @@ A value that a check refuses raises its sentence:
 - `The <tool> would make <count> vertices, past the most of 16777216 that a mesh tool makes.`
 - `The submeshes of a mesh overlap, so its triangles cannot be reordered. Give each submesh and level of detail a range of indices of its own.`
 - `Merging needs one mesh or more.`
-- `Merging takes at most one transform for each mesh, but it has <count> transforms for <count> meshes.`
+- `The part <place> of a merge needs its "mesh", a "MeshData3D".`
+- `The slots of the part <place> of a merge count from 1.`
+- `The part <place> of a merge, counted from 1, has <count> material slots, but its list of slots holds <count>. Give it one slot of the merged mesh for each of them, or no list.`
+- `The part <place> of a merge, counted from 1, takes a material slot past the 4294967295 that a mesh has. Give it lower slots.`
+- `The merge would make <count> indices, past the most of 4294967295 that a mesh takes.`
 - `Merging needs every mesh to have joints and weights, or none of them, since a skin cannot join a mesh without one.`
 - `The tolerance of a weld must be a finite number of 0 or more.`
 - `The attribute tolerance of a weld must be a finite number of 0 or more.`
@@ -4211,7 +4215,7 @@ Returns a new `VertexAnimationData3D` of frames that the app gives, such as thos
 
 ```lua
 local flat = graphics3d.primitives.plane({size = m.vec2(2, 2), widthSegments = 16, depthSegments = 16})
-local raised = graphics3d.meshTools.merge({flat}, {m.compose({0, 0.2, 0})})
+local raised = graphics3d.meshTools.merge({{mesh = flat, transform = m.compose({0, 0.2, 0})}})
 local lift = graphics3d.newVertexAnimationData({mesh = flat, clips = {{name = 'Lift', framesPerSecond = 2, frames = {flat, raised}}}})
 ```
 

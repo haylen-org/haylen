@@ -119,7 +119,7 @@ function ToysByHand:buildBlocks()
     local cube = graphics3d.primitives.roundedBox({size = m.vec3(0.36, 0.36, 0.36), radius = 0.04, segments = 5})
     local drum = graphics3d.primitives.lathe({m.vec2(0, 0), m.vec2(0.17, 0), m.vec2(0.195, 0.025), m.vec2(0.195, 0.335), m.vec2(0.17, 0.36), m.vec2(0, 0.36)}, {segments = 64})
     local cone = graphics3d.primitives.lathe({m.vec2(0, 0), m.vec2(0.2, 0), m.vec2(0.215, 0.03), m.vec2(0.035, 0.44), m.vec2(0, 0.46)}, {segments = 64})
-    self.cube = self:block('the cube', graphics3d.meshTools.merge({cube}, {m.compose({0, 0.18, 0})}), 'body', m.vec3(-0.25, 0, 0.5))
+    self.cube = self:block('the cube', graphics3d.meshTools.merge({{mesh = cube, transform = m.compose({0, 0.18, 0})}}), 'body', m.vec3(-0.25, 0, 0.5))
     self.drum = self:block('the drum', drum, 'bad', m.vec3(0.25, 0, 0))
     self.cone = self:block('the cone', cone, 'good', m.vec3(0.5, 0, 0.5))
 end
@@ -165,12 +165,12 @@ function ToysByHand:buildChest()
     local back = graphics3d.primitives.box({size = m.vec3(size.x - wall, size.y - wall, 0.03)})
     local lid = graphics3d.primitives.roundedBox({size = m.vec3(size.x + 0.08, 0.06, size.z + 0.06), radius = 0.025, segments = 4})
     local bottom = 0.09
-    local body = graphics3d.meshTools.merge({side, side, shelf, back, lid}, {
-        m.compose({-(size.x - wall) / 2, size.y / 2, 0}),
-        m.compose({(size.x - wall) / 2, size.y / 2, 0}),
-        m.compose({0, bottom, 0}),
-        m.compose({0, size.y / 2, -size.z / 2 + 0.03}),
-        m.compose({0, size.y, 0}),
+    local body = graphics3d.meshTools.merge({
+        {mesh = side, transform = m.compose({-(size.x - wall) / 2, size.y / 2, 0})},
+        {mesh = side, transform = m.compose({(size.x - wall) / 2, size.y / 2, 0})},
+        {mesh = shelf, transform = m.compose({0, bottom, 0})},
+        {mesh = back, transform = m.compose({0, size.y / 2, -size.z / 2 + 0.03})},
+        {mesh = lid, transform = m.compose({0, size.y, 0})},
     })
     local chest = self.tree:add({name = 'the chest', position = ToysByHand.chestPoint})
     self:show(chest, body, 'wood')
@@ -180,12 +180,12 @@ function ToysByHand:buildChest()
     local rail = graphics3d.primitives.box({size = m.vec3(0.03, height - 0.12, depth)})
     local floor = graphics3d.primitives.box({size = m.vec3(width - 0.04, 0.03, depth)})
     local rear = graphics3d.primitives.box({size = m.vec3(width - 0.04, height - 0.12, 0.03)})
-    local tray = graphics3d.meshTools.merge({front, rail, rail, floor, rear}, {
-        m.compose({0, 0, depth / 2}),
-        m.compose({-width / 2 + 0.035, -0.03, 0}),
-        m.compose({width / 2 - 0.035, -0.03, 0}),
-        m.compose({0, -height / 2 + 0.045, 0}),
-        m.compose({0, -0.03, -depth / 2 + 0.015}),
+    local tray = graphics3d.meshTools.merge({
+        {mesh = front, transform = m.compose({0, 0, depth / 2})},
+        {mesh = rail, transform = m.compose({-width / 2 + 0.035, -0.03, 0})},
+        {mesh = rail, transform = m.compose({width / 2 - 0.035, -0.03, 0})},
+        {mesh = floor, transform = m.compose({0, -height / 2 + 0.045, 0})},
+        {mesh = rear, transform = m.compose({0, -0.03, -depth / 2 + 0.015})},
     })
     local node = chest:add({name = 'the drawer', position = m.vec3(0, ToysByHand.drawerHeight, 0.03)})
     self:show(node, tray, 'stone')

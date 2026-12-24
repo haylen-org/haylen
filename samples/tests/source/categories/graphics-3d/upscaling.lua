@@ -90,9 +90,12 @@ function Upscaling:makeParts()
     local post = primitives.roundedBox({size = m.vec3(0.05, 1.1, 0.04), radius = 0.012, segments = 3})
     local prop = primitives.roundedBox({size = m.vec3(0.035, propHeight, 0.02), radius = 0.008, segments = 3})
     local foot = primitives.roundedBox({size = m.vec3(0.5, 0.03, 0.26), radius = 0.012, segments = 3})
-    local stand = tools.merge({post, post, prop, prop, foot}, {
-        m.compose({board.x - 0.4, 0.55, -0.04}), m.compose({board.x + 0.4, 0.55, -0.04}),
-        m.compose({hub.x, propHeight / 2, -0.09}), m.compose({hub.x, propHeight / 2, 0.09}), m.compose({hub.x, 0.015, 0}),
+    local stand = tools.merge({
+        {mesh = post, transform = m.compose({board.x - 0.4, 0.55, -0.04})},
+        {mesh = post, transform = m.compose({board.x + 0.4, 0.55, -0.04})},
+        {mesh = prop, transform = m.compose({hub.x, propHeight / 2, -0.09})},
+        {mesh = prop, transform = m.compose({hub.x, propHeight / 2, 0.09})},
+        {mesh = foot, transform = m.compose({hub.x, 0.015, 0})},
     })
     return {
         board = graphics3d.newMesh(primitives.roundedBox({size = Upscaling.boardSize, radius = 0.015, segments = 3})),
@@ -114,13 +117,14 @@ function Upscaling:makePrint()
         sizes[index] = Upscaling.printWidth / (box.max.x - box.min.x)
         height = height + (box.max.y - box.min.y) * sizes[index] + Upscaling.printGap
     end
-    local places, top = {}, height / 2
+    local parts, top = {}, height / 2
     for index, line in ipairs(lines) do
         local box, size = line.box, sizes[index]
-        places[index] = m.compose({-(box.min.x + box.max.x) / 2 * size, top - box.max.y * size, Upscaling.boardSize.z / 2}, nil, {size, size, 1})
+        local place = m.compose({-(box.min.x + box.max.x) / 2 * size, top - box.max.y * size, Upscaling.boardSize.z / 2}, nil, {size, size, 1})
+        parts[index] = {mesh = line, transform = place}
         top = top - (box.max.y - box.min.y) * size - Upscaling.printGap
     end
-    return graphics3d.meshTools.merge(lines, places)
+    return graphics3d.meshTools.merge(parts)
 end
 
 -- The metal of the wheel in one mesh that faces along `z`: the rim, the hub and the spokes, which run from the two ends of the hub to the rim and lean one way and the other, as those of a bicycle do.
@@ -130,7 +134,7 @@ function Upscaling:makeSpokes()
     local rim = primitives.torus({radius = Upscaling.rimRadius, tube = 0.014, radialSegments = 12, tubularSegments = 96})
     local hub = primitives.cylinder({topRadius = 0.035, bottomRadius = 0.035, height = 0.15})
     local spoke = primitives.cylinder({topRadius = 0.0035, bottomRadius = 0.0035, height = 1, radialSegments = 8})
-    local meshes, places = {rim, hub}, {m.compose({0, 0, 0}, upright), m.compose({0, 0, 0}, upright)}
+    local parts = {{mesh = rim, transform = m.compose({0, 0, 0}, upright)}, {mesh = hub, transform = m.compose({0, 0, 0}, upright)}}
     for index = 0, Upscaling.spokes - 1 do
         local angle = index / Upscaling.spokes * math.pi * 2
         local lean = index % 4 < 2 and 1 or -1
@@ -138,10 +142,10 @@ function Upscaling:makeSpokes()
         local from = m.vec3(math.cos(angle + lean) * 0.035, math.sin(angle + lean) * 0.035, side * 0.05)
         local to = m.vec3(math.cos(angle) * Upscaling.rimRadius, math.sin(angle) * Upscaling.rimRadius, 0)
         local along = to - from
-        meshes[#meshes + 1] = spoke
-        places[#places + 1] = m.compose((from + to) * 0.5, m.rotationBetween(m.up(), along:normalized()), {1, along:length(), 1})
+        local place = m.compose((from + to) * 0.5, m.rotationBetween(m.up(), along:normalized()), {1, along:length(), 1})
+        parts[#parts + 1] = {mesh = spoke, transform = place}
     end
-    return graphics3d.meshTools.merge(meshes, places)
+    return graphics3d.meshTools.merge(parts)
 end
 
 -- Places the chart, the stands and the wheel in a world, and keeps the parts of the wheel that turn.

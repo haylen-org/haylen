@@ -55,7 +55,10 @@ function WorldAnchors:enter()
     self:look()
 
     -- Each walker is a rounded body with a head, whose origin lies at the middle of its body, and its name rests just over its head, so the name hides with the head behind the wall.
-    local body = graphics3d.newMesh(graphics3d.meshTools.merge({graphics3d.primitives.capsule({radius = 0.3, height = 0.95}), graphics3d.primitives.sphere({radius = 0.2, widthSegments = 32, heightSegments = 16})}, {m.compose({0, 0, 0}), m.compose({0, 0.62, 0})}))
+    local body = graphics3d.newMesh(graphics3d.meshTools.merge({
+        {mesh = graphics3d.primitives.capsule({radius = 0.3, height = 0.95})},
+        {mesh = graphics3d.primitives.sphere({radius = 0.2, widthSegments = 32, heightSegments = 16}), transform = m.compose({0, 0.62, 0})},
+    }))
     self.walkers = {}
     for _, walker in ipairs(kWalkers) do
         local material = graphics3d.newMaterial({baseColor = walker.color, roughness = 0.6})

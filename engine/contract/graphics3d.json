@@ -1686,6 +1686,11 @@
               "name": "transform",
               "type": "mat4",
               "documentation": "Where the mesh stands in the merged one. A matrix of zeros leaves it as it is."
+            },
+            {
+              "name": "slots",
+              "type": "list<u32>",
+              "documentation": "The slot of the merged mesh that each material slot of the mesh takes, counted from 0. The triangles that share a slot draw at once as one submesh. An empty list gives the mesh slots of its own after every slot that the parts before it take."
             }
           ]
         },
@@ -2046,7 +2051,7 @@
         },
         {
           "name": "merge",
-          "documentation": "Joins meshes into a new one on a worker thread, and welds, simplifies and gives levels of detail to what it joined. The new mesh holds every attribute that one of its parts has and the material slots of each part one after another, so an instance names the materials of the first part, then those of the second. The levels of detail and the morph targets of the parts stay behind, and the parts stay as they are. The callback runs once on the frame thread. The end of the owner gives the merge up and drops the callback.",
+          "documentation": "Joins meshes into a new one on a worker thread, and welds, simplifies and gives levels of detail to what it joined. The new mesh holds every attribute that one of its parts has. Without `slots` it holds the material slots of each part one after another, so an instance names the materials of the first part, then those of the second, and parts whose `slots` name one slot draw there at once. The submeshes stand in the order of their slots, and a slot without triangles has none. The levels of detail and the morph targets of the parts stay behind, and the parts stay as they are. The callback runs once on the frame thread. The end of the owner gives the merge up and drops the callback.",
           "thread": "frame",
           "errors": [
             "invalid",

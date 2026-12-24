@@ -88,17 +88,42 @@ TileMap3D::ChunkPlace TileMapBake3D::getPiecePlace(const spatial3d::Cell& cell) 
 }
 
 TileMapBake3D::Piece TileMapBake3D::makePiece(std::span<const Placed> cells) const {
+    // The slot of the piece for each material that it draws, by the place of the material in the bake, and for each slot of a source.
+    std::map<std::uint32_t, std::uint32_t> slotsOfMaterials;
+    std::map<std::size_t, std::vector<std::uint32_t>> slotsOfSources;
+    for (const Placed& cell : cells) {
+        const Source& source = sources[cell.source];
+        if (!slotsOfSources.try_emplace(cell.source).second) {
+            continue;
+        }
+
+        for (const graphics3d::MeshData3D::Submesh& submesh : source.mesh->getSubmeshes()) {
+            slotsOfMaterials.try_emplace(source.materials[submesh.material]);
+        }
+    }
+
+    Piece piece;
+    for (auto& [material, slot] : slotsOfMaterials) {
+        slot = static_cast<std::uint32_t>(piece.materials.size());
+        piece.materials.push_back(materials[material]);
+    }
+
+    // A slot that no submesh of the source draws takes the first one, which gains no triangle from it.
+    for (auto& [source, slots] : slotsOfSources) {
+        for (const std::uint32_t material : sources[source].materials) {
+            const auto found = slotsOfMaterials.find(material);
+            slots.push_back(found == slotsOfMaterials.end() ? 0 : found->second);
+        }
+    }
+
     std::vector<graphics3d::MeshTools3D::PlacedMesh> placed;
-    std::vector<std::uint32_t> slots;
     placed.reserve(cells.size());
     for (const Placed& cell : cells) {
         const Source& source = sources[cell.source];
-        placed.push_back({.mesh = source.mesh.get(), .transform = cell.placement * source.transform});
-        slots.insert(slots.end(), source.materials.begin(), source.materials.end());
+        placed.push_back({.mesh = source.mesh.get(), .transform = cell.placement * source.transform, .slots = slotsOfSources.at(cell.source)});
     }
 
-    Piece piece{.mesh = graphics3d::MeshTools3D::merge(placed)};
-    joinMaterials(piece, slots);
+    piece.mesh = graphics3d::MeshTools3D::merge(placed);
     if (options.lightmap) {
         graphics3d::MeshTools3D::Unwrapped unwrapped = graphics3d::MeshTools3D::unwrap(piece.mesh, *options.lightmap);
         piece.mesh = std::move(unwrapped.mesh);
@@ -107,25 +132,6 @@ TileMapBake3D::Piece TileMapBake3D::makePiece(std::span<const Placed> cells) con
     }
 
     return piece;
-}
-
-void TileMapBake3D::joinMaterials(Piece& piece, std::span<const std::uint32_t> slots) const {
-    // The triangles of each material, by its place among the materials of the bake, in the order that the materials have there.
-    std::map<std::uint32_t, std::vector<std::uint32_t>> triangles;
-    for (const graphics3d::MeshData3D::Submesh& submesh : piece.mesh.submeshes) {
-        const auto drawn = std::span(piece.mesh.indices).subspan(submesh.firstIndex, submesh.indexCount);
-        std::vector<std::uint32_t>& list = triangles[slots[submesh.material]];
-        list.insert(list.end(), drawn.begin(), drawn.end());
-    }
-
-    piece.mesh.indices.clear();
-    piece.mesh.submeshes.clear();
-    for (const auto& [material, list] : triangles) {
-        const auto first = static_cast<std::uint32_t>(piece.mesh.indices.size());
-        piece.mesh.submeshes.push_back({.firstIndex = first, .indexCount = static_cast<std::uint32_t>(list.size()), .material = static_cast<std::uint32_t>(piece.materials.size())});
-        piece.mesh.indices.insert(piece.mesh.indices.end(), list.begin(), list.end());
-        piece.materials.push_back(materials[material]);
-    }
 }
 
 } // namespace haylen::terrain3d

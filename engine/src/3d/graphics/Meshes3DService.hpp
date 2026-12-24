@@ -61,6 +61,7 @@ class Meshes3DService final : public Meshes3DProvider {
     struct MergePart {
         std::shared_ptr<const Mesh3D::KeptData> kept;
         math::Mat4 transform{};
+        std::vector<std::uint32_t> slots;
     };
 
     // A merge on its way from the frame thread to a worker and back: its parts, its steps, where those without a value stay out, and how it makes the mesh, then the merged data, the normals of its contours and how far its simplification moved the surface.

@@ -83,16 +83,16 @@ TEST_F(MeshTools3DTest, RunsTheSlowToolsOnTheWorkers) {
         async.spawn(function()
             local welded = tools.weldAsync(graphics3d.primitives.box({tangents = false}), {attributeTolerance = 10}):await()
             local unwrapped = tools.unwrapAsync(graphics3d.primitives.box({tangents = false}), {resolution = 128}):await()
-            local pair = tools.merge({graphics3d.primitives.box(), graphics3d.primitives.sphere()}, {m.compose({-2, 0, 0}), m.compose({2, 0, 0})})
+            local pair = tools.merge({{mesh = graphics3d.primitives.box(), transform = m.compose({-2, 0, 0}), slots = {2}}, {mesh = graphics3d.primitives.sphere(), transform = m.compose({2, 0, 0}), slots = {2}}})
             local parts = tools.separateAsync(pair):await()
-            result = welded.vertexCount .. ' ' .. tostring(unwrapped.mesh:has('uv1')) .. ' ' .. unwrapped.width .. ' ' .. #parts .. ' ' .. parts[1].vertexCount
+            result = welded.vertexCount .. ' ' .. tostring(unwrapped.mesh:has('uv1')) .. ' ' .. unwrapped.width .. ' ' .. #parts .. ' ' .. parts[1].vertexCount .. ' ' .. #pair.submeshes .. ' ' .. pair.submeshes[1].material
             done = true
         end)
     )");
     // clang-format on
 
     ASSERT_TRUE(waitFor("done"));
-    EXPECT_EQ(lua("return result"), "8 true 128 2 24");
+    EXPECT_EQ(lua("return result"), "8 true 128 2 24 1 2");
 }
 
 // Every slow tool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
@@ -103,7 +103,7 @@ TEST_F(MeshTools3DTest, GivesUpTheSlowToolsWhenTheOwnerOrTheCancellationEndsFirs
         box = graphics3d.primitives.box({tangents = false})
         rail = m.spline3d({{0, 0, 0}, {1, 1, 0}, {2, 0, 0}})
         local calls = {
-            mergeAsync = function(options) return tools.mergeAsync({box, box}, nil, options) end,
+            mergeAsync = function(options) return tools.mergeAsync({box, box}, options) end,
             weldAsync = function(options) return tools.weldAsync(box, options) end,
             separateAsync = function(options) return tools.separateAsync(box, options) end,
             simplifyAsync = function(options) return tools.simplifyAsync(box, options) end,

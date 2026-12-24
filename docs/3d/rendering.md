@@ -1141,9 +1141,12 @@ A plugin that loads a model format of its own hands its models out as the asset 
 
 #### Join meshes in a plugin
 
-Each mesh instance is a draw of its own, so a house of 500 placed blocks costs 500 draws. The function `merge` of `haylen.graphics3d.Meshes3D` joins placed meshes into a new one on a worker thread and answers it in a callback. In the same call it welds the vertices that meet, simplifies the triangles and makes levels of detail, each only when the options ask for it. A field of 0 takes the default that the [reference](../reference/contract.md#haylengraphics3dmeshes3d) names. The parts need the option `keepData`, since the worker reads their vertices from memory. The new mesh keeps the material slots of each part one after another, and the levels of detail and the morph targets of the parts stay behind.
+A house of 500 stones of different shapes costs up to 500 draws, although the stones share one material. The function `merge` of `haylen.graphics3d.Meshes3D` joins placed meshes into a new one on a worker thread and answers it in a callback. The `slots` of a part name the material slot that each of its slots takes in the new mesh, and the triangles that share a slot draw at once, as the [guide of meshes](meshes.md#join-many-pieces) explains. In the same call it welds the vertices that meet, simplifies the triangles and makes levels of detail, each only when the options ask for it. A field of 0 takes the default that the [reference](../reference/contract.md#haylengraphics3dmeshes3d) names. The parts need the option `keepData`, since the worker reads their vertices from memory. A part without `slots` takes slots of its own after those of the parts before it, and the levels of detail and the morph targets of the parts stay behind.
 
 ```cpp
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <span>
 #include <stdexcept>
@@ -1157,11 +1160,12 @@ Each mesh instance is a draw of its own, so a house of 500 placed blocks costs 5
 
 using Meshes = haylen::graphics3d::Meshes3DClient;
 
-// Joins the blocks of a wall, which share one mesh, into a mesh with two levels of detail.
-void joinWall(const Meshes& meshes, HaylenHandle block, std::span<const haylen::math::Mat4> places, HaylenOwner owner, std::function<void(HaylenHandle)> ready) {
+// Joins the stones of a wall into one mesh with two levels of detail, which draws at once since every stone takes slot 0.
+void joinWall(const Meshes& meshes, std::span<const HaylenHandle> stones, std::span<const haylen::math::Mat4> places, HaylenOwner owner, std::function<void(HaylenHandle)> ready) {
+    static constexpr std::array<std::uint32_t, 1> kStone{0};
     std::vector<HaylenGraphics3DMeshes3DMergePart> parts;
-    for (const haylen::math::Mat4& place : places) {
-        parts.push_back(Meshes::MergePart::toC({.mesh = block, .transform = place}));
+    for (std::size_t index = 0; index < stones.size(); ++index) {
+        parts.push_back(Meshes::MergePart::toC({.mesh = stones[index], .transform = places[index], .slots = kStone}));
     }
 
     // clang-format off

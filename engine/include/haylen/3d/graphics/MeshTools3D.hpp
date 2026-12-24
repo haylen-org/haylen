@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -159,10 +160,11 @@ class MeshTools3D final {
         MeshData3D::Format format = MeshData3D::Format::Full;
     };
 
-    // A mesh that a merge places by a transform. The mesh lives until the merge returns, and many places may name one mesh, such as the tiles of a map.
+    // A mesh that a merge places by a transform, and the slot of the joined mesh that each of its material slots takes, or none for slots of its own. The mesh and the slots live until the merge returns, and many places may name one mesh, such as the tiles of a map.
     struct PlacedMesh {
         const MeshData3D* mesh = nullptr;
         math::Mat4 transform = math::Mat4::identity();
+        std::span<const std::uint32_t> slots{};
     };
 
     // The texture coordinates of a lightmap: the side of its image in texels, the texels between the charts and the texels that a meter of the surface takes, where 0 takes as many as fill a square image of that side, and a density above 0 packs the charts into an image as small as they need, whose sides reach up to it.
@@ -192,10 +194,10 @@ class MeshTools3D final {
         float smoothingAngle = 0.35F;
     };
 
-    // Joins the meshes, each placed by the transform at its place, or as it is past the transforms. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0, a white color and barycentric coordinates without lines for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it, so the materials of the joined mesh are those of each mesh one after another. Throws `std::invalid_argument` for no meshes, more transforms than meshes, a mesh with joints next to one without, or more vertices than `kMaxVertices`. The levels of detail and the morph targets stay behind.
+    // Joins the meshes, each placed by the transform at its place, or as it is past the transforms. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0, a white color and barycentric coordinates without lines for the vertices of the meshes that lack one. The material slots of each mesh follow the slots of the meshes before it, so the materials of the joined mesh are those of each mesh one after another. The triangles of one slot become one submesh, which draws at once, the submeshes stand in the order of their slots, and a slot without triangles has none. Throws `std::invalid_argument` for no meshes, more transforms than meshes, a mesh with joints next to one without, or more vertices than `kMaxVertices`. The levels of detail and the morph targets stay behind.
     [[nodiscard]] static MeshData3D merge(std::span<const MeshData3D> meshes, std::span<const math::Mat4> transforms);
 
-    // Joins placed meshes like the other `merge`, without a copy of each mesh. Throws `std::invalid_argument` also for a place without a mesh.
+    // Joins placed meshes like the other `merge`, without a copy of each mesh. Meshes whose `slots` name one slot share the submesh of it, so a wall of 500 blocks of one stone draws at once, and a mesh without `slots` takes the slots after every one that the meshes before it take. Throws `std::invalid_argument` also for a place without a mesh, for `slots` of another count than the material slots of their mesh, for a slot past the ones that 32 bits count and for more indices than 32 bits count.
     [[nodiscard]] static MeshData3D merge(std::span<const PlacedMesh> meshes);
 
     // Returns an empty mesh when no triangle keeps an area. Throws `std::invalid_argument` also for a tolerance that is not a finite number of 0 or more.
@@ -282,6 +284,15 @@ class MeshTools3D final {
 
     static void checkCount(std::size_t vertices, const char* what);
     [[nodiscard]] static bool anyHas(std::span<const PlacedMesh> meshes, MeshData3D::Semantic semantic) noexcept;
+
+    // The slot that each submesh with triangles of the meshes of a merge takes, one mesh after another, and the submeshes of the joined mesh by their slots.
+    struct MergedSlots {
+        std::vector<std::uint32_t> slots;
+        std::map<std::uint32_t, MeshData3D::Submesh> submeshes;
+        std::size_t indexCount = 0;
+    };
+
+    [[nodiscard]] static MergedSlots placeSlots(std::span<const PlacedMesh> meshes);
     [[nodiscard]] static std::vector<std::uint32_t> getIndices(const MeshData3D& mesh);
     [[nodiscard]] static MeshData3D gather(const MeshData3D& mesh, std::span<const std::uint32_t> vertices);
     [[nodiscard]] static std::uint32_t findPart(std::span<std::uint32_t> parents, std::uint32_t vertex) noexcept;

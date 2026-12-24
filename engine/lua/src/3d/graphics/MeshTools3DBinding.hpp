@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
+#include <map>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -8,6 +10,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Mat4.hpp"
 
 struct lua_State;
 
@@ -40,6 +43,7 @@ class MeshTools3DBinding final {
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::UnwrapOptions readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra);
 
   private:
+    static constexpr std::array<std::string_view, 3> kPartFields{"mesh", "transform", "slots"};
     static constexpr std::array<std::string_view, 2> kWeldFields{"tolerance", "attributeTolerance"};
     static constexpr std::array<std::string_view, 4> kSimplifyFields{"ratio", "maxError", "absoluteError", "lockBorder"};
     static constexpr std::array<std::string_view, 5> kLodFields{"levels", "ratio", "maxError", "screenSize", "lockBorder"};
@@ -61,7 +65,22 @@ class MeshTools3DBinding final {
         int iterations = 1;
     };
 
-    [[nodiscard]] static std::vector<haylen::graphics3d::MeshData3D> readMeshes(lua_State* L, int index);
+    // A part of a merge, whose mesh the list of the parts or the work of `mergeAsync` keeps, with its slots counted from 0.
+    struct MergePart {
+        const haylen::graphics3d::MeshData3D* mesh = nullptr;
+        haylen::math::Mat4 transform = haylen::math::Mat4::identity();
+        std::vector<std::uint32_t> slots;
+    };
+
+    // The parts of a merge that a worker runs, with one copy of each mesh that they place.
+    struct MergeWork {
+        std::map<const haylen::graphics3d::MeshData3D*, haylen::graphics3d::MeshData3D> meshes;
+        std::vector<MergePart> parts;
+    };
+
+    [[nodiscard]] static std::vector<MergePart> readParts(lua_State* L, int index);
+    [[nodiscard]] static MergePart readPart(lua_State* L, lua_Integer place);
+    [[nodiscard]] static haylen::graphics3d::MeshData3D mergeParts(std::span<const MergePart> parts);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::WeldOptions readWeld(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::SimplifyOptions readSimplify(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::BarycentricOptions readBarycentric(lua_State* L, int index, std::span<const std::string_view> extra);

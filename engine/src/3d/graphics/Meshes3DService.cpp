@@ -293,7 +293,7 @@ void Meshes3DService::beginMerge(HaylenHandle waiting, std::span<const HaylenGra
 }
 
 Meshes3DService::MergePart Meshes3DService::readPart(const Meshes3DClient::MergePart& part, std::size_t place) const {
-    MergePart read{.kept = get(part.mesh).getKeptData(), .transform = part.transform};
+    MergePart read{.kept = get(part.mesh).getKeptData(), .transform = part.transform, .slots = {part.slots.begin(), part.slots.end()}};
     if (!read.kept) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The mesh {} of a merge keeps no vertices in memory. Make it, or load its model, with \"keepData\".", part.mesh));
     }
@@ -306,7 +306,7 @@ Meshes3DService::MergePart Meshes3DService::readPart(const Meshes3DClient::Merge
     if (std::ranges::all_of(values, [](float value) { return value == 0.0F; })) {
         read.transform = math::Mat4::identity();
     } else if (!part.transform.isAffine() || !std::ranges::all_of(values, [](float value) { return std::isfinite(value); })) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The matrix of the part {} of a merge, counted from 0, must hold finite numbers with 0, 0, 0 and 1 in its last row.", place));
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The matrix of the part {} of a merge, counted from 1, must hold finite numbers with 0, 0, 0 and 1 in its last row.", place + 1));
     }
 
     return read;
@@ -347,7 +347,7 @@ void Meshes3DService::run(Merge& merge) {
     std::vector<MeshTools3D::PlacedMesh> placed;
     placed.reserve(merge.parts.size());
     for (const MergePart& part : merge.parts) {
-        placed.push_back({.mesh = &part.kept->data, .transform = part.transform});
+        placed.push_back({.mesh = &part.kept->data, .transform = part.transform, .slots = part.slots});
     }
 
     merge.data = MeshTools3D::merge(placed);

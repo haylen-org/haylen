@@ -66,7 +66,7 @@ function MeshShapes:gearData()
             outline[#outline + 1] = m.vec2(math.cos(angle) * radius, math.sin(angle) * radius)
         end
     end
-    return graphics3d.meshTools.merge({graphics3d.primitives.extrude({outline}, {depth = 0.35})}, {m.compose({0, 0, -0.175})})
+    return graphics3d.meshTools.merge({{mesh = graphics3d.primitives.extrude({outline}, {depth = 0.35}), transform = m.compose({0, 0, -0.175})}})
 end
 
 -- A mesh of the data with the shape that particles leave.

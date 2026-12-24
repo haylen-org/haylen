@@ -48,7 +48,7 @@ function ShapeMesh.data(shape)
         return ShapeMesh.compound(geometry.children)
     elseif kind == 'scaled' then
         local scale = geometry.scale
-        return graphics3d.meshTools.merge({ShapeMesh.data(geometry.shape)}, {m.compose({0, 0, 0}, nil, {scale.x, scale.y, scale.z})})
+        return graphics3d.meshTools.merge({{mesh = ShapeMesh.data(geometry.shape), transform = m.compose({0, 0, 0}, nil, {scale.x, scale.y, scale.z})}})
     elseif kind == 'offsetCenterOfMass' then
         return ShapeMesh.data(geometry.shape)
     end
@@ -59,12 +59,11 @@ end
 
 -- The children of a compound merged into one mesh, each where it lies in the space of the compound.
 function ShapeMesh.compound(children)
-    local datas, transforms = {}, {}
+    local parts = {}
     for index, child in ipairs(children) do
-        datas[index] = ShapeMesh.data(child.shape)
-        transforms[index] = m.compose(child.position, child.rotation)
+        parts[index] = {mesh = ShapeMesh.data(child.shape), transform = m.compose(child.position, child.rotation)}
     end
-    return graphics3d.meshTools.merge(datas, transforms)
+    return graphics3d.meshTools.merge(parts)
 end
 
 -- Adds the points of a quarter of a circle around the center from one angle to another to the outline.

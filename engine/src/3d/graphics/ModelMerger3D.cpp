@@ -208,6 +208,7 @@ void ModelMerger3D::takeParts() {
                 continue;
             }
 
+            submeshes[submesh].submeshes.front().material = 0;
             const math::Vec3 center = candidate.transform.apply(submeshes[submesh].sphere.center);
             parts.push_back({.key = makeKey(candidate, submesh), .data = std::move(submeshes[submesh]), .transform = candidate.transform, .center = center});
         }
@@ -260,18 +261,17 @@ void ModelMerger3D::sortParts() {
     std::ranges::stable_sort(parts, [](const Part& lhs, const Part& rhs) { return std::tie(lhs.key, lhs.order) < std::tie(rhs.key, rhs.order); });
 }
 
-// The joined mesh draws all its parts as one submesh, on a node of its own at the root of the scene.
+// The joined mesh draws all its parts through one slot, so as one submesh, on a node of its own at the root of the scene.
 void ModelMerger3D::addMerged(std::span<const Part> merged) {
-    std::vector<MeshData3D> meshes;
-    std::vector<math::Mat4> transforms;
+    static constexpr std::array<std::uint32_t, 1> kOneSlot{0};
+    std::vector<MeshTools3D::PlacedMesh> placed;
+    placed.reserve(merged.size());
     for (const Part& part : merged) {
-        meshes.push_back(part.data);
-        transforms.push_back(part.transform);
+        placed.push_back({.mesh = &part.data, .transform = part.transform, .slots = kOneSlot});
     }
 
     ModelData3D::Mesh joined;
-    joined.data = MeshTools3D::merge(meshes, transforms);
-    joined.data.submeshes = {{.firstIndex = 0, .indexCount = static_cast<std::uint32_t>(joined.data.indices.size()), .material = 0}};
+    joined.data = MeshTools3D::merge(placed);
     const Key& key = merged.front().key;
     joined.materials = {key.material < 0 ? std::optional<std::size_t>{} : static_cast<std::size_t>(key.material)};
     joined.variantMaterials.assign(model.variants.size(), joined.materials);

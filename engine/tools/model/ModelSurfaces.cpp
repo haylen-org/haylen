@@ -15,13 +15,12 @@ namespace haylen::tools::model {
 ModelSurfaces::ModelSurfaces(const gltf::Document& source, const graphics3d::ModelData3D& model, std::string_view node) : document(source) {
     const graphics3d::ModelShape3D shape(model, node);
     mesh = shape.join(false);
-    const std::vector<std::optional<std::size_t>> materials = shape.joinSlots(mesh);
     collectTriangles();
     if (triangles.empty()) {
         throw std::invalid_argument(std::format("The model \"{}\" shows no triangle to bake. Name a node that shows a mesh.", document.file));
     }
 
-    for (const std::optional<std::size_t>& material : materials) {
+    for (const std::optional<std::size_t>& material : shape.getMaterials()) {
         slots.push_back(readSlot(model, material));
     }
 

@@ -343,7 +343,7 @@ The table [`graphics3d.meshTools`](../lua-api/graphics3d.md#mesh-tools) changes 
 
 | Task | Tools |
 | --- | --- |
-| Join many pieces into one mesh, such as the walls of a room, so they draw in fewer draws. | `merge` |
+| Join many pieces into one mesh, such as the walls of a room, so the pieces of one material [draw at once](#join-many-pieces). | `merge` |
 | Clean a mesh: join vertices that repeat, give each corner a vertex of its own or share them again, split it by material and turn a strip into a list. | `weld`, `deindex`, `reindex`, `splitSubmeshes`, `stripToList` |
 | Take a mesh apart into the pieces that do not touch, such as the wheels of a car or the stones of a wall, so each one moves, breaks or takes a collider of its own. | `separate` |
 | Make a mesh cheaper to draw: fewer triangles, levels of detail, an order of triangles that the GPU reads faster and the clusters of mesh shaders. | `simplify`, `generateLods`, `optimize`, `buildMeshlets` |
@@ -368,6 +368,29 @@ async.spawn(function()
     world:add({mesh = graphics3d.newMesh(cheaper), materials = {grass}})
 end)
 ```
+
+### Join many pieces
+
+Instances of one mesh and one material already draw together. Pieces of different shapes that share a material draw together from a [mesh pool](#many-different-meshes) where the device has indirect draws, and one by one everywhere else, so there a house of 500 stones, each cut a little differently, costs 500 draws. The tool `merge` joins pieces that never move apart into one mesh, which draws in few draws on every device. Each part names the material slots that it takes in the joined mesh, and the triangles that share a slot draw at once:
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local parts = {}
+for index = 1, 500 do
+    local column, row = (index - 1) % 25, (index - 1) // 25
+    local size = m.vec3(0.36 + 0.03 * math.sin(index * 7), 0.18, 0.2)
+    parts[index] = {mesh = graphics3d.primitives.box({size = size}), transform = m.compose({column * 0.4, 0.1 + row * 0.2, 0}), slots = {1}}
+end
+parts[501] = {mesh = graphics3d.primitives.box({size = m.vec3(1, 2, 0.24)}), transform = m.compose({5, 1, 0}), slots = {2}}
+
+local wall = graphics3d.meshTools.merge(parts)
+print(#wall.submeshes) -- 2, one draw for the stones and one for the door
+world:add({mesh = graphics3d.newMesh(wall), materials = {stone, wood}})
+```
+
+A part without `slots` gets slots of its own, after those of the parts before it, so its materials follow theirs in the list `materials` and it draws by itself. A joined mesh is one instance: the camera skips it only when all of it is out of the view, so join what stands together, such as a wall or a house, and not a whole town.
 
 A stroke of `sculpt` moves the vertices under a brush, pulling, smoothing, flattening, inflating or pinching them, and returns what `undo` needs to put them back, so an editor keeps a list of strokes to step back through. To show each stroke, keep the mesh on the GPU dynamic and write the changed attributes with `mesh:updateVertices`.
 

@@ -6,9 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <set>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "haylen/3d/animation/SkinWeights3D.hpp"
@@ -137,6 +139,35 @@ TEST_F(MeshTools3DTest, MergeKeepsTheNormalsOfAMeshThatItsPlaceSquashesFlat) {
 
     ASSERT_FALSE(merged.normals.empty());
     EXPECT_TRUE(std::ranges::all_of(merged.normals, [](math::Vec3 normal) { return normal == math::Vec3::up(); }));
+}
+
+// A house of 500 blocks of one stone and a door of two materials, whose frame is of the same stone, draws with its two materials and not once for each block.
+TEST_F(MeshTools3DTest, MergeDrawsThePartsThatShareASlotAtOnce) {
+    static constexpr std::array<std::uint32_t, 1> kStone{0};
+    static constexpr std::array<std::uint32_t, 2> kDoor{1, 0};
+    const MeshData3D block = cube();
+    MeshData3D door = cube();
+    const auto count = static_cast<std::uint32_t>(block.indices.size());
+    door.submeshes = {{0, count / 2, 0}, {count / 2, count / 2, 1}};
+    std::vector<MeshTools3D::PlacedMesh> parts(500, {.mesh = &block, .slots = kStone});
+    parts.insert(parts.begin() + 250, {.mesh = &door, .slots = kDoor});
+
+    const MeshData3D house = MeshTools3D::merge(parts);
+    EXPECT_EQ(house.submeshes, (std::vector<MeshData3D::Submesh>{{0, count * 500 + count / 2, 0}, {count * 500 + count / 2, count / 2, 1}}));
+    EXPECT_TRUE(std::ranges::equal(std::span(house.indices).last(count / 2), std::span(door.indices).first(count / 2), {}, {}, [&block](std::uint32_t index) { return index + static_cast<std::uint32_t>(block.positions.size() * 250); }));
+
+    // A list that leaves a slot of its mesh out names the part.
+    parts[250].slots = kStone;
+    try {
+        static_cast<void>(MeshTools3D::merge(parts));
+        FAIL() << "The merge took one slot for a door of two.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_NE(std::string(error.what()).find("The part 251 of a merge, counted from 1, has 2 material slots, but its list of slots holds 1."), std::string::npos) << error.what();
+    }
+
+    // No slot follows the highest one, so the next part never lands on the first slots.
+    static constexpr std::array<std::uint32_t, 1> kHighest{std::numeric_limits<std::uint32_t>::max() - 1};
+    EXPECT_THROW(static_cast<void>(MeshTools3D::merge(std::array{MeshTools3D::PlacedMesh{.mesh = &block, .slots = kHighest}, MeshTools3D::PlacedMesh{.mesh = &block}})), std::invalid_argument);
 }
 
 // The faces of a box with hard edges share no vertex, only positions, so a part that followed the vertices would be a face.
