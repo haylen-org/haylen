@@ -59,13 +59,6 @@ end
 
 function Card:enter(parameters)
     self:report('enter', parameters)
-    if self.stay then
-        timer.after(self.stay, function()
-            if scene.top() == self and not scene.transitioning() then
-                scene.pop(self.leave)
-            end
-        end, {owner = self})
-    end
 end
 
 function Card:exit()
@@ -84,8 +77,16 @@ function Card:exitTransitionStarted()
     self:report('exitTransitionStarted')
 end
 
+-- The seconds that a card stays count from the end of its transition, so a slow one never takes them away.
 function Card:enterTransitionFinished()
     self:report('enterTransitionFinished')
+    if self.stay then
+        timer.after(self.stay, function()
+            if scene.top() == self and not scene.transitioning() then
+                scene.pop(self.leave)
+            end
+        end, {owner = self})
+    end
 end
 
 function Card:update(dt)
