@@ -26,6 +26,7 @@
 #include "haylen/debug/Picking.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -162,7 +163,7 @@ TEST_F(NodeDrawer2DTest, ShowsTexturesAndSpritesThatCodeGives) {
     EXPECT_THROW(getGraphics().setFont(text, nullptr), std::invalid_argument);
 }
 
-// The lights and occluders of nodes join a lit canvas alone, a light by its reach and an occluder wherever it lies, and a frame that draws them again allocates nothing in the drawer.
+// The lights and occluders of nodes join a lit canvas alone, a light by its reach, which for a turned texture goes to its corners, and an occluder wherever it lies, and a frame that draws them again allocates nothing in the drawer.
 TEST_F(NodeDrawer2DTest, DrawsTheLightsAndOccludersOfNodesInLitCanvases) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
@@ -170,6 +171,7 @@ TEST_F(NodeDrawer2DTest, DrawsTheLightsAndOccludersOfNodesInLitCanvases) {
     static_cast<void>(add(hero, "sprite2d", {{"texture", "units/tank.png"}}));
     static_cast<void>(add(hero, "light2d", {{"radius", 50.0F}, {"castsShadows", true}}));
     static_cast<void>(add(tree->add({.position = {-60.0F, 100.0F}, .scale = {-2.0F, 1.0F}}), "light2d", {{"radius", 50.0F}}));
+    static_cast<void>(add(tree->add({.position = {-60.0F, 200.0F}, .rotation = math::Math::kPi * 0.25F}), "light2d", {{"radius", 50.0F}, {"texture", "units/tank.png"}}));
     static_cast<void>(add(tree->add({.position = {-600.0F, 100.0F}}), "light2d", {{"radius", 50.0F}}));
     static_cast<void>(add(tree->add({.position = {-600.0F, 0.0F}}), "occluder2d", {{"points", {{0.0F, 0.0F}, {10.0F, 0.0F}}}, {"closed", false}}));
     static_cast<void>(add(tree->add({}), "occluder2d"));
@@ -198,11 +200,11 @@ TEST_F(NodeDrawer2DTest, DrawsTheLightsAndOccludersOfNodesInLitCanvases) {
     }
 
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, draw);
-    EXPECT_EQ(lit.drawn, 4U);
+    EXPECT_EQ(lit.drawn, 5U);
     EXPECT_EQ(lit.culled, 2U);
     EXPECT_EQ(plain.drawn, 1U);
     EXPECT_EQ(plain.culled, 0U);
-    EXPECT_EQ(stats.lights, 2U);
+    EXPECT_EQ(stats.lights, 3U);
     EXPECT_EQ(stats.occluders, 1U);
     EXPECT_EQ(allocations, 0U);
 }

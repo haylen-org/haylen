@@ -2,6 +2,7 @@
 
 #include <stdexcept>
 
+#include "2d/graphics/ContractLights2D.hpp"
 #include "2d/graphics/DrawLists2DService.hpp"
 #include "core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -58,10 +59,32 @@ void Canvases2DService::draw(HaylenHandle list) {
     }
 }
 
+void Canvases2DService::drawLight(const Canvases2DClient::Light& light) {
+    const lighting2d::Light shone = ContractLights2D::toLight(*engine, light);
+    try {
+        renderer.drawLight(shone);
+    } catch (const std::logic_error& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
+void Canvases2DService::drawOccluder(const Canvases2DClient::Occluder& occluder) {
+    ContractLights2D::writeOccluder(occluder, outline);
+    try {
+        renderer.drawOccluder(outline);
+    } catch (const std::logic_error& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
 Renderer2D::CanvasOptions Canvases2DService::toOptions(const Canvases2DClient::Canvas& canvas) {
     Renderer2D::CanvasOptions options{.sort = core::ContractEnums::convert<Renderer2D::SortMode>(canvas.sort, "sort"), .order = canvas.order};
     if (canvas.clear != math::Color::transparent()) {
         options.clear = canvas.clear;
+    }
+
+    if (canvas.lit) {
+        options.ambientLight = canvas.ambientLight;
     }
 
     return options;

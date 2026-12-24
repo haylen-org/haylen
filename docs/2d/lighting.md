@@ -324,3 +324,36 @@ class Cellar final : public haylen::core::Scene {
     haylen::lighting2d::Light lamp{.radius = 300.0F, .castsShadows = true};
 };
 ```
+
+## Lights from plugins
+
+Plugins of every language that calls C light the game through three services of the plugin contract:
+
+- The service `haylen.nodes.Trees` adds the components `light2d` and `occluder2d` to the nodes of the app, and changes and removes them. A light that a plugin hangs under a node of the app follows that node.
+- The service `haylen.lighting2d.Lighting2D` answers how much light the nodes of a tree leave at a point, as `lighting2d.illuminateNodes` does.
+- The service `haylen.graphics2d.Canvases2D` lights a canvas of the plugin. A canvas that `beginWorld`, `beginTarget` or `beginTargetWorld` opens with `lit` set starts from its `ambientLight`, and `drawLight` and `drawOccluder` add to it. Each of its lights holds every value of its own, so the plugin sets the `scale`, the `intensity`, the `itemMask` and the layers too.
+
+This function of C tells whether a guard sees the hero. The plugin requires the service, as [the engine part](../core/extending.md#the-engine-part) of a plugin shows for others.
+
+```c
+#include <string.h>
+
+#include "haylen/contract/c/HaylenLighting2D.h"
+
+// The guard sees what gets more than a third of the full light.
+static HaylenResult seesHero(HaylenObject lighting, uint64_t tree, HaylenVec2 hero, bool* seen, HaylenError* error) {
+    const HaylenLighting2DLighting2DTable* table = (const HaylenLighting2DLighting2DTable*)lighting.table;
+    HaylenLighting2DLighting2DQuery query;
+    HaylenColor light;
+    memset(&query, 0, sizeof query);
+    query.header.type = HAYLEN_LIGHTING2D_LIGHTING2D_QUERY_TYPE;
+    query.lightMask = 1;
+    query.shadows = true;
+    const HaylenResult result = table->illuminate(lighting.self, tree, hero, &query, &light, error);
+    if (result == HAYLEN_RESULT_OK) {
+        *seen = light.r > 0.33F;
+    }
+
+    return result;
+}
+```

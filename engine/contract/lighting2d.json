@@ -1,0 +1,75 @@
+{
+  "context": "lighting2d",
+  "documentation": "The 2D lighting of the engine, which the built-in plugin `haylen.graphics2d` provides: the light that the nodes of a tree leave at a point. The lights of a scene are the components `light2d` and `occluder2d` of its nodes, which plugins add, change and remove through `haylen.nodes.Trees`, and a plugin lights a canvas of its own with `drawLight` and `drawOccluder` of `haylen.graphics2d.Canvases2D`.",
+  "services": [
+    {
+      "name": "Lighting2D",
+      "kind": "singleton",
+      "documentation": "The light of the nodes of the 2D trees, for the rules of a game that ask how bright a place is, such as a guard that sees only what is lit or a plant that grows in the light.",
+      "lua": {
+        "reason": "Scripts hold the tree itself, which `illuminateNodes` of `haylen.lighting2d` takes, and never the keys that the contract names it by."
+      },
+      "structs": [
+        {
+          "name": "Query",
+          "documentation": "What asks for the light at a point.",
+          "fields": [
+            {
+              "name": "ambient",
+              "type": "color",
+              "documentation": "The light that the point has before any light, such as the ambient light of the canvas that draws the tree."
+            },
+            {
+              "name": "lightMask",
+              "type": "u32",
+              "documentation": "The light mask of a draw at the point, in the lowest 8 bits, such as 1 for a draw that names none."
+            },
+            {
+              "name": "layer",
+              "type": "i32",
+              "documentation": "The layer of a draw at the point."
+            },
+            {
+              "name": "shadows",
+              "type": "bool",
+              "documentation": "Whether the occluders of the tree shade the point."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "illuminate",
+          "documentation": "Returns the light that the ambient light and the `light2d` components of the nodes of a tree that show leave at a point of the world, in the order of the tree and without normal maps, as the lit canvas that draws the tree shows it.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "point",
+              "type": "vec2",
+              "documentation": "The point, in the units of the world."
+            },
+            {
+              "name": "query",
+              "type": "struct<Query>",
+              "documentation": "What asks."
+            }
+          ],
+          "returns": {
+            "type": "color",
+            "documentation": "The light, whose channels pass 1 where the lights are brighter than white."
+          }
+        }
+      ]
+    }
+  ]
+}

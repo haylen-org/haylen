@@ -543,7 +543,7 @@ The tables list every registry of the contract by its context. The column `Lua` 
 | `haylen.particles2d.Modules` | Changes to the particles of an emitter. | - | [Modules of plugins](../2d/particles.md#modules-of-plugins) |
 | `haylen.physics2d.Backends2D` | Physics engines. | - | [2D physics](../2d/physics.md#backends-of-the-plugin-contract) |
 
-The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage, as the gauge of the [native plugin](#a-native-plugin) does, `haylen.physics2d.Worlds2D` adds hooks to the steps of a world, as [2D physics](../2d/physics.md#backends-of-the-plugin-contract) describes, and a plugin gives a spatial structure of its own through [`haylen.spatial2d.Indexes2D`](../2d/spatial.md#indexes-from-plugins).
+The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage, as the gauge of the [native plugin](#a-native-plugin) does, `haylen.lighting2d.Lighting2D` tells how much light a place gets, as [2D lighting](../2d/lighting.md#lights-from-plugins) shows, `haylen.physics2d.Worlds2D` adds hooks to the steps of a world, as [2D physics](../2d/physics.md#backends-of-the-plugin-contract) describes, and a plugin gives a spatial structure of its own through [`haylen.spatial2d.Indexes2D`](../2d/spatial.md#indexes-from-plugins).
 
 ### 3D
 

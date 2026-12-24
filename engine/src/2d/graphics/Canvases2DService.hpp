@@ -3,6 +3,7 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Canvases2DProvider.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/graphics/RenderTarget.hpp"
 
@@ -29,6 +30,8 @@ class Canvases2DService final : public Canvases2DProvider {
     void beginTarget(HaylenHandle target, const Canvases2DClient::Canvas& canvas) override;
     void beginTargetWorld(HaylenHandle target, const Canvases2DClient::Camera& camera, const Canvases2DClient::Canvas& canvas) override;
     void draw(HaylenHandle list) override;
+    void drawLight(const Canvases2DClient::Light& light) override;
+    void drawOccluder(const Canvases2DClient::Occluder& occluder) override;
 
   private:
     [[nodiscard]] static Renderer2D::CanvasOptions toOptions(const Canvases2DClient::Canvas& canvas);
@@ -40,6 +43,9 @@ class Canvases2DService final : public Canvases2DProvider {
     Renderer2D& renderer;
     DrawLists2DService& lists;
     core::Engine* engine = nullptr;
+
+    // The occluder that the last call drew, whose points keep their room for the next one.
+    lighting2d::Occluder outline;
 };
 
 } // namespace haylen::graphics2d

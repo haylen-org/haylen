@@ -106,6 +106,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/Camera.cpp
   src/2d/graphics/CameraRig2D.cpp
   src/2d/graphics/Canvases2DService.cpp
+  src/2d/graphics/ContractLights2D.cpp
   src/2d/graphics/DebugDraw2D.cpp
   src/2d/graphics/DistanceField2D.cpp
   src/2d/graphics/DrawItem.cpp
@@ -119,6 +120,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/Graphics2DPlugin.cpp
   src/2d/graphics/LightBuffer2D.cpp
   src/2d/graphics/LightComponent2D.cpp
+  src/2d/graphics/Lighting2DService.cpp
   src/2d/graphics/LightInstance.cpp
   src/2d/graphics/Material.cpp
   src/2d/graphics/MaterialResource.cpp
@@ -167,6 +169,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/lighting/ShadowMap.cpp
   src/2d/nodes/ListenerComponent2D.cpp
   src/2d/nodes/Node2D.cpp
+  src/2d/nodes/NodeKeys2D.cpp
   src/2d/nodes/NodeObjects2D.cpp
   src/2d/nodes/NodeTree2D.cpp
   src/2d/nodes/Placement2D.cpp

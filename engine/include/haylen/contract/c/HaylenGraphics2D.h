@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `94ce7e8792ac97f93db8c4bac59bb17d03beba81795954a3a83e1edf4fbf12e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `899eb8e45a3517eff3c6f5b9ab99d2cb12b2802711b8ffde775014b1dcc409d1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -13,12 +13,26 @@ extern "C" {
 // How the draws of a canvas sort.
 enum HaylenGraphics2DCanvases2DSort { HAYLEN_GRAPHICS2D_CANVASES2D_SORT_LAYER = 0, HAYLEN_GRAPHICS2D_CANVASES2D_SORT_DEPTH = 1, HAYLEN_GRAPHICS2D_CANVASES2D_SORT_Y = 2 };
 
+// The shape of a light.
+enum HaylenGraphics2DCanvases2DLightType { HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_TYPE_POINT = 0, HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_TYPE_SPOT = 1, HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_TYPE_DIRECTIONAL = 2 };
+
+// How a light joins the light that the ones before it left.
+enum HaylenGraphics2DCanvases2DLightBlend { HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_BLEND_ADD = 0, HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_BLEND_SUBTRACT = 1, HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_BLEND_MIX = 2, HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_BLEND_MAX = 3 };
+
+// How wide the edge of a shadow fades, in texels of the shadow map of its light.
+enum HaylenGraphics2DCanvases2DShadowFilter { HAYLEN_GRAPHICS2D_CANVASES2D_SHADOW_FILTER_NONE = 0, HAYLEN_GRAPHICS2D_CANVASES2D_SHADOW_FILTER_PCF5 = 1, HAYLEN_GRAPHICS2D_CANVASES2D_SHADOW_FILTER_PCF13 = 2 };
+
+// The edges of an occluder that cast no shadow, by how the light sees them wound on the screen.
+enum HaylenGraphics2DCanvases2DOccluderCull { HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_CULL_DISABLED = 0, HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_CULL_CLOCKWISE = 1, HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_CULL_COUNTER_CLOCKWISE = 2 };
+
 // How a canvas draws.
 typedef struct HaylenGraphics2DCanvases2DCanvas {
     HaylenStruct header;
     int32_t order;
     uint32_t sort;
     HaylenColor clear;
+    bool lit;
+    HaylenColor ambientLight;
 } HaylenGraphics2DCanvases2DCanvas;
 
 // The id of the type of `HaylenGraphics2DCanvases2DCanvas`, the hash of `haylen.graphics2d.Canvases2D.Canvas`.
@@ -34,6 +48,50 @@ typedef struct HaylenGraphics2DCanvases2DCamera {
 
 // The id of the type of `HaylenGraphics2DCanvases2DCamera`, the hash of `haylen.graphics2d.Canvases2D.Camera`.
 static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_CAMERA_TYPE = 0xCBC9064D0ED773E8ULL;
+
+// A light in the units of the canvas that draws it.
+typedef struct HaylenGraphics2DCanvases2DLight {
+    HaylenStruct header;
+    uint32_t type;
+    HaylenVec2 position;
+    float radius;
+    float rotation;
+    HaylenVec2 scale;
+    HaylenColor color;
+    float intensity;
+    float innerConeAngle;
+    float outerConeAngle;
+    float height;
+    HaylenHandle texture;
+    uint32_t blend;
+    uint32_t itemMask;
+    int32_t layerMin;
+    int32_t layerMax;
+    bool castsShadows;
+    uint32_t shadowFilter;
+    float shadowSmoothness;
+    HaylenColor shadowColor;
+    uint32_t shadowMask;
+} HaylenGraphics2DCanvases2DLight;
+
+// The id of the type of `HaylenGraphics2DCanvases2DLight`, the hash of `haylen.graphics2d.Canvases2D.Light`.
+static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_TYPE = 0x58B1983B43121EC1ULL;
+
+// An outline that blocks lights with shadows, in the units of the canvas that draws it.
+typedef struct HaylenGraphics2DCanvases2DOccluder {
+    HaylenStruct header;
+    const HaylenVec2* points;
+    size_t pointsCount;
+    bool closed;
+    uint32_t cull;
+    uint32_t mask;
+    HaylenVec2 position;
+    float rotation;
+    HaylenVec2 scale;
+} HaylenGraphics2DCanvases2DOccluder;
+
+// The id of the type of `HaylenGraphics2DCanvases2DOccluder`, the hash of `haylen.graphics2d.Canvases2D.Occluder`.
+static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_TYPE = 0xC4193C3B06AEC984ULL;
 
 // What a polygon is.
 enum HaylenGraphics2DPolygonShapes2DKind { HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_REGULAR = 0, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_STAR = 1, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_CIRCLE = 2, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_RECTANGLE = 3, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_PILL = 4, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KIND_CUSTOM = 5 };
@@ -314,6 +372,10 @@ typedef struct HaylenGraphics2DCanvases2DTable {
     HaylenResult (*beginTargetWorld)(void* self, HaylenHandle target, const HaylenGraphics2DCanvases2DCamera* camera, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error);
     // Draws a list into the canvas that is open, in one call, in the order it recorded its draws.
     HaylenResult (*draw)(void* self, HaylenHandle list, HaylenError* error);
+    // Shines a light in the lit canvas that is open. Fails with `invalid` in a canvas that is not lit and for a light whose values are out of their range, such as a radius of 0, with the sentence that names the value.
+    HaylenResult (*drawLight)(void* self, const HaylenGraphics2DCanvases2DLight* light, HaylenError* error);
+    // Blocks the lights with shadows of the lit canvas that is open with an outline, whichever draws first. Fails with `invalid` in a canvas that is not lit and for an outline with too few points.
+    HaylenResult (*drawOccluder)(void* self, const HaylenGraphics2DCanvases2DOccluder* occluder, HaylenError* error);
 } HaylenGraphics2DCanvases2DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DPolygonShapes2DTable`.

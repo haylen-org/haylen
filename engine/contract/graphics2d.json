@@ -27,6 +27,82 @@
               "documentation": "By their layer and then the bottom of what they draw, so what stands lower draws in front."
             }
           ]
+        },
+        {
+          "name": "LightType",
+          "documentation": "The shape of a light.",
+          "values": [
+            {
+              "name": "point",
+              "documentation": "Around its place."
+            },
+            {
+              "name": "spot",
+              "documentation": "In a cone around the direction that its rotation points in."
+            },
+            {
+              "name": "directional",
+              "documentation": "Over the whole canvas, along the direction that its rotation points in, such as the sun."
+            }
+          ]
+        },
+        {
+          "name": "LightBlend",
+          "documentation": "How a light joins the light that the ones before it left.",
+          "values": [
+            {
+              "name": "add",
+              "documentation": "Brightens it."
+            },
+            {
+              "name": "subtract",
+              "documentation": "Darkens it."
+            },
+            {
+              "name": "mix",
+              "documentation": "Replaces it by the strength of the light."
+            },
+            {
+              "name": "max",
+              "documentation": "Keeps the brighter of each channel."
+            }
+          ]
+        },
+        {
+          "name": "ShadowFilter",
+          "documentation": "How wide the edge of a shadow fades, in texels of the shadow map of its light.",
+          "values": [
+            {
+              "name": "none",
+              "documentation": "Over 1 texel."
+            },
+            {
+              "name": "pcf5",
+              "documentation": "Over 5 texels."
+            },
+            {
+              "name": "pcf13",
+              "documentation": "Over 13 texels."
+            }
+          ]
+        },
+        {
+          "name": "OccluderCull",
+          "documentation": "The edges of an occluder that cast no shadow, by how the light sees them wound on the screen.",
+          "values": [
+            {
+              "name": "disabled",
+              "documentation": "None, so every edge casts a shadow."
+            },
+            {
+              "name": "clockwise",
+              "documentation": "The ones wound clockwise."
+            },
+            {
+              "name": "counterClockwise",
+              "documentation": "The ones wound counterclockwise, so an outline whose points run clockwise stays lit itself and darkens only what lies behind it."
+            }
+          ]
         }
       ],
       "structs": [
@@ -48,6 +124,16 @@
               "name": "clear",
               "type": "color",
               "documentation": "The color that fills a render target before the canvas draws, where a color of only zeros leaves it transparent. The other canvases draw straight onto the screen and refuse any other color."
+            },
+            {
+              "name": "lit",
+              "type": "bool",
+              "documentation": "Whether the canvas multiplies what it draws by the light that `drawLight` leaves on it, which `beginScreen` refuses."
+            },
+            {
+              "name": "ambientLight",
+              "type": "color",
+              "documentation": "The light that a lit canvas starts from before any light, such as black for a dark cave. A canvas that is not lit ignores it."
             }
           ]
         },
@@ -69,6 +155,153 @@
               "name": "rotation",
               "type": "f32",
               "documentation": "The turn of the view, in radians."
+            }
+          ]
+        },
+        {
+          "name": "Light",
+          "documentation": "A light in the units of the canvas that draws it.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "enum<LightType>",
+              "documentation": "The shape of the light."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "The place of a point or a spot light."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "How far a point or a spot light reaches, above 0."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The direction that a spot or a directional light points in and the turn of the texture, in radians, where 0 points right."
+            },
+            {
+              "name": "scale",
+              "type": "vec2",
+              "documentation": "How the light stretches along its own axes, above 0 on both, such as (1, 1)."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the light, whose alpha multiplies its intensity."
+            },
+            {
+              "name": "intensity",
+              "type": "f32",
+              "documentation": "How strong the light is, from 0, such as 1."
+            },
+            {
+              "name": "innerConeAngle",
+              "type": "f32",
+              "documentation": "The angle from its direction inside which a spot light shines in full, in radians."
+            },
+            {
+              "name": "outerConeAngle",
+              "type": "f32",
+              "documentation": "The angle from its direction where a spot light ends, in radians, at most half a turn."
+            },
+            {
+              "name": "height",
+              "type": "f32",
+              "documentation": "How high the light stands over the canvas, which sets the angle it reaches normal maps at, from 0."
+            },
+            {
+              "name": "texture",
+              "type": "handle<graphics.Textures.Texture>",
+              "documentation": "The texture that shapes the light over its whole square, or 0 for a light that fades out around its place."
+            },
+            {
+              "name": "blend",
+              "type": "enum<LightBlend>",
+              "documentation": "How the light joins the ones before it."
+            },
+            {
+              "name": "itemMask",
+              "type": "u32",
+              "documentation": "The draws that the light reaches, which share one of the lowest 8 bits with it, such as 1 for the draws that name no light mask of their own."
+            },
+            {
+              "name": "layerMin",
+              "type": "i32",
+              "documentation": "The lowest layer of the draws that the light reaches."
+            },
+            {
+              "name": "layerMax",
+              "type": "i32",
+              "documentation": "The highest layer of the draws that the light reaches."
+            },
+            {
+              "name": "castsShadows",
+              "type": "bool",
+              "documentation": "Whether the occluders of the canvas block the light."
+            },
+            {
+              "name": "shadowFilter",
+              "type": "enum<ShadowFilter>",
+              "documentation": "How wide the edges of its shadows fade."
+            },
+            {
+              "name": "shadowSmoothness",
+              "type": "f32",
+              "documentation": "How many times its width more the fade of the edges widens, from 0."
+            },
+            {
+              "name": "shadowColor",
+              "type": "color",
+              "documentation": "The light that a point in a shadow still gets, whose alpha says how dark the shadow is, such as opaque black for a full shadow."
+            },
+            {
+              "name": "shadowMask",
+              "type": "u32",
+              "documentation": "The occluders that block the light, which share a bit of their mask with it."
+            }
+          ]
+        },
+        {
+          "name": "Occluder",
+          "documentation": "An outline that blocks lights with shadows, in the units of the canvas that draws it.",
+          "fields": [
+            {
+              "name": "points",
+              "type": "list<vec2>",
+              "documentation": "The points of the outline before its scale, its rotation and its position, at least 2, or 3 for a closed one."
+            },
+            {
+              "name": "closed",
+              "type": "bool",
+              "documentation": "Whether an edge joins the last point to the first one."
+            },
+            {
+              "name": "cull",
+              "type": "enum<OccluderCull>",
+              "documentation": "The edges that cast no shadow."
+            },
+            {
+              "name": "mask",
+              "type": "u32",
+              "documentation": "The lights that the outline blocks, which share a bit of their shadow mask with it."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the outline stands."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The turn of the outline, in radians."
+            },
+            {
+              "name": "scale",
+              "type": "vec2",
+              "documentation": "How the outline stretches, such as (1, 1), where a negative scale mirrors it."
             }
           ]
         }
@@ -173,6 +406,39 @@
               "name": "list",
               "type": "handle<DrawList2D>",
               "documentation": "The list, whose clips, fades and filters are all ended."
+            }
+          ]
+        },
+        {
+          "name": "drawLight",
+          "documentation": "Shines a light in the lit canvas that is open. Fails with `invalid` in a canvas that is not lit and for a light whose values are out of their range, such as a radius of 0, with the sentence that names the value.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "light",
+              "type": "struct<Light>",
+              "documentation": "The light."
+            }
+          ]
+        },
+        {
+          "name": "drawOccluder",
+          "documentation": "Blocks the lights with shadows of the lit canvas that is open with an outline, whichever draws first. Fails with `invalid` in a canvas that is not lit and for an outline with too few points.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "occluder",
+              "type": "struct<Occluder>",
+              "documentation": "The outline."
             }
           ]
         }

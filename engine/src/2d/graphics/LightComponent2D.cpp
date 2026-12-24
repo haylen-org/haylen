@@ -142,9 +142,14 @@ bool LightComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const
         return false;
     }
 
+    // The light draws a quad that turns with it, and a texture fills it up to its corners, so the bounds are those of the turned quad.
     if (light->type != lighting2d::Light::Type::Directional) {
-        const float reach = light->radius * std::max(light->scale.x, light->scale.y) * 2.0F;
-        if (!math::Rect2D::fromCenter(light->position, {reach, reach}).intersects(view)) {
+        const math::Vec2 half = light->scale * light->radius;
+        const math::Vec2 direction = math::Vec2::fromAngle(light->rotation);
+        const float cosine = std::fabs(direction.x);
+        const float sine = std::fabs(direction.y);
+        const math::Vec2 reach{cosine * half.x + sine * half.y, sine * half.x + cosine * half.y};
+        if (!math::Rect2D::fromCenter(light->position, reach * 2.0F).intersects(view)) {
             return false;
         }
     }

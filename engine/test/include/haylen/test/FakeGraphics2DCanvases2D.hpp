@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `428100079590b040b518c04297f8d917a1b1d341702a7ce96053766bc4d9c92f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `c8588a294ed457e23805e9535d9a71061b809a427d06845995868190caf5db60`.
 #pragma once
 
 #include <functional>
@@ -18,6 +18,8 @@ class FakeGraphics2DCanvases2D final : public haylen::graphics2d::Canvases2DProv
         std::function<void(HaylenHandle target, const haylen::graphics2d::Canvases2DClient::Canvas& canvas)> beginTarget;
         std::function<void(HaylenHandle target, const haylen::graphics2d::Canvases2DClient::Camera& camera, const haylen::graphics2d::Canvases2DClient::Canvas& canvas)> beginTargetWorld;
         std::function<void(HaylenHandle list)> draw;
+        std::function<void(const haylen::graphics2d::Canvases2DClient::Light& light)> drawLight;
+        std::function<void(const haylen::graphics2d::Canvases2DClient::Occluder& occluder)> drawOccluder;
     };
 
     Answers answers;
@@ -55,6 +57,20 @@ class FakeGraphics2DCanvases2D final : public haylen::graphics2d::Canvases2DProv
         calls.emplace_back("draw");
         if (answers.draw) {
             answers.draw(list);
+        }
+    }
+
+    void drawLight(const haylen::graphics2d::Canvases2DClient::Light& light) override {
+        calls.emplace_back("drawLight");
+        if (answers.drawLight) {
+            answers.drawLight(light);
+        }
+    }
+
+    void drawOccluder(const haylen::graphics2d::Canvases2DClient::Occluder& occluder) override {
+        calls.emplace_back("drawOccluder");
+        if (answers.drawOccluder) {
+            answers.drawOccluder(occluder);
         }
     }
 };

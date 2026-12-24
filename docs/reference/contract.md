@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 344 of the contract.
+The engine follows version 345 of the contract.
 
 ## The context ai
 
@@ -5215,6 +5215,8 @@ In Lua: Scripts draw through the canvases and the draw functions of `haylen.grap
 | `beginTarget(target: handle<graphics.RenderTargets.RenderTarget>, canvas: struct<Canvas>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Begins a canvas that draws into a render target in its pixels, with the origin at its top left. Fails with `invalid` for a target whose first color the device does not blend into. |
 | `beginTargetWorld(target: handle<graphics.RenderTargets.RenderTarget>, camera: struct<Camera>, canvas: struct<Canvas>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Begins a canvas that draws the world that a camera sees into the whole of a render target. Fails with `invalid` for a camera whose zoom is not above 0 and for a target whose first color the device does not blend into. |
 | `draw(list: handle<DrawList2D>)` | Nothing | `frame` | `stale`, `invalid` | Draws a list into the canvas that is open, in one call, in the order it recorded its draws. |
+| `drawLight(light: struct<Light>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Shines a light in the lit canvas that is open. Fails with `invalid` in a canvas that is not lit and for a light whose values are out of their range, such as a radius of 0, with the sentence that names the value. |
+| `drawOccluder(occluder: struct<Occluder>)` | Nothing | `frame` | `invalid`, `unsupported` | Blocks the lights with shadows of the lit canvas that is open with an outline, whichever draws first. Fails with `invalid` in a canvas that is not lit and for an outline with too few points. |
 
 #### The enum `Canvases2D.Sort` of graphics2d
 
@@ -5226,6 +5228,47 @@ How the draws of a canvas sort.
 | `depth` | By their layer and then their depth. |
 | `y` | By their layer and then the bottom of what they draw, so what stands lower draws in front. |
 
+#### The enum `Canvases2D.LightType` of graphics2d
+
+The shape of a light.
+
+| Value | Description |
+| --- | --- |
+| `point` | Around its place. |
+| `spot` | In a cone around the direction that its rotation points in. |
+| `directional` | Over the whole canvas, along the direction that its rotation points in, such as the sun. |
+
+#### The enum `Canvases2D.LightBlend` of graphics2d
+
+How a light joins the light that the ones before it left.
+
+| Value | Description |
+| --- | --- |
+| `add` | Brightens it. |
+| `subtract` | Darkens it. |
+| `mix` | Replaces it by the strength of the light. |
+| `max` | Keeps the brighter of each channel. |
+
+#### The enum `Canvases2D.ShadowFilter` of graphics2d
+
+How wide the edge of a shadow fades, in texels of the shadow map of its light.
+
+| Value | Description |
+| --- | --- |
+| `none` | Over 1 texel. |
+| `pcf5` | Over 5 texels. |
+| `pcf13` | Over 13 texels. |
+
+#### The enum `Canvases2D.OccluderCull` of graphics2d
+
+The edges of an occluder that cast no shadow, by how the light sees them wound on the screen.
+
+| Value | Description |
+| --- | --- |
+| `disabled` | None, so every edge casts a shadow. |
+| `clockwise` | The ones wound clockwise. |
+| `counterClockwise` | The ones wound counterclockwise, so an outline whose points run clockwise stays lit itself and darkens only what lies behind it. |
+
 #### The struct `Canvases2D.Canvas` of graphics2d
 
 How a canvas draws.
@@ -5235,6 +5278,8 @@ How a canvas draws.
 | `order` | `i32` | Where the canvas reaches the screen among the canvases of the frame, lowest first, and canvases of one order in the order they began. |
 | `sort` | `enum<Sort>` | How its draws sort. |
 | `clear` | `color` | The color that fills a render target before the canvas draws, where a color of only zeros leaves it transparent. The other canvases draw straight onto the screen and refuse any other color. |
+| `lit` | `bool` | Whether the canvas multiplies what it draws by the light that `drawLight` leaves on it, which `beginScreen` refuses. |
+| `ambientLight` | `color` | The light that a lit canvas starts from before any light, such as black for a dark cave. A canvas that is not lit ignores it. |
 
 #### The struct `Canvases2D.Camera` of graphics2d
 
@@ -5245,6 +5290,47 @@ The view of a canvas of a world.
 | `position` | `vec2` | The point of the world at the center of the view. |
 | `zoom` | `f32` | The zoom of the view, above 0. |
 | `rotation` | `f32` | The turn of the view, in radians. |
+
+#### The struct `Canvases2D.Light` of graphics2d
+
+A light in the units of the canvas that draws it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<LightType>` | The shape of the light. |
+| `position` | `vec2` | The place of a point or a spot light. |
+| `radius` | `f32` | How far a point or a spot light reaches, above 0. |
+| `rotation` | `f32` | The direction that a spot or a directional light points in and the turn of the texture, in radians, where 0 points right. |
+| `scale` | `vec2` | How the light stretches along its own axes, above 0 on both, such as (1, 1). |
+| `color` | `color` | The color of the light, whose alpha multiplies its intensity. |
+| `intensity` | `f32` | How strong the light is, from 0, such as 1. |
+| `innerConeAngle` | `f32` | The angle from its direction inside which a spot light shines in full, in radians. |
+| `outerConeAngle` | `f32` | The angle from its direction where a spot light ends, in radians, at most half a turn. |
+| `height` | `f32` | How high the light stands over the canvas, which sets the angle it reaches normal maps at, from 0. |
+| `texture` | `handle<graphics.Textures.Texture>` | The texture that shapes the light over its whole square, or 0 for a light that fades out around its place. |
+| `blend` | `enum<LightBlend>` | How the light joins the ones before it. |
+| `itemMask` | `u32` | The draws that the light reaches, which share one of the lowest 8 bits with it, such as 1 for the draws that name no light mask of their own. |
+| `layerMin` | `i32` | The lowest layer of the draws that the light reaches. |
+| `layerMax` | `i32` | The highest layer of the draws that the light reaches. |
+| `castsShadows` | `bool` | Whether the occluders of the canvas block the light. |
+| `shadowFilter` | `enum<ShadowFilter>` | How wide the edges of its shadows fade. |
+| `shadowSmoothness` | `f32` | How many times its width more the fade of the edges widens, from 0. |
+| `shadowColor` | `color` | The light that a point in a shadow still gets, whose alpha says how dark the shadow is, such as opaque black for a full shadow. |
+| `shadowMask` | `u32` | The occluders that block the light, which share a bit of their mask with it. |
+
+#### The struct `Canvases2D.Occluder` of graphics2d
+
+An outline that blocks lights with shadows, in the units of the canvas that draws it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `points` | `list<vec2>` | The points of the outline before its scale, its rotation and its position, at least 2, or 3 for a closed one. |
+| `closed` | `bool` | Whether an edge joins the last point to the first one. |
+| `cull` | `enum<OccluderCull>` | The edges that cast no shadow. |
+| `mask` | `u32` | The lights that the outline blocks, which share a bit of their shadow mask with it. |
+| `position` | `vec2` | Where the outline stands. |
+| `rotation` | `f32` | The turn of the outline, in radians. |
+| `scale` | `vec2` | How the outline stretches, such as (1, 1), where a negative scale mirrors it. |
 
 ### `haylen.graphics2d.PolygonShapes2D`
 
@@ -6919,6 +7005,31 @@ In Lua: A file system reads the files of its scheme from any thread, where Lua n
 | --- | --- | --- | --- | --- |
 | `add(scheme: string, fileSystem: object<Package>, owner: owner)` | `handle<Package>` | `frame` | `invalid`, `stale` | Mounts a file system for the addresses of a scheme that no other file system reads, under an owner whose end removes it. |
 | `remove(fileSystem: handle<Package>)` | Nothing | `frame` | `stale` | Removes a file system, so no file system reads the addresses of its scheme. |
+
+## The context lighting2d
+
+The 2D lighting of the engine, which the built-in plugin `haylen.graphics2d` provides: the light that the nodes of a tree leave at a point. The lights of a scene are the components `light2d` and `occluder2d` of its nodes, which plugins add, change and remove through `haylen.nodes.Trees`, and a plugin lights a canvas of its own with `drawLight` and `drawOccluder` of `haylen.graphics2d.Canvases2D`.
+
+### `haylen.lighting2d.Lighting2D`
+
+A singleton service. The light of the nodes of the 2D trees, for the rules of a game that ask how bright a place is, such as a guard that sees only what is lit or a plant that grows in the light. The C++ layer calls it through `lighting2d::Lighting2DClient` and implements it through `lighting2d::Lighting2DProvider`.
+
+In Lua: Scripts hold the tree itself, which `illuminateNodes` of `haylen.lighting2d` takes, and never the keys that the contract names it by.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `illuminate(tree: u64, point: vec2, query: struct<Query>)` | `color` | `frame` | `notFound`, `invalid`, `unsupported` | Returns the light that the ambient light and the `light2d` components of the nodes of a tree that show leave at a point of the world, in the order of the tree and without normal maps, as the lit canvas that draws the tree shows it. |
+
+#### The struct `Lighting2D.Query` of lighting2d
+
+What asks for the light at a point.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ambient` | `color` | The light that the point has before any light, such as the ambient light of the canvas that draws the tree. |
+| `lightMask` | `u32` | The light mask of a draw at the point, in the lowest 8 bits, such as 1 for a draw that names none. |
+| `layer` | `i32` | The layer of a draw at the point. |
+| `shadows` | `bool` | Whether the occluders of the tree shade the point. |
 
 ## The context localization
 
