@@ -1428,6 +1428,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/xr/RuntimeImages.cpp
   src/xr/Session.cpp
   src/xr/SessionButton.cpp
+  src/xr/SessionsService.cpp
   src/xr/SimulatorRuntime.cpp
   src/xr/SimulatorSession.cpp
   src/xr/TrackingSource.cpp

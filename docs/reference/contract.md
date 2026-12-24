@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 362 of the contract.
+The engine follows version 363 of the contract.
 
 ## The context ai
 
@@ -18613,6 +18613,68 @@ In Lua: the module `haylen.xr` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(extension: object<Extension>, owner: owner)` | `handle<Extension>` | `frame` | `invalid`, `stale` | Adds an extension under an owner, whose end removes it. |
 | `remove(extension: handle<Extension>)` | Nothing | `frame` | `stale` | Removes an extension, which hears of no session anymore after it heard `stop` for every session that it started with. |
+
+### `haylen.xr.Sessions`
+
+A singleton service. The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read where the person and the spaces are in every frame and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, with its sources of input, its layers and its anchors. The C++ layer calls it through `xr::SessionsClient` and implements it through `xr::SessionsProvider`.
+
+In Lua: A script opens its sessions with `xr.requestSessionAsync` of `haylen.xr` and holds the `XrSession` itself, which offers more than this service.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getSupport(mode: enum<Runtime.Mode>, owner: owner, answered: callback<Runtime.Support>)` | Nothing | `frame` | `stale`, `unsupported` | Asks the runtimes whether they run sessions of a mode, the runtime added last first, and calls the callback once on the frame thread, at once or once the system answered, with `denied` or `unsupported` and the reasons of every runtime where none grants the mode. |
+| `open(options: struct<Options>, owner: owner, opened: callback<Opened>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Opens a session on the first runtime that grants its mode and calls the callback once on the frame thread, with the session once the system made it or with why there is none. It fails with `invalid` for an immersive session while another one is open, since the person sees one immersive world at a time. |
+| `list(sessions: sink<Info>)` | Nothing | `frame` | None | Writes the sessions of the app that have not ended, those that scripts and other plugins opened too, in the order they were asked for. |
+| `getInfo(session: handle<Session>)` | `struct<Info>` | `frame` | `stale` | Returns what a session is and the state that it has now. |
+| `getFrame(session: handle<Session>)` | `struct<Session.Frame>` | `frame` | `stale` | Returns the frame of the session that the app updates, which the engine reads in the stage `haylen.stage.input`, without a view before the first frame. |
+| `getView(session: handle<Session>, index: u32)` | `struct<Session.View>` | `frame` | `invalid`, `stale` | Returns a view of the frame that the app updates, such as an eye of a headset, in the space of the session. |
+| `locate(session: handle<Session>, space: enum<Session.Space>)` | `struct<Session.Location>` | `frame` | `stale`, `unsupported` | Tells where a space is in the space of the session at the moment that the frame shows, such as the head of the person as the space `viewer`. It fails with `unsupported` for a space that the runtime does not have and while the session does not run. |
+| `close(session: handle<Session>)` | Nothing | `frame` | `stale` | Asks the runtime to end a session, which reports `stopping` and then `ended` on the bus. |
+
+#### The enum `Sessions.Outcome` of xr
+
+How a request for a session ended.
+
+| Value | Description |
+| --- | --- |
+| `opened` | The system made the session. |
+| `denied` | The person or the system refused the mode to the app. |
+| `unsupported` | No runtime runs the mode, or the runtime lacks a feature that the session needs. |
+| `failed` | The runtime failed to open the session, or another immersive session opened first. |
+
+#### The struct `Sessions.Options` of xr
+
+The session to open.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mode` | `enum<Runtime.Mode>` | What the session shows. |
+| `hasSpace` | `bool` | Whether the session takes the space of `space`, while an inline session takes `viewer` and an immersive one `local` otherwise. |
+| `space` | `enum<Session.Space>` | The space that the poses of the views are in. |
+| `required` | `list<string>` | The features of the runtime that the session needs, by the names of the runtime, so a runtime without one of them refuses the session. |
+| `optional` | `list<string>` | The features that the session uses where the runtime has them. |
+
+#### The struct `Sessions.Opened` of xr
+
+The answer of a request for a session, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `outcome` | `enum<Outcome>` | How the request ended. |
+| `session` | `handle<Session>` | The session, or 0 when none opened. |
+| `message` | `string` | The sentence that says why no session opened, or an empty text. |
+
+#### The struct `Sessions.Info` of xr
+
+A session that the app or a plugin opened, whose text stays valid until the next call.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `session` | `handle<Session>` | The session, whose handle stays the same until it ends. |
+| `mode` | `enum<Runtime.Mode>` | What it shows. |
+| `space` | `enum<Session.Space>` | The space that the poses of its views are in. |
+| `state` | `enum<Session.State>` | Where it is in its life. |
+| `runtime` | `string` | The name of the runtime that runs it, such as `inline` or `openXr`. |
 
 ### `haylen.xr.SystemRuntime`
 

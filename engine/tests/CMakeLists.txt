@@ -827,6 +827,7 @@ set(HAYLEN_TEST_SOURCES
   viewport/ViewportTests.cpp
   xr/RigTests.cpp
   xr/SessionButtonTests.cpp
+  xr/XrSessionsServiceTests.cpp
   xr/XrTests.cpp
 )
 
@@ -968,7 +969,7 @@ haylen_enable_warnings(haylen-tests)
 haylen_enable_coverage(haylen-tests)
 
 # The plugins of the tests that are written in C11 and compile as C, so the tests prove that a plugin reaches the engine through the headers of the contract alone, which the engine tests and the Lua tests link.
-add_library(haylen-test-c-plugin STATIC data/contract/c-plugin/BuilderPlugin.c data/contract/c-plugin/CapePlugin.c data/contract/c-plugin/ConvertersPlugin.c data/contract/c-plugin/CounterPlugin.c data/contract/c-plugin/FollowBonePlugin.c data/contract/c-plugin/JinglePlugin.c data/contract/c-plugin/LanternPlugin.c data/contract/c-plugin/MarkersPlugin.c data/contract/c-plugin/MotionsPlugin.c data/contract/c-plugin/MufflePlugin.c data/contract/c-plugin/NotesPlugin.c data/contract/c-plugin/PackedPointsPlugin.c data/contract/c-plugin/PanelPlugin.c data/contract/c-plugin/PartiesPlugin.c data/contract/c-plugin/PatrolPlugin.c data/contract/c-plugin/PicturesPlugin.c data/contract/c-plugin/PilotPlugin.c data/contract/c-plugin/PuppetPlugin.c data/contract/c-plugin/StudioPlugin.c data/contract/c-plugin/TallyPlugin.c data/contract/c-plugin/TilesPlugin.c data/contract/c-plugin/TinyLanguage.c)
+add_library(haylen-test-c-plugin STATIC data/contract/c-plugin/BuilderPlugin.c data/contract/c-plugin/CapePlugin.c data/contract/c-plugin/ConvertersPlugin.c data/contract/c-plugin/CounterPlugin.c data/contract/c-plugin/FollowBonePlugin.c data/contract/c-plugin/JinglePlugin.c data/contract/c-plugin/LanternPlugin.c data/contract/c-plugin/MarkersPlugin.c data/contract/c-plugin/MotionsPlugin.c data/contract/c-plugin/MufflePlugin.c data/contract/c-plugin/NotesPlugin.c data/contract/c-plugin/PackedPointsPlugin.c data/contract/c-plugin/PanelPlugin.c data/contract/c-plugin/PartiesPlugin.c data/contract/c-plugin/PatrolPlugin.c data/contract/c-plugin/PicturesPlugin.c data/contract/c-plugin/PilotPlugin.c data/contract/c-plugin/PortalPlugin.c data/contract/c-plugin/PuppetPlugin.c data/contract/c-plugin/StudioPlugin.c data/contract/c-plugin/TallyPlugin.c data/contract/c-plugin/TilesPlugin.c data/contract/c-plugin/TinyLanguage.c)
 set_target_properties(haylen-test-c-plugin PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_include_directories(haylen-test-c-plugin PUBLIC "${CMAKE_CURRENT_LIST_DIR}/data/contract/c-plugin" PRIVATE "${HAYLEN_ENGINE_DIR}/include")
 haylen_enable_warnings(haylen-test-c-plugin)

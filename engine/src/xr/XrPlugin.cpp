@@ -6,6 +6,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -14,6 +15,7 @@
 #include "haylen/ui/Ui.hpp"
 #include "haylen/xr/ExtensionsClient.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
+#include "haylen/xr/SessionsClient.hpp"
 #include "haylen/xr/SystemRuntimeClient.hpp"
 #include "xr/SessionButton.hpp"
 
@@ -25,6 +27,7 @@ void XrPlugin::define(core::PluginDefinition& definition) {
     definition.provide(xr);
     definition.provide(RuntimesClient::kName, xr.getObject());
     definition.provide(ExtensionsClient::kName, xr.getExtensions().getObject());
+    definition.provide(SessionsClient::kName, sessionsService.getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(SystemRuntimeClient::kName, systemObject, core::PluginDefinition::Need::Optional);
     definition.require(input::DevicesClient::kName, devicesObject, core::PluginDefinition::Need::Optional);
@@ -36,6 +39,7 @@ void XrPlugin::define(core::PluginDefinition& definition) {
 
 void XrPlugin::start(core::Engine& engine) {
     xr.start(engine, core::LifetimesClient(lifetimesObject), input::DevicesClient(devicesObject));
+    sessionsService.start(xr, engine.getKernel().getLifetimes());
     inlineRuntime = std::make_unique<InlineRuntime>(engine);
     inlineHandle = xr.add(inlineRuntime->getClient(), 0);
     if (engine.getDevelopmentSession() != nullptr && engine.getConfig().debug.xrSimulator) {
@@ -66,6 +70,7 @@ void XrPlugin::stop(core::Engine&) {
     }
 
     xr.remove(std::exchange(inlineHandle, 0));
+    sessionsService.stop();
     xr.stop();
     simulatorRuntime.reset();
     inlineRuntime.reset();

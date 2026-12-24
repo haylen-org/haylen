@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `cd72ce8f7d06100cc5107de45c8ec5d1f1f6ec7898cf4472dd5e3c97d9a57a18`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `1ce30068300242199cda578a5899355aae1d9accdce4d66fb903db27602880ba`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -424,6 +424,48 @@ typedef struct HaylenXrExtensionFeature {
 // The id of the type of `HaylenXrExtensionFeature`, the hash of `haylen.xr.Extension.Feature`.
 static const uint64_t HAYLEN_XR_EXTENSION_FEATURE_TYPE = 0xCDB21D74C4AF9ADFULL;
 
+// How a request for a session ended.
+enum HaylenXrSessionsOutcome { HAYLEN_XR_SESSIONS_OUTCOME_OPENED = 0, HAYLEN_XR_SESSIONS_OUTCOME_DENIED = 1, HAYLEN_XR_SESSIONS_OUTCOME_UNSUPPORTED = 2, HAYLEN_XR_SESSIONS_OUTCOME_FAILED = 3 };
+
+// The session to open.
+typedef struct HaylenXrSessionsOptions {
+    HaylenStruct header;
+    uint32_t mode;
+    bool hasSpace;
+    uint32_t space;
+    const HaylenString* required;
+    size_t requiredCount;
+    const HaylenString* optional;
+    size_t optionalCount;
+} HaylenXrSessionsOptions;
+
+// The id of the type of `HaylenXrSessionsOptions`, the hash of `haylen.xr.Sessions.Options`.
+static const uint64_t HAYLEN_XR_SESSIONS_OPTIONS_TYPE = 0x993503FBAE4E0413ULL;
+
+// The answer of a request for a session, which stays valid while the callback runs.
+typedef struct HaylenXrSessionsOpened {
+    HaylenStruct header;
+    uint32_t outcome;
+    HaylenHandle session;
+    HaylenString message;
+} HaylenXrSessionsOpened;
+
+// The id of the type of `HaylenXrSessionsOpened`, the hash of `haylen.xr.Sessions.Opened`.
+static const uint64_t HAYLEN_XR_SESSIONS_OPENED_TYPE = 0x85CA6E1FF7A42C8AULL;
+
+// A session that the app or a plugin opened, whose text stays valid until the next call.
+typedef struct HaylenXrSessionsInfo {
+    HaylenStruct header;
+    HaylenHandle session;
+    uint32_t mode;
+    uint32_t space;
+    uint32_t state;
+    HaylenString runtime;
+} HaylenXrSessionsInfo;
+
+// The id of the type of `HaylenXrSessionsInfo`, the hash of `haylen.xr.Sessions.Info`.
+static const uint64_t HAYLEN_XR_SESSIONS_INFO_TYPE = 0x47DC4425B7969883ULL;
+
 // A runtime of XR, which a plugin adds to `Runtimes`: it tells whether it runs a mode of session and opens the sessions of that mode. The engine asks the runtimes in the order they were added, the last one first, so a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine.
 typedef struct HaylenXrRuntimeTable {
     // Returns the name of the runtime, such as `inline` or `webXr`, which the answers of the engine name.
@@ -609,6 +651,29 @@ typedef struct HaylenXrExtensionsTable {
     // Removes an extension, which hears of no session anymore after it heard `stop` for every session that it started with.
     HaylenResult (*remove)(void* self, HaylenHandle extension, HaylenError* error);
 } HaylenXrExtensionsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenXrSessionsTable`.
+static const char HAYLEN_XR_SESSIONS_SERVICE[] = "haylen.xr.Sessions";
+
+// The sessions of XR of the app for plugins, which ask whether a runtime runs a mode, open a session, read where the person and the spaces are in every frame and end the session. The bus tells of every change of the state of a session as `XrSessionStateChanged`, and an extension that the plugin adds to `Extensions` receives the session itself, with its sources of input, its layers and its anchors.
+typedef struct HaylenXrSessionsTable {
+    // Asks the runtimes whether they run sessions of a mode, the runtime added last first, and calls the callback once on the frame thread, at once or once the system answered, with `denied` or `unsupported` and the reasons of every runtime where none grants the mode.
+    HaylenResult (*getSupport)(void* self, uint32_t mode, HaylenOwner owner, HaylenCallback answered, HaylenError* error);
+    // Opens a session on the first runtime that grants its mode and calls the callback once on the frame thread, with the session once the system made it or with why there is none. It fails with `invalid` for an immersive session while another one is open, since the person sees one immersive world at a time.
+    HaylenResult (*open)(void* self, const HaylenXrSessionsOptions* options, HaylenOwner owner, HaylenCallback opened, HaylenError* error);
+    // Writes the sessions of the app that have not ended, those that scripts and other plugins opened too, in the order they were asked for.
+    void (*list)(void* self, HaylenSink sessions);
+    // Returns what a session is and the state that it has now.
+    HaylenResult (*getInfo)(void* self, HaylenHandle session, HaylenXrSessionsInfo* result, HaylenError* error);
+    // Returns the frame of the session that the app updates, which the engine reads in the stage `haylen.stage.input`, without a view before the first frame.
+    HaylenResult (*getFrame)(void* self, HaylenHandle session, HaylenXrSessionFrame* result, HaylenError* error);
+    // Returns a view of the frame that the app updates, such as an eye of a headset, in the space of the session.
+    HaylenResult (*getView)(void* self, HaylenHandle session, uint32_t index, HaylenXrSessionView* result, HaylenError* error);
+    // Tells where a space is in the space of the session at the moment that the frame shows, such as the head of the person as the space `viewer`. It fails with `unsupported` for a space that the runtime does not have and while the session does not run.
+    HaylenResult (*locate)(void* self, HaylenHandle session, uint32_t space, HaylenXrSessionLocation* result, HaylenError* error);
+    // Asks the runtime to end a session, which reports `stopping` and then `ended` on the bus.
+    HaylenResult (*close)(void* self, HaylenHandle session, HaylenError* error);
+} HaylenXrSessionsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenXrSystemRuntimeTable`.
 static const char HAYLEN_XR_SYSTEM_RUNTIME_SERVICE[] = "haylen.xr.SystemRuntime";

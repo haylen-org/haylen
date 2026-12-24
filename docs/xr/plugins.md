@@ -1,6 +1,6 @@
 # 🧩 XR in plugins
 
-This page covers how a plugin grows XR: a runtime of its own, such as the augmented reality of a phone, and the extensions that add features to the sessions of every runtime, such as features that a permission guards.
+This page covers how a plugin grows XR: a runtime of its own, such as the augmented reality of a phone, and the extensions that add features to the sessions of every runtime, such as features that a permission guards. It also shows how a plugin of any language opens a session.
 
 ## Runtimes of plugins
 
@@ -70,3 +70,38 @@ The plugin adds it once it starts, under an owner, as it adds a runtime.
 ```cpp
 handle = engine.getClient<haylen::xr::ExtensionsClient>().add(planes.getClient(), owner);
 ```
+
+## Sessions from plugins
+
+A plugin opens a session of XR through the service `haylen.xr.Sessions` of the plugin contract, such as a kit of doors that take the player into a headset or a language runtime. The call `getSupport` asks the runtimes for a mode as [`xr.sessionSupportAsync`](../lua-api/xr.md#xrsessionsupportasyncmode-options) does, and `open` asks for the session under an owner, which ends the session when it ends. Both answer once through their callback on the frame thread.
+
+```c
+static HaylenResult hearSession(void* user, const HaylenStruct* arguments, HaylenError* error) {
+    PortalState* state = (PortalState*)user;
+    const HaylenXrSessionsOpened* opened = (const HaylenXrSessionsOpened*)arguments;
+    (void)error;
+    if (opened->outcome == HAYLEN_XR_SESSIONS_OUTCOME_OPENED) {
+        state->session = opened->session;
+    } else {
+        showSentence(state, opened->message);
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult enterHeadset(PortalState* state, HaylenError* error) {
+    const HaylenXrSessionsTable* sessions = (const HaylenXrSessionsTable*)state->sessions.table;
+    const HaylenCallback opened = {hearSession, state, NULL};
+    const HaylenXrSessionsOptions options = {
+        .header.type = HAYLEN_XR_SESSIONS_OPTIONS_TYPE,
+        .mode = HAYLEN_XR_RUNTIME_MODE_IMMERSIVE_VR,
+        .hasSpace = true,
+        .space = HAYLEN_XR_SESSION_SPACE_LOCAL_FLOOR,
+    };
+    return sessions->open(state->sessions.self, &options, state->owner, opened, error);
+}
+```
+
+The outcome is `opened` with the handle of the session, `denied` when the person or the system refused the mode, `unsupported` when no runtime has the mode or a feature that the session needs, or `failed`, each with the sentence that says why. A second immersive session fails at once with `invalid`, since the person sees one immersive world at a time. A browser opens an immersive session only inside a gesture of the person, so a plugin asks for one from the press of a button.
+
+While the session runs, `getFrame` and `getView` answer the frame that the app updates, and `locate` tells where a space is, such as the head of the person as the space `viewer`. A plugin that moves something with the head reads it in the stage `haylen.stage.update`. The call `list` writes every session of the app, those of scripts too, and `close` ends one. A session that ended is `stale`, and the bus tells of every change of its state as the event `XrSessionStateChanged`. An [extension](#extensions) of the plugin receives the session itself, with its sources of input, its layers and its anchors.
