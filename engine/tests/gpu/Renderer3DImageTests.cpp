@@ -9621,31 +9621,32 @@ TEST_P(GpuRenderer3DTest, ShowsAndLightsTheWorldByTheSkyOfAShader) {
     EXPECT_EQ(late.differing, 0) << "The largest difference is " << late.largest << ".";
 }
 
-// A sky that its shader spins shows the same picture to a camera that turns with it, so its edge stays as sharp under temporal antialiasing as that of a sky that stands still.
+// A sky that its shader spins shows the same picture to a camera that turns with it, so its bars stay as sharp under temporal antialiasing as those of a sky that stands still. A history that misses the motion averages the bars with what lies between them, while it would lose too little of one lone edge, whose neighborhood clips most of the smear away.
 TEST_P(GpuRenderer3DTest, KeepsTheSkyOfAShaderSharpWhileItSpinsUnderTemporalAntialiasing) {
     if (!bakesEnvironments()) {
         GTEST_SKIP() << kNoEnvironments;
     }
 
-    // The faces along x are white and the others black, and the camera looks at the edge between two of them.
+    // White bars about 2 pixels wide stand about 8 pixels apart and turn by about 2 pixels in each frame.
     constexpr float kSpin = 1.5F;
     std::array<float, 24> colors{};
-    std::fill_n(colors.begin(), 8, 1.0F);
+    colors.fill(1.0F);
     lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Shader, .shader = graphics::Shader::parse(core::EmbeddedFiles::getSkyFacesShader()), .resolution = 16});
     sky.set("face_colors", colors);
     sky.set("brightness", std::array<float, 4>{1.0F, 0.0F, 0.0F, 0.0F});
     sky.set("spin", std::array<float, 1>{kSpin});
+    sky.set("bars", std::array<float, 1>{72.0F});
     world->setEnvironment(sky);
     camera.fieldOfView = math::Math::radians(40.0F);
     camera.clear = graphics3d::Camera3D::Clear::Environment;
     camera.samples = 1;
     camera.antialiasing = "temporal";
 
-    // The steps of the light along the rows, squared so that an edge that smears over its neighbors counts for less.
+    // The steps of the light along the rows, squared so that a bar that smears over its neighbors counts for less.
     // clang-format off
-    const auto measureEdge = [this] {
+    const auto measureBars = [this] {
         static_cast<void>(measureSparks([this](float) {
-            camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.25F + static_cast<float>(world->getTime()) * kSpin);
+            camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(world->getTime()) * kSpin);
             return camera;
         }));
 
@@ -9662,12 +9663,12 @@ TEST_P(GpuRenderer3DTest, KeepsTheSkyOfAShaderSharpWhileItSpinsUnderTemporalAnti
     // clang-format on
 
     world->setTimeScale(0.0F);
-    const float still = measureEdge();
+    const float still = measureBars();
     ASSERT_GT(still, 0.0F);
 
     const double before = world->getTime();
     world->setTimeScale(1.0F);
-    const float spinning = measureEdge();
+    const float spinning = measureBars();
     ASSERT_GT(world->getTime(), before);
     EXPECT_GT(spinning, still * kSharpShare);
 }
