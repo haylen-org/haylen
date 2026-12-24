@@ -38,7 +38,7 @@ Joint2D::Options JointValidator2D::check(Joint2D::Type type, const Joint2D::Opti
 
     Joint2D::Options checked = options;
     if (type == Joint2D::Type::Distance) {
-        checked.restLength = options.restLength > 0.0F ? options.restLength : math::Vec2::distance(options.point, secondPoint);
+        checked.restLength = options.restLength == 0.0F ? math::Vec2::distance(options.point, secondPoint) : options.restLength;
         checkRestLength(checked.restLength, pixelsPerMeter);
     }
 

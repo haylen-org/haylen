@@ -2410,7 +2410,7 @@ Makes a joint of the type between the bodies `first` and `second` of this world,
 | `lower`, `upper` | number | none | The limits of a hinge in radians, within 0.99 pi of zero, of a slider or a wheel in world units, and the shortest and longest length of a distance joint. Both or neither, and without them a hinge, a slider and a wheel are free. |
 | `motor` | table | off | The motor of a hinge, a slider, a wheel or a distance joint, and the most pull of a target or a motor joint, as [Motors](#motors) describes. |
 | `spring` | table | rigid | The spring of a fixed joint, a distance joint, a wheel, a target joint or a motor joint, as [Springs](#springs) describes. |
-| `restLength` | number | `0` | The rest length of a distance joint. Zero keeps the distance between its anchors. |
+| `restLength` | number | `0` | The rest length of a distance joint, which is not negative. Zero keeps the distance between its anchors. |
 | `collideConnected` | boolean | `false` | Lets the two bodies keep colliding with each other. |
 | `breakForce`, `breakTorque` | number | none | The force or the torque in world units that breaks the joint, as [Breaking joints](#breaking-joints) describes. |
 
@@ -2420,7 +2420,7 @@ These errors can happen, and the joint is not made:
 
 - A body that is destroyed or belongs to another world, or one body twice, raises `A joint needs live bodies of this world, and two different ones when it has a second body.`.
 - A filter joint without a second body raises `A filter joint needs a second body.`.
-- A distance joint shorter than 0.005 meters raises `A distance joint needs a rest length of at least 0.005 meters.`. That is 0.32 world units at the default 64 pixels per meter, so give a distance joint its anchors or a `restLength`.
+- A distance joint shorter than 0.005 meters or with a negative `restLength` raises `A distance joint needs a rest length of at least 0.005 meters.`. That is 0.32 world units at the default 64 pixels per meter, so give a distance joint its anchors or a `restLength`.
 - One limit without the other raises `A 2D joint takes both of its limits or neither.`.
 - Limits of a joint type without them raise `Only hinges, sliders, wheels and distance joints take limits.`.
 - Hinge limits beyond 0.99 pi radians or in the wrong order raise `A hinge needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.`, and other limits in the wrong order raise `A joint needs finite limits whose lower one is not above the upper one.`.
@@ -2549,7 +2549,7 @@ print(link.valid)
 | `angle` | number | read | The angle of a hinge from the pose at creation, in radians. |
 | `position` | number | read | The position of a slider along its axis, in world units. |
 | `length` | number | read | The distance between the anchors of a distance joint. |
-| `restLength` | number | read and write | The option `restLength` of a distance joint, which raises its error. |
+| `restLength` | number | read and write | The option `restLength` of a distance joint, which raises its error, also for 0. |
 | `lower`, `upper` | number | read | The limits of a hinge, a slider, a wheel or a distance joint, which [`joint:setLimits`](#jointsetlimitslower-upper) changes. |
 | `motor` | table | read and write | The option `motor` of a hinge, a slider, a wheel, a distance joint, a target joint or a motor joint. |
 | `motorForce` | number | read | The force the motor of a slider or a distance joint applied in the last step. |
@@ -4674,7 +4674,7 @@ Invalid input raises Lua errors with these messages.
 | `Only compounds have children.` | The property `shape.children` was read on another kind of shape. |
 | `A joint needs live bodies of this world, and two different ones when it has a second body.` | A body of a joint, or an end body of a rope, is destroyed, belongs to another world or is given twice. |
 | `A filter joint needs a second body.` | The method `world:addJoint()` got a filter joint to the world. |
-| `A distance joint needs a rest length of at least 0.005 meters.` | A distance joint has no `restLength` and anchors in about the same place, or a `restLength` that is too short. |
+| `A distance joint needs a rest length of at least 0.005 meters.` | A distance joint has no `restLength` and anchors in about the same place, or a `restLength` that is negative or too short. |
 | `A 2D joint takes both of its limits or neither.` | The method `world:addJoint()` got `lower` without `upper` or `upper` without `lower`. |
 | `Only hinges, sliders, wheels and distance joints take limits.` | The method `world:addJoint()` got limits for a joint type without them. |
 | `A hinge needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.` | A hinge got limits in the wrong order or beyond 0.99 pi radians. |

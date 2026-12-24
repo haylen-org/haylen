@@ -93,6 +93,10 @@ TEST_F(JointRuntime2DTest, RopesToTheWorldSlackAndLimitTheirLength) {
     rope.setRestLength(80.0F);
     EXPECT_NEAR(rope.getRestLength(), 80.0F, 1e-3F);
     EXPECT_THROW(rope.setRestLength(0.0F), std::invalid_argument);
+    for (const float refused : {-5.0F, std::numeric_limits<float>::quiet_NaN()}) {
+        EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Distance, hero, std::nullopt, {.secondPoint = math::Vec2{}, .restLength = refused})), std::invalid_argument);
+    }
+
     EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Distance, hero, std::nullopt, {.lower = 0.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Filter, hero, std::nullopt)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Fixed, hero, hero)), std::invalid_argument);
