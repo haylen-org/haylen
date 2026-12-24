@@ -2898,6 +2898,9 @@ TEST_F(Renderer3DTest, FillsTheGridOfAFogOnlyWhereItsLightShows) {
     lighting3d::Fog3D::Options options = fog.getOptions();
     options.volumetric = true;
     fog.setOptions(options);
+
+    // A view that already draws keeps its plain fog until the workers compiled the programs of the grid.
+    ASSERT_TRUE(fixture.frameUntil([this, plain] { return getGpu().getLastFrame().computePasses != plain; }));
     EXPECT_EQ(countAdded(), 1);
 
     options.scattering = 0.0F;
