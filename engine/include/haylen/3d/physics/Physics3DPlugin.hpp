@@ -139,6 +139,7 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
 
     // Worlds draw in the views of 3D, whose units are meters.
     void draw(debug::DebugDrawClient target) override;
+    void noteUndrawn(const PhysicsWorld3D& world);
 
     core::Engine* running = nullptr;
     BackendRegistry3D backends;
@@ -160,6 +161,7 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     std::shared_ptr<VehicleComponent3D> vehicle;
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
+    bool undrawnNoted = false;
 };
 
 } // namespace haylen::physics3d

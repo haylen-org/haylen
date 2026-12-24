@@ -122,6 +122,8 @@ class CppLayerWriter:
                 uses |= self.taken_uses(context, name, function)
         for event in holder.get("events", []):
             uses |= self.struct_uses(context, name, event) | CppLayerWriter.event_uses(event)
+        if "capabilities" in holder:
+            uses |= {"<optional>", '"haylen/core/ContractCapabilities.hpp"', *self.type_uses(context, name, CppLayerWriter.capabilities_type(holder))}
         absent = holder.get("absent")
         if absent is not None:
             uses |= {"<string>", '"haylen/core/ContractError.hpp"'}
@@ -162,6 +164,7 @@ class CppLayerWriter:
             "        return {table, self};",
             "    }",
             *(CppLayerWriter.missing_lines(holder) if category == "interface" else []),
+            *(self.mismatch_lines(context, holder) if "capabilities" in holder else []),
         ]
         for function in holder.get("functions", []):
             lines.append("")
@@ -184,6 +187,7 @@ class CppLayerWriter:
         name = holder["name"]
         provider = ContractNames.provider(name)
         table = ContractNames.c_type(context, name, "Table")
+        capable = "capabilities" in holder
         uses = {"<cstdint>", "<span>", '"haylen/contract/HaylenContract.h"', '"haylen/core/ContractGuard.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.client(name)}.hpp"'}
         for function in holder.get("functions", []):
             uses |= self.function_uses(context, name, function) | CppLayerWriter.left_out_uses(function)
@@ -195,6 +199,8 @@ class CppLayerWriter:
             if refused or self.refusable(context, name, provider, function) or ("optional" in function and self.releases(context, name, function)):
                 uses.add('"haylen/core/ContractArguments.hpp"')
                 uses |= {f'"{argument.interface.cpp_header()}"' for argument in self.arguments(context, name, function) if argument.interface is not None}
+        if capable:
+            uses.add("<type_traits>")
         lines = [
             "#pragma once",
             "",
@@ -211,7 +217,7 @@ class CppLayerWriter:
             f"    {provider}& operator=(const {provider}&) = delete;",
             "",
             "    [[nodiscard]] HaylenObject getObject() noexcept {",
-            "        return {&getTable(), this};",
+            "        return {table, this};" if capable else "        return {&getTable(), this};",
             "    }",
             "",
             "    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.",
@@ -221,7 +227,7 @@ class CppLayerWriter:
             "",
             "    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.",
             f"    [[nodiscard]] static {provider}* findProvider(HaylenObject object) noexcept {{",
-            f"        return object.table == &getTable() ? static_cast<{provider}*>(object.self) : nullptr;",
+            f"        return {'isOwn(object)' if capable else 'object.table == &getTable()'} ? static_cast<{provider}*>(object.self) : nullptr;",
             "    }",
             "",
             "    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.",
@@ -240,16 +246,30 @@ class CppLayerWriter:
             lines.append("")
         for function in functions:
             lines.append(f"    {self.provider_declaration(context, name, function)}")
-        lines += ["", "  protected:", f"    {provider}() = default;", "", "  private:"]
+        constructor = (
+            [
+                "    // Takes `this` of the final class that implements the interface, whose table leaves out every function that may be left out and that the class does not override.",
+                f"    template <typename Implementation> explicit {provider}(const Implementation* /*implementation*/) noexcept : table(&getTable<Implementation>()) {{}}",
+            ]
+            if capable
+            else [f"    {provider}() = default;"]
+        )
+        lines += ["", "  protected:", *constructor, "", "  private:"]
         for function in functions:
             lines += self.provider_entry(context, name, provider, function)
             lines.append("")
         entries = ", ".join(f".{function['name']} = &{provider}::{function['name']}Entry" for function in functions)
+        lines += (
+            CppLayerWriter.own_table_lines(provider, table, entries, functions)
+            if capable
+            else [
+                f"    [[nodiscard]] static const {table}& getTable() noexcept {{",
+                f"        static constexpr {table} table{{{entries}}};",
+                "        return table;",
+                "    }",
+            ]
+        )
         lines += [
-            f"    [[nodiscard]] static const {table}& getTable() noexcept {{",
-            f"        static constexpr {table} table{{{entries}}};",
-            "        return table;",
-            "    }",
             "};",
             "",
             f"}} // namespace haylen::{context}",
@@ -513,7 +533,8 @@ class CppLayerWriter:
         if fails:
             lines += [f"        const HaylenResult code = {call};", f'        failure.check(code, kName, "{function["name"]}");']
             for path in self.description.required_objects(context, owner, function["returns"]) if returned is not None else []:
-                lines.append(f'        failure.require(result{f".{path}" if path else ""}, kName, "{function["name"]}"{f', "{path}"' if path else ""});')
+                client = self.object_client(context, owner, function["returns"], path)
+                lines.append(f'        failure.requireWhole<{client}>(result{f".{path}" if path else ""}, kName, "{function["name"]}"{f', "{path}"' if path else ""});')
         elif returned is not None and not out:
             lines.append(f"        return {self.from_c(context, owner, returned, call)};")
         else:
@@ -522,6 +543,17 @@ class CppLayerWriter:
             lines.append(f"        return {self.from_c(context, owner, returned, 'result')};")
         lines.append("    }")
         return lines
+
+    def object_client(self, context: str, owner: str | None, value: dict[str, Any], path: str) -> str:
+        """The client of the object that a value holds at the path of its fields, or of the value itself for an empty path, as the code of `context` names it."""
+        holding = (context, owner)
+        parsed = ContractType.parse(value["type"])
+        for name in path.split(".") if path else []:
+            entry = self.description.resolve(*holding, parsed.argument if parsed is not None else "")
+            assert entry is not None
+            holding = (entry.context, entry.owner)
+            parsed = ContractType.parse(next(field["type"] for field in entry.data["fields"] if field["name"] == name))
+        return self.cpp_type(*holding, parsed, context)
 
     @staticmethod
     def left_out_uses(function: dict[str, Any]) -> set[str]:
@@ -562,6 +594,73 @@ class CppLayerWriter:
         for condition, missing in checks:
             lines += [f"        if ({condition}) {{", f"            return {CppLayerWriter.literal(missing)};", "        }"]
         return [*lines, "        return {};", "    }"]
+
+    @staticmethod
+    def own_table_lines(provider: str, table: str, entries: str, functions: list[dict[str, Any]]) -> list[str]:
+        """The tables of a provider whose interface has capabilities, one for each class that implements it, without the functions that the class leaves out."""
+        required = next(function["name"] for function in functions if "optional" not in function)
+        lines = [
+            "    // The table of every class holds the same required functions, by which the provider knows its own objects.",
+            "    [[nodiscard]] static bool isOwn(HaylenObject object) noexcept {",
+            f"        return object.table != nullptr && static_cast<const {table}*>(object.table)->{required} == &{provider}::{required}Entry;",
+            "    }",
+            "",
+            f"    template <typename Implementation> [[nodiscard]] static constexpr {table} makeTable() noexcept {{",
+            f"        {table} made{{{entries}}};",
+        ]
+        for function in functions:
+            if "optional" in function:
+                name = function["name"]
+                lines += [
+                    f"        if constexpr (requires {{ requires std::is_same_v<decltype(&Implementation::{name}), decltype(&{provider}::{name})>; }}) {{",
+                    f"            made.{name} = nullptr;",
+                    "        }",
+                ]
+        return [
+            *lines,
+            "        return made;",
+            "    }",
+            "",
+            f"    template <typename Implementation> [[nodiscard]] static const {table}& getTable() noexcept {{",
+            f"        static constexpr {table} made = makeTable<Implementation>();",
+            "        return made;",
+            "    }",
+            "",
+            f"    const {table}* table;",
+        ]
+
+    @staticmethod
+    def capabilities_type(holder: dict[str, Any]) -> ContractType | None:
+        return ContractType.parse(f"struct<{holder['capabilities']}>")
+
+    def mismatch_lines(self, context: str, holder: dict[str, Any]) -> list[str]:
+        """What a client says of a backend without each capability of its functions, and the function that finds where the table and the capabilities that the backend names disagree."""
+        core = ContractNames.scope(context, "core")
+        groups: dict[tuple[str, ...], list[str]] = {}
+        for function in holder["functions"]:
+            named = ContractDescription.capabilities_named(function)
+            if named:
+                groups.setdefault(tuple(named), []).append(function["name"])
+        used = {name for group in groups for name in group}
+        capabilities = self.cpp_type(context, holder["name"], CppLayerWriter.capabilities_type(holder))
+        lines = ["", "    // What a backend without a capability lacks, as the end of a sentence about the backend."]
+        for field in self.description.capabilities_of(context, holder):
+            if field["name"] in used:
+                lines.append(f"    static constexpr std::string_view kWithout{ContractNames.pascal(field['name'])} = {CppLayerWriter.literal(field['lacks'])};")
+        lines += [
+            "",
+            "    // Finds the first function that the table lacks for a capability that the backend names, or gives for one that it does not name.",
+            f"    [[nodiscard]] std::optional<{core}ContractCapabilities::Mismatch> findMismatch(const {capabilities}& capabilities) const noexcept {{",
+        ]
+        for group, names in groups.items():
+            condition = " || ".join(f"capabilities.{name}" for name in group)
+            entries = ", ".join(f'{{"{name}", table->{name} != nullptr}}' for name in names)
+            lines += [
+                f'        if (const auto found = {core}ContractCapabilities::find("{group[0]}", {condition}, {{{entries}}})) {{',
+                "            return found;",
+                "        }",
+            ]
+        return [*lines, "        return std::nullopt;", "    }"]
 
     @staticmethod
     def quoted(names: list[str]) -> str:

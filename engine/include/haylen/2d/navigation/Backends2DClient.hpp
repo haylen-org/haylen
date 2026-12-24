@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `8544dbbac9d42bd0dc35325d949148bb028e77f8f572005b3ac2a314d09e8145`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `4dac6ed65370ffc92cc3337bac9dc31ec0927af1c0205b067fb29f6d8ecfbe9c`.
 #pragma once
 
 #include <cstdint>
@@ -46,7 +46,7 @@ class Backends2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->find(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
-        failure.require(result, kName, "find");
+        failure.requireWhole<Backend2DClient>(result, kName, "find");
         return Backend2DClient(result);
     }
 

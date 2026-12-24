@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a979896a0de31f94fbfc9d7c9f6976204ca613001c57e410636dc0e5094ebebe`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e76192b13f2fcdeaa5070bcad57573cf643eec78afa57451805df6c7746a76d8`.
 #pragma once
 
 #include <array>
@@ -115,7 +115,7 @@ class StreamsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openVideo(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "openVideo");
-        failure.require(result, kName, "openVideo");
+        failure.requireWhole<VideoStreamClient>(result, kName, "openVideo");
         return VideoStreamClient(result);
     }
 
@@ -125,7 +125,7 @@ class StreamsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openAudio(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "openAudio");
-        failure.require(result, kName, "openAudio");
+        failure.requireWhole<AudioStreamClient>(result, kName, "openAudio");
         return AudioStreamClient(result);
     }
 

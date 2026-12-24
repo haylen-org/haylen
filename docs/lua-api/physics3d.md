@@ -14,6 +14,7 @@ The module has these functions. Each one is described in the section of what it 
 | --- | --- | --- |
 | [`physics3d.world(world, options)`](#physics3dworldworld-options) | The [`PhysicsWorld3D`](#physicsworld3d) of a world | [PhysicsWorld3D](#physicsworld3d) |
 | [`physics3d.backends()`](#physics3dbackends) | The names of the registered backends | [Backends and categories](#backends-and-categories) |
+| [`physics3d.capabilities(backend)`](#physics3dcapabilitiesbackend) | What a backend offers besides bodies | [Backends and categories](#backends-and-categories) |
 | [`physics3d.category(name)`](#physics3dcategoryname) | The bit of a collision category | [Backends and categories](#backends-and-categories) |
 | [`physics3d.categories()`](#physics3dcategories) | The names of the collision categories | [Backends and categories](#backends-and-categories) |
 | [`physics3d.newRayBatch(count)`](#physics3dnewraybatchcount) | A [`RayBatch3D`](#raybatch3d) | [RayBatch3D](#raybatch3d) |
@@ -273,6 +274,40 @@ local crate = physics3d.newBox({1, 1, 1}, {backend = 'acme'})
 world:addBody({shape = crate, position = {0, 2, 0}})
 ```
 
+#### physics3d.capabilities(backend)
+
+Returns a table that says what the worlds of a backend offer besides bodies, their steps and their events. The argument is the name of a backend, or nothing for the selected one, and a name that no backend has raises `No 3D physics backend is named "<name>". The registered backends are "<names>".`. The property `capabilities` of a world returns the same table for the backend of the world. The backend `jolt` offers everything. A call that needs what the backend of its world does not offer raises an error with the name of the backend, such as `The 3D physics backend "acme" simulates no joints.`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `joints` | boolean | Joints, chains, ragdolls and grabbers. |
+| `jointDrives` | boolean | Ragdolls that follow a pose, and the axes and the targets of joints. |
+| `articulations` | boolean | Articulations, which also need `ignoredPairs` and `shapeQueries`. |
+| `ignoredPairs` | boolean | Bodies that pass through each other, such as the links of an articulation. |
+| `rayQueries` | boolean | Ray casts, ray batches, sight, muffled noises, occluded sounds, grabbers and particles that hit the world. |
+| `shapeQueries` | boolean | Shape casts, overlaps, force fields, sight and explosions. |
+| `contactFilter` | boolean | [Contact rules](#contact-rules) and the contact listeners of C++. |
+| `characters` | boolean | Characters. |
+| `rigidCharacters` | boolean | Rigid characters. |
+| `wheeledVehicles` | boolean | Vehicles on wheels. |
+| `trackedVehicles` | boolean | Vehicles on tracks. |
+| `softBodies` | boolean | Cloth and other soft bodies. |
+| `buoyancy` | boolean | Force fields of the kind `buoyancy`. |
+| `snapshots` | boolean | The state hash of a world, and its states in [`haylen.snapshots`](snapshots.md). |
+| `mutableCompounds` | boolean | Compounds whose children a body adds, moves and removes. |
+| `motionLocks` | boolean | Bodies whose axes are locked. |
+| `motionQuality` | boolean | Fast bodies that never pass through what lies on their way. |
+| `combineRules` | boolean | Materials that combine by another rule than their average. |
+| `originShift` | boolean | Worlds that move to a new origin. |
+| `debugDrawing` | boolean | The debug drawing of the world. |
+
+```lua
+local world = physics3d.world(nodesWorld)
+if world.capabilities.softBodies then
+    world:addSoftBody({shape = cloth, position = {0, 4, 0}})
+end
+```
+
 #### physics3d.category(name)
 
 Returns the bit of a category that `physics3d.categories` of `haylen.json` names, 1 for the first name, 2 for the second, 4 for the third and so on. A name that the list lacks raises a sentence with the names it has.
@@ -499,6 +534,7 @@ other:decode(bytes)
 | `enhancedInternalEdgeRemoval` | boolean | read and write | The option `enhancedInternalEdgeRemoval`, which the bodies made from then on take. |
 | `hitThreshold` | number | read and write | The option `hitThreshold`. |
 | `backend` | string | read | The name of the backend that simulates the world. |
+| `capabilities` | table | read | What the backend of the world offers, as [`physics3d.capabilities`](#physics3dcapabilitiesbackend) describes. |
 | `lastStep` | number | read | The seconds of the last step of the world, 0 before its first step. |
 | `bodyCount` | integer | read | The bodies of the world. |
 | `activeBodyCount` | integer | read | The bodies that are awake. |
@@ -3230,6 +3266,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The mesh of the node <index> of the glTF file "<file>" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.` | Raised by `physics3d.newMesh`, as its section explains. |
 | `The 3D physics joint was destroyed.` | Raised by [Joint3D](#joint3d), as its section explains. |
 | `No 3D physics backend runs, so no 3D world can start. Take "haylen.physics3d.jolt" out of "engine.remove" in "haylen.json", or add a plugin with a backend of its own.` | The app removed the backend of the engine and brings no other. |
+| `The 3D physics backend "<name>" simulates no joints.` | A call or an option needs a [capability](#physics3dcapabilitiesbackend) that the backend of the world does not offer. The end of the sentence says what the backend lacks. |
 | `The 3D physics backend "<name>" that new worlds take is not registered. The registered backends are <names>.` | The `backend` of the `physics3d` section of `haylen.json` names a backend that no plugin adds. |
 | `The value of "physics3d.backend" in "haylen.json" must be the name of a 3D physics backend, such as "jolt".` | The key `backend` of the section holds another value. |
 | `The "physics3d" section of "haylen.json" must be an object of settings, such as <example>.` | The section holds another value. |

@@ -51,6 +51,7 @@ class FakeWriter:
             *(f"        {self.answer(context, name, function)};" for function in functions),
             "    };",
             "",
+            *([f"    {fake}() : {ContractNames.provider(name)}(this) {{}}", ""] if "capabilities" in holder else []),
             "    Answers answers;",
             "    std::vector<std::string_view> calls;",
         ]

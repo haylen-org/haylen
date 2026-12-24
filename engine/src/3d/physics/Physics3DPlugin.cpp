@@ -32,6 +32,7 @@
 #include "haylen/3d/physics/Ragdolls3DClient.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/Shapes3DClient.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicles3DClient.hpp"
@@ -42,6 +43,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -250,7 +252,22 @@ void Physics3DPlugin::draw(debug::DebugDrawClient target) {
         return;
     }
 
-    worlds.forEach([&target](const PhysicsWorld3D& world) { world.drawDebug(target); });
+    // clang-format off
+    worlds.forEach([this, &target](const PhysicsWorld3D& world) {
+        if (world.getCapabilities().debugDrawing) {
+            world.drawDebug(target);
+        } else {
+            noteUndrawn(world);
+        }
+    });
+    // clang-format on
+}
+
+// The log says once which backend leaves its worlds out of the drawing, since the drawing covers every world of the app.
+void Physics3DPlugin::noteUndrawn(const PhysicsWorld3D& world) {
+    if (!std::exchange(undrawnNoted, true)) {
+        core::Log::warning("The debug drawing \"physics3d\" leaves out the worlds of the 3D physics backend \"{}\", which {}.", world.getBackendName(), Simulation3DClient::kWithoutDebugDrawing);
+    }
 }
 
 } // namespace haylen::physics3d

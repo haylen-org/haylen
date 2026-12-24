@@ -54,6 +54,14 @@ class ContractGuard final {
             }
         }
 
+        // Fails a call like `require` for an object whose table leaves out a function that its interface requires.
+        template <typename Client> static void requireWhole(HaylenObject object, std::string_view holder, std::string_view function, std::string_view field = {}) {
+            require(object, holder, function, field);
+            if (const std::string_view missing = Client(object).findMissing(); !missing.empty()) {
+                throw ContractError(HAYLEN_RESULT_FAILED, "The call \"" + std::string(function) + "\" of \"" + std::string(holder) + "\" returned an object that is not whole. Its table needs " + std::string(missing) + " of \"" + std::string(Client::kName) + "\". Report it to the author of the plugin that provides it.");
+            }
+        }
+
         // Throws the failure of a call with its sentence, or with one that starts with the subject for a callee that gave none.
         [[noreturn]] void raise(HaylenResult result, const std::string& subject) const {
             if (kept == HAYLEN_RESULT_OK && !message.empty()) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `d565b9f3134db3addea7c275b12648fbfb13f4437907d648d91109c18ac61da8`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `5234d4dd5bb4b27f65e6d1483ab9794ddfc335694824fe7a9588bea18569e4a7`.
 #pragma once
 
 #include <array>
@@ -706,7 +706,7 @@ class NavMesh3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createCrowd(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createCrowd");
-        failure.require(result, kName, "createCrowd");
+        failure.requireWhole<Crowd3DClient>(result, kName, "createCrowd");
         return Crowd3DClient(result);
     }
 

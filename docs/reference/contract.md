@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 474 of the contract.
+The engine follows version 475 of the contract.
 
 ## The context ai
 
@@ -13879,6 +13879,33 @@ A child of a compound where it stands in the compound.
 | `position` | `vec3` | The position, in meters. |
 | `rotation` | `quat` | The rotation. |
 
+#### The struct `PhysicsCapabilities3D` of physics3d
+
+What a backend of 3D physics offers besides the bodies, their steps and their events, which every backend simulates. An app that asks for a capability that its backend does not name gets the error `unsupported`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `joints` | `bool` | The joints, which chains, ragdolls, grabbers and the joints of glTF files build on. |
+| `jointDrives` | `bool` | The rotations and the angular velocities that the motors of a joint drive and the axes of a six degrees joint, which ragdolls that follow a pose build on. |
+| `articulations` | `bool` | What the solver of the articulations of the engine reads of the bodies and the joints around a tree. |
+| `ignoredPairs` | `bool` | The pairs of bodies that pass through each other, such as the links of an articulation. |
+| `rayQueries` | `bool` | The casts of rays, which sight, grabbers and the occlusion of sounds build on. |
+| `shapeQueries` | `bool` | The casts and the overlaps of shapes, points and areas, which force fields, explosions and senses build on. |
+| `contactFilter` | `bool` | The listeners that refuse and change contacts inside the steps. |
+| `characters` | `bool` | The motions of characters. |
+| `rigidCharacters` | `bool` | The motions of characters that are dynamic bodies. |
+| `wheeledVehicles` | `bool` | The motions of vehicles on wheels. |
+| `trackedVehicles` | `bool` | The motions of vehicles on tracks. |
+| `softBodies` | `bool` | The soft bodies, such as cloth, with their templates. |
+| `buoyancy` | `bool` | The water that carries bodies, which force fields of the kind `buoyancy` build on. |
+| `snapshots` | `bool` | The saved states and the hashes of the whole world, which rollback needs. |
+| `mutableCompounds` | `bool` | The compounds whose children a body adds, moves and removes. |
+| `motionLocks` | `bool` | The motions that a body never makes, such as a turn around an axis. |
+| `motionQuality` | `bool` | The bodies that never pass through what lies on their way in one step. |
+| `combineRules` | `bool` | The rules by which the materials of two bodies combine, besides the average. |
+| `originShift` | `bool` | The move of the whole world to a new origin, which worlds larger than the floats hold need. |
+| `debugDrawing` | `bool` | The drawing of the shapes, soft bodies and joints. |
+
 ### `haylen.physics3d.Shape3D`
 
 An interface. A collision shape that a backend made for the bodies of its worlds, which many bodies share and which belongs to no world. The C++ layer calls it through `physics3d::Shape3DClient` and implements it through `physics3d::Shape3DProvider`.
@@ -14340,7 +14367,7 @@ A new tracked vehicle on its chassis.
 
 ### `haylen.physics3d.Simulation3D`
 
-An interface. The simulation of one 3D world, which a backend makes, in meters and seconds. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the queries, which the threads of a batch run side by side while nothing changes the simulation. A body, a joint and a soft body are handles that name them while they live and never name what comes after them. The C++ layer calls it through `physics3d::Simulation3DClient` and implements it through `physics3d::Simulation3DProvider`.
+An interface. The simulation of one 3D world, which a backend makes, in meters and seconds. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the queries, which the threads of a batch run side by side while nothing changes the simulation. A body, a joint and a soft body are handles that name them while they live and never name what comes after them. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`. The C++ layer calls it through `physics3d::Simulation3DClient` and implements it through `physics3d::Simulation3DProvider`.
 
 In Lua: The world calls its simulation on the threads of its steps and queries, where Lua never runs, and scripts reach the simulation through the worlds, bodies and joints of `haylen.physics3d`.
 
@@ -14348,15 +14375,15 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | --- | --- | --- | --- | --- |
 | `step(deltaSeconds: f32)` | `struct<StepReport>` | `any` | None | Advances the world by the time in the collision steps of its settings, allocating nothing once the lists of its events grew past the most events of a step. |
 | `readEvents(events: sink<ContactFilter3D.Contact>)` | Nothing | `any` | None | Writes the events of the last step into the sink, with those that came between the steps, such as a body that the app woke, by kind and then by bodies, so the same steps repeat the same order. |
-| `setContactFilter(filter: object<ContactFilter3D> or none)` | Nothing | `any` | None | Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps. |
+| `setContactFilter(filter: object<ContactFilter3D> or none)` | Nothing | `any` | `unsupported` | Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps. **Capability `contactFilter`.** A backend that names it gives the function, and every other one leaves it out. |
 | `configure(options: struct<Settings>)` | Nothing | `any` | `unsupported` | Takes the settings that change while the world lives, the gravity, the steps, the sleep and the tuning of contacts, while the limits keep the values that the simulation was made with. |
 | `getStats()` | `struct<Stats>` | `any` | None | Returns what the world holds and what its last step cost. |
-| `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | None | Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters. |
-| `shiftOrigin(offset: vec3)` | Nothing | `any` | None | Moves every body, soft body and character by the opposite of the offset, so the point at the offset becomes the origin, without waking a body or changing a velocity. |
-| `computeStateHash()` | `u64` | `any` | None | Hashes the whole state that the simulation advances bit for bit. |
-| `saveState(bytes: sink<StatePiece3D>)` | Nothing | `any` | None | Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the sink, in pieces that the caller appends in order. |
-| `restoreState(state: bytes)` | `bool` | `any` | None | Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. |
-| `computeLayoutHash()` | `u64` | `any` | None | Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same. |
+| `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | `invalid`, `unsupported` | Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters. **Capability `debugDrawing`.** A backend that names it gives the function, and every other one leaves it out. |
+| `shiftOrigin(offset: vec3)` | Nothing | `any` | `unsupported` | Moves every body, soft body and character by the opposite of the offset, so the point at the offset becomes the origin, without waking a body or changing a velocity. **Capability `originShift`.** A backend that names it gives the function, and every other one leaves it out. |
+| `computeStateHash()` | `u64` | `any` | `unsupported` | Hashes the whole state that the simulation advances bit for bit. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
+| `saveState(bytes: sink<StatePiece3D>)` | Nothing | `any` | `unsupported` | Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the sink, in pieces that the caller appends in order. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
+| `restoreState(state: bytes)` | `bool` | `any` | `unsupported` | Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
+| `computeLayoutHash()` | `u64` | `any` | `unsupported` | Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
 | `addBody(options: struct<BodyOptions>)` | `handle<Body>` | `any` | `invalid`, `unsupported` | Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot hold it, and returns 0 when the world holds `maxBodies` already. |
 | `destroyBody(body: handle<Body>)` | Nothing | `any` | None | Destroys a body with its joints. |
 | `isBodyValid(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body lives. |
@@ -14365,10 +14392,10 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `getBodySlot(body: handle<Body>)` | `u64` | `any` | None | Returns the slot of a body below `maxBodies`, where the world keeps its data of the body. |
 | `getBodyType(body: handle<Body>)` | `enum<BodyType>` | `any` | None | Returns how a body moves. |
 | `setBodyType(body: handle<Body>, value: enum<BodyType>)` | Nothing | `any` | None | Changes how a body moves. |
-| `getMotionQuality(body: handle<Body>)` | `enum<MotionQuality>` | `any` | None | Returns how a body moves through what lies on its way. |
-| `setMotionQuality(body: handle<Body>, value: enum<MotionQuality>)` | Nothing | `any` | None | Changes how a body moves through what lies on its way. |
-| `getMotionLocks(body: handle<Body>)` | `struct<MotionLocks>` | `any` | None | Returns the locked axes of a body. |
-| `setMotionLocks(body: handle<Body>, value: struct<MotionLocks>)` | Nothing | `any` | `unsupported` | Locks the axes of a body. |
+| `getMotionQuality(body: handle<Body>)` | `enum<MotionQuality>` | `any` | None | Returns how a body moves through what lies on its way. **Capability `motionQuality`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setMotionQuality(body: handle<Body>, value: enum<MotionQuality>)` | Nothing | `any` | `unsupported` | Changes how a body moves through what lies on its way. **Capability `motionQuality`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getMotionLocks(body: handle<Body>)` | `struct<MotionLocks>` | `any` | None | Returns the locked axes of a body. **Capability `motionLocks`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setMotionLocks(body: handle<Body>, value: struct<MotionLocks>)` | Nothing | `any` | `unsupported` | Locks the axes of a body. **Capability `motionLocks`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getBodyTransform(body: handle<Body>)` | `struct<BodyTransform3D>` | `any` | None | Returns where a body stands. |
 | `setBodyTransform(body: handle<Body>, value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a body at once. |
 | `moveBody(body: handle<Body>, target: struct<BodyTransform3D>, seconds: f32)` | Nothing | `any` | `unsupported` | Moves a kinematic or dynamic body to a transform over the seconds through its velocities. |
@@ -14381,92 +14408,92 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `hasBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | `bool` | `any` | None | Returns a switch of a body. |
 | `enableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body on. |
 | `disableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body off. |
-| `getCombineRule(body: handle<Body>, which: enum<BodyMaterial>)` | `enum<CombineRule>` | `any` | None | Returns how a part of the material of a body combines. |
-| `setCombineRule(body: handle<Body>, which: enum<BodyMaterial>, value: enum<CombineRule>)` | Nothing | `any` | None | Changes how a part of the material of a body combines. |
+| `getCombineRule(body: handle<Body>, which: enum<BodyMaterial>)` | `enum<CombineRule>` | `any` | None | Returns how a part of the material of a body combines. **Capability `combineRules`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setCombineRule(body: handle<Body>, which: enum<BodyMaterial>, value: enum<CombineRule>)` | Nothing | `any` | `unsupported` | Changes how a part of the material of a body combines. **Capability `combineRules`.** A backend that names it gives the function, and every other one leaves it out. |
 | `resetMass(body: handle<Body>)` | Nothing | `any` | None | Forgets the mass, inertia and center of mass that were set, so the body takes them from its shape again. |
-| `getVelocityAt(body: handle<Body>, point: vec3)` | `vec3` | `any` | None | Returns the velocity of the point of a body in the world. |
-| `getBodyInverseInertia(body: handle<Body>)` | `mat3` | `any` | None | Returns the inverse inertia of a dynamic body in the axes of the world, with nothing on the axes that its locks hold. |
+| `getVelocityAt(body: handle<Body>, point: vec3)` | `vec3` | `any` | `unsupported` | Returns the velocity of the point of a body in the world. **Optional.** Without it, a call fails with `unsupported`: "The world works the velocity out from the velocities and the center of mass of the body." |
+| `getBodyInverseInertia(body: handle<Body>)` | `mat3` | `any` | `unsupported` | Returns the inverse inertia of a dynamic body in the axes of the world, with nothing on the axes that its locks hold. **Capability `articulations`.** A backend that names it gives the function, and every other one leaves it out. |
 | `pushBody(body: handle<Body>, push: struct<Push>)` | Nothing | `any` | `unsupported` | Pushes a body. |
 | `getBodyBounds(body: handle<Body>)` | `box3d` | `any` | None | Returns the box that holds a body. |
-| `applyBuoyancy(body: handle<Body>, water: struct<Water>)` | `bool` | `any` | `unsupported` | Floats a dynamic body for the next step and tells whether any of it lies under the surface. |
-| `takeBodyForces(body: handle<Body>)` | `struct<Forces>` | `any` | None | Takes the force and the torque that pushes gave a dynamic body for the next step and clears them, so a helper that moves the body applies them itself. |
-| `addIgnoredPair(first: handle<Body>, second: handle<Body>)` | Nothing | `any` | None | Lets two bodies pass through each other until the pair is removed as often as it was added. |
-| `removeIgnoredPair(first: handle<Body>, second: handle<Body>)` | Nothing | `any` | None | Removes a pair that `addIgnoredPair` added once. |
-| `readJointRows(body: handle<Body>, rows: sink<JointRow>)` | Nothing | `any` | None | Writes the degrees that the enabled joints of a body hold it at, in the order of the slots of the joints, so the solve of an articulation that the body carries holds them with the mass of the whole tree. |
-| `markJointSolved(joint: handle<Joint>, load: struct<Forces>)` | Nothing | `any` | `unsupported` | Tells the world that the solve of an articulation held the joint in this step with the load, so the next step leaves the joint out and reports that load. |
+| `applyBuoyancy(body: handle<Body>, water: struct<Water>)` | `bool` | `any` | `unsupported` | Floats a dynamic body for the next step and tells whether any of it lies under the surface. **Capability `buoyancy`.** A backend that names it gives the function, and every other one leaves it out. |
+| `takeBodyForces(body: handle<Body>)` | `struct<Forces>` | `any` | `unsupported` | Takes the force and the torque that pushes gave a dynamic body for the next step and clears them, so a helper that moves the body applies them itself. **Capability `articulations`.** A backend that names it gives the function, and every other one leaves it out. |
+| `addIgnoredPair(first: handle<Body>, second: handle<Body>)` | Nothing | `any` | `unsupported` | Lets two bodies pass through each other until the pair is removed as often as it was added. **Capability `ignoredPairs`.** A backend that names it gives the function, and every other one leaves it out. |
+| `removeIgnoredPair(first: handle<Body>, second: handle<Body>)` | Nothing | `any` | None | Removes a pair that `addIgnoredPair` added once. **Capability `ignoredPairs`.** A backend that names it gives the function, and every other one leaves it out. |
+| `readJointRows(body: handle<Body>, rows: sink<JointRow>)` | Nothing | `any` | `unsupported` | Writes the degrees that the enabled joints of a body hold it at, in the order of the slots of the joints, so the solve of an articulation that the body carries holds them with the mass of the whole tree. **Capability `articulations`.** A backend that names it gives the function, and every other one leaves it out. |
+| `markJointSolved(joint: handle<Joint>, load: struct<Forces>)` | Nothing | `any` | `unsupported` | Tells the world that the solve of an articulation held the joint in this step with the load, so the next step leaves the joint out and reports that load. **Capability `articulations`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getBodyEvents(body: handle<Body>)` | `struct<Events>` | `any` | None | Returns the events that a body reports. |
 | `setBodyEvents(body: handle<Body>, value: struct<Events>)` | Nothing | `any` | `unsupported` | Changes the events that a body reports. |
 | `getBodyFilter(body: handle<Body>)` | `struct<Filter>` | `any` | None | Returns which bodies a body collides with. |
 | `setBodyFilter(body: handle<Body>, value: struct<Filter>)` | Nothing | `any` | `unsupported` | Changes which bodies a body collides with. |
 | `getBodyShape(body: handle<Body>)` | `object<Shape3D>` | `any` | `failed` | Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases. |
 | `setBodyShape(body: handle<Body>, shape: object<Shape3D>, change: struct<ShapeChange>)` | Nothing | `any` | `invalid`, `unsupported` | Gives a body another shape of this backend and wakes the bodies around the shape before and the new one, or only those around the part that changed. |
-| `getChildCount(body: handle<Body>)` | `u64` | `any` | None | Returns the children of the own copy of a mutable compound of a body. |
-| `addChild(body: handle<Body>, child: struct<ShapeChild3D>)` | `u64` | `any` | `invalid`, `unsupported` | Adds a child to the own copy of a mutable compound of a body and returns its index. |
-| `removeChild(body: handle<Body>, index: u64)` | Nothing | `any` | None | Removes a child of the own copy of a mutable compound of a body. |
-| `setChildTransform(body: handle<Body>, index: u64, value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a child of the own copy of a mutable compound of a body. |
-| `addJoint(options: struct<JointOptions>)` | `handle<Joint>` | `any` | `invalid`, `unsupported` | Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it. |
-| `destroyJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint, with the gears and the racks and pinions that follow it. |
-| `isJointValid(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint lives. |
-| `getJointType(joint: handle<Joint>)` | `enum<JointType>` | `any` | None | Returns what a joint holds. |
-| `getJointBodies(joint: handle<Joint>)` | `struct<JointBodies>` | `any` | None | Returns the bodies of a joint. |
-| `isJointEnabled(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint holds its bodies. |
-| `enableJoint(joint: handle<Joint>)` | Nothing | `any` | None | Lets a joint hold its bodies. |
-| `disableJoint(joint: handle<Joint>)` | Nothing | `any` | None | Lets a joint free its bodies. |
-| `getJointPriority(joint: handle<Joint>)` | `i32` | `any` | None | Returns the order that a joint solves in. |
-| `setJointPriority(joint: handle<Joint>, value: i32)` | Nothing | `any` | None | Changes the order that a joint solves in. |
-| `getJointLoad(joint: handle<Joint>)` | `struct<Load>` | `any` | None | Returns the force and torque that held a joint in the last step. |
-| `getJointValue(joint: handle<Joint>, which: enum<JointValue>)` | `f32` | `any` | None | Returns a number of a joint. |
-| `setJointValue(joint: handle<Joint>, which: enum<JointValue>, value: f32)` | Nothing | `any` | None | Sets a number of a joint. |
-| `setJointLimits(joint: handle<Joint>, lower: f32, upper: f32)` | Nothing | `any` | None | Sets both limits of a joint. |
-| `getLimitSpring(joint: handle<Joint>)` | `struct<Spring>` | `any` | None | Returns the spring of the limits of a joint. |
-| `setLimitSpring(joint: handle<Joint>, value: struct<Spring>)` | Nothing | `any` | `unsupported` | Changes the spring of the limits of a joint. |
-| `getJointMotor(joint: handle<Joint>, slot: enum<MotorSlot>)` | `struct<Motor>` | `any` | None | Returns a motor of a joint. |
-| `setJointMotor(joint: handle<Joint>, slot: enum<MotorSlot>, value: struct<Motor>)` | Nothing | `any` | `unsupported` | Changes a motor of a joint. |
-| `getTargetRotation(joint: handle<Joint>)` | `quat` | `any` | None | Returns the rotation that the motors of a joint drive. |
-| `setTargetRotation(joint: handle<Joint>, value: quat)` | Nothing | `any` | None | Changes the rotation that the motors of a joint drive. |
-| `getTargetAngularVelocity(joint: handle<Joint>)` | `vec3` | `any` | None | Returns the angular velocity that the motors of a joint drive. |
-| `setTargetAngularVelocity(joint: handle<Joint>, value: vec3)` | Nothing | `any` | None | Changes the angular velocity that the motors of a joint drive. |
-| `getJointAxis(joint: handle<Joint>, axis: enum<JointAxis>)` | `struct<AxisSettings>` | `any` | None | Returns how a six degrees joint holds an axis. |
-| `setJointAxis(joint: handle<Joint>, axis: enum<JointAxis>, value: struct<AxisSettings>)` | Nothing | `any` | `unsupported` | Changes how a six degrees joint holds an axis. |
-| `createCharacter(options: struct<CharacterMotion3D.Options>)` | `object<CharacterMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a character of options that the character checked, which collides with the bodies whose category its mask takes and with the other characters of the simulation. |
-| `createRigidCharacter(options: struct<RigidCharacterMotion3D.Options>)` | `object<RigidCharacterMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a rigid character of options that the character checked, a dynamic body with its rotation locked. |
-| `createWheeledVehicle(chassis: handle<Body>, options: struct<WheeledVehicleMotion3D.Options>)` | `object<WheeledVehicleMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a wheeled vehicle of options that the vehicle checked on its chassis, a dynamic body that then belongs to the vehicle. |
-| `createTrackedVehicle(chassis: handle<Body>, options: struct<TrackedVehicleMotion3D.Options>)` | `object<TrackedVehicleMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a tracked vehicle of options that the vehicle checked on its chassis. |
-| `addSoftBody(options: struct<SoftBodyOptions>)` | `handle<SoftBody>` | `any` | `invalid`, `unsupported` | Makes a soft body of options that the world checked and returns 0 when the world holds `maxBodies` already, which never reaches the queries, the events or the contact filter. |
-| `destroySoftBody(softBody: handle<SoftBody>)` | Nothing | `any` | None | Destroys a soft body. |
-| `isSoftBodyValid(softBody: handle<SoftBody>)` | `bool` | `any` | None | Tells whether a soft body lives. |
-| `getSoftBodyBounds(softBody: handle<SoftBody>)` | `box3d` | `any` | None | Returns the box that holds a soft body. |
-| `isSoftBodyAwake(softBody: handle<SoftBody>)` | `bool` | `any` | None | Tells whether a soft body is awake. |
-| `wakeSoftBody(softBody: handle<SoftBody>)` | Nothing | `any` | None | Wakes a soft body. |
-| `sleepSoftBody(softBody: handle<SoftBody>)` | Nothing | `any` | None | Puts a soft body to sleep. |
-| `getSoftBodyIterations(softBody: handle<SoftBody>)` | `i32` | `any` | None | Returns the steps of the solver of a soft body. |
-| `setSoftBodyIterations(softBody: handle<SoftBody>, value: i32)` | Nothing | `any` | None | Changes the steps of the solver of a soft body. |
-| `getSoftBodyValue(softBody: handle<SoftBody>, which: enum<SoftBodyValue>)` | `f32` | `any` | None | Returns a number of a soft body. |
-| `setSoftBodyValue(softBody: handle<SoftBody>, which: enum<SoftBodyValue>, value: f32)` | Nothing | `any` | None | Sets a number of a soft body. |
-| `getSoftBodyFilter(softBody: handle<SoftBody>)` | `struct<Filter>` | `any` | None | Returns which bodies a soft body collides with. |
-| `setSoftBodyFilter(softBody: handle<SoftBody>, value: struct<Filter>)` | Nothing | `any` | `unsupported` | Changes which bodies a soft body collides with. |
-| `readSoftBodyVertices(softBody: handle<SoftBody>, which: enum<VertexData>, values: view)` | Nothing | `any` | None | Copies three numbers of each vertex of a soft body into the view. |
-| `writeSoftBodyVelocities(softBody: handle<SoftBody>, values: view)` | Nothing | `any` | None | Gives the vertices of a soft body the velocities of the view, three numbers each. |
-| `isSoftBodyVertexPinned(softBody: handle<SoftBody>, vertex: u32)` | `bool` | `any` | None | Tells whether a vertex of a soft body is pinned. |
-| `pinSoftBodyVertex(softBody: handle<SoftBody>, vertex: u32)` | Nothing | `any` | None | Pins a vertex of a soft body, which stops. |
-| `unpinSoftBodyVertex(softBody: handle<SoftBody>, vertex: u32)` | Nothing | `any` | None | Frees a pinned vertex of a soft body, which takes its share of the mass of the template. |
-| `moveSoftBodyVertex(softBody: handle<SoftBody>, vertex: u32, target: vec3, seconds: f32)` | Nothing | `any` | None | Gives a pinned vertex the velocity that takes it to the target in the seconds. |
-| `blowSoftBody(softBody: handle<SoftBody>, air: struct<Air>)` | Nothing | `any` | `unsupported` | Drags the faces of an awake soft body toward the velocity of the air for the next step, each by the part of its area that faces the air. |
-| `skinSoftBody(softBody: handle<SoftBody>, skin: struct<Skin>)` | Nothing | `any` | `unsupported` | Skins the vertices of a soft body by the matrices of its joints in the world. |
-| `collectSoftBodies(box: box3d, mask: u32, softBodies: sink<SoftBodyEntry>)` | Nothing | `any` | None | Writes the soft bodies whose bounds overlap the box and whose category the mask takes into the sink. |
+| `getChildCount(body: handle<Body>)` | `u64` | `any` | None | Returns the children of the own copy of a mutable compound of a body. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
+| `addChild(body: handle<Body>, child: struct<ShapeChild3D>)` | `u64` | `any` | `invalid`, `unsupported` | Adds a child to the own copy of a mutable compound of a body and returns its index. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
+| `removeChild(body: handle<Body>, index: u64)` | Nothing | `any` | `unsupported` | Removes a child of the own copy of a mutable compound of a body. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setChildTransform(body: handle<Body>, index: u64, value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a child of the own copy of a mutable compound of a body. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
+| `addJoint(options: struct<JointOptions>)` | `handle<Joint>` | `any` | `invalid`, `unsupported` | Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `destroyJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint, with the gears and the racks and pinions that follow it. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `isJointValid(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint lives. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getJointType(joint: handle<Joint>)` | `enum<JointType>` | `any` | None | Returns what a joint holds. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getJointBodies(joint: handle<Joint>)` | `struct<JointBodies>` | `any` | None | Returns the bodies of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `isJointEnabled(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint holds its bodies. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `enableJoint(joint: handle<Joint>)` | Nothing | `any` | None | Lets a joint hold its bodies. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `disableJoint(joint: handle<Joint>)` | Nothing | `any` | None | Lets a joint free its bodies. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getJointPriority(joint: handle<Joint>)` | `i32` | `any` | None | Returns the order that a joint solves in. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setJointPriority(joint: handle<Joint>, value: i32)` | Nothing | `any` | None | Changes the order that a joint solves in. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getJointLoad(joint: handle<Joint>)` | `struct<Load>` | `any` | None | Returns the force and torque that held a joint in the last step. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getJointValue(joint: handle<Joint>, which: enum<JointValue>)` | `f32` | `any` | None | Returns a number of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setJointValue(joint: handle<Joint>, which: enum<JointValue>, value: f32)` | Nothing | `any` | None | Sets a number of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setJointLimits(joint: handle<Joint>, lower: f32, upper: f32)` | Nothing | `any` | None | Sets both limits of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getLimitSpring(joint: handle<Joint>)` | `struct<Spring>` | `any` | None | Returns the spring of the limits of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setLimitSpring(joint: handle<Joint>, value: struct<Spring>)` | Nothing | `any` | `unsupported` | Changes the spring of the limits of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getJointMotor(joint: handle<Joint>, slot: enum<MotorSlot>)` | `struct<Motor>` | `any` | None | Returns a motor of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setJointMotor(joint: handle<Joint>, slot: enum<MotorSlot>, value: struct<Motor>)` | Nothing | `any` | `unsupported` | Changes a motor of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getTargetRotation(joint: handle<Joint>)` | `quat` | `any` | `unsupported` | Returns the rotation that the motors of a joint drive. **Capability `jointDrives`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setTargetRotation(joint: handle<Joint>, value: quat)` | Nothing | `any` | `unsupported` | Changes the rotation that the motors of a joint drive. **Capability `jointDrives`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getTargetAngularVelocity(joint: handle<Joint>)` | `vec3` | `any` | `unsupported` | Returns the angular velocity that the motors of a joint drive. **Capability `jointDrives`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setTargetAngularVelocity(joint: handle<Joint>, value: vec3)` | Nothing | `any` | `unsupported` | Changes the angular velocity that the motors of a joint drive. **Capability `jointDrives`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getJointAxis(joint: handle<Joint>, axis: enum<JointAxis>)` | `struct<AxisSettings>` | `any` | `unsupported` | Returns how a six degrees joint holds an axis. **Capability `jointDrives`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setJointAxis(joint: handle<Joint>, axis: enum<JointAxis>, value: struct<AxisSettings>)` | Nothing | `any` | `unsupported` | Changes how a six degrees joint holds an axis. **Capability `jointDrives`.** A backend that names it gives the function, and every other one leaves it out. |
+| `createCharacter(options: struct<CharacterMotion3D.Options>)` | `object<CharacterMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a character of options that the character checked, which collides with the bodies whose category its mask takes and with the other characters of the simulation. **Capability `characters`.** A backend that names it gives the function, and every other one leaves it out. |
+| `createRigidCharacter(options: struct<RigidCharacterMotion3D.Options>)` | `object<RigidCharacterMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a rigid character of options that the character checked, a dynamic body with its rotation locked. **Capability `rigidCharacters`.** A backend that names it gives the function, and every other one leaves it out. |
+| `createWheeledVehicle(chassis: handle<Body>, options: struct<WheeledVehicleMotion3D.Options>)` | `object<WheeledVehicleMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a wheeled vehicle of options that the vehicle checked on its chassis, a dynamic body that then belongs to the vehicle. **Capability `wheeledVehicles`.** A backend that names it gives the function, and every other one leaves it out. |
+| `createTrackedVehicle(chassis: handle<Body>, options: struct<TrackedVehicleMotion3D.Options>)` | `object<TrackedVehicleMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a tracked vehicle of options that the vehicle checked on its chassis. **Capability `trackedVehicles`.** A backend that names it gives the function, and every other one leaves it out. |
+| `addSoftBody(options: struct<SoftBodyOptions>)` | `handle<SoftBody>` | `any` | `invalid`, `unsupported` | Makes a soft body of options that the world checked and returns 0 when the world holds `maxBodies` already, which never reaches the queries, the events or the contact filter. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `destroySoftBody(softBody: handle<SoftBody>)` | Nothing | `any` | None | Destroys a soft body. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `isSoftBodyValid(softBody: handle<SoftBody>)` | `bool` | `any` | None | Tells whether a soft body lives. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getSoftBodyBounds(softBody: handle<SoftBody>)` | `box3d` | `any` | None | Returns the box that holds a soft body. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `isSoftBodyAwake(softBody: handle<SoftBody>)` | `bool` | `any` | None | Tells whether a soft body is awake. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `wakeSoftBody(softBody: handle<SoftBody>)` | Nothing | `any` | None | Wakes a soft body. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `sleepSoftBody(softBody: handle<SoftBody>)` | Nothing | `any` | None | Puts a soft body to sleep. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getSoftBodyIterations(softBody: handle<SoftBody>)` | `i32` | `any` | None | Returns the steps of the solver of a soft body. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setSoftBodyIterations(softBody: handle<SoftBody>, value: i32)` | Nothing | `any` | None | Changes the steps of the solver of a soft body. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getSoftBodyValue(softBody: handle<SoftBody>, which: enum<SoftBodyValue>)` | `f32` | `any` | None | Returns a number of a soft body. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setSoftBodyValue(softBody: handle<SoftBody>, which: enum<SoftBodyValue>, value: f32)` | Nothing | `any` | None | Sets a number of a soft body. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `getSoftBodyFilter(softBody: handle<SoftBody>)` | `struct<Filter>` | `any` | None | Returns which bodies a soft body collides with. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `setSoftBodyFilter(softBody: handle<SoftBody>, value: struct<Filter>)` | Nothing | `any` | `unsupported` | Changes which bodies a soft body collides with. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `readSoftBodyVertices(softBody: handle<SoftBody>, which: enum<VertexData>, values: view)` | Nothing | `any` | None | Copies three numbers of each vertex of a soft body into the view. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `writeSoftBodyVelocities(softBody: handle<SoftBody>, values: view)` | Nothing | `any` | None | Gives the vertices of a soft body the velocities of the view, three numbers each. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `isSoftBodyVertexPinned(softBody: handle<SoftBody>, vertex: u32)` | `bool` | `any` | None | Tells whether a vertex of a soft body is pinned. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `pinSoftBodyVertex(softBody: handle<SoftBody>, vertex: u32)` | Nothing | `any` | None | Pins a vertex of a soft body, which stops. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `unpinSoftBodyVertex(softBody: handle<SoftBody>, vertex: u32)` | Nothing | `any` | None | Frees a pinned vertex of a soft body, which takes its share of the mass of the template. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `moveSoftBodyVertex(softBody: handle<SoftBody>, vertex: u32, target: vec3, seconds: f32)` | Nothing | `any` | None | Gives a pinned vertex the velocity that takes it to the target in the seconds. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `blowSoftBody(softBody: handle<SoftBody>, air: struct<Air>)` | Nothing | `any` | `unsupported` | Drags the faces of an awake soft body toward the velocity of the air for the next step, each by the part of its area that faces the air. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `skinSoftBody(softBody: handle<SoftBody>, skin: struct<Skin>)` | Nothing | `any` | `unsupported` | Skins the vertices of a soft body by the matrices of its joints in the world. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
+| `collectSoftBodies(box: box3d, mask: u32, softBodies: sink<SoftBodyEntry>)` | Nothing | `any` | None | Writes the soft bodies whose bounds overlap the box and whose category the mask takes into the sink. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
 | `collectActiveBodies(bodies: sink<BodyEntry>)` | Nothing | `any` | None | Writes the bodies that are awake into the sink. |
 | `collectBodies(bodies: sink<BodyEntry>)` | Nothing | `any` | None | Writes every rigid body into the sink, in the order of their slots. |
-| `collectJoints(joints: sink<JointEntry>)` | Nothing | `any` | None | Writes every joint into the sink, in the order of their slots. |
+| `collectJoints(joints: sink<JointEntry>)` | Nothing | `any` | None | Writes every joint into the sink, in the order of their slots. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getBounds()` | `box3d` | `any` | None | Returns the box that holds every body, which is empty without bodies. |
-| `castRay(ray: struct<Ray>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `unsupported` | Returns the closest hit of a ray, or any hit, which a query that changes nothing runs on any thread beside the other queries. |
-| `castRayAll(ray: struct<Ray>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `unsupported` | Writes every hit of a ray into the sink, sorted from the start of the ray. |
-| `castShape(cast: struct<ShapeCast>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `invalid`, `unsupported` | Returns the closest hit of a shape of this backend that moves, or any hit. |
-| `castShapeAll(cast: struct<ShapeCast>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes every hit of a shape that moves into the sink, sorted from its start. |
-| `collideShape(placed: struct<PlacedShape>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes every part of a body that a shape overlaps where it stands into the sink, with the depth of each overlap. |
-| `collideContacts(placed: struct<PlacedShape>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes the points where a shape touches the parts of the bodies near it into the sink, as the contacts of bodies take them, sorted by body, part and place. |
-| `queryPoint(point: vec3, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape holds the point into the sink, each once. |
-| `querySphere(sphere: struct<Sphere>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape overlaps the sphere into the sink, each once. |
-| `queryBox(box: box3d, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose bounds overlap the box into the sink, which the broad phase alone answers. |
+| `castRay(ray: struct<Ray>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `unsupported` | Returns the closest hit of a ray, or any hit, which a query that changes nothing runs on any thread beside the other queries. **Capability `rayQueries`.** A backend that names it gives the function, and every other one leaves it out. |
+| `castRayAll(ray: struct<Ray>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `unsupported` | Writes every hit of a ray into the sink, sorted from the start of the ray. **Capability `rayQueries`.** A backend that names it gives the function, and every other one leaves it out. |
+| `castShape(cast: struct<ShapeCast>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `invalid`, `unsupported` | Returns the closest hit of a shape of this backend that moves, or any hit. **Capability `shapeQueries`.** A backend that names it gives the function, and every other one leaves it out. |
+| `castShapeAll(cast: struct<ShapeCast>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes every hit of a shape that moves into the sink, sorted from its start. **Capability `shapeQueries`.** A backend that names it gives the function, and every other one leaves it out. |
+| `collideShape(placed: struct<PlacedShape>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes every part of a body that a shape overlaps where it stands into the sink, with the depth of each overlap. **Capability `shapeQueries`.** A backend that names it gives the function, and every other one leaves it out. |
+| `collideContacts(placed: struct<PlacedShape>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes the points where a shape touches the parts of the bodies near it into the sink, as the contacts of bodies take them, sorted by body, part and place. **Capability `articulations`.** A backend that names it gives the function, and every other one leaves it out. |
+| `queryPoint(point: vec3, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape holds the point into the sink, each once. **Capability `shapeQueries`.** A backend that names it gives the function, and every other one leaves it out. |
+| `querySphere(sphere: struct<Sphere>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape overlaps the sphere into the sink, each once. **Capability `shapeQueries`.** A backend that names it gives the function, and every other one leaves it out. |
+| `queryBox(box: box3d, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose bounds overlap the box into the sink, which the broad phase alone answers. **Capability `shapeQueries`.** A backend that names it gives the function, and every other one leaves it out. |
 | `release()` | Nothing | `any` | None | Ends the simulation with its bodies, joints and soft bodies, which the world calls once. |
 
 #### The enum `Simulation3D.BodyType` of physics3d
@@ -15163,9 +15190,10 @@ In Lua: Backends simulate on the threads of the steps of their worlds, where Lua
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getName()` | `string` | `any` | None | Returns the name. |
+| `getCapabilities()` | `struct<PhysicsCapabilities3D>` | `any` | None | Returns what the simulations of the backend offer besides the bodies, which stays the same while the backend lives. **Optional.** Without it, a call answers an empty value. The backend simulates the bodies alone. |
 | `createSimulation(options: struct<Simulation3D.Settings>)` | `object<Simulation3D>` | `any` | `failed`, `unsupported` | Makes the simulation of a new world with settings that the world checked. |
 | `createShape(options: struct<ShapeSettings>)` | `object<Shape3D>` | `any` | `invalid`, `unsupported` | Makes a shape of settings that the engine checked, on any thread, failing with `invalid` and a sentence that says what to change when the backend cannot hold the shape. |
-| `createSoftBodyShape(options: struct<SoftBodyShapeSettings>)` | `object<SoftBodyShape3D>` | `any` | `invalid`, `unsupported` | Makes a template of soft bodies of settings that the engine checked, on any thread. |
+| `createSoftBodyShape(options: struct<SoftBodyShapeSettings>)` | `object<SoftBodyShape3D>` | `any` | `invalid`, `unsupported` | Makes a template of soft bodies of settings that the engine checked, on any thread. **Capability `softBodies`.** A backend that names it gives the function, and every other one leaves it out. |
 
 #### The enum `Backend3D.ShapeKind` of physics3d
 

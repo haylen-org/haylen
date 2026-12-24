@@ -6,6 +6,7 @@
 #include "3d/physics/QueryValidator3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Senses3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
 
 namespace haylen::physics3d {
 
@@ -16,6 +17,7 @@ Hearing3D::Hearing3D(Senses3D& owner, Options settings) : options(std::move(sett
     }
     checkRange(options.range);
     checkOcclusion(options.occlusion);
+    requireRays(owner, options.occlusion);
     QueryValidator3D::checkPoint("ear of a hearing", options.ear);
     if (options.perception == nullptr) {
         options.perception = std::make_shared<ai::Perception>();
@@ -51,6 +53,12 @@ void Hearing3D::checkOcclusion(float value) {
     }
 }
 
+// Walls muffle a noise by the rays that they block.
+void Hearing3D::requireRays(const Senses3D& owner, float occlusion) {
+    const PhysicsWorld3D& world = owner.getWorld();
+    world.requireCapability(world.getCapabilities().rayQueries || occlusion == 0.0F, Simulation3DClient::kWithoutRayQueries);
+}
+
 bool Hearing3D::isListening() const {
     return options.enabled && options.body.isValid() && options.body.isEnabled();
 }
@@ -75,6 +83,10 @@ void Hearing3D::setMask(std::uint32_t value) {
 
 void Hearing3D::setOcclusion(float value) {
     checkOcclusion(value);
+    if (senses != nullptr) {
+        requireRays(*senses, value);
+    }
+
     options.occlusion = value;
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `0b48e532b42709dc43f39804c23bfd53733a85577f183461eaf6b72ef2db7f5c`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e126f8d6d9e457b20fddbf7237858127ee8973d87a93ebd4eff14854e823f090`.
 #pragma once
 
 #include <array>
@@ -2528,7 +2528,7 @@ class GraphicsDeviceClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readImage(self, image, width, height, static_cast<std::uint32_t>(layout), &result, failure.getError());
         failure.check(code, kName, "readImage");
-        failure.require(result, kName, "readImage");
+        failure.requireWhole<GraphicsReadbackClient>(result, kName, "readImage");
         return GraphicsReadbackClient(result);
     }
 
@@ -2537,7 +2537,7 @@ class GraphicsDeviceClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readBuffer(self, buffer, offset, size, &result, failure.getError());
         failure.check(code, kName, "readBuffer");
-        failure.require(result, kName, "readBuffer");
+        failure.requireWhole<GraphicsReadbackClient>(result, kName, "readBuffer");
         return GraphicsReadbackClient(result);
     }
 

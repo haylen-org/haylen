@@ -13,6 +13,7 @@
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/PhysicsCapabilities3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -73,9 +74,13 @@ class Physics3DBinding final {
     [[nodiscard]] static haylen::physics3d::Backend3D& readBackend(lua_State* L, int options, haylen::physics3d::Backend3D& fallback);
     [[nodiscard]] static haylen::physics3d::Backend3D& readBackend(lua_State* L, int options);
 
+    // Pushes the capabilities of a backend as a table of booleans by their names.
+    static void pushCapabilities(lua_State* L, const haylen::physics3d::PhysicsCapabilities3D& capabilities);
+
   private:
     static int world(lua_State* L);
     static int getBackends(lua_State* L);
+    static int getCapabilities(lua_State* L);
     static int getCategory(lua_State* L);
     static int getCategories(lua_State* L);
     static int open(lua_State* L);

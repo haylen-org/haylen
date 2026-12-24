@@ -19,7 +19,7 @@
 
 namespace haylen::physics3d {
 
-LentSimulation3D::LentSimulation3D(std::unique_ptr<Simulation3D> lent) noexcept : simulation(std::move(lent)) {}
+LentSimulation3D::LentSimulation3D(std::unique_ptr<Simulation3D> lent) noexcept : Simulation3DProvider(this), simulation(std::move(lent)) {}
 
 // The receiver owns the lent object from here on and ends it with `release`.
 Simulation3DClient LentSimulation3D::lend(std::unique_ptr<Simulation3D> simulation) {

@@ -20,6 +20,7 @@
 #include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/PhysicsCapabilities3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
@@ -54,10 +55,14 @@ class PhysicsServices3DTest : public ::testing::Test {
     // A backend of a plugin that hands each world the simulation and the shapes of the built-in backend through the tables of the contract, so every call of a world crosses the contract to the plugin and back to the engine.
     class RelayBackend final : public Backend3DProvider {
       public:
-        explicit RelayBackend(Backend3DClient inner) noexcept : jolt(inner) {}
+        explicit RelayBackend(Backend3DClient inner) noexcept : Backend3DProvider(this), jolt(inner) {}
 
         [[nodiscard]] std::string_view getName() noexcept override {
             return "relay";
+        }
+
+        [[nodiscard]] PhysicsCapabilities3D getCapabilities() noexcept override {
+            return jolt.getCapabilities();
         }
 
         [[nodiscard]] Simulation3DClient createSimulation(const Simulation3DClient::Settings& options) override {

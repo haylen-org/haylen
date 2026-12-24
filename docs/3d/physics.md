@@ -1272,10 +1272,14 @@ A shape crosses as its object, which the holder releases. A call borrows the sha
 ```cpp
 class RelayBackend final : public haylen::physics3d::Backend3DProvider {
   public:
-    explicit RelayBackend(haylen::physics3d::Backend3DClient inner) noexcept : jolt(inner) {}
+    explicit RelayBackend(haylen::physics3d::Backend3DClient inner) noexcept : Backend3DProvider(this), jolt(inner) {}
 
     std::string_view getName() noexcept override {
         return "relay";
+    }
+
+    haylen::physics3d::PhysicsCapabilities3D getCapabilities() noexcept override {
+        return jolt.getCapabilities();
     }
 
     haylen::physics3d::Simulation3DClient createSimulation(const haylen::physics3d::Simulation3DClient::Settings& settings) override {
@@ -1302,9 +1306,42 @@ void RelayPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
+### Capabilities of a backend
+
+Every backend simulates bodies: it adds and moves them, steps them, pushes them, makes their shapes and reports their contacts. Everything else is a capability, which a backend names in `getCapabilities` and brings with its functions. Jolt names every one. A small solver, such as the [backend of dust](../core/extending.md#a-backend-of-3d-physics) of the guide of plugins, names none and leaves their functions out.
+
+| Capability | What it opens to the app | Functions of `Simulation3D` |
+| --- | --- | --- |
+| `joints` | Joints, chains, ragdolls, grabbers and the joints of glTF files | `addJoint`, `collectJoints` and the other functions of joints |
+| `jointDrives` | Ragdolls that follow a pose, and the axes and the targets of joints | `setTargetRotation`, `setTargetAngularVelocity`, `setJointAxis` and their getters |
+| `articulations` | Articulations, with `ignoredPairs` and `shapeQueries` | `getBodyInverseInertia`, `takeBodyForces`, `readJointRows`, `markJointSolved`, `collideContacts` |
+| `ignoredPairs` | Bodies that pass through each other, such as the links of an articulation and the sensors of glTF files | `addIgnoredPair`, `removeIgnoredPair` |
+| `rayQueries` | Ray casts, ray batches, sight, muffled noises, occluded sounds, grabbers and particles that hit the world | `castRay`, `castRayAll` |
+| `shapeQueries` | Shape casts, overlaps, force fields, sight and explosions | `castShape`, `castShapeAll`, `collideShape`, `queryPoint`, `querySphere`, `queryBox` |
+| `contactFilter` | Contact listeners and contact rules | `setContactFilter` |
+| `characters` | Characters | `createCharacter` |
+| `rigidCharacters` | Rigid characters | `createRigidCharacter` |
+| `wheeledVehicles` | Vehicles on wheels | `createWheeledVehicle` |
+| `trackedVehicles` | Vehicles on tracks | `createTrackedVehicle` |
+| `softBodies` | Cloth and other soft bodies with their templates | `addSoftBody` and the other functions of soft bodies, with `createSoftBodyShape` of the backend |
+| `buoyancy` | Force fields of the kind `buoyancy` | `applyBuoyancy` |
+| `snapshots` | Saved states and state hashes, which rollback needs | `saveState`, `restoreState`, `computeStateHash`, `computeLayoutHash` |
+| `mutableCompounds` | Mutable compounds, whose children a body adds, moves and removes | `addChild`, `removeChild`, `setChildTransform`, `getChildCount` |
+| `motionLocks` | Bodies whose axes are locked | `getMotionLocks`, `setMotionLocks` |
+| `motionQuality` | Fast bodies that never pass through what lies on their way | `getMotionQuality`, `setMotionQuality` |
+| `combineRules` | Materials that combine by another rule than their average | `getCombineRule`, `setCombineRule` |
+| `originShift` | Worlds that move to a new origin | `shiftOrigin` |
+| `debugDrawing` | The debug drawing `physics3d` | `drawDebug` |
+
+An app that asks for a capability that its backend does not name gets the error `unsupported`, such as `The 3D physics backend "dust" simulates no joints.` An option that needs a capability asks for it too, such as `locks` of a body, and a helper of the world fails as it is made and never inside a step. The app asks first with [`physics3d.capabilities`](../lua-api/physics3d.md#physics3dcapabilitiesbackend) or `world.capabilities`, and C++ with `Backend3D::getCapabilities` or `PhysicsWorld3D::getCapabilities`.
+
+The engine compares the functions of a backend with its capabilities. The registry checks those of the backend itself as it is added, and a new world checks those of the simulation that the backend makes for it. A function that is missing for a named capability, or that is there for one without a name, fails with a sentence that names both. In C++, a provider passes `this` to its base class, which leaves out of the table what the class does not override, so a forgotten function shows there too.
+
+A backend may also leave out `getVelocityAt`, which needs no capability, since the world works it out from the velocities and the center of mass of the body.
+
 A body takes the structs of the contract that its backend reads in `next` of `Body3D::Options`, such as the material of a solver of a plugin, which the backend finds in the chain of the options of `addBody`. A struct that the backend does not know is skipped, unless its writer marks it as required, which fails the call with the code `unsupported`, and `jolt` treats every struct that way.
 
-Lua names a backend with the option `backend` of `physics3d.world` and of the functions that make shapes, while backends are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
+Lua reads what a backend offers with `physics3d.capabilities(backend)` and names one with the option `backend` of `physics3d.world` and of the functions that make shapes, while backends are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
 
 ### Worlds and bodies from plugins
 

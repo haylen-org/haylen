@@ -1,11 +1,13 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `1b91eb44df0372047046adff169060af6849c5d4091182b51cbd82c185aef026`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `a7a71f527ea191262c7f6b9c3fafa8b2c98dacd77d6fdb495c8ea2c7e323c6b9`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <type_traits>
 
 #include "haylen/3d/physics/Backend3DClient.hpp"
+#include "haylen/3d/physics/PhysicsCapabilities3D.hpp"
 #include "haylen/3d/physics/Shape3DClient.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/SoftBodyShape3DClient.hpp"
@@ -13,6 +15,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 
@@ -27,7 +30,7 @@ class Backend3DProvider {
     Backend3DProvider& operator=(const Backend3DProvider&) = delete;
 
     [[nodiscard]] HaylenObject getObject() noexcept {
-        return {&getTable(), this};
+        return {table, this};
     }
 
     // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
@@ -37,7 +40,7 @@ class Backend3DProvider {
 
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static Backend3DProvider* findProvider(HaylenObject object) noexcept {
-        return object.table == &getTable() ? static_cast<Backend3DProvider*>(object.self) : nullptr;
+        return isOwn(object) ? static_cast<Backend3DProvider*>(object.self) : nullptr;
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -46,16 +49,26 @@ class Backend3DProvider {
     }
 
     [[nodiscard]] virtual std::string_view getName() noexcept = 0;
+    [[nodiscard]] virtual PhysicsCapabilities3D getCapabilities() noexcept {
+        return {};
+    }
     [[nodiscard]] virtual Simulation3DClient createSimulation(const Simulation3DClient::Settings& options) = 0;
     [[nodiscard]] virtual Shape3DClient createShape(const Backend3DClient::ShapeSettings& options) = 0;
-    [[nodiscard]] virtual SoftBodyShape3DClient createSoftBodyShape(const Backend3DClient::SoftBodyShapeSettings& options) = 0;
+    [[nodiscard]] virtual SoftBodyShape3DClient createSoftBodyShape(const Backend3DClient::SoftBodyShapeSettings& /*options*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no soft bodies.");
+    }
 
   protected:
-    Backend3DProvider() = default;
+    // Takes `this` of the final class that implements the interface, whose table leaves out every function that may be left out and that the class does not override.
+    template <typename Implementation> explicit Backend3DProvider(const Implementation* /*implementation*/) noexcept : table(&getTable<Implementation>()) {}
 
   private:
     static HaylenString getNameEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<Backend3DProvider*>(self)->getName()); });
+    }
+
+    static void getCapabilitiesEntry(void* self, HaylenPhysics3DPhysicsCapabilities3D* result) noexcept {
+        haylen::core::ContractGuard::call([&]() noexcept { *result = PhysicsCapabilities3D::toC(static_cast<Backend3DProvider*>(self)->getCapabilities()); });
     }
 
     static HaylenResult createSimulationEntry(void* self, const HaylenPhysics3DSimulation3DSettings* options, HaylenObject* result, HaylenError* error) noexcept {
@@ -88,10 +101,28 @@ class Backend3DProvider {
         // clang-format on
     }
 
-    [[nodiscard]] static const HaylenPhysics3DBackend3DTable& getTable() noexcept {
-        static constexpr HaylenPhysics3DBackend3DTable table{.getName = &Backend3DProvider::getNameEntry, .createSimulation = &Backend3DProvider::createSimulationEntry, .createShape = &Backend3DProvider::createShapeEntry, .createSoftBodyShape = &Backend3DProvider::createSoftBodyShapeEntry};
-        return table;
+    // The table of every class holds the same required functions, by which the provider knows its own objects.
+    [[nodiscard]] static bool isOwn(HaylenObject object) noexcept {
+        return object.table != nullptr && static_cast<const HaylenPhysics3DBackend3DTable*>(object.table)->getName == &Backend3DProvider::getNameEntry;
     }
+
+    template <typename Implementation> [[nodiscard]] static constexpr HaylenPhysics3DBackend3DTable makeTable() noexcept {
+        HaylenPhysics3DBackend3DTable made{.getName = &Backend3DProvider::getNameEntry, .getCapabilities = &Backend3DProvider::getCapabilitiesEntry, .createSimulation = &Backend3DProvider::createSimulationEntry, .createShape = &Backend3DProvider::createShapeEntry, .createSoftBodyShape = &Backend3DProvider::createSoftBodyShapeEntry};
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::getCapabilities), decltype(&Backend3DProvider::getCapabilities)>; }) {
+            made.getCapabilities = nullptr;
+        }
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::createSoftBodyShape), decltype(&Backend3DProvider::createSoftBodyShape)>; }) {
+            made.createSoftBodyShape = nullptr;
+        }
+        return made;
+    }
+
+    template <typename Implementation> [[nodiscard]] static const HaylenPhysics3DBackend3DTable& getTable() noexcept {
+        static constexpr HaylenPhysics3DBackend3DTable made = makeTable<Implementation>();
+        return made;
+    }
+
+    const HaylenPhysics3DBackend3DTable* table;
 };
 
 } // namespace haylen::physics3d

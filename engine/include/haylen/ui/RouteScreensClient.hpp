@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b4186ebb886d7a37d68e05f631daa130a2dc58c3d6de0abcdc9f26fa8d3be322`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8b3efa307a5c4e3a6f2dfdf6d239616b31488cb57ec5c1f7a0bc2fa02b304d66`.
 #pragma once
 
 #include <cstdint>
@@ -44,7 +44,7 @@ class RouteScreensClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->makeScreen(self, haylen::core::ContractValues::toC(route), haylen::core::ContractValues::toC(parameters), &result, failure.getError());
         failure.check(code, kName, "makeScreen");
-        failure.require(result, kName, "makeScreen");
+        failure.requireWhole<ScreenClient>(result, kName, "makeScreen");
         return ScreenClient(result);
     }
 

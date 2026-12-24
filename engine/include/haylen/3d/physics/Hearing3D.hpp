@@ -59,6 +59,7 @@ class Hearing3D final {
 
     static void checkRange(float value);
     static void checkOcclusion(float value);
+    static void requireRays(const Senses3D& owner, float occlusion);
 
     // Whether the hearing listens in this step. One whose body is not enabled hears nothing until the body returns.
     [[nodiscard]] bool isListening() const;

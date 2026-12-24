@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `514c70df225c0142b46dee11901a26adb58dc9d04ac8ddb2e7751361f631cad1`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `bb4c7cbc43f537ab3848e133b4bd5ec12ef6281f3e442df470d2a320edf2d042`.
 #pragma once
 
 #include <array>
@@ -420,7 +420,7 @@ class MixerClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getMusic(self, &result, failure.getError());
         failure.check(code, kName, "getMusic");
-        failure.require(result, kName, "getMusic");
+        failure.requireWhole<SoundClient>(result, kName, "getMusic");
         return SoundClient(result);
     }
 
@@ -930,7 +930,7 @@ class MixerClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openTap(self, capacityFrames, &result, failure.getError());
         failure.check(code, kName, "openTap");
-        failure.require(result, kName, "openTap");
+        failure.requireWhole<TapClient>(result, kName, "openTap");
         return TapClient(result);
     }
 

@@ -9,6 +9,7 @@
 #include "3d/physics/QueryValidator3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Senses3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
@@ -18,6 +19,9 @@ Sight3D::Sight3D(Senses3D& owner, Options settings) : options(std::move(settings
     if (options.body.getWorld() != &owner.getWorld() || !options.body.isValid()) {
         throw std::invalid_argument("The body of a 3D sight must be a live body of the world of its senses.");
     }
+    const PhysicsWorld3D& world = owner.getWorld();
+    world.requireCapability(world.getCapabilities().rayQueries, Simulation3DClient::kWithoutRayQueries);
+    world.requireCapability(world.getCapabilities().shapeQueries, Simulation3DClient::kWithoutShapeQueries);
     checkAngle(options.angle);
     checkRange(options.range);
     checkLoseRange(options.loseRange);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `1eb57ac33a65871d91d4722972c09e8bc931e55f23222949efb0b624d8a730b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `9527d2275416e4ec3356e7de88eaccb382bde3e7105f3144368512ea1ecd97b9`.
 #pragma once
 
 #include <cstdint>
@@ -46,7 +46,7 @@ class CurveShapesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->find(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
-        failure.require(result, kName, "find");
+        failure.requireWhole<CurveShapeClient>(result, kName, "find");
         return CurveShapeClient(result);
     }
 

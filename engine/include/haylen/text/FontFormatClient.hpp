@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `0bc9d8425db027169157d723d928b238992193854ef590ec92f399ea96e1ed54`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `397a1e45d2488ff5da17c53de090608422d2366a02eea7c7b1931c113076777d`.
 #pragma once
 
 #include <array>
@@ -132,7 +132,7 @@ class FontFormatClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(file), index, &result, failure.getError());
         failure.check(code, kName, "open");
-        failure.require(result, kName, "open");
+        failure.requireWhole<FontFaceClient>(result, kName, "open");
         return FontFaceClient(result);
     }
 

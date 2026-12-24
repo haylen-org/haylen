@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ee5e433fb22be7fd6df4720202f03e60668b033ea4dc4273159bf9e8acd48003`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `7ff5dacf0c98f44ab81b8cc325f9f95d6ed5be90e60255dce030d1de5408e363`.
 #pragma once
 
 #include <functional>
@@ -14,10 +14,13 @@ class FakePhysics3DBackend3D final : public haylen::physics3d::Backend3DProvider
   public:
     struct Answers {
         std::function<std::string_view()> getName;
+        std::function<haylen::physics3d::PhysicsCapabilities3D()> getCapabilities;
         std::function<haylen::physics3d::Simulation3DClient(const haylen::physics3d::Simulation3DClient::Settings& options)> createSimulation;
         std::function<haylen::physics3d::Shape3DClient(const haylen::physics3d::Backend3DClient::ShapeSettings& options)> createShape;
         std::function<haylen::physics3d::SoftBodyShape3DClient(const haylen::physics3d::Backend3DClient::SoftBodyShapeSettings& options)> createSoftBodyShape;
     };
+
+    FakePhysics3DBackend3D() : Backend3DProvider(this) {}
 
     Answers answers;
     std::vector<std::string_view> calls;
@@ -28,6 +31,14 @@ class FakePhysics3DBackend3D final : public haylen::physics3d::Backend3DProvider
             return answers.getName();
         }
         return {};
+    }
+
+    [[nodiscard]] haylen::physics3d::PhysicsCapabilities3D getCapabilities() noexcept override {
+        calls.emplace_back("getCapabilities");
+        if (answers.getCapabilities) {
+            return answers.getCapabilities();
+        }
+        return haylen::physics3d::Backend3DProvider::getCapabilities();
     }
 
     [[nodiscard]] haylen::physics3d::Simulation3DClient createSimulation(const haylen::physics3d::Simulation3DClient::Settings& options) override {
@@ -51,7 +62,7 @@ class FakePhysics3DBackend3D final : public haylen::physics3d::Backend3DProvider
         if (answers.createSoftBodyShape) {
             return answers.createSoftBodyShape(options);
         }
-        return {};
+        return haylen::physics3d::Backend3DProvider::createSoftBodyShape(options);
     }
 };
 

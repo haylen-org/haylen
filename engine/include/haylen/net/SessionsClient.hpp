@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8be2e272e12a01777b98e8b4102c9604a87221e3503275ce25bbcb3ca3a9f2e9`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8529442e58e58e2d9d078900b1fa71a8bca12359031277a3b763ceca601fe438`.
 #pragma once
 
 #include <cstddef>
@@ -316,7 +316,7 @@ class SessionsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openUdp(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "openUdp");
-        failure.require(result, kName, "openUdp");
+        failure.requireWhole<SessionClient>(result, kName, "openUdp");
         return SessionClient(result);
     }
 
@@ -326,7 +326,7 @@ class SessionsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openWebSocket(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "openWebSocket");
-        failure.require(result, kName, "openWebSocket");
+        failure.requireWhole<SessionClient>(result, kName, "openWebSocket");
         return SessionClient(result);
     }
 
@@ -336,7 +336,7 @@ class SessionsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openWebRtc(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "openWebRtc");
-        failure.require(result, kName, "openWebRtc");
+        failure.requireWhole<SessionClient>(result, kName, "openWebRtc");
         return SessionClient(result);
     }
 
@@ -346,7 +346,7 @@ class SessionsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openDirect(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "openDirect");
-        failure.require(result, kName, "openDirect");
+        failure.requireWhole<SessionClient>(result, kName, "openDirect");
         return SessionClient(result);
     }
 
@@ -356,7 +356,7 @@ class SessionsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openWebTransport(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "openWebTransport");
-        failure.require(result, kName, "openWebTransport");
+        failure.requireWhole<SessionClient>(result, kName, "openWebTransport");
         return SessionClient(result);
     }
 

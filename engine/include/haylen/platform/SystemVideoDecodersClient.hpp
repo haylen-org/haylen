@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `abf2e5968a9fa35fed7d7f2e485b949e16259a3f379af54544898ae0a6dbb15e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f44716b779a3e0d946012fe560df35ed4d7f6c45b6b97f4bd56c72330cde6ebd`.
 #pragma once
 
 #include <cstdint>
@@ -46,7 +46,7 @@ class SystemVideoDecodersClient final {
         handed.pass();
         const HaylenResult code = table->open(self, file.getObject(), haylen::core::ContractValues::toC(path), &result, failure.getError());
         failure.check(code, kName, "open");
-        failure.require(result, kName, "open");
+        failure.requireWhole<VideoReaderClient>(result, kName, "open");
         return VideoReaderClient(result);
     }
 

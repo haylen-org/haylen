@@ -9,6 +9,7 @@
 
 #include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -21,6 +22,7 @@ SoundOcclusion3D::SoundOcclusion3D(PhysicsWorld3D& owner, audio::MixerClient sou
     }
 
     check(options);
+    world.requireCapability(world.getCapabilities().rayQueries, Simulation3DClient::kWithoutRayQueries);
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float deltaSeconds) { update(deltaSeconds); });
     ending = world.addDestroyHook([this] { destroy(); });
 }

@@ -29,6 +29,8 @@ class ContractDescription:
         self.entries: dict[str, ContractEntry] = {}
         for file, document in contexts:
             self.index(file, document)
+        for _, document in contexts:
+            self.mark_capabilities(document)
 
     @staticmethod
     def load(folder: Path, shown: str) -> ContractDescription:
@@ -100,6 +102,43 @@ class ContractDescription:
             if entry is not None and entry.category != "context":
                 return entry
         return None
+
+    def capabilities_of(self, context: str, holder: dict[str, Any]) -> list[dict[str, Any]]:
+        """The capabilities that the functions of an interface belong to, each a field of the struct that its key `capabilities` names, or none for an interface without the key."""
+        entry = self.resolve(context, holder["name"], holder["capabilities"]) if "capabilities" in holder else None
+        return entry.data["fields"] if entry is not None else []
+
+    @staticmethod
+    def capabilities_named(function: dict[str, Any]) -> list[str]:
+        """The capabilities of a function, which a provider gives once its backend names one of them."""
+        named = function.get("capability", [])
+        return [named] if isinstance(named, str) else named
+
+    def mark_capabilities(self, document: dict[str, Any]) -> None:
+        """Marks every function of a capability as one that a provider may leave out. A call of one that can fail with `unsupported` says what the backend lacks, and the others, which only work on what the capability made, answer that there is nothing."""
+        context = document["context"]
+        for holder in document.get("interfaces", []):
+            lacking = {field["name"]: field.get("lacks", "") for field in self.capabilities_of(context, holder)}
+            for function in holder["functions"]:
+                named = self.capabilities_named(function)
+                if not named or "optional" in function or any(name not in lacking for name in named):
+                    continue
+                if "unsupported" in function.get("errors", []):
+                    function["optional"] = {"fails": f"The backend {lacking[named[0]]}."}
+                else:
+                    function["optional"] = {"answers": self.nothing(context, holder["name"], function), "documentation": f"The backend {lacking[named[0]]}, so there is nothing to answer."}
+
+    def nothing(self, context: str, owner: str, function: dict[str, Any]) -> bool | int | str | None:
+        """The answer of a function that has nothing to answer, by the kind of what it returns."""
+        returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
+        if returned is None:
+            return None
+        if returned.kind == "bool":
+            return False
+        if returned.kind == "enum":
+            entry = self.resolve(context, owner, returned.argument or "")
+            return entry.data["values"][0]["name"] if entry is not None else None
+        return 0 if returned.kind in ("i32", "u32", "i64", "u64", "f32", "f64") else None
 
     def holders(self, document: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
         """The interfaces and services of a context, each with its category."""

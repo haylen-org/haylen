@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
 
 namespace haylen::physics3d {
 
@@ -15,6 +16,8 @@ ForceField3D::ForceField3D(PhysicsWorld3D& owner, const Options& settings) : wor
     }
 
     check(options);
+    world.requireCapability(world.getCapabilities().shapeQueries, Simulation3DClient::kWithoutShapeQueries);
+    world.requireCapability(world.getCapabilities().buoyancy || options.kind != Kind::Buoyancy, Simulation3DClient::kWithoutBuoyancy);
     options.rotation = options.rotation.getNormalized();
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });

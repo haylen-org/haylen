@@ -160,7 +160,33 @@ A function of an interface that a provider may leave out carries the key `option
 
 A provider in C leaves the pointer of its table null, one in C++ does not override the function, and one in Lua has no method of that name. The client answers without a call, and the callbacks and the objects that the call hands over are released.
 
-The key `requiresOne` of an interface lists functions of which a provider gives at least one, and `together` functions of which it gives all or none. A registration, and a call that takes an object over, refuses a table that lacks a function that is not optional or that breaks one of the lists, with `invalid` and a sentence that names what is missing. An object of Lua that lacks a method that is not optional fails the call of that method with `unsupported`. In C++, the compiler asks for every function that is not optional, and no check of the lists runs, since the base class fills the whole table.
+The key `requiresOne` of an interface lists functions of which a provider gives at least one, and `together` functions of which it gives all or none. A registration, and a call that takes an object over, refuses a table that lacks a function that is not optional or that breaks one of the lists, with `invalid` and a sentence that names what is missing. An object of Lua that lacks a method that is not optional fails the call of that method with `unsupported`. In C++, the compiler asks for every function that is not optional, and no check of the lists runs, since the base class fills the whole table. An object that a call returns is checked for its required functions as it arrives, and one that lacks any fails the call with `failed`.
+
+The functions of a large interface may belong to capabilities, such as those of a physics engine, which not every backend has. The key `capabilities` of the interface names a struct of the context whose boolean fields are the capabilities, each with the key `lacks`, the end of the sentence that says what a backend without it lacks. The key `capability` of a function names its field, or a list of fields of which each one brings the function. The backend returns the struct from a function, such as `getCapabilities`:
+
+```json
+{
+  "structs": [
+    {
+      "name": "PaintCapabilities",
+      "documentation": "What a brush offers besides strokes.",
+      "fields": [{"name": "stencils", "type": "bool", "lacks": "cuts no stencils", "documentation": "The shapes that keep the paint out."}]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "Brush",
+      "documentation": "Paints strokes.",
+      "capabilities": "PaintCapabilities",
+      "functions": [
+        {"name": "setStencil", "capability": "stencils", "documentation": "Keeps the paint out of a shape.", "thread": "frame", "errors": ["unsupported"], "parameters": [{"name": "shape", "type": "string", "documentation": "The name of the shape."}]}
+      ]
+    }
+  ]
+}
+```
+
+A provider gives such a function exactly when its backend names the capability. The client has `findMismatch`, which takes the struct and returns the first function that is missing or that belongs to a capability without a name, and the engine calls it once as the object arrives and refuses the object with a sentence that names both. A call of a function that is left out fails with `unsupported` and the sentence, or answers that there is nothing when it has no error, such as a list of joints. The provider of C++ takes `this` in its constructor, so its table leaves out what the class does not override.
 
 An object that the receiver of a call takes over carries the key `taken` with `true` on its parameter, or on its field of the struct that the call takes, and the reference writes `taken` before its type. The receiver releases such an object exactly once, whenever it no longer needs it and also when the call fails, so the caller never uses or releases it again. Only an object whose interface has the function `release` takes the key. Every other object stays with the caller, which a receiver that keeps one asks to stay valid in the documentation, such as the scene of `isPreloaded`, which the question leaves where it was.
 
@@ -205,12 +231,13 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - Every function names its thread and its errors, an empty list when it cannot fail.
 - Every type parses as a kind and names an entry that exists.
 - No field and no parameter takes a name that the C form of a struct or a function keeps for itself: `header`, `next`, `self`, `error` and `result`, and no parameter of a function that can fail is named `failure` or `code`.
-- No function is named `getObject`, `getClient`, `isPresent`, `findMissing` or `getKnownChains`, which the clients and the providers of the C++ layer have themselves.
+- No function is named `getObject`, `getClient`, `isPresent`, `findMissing`, `findMismatch` or `getKnownChains`, which the clients and the providers of the C++ layer have themselves.
 - A function returns no list, sink or callback, which it takes as a parameter instead.
 - A function without errors carries no variant, whose conversion fails for a value that a language cannot hold.
 - A function that takes a struct names the error `unsupported`, which a struct that the provider does not know and that is marked required fails it with.
 - A registration says with the key `registration` what it belongs to, `object` only where its first parameter names an object and `service` only where it names none, and names the errors `invalid` and `stale`.
 - Only a function of an interface is `optional`, and never `release`. Its answer is a value of its type, one that returns something says what an app sees then, one with `fails` names the error `unsupported`, and one that returns a variant takes only `fails`. The lists `requiresOne` and `together` name optional functions alone.
+- A capability of a function is a field of the struct that `capabilities` of its interface names, whose type is `bool` and which gives `lacks`.
 - A service with `absent` names the error `unsupported` in every function that can fail, which its client throws where no plugin provides the service.
 - Every documentation, and the sentences of `absent` and `fails`, is a sentence that starts with a capital letter or a backtick and ends with a period.
 - Every field of an event takes a kind that a property of the type registry holds: `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64`, `string`, `vec2`, `vec3`, `vec4`, `dvec3`, `quat` or `color`.

@@ -149,6 +149,9 @@ class ReferenceWriter:
         """What a call does where the provider leaves the function out, for a function that it may leave out."""
         if "optional" not in function:
             return ""
+        named = ContractDescription.capabilities_named(function)
+        if named:
+            return f" **Capability {' or '.join(f'`{name}`' for name in named)}.** A backend that names it gives the function, and every other one leaves it out."
         optional = function["optional"]
         if "fails" in optional:
             return f' **Optional.** Without it, a call fails with `unsupported`: "{optional["fails"]}"'

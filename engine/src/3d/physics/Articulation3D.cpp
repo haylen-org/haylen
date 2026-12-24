@@ -15,6 +15,7 @@
 #include "3d/physics/ArticulationSolver3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Simulation3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "math/AngleLimit.hpp"
 
@@ -26,6 +27,9 @@ Articulation3D::Articulation3D(PhysicsWorld3D& owner, Options settings) : world(
     }
 
     check();
+    world.requireCapability(world.getCapabilities().articulations, Simulation3DClient::kWithoutArticulations);
+    world.requireCapability(world.getCapabilities().ignoredPairs, Simulation3DClient::kWithoutIgnoredPairs);
+    world.requireCapability(world.getCapabilities().shapeQueries, Simulation3DClient::kWithoutShapeQueries);
     build();
 }
 

@@ -29,6 +29,7 @@ TEST(Physics3DTest, MakesAndStepsWorldsInMeters) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return world.backend .. ' ' .. table.concat(physics3d.backends(), ',')"), "jolt jolt");
+    EXPECT_EQ(fixture.lua("return tostring(world.capabilities.joints and physics3d.capabilities().softBodies and physics3d.capabilities('jolt').snapshots)"), "true");
     EXPECT_EQ(fixture.lua("return tostring(world.gravity == math3d.vec3(0, -math3d.standardGravity, 0))"), "true");
     EXPECT_EQ(fixture.lua("return world.velocitySteps .. ' ' .. world.positionSteps .. ' ' .. world.collisionSteps .. ' ' .. tostring(world.sleepEnabled)"), "10 2 1 true");
     EXPECT_EQ(fixture.lua("return world.maxBodies .. ' ' .. world.maxBodyPairs .. ' ' .. world.maxContactConstraints"), "10240 65536 20480");

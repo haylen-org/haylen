@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e204ad73460e6b7197e9a81cdf351bf34b2cf2fd4face7a8cc1ff1eb8a4af168`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0bb1f5bc4f92be2c4799d5230f8a369bb9a56c70bc2c155702f6ad881190d35d`.
 #pragma once
 
 #include <cstdint>
@@ -31,7 +31,7 @@ class CoversClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->cover(self, &result, failure.getError());
         failure.check(code, kName, "cover");
-        failure.require(result, kName, "cover");
+        failure.requireWhole<CoverClient>(result, kName, "cover");
         return CoverClient(result);
     }
 

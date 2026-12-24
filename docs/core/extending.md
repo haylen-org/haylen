@@ -598,7 +598,7 @@ The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage,
 | `haylen.graphics3d.ViewEffects3D` | Effects of the screen, such as an ambient occlusion or reflections. | - | [Effects of plugins of any language](../3d/post-processing.md#effects-of-plugins-of-any-language) |
 | `haylen.navigation3d.Backends3D` | Path finders. | - | [3D navigation](../3d/navigation.md#backends) |
 | `haylen.particles3d.Modules3D` | Changes to the particles of an emitter. | - | [Modules of plugins](../3d/particles.md#modules-of-plugins) |
-| `haylen.physics3d.Backends3D` | Physics engines. | - | [3D physics](../3d/physics.md#backends-of-the-plugin-contract) |
+| `haylen.physics3d.Backends3D` | Physics engines. | - | [Below](#a-backend-of-3d-physics) |
 | `haylen.procedural3d.Booleans3D` | Booleans that join, cut and intersect meshes. | - | [Procedural generation 3D](../3d/procedural.md#booleans-from-plugins) |
 | `haylen.terrain3d.TileSources3D` | Sources of the ground of large worlds. | - | [Sources of tiles](../3d/terrain.md#sources-of-tiles) |
 
@@ -894,6 +894,387 @@ class CloudSaves final : public haylen::storage::SaveBackendProvider {
 
 ```cpp
 const HaylenHandle added = backends.add("cloud.saves", saves.getClient(), owner);
+```
+
+### A backend of 3D physics
+
+A solver for the dust, the sparks and the shells of an explosion, which fall by the thousands and touch nothing. It writes the functions that every backend has and names no capability, so an app that asks for a joint or a ray on it gets the error `unsupported` with the name of the backend. A backend also makes the shapes of its bodies. Every holder of a shape releases it once, so the shape counts its holders. The [guide of 3D physics](../3d/physics.md#capabilities-of-a-backend) lists the capabilities and the functions that each one adds.
+
+```cpp
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <numbers>
+#include <span>
+#include <vector>
+
+#include <varn/varn.h>
+
+#include "haylen/3d/physics/Backend3DProvider.hpp"
+#include "haylen/3d/physics/Shape3DProvider.hpp"
+#include "haylen/3d/physics/Simulation3DProvider.hpp"
+#include "haylen/core/ContractError.hpp"
+
+// A sphere, which draws no triangles of its own.
+class DustShape final : public haylen::physics3d::Shape3DProvider {
+  public:
+    DustShape(float size, float density) noexcept : radius(size), volume(4.0F / 3.0F * std::numbers::pi_v<float> * size * size * size), mass(volume * density) {}
+
+    static DustShape& of(haylen::physics3d::Shape3DClient shape) noexcept {
+        return *static_cast<DustShape*>(findProvider(shape.getObject()));
+    }
+
+    haylen::physics3d::Shape3DClient hold() noexcept {
+        ++holders;
+        return getClient();
+    }
+
+    haylen::physics3d::Shape3DClient::Facts getFacts() noexcept override {
+        const haylen::math::Vec3 reach{radius, radius, radius};
+        return {.bounds = {-reach, reach}, .volume = volume, .mass = mass, .solid = true};
+    }
+
+    void readTriangles(HaylenSink) noexcept override {}
+
+    void release() noexcept override {
+        if (--holders == 0) {
+            delete this;
+        }
+    }
+
+    const float radius;
+    const float volume;
+    const float mass;
+
+  private:
+    std::atomic<int> holders{1};
+};
+
+// The spheres of one world, whose handle holds the place of a body and how often the place was taken.
+class DustSimulation final : public haylen::physics3d::Simulation3DProvider {
+  public:
+    using Client = haylen::physics3d::Simulation3DClient;
+    using Shape = haylen::physics3d::Shape3DClient;
+    using Transform = haylen::physics3d::BodyTransform3D;
+    using Vec3 = haylen::math::Vec3;
+
+    explicit DustSimulation(const Client::Settings& options) : Simulation3DProvider(this), settings(options) {}
+
+    Client::StepReport step(float deltaSeconds) noexcept override {
+        for (Grain& grain : grains) {
+            if (!isMoving(grain)) {
+                continue;
+            }
+
+            Vec3& velocity = grain.vector(Vector::LinearVelocity);
+            if (grain.type == Client::BodyType::Dynamic) {
+                velocity += (settings.gravity * grain.value(Value::GravityScale) + grain.force / grain.value(Value::Mass)) * deltaSeconds;
+                velocity *= 1.0F / (1.0F + grain.value(Value::LinearDamping) * deltaSeconds);
+            }
+
+            grain.force = {};
+            grain.place.position += velocity * deltaSeconds;
+        }
+
+        return {};
+    }
+
+    void readEvents(HaylenSink) noexcept override {}
+
+    void configure(const Client::Settings& options) override {
+        settings = options;
+    }
+
+    Client::Stats getStats() noexcept override {
+        Client::Stats stats;
+        for (const Grain& grain : grains) {
+            stats.bodies += grain.handle != 0 ? 1 : 0;
+            stats.activeBodies += isMoving(grain) ? 1 : 0;
+        }
+
+        return stats;
+    }
+
+    HaylenHandle addBody(const Client::BodyOptions& options) override {
+        std::size_t slot = 0;
+        while (slot < grains.size() && grains[slot].handle != 0) {
+            ++slot;
+        }
+
+        if (slot == static_cast<std::size_t>(settings.maxBodies)) {
+            return 0;
+        }
+
+        if (slot == grains.size()) {
+            grains.emplace_back();
+        }
+
+        Grain grain;
+        grain.taken = grains[slot].taken + 1;
+        grain.handle = std::uint64_t{grain.taken} << 32U | slot;
+        grain.type = options.type;
+        grain.shape = options.shape;
+        grain.place = {.position = options.position, .rotation = options.rotation};
+        grain.events = options.events;
+        grain.filter = options.filter;
+        grain.vectors = {options.linearVelocity, options.angularVelocity, options.centerOfMass, options.inertia};
+        grain.values = {options.hasMass ? options.mass : DustShape::of(options.shape).mass, options.linearDamping, options.angularDamping, options.gravityScale, options.maxLinearSpeed, options.maxAngularSpeed, options.friction, options.restitution};
+        grain.flags = {options.sleepEnabled, true, options.sensor, options.collideWithStatic, options.enhancedInternalEdgeRemoval, options.enabled};
+        grains[slot] = grain;
+        return grain.handle;
+    }
+
+    void destroyBody(HaylenHandle body) noexcept override {
+        at(body).handle = 0;
+    }
+
+    bool isBodyValid(HaylenHandle body) noexcept override {
+        return body != 0 && getBodySlot(body) < grains.size() && at(body).handle == body;
+    }
+
+    Client::BodyOwner getBodyOwner(HaylenHandle body) noexcept override {
+        return at(body).owner;
+    }
+
+    void setBodyOwner(HaylenHandle body, Client::BodyOwner value) noexcept override {
+        at(body).owner = value;
+    }
+
+    std::uint64_t getBodySlot(HaylenHandle body) noexcept override {
+        return body & 0xFFFFFFFFU;
+    }
+
+    Client::BodyType getBodyType(HaylenHandle body) noexcept override {
+        return at(body).type;
+    }
+
+    void setBodyType(HaylenHandle body, Client::BodyType value) noexcept override {
+        at(body).type = value;
+    }
+
+    Transform getBodyTransform(HaylenHandle body) noexcept override {
+        return at(body).place;
+    }
+
+    void setBodyTransform(HaylenHandle body, const Transform& value) override {
+        at(body).place = value;
+    }
+
+    void moveBody(HaylenHandle body, const Transform& target, float seconds) override {
+        Grain& grain = at(body);
+        grain.vector(Vector::LinearVelocity) = (target.position - grain.place.position) / seconds;
+        grain.place.rotation = target.rotation;
+    }
+
+    // Each body takes seven numbers of the view, its position and its rotation.
+    void readBodyTransforms(std::span<const HaylenHandle> bodies, varn_dataview* values) noexcept override {
+        auto* numbers = static_cast<float*>(varn_dataview_data(values));
+        for (const HaylenHandle body : bodies) {
+            const Transform& place = at(body).place;
+            const std::array<float, 7> row{place.position.x, place.position.y, place.position.z, place.rotation.x, place.rotation.y, place.rotation.z, place.rotation.w};
+            numbers = std::ranges::copy(row, numbers).out;
+        }
+    }
+
+    void writeBodyTransforms(std::span<const HaylenHandle> bodies, varn_dataview* values) noexcept override {
+        const auto* numbers = static_cast<const float*>(varn_dataview_data(values));
+        for (const HaylenHandle body : bodies) {
+            at(body).place = {.position = {numbers[0], numbers[1], numbers[2]}, .rotation = {numbers[3], numbers[4], numbers[5], numbers[6]}};
+            numbers += 7;
+        }
+    }
+
+    Vec3 getBodyVector(HaylenHandle body, Client::BodyVector which) noexcept override {
+        return which == Vector::WorldCenter ? at(body).place.position : at(body).vector(which);
+    }
+
+    void setBodyVector(HaylenHandle body, Client::BodyVector which, Vec3 value) noexcept override {
+        at(body).vector(which) = value;
+    }
+
+    float getBodyValue(HaylenHandle body, Client::BodyValue which) noexcept override {
+        return at(body).value(which);
+    }
+
+    void setBodyValue(HaylenHandle body, Client::BodyValue which, float value) noexcept override {
+        at(body).value(which) = value;
+    }
+
+    bool hasBodyFlag(HaylenHandle body, Client::BodyFlag which) noexcept override {
+        return at(body).flag(which);
+    }
+
+    void enableBodyFlag(HaylenHandle body, Client::BodyFlag which) noexcept override {
+        at(body).flag(which) = true;
+    }
+
+    void disableBodyFlag(HaylenHandle body, Client::BodyFlag which) noexcept override {
+        at(body).flag(which) = false;
+    }
+
+    void resetMass(HaylenHandle body) noexcept override {
+        at(body).value(Value::Mass) = DustShape::of(at(body).shape).mass;
+    }
+
+    void pushBody(HaylenHandle body, const Client::Push& push) override {
+        Grain& grain = at(body);
+        if (push.kind == Client::PushKind::Force) {
+            grain.force += push.value;
+        } else if (push.kind == Client::PushKind::Impulse) {
+            grain.vector(Vector::LinearVelocity) += push.value / grain.value(Value::Mass);
+        } else {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend \"dust\" turns no body by a torque.");
+        }
+    }
+
+    haylen::math::Box3D getBodyBounds(HaylenHandle body) noexcept override {
+        const float radius = DustShape::of(at(body).shape).radius;
+        const Vec3 reach{radius, radius, radius};
+        return {at(body).place.position - reach, at(body).place.position + reach};
+    }
+
+    Client::Events getBodyEvents(HaylenHandle body) noexcept override {
+        return at(body).events;
+    }
+
+    void setBodyEvents(HaylenHandle body, const Client::Events& value) override {
+        at(body).events = value;
+    }
+
+    Client::Filter getBodyFilter(HaylenHandle body) noexcept override {
+        return at(body).filter;
+    }
+
+    void setBodyFilter(HaylenHandle body, const Client::Filter& value) override {
+        at(body).filter = value;
+    }
+
+    Shape getBodyShape(HaylenHandle body) override {
+        return DustShape::of(at(body).shape).hold();
+    }
+
+    void setBodyShape(HaylenHandle body, Shape shape, const Client::ShapeChange&) override {
+        at(body).shape = shape;
+        resetMass(body);
+    }
+
+    void collectActiveBodies(HaylenSink bodies) noexcept override {
+        write(bodies, true);
+    }
+
+    void collectBodies(HaylenSink bodies) noexcept override {
+        write(bodies, false);
+    }
+
+    haylen::math::Box3D getBounds() noexcept override {
+        constexpr float kFar = std::numeric_limits<float>::max();
+        haylen::math::Box3D bounds{{kFar, kFar, kFar}, {-kFar, -kFar, -kFar}};
+        for (const Grain& grain : grains) {
+            if (grain.handle != 0) {
+                bounds = bounds.merged(getBodyBounds(grain.handle));
+            }
+        }
+
+        return bounds;
+    }
+
+    void release() noexcept override {
+        delete this;
+    }
+
+  private:
+    using Vector = Client::BodyVector;
+    using Value = Client::BodyValue;
+
+    // A body with its vectors, values and flags in the order of their enums, whose handle is 0 while its place is free.
+    struct Grain {
+        HaylenHandle handle = 0;
+        std::uint32_t taken = 0;
+        Client::BodyType type{};
+        Client::BodyOwner owner{};
+        Shape shape;
+        Transform place;
+        Client::Events events;
+        Client::Filter filter;
+        Vec3 force{};
+        std::array<Vec3, 4> vectors{};
+        std::array<float, 8> values{};
+        std::array<bool, 6> flags{};
+
+        Vec3& vector(Vector which) noexcept {
+            return vectors[static_cast<std::size_t>(which)];
+        }
+
+        float& value(Value which) noexcept {
+            return values[static_cast<std::size_t>(which)];
+        }
+
+        bool& flag(Client::BodyFlag which) noexcept {
+            return flags[static_cast<std::size_t>(which)];
+        }
+    };
+
+    Grain& at(HaylenHandle body) noexcept {
+        return grains[body & 0xFFFFFFFFU];
+    }
+
+    static bool isMoving(const Grain& grain) noexcept {
+        const bool enabled = grain.flags[static_cast<std::size_t>(Client::BodyFlag::Enabled)];
+        return grain.handle != 0 && enabled && grain.type != Client::BodyType::Static;
+    }
+
+    void write(HaylenSink bodies, bool onlyMoving) const {
+        for (const Grain& grain : grains) {
+            if (grain.handle != 0 && (!onlyMoving || isMoving(grain))) {
+                const auto entry = Client::BodyEntry::toC({.body = grain.handle});
+                bodies.write(bodies.user, &entry);
+            }
+        }
+    }
+
+    Client::Settings settings;
+    std::vector<Grain> grains;
+};
+
+class DustBackend final : public haylen::physics3d::Backend3DProvider {
+  public:
+    using Settings = haylen::physics3d::Backend3DClient::ShapeSettings;
+
+    DustBackend() : Backend3DProvider(this) {}
+
+    std::string_view getName() noexcept override {
+        return "dust";
+    }
+
+    haylen::physics3d::Simulation3DClient createSimulation(const haylen::physics3d::Simulation3DClient::Settings& options) override {
+        return (new DustSimulation(options))->getClient();
+    }
+
+    haylen::physics3d::Shape3DClient createShape(const Settings& options) override {
+        if (options.kind != haylen::physics3d::Backend3DClient::ShapeKind::Sphere) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The backend \"dust\" simulates only spheres. Make the shape with \"physics3d.newSphere\".");
+        }
+
+        return (new DustShape(options.radius, options.density))->getClient();
+    }
+};
+```
+
+```cpp
+const HaylenHandle added = backends.add(dust.getClient(), owner);
+```
+
+A backend that also casts rays names the capability and writes its functions. The engine refuses a world whose simulation lacks one of them, and a function of a capability that the backend does not name, with a sentence that says which.
+
+```cpp
+haylen::physics3d::PhysicsCapabilities3D getCapabilities() noexcept override {
+    haylen::physics3d::PhysicsCapabilities3D named;
+    named.rayQueries = true;
+    return named;
+}
 ```
 
 ### A font format

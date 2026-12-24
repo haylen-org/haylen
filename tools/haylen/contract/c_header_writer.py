@@ -108,6 +108,9 @@ class CHeaderWriter:
         """The comment of a function that a table may leave out, which says what a call of it does then."""
         if "optional" not in function:
             return []
+        named = ContractDescription.capabilities_named(function)
+        if named:
+            return [f"    // The pointer is null unless the backend names the capability {' or '.join(f'`{name}`' for name in named)}."]
         optional = function["optional"]
         then = f'A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "{optional["fails"]}"' if "fails" in optional else optional.get("documentation", "A call then does nothing.")
         return [f"    // The pointer may be null. {then}"]

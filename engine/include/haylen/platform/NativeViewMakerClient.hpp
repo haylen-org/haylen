@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `334774fe60eaea62327ff5678765df80393947ee5ea0b2f450c76189fc134702`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b26ffcb4f161e11360af747f20b05380de276bd806068de59298d8b0bbeb9027`.
 #pragma once
 
 #include <cstdint>
@@ -77,7 +77,7 @@ class NativeViewMakerClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->make(self, &requestValue, events, &result, failure.getError());
         failure.check(code, kName, "make");
-        failure.require(result, kName, "make");
+        failure.requireWhole<NativeViewContentClient>(result, kName, "make");
         return NativeViewContentClient(result);
     }
 

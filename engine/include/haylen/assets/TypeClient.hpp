@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `acc80e4b6e799b6e2456262e98adab0b612e5ecffce69d5099b469cc8c8b5953`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `7a1a7d45a99f92448f797cf02ef812db570b8ef2ef3524ce5781f05200ec81b0`.
 #pragma once
 
 #include <cstdint>
@@ -138,7 +138,7 @@ class TypeClient final {
         handed.pass();
         const HaylenResult code = table->decode(self, file.getObject(), &requestValue, &result, failure.getError());
         failure.check(code, kName, "decode");
-        failure.require(result, kName, "decode");
+        failure.requireWhole<AssetClient>(result, kName, "decode");
         return AssetClient(result);
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `97de897758c2f2567271cee0aeec8e9aea298b5f55e340ef22c19fa9f7c730ca`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e79913eeb6816c8da0b026d482a60c358cd327ed1247ae0c98a8a7ccbf9cba06`.
 #pragma once
 
 #include <cstdint>
@@ -46,7 +46,7 @@ class TransportsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->find(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
-        failure.require(result, kName, "find");
+        failure.requireWhole<TransportClient>(result, kName, "find");
         return TransportClient(result);
     }
 

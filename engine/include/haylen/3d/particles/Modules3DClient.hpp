@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `13343f1cd5b5f02720f69b21737031c7150260b484eeba3259a226cf55850869`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `87c8d359ad60ec7a116be3dc4db51acb64aa8105e1a0ee96db47912d4255e5ff`.
 #pragma once
 
 #include <cstdint>
@@ -46,7 +46,7 @@ class Modules3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->find(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
-        failure.require(result, kName, "find");
+        failure.requireWhole<Module3DClient>(result, kName, "find");
         return Module3DClient(result);
     }
 

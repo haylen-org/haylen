@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `8e7fa3d83f5e741599f36f53162180f031fdb164660051e7b334a59f0156974d`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e720987e952ecd8d80b6ad8488e3318ec39a28b8c370b17167f6f2dcd56206ac`.
 #pragma once
 
 #include <cstdint>
@@ -76,7 +76,7 @@ class DeviceClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getGraphicsDevice(self, &result, failure.getError());
         failure.check(code, kName, "getGraphicsDevice");
-        failure.require(result, kName, "getGraphicsDevice");
+        failure.requireWhole<GraphicsDeviceClient>(result, kName, "getGraphicsDevice");
         return GraphicsDeviceClient(result);
     }
 
@@ -88,7 +88,7 @@ class DeviceClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getPreparationQueue(self, &result, failure.getError());
         failure.check(code, kName, "getPreparationQueue");
-        failure.require(result, kName, "getPreparationQueue");
+        failure.requireWhole<GraphicsQueueClient>(result, kName, "getPreparationQueue");
         return GraphicsQueueClient(result);
     }
 
@@ -100,7 +100,7 @@ class DeviceClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getPipelineQueue(self, &result, failure.getError());
         failure.check(code, kName, "getPipelineQueue");
-        failure.require(result, kName, "getPipelineQueue");
+        failure.requireWhole<GraphicsQueueClient>(result, kName, "getPipelineQueue");
         return GraphicsQueueClient(result);
     }
 

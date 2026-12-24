@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `1d522f466dbd9be21d07ba5da801968c145b90a9115512df292f5936c53f1085`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `e67b1e6a2a7ac25078020180eede9f89c4c3a1a55f963a16567a9af0fba82f78`.
 #pragma once
 
 #include <cstdint>
@@ -316,7 +316,7 @@ class ScenesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->makeScene(self, haylen::core::ContractValues::toC(type), &result, failure.getError());
         failure.check(code, kName, "makeScene");
-        failure.require(result, kName, "makeScene");
+        failure.requireWhole<SceneClient>(result, kName, "makeScene");
         return SceneClient(result);
     }
 
@@ -325,7 +325,7 @@ class ScenesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->lendScene(self, scene, &result, failure.getError());
         failure.check(code, kName, "lendScene");
-        failure.require(result, kName, "lendScene");
+        failure.requireWhole<SceneClient>(result, kName, "lendScene");
         return SceneClient(result);
     }
 

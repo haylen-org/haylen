@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `608b2ede4f0838cfee06be517afaa616901478be863d12bc6955d6b699407440`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9975dc4ffb9180645913ad67faa948b5fa137eec5210bd93bec3a64a0108575c`.
 #pragma once
 
 #include <array>
@@ -103,7 +103,7 @@ class SessionClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addPeer(self, &result, failure.getError());
         failure.check(code, kName, "addPeer");
-        failure.require(result, kName, "addPeer");
+        failure.requireWhole<PeerClient>(result, kName, "addPeer");
         return PeerClient(result);
     }
 

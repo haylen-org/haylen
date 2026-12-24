@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b7748e97ce2ec5e67d3cd17e830224b8e50cb84e7bda44a9fc297c969bd22ef5`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `c1bb120f1293a35d7cdbf1655c3d5fe3a4fed7d9f764cee7e3767e70bee3c584`.
 #pragma once
 
 #include <array>
@@ -394,7 +394,7 @@ class SocketsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->connectWebSocket(self, haylen::core::ContractValues::toC(url), &optionsValue, events, &result, failure.getError());
         failure.check(code, kName, "connectWebSocket");
-        failure.require(result, kName, "connectWebSocket");
+        failure.requireWhole<WebSocketClient>(result, kName, "connectWebSocket");
         return WebSocketClient(result);
     }
 
@@ -404,7 +404,7 @@ class SocketsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->connectSocket(self, haylen::core::ContractValues::toC(host), port, &optionsValue, events, &result, failure.getError());
         failure.check(code, kName, "connectSocket");
-        failure.require(result, kName, "connectSocket");
+        failure.requireWhole<SocketClient>(result, kName, "connectSocket");
         return SocketClient(result);
     }
 
@@ -414,7 +414,7 @@ class SocketsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->openUdpSocket(self, &optionsValue, events, &result, failure.getError());
         failure.check(code, kName, "openUdpSocket");
-        failure.require(result, kName, "openUdpSocket");
+        failure.requireWhole<UdpSocketClient>(result, kName, "openUdpSocket");
         return UdpSocketClient(result);
     }
 

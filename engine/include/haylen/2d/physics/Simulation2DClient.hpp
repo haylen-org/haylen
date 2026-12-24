@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `31f012cab53abbb6a3e25064eb949c25d19e23fbe6e19c07e1705634d31d58ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `6a7761080081b96d8c2587dee220125b84391f1c3ea05ef9d55070a3e3aacf30`.
 #pragma once
 
 #include <array>
@@ -1884,7 +1884,7 @@ class Simulation2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createCharacter(self, body, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createCharacter");
-        failure.require(result, kName, "createCharacter");
+        failure.requireWhole<CharacterMotion2DClient>(result, kName, "createCharacter");
         return CharacterMotion2DClient(result);
     }
 

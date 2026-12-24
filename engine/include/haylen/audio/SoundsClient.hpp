@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `ecd843764043e8006fd92830fc03858458d2aec4c142e70854eec5d0fd4de037`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `a77f38e4c5e6b5c2b658246ae435c43250fadf91cc81de4a6b60c23dc2508e6a`.
 #pragma once
 
 #include <cstdint>
@@ -57,7 +57,7 @@ class SoundsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->open(self, file.getObject(), &optionsValue, &result, failure.getError());
         failure.check(code, kName, "open");
-        failure.require(result, kName, "open");
+        failure.requireWhole<SoundClient>(result, kName, "open");
         return SoundClient(result);
     }
 
@@ -66,7 +66,7 @@ class SoundsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->fromInstance(self, instance, &result, failure.getError());
         failure.check(code, kName, "fromInstance");
-        failure.require(result, kName, "fromInstance");
+        failure.requireWhole<SoundClient>(result, kName, "fromInstance");
         return SoundClient(result);
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ea699e84f2ec22a72175e19f437f94f09853855802267e68446bc5dfe7bd5c75`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `dc9b8dadf539b77807b4d3b306f7280c5ee4aa58a0180883fbdb2b0d7562c93b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -42,6 +42,34 @@ typedef struct HaylenPhysics3DShapeChild3D {
 
 // The id of the type of `HaylenPhysics3DShapeChild3D`, the hash of `haylen.physics3d.ShapeChild3D`.
 static const uint64_t HAYLEN_PHYSICS3D_SHAPE_CHILD3D_TYPE = 0x09F757A8DCBFEA14ULL;
+
+// What a backend of 3D physics offers besides the bodies, their steps and their events, which every backend simulates. An app that asks for a capability that its backend does not name gets the error `unsupported`.
+typedef struct HaylenPhysics3DPhysicsCapabilities3D {
+    HaylenStruct header;
+    bool joints;
+    bool jointDrives;
+    bool articulations;
+    bool ignoredPairs;
+    bool rayQueries;
+    bool shapeQueries;
+    bool contactFilter;
+    bool characters;
+    bool rigidCharacters;
+    bool wheeledVehicles;
+    bool trackedVehicles;
+    bool softBodies;
+    bool buoyancy;
+    bool snapshots;
+    bool mutableCompounds;
+    bool motionLocks;
+    bool motionQuality;
+    bool combineRules;
+    bool originShift;
+    bool debugDrawing;
+} HaylenPhysics3DPhysicsCapabilities3D;
+
+// The id of the type of `HaylenPhysics3DPhysicsCapabilities3D`, the hash of `haylen.physics3d.PhysicsCapabilities3D`.
+static const uint64_t HAYLEN_PHYSICS3D_PHYSICS_CAPABILITIES3D_TYPE = 0x032AAB599AD17792ULL;
 
 // What a shape weighs and where it lies, at the density it was made with.
 typedef struct HaylenPhysics3DShape3DFacts {
@@ -1556,30 +1584,37 @@ typedef struct HaylenPhysics3DTrackedVehicleMotion3DTable {
     void (*release)(void* self);
 } HaylenPhysics3DTrackedVehicleMotion3DTable;
 
-// The simulation of one 3D world, which a backend makes, in meters and seconds. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the queries, which the threads of a batch run side by side while nothing changes the simulation. A body, a joint and a soft body are handles that name them while they live and never name what comes after them.
+// The simulation of one 3D world, which a backend makes, in meters and seconds. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the queries, which the threads of a batch run side by side while nothing changes the simulation. A body, a joint and a soft body are handles that name them while they live and never name what comes after them. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 typedef struct HaylenPhysics3DSimulation3DTable {
     // Advances the world by the time in the collision steps of its settings, allocating nothing once the lists of its events grew past the most events of a step.
     void (*step)(void* self, float deltaSeconds, HaylenPhysics3DSimulation3DStepReport* result);
     // Writes the events of the last step into the sink, with those that came between the steps, such as a body that the app woke, by kind and then by bodies, so the same steps repeat the same order.
     void (*readEvents)(void* self, HaylenSink events);
     // Takes the filter that takes part in the contacts of the steps, or none, which the world changes only between steps.
-    void (*setContactFilter)(void* self, HaylenObject filter);
+    // The pointer is null unless the backend names the capability `contactFilter`.
+    HaylenResult (*setContactFilter)(void* self, HaylenObject filter, HaylenError* error);
     // Takes the settings that change while the world lives, the gravity, the steps, the sleep and the tuning of contacts, while the limits keep the values that the simulation was made with.
     HaylenResult (*configure)(void* self, const HaylenPhysics3DSimulation3DSettings* options, HaylenError* error);
     // Returns what the world holds and what its last step cost.
     void (*getStats)(void* self, HaylenPhysics3DSimulation3DStats* result);
     // Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters.
-    void (*drawDebug)(void* self, HaylenObject target);
+    // The pointer is null unless the backend names the capability `debugDrawing`.
+    HaylenResult (*drawDebug)(void* self, HaylenObject target, HaylenError* error);
     // Moves every body, soft body and character by the opposite of the offset, so the point at the offset becomes the origin, without waking a body or changing a velocity.
-    void (*shiftOrigin)(void* self, HaylenVec3 offset);
+    // The pointer is null unless the backend names the capability `originShift`.
+    HaylenResult (*shiftOrigin)(void* self, HaylenVec3 offset, HaylenError* error);
     // Hashes the whole state that the simulation advances bit for bit.
-    uint64_t (*computeStateHash)(void* self);
+    // The pointer is null unless the backend names the capability `snapshots`.
+    HaylenResult (*computeStateHash)(void* self, uint64_t* result, HaylenError* error);
     // Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the sink, in pieces that the caller appends in order.
-    void (*saveState)(void* self, HaylenSink bytes);
+    // The pointer is null unless the backend names the capability `snapshots`.
+    HaylenResult (*saveState)(void* self, HaylenSink bytes, HaylenError* error);
     // Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it.
-    bool (*restoreState)(void* self, HaylenBytes state);
+    // The pointer is null unless the backend names the capability `snapshots`.
+    HaylenResult (*restoreState)(void* self, HaylenBytes state, bool* result, HaylenError* error);
     // Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same.
-    uint64_t (*computeLayoutHash)(void* self);
+    // The pointer is null unless the backend names the capability `snapshots`.
+    HaylenResult (*computeLayoutHash)(void* self, uint64_t* result, HaylenError* error);
     // Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot hold it, and returns 0 when the world holds `maxBodies` already.
     HaylenResult (*addBody)(void* self, const HaylenPhysics3DSimulation3DBodyOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a body with its joints.
@@ -1597,12 +1632,16 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     // Changes how a body moves.
     void (*setBodyType)(void* self, HaylenHandle body, uint32_t value);
     // Returns how a body moves through what lies on its way.
+    // The pointer is null unless the backend names the capability `motionQuality`.
     uint32_t (*getMotionQuality)(void* self, HaylenHandle body);
     // Changes how a body moves through what lies on its way.
-    void (*setMotionQuality)(void* self, HaylenHandle body, uint32_t value);
+    // The pointer is null unless the backend names the capability `motionQuality`.
+    HaylenResult (*setMotionQuality)(void* self, HaylenHandle body, uint32_t value, HaylenError* error);
     // Returns the locked axes of a body.
+    // The pointer is null unless the backend names the capability `motionLocks`.
     void (*getMotionLocks)(void* self, HaylenHandle body, HaylenPhysics3DSimulation3DMotionLocks* result);
     // Locks the axes of a body.
+    // The pointer is null unless the backend names the capability `motionLocks`.
     HaylenResult (*setMotionLocks)(void* self, HaylenHandle body, const HaylenPhysics3DSimulation3DMotionLocks* value, HaylenError* error);
     // Returns where a body stands.
     void (*getBodyTransform)(void* self, HaylenHandle body, HaylenPhysics3DBodyTransform3D* result);
@@ -1629,30 +1668,40 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     // Turns a switch of a body off.
     void (*disableBodyFlag)(void* self, HaylenHandle body, uint32_t which);
     // Returns how a part of the material of a body combines.
+    // The pointer is null unless the backend names the capability `combineRules`.
     uint32_t (*getCombineRule)(void* self, HaylenHandle body, uint32_t which);
     // Changes how a part of the material of a body combines.
-    void (*setCombineRule)(void* self, HaylenHandle body, uint32_t which, uint32_t value);
+    // The pointer is null unless the backend names the capability `combineRules`.
+    HaylenResult (*setCombineRule)(void* self, HaylenHandle body, uint32_t which, uint32_t value, HaylenError* error);
     // Forgets the mass, inertia and center of mass that were set, so the body takes them from its shape again.
     void (*resetMass)(void* self, HaylenHandle body);
     // Returns the velocity of the point of a body in the world.
-    HaylenVec3 (*getVelocityAt)(void* self, HaylenHandle body, HaylenVec3 point);
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The world works the velocity out from the velocities and the center of mass of the body."
+    HaylenResult (*getVelocityAt)(void* self, HaylenHandle body, HaylenVec3 point, HaylenVec3* result, HaylenError* error);
     // Returns the inverse inertia of a dynamic body in the axes of the world, with nothing on the axes that its locks hold.
-    HaylenMat3 (*getBodyInverseInertia)(void* self, HaylenHandle body);
+    // The pointer is null unless the backend names the capability `articulations`.
+    HaylenResult (*getBodyInverseInertia)(void* self, HaylenHandle body, HaylenMat3* result, HaylenError* error);
     // Pushes a body.
     HaylenResult (*pushBody)(void* self, HaylenHandle body, const HaylenPhysics3DSimulation3DPush* push, HaylenError* error);
     // Returns the box that holds a body.
     HaylenBox3D (*getBodyBounds)(void* self, HaylenHandle body);
     // Floats a dynamic body for the next step and tells whether any of it lies under the surface.
+    // The pointer is null unless the backend names the capability `buoyancy`.
     HaylenResult (*applyBuoyancy)(void* self, HaylenHandle body, const HaylenPhysics3DSimulation3DWater* water, bool* result, HaylenError* error);
     // Takes the force and the torque that pushes gave a dynamic body for the next step and clears them, so a helper that moves the body applies them itself.
-    void (*takeBodyForces)(void* self, HaylenHandle body, HaylenPhysics3DSimulation3DForces* result);
+    // The pointer is null unless the backend names the capability `articulations`.
+    HaylenResult (*takeBodyForces)(void* self, HaylenHandle body, HaylenPhysics3DSimulation3DForces* result, HaylenError* error);
     // Lets two bodies pass through each other until the pair is removed as often as it was added.
-    void (*addIgnoredPair)(void* self, HaylenHandle first, HaylenHandle second);
+    // The pointer is null unless the backend names the capability `ignoredPairs`.
+    HaylenResult (*addIgnoredPair)(void* self, HaylenHandle first, HaylenHandle second, HaylenError* error);
     // Removes a pair that `addIgnoredPair` added once.
+    // The pointer is null unless the backend names the capability `ignoredPairs`.
     void (*removeIgnoredPair)(void* self, HaylenHandle first, HaylenHandle second);
     // Writes the degrees that the enabled joints of a body hold it at, in the order of the slots of the joints, so the solve of an articulation that the body carries holds them with the mass of the whole tree.
-    void (*readJointRows)(void* self, HaylenHandle body, HaylenSink rows);
+    // The pointer is null unless the backend names the capability `articulations`.
+    HaylenResult (*readJointRows)(void* self, HaylenHandle body, HaylenSink rows, HaylenError* error);
     // Tells the world that the solve of an articulation held the joint in this step with the load, so the next step leaves the joint out and reports that load.
+    // The pointer is null unless the backend names the capability `articulations`.
     HaylenResult (*markJointSolved)(void* self, HaylenHandle joint, const HaylenPhysics3DSimulation3DForces* load, HaylenError* error);
     // Returns the events that a body reports.
     void (*getBodyEvents)(void* self, HaylenHandle body, HaylenPhysics3DSimulation3DEvents* result);
@@ -1667,138 +1716,202 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     // Gives a body another shape of this backend and wakes the bodies around the shape before and the new one, or only those around the part that changed.
     HaylenResult (*setBodyShape)(void* self, HaylenHandle body, HaylenObject shape, const HaylenPhysics3DSimulation3DShapeChange* change, HaylenError* error);
     // Returns the children of the own copy of a mutable compound of a body.
+    // The pointer is null unless the backend names the capability `mutableCompounds`.
     uint64_t (*getChildCount)(void* self, HaylenHandle body);
     // Adds a child to the own copy of a mutable compound of a body and returns its index.
+    // The pointer is null unless the backend names the capability `mutableCompounds`.
     HaylenResult (*addChild)(void* self, HaylenHandle body, const HaylenPhysics3DShapeChild3D* child, uint64_t* result, HaylenError* error);
     // Removes a child of the own copy of a mutable compound of a body.
-    void (*removeChild)(void* self, HaylenHandle body, uint64_t index);
+    // The pointer is null unless the backend names the capability `mutableCompounds`.
+    HaylenResult (*removeChild)(void* self, HaylenHandle body, uint64_t index, HaylenError* error);
     // Moves a child of the own copy of a mutable compound of a body.
+    // The pointer is null unless the backend names the capability `mutableCompounds`.
     HaylenResult (*setChildTransform)(void* self, HaylenHandle body, uint64_t index, const HaylenPhysics3DBodyTransform3D* value, HaylenError* error);
     // Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it.
+    // The pointer is null unless the backend names the capability `joints`.
     HaylenResult (*addJoint)(void* self, const HaylenPhysics3DSimulation3DJointOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a joint, with the gears and the racks and pinions that follow it.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*destroyJoint)(void* self, HaylenHandle joint);
     // Tells whether a joint lives.
+    // The pointer is null unless the backend names the capability `joints`.
     bool (*isJointValid)(void* self, HaylenHandle joint);
     // Returns what a joint holds.
+    // The pointer is null unless the backend names the capability `joints`.
     uint32_t (*getJointType)(void* self, HaylenHandle joint);
     // Returns the bodies of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*getJointBodies)(void* self, HaylenHandle joint, HaylenPhysics3DSimulation3DJointBodies* result);
     // Tells whether a joint holds its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
     bool (*isJointEnabled)(void* self, HaylenHandle joint);
     // Lets a joint hold its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*enableJoint)(void* self, HaylenHandle joint);
     // Lets a joint free its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*disableJoint)(void* self, HaylenHandle joint);
     // Returns the order that a joint solves in.
+    // The pointer is null unless the backend names the capability `joints`.
     int32_t (*getJointPriority)(void* self, HaylenHandle joint);
     // Changes the order that a joint solves in.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*setJointPriority)(void* self, HaylenHandle joint, int32_t value);
     // Returns the force and torque that held a joint in the last step.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*getJointLoad)(void* self, HaylenHandle joint, HaylenPhysics3DSimulation3DLoad* result);
     // Returns a number of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     float (*getJointValue)(void* self, HaylenHandle joint, uint32_t which);
     // Sets a number of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*setJointValue)(void* self, HaylenHandle joint, uint32_t which, float value);
     // Sets both limits of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*setJointLimits)(void* self, HaylenHandle joint, float lower, float upper);
     // Returns the spring of the limits of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*getLimitSpring)(void* self, HaylenHandle joint, HaylenPhysics3DSimulation3DSpring* result);
     // Changes the spring of the limits of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     HaylenResult (*setLimitSpring)(void* self, HaylenHandle joint, const HaylenPhysics3DSimulation3DSpring* value, HaylenError* error);
     // Returns a motor of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*getJointMotor)(void* self, HaylenHandle joint, uint32_t slot, HaylenPhysics3DSimulation3DMotor* result);
     // Changes a motor of a joint.
+    // The pointer is null unless the backend names the capability `joints`.
     HaylenResult (*setJointMotor)(void* self, HaylenHandle joint, uint32_t slot, const HaylenPhysics3DSimulation3DMotor* value, HaylenError* error);
     // Returns the rotation that the motors of a joint drive.
-    HaylenQuat (*getTargetRotation)(void* self, HaylenHandle joint);
+    // The pointer is null unless the backend names the capability `jointDrives`.
+    HaylenResult (*getTargetRotation)(void* self, HaylenHandle joint, HaylenQuat* result, HaylenError* error);
     // Changes the rotation that the motors of a joint drive.
-    void (*setTargetRotation)(void* self, HaylenHandle joint, HaylenQuat value);
+    // The pointer is null unless the backend names the capability `jointDrives`.
+    HaylenResult (*setTargetRotation)(void* self, HaylenHandle joint, HaylenQuat value, HaylenError* error);
     // Returns the angular velocity that the motors of a joint drive.
-    HaylenVec3 (*getTargetAngularVelocity)(void* self, HaylenHandle joint);
+    // The pointer is null unless the backend names the capability `jointDrives`.
+    HaylenResult (*getTargetAngularVelocity)(void* self, HaylenHandle joint, HaylenVec3* result, HaylenError* error);
     // Changes the angular velocity that the motors of a joint drive.
-    void (*setTargetAngularVelocity)(void* self, HaylenHandle joint, HaylenVec3 value);
+    // The pointer is null unless the backend names the capability `jointDrives`.
+    HaylenResult (*setTargetAngularVelocity)(void* self, HaylenHandle joint, HaylenVec3 value, HaylenError* error);
     // Returns how a six degrees joint holds an axis.
-    void (*getJointAxis)(void* self, HaylenHandle joint, uint32_t axis, HaylenPhysics3DSimulation3DAxisSettings* result);
+    // The pointer is null unless the backend names the capability `jointDrives`.
+    HaylenResult (*getJointAxis)(void* self, HaylenHandle joint, uint32_t axis, HaylenPhysics3DSimulation3DAxisSettings* result, HaylenError* error);
     // Changes how a six degrees joint holds an axis.
+    // The pointer is null unless the backend names the capability `jointDrives`.
     HaylenResult (*setJointAxis)(void* self, HaylenHandle joint, uint32_t axis, const HaylenPhysics3DSimulation3DAxisSettings* value, HaylenError* error);
     // Makes the motion of a character of options that the character checked, which collides with the bodies whose category its mask takes and with the other characters of the simulation.
+    // The pointer is null unless the backend names the capability `characters`.
     HaylenResult (*createCharacter)(void* self, const HaylenPhysics3DCharacterMotion3DOptions* options, HaylenObject* result, HaylenError* error);
     // Makes the motion of a rigid character of options that the character checked, a dynamic body with its rotation locked.
+    // The pointer is null unless the backend names the capability `rigidCharacters`.
     HaylenResult (*createRigidCharacter)(void* self, const HaylenPhysics3DRigidCharacterMotion3DOptions* options, HaylenObject* result, HaylenError* error);
     // Makes the motion of a wheeled vehicle of options that the vehicle checked on its chassis, a dynamic body that then belongs to the vehicle.
+    // The pointer is null unless the backend names the capability `wheeledVehicles`.
     HaylenResult (*createWheeledVehicle)(void* self, HaylenHandle chassis, const HaylenPhysics3DWheeledVehicleMotion3DOptions* options, HaylenObject* result, HaylenError* error);
     // Makes the motion of a tracked vehicle of options that the vehicle checked on its chassis.
+    // The pointer is null unless the backend names the capability `trackedVehicles`.
     HaylenResult (*createTrackedVehicle)(void* self, HaylenHandle chassis, const HaylenPhysics3DTrackedVehicleMotion3DOptions* options, HaylenObject* result, HaylenError* error);
     // Makes a soft body of options that the world checked and returns 0 when the world holds `maxBodies` already, which never reaches the queries, the events or the contact filter.
+    // The pointer is null unless the backend names the capability `softBodies`.
     HaylenResult (*addSoftBody)(void* self, const HaylenPhysics3DSimulation3DSoftBodyOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a soft body.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*destroySoftBody)(void* self, HaylenHandle softBody);
     // Tells whether a soft body lives.
+    // The pointer is null unless the backend names the capability `softBodies`.
     bool (*isSoftBodyValid)(void* self, HaylenHandle softBody);
     // Returns the box that holds a soft body.
+    // The pointer is null unless the backend names the capability `softBodies`.
     HaylenBox3D (*getSoftBodyBounds)(void* self, HaylenHandle softBody);
     // Tells whether a soft body is awake.
+    // The pointer is null unless the backend names the capability `softBodies`.
     bool (*isSoftBodyAwake)(void* self, HaylenHandle softBody);
     // Wakes a soft body.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*wakeSoftBody)(void* self, HaylenHandle softBody);
     // Puts a soft body to sleep.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*sleepSoftBody)(void* self, HaylenHandle softBody);
     // Returns the steps of the solver of a soft body.
+    // The pointer is null unless the backend names the capability `softBodies`.
     int32_t (*getSoftBodyIterations)(void* self, HaylenHandle softBody);
     // Changes the steps of the solver of a soft body.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*setSoftBodyIterations)(void* self, HaylenHandle softBody, int32_t value);
     // Returns a number of a soft body.
+    // The pointer is null unless the backend names the capability `softBodies`.
     float (*getSoftBodyValue)(void* self, HaylenHandle softBody, uint32_t which);
     // Sets a number of a soft body.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*setSoftBodyValue)(void* self, HaylenHandle softBody, uint32_t which, float value);
     // Returns which bodies a soft body collides with.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*getSoftBodyFilter)(void* self, HaylenHandle softBody, HaylenPhysics3DSimulation3DFilter* result);
     // Changes which bodies a soft body collides with.
+    // The pointer is null unless the backend names the capability `softBodies`.
     HaylenResult (*setSoftBodyFilter)(void* self, HaylenHandle softBody, const HaylenPhysics3DSimulation3DFilter* value, HaylenError* error);
     // Copies three numbers of each vertex of a soft body into the view.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*readSoftBodyVertices)(void* self, HaylenHandle softBody, uint32_t which, varn_dataview* values);
     // Gives the vertices of a soft body the velocities of the view, three numbers each.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*writeSoftBodyVelocities)(void* self, HaylenHandle softBody, varn_dataview* values);
     // Tells whether a vertex of a soft body is pinned.
+    // The pointer is null unless the backend names the capability `softBodies`.
     bool (*isSoftBodyVertexPinned)(void* self, HaylenHandle softBody, uint32_t vertex);
     // Pins a vertex of a soft body, which stops.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*pinSoftBodyVertex)(void* self, HaylenHandle softBody, uint32_t vertex);
     // Frees a pinned vertex of a soft body, which takes its share of the mass of the template.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*unpinSoftBodyVertex)(void* self, HaylenHandle softBody, uint32_t vertex);
     // Gives a pinned vertex the velocity that takes it to the target in the seconds.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*moveSoftBodyVertex)(void* self, HaylenHandle softBody, uint32_t vertex, HaylenVec3 target, float seconds);
     // Drags the faces of an awake soft body toward the velocity of the air for the next step, each by the part of its area that faces the air.
+    // The pointer is null unless the backend names the capability `softBodies`.
     HaylenResult (*blowSoftBody)(void* self, HaylenHandle softBody, const HaylenPhysics3DSimulation3DAir* air, HaylenError* error);
     // Skins the vertices of a soft body by the matrices of its joints in the world.
+    // The pointer is null unless the backend names the capability `softBodies`.
     HaylenResult (*skinSoftBody)(void* self, HaylenHandle softBody, const HaylenPhysics3DSimulation3DSkin* skin, HaylenError* error);
     // Writes the soft bodies whose bounds overlap the box and whose category the mask takes into the sink.
+    // The pointer is null unless the backend names the capability `softBodies`.
     void (*collectSoftBodies)(void* self, HaylenBox3D box, uint32_t mask, HaylenSink softBodies);
     // Writes the bodies that are awake into the sink.
     void (*collectActiveBodies)(void* self, HaylenSink bodies);
     // Writes every rigid body into the sink, in the order of their slots.
     void (*collectBodies)(void* self, HaylenSink bodies);
     // Writes every joint into the sink, in the order of their slots.
+    // The pointer is null unless the backend names the capability `joints`.
     void (*collectJoints)(void* self, HaylenSink joints);
     // Returns the box that holds every body, which is empty without bodies.
     HaylenBox3D (*getBounds)(void* self);
     // Returns the closest hit of a ray, or any hit, which a query that changes nothing runs on any thread beside the other queries.
+    // The pointer is null unless the backend names the capability `rayQueries`.
     HaylenResult (*castRay)(void* self, const HaylenPhysics3DSimulation3DRay* ray, uint32_t collect, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DSimulation3DHit* result, HaylenError* error);
     // Writes every hit of a ray into the sink, sorted from the start of the ray.
+    // The pointer is null unless the backend names the capability `rayQueries`.
     HaylenResult (*castRayAll)(void* self, const HaylenPhysics3DSimulation3DRay* ray, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error);
     // Returns the closest hit of a shape of this backend that moves, or any hit.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*castShape)(void* self, const HaylenPhysics3DSimulation3DShapeCast* cast, uint32_t collect, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenPhysics3DSimulation3DHit* result, HaylenError* error);
     // Writes every hit of a shape that moves into the sink, sorted from its start.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*castShapeAll)(void* self, const HaylenPhysics3DSimulation3DShapeCast* cast, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error);
     // Writes every part of a body that a shape overlaps where it stands into the sink, with the depth of each overlap.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*collideShape)(void* self, const HaylenPhysics3DSimulation3DPlacedShape* placed, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error);
     // Writes the points where a shape touches the parts of the bodies near it into the sink, as the contacts of bodies take them, sorted by body, part and place.
+    // The pointer is null unless the backend names the capability `articulations`.
     HaylenResult (*collideContacts)(void* self, const HaylenPhysics3DSimulation3DPlacedShape* placed, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink hits, HaylenError* error);
     // Writes the bodies whose shape holds the point into the sink, each once.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*queryPoint)(void* self, HaylenVec3 point, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies whose shape overlaps the sphere into the sink, each once.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*querySphere)(void* self, const HaylenPhysics3DSimulation3DSphere* sphere, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Writes the bodies whose bounds overlap the box into the sink, which the broad phase alone answers.
+    // The pointer is null unless the backend names the capability `shapeQueries`.
     HaylenResult (*queryBox)(void* self, HaylenBox3D box, const HaylenPhysics3DSimulation3DQueryFilter* filter, HaylenSink bodies, HaylenError* error);
     // Ends the simulation with its bodies, joints and soft bodies, which the world calls once.
     void (*release)(void* self);
@@ -1808,11 +1921,15 @@ typedef struct HaylenPhysics3DSimulation3DTable {
 typedef struct HaylenPhysics3DBackend3DTable {
     // Returns the name.
     HaylenString (*getName)(void* self);
+    // Returns what the simulations of the backend offer besides the bodies, which stays the same while the backend lives.
+    // The pointer may be null. The backend simulates the bodies alone.
+    void (*getCapabilities)(void* self, HaylenPhysics3DPhysicsCapabilities3D* result);
     // Makes the simulation of a new world with settings that the world checked.
     HaylenResult (*createSimulation)(void* self, const HaylenPhysics3DSimulation3DSettings* options, HaylenObject* result, HaylenError* error);
     // Makes a shape of settings that the engine checked, on any thread, failing with `invalid` and a sentence that says what to change when the backend cannot hold the shape.
     HaylenResult (*createShape)(void* self, const HaylenPhysics3DBackend3DShapeSettings* options, HaylenObject* result, HaylenError* error);
     // Makes a template of soft bodies of settings that the engine checked, on any thread.
+    // The pointer is null unless the backend names the capability `softBodies`.
     HaylenResult (*createSoftBodyShape)(void* self, const HaylenPhysics3DBackend3DSoftBodyShapeSettings* options, HaylenObject* result, HaylenError* error);
 } HaylenPhysics3DBackend3DTable;
 

@@ -55,6 +55,11 @@
         "type": {"$ref": "#/$defs/type"},
         "optional": {"$ref": "#/$defs/optional"},
         "taken": {"$ref": "#/$defs/taken"},
+        "lacks": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For a field that names a capability of a backend, what a backend without it lacks, as the end of a sentence about the backend, such as `simulates no joints`."
+        },
         "documentation": {"$ref": "#/$defs/documentation"}
       }
     },
@@ -99,6 +104,10 @@
             "documentation": {"$ref": "#/$defs/documentation"}
           }
         },
+        "capability": {
+          "description": "The capability that the function belongs to, or the list of those of which each one brings it. A provider gives the function exactly when its backend names one of them.",
+          "oneOf": [{"$ref": "#/$defs/memberName"}, {"type": "array", "minItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/memberName"}}]
+        },
         "registration": {
           "enum": ["object", "service"],
           "description": "What something that the function registers under an owner belongs to: the object that the first parameter names, whose end ends it too, or the service, where only its owner ends it."
@@ -126,6 +135,10 @@
       "properties": {
         "name": {"$ref": "#/$defs/typeName"},
         "documentation": {"$ref": "#/$defs/documentation"},
+        "capabilities": {
+          "description": "The struct whose boolean fields are the capabilities that the functions of the interface belong to, which the backend names.",
+          "$ref": "#/$defs/typeName"
+        },
         "requiresOne": {
           "description": "Lists of functions that a provider may leave out, of each of which it gives at least one.",
           "$ref": "#/$defs/functionGroups"

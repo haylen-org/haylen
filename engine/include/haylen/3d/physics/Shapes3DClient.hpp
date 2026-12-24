@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `c5d51ff6256541d0bac92f05eebdeeb6a4619550750d240500dbc6168d22550d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `f934c01d399dcc70db658e768b5e4df617467313ee287fae21e7516500b7e32b`.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +41,7 @@ class Shapes3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->lend(self, shape, &result, failure.getError());
         failure.check(code, kName, "lend");
-        failure.require(result, kName, "lend");
+        failure.requireWhole<Shape3DClient>(result, kName, "lend");
         return Shape3DClient(result);
     }
 

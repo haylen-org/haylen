@@ -17,6 +17,7 @@
 #include "haylen/3d/physics/ContactListener3D.hpp"
 #include "haylen/3d/physics/ContactRules3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/PhysicsCapabilities3D.hpp"
 #include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
@@ -288,6 +289,14 @@ class PhysicsWorld3D final {
     [[nodiscard]] std::string_view getBackendName() const noexcept {
         return backend.getName();
     }
+
+    // What the backend of the world offers besides the bodies.
+    [[nodiscard]] const PhysicsCapabilities3D& getCapabilities() const noexcept {
+        return capabilities;
+    }
+
+    // Throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` when the backend does not name a capability that a helper of the world needs, with what the backend lacks as the end of the sentence, such as `simulates no joints`, so the helper fails as it is made and never inside a step.
+    void requireCapability(bool named, std::string_view lacks) const;
     [[nodiscard]] float getLastStep() const noexcept {
         return lastStep;
     }
@@ -456,6 +465,7 @@ class PhysicsWorld3D final {
 
     WorldSettings3D settings;
     const Backend3D& backend;
+    PhysicsCapabilities3D capabilities;
     core::JobSystem* jobs = nullptr;
     std::unique_ptr<Simulation3D> simulation;
     std::uint64_t key = 0;

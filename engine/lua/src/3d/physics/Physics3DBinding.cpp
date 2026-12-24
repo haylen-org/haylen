@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "3d/physics/Boat3DBinding.hpp"
@@ -149,10 +150,28 @@ int Physics3DBinding::getBackends(lua_State* L) {
     return 1;
 }
 
+// Returns what a backend offers besides the bodies with `capabilities([backend])`, of the selected backend without a name.
+int Physics3DBinding::getCapabilities(lua_State* L) {
+    const haylen::physics3d::BackendRegistry3D& backends = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends();
+    const haylen::physics3d::Backend3D& backend = lua_isnoneornil(L, 1) ? backends.getSelected() : backends.get(luaL_checkstring(L, 1));
+    pushCapabilities(L, backend.getCapabilities());
+    return 1;
+}
+
+void Physics3DBinding::pushCapabilities(lua_State* L, const haylen::physics3d::PhysicsCapabilities3D& capabilities) {
+    const std::array<std::pair<const char*, bool>, 20> fields{{{"joints", capabilities.joints}, {"jointDrives", capabilities.jointDrives}, {"articulations", capabilities.articulations}, {"ignoredPairs", capabilities.ignoredPairs}, {"rayQueries", capabilities.rayQueries}, {"shapeQueries", capabilities.shapeQueries}, {"contactFilter", capabilities.contactFilter}, {"characters", capabilities.characters}, {"rigidCharacters", capabilities.rigidCharacters}, {"wheeledVehicles", capabilities.wheeledVehicles}, {"trackedVehicles", capabilities.trackedVehicles}, {"softBodies", capabilities.softBodies}, {"buoyancy", capabilities.buoyancy}, {"snapshots", capabilities.snapshots}, {"mutableCompounds", capabilities.mutableCompounds}, {"motionLocks", capabilities.motionLocks}, {"motionQuality", capabilities.motionQuality}, {"combineRules", capabilities.combineRules}, {"originShift", capabilities.originShift}, {"debugDrawing", capabilities.debugDrawing}}};
+    lua_createtable(L, 0, static_cast<int>(fields.size()));
+    for (const auto& [name, named] : fields) {
+        lua_pushboolean(L, named ? 1 : 0);
+        lua_setfield(L, -2, name);
+    }
+}
+
 int Physics3DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"world", &lua::Binding::native<&world>},
         {"backends", &lua::Binding::native<&getBackends>},
+        {"capabilities", &lua::Binding::native<&getCapabilities>},
         {"category", &lua::Binding::native<&getCategory>},
         {"categories", &lua::Binding::native<&getCategories>},
         {nullptr, nullptr},

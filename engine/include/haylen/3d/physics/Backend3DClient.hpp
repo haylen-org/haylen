@@ -1,17 +1,21 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `abb4a557c877dd9cddcf691dce90db610fd89c5f8bab646a71183334af1ebae9`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `eef2636e01d4d85ab7e075e33fdd5655dd3807adcae23cbcb6c738f95c5b9269`.
 #pragma once
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
+#include "haylen/3d/physics/PhysicsCapabilities3D.hpp"
 #include "haylen/3d/physics/Shape3DClient.hpp"
 #include "haylen/3d/physics/ShapeChild3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/SoftBodyShape3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPhysics3D.h"
+#include "haylen/core/ContractCapabilities.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -321,14 +325,31 @@ class Backend3DClient final {
         if (table->createShape == nullptr) {
             return "the function \"createShape\"";
         }
-        if (table->createSoftBodyShape == nullptr) {
-            return "the function \"createSoftBodyShape\"";
-        }
         return {};
+    }
+
+    // What a backend without a capability lacks, as the end of a sentence about the backend.
+    static constexpr std::string_view kWithoutSoftBodies = "simulates no soft bodies";
+
+    // Finds the first function that the table lacks for a capability that the backend names, or gives for one that it does not name.
+    [[nodiscard]] std::optional<haylen::core::ContractCapabilities::Mismatch> findMismatch(const PhysicsCapabilities3D& capabilities) const noexcept {
+        if (const auto found = haylen::core::ContractCapabilities::find("softBodies", capabilities.softBodies, {{"createSoftBodyShape", table->createSoftBodyShape != nullptr}})) {
+            return found;
+        }
+        return std::nullopt;
     }
 
     [[nodiscard]] std::string_view getName() const noexcept {
         return haylen::core::ContractValues::fromC(table->getName(self));
+    }
+
+    [[nodiscard]] PhysicsCapabilities3D getCapabilities() const noexcept {
+        if (table->getCapabilities == nullptr) {
+            return {};
+        }
+        HaylenPhysics3DPhysicsCapabilities3D result{};
+        table->getCapabilities(self, &result);
+        return PhysicsCapabilities3D::fromC(result);
     }
 
     [[nodiscard]] Simulation3DClient createSimulation(const Simulation3DClient::Settings& options) const {
@@ -337,7 +358,7 @@ class Backend3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createSimulation(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createSimulation");
-        failure.require(result, kName, "createSimulation");
+        failure.requireWhole<Simulation3DClient>(result, kName, "createSimulation");
         return Simulation3DClient(result);
     }
 
@@ -347,17 +368,20 @@ class Backend3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createShape(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createShape");
-        failure.require(result, kName, "createShape");
+        failure.requireWhole<Shape3DClient>(result, kName, "createShape");
         return Shape3DClient(result);
     }
 
     [[nodiscard]] SoftBodyShape3DClient createSoftBodyShape(const Backend3DClient::SoftBodyShapeSettings& options) const {
+        if (table->createSoftBodyShape == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no soft bodies.");
+        }
         const HaylenPhysics3DBackend3DSoftBodyShapeSettings optionsValue = Backend3DClient::SoftBodyShapeSettings::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createSoftBodyShape(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createSoftBodyShape");
-        failure.require(result, kName, "createSoftBodyShape");
+        failure.requireWhole<SoftBodyShape3DClient>(result, kName, "createSoftBodyShape");
         return SoftBodyShape3DClient(result);
     }
 

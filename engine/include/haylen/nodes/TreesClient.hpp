@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `003c45dd45aa09c91ebfb4d6592749058f628c7f882f380f4658d268721b29c9`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `04bd56767511fd0b0992a1fd4f47e1e3d8be922e2eee91fa066fc7effacd9482`.
 #pragma once
 
 #include <cstdint>
@@ -375,7 +375,7 @@ class TreesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->makeSnapshotPart(self, tree, owner, &result, failure.getError());
         failure.check(code, kName, "makeSnapshotPart");
-        failure.require(result, kName, "makeSnapshotPart");
+        failure.requireWhole<haylen::core::SnapshotPartClient>(result, kName, "makeSnapshotPart");
         return haylen::core::SnapshotPartClient(result);
     }
 

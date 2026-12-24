@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `efda577f4fb40b7eacbba1d3fc3409c4b930e2b0b8515b78be07ce0838b4f357`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `5590748b4af6a6136ae06f02187b0f02ca047277724b9ac699e8dd29a438ee25`.
 #pragma once
 
 #include <cstdint>
@@ -34,7 +34,7 @@ class NavMeshes3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->find(self, tree, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "find");
-        failure.require(result, kName, "find");
+        failure.requireWhole<NavMesh3DClient>(result, kName, "find");
         return NavMesh3DClient(result);
     }
 
@@ -43,7 +43,7 @@ class NavMeshes3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->findCrowd(self, tree, haylen::core::ContractValues::toC(name), &result, failure.getError());
         failure.check(code, kName, "findCrowd");
-        failure.require(result, kName, "findCrowd");
+        failure.requireWhole<Crowd3DClient>(result, kName, "findCrowd");
         return Crowd3DClient(result);
     }
 
@@ -60,7 +60,7 @@ class NavMeshes3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->fromInstance(self, instance, &result, failure.getError());
         failure.check(code, kName, "fromInstance");
-        failure.require(result, kName, "fromInstance");
+        failure.requireWhole<NavMesh3DClient>(result, kName, "fromInstance");
         return NavMesh3DClient(result);
     }
 
@@ -69,7 +69,7 @@ class NavMeshes3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->crowdFromInstance(self, instance, &result, failure.getError());
         failure.check(code, kName, "crowdFromInstance");
-        failure.require(result, kName, "crowdFromInstance");
+        failure.requireWhole<Crowd3DClient>(result, kName, "crowdFromInstance");
         return Crowd3DClient(result);
     }
 
@@ -94,7 +94,7 @@ class NavMeshes3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->fromBackend(self, mesh.getObject(), &result, failure.getError());
         failure.check(code, kName, "fromBackend");
-        failure.require(result, kName, "fromBackend");
+        failure.requireWhole<NavMesh3DClient>(result, kName, "fromBackend");
         return NavMesh3DClient(result);
     }
 

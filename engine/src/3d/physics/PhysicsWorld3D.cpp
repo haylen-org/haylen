@@ -17,6 +17,8 @@
 #include "haylen/3d/physics/CharacterMotion3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
+#include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
@@ -52,7 +54,7 @@ void PhysicsWorld3D::checkStepTime(float deltaSeconds) {
 }
 
 // The slot of the world comes last, once the backend made the simulation, so a world that fails to start holds none.
-PhysicsWorld3D::PhysicsWorld3D(const WorldSettings3D& initial, Backend3D& source, core::JobSystem* jobSystem) : settings(initial), backend(source), jobs(jobSystem) {
+PhysicsWorld3D::PhysicsWorld3D(const WorldSettings3D& initial, Backend3D& source, core::JobSystem* jobSystem) : settings(initial), backend(source), capabilities(source.getCapabilities()), jobs(jobSystem) {
     settings.validate();
     if (settings.threads > 1 && jobSystem == nullptr) {
         throw std::invalid_argument("A 3D physics world that steps on more than one thread needs the job system of the engine.");
@@ -113,6 +115,12 @@ void PhysicsWorld3D::destroy() noexcept {
     simulation.reset();
     bodyCounter.remove(bodyCount);
     bodyCount = 0;
+}
+
+void PhysicsWorld3D::requireCapability(bool named, std::string_view lacks) const {
+    if (!named) {
+        core::ContractCapabilities::require(named, std::format("3D physics backend \"{}\"", getBackendName()), lacks);
+    }
 }
 
 Simulation3D& PhysicsWorld3D::getSimulation() const {
@@ -803,6 +811,7 @@ void PhysicsWorld3D::collectEvents() {
 
 void PhysicsWorld3D::addContactListener(ContactListener3D& listener) {
     checkLive();
+    requireCapability(capabilities.contactFilter, Simulation3DClient::kWithoutContactFilter);
     if (std::ranges::find(listeners, &listener) == listeners.end()) {
         listeners.push_back(&listener);
     }
@@ -819,6 +828,7 @@ void PhysicsWorld3D::removeContactListener(ContactListener3D& listener) {
 void PhysicsWorld3D::setContactRules(ContactRules3D value) {
     checkLive();
     value.validate();
+    requireCapability(capabilities.contactFilter || value.empty(), Simulation3DClient::kWithoutContactFilter);
     contactRules = std::move(value);
     updateContactHandler();
 }

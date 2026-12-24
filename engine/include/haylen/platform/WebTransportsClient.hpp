@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `86f19e342738fa8b5c76e5b685970cc2e68be6a2621ae1358928e1ce95a14f34`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `08970348c6ec15e905e8ec9a37827c3a45b53bba872814ee78a7c979d6348d07`.
 #pragma once
 
 #include <array>
@@ -159,7 +159,7 @@ class WebTransportsClient final {
         handed.pass();
         const HaylenResult code = table->open(self, &requestValue, events, &result, failure.getError());
         failure.check(code, kName, "open");
-        failure.require(result, kName, "open");
+        failure.requireWhole<WebTransportConnectionClient>(result, kName, "open");
         return WebTransportConnectionClient(result);
     }
 

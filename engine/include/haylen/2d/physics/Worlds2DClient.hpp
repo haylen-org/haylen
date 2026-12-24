@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2daa4cf7821081b3b3b1c5892c8c7b3a4d9b5bee28d7c9df58eb337a63e262ad`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `63957868ad5f988243abaa43354c67821d6bc72e0601fb1b199b6b5f7e5a2955`.
 #pragma once
 
 #include <array>
@@ -355,7 +355,7 @@ class Worlds2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->makeSnapshotPart(self, world, owner, &result, failure.getError());
         failure.check(code, kName, "makeSnapshotPart");
-        failure.require(result, kName, "makeSnapshotPart");
+        failure.requireWhole<haylen::core::SnapshotPartClient>(result, kName, "makeSnapshotPart");
         return haylen::core::SnapshotPartClient(result);
     }
 

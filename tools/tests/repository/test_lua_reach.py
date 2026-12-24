@@ -80,6 +80,7 @@ class LuaReachTest:
             "haylen/content/StoreFiles.hpp": "A platform gives the content store its files before any Lua runs.",
             "haylen/core/Applications.hpp": "A language runtime is a plugin of the process that adds the kind of its apps before any app runs, and a Lua app is of the kind of the program itself.",
             "haylen/core/Base64.hpp": "Lua finds the same functions in the module `crypto` of Varn.",
+            "haylen/core/ContractCapabilities.hpp": "The generated clients and the engine compare the functions of a backend with its capabilities, which scripts read as tables.",
             "haylen/core/Crypto.hpp": "Lua finds the same functions in the module `crypto` of Varn.",
             "haylen/core/DateTime.hpp": "Lua finds the same functions in the module `datetime` of Varn.",
             "haylen/core/EngineHolds.hpp": "The runtime of a platform keeps the engine of the process running with it, before and after the app that runs Lua.",

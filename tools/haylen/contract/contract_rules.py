@@ -7,7 +7,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a function that takes an object fails with `invalid` without it, a function that registers something under an owner says whether that belongs to the service or to the object of its first parameter, a stage has one name, only a function of an interface may be left out and says what a call of it does then, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, only an object that its receiver releases is marked as taken, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a function that takes an object fails with `invalid` without it, a function that registers something under an owner says whether that belongs to the service or to the object of its first parameter, a stage has one name, only a function of an interface may be left out and says what a call of it does then, a capability of a function is a field of the struct that its interface names, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, only an object that its receiver releases is marked as taken, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -21,7 +21,7 @@ class ContractRules:
     RESERVED: ClassVar[frozenset[str]] = frozenset({"header", "next", "self", "error", "result"})
     CLIENT_LOCALS: ClassVar[frozenset[str]] = frozenset({"failure", "code"})
     # The names of the functions that every generated client and provider gives itself.
-    OWN_FUNCTIONS: ClassVar[frozenset[str]] = frozenset({"getObject", "getClient", "isPresent", "getKnownChains", "findMissing"})
+    OWN_FUNCTIONS: ClassVar[frozenset[str]] = frozenset({"getObject", "getClient", "isPresent", "getKnownChains", "findMissing", "findMismatch"})
     CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
     # The keys whose text becomes a comment, a cell of the reference or a message, by what each one says.
     SENTENCES: ClassVar[dict[str, str]] = {"documentation": "documentation", "absent": "answer without a provider", "fails": "failure without the function"}
@@ -52,6 +52,7 @@ class ContractRules:
             found += ContractRules.documentation_problems(file, document, document["context"])
             found += ContractRules.absent_problems(file, document)
             found += self.left_out_problems(file, document)
+            found += self.capability_problems(file, document)
             for _, holder in self.description.holders(document):
                 for function in holder.get("functions", []):
                     found += ContractRules.function_problems(file, holder["name"], function)
@@ -318,6 +319,24 @@ class ContractRules:
                         for name in group
                         if name not in optional
                     ]
+        return found
+
+    def capability_problems(self, file: str, document: dict[str, Any]) -> list[str]:
+        """A capability is a boolean field of the struct that its interface names, with the words that say what a backend without it lacks."""
+        found = []
+        for _, holder in self.description.holders(document):
+            capabilities = {field["name"]: field for field in self.description.capabilities_of(document["context"], holder)}
+            found += [
+                f'The file `{file}` describes the capability "{name}" of "{holder["name"]}" without the type "bool" or without the key "lacks". Give both, such as "simulates no joints".'
+                for name, field in capabilities.items()
+                if field["type"] != "bool" or "lacks" not in field
+            ]
+            for function in holder.get("functions", []):
+                found += [
+                    f'The file `{file}` gives the function "{holder["name"]}.{function["name"]}" the capability "{name}", which is no field of the struct that the key "capabilities" of its interface names. Name one of its fields.'
+                    for name in ContractDescription.capabilities_named(function)
+                    if name not in capabilities
+                ]
         return found
 
     def left_out_problem(self, context: str, category: str, holder: str, function: dict[str, Any]) -> str | None:

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `51c5b9929e47ff23df396c0c21ccecbe65a0e942998445831c3695579de8960c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `6a4992488ff06fe48169aaadb523ae68bb7e86906168555b402c34859cbe6b93`.
 #pragma once
 
 #include <cstddef>
@@ -80,7 +80,7 @@ class VectorFormatClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(file), &result, failure.getError());
         failure.check(code, kName, "open");
-        failure.require(result, kName, "open");
+        failure.requireWhole<VectorPictureClient>(result, kName, "open");
         return VectorPictureClient(result);
     }
 

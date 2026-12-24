@@ -14,6 +14,10 @@ std::string_view LentBackend3D::getName() noexcept {
     return backend.getName();
 }
 
+PhysicsCapabilities3D LentBackend3D::getCapabilities() noexcept {
+    return backend.getCapabilities();
+}
+
 Simulation3DClient LentBackend3D::createSimulation(const Simulation3DClient::Settings& options) {
     const WorldSettings3D settings = ContractTypes3D::fromContract(options);
     std::unique_ptr<Simulation3D> simulation = core::ContractError::asInvalidResult([this, &settings] { return backend.createSimulation(settings, jobs); });

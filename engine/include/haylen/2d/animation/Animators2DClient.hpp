@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `12d499ec268984c6e778d62fe4a12f87198e5534d11b4ccd9d7769e9ff3fffa9`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `fb247333336cb717b6b867510361d4f2947c8c7f3a52466e4d9f337f334c4188`.
 #pragma once
 
 #include <array>
@@ -163,7 +163,7 @@ class Animators2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->makeSnapshotPart(self, tree, node, owner, &result, failure.getError());
         failure.check(code, kName, "makeSnapshotPart");
-        failure.require(result, kName, "makeSnapshotPart");
+        failure.requireWhole<haylen::core::SnapshotPartClient>(result, kName, "makeSnapshotPart");
         return haylen::core::SnapshotPartClient(result);
     }
 

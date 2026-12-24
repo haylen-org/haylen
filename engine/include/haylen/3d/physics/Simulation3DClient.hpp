@@ -1,15 +1,17 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ce562dad056b133aebe6e31478fdc735d02024a7fa6553276c18d07a275d80de`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `dda9fbcb3766a0248d2cf440b432899550fb6662626296756026e582d0c314c9`.
 #pragma once
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
 #include "haylen/3d/physics/BodyTransform3D.hpp"
 #include "haylen/3d/physics/CharacterMotion3DClient.hpp"
 #include "haylen/3d/physics/ContactFilter3DClient.hpp"
+#include "haylen/3d/physics/PhysicsCapabilities3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3DClient.hpp"
 #include "haylen/3d/physics/Shape3DClient.hpp"
 #include "haylen/3d/physics/ShapeChild3D.hpp"
@@ -18,6 +20,8 @@
 #include "haylen/3d/physics/WheeledVehicleMotion3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPhysics3D.h"
+#include "haylen/core/ContractCapabilities.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -30,7 +34,7 @@
 
 namespace haylen::physics3d {
 
-// The client of the interface `haylen.physics3d.Simulation3D`, which calls the table of its provider. The simulation of one 3D world, which a backend makes, in meters and seconds. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the queries, which the threads of a batch run side by side while nothing changes the simulation. A body, a joint and a soft body are handles that name them while they live and never name what comes after them.
+// The client of the interface `haylen.physics3d.Simulation3D`, which calls the table of its provider. The simulation of one 3D world, which a backend makes, in meters and seconds. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the queries, which the threads of a batch run side by side while nothing changes the simulation. A body, a joint and a soft body are handles that name them while they live and never name what comes after them. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 class Simulation3DClient final {
   public:
     // How a body moves.
@@ -1417,32 +1421,11 @@ class Simulation3DClient final {
         if (table->readEvents == nullptr) {
             return "the function \"readEvents\"";
         }
-        if (table->setContactFilter == nullptr) {
-            return "the function \"setContactFilter\"";
-        }
         if (table->configure == nullptr) {
             return "the function \"configure\"";
         }
         if (table->getStats == nullptr) {
             return "the function \"getStats\"";
-        }
-        if (table->drawDebug == nullptr) {
-            return "the function \"drawDebug\"";
-        }
-        if (table->shiftOrigin == nullptr) {
-            return "the function \"shiftOrigin\"";
-        }
-        if (table->computeStateHash == nullptr) {
-            return "the function \"computeStateHash\"";
-        }
-        if (table->saveState == nullptr) {
-            return "the function \"saveState\"";
-        }
-        if (table->restoreState == nullptr) {
-            return "the function \"restoreState\"";
-        }
-        if (table->computeLayoutHash == nullptr) {
-            return "the function \"computeLayoutHash\"";
         }
         if (table->addBody == nullptr) {
             return "the function \"addBody\"";
@@ -1467,18 +1450,6 @@ class Simulation3DClient final {
         }
         if (table->setBodyType == nullptr) {
             return "the function \"setBodyType\"";
-        }
-        if (table->getMotionQuality == nullptr) {
-            return "the function \"getMotionQuality\"";
-        }
-        if (table->setMotionQuality == nullptr) {
-            return "the function \"setMotionQuality\"";
-        }
-        if (table->getMotionLocks == nullptr) {
-            return "the function \"getMotionLocks\"";
-        }
-        if (table->setMotionLocks == nullptr) {
-            return "the function \"setMotionLocks\"";
         }
         if (table->getBodyTransform == nullptr) {
             return "the function \"getBodyTransform\"";
@@ -1516,44 +1487,14 @@ class Simulation3DClient final {
         if (table->disableBodyFlag == nullptr) {
             return "the function \"disableBodyFlag\"";
         }
-        if (table->getCombineRule == nullptr) {
-            return "the function \"getCombineRule\"";
-        }
-        if (table->setCombineRule == nullptr) {
-            return "the function \"setCombineRule\"";
-        }
         if (table->resetMass == nullptr) {
             return "the function \"resetMass\"";
-        }
-        if (table->getVelocityAt == nullptr) {
-            return "the function \"getVelocityAt\"";
-        }
-        if (table->getBodyInverseInertia == nullptr) {
-            return "the function \"getBodyInverseInertia\"";
         }
         if (table->pushBody == nullptr) {
             return "the function \"pushBody\"";
         }
         if (table->getBodyBounds == nullptr) {
             return "the function \"getBodyBounds\"";
-        }
-        if (table->applyBuoyancy == nullptr) {
-            return "the function \"applyBuoyancy\"";
-        }
-        if (table->takeBodyForces == nullptr) {
-            return "the function \"takeBodyForces\"";
-        }
-        if (table->addIgnoredPair == nullptr) {
-            return "the function \"addIgnoredPair\"";
-        }
-        if (table->removeIgnoredPair == nullptr) {
-            return "the function \"removeIgnoredPair\"";
-        }
-        if (table->readJointRows == nullptr) {
-            return "the function \"readJointRows\"";
-        }
-        if (table->markJointSolved == nullptr) {
-            return "the function \"markJointSolved\"";
         }
         if (table->getBodyEvents == nullptr) {
             return "the function \"getBodyEvents\"";
@@ -1573,211 +1514,106 @@ class Simulation3DClient final {
         if (table->setBodyShape == nullptr) {
             return "the function \"setBodyShape\"";
         }
-        if (table->getChildCount == nullptr) {
-            return "the function \"getChildCount\"";
-        }
-        if (table->addChild == nullptr) {
-            return "the function \"addChild\"";
-        }
-        if (table->removeChild == nullptr) {
-            return "the function \"removeChild\"";
-        }
-        if (table->setChildTransform == nullptr) {
-            return "the function \"setChildTransform\"";
-        }
-        if (table->addJoint == nullptr) {
-            return "the function \"addJoint\"";
-        }
-        if (table->destroyJoint == nullptr) {
-            return "the function \"destroyJoint\"";
-        }
-        if (table->isJointValid == nullptr) {
-            return "the function \"isJointValid\"";
-        }
-        if (table->getJointType == nullptr) {
-            return "the function \"getJointType\"";
-        }
-        if (table->getJointBodies == nullptr) {
-            return "the function \"getJointBodies\"";
-        }
-        if (table->isJointEnabled == nullptr) {
-            return "the function \"isJointEnabled\"";
-        }
-        if (table->enableJoint == nullptr) {
-            return "the function \"enableJoint\"";
-        }
-        if (table->disableJoint == nullptr) {
-            return "the function \"disableJoint\"";
-        }
-        if (table->getJointPriority == nullptr) {
-            return "the function \"getJointPriority\"";
-        }
-        if (table->setJointPriority == nullptr) {
-            return "the function \"setJointPriority\"";
-        }
-        if (table->getJointLoad == nullptr) {
-            return "the function \"getJointLoad\"";
-        }
-        if (table->getJointValue == nullptr) {
-            return "the function \"getJointValue\"";
-        }
-        if (table->setJointValue == nullptr) {
-            return "the function \"setJointValue\"";
-        }
-        if (table->setJointLimits == nullptr) {
-            return "the function \"setJointLimits\"";
-        }
-        if (table->getLimitSpring == nullptr) {
-            return "the function \"getLimitSpring\"";
-        }
-        if (table->setLimitSpring == nullptr) {
-            return "the function \"setLimitSpring\"";
-        }
-        if (table->getJointMotor == nullptr) {
-            return "the function \"getJointMotor\"";
-        }
-        if (table->setJointMotor == nullptr) {
-            return "the function \"setJointMotor\"";
-        }
-        if (table->getTargetRotation == nullptr) {
-            return "the function \"getTargetRotation\"";
-        }
-        if (table->setTargetRotation == nullptr) {
-            return "the function \"setTargetRotation\"";
-        }
-        if (table->getTargetAngularVelocity == nullptr) {
-            return "the function \"getTargetAngularVelocity\"";
-        }
-        if (table->setTargetAngularVelocity == nullptr) {
-            return "the function \"setTargetAngularVelocity\"";
-        }
-        if (table->getJointAxis == nullptr) {
-            return "the function \"getJointAxis\"";
-        }
-        if (table->setJointAxis == nullptr) {
-            return "the function \"setJointAxis\"";
-        }
-        if (table->createCharacter == nullptr) {
-            return "the function \"createCharacter\"";
-        }
-        if (table->createRigidCharacter == nullptr) {
-            return "the function \"createRigidCharacter\"";
-        }
-        if (table->createWheeledVehicle == nullptr) {
-            return "the function \"createWheeledVehicle\"";
-        }
-        if (table->createTrackedVehicle == nullptr) {
-            return "the function \"createTrackedVehicle\"";
-        }
-        if (table->addSoftBody == nullptr) {
-            return "the function \"addSoftBody\"";
-        }
-        if (table->destroySoftBody == nullptr) {
-            return "the function \"destroySoftBody\"";
-        }
-        if (table->isSoftBodyValid == nullptr) {
-            return "the function \"isSoftBodyValid\"";
-        }
-        if (table->getSoftBodyBounds == nullptr) {
-            return "the function \"getSoftBodyBounds\"";
-        }
-        if (table->isSoftBodyAwake == nullptr) {
-            return "the function \"isSoftBodyAwake\"";
-        }
-        if (table->wakeSoftBody == nullptr) {
-            return "the function \"wakeSoftBody\"";
-        }
-        if (table->sleepSoftBody == nullptr) {
-            return "the function \"sleepSoftBody\"";
-        }
-        if (table->getSoftBodyIterations == nullptr) {
-            return "the function \"getSoftBodyIterations\"";
-        }
-        if (table->setSoftBodyIterations == nullptr) {
-            return "the function \"setSoftBodyIterations\"";
-        }
-        if (table->getSoftBodyValue == nullptr) {
-            return "the function \"getSoftBodyValue\"";
-        }
-        if (table->setSoftBodyValue == nullptr) {
-            return "the function \"setSoftBodyValue\"";
-        }
-        if (table->getSoftBodyFilter == nullptr) {
-            return "the function \"getSoftBodyFilter\"";
-        }
-        if (table->setSoftBodyFilter == nullptr) {
-            return "the function \"setSoftBodyFilter\"";
-        }
-        if (table->readSoftBodyVertices == nullptr) {
-            return "the function \"readSoftBodyVertices\"";
-        }
-        if (table->writeSoftBodyVelocities == nullptr) {
-            return "the function \"writeSoftBodyVelocities\"";
-        }
-        if (table->isSoftBodyVertexPinned == nullptr) {
-            return "the function \"isSoftBodyVertexPinned\"";
-        }
-        if (table->pinSoftBodyVertex == nullptr) {
-            return "the function \"pinSoftBodyVertex\"";
-        }
-        if (table->unpinSoftBodyVertex == nullptr) {
-            return "the function \"unpinSoftBodyVertex\"";
-        }
-        if (table->moveSoftBodyVertex == nullptr) {
-            return "the function \"moveSoftBodyVertex\"";
-        }
-        if (table->blowSoftBody == nullptr) {
-            return "the function \"blowSoftBody\"";
-        }
-        if (table->skinSoftBody == nullptr) {
-            return "the function \"skinSoftBody\"";
-        }
-        if (table->collectSoftBodies == nullptr) {
-            return "the function \"collectSoftBodies\"";
-        }
         if (table->collectActiveBodies == nullptr) {
             return "the function \"collectActiveBodies\"";
         }
         if (table->collectBodies == nullptr) {
             return "the function \"collectBodies\"";
         }
-        if (table->collectJoints == nullptr) {
-            return "the function \"collectJoints\"";
-        }
         if (table->getBounds == nullptr) {
             return "the function \"getBounds\"";
-        }
-        if (table->castRay == nullptr) {
-            return "the function \"castRay\"";
-        }
-        if (table->castRayAll == nullptr) {
-            return "the function \"castRayAll\"";
-        }
-        if (table->castShape == nullptr) {
-            return "the function \"castShape\"";
-        }
-        if (table->castShapeAll == nullptr) {
-            return "the function \"castShapeAll\"";
-        }
-        if (table->collideShape == nullptr) {
-            return "the function \"collideShape\"";
-        }
-        if (table->collideContacts == nullptr) {
-            return "the function \"collideContacts\"";
-        }
-        if (table->queryPoint == nullptr) {
-            return "the function \"queryPoint\"";
-        }
-        if (table->querySphere == nullptr) {
-            return "the function \"querySphere\"";
-        }
-        if (table->queryBox == nullptr) {
-            return "the function \"queryBox\"";
         }
         if (table->release == nullptr) {
             return "the function \"release\"";
         }
         return {};
+    }
+
+    // What a backend without a capability lacks, as the end of a sentence about the backend.
+    static constexpr std::string_view kWithoutJoints = "simulates no joints";
+    static constexpr std::string_view kWithoutJointDrives = "drives no rotation of a joint";
+    static constexpr std::string_view kWithoutArticulations = "carries no articulations";
+    static constexpr std::string_view kWithoutIgnoredPairs = "lets no pair of bodies pass through each other";
+    static constexpr std::string_view kWithoutRayQueries = "casts no rays";
+    static constexpr std::string_view kWithoutShapeQueries = "casts and overlaps no shapes";
+    static constexpr std::string_view kWithoutContactFilter = "lets no listener take part in its contacts";
+    static constexpr std::string_view kWithoutCharacters = "moves no characters";
+    static constexpr std::string_view kWithoutRigidCharacters = "moves no rigid characters";
+    static constexpr std::string_view kWithoutWheeledVehicles = "drives no wheeled vehicles";
+    static constexpr std::string_view kWithoutTrackedVehicles = "drives no tracked vehicles";
+    static constexpr std::string_view kWithoutSoftBodies = "simulates no soft bodies";
+    static constexpr std::string_view kWithoutBuoyancy = "floats no bodies";
+    static constexpr std::string_view kWithoutSnapshots = "saves no states";
+    static constexpr std::string_view kWithoutMutableCompounds = "changes no children of a compound";
+    static constexpr std::string_view kWithoutMotionLocks = "locks no motion of a body";
+    static constexpr std::string_view kWithoutMotionQuality = "sweeps no fast body along its way";
+    static constexpr std::string_view kWithoutCombineRules = "combines materials only by their average";
+    static constexpr std::string_view kWithoutOriginShift = "moves no world to a new origin";
+    static constexpr std::string_view kWithoutDebugDrawing = "draws no debug view";
+
+    // Finds the first function that the table lacks for a capability that the backend names, or gives for one that it does not name.
+    [[nodiscard]] std::optional<haylen::core::ContractCapabilities::Mismatch> findMismatch(const PhysicsCapabilities3D& capabilities) const noexcept {
+        if (const auto found = haylen::core::ContractCapabilities::find("contactFilter", capabilities.contactFilter, {{"setContactFilter", table->setContactFilter != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"drawDebug", table->drawDebug != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("originShift", capabilities.originShift, {{"shiftOrigin", table->shiftOrigin != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("snapshots", capabilities.snapshots, {{"computeStateHash", table->computeStateHash != nullptr}, {"saveState", table->saveState != nullptr}, {"restoreState", table->restoreState != nullptr}, {"computeLayoutHash", table->computeLayoutHash != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("motionQuality", capabilities.motionQuality, {{"getMotionQuality", table->getMotionQuality != nullptr}, {"setMotionQuality", table->setMotionQuality != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("motionLocks", capabilities.motionLocks, {{"getMotionLocks", table->getMotionLocks != nullptr}, {"setMotionLocks", table->setMotionLocks != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("combineRules", capabilities.combineRules, {{"getCombineRule", table->getCombineRule != nullptr}, {"setCombineRule", table->setCombineRule != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("articulations", capabilities.articulations, {{"getBodyInverseInertia", table->getBodyInverseInertia != nullptr}, {"takeBodyForces", table->takeBodyForces != nullptr}, {"readJointRows", table->readJointRows != nullptr}, {"markJointSolved", table->markJointSolved != nullptr}, {"collideContacts", table->collideContacts != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("buoyancy", capabilities.buoyancy, {{"applyBuoyancy", table->applyBuoyancy != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("ignoredPairs", capabilities.ignoredPairs, {{"addIgnoredPair", table->addIgnoredPair != nullptr}, {"removeIgnoredPair", table->removeIgnoredPair != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("mutableCompounds", capabilities.mutableCompounds, {{"getChildCount", table->getChildCount != nullptr}, {"addChild", table->addChild != nullptr}, {"removeChild", table->removeChild != nullptr}, {"setChildTransform", table->setChildTransform != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("joints", capabilities.joints, {{"addJoint", table->addJoint != nullptr}, {"destroyJoint", table->destroyJoint != nullptr}, {"isJointValid", table->isJointValid != nullptr}, {"getJointType", table->getJointType != nullptr}, {"getJointBodies", table->getJointBodies != nullptr}, {"isJointEnabled", table->isJointEnabled != nullptr}, {"enableJoint", table->enableJoint != nullptr}, {"disableJoint", table->disableJoint != nullptr}, {"getJointPriority", table->getJointPriority != nullptr}, {"setJointPriority", table->setJointPriority != nullptr}, {"getJointLoad", table->getJointLoad != nullptr}, {"getJointValue", table->getJointValue != nullptr}, {"setJointValue", table->setJointValue != nullptr}, {"setJointLimits", table->setJointLimits != nullptr}, {"getLimitSpring", table->getLimitSpring != nullptr}, {"setLimitSpring", table->setLimitSpring != nullptr}, {"getJointMotor", table->getJointMotor != nullptr}, {"setJointMotor", table->setJointMotor != nullptr}, {"collectJoints", table->collectJoints != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("jointDrives", capabilities.jointDrives, {{"getTargetRotation", table->getTargetRotation != nullptr}, {"setTargetRotation", table->setTargetRotation != nullptr}, {"getTargetAngularVelocity", table->getTargetAngularVelocity != nullptr}, {"setTargetAngularVelocity", table->setTargetAngularVelocity != nullptr}, {"getJointAxis", table->getJointAxis != nullptr}, {"setJointAxis", table->setJointAxis != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("characters", capabilities.characters, {{"createCharacter", table->createCharacter != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("rigidCharacters", capabilities.rigidCharacters, {{"createRigidCharacter", table->createRigidCharacter != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("wheeledVehicles", capabilities.wheeledVehicles, {{"createWheeledVehicle", table->createWheeledVehicle != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("trackedVehicles", capabilities.trackedVehicles, {{"createTrackedVehicle", table->createTrackedVehicle != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("softBodies", capabilities.softBodies, {{"addSoftBody", table->addSoftBody != nullptr}, {"destroySoftBody", table->destroySoftBody != nullptr}, {"isSoftBodyValid", table->isSoftBodyValid != nullptr}, {"getSoftBodyBounds", table->getSoftBodyBounds != nullptr}, {"isSoftBodyAwake", table->isSoftBodyAwake != nullptr}, {"wakeSoftBody", table->wakeSoftBody != nullptr}, {"sleepSoftBody", table->sleepSoftBody != nullptr}, {"getSoftBodyIterations", table->getSoftBodyIterations != nullptr}, {"setSoftBodyIterations", table->setSoftBodyIterations != nullptr}, {"getSoftBodyValue", table->getSoftBodyValue != nullptr}, {"setSoftBodyValue", table->setSoftBodyValue != nullptr}, {"getSoftBodyFilter", table->getSoftBodyFilter != nullptr}, {"setSoftBodyFilter", table->setSoftBodyFilter != nullptr}, {"readSoftBodyVertices", table->readSoftBodyVertices != nullptr}, {"writeSoftBodyVelocities", table->writeSoftBodyVelocities != nullptr}, {"isSoftBodyVertexPinned", table->isSoftBodyVertexPinned != nullptr}, {"pinSoftBodyVertex", table->pinSoftBodyVertex != nullptr}, {"unpinSoftBodyVertex", table->unpinSoftBodyVertex != nullptr}, {"moveSoftBodyVertex", table->moveSoftBodyVertex != nullptr}, {"blowSoftBody", table->blowSoftBody != nullptr}, {"skinSoftBody", table->skinSoftBody != nullptr}, {"collectSoftBodies", table->collectSoftBodies != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("rayQueries", capabilities.rayQueries, {{"castRay", table->castRay != nullptr}, {"castRayAll", table->castRayAll != nullptr}})) {
+            return found;
+        }
+        if (const auto found = haylen::core::ContractCapabilities::find("shapeQueries", capabilities.shapeQueries, {{"castShape", table->castShape != nullptr}, {"castShapeAll", table->castShapeAll != nullptr}, {"collideShape", table->collideShape != nullptr}, {"queryPoint", table->queryPoint != nullptr}, {"querySphere", table->querySphere != nullptr}, {"queryBox", table->queryBox != nullptr}})) {
+            return found;
+        }
+        return std::nullopt;
     }
 
     [[nodiscard]] Simulation3DClient::StepReport step(float deltaSeconds) const noexcept {
@@ -1790,8 +1626,13 @@ class Simulation3DClient final {
         table->readEvents(self, events);
     }
 
-    void setContactFilter(ContactFilter3DClient filter) const noexcept {
-        table->setContactFilter(self, filter.getObject());
+    void setContactFilter(ContactFilter3DClient filter) const {
+        if (table->setContactFilter == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend lets no listener take part in its contacts.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setContactFilter(self, filter.getObject(), failure.getError());
+        failure.check(code, kName, "setContactFilter");
     }
 
     void configure(const Simulation3DClient::Settings& options) const {
@@ -1807,28 +1648,64 @@ class Simulation3DClient final {
         return Simulation3DClient::Stats::fromC(result);
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) const noexcept {
-        table->drawDebug(self, target.getObject());
+    void drawDebug(haylen::debug::DebugDrawClient target) const {
+        if (table->drawDebug == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->drawDebug(self, target.getObject(), failure.getError());
+        failure.check(code, kName, "drawDebug");
     }
 
-    void shiftOrigin(haylen::math::Vec3 offset) const noexcept {
-        table->shiftOrigin(self, haylen::core::ContractValues::toC(offset));
+    void shiftOrigin(haylen::math::Vec3 offset) const {
+        if (table->shiftOrigin == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend moves no world to a new origin.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->shiftOrigin(self, haylen::core::ContractValues::toC(offset), failure.getError());
+        failure.check(code, kName, "shiftOrigin");
     }
 
-    [[nodiscard]] std::uint64_t computeStateHash() const noexcept {
-        return table->computeStateHash(self);
+    [[nodiscard]] std::uint64_t computeStateHash() const {
+        if (table->computeStateHash == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend saves no states.");
+        }
+        uint64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->computeStateHash(self, &result, failure.getError());
+        failure.check(code, kName, "computeStateHash");
+        return result;
     }
 
-    void saveState(HaylenSink bytes) const noexcept {
-        table->saveState(self, bytes);
+    void saveState(HaylenSink bytes) const {
+        if (table->saveState == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend saves no states.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->saveState(self, bytes, failure.getError());
+        failure.check(code, kName, "saveState");
     }
 
-    [[nodiscard]] bool restoreState(std::span<const std::byte> state) const noexcept {
-        return table->restoreState(self, haylen::core::ContractValues::toC(state));
+    [[nodiscard]] bool restoreState(std::span<const std::byte> state) const {
+        if (table->restoreState == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend saves no states.");
+        }
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->restoreState(self, haylen::core::ContractValues::toC(state), &result, failure.getError());
+        failure.check(code, kName, "restoreState");
+        return result;
     }
 
-    [[nodiscard]] std::uint64_t computeLayoutHash() const noexcept {
-        return table->computeLayoutHash(self);
+    [[nodiscard]] std::uint64_t computeLayoutHash() const {
+        if (table->computeLayoutHash == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend saves no states.");
+        }
+        uint64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->computeLayoutHash(self, &result, failure.getError());
+        failure.check(code, kName, "computeLayoutHash");
+        return result;
     }
 
     [[nodiscard]] HaylenHandle addBody(const Simulation3DClient::BodyOptions& options) const {
@@ -1869,20 +1746,34 @@ class Simulation3DClient final {
     }
 
     [[nodiscard]] Simulation3DClient::MotionQuality getMotionQuality(HaylenHandle body) const noexcept {
+        if (table->getMotionQuality == nullptr) {
+            return Simulation3DClient::MotionQuality::Discrete;
+        }
         return static_cast<Simulation3DClient::MotionQuality>(table->getMotionQuality(self, body));
     }
 
-    void setMotionQuality(HaylenHandle body, Simulation3DClient::MotionQuality value) const noexcept {
-        table->setMotionQuality(self, body, static_cast<std::uint32_t>(value));
+    void setMotionQuality(HaylenHandle body, Simulation3DClient::MotionQuality value) const {
+        if (table->setMotionQuality == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend sweeps no fast body along its way.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setMotionQuality(self, body, static_cast<std::uint32_t>(value), failure.getError());
+        failure.check(code, kName, "setMotionQuality");
     }
 
     [[nodiscard]] Simulation3DClient::MotionLocks getMotionLocks(HaylenHandle body) const noexcept {
+        if (table->getMotionLocks == nullptr) {
+            return {};
+        }
         HaylenPhysics3DSimulation3DMotionLocks result{};
         table->getMotionLocks(self, body, &result);
         return Simulation3DClient::MotionLocks::fromC(result);
     }
 
     void setMotionLocks(HaylenHandle body, const Simulation3DClient::MotionLocks& value) const {
+        if (table->setMotionLocks == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend locks no motion of a body.");
+        }
         const HaylenPhysics3DSimulation3DMotionLocks valueValue = Simulation3DClient::MotionLocks::toC(value);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setMotionLocks(self, body, &valueValue, failure.getError());
@@ -1946,23 +1837,45 @@ class Simulation3DClient final {
     }
 
     [[nodiscard]] Simulation3DClient::CombineRule getCombineRule(HaylenHandle body, Simulation3DClient::BodyMaterial which) const noexcept {
+        if (table->getCombineRule == nullptr) {
+            return Simulation3DClient::CombineRule::Average;
+        }
         return static_cast<Simulation3DClient::CombineRule>(table->getCombineRule(self, body, static_cast<std::uint32_t>(which)));
     }
 
-    void setCombineRule(HaylenHandle body, Simulation3DClient::BodyMaterial which, Simulation3DClient::CombineRule value) const noexcept {
-        table->setCombineRule(self, body, static_cast<std::uint32_t>(which), static_cast<std::uint32_t>(value));
+    void setCombineRule(HaylenHandle body, Simulation3DClient::BodyMaterial which, Simulation3DClient::CombineRule value) const {
+        if (table->setCombineRule == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend combines materials only by their average.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setCombineRule(self, body, static_cast<std::uint32_t>(which), static_cast<std::uint32_t>(value), failure.getError());
+        failure.check(code, kName, "setCombineRule");
     }
 
     void resetMass(HaylenHandle body) const noexcept {
         table->resetMass(self, body);
     }
 
-    [[nodiscard]] haylen::math::Vec3 getVelocityAt(HaylenHandle body, haylen::math::Vec3 point) const noexcept {
-        return haylen::core::ContractValues::fromC(table->getVelocityAt(self, body, haylen::core::ContractValues::toC(point)));
+    [[nodiscard]] haylen::math::Vec3 getVelocityAt(HaylenHandle body, haylen::math::Vec3 point) const {
+        if (table->getVelocityAt == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The world works the velocity out from the velocities and the center of mass of the body.");
+        }
+        HaylenVec3 result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getVelocityAt(self, body, haylen::core::ContractValues::toC(point), &result, failure.getError());
+        failure.check(code, kName, "getVelocityAt");
+        return haylen::core::ContractValues::fromC(result);
     }
 
-    [[nodiscard]] haylen::math::Mat3 getBodyInverseInertia(HaylenHandle body) const noexcept {
-        return haylen::core::ContractValues::fromC(table->getBodyInverseInertia(self, body));
+    [[nodiscard]] haylen::math::Mat3 getBodyInverseInertia(HaylenHandle body) const {
+        if (table->getBodyInverseInertia == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend carries no articulations.");
+        }
+        HaylenMat3 result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getBodyInverseInertia(self, body, &result, failure.getError());
+        failure.check(code, kName, "getBodyInverseInertia");
+        return haylen::core::ContractValues::fromC(result);
     }
 
     void pushBody(HaylenHandle body, const Simulation3DClient::Push& push) const {
@@ -1977,6 +1890,9 @@ class Simulation3DClient final {
     }
 
     [[nodiscard]] bool applyBuoyancy(HaylenHandle body, const Simulation3DClient::Water& water) const {
+        if (table->applyBuoyancy == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend floats no bodies.");
+        }
         const HaylenPhysics3DSimulation3DWater waterValue = Simulation3DClient::Water::toC(water);
         bool result{};
         haylen::core::ContractGuard::Collector failure;
@@ -1985,25 +1901,46 @@ class Simulation3DClient final {
         return result;
     }
 
-    [[nodiscard]] Simulation3DClient::Forces takeBodyForces(HaylenHandle body) const noexcept {
+    [[nodiscard]] Simulation3DClient::Forces takeBodyForces(HaylenHandle body) const {
+        if (table->takeBodyForces == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend carries no articulations.");
+        }
         HaylenPhysics3DSimulation3DForces result{};
-        table->takeBodyForces(self, body, &result);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->takeBodyForces(self, body, &result, failure.getError());
+        failure.check(code, kName, "takeBodyForces");
         return Simulation3DClient::Forces::fromC(result);
     }
 
-    void addIgnoredPair(HaylenHandle first, HaylenHandle second) const noexcept {
-        table->addIgnoredPair(self, first, second);
+    void addIgnoredPair(HaylenHandle first, HaylenHandle second) const {
+        if (table->addIgnoredPair == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend lets no pair of bodies pass through each other.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addIgnoredPair(self, first, second, failure.getError());
+        failure.check(code, kName, "addIgnoredPair");
     }
 
     void removeIgnoredPair(HaylenHandle first, HaylenHandle second) const noexcept {
+        if (table->removeIgnoredPair == nullptr) {
+            return;
+        }
         table->removeIgnoredPair(self, first, second);
     }
 
-    void readJointRows(HaylenHandle body, HaylenSink rows) const noexcept {
-        table->readJointRows(self, body, rows);
+    void readJointRows(HaylenHandle body, HaylenSink rows) const {
+        if (table->readJointRows == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend carries no articulations.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->readJointRows(self, body, rows, failure.getError());
+        failure.check(code, kName, "readJointRows");
     }
 
     void markJointSolved(HaylenHandle joint, const Simulation3DClient::Forces& load) const {
+        if (table->markJointSolved == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend carries no articulations.");
+        }
         const HaylenPhysics3DSimulation3DForces loadValue = Simulation3DClient::Forces::toC(load);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->markJointSolved(self, joint, &loadValue, failure.getError());
@@ -2041,7 +1978,7 @@ class Simulation3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getBodyShape(self, body, &result, failure.getError());
         failure.check(code, kName, "getBodyShape");
-        failure.require(result, kName, "getBodyShape");
+        failure.requireWhole<Shape3DClient>(result, kName, "getBodyShape");
         return Shape3DClient(result);
     }
 
@@ -2053,10 +1990,16 @@ class Simulation3DClient final {
     }
 
     [[nodiscard]] std::uint64_t getChildCount(HaylenHandle body) const noexcept {
+        if (table->getChildCount == nullptr) {
+            return 0;
+        }
         return table->getChildCount(self, body);
     }
 
     [[nodiscard]] std::uint64_t addChild(HaylenHandle body, const ShapeChild3D& child) const {
+        if (table->addChild == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend changes no children of a compound.");
+        }
         const HaylenPhysics3DShapeChild3D childValue = ShapeChild3D::toC(child);
         uint64_t result{};
         haylen::core::ContractGuard::Collector failure;
@@ -2065,11 +2008,19 @@ class Simulation3DClient final {
         return result;
     }
 
-    void removeChild(HaylenHandle body, std::uint64_t index) const noexcept {
-        table->removeChild(self, body, index);
+    void removeChild(HaylenHandle body, std::uint64_t index) const {
+        if (table->removeChild == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend changes no children of a compound.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeChild(self, body, index, failure.getError());
+        failure.check(code, kName, "removeChild");
     }
 
     void setChildTransform(HaylenHandle body, std::uint64_t index, const BodyTransform3D& value) const {
+        if (table->setChildTransform == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend changes no children of a compound.");
+        }
         const HaylenPhysics3DBodyTransform3D valueValue = BodyTransform3D::toC(value);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setChildTransform(self, body, index, &valueValue, failure.getError());
@@ -2077,6 +2028,9 @@ class Simulation3DClient final {
     }
 
     [[nodiscard]] HaylenHandle addJoint(const Simulation3DClient::JointOptions& options) const {
+        if (table->addJoint == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no joints.");
+        }
         const HaylenPhysics3DSimulation3DJointOptions optionsValue = Simulation3DClient::JointOptions::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -2086,68 +2040,113 @@ class Simulation3DClient final {
     }
 
     void destroyJoint(HaylenHandle joint) const noexcept {
+        if (table->destroyJoint == nullptr) {
+            return;
+        }
         table->destroyJoint(self, joint);
     }
 
     [[nodiscard]] bool isJointValid(HaylenHandle joint) const noexcept {
+        if (table->isJointValid == nullptr) {
+            return false;
+        }
         return table->isJointValid(self, joint);
     }
 
     [[nodiscard]] Simulation3DClient::JointType getJointType(HaylenHandle joint) const noexcept {
+        if (table->getJointType == nullptr) {
+            return Simulation3DClient::JointType::Fixed;
+        }
         return static_cast<Simulation3DClient::JointType>(table->getJointType(self, joint));
     }
 
     [[nodiscard]] Simulation3DClient::JointBodies getJointBodies(HaylenHandle joint) const noexcept {
+        if (table->getJointBodies == nullptr) {
+            return {};
+        }
         HaylenPhysics3DSimulation3DJointBodies result{};
         table->getJointBodies(self, joint, &result);
         return Simulation3DClient::JointBodies::fromC(result);
     }
 
     [[nodiscard]] bool isJointEnabled(HaylenHandle joint) const noexcept {
+        if (table->isJointEnabled == nullptr) {
+            return false;
+        }
         return table->isJointEnabled(self, joint);
     }
 
     void enableJoint(HaylenHandle joint) const noexcept {
+        if (table->enableJoint == nullptr) {
+            return;
+        }
         table->enableJoint(self, joint);
     }
 
     void disableJoint(HaylenHandle joint) const noexcept {
+        if (table->disableJoint == nullptr) {
+            return;
+        }
         table->disableJoint(self, joint);
     }
 
     [[nodiscard]] std::int32_t getJointPriority(HaylenHandle joint) const noexcept {
+        if (table->getJointPriority == nullptr) {
+            return 0;
+        }
         return table->getJointPriority(self, joint);
     }
 
     void setJointPriority(HaylenHandle joint, std::int32_t value) const noexcept {
+        if (table->setJointPriority == nullptr) {
+            return;
+        }
         table->setJointPriority(self, joint, value);
     }
 
     [[nodiscard]] Simulation3DClient::Load getJointLoad(HaylenHandle joint) const noexcept {
+        if (table->getJointLoad == nullptr) {
+            return {};
+        }
         HaylenPhysics3DSimulation3DLoad result{};
         table->getJointLoad(self, joint, &result);
         return Simulation3DClient::Load::fromC(result);
     }
 
     [[nodiscard]] float getJointValue(HaylenHandle joint, Simulation3DClient::JointValue which) const noexcept {
+        if (table->getJointValue == nullptr) {
+            return 0.0F;
+        }
         return table->getJointValue(self, joint, static_cast<std::uint32_t>(which));
     }
 
     void setJointValue(HaylenHandle joint, Simulation3DClient::JointValue which, float value) const noexcept {
+        if (table->setJointValue == nullptr) {
+            return;
+        }
         table->setJointValue(self, joint, static_cast<std::uint32_t>(which), value);
     }
 
     void setJointLimits(HaylenHandle joint, float lower, float upper) const noexcept {
+        if (table->setJointLimits == nullptr) {
+            return;
+        }
         table->setJointLimits(self, joint, lower, upper);
     }
 
     [[nodiscard]] Simulation3DClient::Spring getLimitSpring(HaylenHandle joint) const noexcept {
+        if (table->getLimitSpring == nullptr) {
+            return {};
+        }
         HaylenPhysics3DSimulation3DSpring result{};
         table->getLimitSpring(self, joint, &result);
         return Simulation3DClient::Spring::fromC(result);
     }
 
     void setLimitSpring(HaylenHandle joint, const Simulation3DClient::Spring& value) const {
+        if (table->setLimitSpring == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no joints.");
+        }
         const HaylenPhysics3DSimulation3DSpring valueValue = Simulation3DClient::Spring::toC(value);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setLimitSpring(self, joint, &valueValue, failure.getError());
@@ -2155,41 +2154,79 @@ class Simulation3DClient final {
     }
 
     [[nodiscard]] Simulation3DClient::Motor getJointMotor(HaylenHandle joint, Simulation3DClient::MotorSlot slot) const noexcept {
+        if (table->getJointMotor == nullptr) {
+            return {};
+        }
         HaylenPhysics3DSimulation3DMotor result{};
         table->getJointMotor(self, joint, static_cast<std::uint32_t>(slot), &result);
         return Simulation3DClient::Motor::fromC(result);
     }
 
     void setJointMotor(HaylenHandle joint, Simulation3DClient::MotorSlot slot, const Simulation3DClient::Motor& value) const {
+        if (table->setJointMotor == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no joints.");
+        }
         const HaylenPhysics3DSimulation3DMotor valueValue = Simulation3DClient::Motor::toC(value);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setJointMotor(self, joint, static_cast<std::uint32_t>(slot), &valueValue, failure.getError());
         failure.check(code, kName, "setJointMotor");
     }
 
-    [[nodiscard]] haylen::math::Quat getTargetRotation(HaylenHandle joint) const noexcept {
-        return haylen::core::ContractValues::fromC(table->getTargetRotation(self, joint));
+    [[nodiscard]] haylen::math::Quat getTargetRotation(HaylenHandle joint) const {
+        if (table->getTargetRotation == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend drives no rotation of a joint.");
+        }
+        HaylenQuat result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getTargetRotation(self, joint, &result, failure.getError());
+        failure.check(code, kName, "getTargetRotation");
+        return haylen::core::ContractValues::fromC(result);
     }
 
-    void setTargetRotation(HaylenHandle joint, haylen::math::Quat value) const noexcept {
-        table->setTargetRotation(self, joint, haylen::core::ContractValues::toC(value));
+    void setTargetRotation(HaylenHandle joint, haylen::math::Quat value) const {
+        if (table->setTargetRotation == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend drives no rotation of a joint.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setTargetRotation(self, joint, haylen::core::ContractValues::toC(value), failure.getError());
+        failure.check(code, kName, "setTargetRotation");
     }
 
-    [[nodiscard]] haylen::math::Vec3 getTargetAngularVelocity(HaylenHandle joint) const noexcept {
-        return haylen::core::ContractValues::fromC(table->getTargetAngularVelocity(self, joint));
+    [[nodiscard]] haylen::math::Vec3 getTargetAngularVelocity(HaylenHandle joint) const {
+        if (table->getTargetAngularVelocity == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend drives no rotation of a joint.");
+        }
+        HaylenVec3 result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getTargetAngularVelocity(self, joint, &result, failure.getError());
+        failure.check(code, kName, "getTargetAngularVelocity");
+        return haylen::core::ContractValues::fromC(result);
     }
 
-    void setTargetAngularVelocity(HaylenHandle joint, haylen::math::Vec3 value) const noexcept {
-        table->setTargetAngularVelocity(self, joint, haylen::core::ContractValues::toC(value));
+    void setTargetAngularVelocity(HaylenHandle joint, haylen::math::Vec3 value) const {
+        if (table->setTargetAngularVelocity == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend drives no rotation of a joint.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setTargetAngularVelocity(self, joint, haylen::core::ContractValues::toC(value), failure.getError());
+        failure.check(code, kName, "setTargetAngularVelocity");
     }
 
-    [[nodiscard]] Simulation3DClient::AxisSettings getJointAxis(HaylenHandle joint, Simulation3DClient::JointAxis axis) const noexcept {
+    [[nodiscard]] Simulation3DClient::AxisSettings getJointAxis(HaylenHandle joint, Simulation3DClient::JointAxis axis) const {
+        if (table->getJointAxis == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend drives no rotation of a joint.");
+        }
         HaylenPhysics3DSimulation3DAxisSettings result{};
-        table->getJointAxis(self, joint, static_cast<std::uint32_t>(axis), &result);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getJointAxis(self, joint, static_cast<std::uint32_t>(axis), &result, failure.getError());
+        failure.check(code, kName, "getJointAxis");
         return Simulation3DClient::AxisSettings::fromC(result);
     }
 
     void setJointAxis(HaylenHandle joint, Simulation3DClient::JointAxis axis, const Simulation3DClient::AxisSettings& value) const {
+        if (table->setJointAxis == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend drives no rotation of a joint.");
+        }
         const HaylenPhysics3DSimulation3DAxisSettings valueValue = Simulation3DClient::AxisSettings::toC(value);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setJointAxis(self, joint, static_cast<std::uint32_t>(axis), &valueValue, failure.getError());
@@ -2197,46 +2234,61 @@ class Simulation3DClient final {
     }
 
     [[nodiscard]] CharacterMotion3DClient createCharacter(const CharacterMotion3DClient::Options& options) const {
+        if (table->createCharacter == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend moves no characters.");
+        }
         const HaylenPhysics3DCharacterMotion3DOptions optionsValue = CharacterMotion3DClient::Options::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createCharacter(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createCharacter");
-        failure.require(result, kName, "createCharacter");
+        failure.requireWhole<CharacterMotion3DClient>(result, kName, "createCharacter");
         return CharacterMotion3DClient(result);
     }
 
     [[nodiscard]] RigidCharacterMotion3DClient createRigidCharacter(const RigidCharacterMotion3DClient::Options& options) const {
+        if (table->createRigidCharacter == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend moves no rigid characters.");
+        }
         const HaylenPhysics3DRigidCharacterMotion3DOptions optionsValue = RigidCharacterMotion3DClient::Options::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createRigidCharacter(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createRigidCharacter");
-        failure.require(result, kName, "createRigidCharacter");
+        failure.requireWhole<RigidCharacterMotion3DClient>(result, kName, "createRigidCharacter");
         return RigidCharacterMotion3DClient(result);
     }
 
     [[nodiscard]] WheeledVehicleMotion3DClient createWheeledVehicle(HaylenHandle chassis, const WheeledVehicleMotion3DClient::Options& options) const {
+        if (table->createWheeledVehicle == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend drives no wheeled vehicles.");
+        }
         const HaylenPhysics3DWheeledVehicleMotion3DOptions optionsValue = WheeledVehicleMotion3DClient::Options::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createWheeledVehicle(self, chassis, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createWheeledVehicle");
-        failure.require(result, kName, "createWheeledVehicle");
+        failure.requireWhole<WheeledVehicleMotion3DClient>(result, kName, "createWheeledVehicle");
         return WheeledVehicleMotion3DClient(result);
     }
 
     [[nodiscard]] TrackedVehicleMotion3DClient createTrackedVehicle(HaylenHandle chassis, const TrackedVehicleMotion3DClient::Options& options) const {
+        if (table->createTrackedVehicle == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend drives no tracked vehicles.");
+        }
         const HaylenPhysics3DTrackedVehicleMotion3DOptions optionsValue = TrackedVehicleMotion3DClient::Options::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->createTrackedVehicle(self, chassis, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "createTrackedVehicle");
-        failure.require(result, kName, "createTrackedVehicle");
+        failure.requireWhole<TrackedVehicleMotion3DClient>(result, kName, "createTrackedVehicle");
         return TrackedVehicleMotion3DClient(result);
     }
 
     [[nodiscard]] HaylenHandle addSoftBody(const Simulation3DClient::SoftBodyOptions& options) const {
+        if (table->addSoftBody == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no soft bodies.");
+        }
         const HaylenPhysics3DSimulation3DSoftBodyOptions optionsValue = Simulation3DClient::SoftBodyOptions::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -2246,52 +2298,88 @@ class Simulation3DClient final {
     }
 
     void destroySoftBody(HaylenHandle softBody) const noexcept {
+        if (table->destroySoftBody == nullptr) {
+            return;
+        }
         table->destroySoftBody(self, softBody);
     }
 
     [[nodiscard]] bool isSoftBodyValid(HaylenHandle softBody) const noexcept {
+        if (table->isSoftBodyValid == nullptr) {
+            return false;
+        }
         return table->isSoftBodyValid(self, softBody);
     }
 
     [[nodiscard]] haylen::math::Box3D getSoftBodyBounds(HaylenHandle softBody) const noexcept {
+        if (table->getSoftBodyBounds == nullptr) {
+            return {};
+        }
         return haylen::core::ContractValues::fromC(table->getSoftBodyBounds(self, softBody));
     }
 
     [[nodiscard]] bool isSoftBodyAwake(HaylenHandle softBody) const noexcept {
+        if (table->isSoftBodyAwake == nullptr) {
+            return false;
+        }
         return table->isSoftBodyAwake(self, softBody);
     }
 
     void wakeSoftBody(HaylenHandle softBody) const noexcept {
+        if (table->wakeSoftBody == nullptr) {
+            return;
+        }
         table->wakeSoftBody(self, softBody);
     }
 
     void sleepSoftBody(HaylenHandle softBody) const noexcept {
+        if (table->sleepSoftBody == nullptr) {
+            return;
+        }
         table->sleepSoftBody(self, softBody);
     }
 
     [[nodiscard]] std::int32_t getSoftBodyIterations(HaylenHandle softBody) const noexcept {
+        if (table->getSoftBodyIterations == nullptr) {
+            return 0;
+        }
         return table->getSoftBodyIterations(self, softBody);
     }
 
     void setSoftBodyIterations(HaylenHandle softBody, std::int32_t value) const noexcept {
+        if (table->setSoftBodyIterations == nullptr) {
+            return;
+        }
         table->setSoftBodyIterations(self, softBody, value);
     }
 
     [[nodiscard]] float getSoftBodyValue(HaylenHandle softBody, Simulation3DClient::SoftBodyValue which) const noexcept {
+        if (table->getSoftBodyValue == nullptr) {
+            return 0.0F;
+        }
         return table->getSoftBodyValue(self, softBody, static_cast<std::uint32_t>(which));
     }
 
     void setSoftBodyValue(HaylenHandle softBody, Simulation3DClient::SoftBodyValue which, float value) const noexcept {
+        if (table->setSoftBodyValue == nullptr) {
+            return;
+        }
         table->setSoftBodyValue(self, softBody, static_cast<std::uint32_t>(which), value);
     }
 
     [[nodiscard]] Simulation3DClient::Filter getSoftBodyFilter(HaylenHandle softBody) const noexcept {
+        if (table->getSoftBodyFilter == nullptr) {
+            return {};
+        }
         HaylenPhysics3DSimulation3DFilter result{};
         table->getSoftBodyFilter(self, softBody, &result);
         return Simulation3DClient::Filter::fromC(result);
     }
 
     void setSoftBodyFilter(HaylenHandle softBody, const Simulation3DClient::Filter& value) const {
+        if (table->setSoftBodyFilter == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no soft bodies.");
+        }
         const HaylenPhysics3DSimulation3DFilter valueValue = Simulation3DClient::Filter::toC(value);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setSoftBodyFilter(self, softBody, &valueValue, failure.getError());
@@ -2299,30 +2387,51 @@ class Simulation3DClient final {
     }
 
     void readSoftBodyVertices(HaylenHandle softBody, Simulation3DClient::VertexData which, varn_dataview* values) const noexcept {
+        if (table->readSoftBodyVertices == nullptr) {
+            return;
+        }
         table->readSoftBodyVertices(self, softBody, static_cast<std::uint32_t>(which), values);
     }
 
     void writeSoftBodyVelocities(HaylenHandle softBody, varn_dataview* values) const noexcept {
+        if (table->writeSoftBodyVelocities == nullptr) {
+            return;
+        }
         table->writeSoftBodyVelocities(self, softBody, values);
     }
 
     [[nodiscard]] bool isSoftBodyVertexPinned(HaylenHandle softBody, std::uint32_t vertex) const noexcept {
+        if (table->isSoftBodyVertexPinned == nullptr) {
+            return false;
+        }
         return table->isSoftBodyVertexPinned(self, softBody, vertex);
     }
 
     void pinSoftBodyVertex(HaylenHandle softBody, std::uint32_t vertex) const noexcept {
+        if (table->pinSoftBodyVertex == nullptr) {
+            return;
+        }
         table->pinSoftBodyVertex(self, softBody, vertex);
     }
 
     void unpinSoftBodyVertex(HaylenHandle softBody, std::uint32_t vertex) const noexcept {
+        if (table->unpinSoftBodyVertex == nullptr) {
+            return;
+        }
         table->unpinSoftBodyVertex(self, softBody, vertex);
     }
 
     void moveSoftBodyVertex(HaylenHandle softBody, std::uint32_t vertex, haylen::math::Vec3 target, float seconds) const noexcept {
+        if (table->moveSoftBodyVertex == nullptr) {
+            return;
+        }
         table->moveSoftBodyVertex(self, softBody, vertex, haylen::core::ContractValues::toC(target), seconds);
     }
 
     void blowSoftBody(HaylenHandle softBody, const Simulation3DClient::Air& air) const {
+        if (table->blowSoftBody == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no soft bodies.");
+        }
         const HaylenPhysics3DSimulation3DAir airValue = Simulation3DClient::Air::toC(air);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->blowSoftBody(self, softBody, &airValue, failure.getError());
@@ -2330,6 +2439,9 @@ class Simulation3DClient final {
     }
 
     void skinSoftBody(HaylenHandle softBody, const Simulation3DClient::Skin& skin) const {
+        if (table->skinSoftBody == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend simulates no soft bodies.");
+        }
         const HaylenPhysics3DSimulation3DSkin skinValue = Simulation3DClient::Skin::toC(skin);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->skinSoftBody(self, softBody, &skinValue, failure.getError());
@@ -2337,6 +2449,9 @@ class Simulation3DClient final {
     }
 
     void collectSoftBodies(haylen::math::Box3D box, std::uint32_t mask, HaylenSink softBodies) const noexcept {
+        if (table->collectSoftBodies == nullptr) {
+            return;
+        }
         table->collectSoftBodies(self, haylen::core::ContractValues::toC(box), mask, softBodies);
     }
 
@@ -2349,6 +2464,9 @@ class Simulation3DClient final {
     }
 
     void collectJoints(HaylenSink joints) const noexcept {
+        if (table->collectJoints == nullptr) {
+            return;
+        }
         table->collectJoints(self, joints);
     }
 
@@ -2357,6 +2475,9 @@ class Simulation3DClient final {
     }
 
     [[nodiscard]] Simulation3DClient::Hit castRay(const Simulation3DClient::Ray& ray, Simulation3DClient::Collect collect, const Simulation3DClient::QueryFilter& filter) const {
+        if (table->castRay == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts no rays.");
+        }
         const HaylenPhysics3DSimulation3DRay rayValue = Simulation3DClient::Ray::toC(ray);
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         HaylenPhysics3DSimulation3DHit result{};
@@ -2367,6 +2488,9 @@ class Simulation3DClient final {
     }
 
     void castRayAll(const Simulation3DClient::Ray& ray, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) const {
+        if (table->castRayAll == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts no rays.");
+        }
         const HaylenPhysics3DSimulation3DRay rayValue = Simulation3DClient::Ray::toC(ray);
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
@@ -2375,6 +2499,9 @@ class Simulation3DClient final {
     }
 
     [[nodiscard]] Simulation3DClient::Hit castShape(const Simulation3DClient::ShapeCast& cast, Simulation3DClient::Collect collect, const Simulation3DClient::QueryFilter& filter) const {
+        if (table->castShape == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+        }
         const HaylenPhysics3DSimulation3DShapeCast castValue = Simulation3DClient::ShapeCast::toC(cast);
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         HaylenPhysics3DSimulation3DHit result{};
@@ -2385,6 +2512,9 @@ class Simulation3DClient final {
     }
 
     void castShapeAll(const Simulation3DClient::ShapeCast& cast, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) const {
+        if (table->castShapeAll == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+        }
         const HaylenPhysics3DSimulation3DShapeCast castValue = Simulation3DClient::ShapeCast::toC(cast);
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
@@ -2393,6 +2523,9 @@ class Simulation3DClient final {
     }
 
     void collideShape(const Simulation3DClient::PlacedShape& placed, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) const {
+        if (table->collideShape == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+        }
         const HaylenPhysics3DSimulation3DPlacedShape placedValue = Simulation3DClient::PlacedShape::toC(placed);
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
@@ -2401,6 +2534,9 @@ class Simulation3DClient final {
     }
 
     void collideContacts(const Simulation3DClient::PlacedShape& placed, const Simulation3DClient::QueryFilter& filter, HaylenSink hits) const {
+        if (table->collideContacts == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend carries no articulations.");
+        }
         const HaylenPhysics3DSimulation3DPlacedShape placedValue = Simulation3DClient::PlacedShape::toC(placed);
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
@@ -2409,6 +2545,9 @@ class Simulation3DClient final {
     }
 
     void queryPoint(haylen::math::Vec3 point, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) const {
+        if (table->queryPoint == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+        }
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->queryPoint(self, haylen::core::ContractValues::toC(point), &filterValue, bodies, failure.getError());
@@ -2416,6 +2555,9 @@ class Simulation3DClient final {
     }
 
     void querySphere(const Simulation3DClient::Sphere& sphere, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) const {
+        if (table->querySphere == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+        }
         const HaylenPhysics3DSimulation3DSphere sphereValue = Simulation3DClient::Sphere::toC(sphere);
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
@@ -2424,6 +2566,9 @@ class Simulation3DClient final {
     }
 
     void queryBox(haylen::math::Box3D box, const Simulation3DClient::QueryFilter& filter, HaylenSink bodies) const {
+        if (table->queryBox == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend casts and overlaps no shapes.");
+        }
         const HaylenPhysics3DSimulation3DQueryFilter filterValue = Simulation3DClient::QueryFilter::toC(filter);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->queryBox(self, haylen::core::ContractValues::toC(box), &filterValue, bodies, failure.getError());

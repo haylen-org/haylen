@@ -14,6 +14,7 @@
 #include <varn/dataview/DataView.h>
 
 #include "3d/physics/ContractTypes3D.hpp"
+#include "haylen/3d/physics/PhysicsCapabilities3D.hpp"
 #include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -22,10 +23,11 @@ namespace haylen::physics3d {
 
 class LentContactFilter3D;
 
-// The simulation of a world that a backend of a plugin makes through `haylen.physics3d.Simulation3D`, which releases the simulation as it ends. It keeps the shape of every body and soft body, the shapes that the bodies of its characters took among them, since the plugin borrows each shape while a body has it, and the children of the own copy of each mutable compound, which make the shape that the copy of the plugin reports. The events of a step are read once after it, so the world reads them without a call. A failure of the plugin that `invalid` names throws `std::invalid_argument`, as a backend of the engine does.
+// The simulation of a world that a backend of a plugin makes through `haylen.physics3d.Simulation3D`, which releases the simulation as it ends. It keeps the shape of every body and soft body, the shapes that the bodies of its characters took among them, since the plugin borrows each shape while a body has it, and the children of the own copy of each mutable compound, which make the shape that the copy of the plugin reports. The events of a step are read once after it, so the world reads them without a call. A call that needs a capability which the backend does not name fails with `unsupported`, while a value that every body has without the capability, such as locks that hold no axis, needs none. A failure of the plugin that `invalid` names throws `std::invalid_argument`, as a backend of the engine does.
 class ContractSimulation3D final : public Simulation3D {
   public:
-    ContractSimulation3D(Simulation3DClient simulation, std::string_view backend);
+    // The backend is known by its name, and `described` is how a sentence names it, such as `3D physics backend "acme"`.
+    ContractSimulation3D(Simulation3DClient simulation, std::string_view backend, const PhysicsCapabilities3D& named, std::string_view described);
     ~ContractSimulation3D() override;
 
     ContractSimulation3D(const ContractSimulation3D&) = delete;
@@ -162,12 +164,16 @@ class ContractSimulation3D final : public Simulation3D {
         mutable std::shared_ptr<const CollisionShape3D> copy;
     };
 
+    void require(bool named, std::string_view lacks) const;
+
     // Grows the floats that a view lends the plugin to hold the count, so the views of later calls allocate nothing once they fit.
     [[nodiscard]] varn_dataview* lendFloats(std::size_t count) const;
     void readEvents();
 
     Simulation3DClient client;
     std::string backendName;
+    std::string backendDescribed;
+    PhysicsCapabilities3D capabilities;
     std::unordered_map<BodyId, BodyShape> bodies;
     std::unordered_map<SoftBodyId, std::shared_ptr<const SoftBodyShape3D>> softBodies;
     std::vector<Event> events;

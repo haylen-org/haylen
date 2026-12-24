@@ -8,6 +8,7 @@
 #include "3d/particles/ParticleLook3D.hpp"
 #include "haylen/3d/particles/HeightField3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "math/NoiseHelper.hpp"
 
@@ -34,6 +35,10 @@ void ParticleMotion3D::requireSurfaces() const {
     using Type = EmitterConfig3D::Collision::Type;
     if (config.collision.type == Type::World && !collisionWorld) {
         throw std::logic_error("The particles of an emitter whose collision has the type \"world\" need a physics world. Give the emitter one with \"setCollisionWorld\" before it updates.");
+    }
+
+    if (config.collision.type == Type::World) {
+        collisionWorld->requireCapability(collisionWorld->getCapabilities().rayQueries, physics3d::Simulation3DClient::kWithoutRayQueries);
     }
 
     if (config.collision.type == Type::Heights && !collisionHeights) {

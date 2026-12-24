@@ -137,6 +137,7 @@ class PhysicsWorld3DBinding final {
     static int encode(lua_State* L);
     static int decode(lua_State* L);
     static int getBackend(lua_State* L);
+    static int getCapabilities(lua_State* L);
     static int getBodyCount(lua_State* L);
     static int getActiveBodyCount(lua_State* L);
 };
