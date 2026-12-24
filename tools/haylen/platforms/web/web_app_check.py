@@ -33,6 +33,7 @@ class WebAppCheck:
         name = product.prepared.product.app.name
         config = json.loads((product.path / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))
         apis = [api] if api else list(WebPlatform.GRAPHICS_APIS)
+        log = {}
         with ServedSite(product.path) as served:
             for each in apis:
                 self.context.terminal.step(f'Opening the page of "{name}" in the "{configuration}" configuration on "{each}" in a headless browser')
@@ -45,7 +46,8 @@ class WebAppCheck:
                 report = json.loads(output)
                 report["browser"] = headless.last_lines
                 page = f'The page of "{name}" on "{each}"'
+                log[each] = [entry["text"] for entry in report["log"]]
                 WebStartReport.check(report, each, page, until_quit=request.until_quit)
                 WebStartReport.check_loading(report, config, page)
                 self.context.terminal.success(f'The page of "{name}" started the app, which drew its first frames through "{each}" without an error after a splash that loaded in order.')
-        return {"app": str(request.product.app_folder), "configuration": configuration, "graphicsApis": apis, "site": str(product.path)}
+        return {"app": str(request.product.app_folder), "configuration": configuration, "graphicsApis": apis, "site": str(product.path), "log": log}

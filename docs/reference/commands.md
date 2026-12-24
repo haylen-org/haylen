@@ -159,7 +159,7 @@ Checks that the backend of the target checks the start of apps, then builds and 
 | `--graphics-api` | The API that the pages of the web draw through alone, `webGpu` or `webGl2`. |
 | `--until-quit` | Follows the pages of the web until the app quits by itself, such as an app that runs its own tests from its launch arguments, and fails when it quits with a status other than 0 or does not quit within the bound of the check. A Mac app is quit by the check itself, and Android tells no one the status of an app, so their checks refuse it. |
 
-Result: on the web `app`, `configuration`, `graphicsApis` and `site`, on Android `app`, `target`, `configuration`, `device` and `graphicsApi`, and on a Mac `app`, `target`, `configuration` and `ways`.
+Result: on the web `app`, `configuration`, `graphicsApis`, `site` and `log`, which holds the lines that the app wrote to the console of its page, as a list for each graphics API, on Android `app`, `target`, `configuration`, `device` and `graphicsApi`, and on a Mac `app`, `target`, `configuration` and `ways`.
 
 ### app package
 

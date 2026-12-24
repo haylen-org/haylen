@@ -94,6 +94,7 @@ class WebAppCheckTest:
         request = StartCheckRequest(ProductRequest(tmp_path, "web", Configuration.DEBUG, Configuration.RELEASE, None), None, "webGpu", ("--run-all", "--test", "PLG 030"), until_quit=True)
 
         recorded = RecordedCommands(tmp_path, answer=lambda command: json.dumps(WebAppCheckTest.report(stopped={"status": 0})))
-        WebAppCheck(recorded.context).run(request, lambda architectures: product)
+        result = WebAppCheck(recorded.context).run(request, lambda architectures: product)
 
         assert recorded.commands[0][3:] == ["http://127.0.0.1:8000/?graphicsApi=webGpu&argument=--run-all&argument=--test&argument=PLG%20030", "180", "untilQuit"]
+        assert result["log"] == {"webGpu": ['[2026-11-16 10:00:00.000] [info] The app draws through "webGpu".']}
