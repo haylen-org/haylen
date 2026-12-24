@@ -668,6 +668,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/SharedTextInputTests.cpp
   runtime/sdl/EventsTests.cpp
   runtime/sdl/GamepadsTests.cpp
+  runtime/sdl/HeldModifiersTests.cpp
   runtime/sdl/HintsTests.cpp
   runtime/sdl/PostedEventsTests.cpp
   runtime/sdl/MouseMotionTests.cpp
@@ -899,7 +900,7 @@ target_include_directories(haylen-test-support PUBLIC "${CMAKE_CURRENT_LIST_DIR}
 haylen_enable_warnings(haylen-test-support)
 haylen_enable_coverage(haylen-test-support)
 
-add_executable(haylen-tests ${HAYLEN_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Events.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/FullscreenRequest.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Gamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/GlContext.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Hints.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Keys.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/OutputPlacement.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/PostedEvents.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/TextInput.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/linux/WaylandDisplays.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Window.cpp")
+add_executable(haylen-tests ${HAYLEN_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Events.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/FullscreenRequest.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Gamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/GlContext.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/HeldModifiers.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Hints.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Keys.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/OutputPlacement.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/PostedEvents.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/TextInput.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/linux/WaylandDisplays.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Window.cpp")
 set_target_properties(haylen-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 # The tests export the variables that the drivers of a laptop with two GPUs read, like the player and the apps.
 if(WIN32)

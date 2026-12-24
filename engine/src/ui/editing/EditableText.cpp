@@ -347,7 +347,7 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
         const bool word = pressed && pressed->word;
         const math::Vec2 point = pressed ? pressed->position : frame.getLastPosition();
         const int clicks = word ? 2 : (pressed ? pressed->clicks : std::max(1, button.clicks));
-        const bool extend = !finger && clicks == 1 && context.getBackend().getKeys().getModifiers().shift;
+        const bool extend = !finger && clicks == 1 && button.modifiers.shift;
         note(context, editing.press(hitTest(point), clicks, extend));
         if (word) {
             session.requestEditMenu(std::nullopt);

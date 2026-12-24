@@ -84,6 +84,11 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_scroll(float x, float y, int precise, int m
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::Main::scroll({x, y}, precise != 0, modifiers, milliseconds); });
 }
 
+// The page hands the modifiers of each event of a key or a pointer that goes on to SDL, as the bits of a scroll, right before SDL hears it.
+EMSCRIPTEN_KEEPALIVE void haylen_web_modifiers(int modifiers) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::Main::correctModifiers(modifiers); });
+}
+
 EMSCRIPTEN_KEEPALIVE void haylen_web_text_edited(double field, double revision, const char* text, int selectionStart, int selectionEnd, int compositionStart, int compositionEnd) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::TextInput::receiveEdit(field, revision, text, selectionStart, selectionEnd, compositionStart, compositionEnd); });
 }

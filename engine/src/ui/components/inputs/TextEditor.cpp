@@ -549,7 +549,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
         }
 
         const int clicks = word ? 2 : (pressed ? pressed->clicks : std::max(1, button.clicks));
-        const input::KeyModifiers& modifiers = context.getBackend().getKeys().getModifiers();
+        const input::KeyModifiers& modifiers = button.modifiers;
         const CaretPlace at = hitTest(point);
         rectangleAnchor.reset();
         if (!finger && clicks == 1 && modifiers.alt && modifiers.shift) {

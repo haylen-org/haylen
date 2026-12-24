@@ -39,6 +39,7 @@ _haylen_web_text_action
 _haylen_web_text_autofilled
 _haylen_web_keyboard
 _haylen_web_scroll
+_haylen_web_modifiers
 _haylen_web_socket_opened
 _haylen_web_socket_received
 _haylen_web_socket_closed

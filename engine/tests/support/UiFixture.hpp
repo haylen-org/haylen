@@ -45,12 +45,12 @@ class UiFixture {
     std::shared_ptr<ui::Gui> mount(const std::string& json, ui::Placement placement = ui::Placement::Screen, int layer = 0);
     void frames(int count = 1);
 
-    void pointer(platform::Event::Type type, math::Vec2 point, input::MouseButton pressed = input::MouseButton::Left);
+    void pointer(platform::Event::Type type, math::Vec2 point, input::MouseButton pressed = input::MouseButton::Left, input::KeyModifiers modifiers = {});
     // Touches the screen with a finger, or with a pen that reports no pressure or tilt when `fromPen` is set.
     void touch(platform::Event::Type type, std::uint64_t id, math::Vec2 point, bool fromPen = false);
     void click(math::Vec2 point);
     void click(const ui::Gui& gui, std::string_view id);
-    void drag(math::Vec2 from, math::Vec2 to, int steps = 4);
+    void drag(math::Vec2 from, math::Vec2 to, int steps = 4, input::KeyModifiers modifiers = {});
 
     // Drags a finger from one point to another over some frames, rests it until its speed is gone, lifts it and runs the frames that let the content settle.
     void swipe(math::Vec2 from, math::Vec2 to, int steps = 10);

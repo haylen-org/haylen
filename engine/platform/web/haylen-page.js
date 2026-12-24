@@ -3160,6 +3160,16 @@ class HaylenPageInput {
     reachApp(event) {
         if (this.page.worker !== null) {
             this.page.worker.forwardKey(event);
+            return;
+        }
+
+        this.nameModifiers(event);
+    }
+
+    // SDL counts the modifier keys that went down while the page had the keyboard, while the browser names those that each event found held, such as a Shift that went down before the press that focuses the page. So the engine takes them right before SDL hears the event.
+    nameModifiers(event) {
+        if (this.page.runtimeReady) {
+            this.page.callEngine("haylen_web_modifiers", ["number"], [HaylenPageInput.readModifiers(event)]);
         }
     }
 
@@ -3248,6 +3258,10 @@ class HaylenPageInput {
         const announceResize = () => window.dispatchEvent(new Event("resize"));
         new ResizeObserver(announceResize).observe(Module.canvas);
         HaylenPageInput.watchDensity(announceResize);
+        for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+            Module.canvas.addEventListener(type, (event) => this.nameModifiers(event), true);
+        }
+
         Module.canvas.addEventListener("wheel", (event) => {
             this.page.callEngine("haylen_web_scroll", ["number", "number", "number", "number", "number"], [...HaylenPageInput.readScroll(event), event.timeStamp]);
             event.preventDefault();

@@ -343,6 +343,8 @@ Some presses never reach the actions, so a press that meant something else never
 
 The functions `input.keyDown(key)`, `input.keyPressed(key)` and `input.keyReleased(key)` take key names such as `'space'`, `'leftShift'`, `'a'` or `'f3'`. The repeats of a held key are not new presses. The function `input.anyKeyPressed()` suits title screens. The function `input.modifiers()` returns the `shift`, `control`, `alt` and `super` state of the latest key event.
 
+Each event of the mouse, a finger, a pen or text carries the modifier keys that were held at its own moment, on every platform. So a quick click with Shift is a click with Shift, also in an app at a low frame rate whose one frame takes the press of the key, the click and the release of the key.
+
 Text is not keys. The function `input.text()` returns the UTF-8 text typed in this frame, which follows the keyboard layout and the input methods of the platform. The [text fields of the UI](../ui/ui.md#text-entry) already handle typing, so most apps never read it. A GUI that the app draws itself edits text with the native text input through [`input.editText`](../lua-api/input.md#text-fields-of-the-app).
 
 The text input of the system is on only while something takes text: a text field of the UI that edits, a field of [`input.editText`](../lua-api/input.md#text-fields-of-the-app), or the plain keyboard of [`window.setKeyboardVisible(true)`](../lua-api/window.md#windowsetkeyboardvisiblevisible). So `input.text()` and the `character` events stay empty in play, on every platform. Keys held in play never open the accent menu of macOS or a composition window of an input method, and a game reads keys alone. An app that reads typing itself, such as a typing game, opens the plain keyboard while it takes text.

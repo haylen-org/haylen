@@ -26,6 +26,7 @@
 #include "runtime/Player.hpp"
 #include "runtime/sdl/Events.hpp"
 #include "runtime/sdl/FramePacer.hpp"
+#include "runtime/sdl/HeldModifiers.hpp"
 #include "runtime/sdl/OutputWindows.hpp"
 #include "runtime/sdl/PostedEvents.hpp"
 #include "runtime/sdl/Window.hpp"
@@ -177,6 +178,9 @@ class Runtime final {
     // Queues a scroll of the wheels and trackpads that the web page read over the canvas, in steps of a wheel or in points of the page for a precise device, with the modifiers held, at its time in the clock of the engine.
     static void scroll(math::Vec2 value, bool precise, input::KeyModifiers modifiers, std::uint64_t time);
 
+    // Takes the modifiers that the web page names with the event that SDL hears next, since SDL counts only the keys that went down while the page had the keyboard.
+    static void correctModifiers(input::KeyModifiers modifiers) noexcept;
+
     // Paces the frames of the window with the pacer of the window system, instead of the rate of the main callbacks of SDL.
     void setPacer(std::unique_ptr<FramePacer> value);
 
@@ -296,6 +300,7 @@ class Runtime final {
     std::unique_ptr<FramePacer> pacer;
 
     PostedEvents posted;
+    HeldModifiers heldModifiers;
 
     // The works for the main thread that the next iteration runs, and the ones that the iteration runs, whose storage the next one reuses.
     std::vector<std::function<void()>> mainTasks;

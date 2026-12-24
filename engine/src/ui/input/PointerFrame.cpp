@@ -58,6 +58,10 @@ void PointerFrame::apply(const Input& input) noexcept {
             }
         }
 
+        if (input.down) {
+            buttons[static_cast<std::size_t>(input.button)].modifiers = input.modifiers;
+        }
+
         buttons[static_cast<std::size_t>(input.button)].down = input.down;
         break;
     }

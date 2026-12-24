@@ -193,7 +193,7 @@ void OutputWindows::end(Entry& entry, Output::Ending ending) {
     Player::postEvent({.type = platform::Event::Type::OutputChanged, .output = entry.number});
 }
 
-bool OutputWindows::handle(const SDL_Event& event) {
+bool OutputWindows::handle(const SDL_Event& event, SDL_Keymod modifiers) {
     if (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST) {
         Entry* entry = findWindow(event.window.windowID);
         if (entry != nullptr && !entry->report.ending) {
@@ -215,7 +215,7 @@ bool OutputWindows::handle(const SDL_Event& event) {
 
     const Entry* entry = findWindow(Events::getWindowId(event));
     if (entry != nullptr) {
-        handlePointer(*entry, event);
+        handlePointer(*entry, event, modifiers);
     }
 
     return entry != nullptr;
@@ -243,9 +243,9 @@ void OutputWindows::handleWindow(Entry& entry, const SDL_Event& event) {
 }
 
 // SDL places the pointer in the units of the window, which are its points on macOS and its pixels on Windows and X11, and the pointer over an output translates as the one over the window of the app does.
-void OutputWindows::handlePointer(const Entry& entry, const SDL_Event& event) {
+void OutputWindows::handlePointer(const Entry& entry, const SDL_Event& event, SDL_Keymod modifiers) {
     const float points = SDL_GetWindowPixelDensity(entry.window) / SDL_GetWindowDisplayScale(entry.window);
-    std::optional<platform::Event> pointer = Events::translatePointer(event, points, SDL_GetModState(), false);
+    std::optional<platform::Event> pointer = Events::translatePointer(event, points, modifiers, false);
     if (!pointer) {
         return;
     }

@@ -538,6 +538,26 @@ TEST_F(TextInputTest, SelectsFromTheCaretAfterTyping) {
     EXPECT_EQ(getPublished().selectionEnd, 3);
 }
 
+// A quick click with Shift selects from the caret up to it, also where the key goes up in the frame of the press.
+TEST_F(TextInputTest, SelectsUpToAShiftClickWhoseKeyGoesUpInTheSameFrame) {
+    fixture.device().setNativeTextInput(false);
+    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Red fox"})");
+    const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
+    ASSERT_EQ(fields.size(), 1U);
+    focus(*gui, "name");
+    press(haylen::input::Key::Home, 0);
+    const haylen::math::Vec2 end{fields[0].bounds.getRight() - 4.0F, fields[0].bounds.getCenter().y};
+    send({.type = haylen::platform::Event::Type::MouseMove, .position = end});
+
+    getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::LeftShift, .modifiers = {.shift = true}});
+    getEngine().handleEvent({.type = haylen::platform::Event::Type::MouseDown, .modifiers = {.shift = true}, .position = end});
+    getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyUp, .key = haylen::input::Key::LeftShift});
+    getEngine().handleEvent({.type = haylen::platform::Event::Type::MouseUp, .position = end});
+    fixture.frames(3);
+    EXPECT_EQ(getPublished().selectionStart, 0);
+    EXPECT_EQ(getPublished().selectionEnd, 7);
+}
+
 TEST_F(TextInputTest, TurnsActionsIntoSubmitNextPreviousCancelAndDismiss) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [

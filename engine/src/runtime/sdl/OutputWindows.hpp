@@ -54,8 +54,8 @@ class OutputWindows final {
     // Whether a window of an output holds the keyboard, which the window of the app then does not lose to another app.
     [[nodiscard]] bool holdsFocus() const noexcept;
 
-    // Takes the events of the windows of outputs, which belong to their outputs, and returns whether the event was one of them.
-    [[nodiscard]] bool handle(const SDL_Event& event);
+    // Takes the events of the windows of outputs, which belong to their outputs, with the modifiers held as the event came, and returns whether the event was one of them.
+    [[nodiscard]] bool handle(const SDL_Event& event, SDL_Keymod modifiers);
 
   private:
     struct Entry {
@@ -73,7 +73,7 @@ class OutputWindows final {
     void refresh(Entry& entry);
     void end(Entry& entry, Output::Ending ending);
     void handleWindow(Entry& entry, const SDL_Event& event);
-    void handlePointer(const Entry& entry, const SDL_Event& event);
+    static void handlePointer(const Entry& entry, const SDL_Event& event, SDL_Keymod modifiers);
 
     Followers followers;
     std::vector<Entry> entries;

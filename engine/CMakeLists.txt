@@ -2788,7 +2788,7 @@ endif()
 
 # Every platform but Android runs apps through the platform layer of SDL, which the web replaces with the worker layer in a dedicated worker. The application delegate of macOS is the runtime's own, so SDL leaves the menus, the quit requests and the events of plugins to it, the scene delegate of UIKit derives from the one of SDL, which runs the app in its scene, and the view controller of the window answers UIKit with the status bar of the app.
 if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/Events.cpp src/runtime/sdl/FullscreenRequest.cpp src/runtime/sdl/GlContext.cpp src/runtime/sdl/Hints.cpp src/runtime/sdl/Keys.cpp src/runtime/sdl/OutputPlacement.cpp src/runtime/sdl/OutputWindows.cpp src/runtime/sdl/PostedEvents.cpp src/runtime/sdl/Runtime.cpp src/runtime/sdl/Window.cpp src/runtime/sdl/WindowService.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/Events.cpp src/runtime/sdl/FullscreenRequest.cpp src/runtime/sdl/GlContext.cpp src/runtime/sdl/HeldModifiers.cpp src/runtime/sdl/Hints.cpp src/runtime/sdl/Keys.cpp src/runtime/sdl/OutputPlacement.cpp src/runtime/sdl/OutputWindows.cpp src/runtime/sdl/PostedEvents.cpp src/runtime/sdl/Runtime.cpp src/runtime/sdl/Window.cpp src/runtime/sdl/WindowService.cpp)
   # Windows and Linux type through the text events of SDL, while the other platforms edit text in a native field of their own.
   if(HAYLEN_PLATFORM MATCHES "^(windows|linux)$")
     list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/TextInput.cpp)

@@ -348,11 +348,29 @@ TEST_F(TextEditorTest, SelectsARectangleThatTypesOnEveryLine) {
 
     const input::KeyModifiers held{.shift = true, .alt = true};
     getEngine().handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::LeftAlt, .modifiers = held});
-    drag(from, to);
+    drag(from, to, 4, held);
     getEngine().handleEvent({.type = platform::Event::Type::KeyUp, .key = input::Key::LeftAlt, .modifiers = {}});
     frames();
     type(U"X");
     EXPECT_EQ(getValue(*gui), "X\nX\nX");
+}
+
+// A quick click with Shift selects up to it, also where the key goes up in the frame of the press.
+TEST_F(TextEditorTest, ExtendsTheSelectionWhereShiftGoesUpInTheFrameOfThePress) {
+    auto gui = mountEditor({{"value", "abcd"}, {"wrap", false}});
+    run(*gui, "focus");
+    const DrawListPlayer::DrawnText line = findDrawnText(getUi(), "abcd");
+    const math::Vec2 end{getBounds(*gui, "editor").getRight() - 20.0F, line.origin.y + 6.0F};
+    pointer(platform::Event::Type::MouseMove, end);
+    frames();
+
+    getEngine().handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::LeftShift, .modifiers = {.shift = true}});
+    pointer(platform::Event::Type::MouseDown, end, input::MouseButton::Left, {.shift = true});
+    getEngine().handleEvent({.type = platform::Event::Type::KeyUp, .key = input::Key::LeftShift, .modifiers = {}});
+    pointer(platform::Event::Type::MouseUp, end);
+    frames(3);
+    type(U"X");
+    EXPECT_EQ(getValue(*gui), "X");
 }
 
 // A finger held still on a word selects it with a handle at each end, and dragging the end handle along the line extends the selection with the loupe, which shows the editor magnified.

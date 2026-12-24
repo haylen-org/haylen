@@ -118,6 +118,10 @@ void Runtime::scroll(math::Vec2 value, bool precise, input::KeyModifiers modifie
     running->post({.type = platform::Event::Type::MouseScroll, .time = time, .modifiers = modifiers, .scroll = value, .preciseScroll = precise});
 }
 
+void Runtime::correctModifiers(input::KeyModifiers modifiers) noexcept {
+    HeldModifiers::correct(modifiers);
+}
+
 // The pacer wakes the main callbacks for its frames, which wait for events between them, as the main thread of every native app does.
 void Runtime::setPacer(std::unique_ptr<FramePacer> value) {
     pacer = std::move(value);
@@ -303,6 +307,7 @@ SDL_AppResult Runtime::initialize(int argc, char** argv) {
     }
 
     posted.start();
+    heldModifiers.start();
     if (getLayer().parts.initialize) {
         getLayer().parts.initialize(*this);
     }
@@ -487,6 +492,10 @@ bool Runtime::playFrame() {
 
 // Controllers open as SDL connects them, also the ones connected before the app started, while the other events before the app started find no app to hear them.
 SDL_AppResult Runtime::handle(const SDL_Event& event) {
+    if (heldModifiers.take(event)) {
+        return SDL_APP_CONTINUE;
+    }
+
     if (pacer != nullptr && pacer->receiveWake(event)) {
         return SDL_APP_CONTINUE;
     }
@@ -513,7 +522,7 @@ SDL_AppResult Runtime::handle(const SDL_Event& event) {
         return closing ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
     }
 
-    if (outputs.handle(event)) {
+    if (outputs.handle(event, heldModifiers.get())) {
         return SDL_APP_CONTINUE;
     }
 
@@ -614,7 +623,7 @@ bool Runtime::isTextFieldFocused() {
 
 Events::Context Runtime::getContext() const noexcept {
     const bool appHoldsKeyboard = SDL_GetKeyboardFocus() == window.get() || outputs.holdsFocus();
-    return {.density = window.getPixelDensity(), .framebuffer = window.getPixelSize(), .modifiers = SDL_GetModState(), .appHoldsKeyboard = appHoldsKeyboard, .rawMotion = rawMotion};
+    return {.density = window.getPixelDensity(), .framebuffer = window.getPixelSize(), .modifiers = heldModifiers.get(), .appHoldsKeyboard = appHoldsKeyboard, .rawMotion = rawMotion};
 }
 
 // The window reads its size and scale again as they change, before the player resizes the swapchain to its drawable and the app hears it, the frames slow down while the window shows nothing, since no display paces them then, and the host follows the window into fullscreen and out of it. The Metal view of UIKit reports the size of its drawable on its own, such as when the scene turns to the orientation of the app after the window opened, before SDL reports the window resized.

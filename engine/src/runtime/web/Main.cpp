@@ -71,6 +71,10 @@ void Main::scroll(math::Vec2 value, bool precise, int modifiers, double millisec
     sdl::Runtime::scroll(value, precise, PageModifiers::read(modifiers), InputClock::ago(static_cast<std::int64_t>(age * 1.0e6)));
 }
 
+void Main::correctModifiers(int modifiers) noexcept {
+    sdl::Runtime::correctModifiers(PageModifiers::read(modifiers));
+}
+
 } // namespace haylen::platform::web
 
 int main(int argc, char** argv) {

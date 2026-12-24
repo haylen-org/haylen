@@ -81,9 +81,10 @@ ui::DrawListPlayer::DrawnText UiFixture::findDrawnText(ui::Ui& ui, std::string_v
     throw std::logic_error("The UI drew no text with the content.");
 }
 
-void UiFixture::pointer(platform::Event::Type type, math::Vec2 point, input::MouseButton pressed) {
+void UiFixture::pointer(platform::Event::Type type, math::Vec2 point, input::MouseButton pressed, input::KeyModifiers modifiers) {
     platform::Event event;
     event.type = type;
+    event.modifiers = modifiers;
     event.mouseButton = pressed;
     event.position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin());
     fixture->handleEvent(event);
@@ -110,18 +111,18 @@ void UiFixture::click(const ui::Gui& gui, std::string_view id) {
     click(getBounds(gui, id).getCenter());
 }
 
-void UiFixture::drag(math::Vec2 from, math::Vec2 to, int steps) {
-    pointer(platform::Event::Type::MouseMove, from);
+void UiFixture::drag(math::Vec2 from, math::Vec2 to, int steps, input::KeyModifiers modifiers) {
+    pointer(platform::Event::Type::MouseMove, from, input::MouseButton::Left, modifiers);
     frames();
-    pointer(platform::Event::Type::MouseDown, from);
+    pointer(platform::Event::Type::MouseDown, from, input::MouseButton::Left, modifiers);
     frames();
 
     for (int step = 1; step <= steps; ++step) {
-        pointer(platform::Event::Type::MouseMove, from + (to - from) * (static_cast<float>(step) / static_cast<float>(steps)));
+        pointer(platform::Event::Type::MouseMove, from + (to - from) * (static_cast<float>(step) / static_cast<float>(steps)), input::MouseButton::Left, modifiers);
         frames();
     }
 
-    pointer(platform::Event::Type::MouseUp, to);
+    pointer(platform::Event::Type::MouseUp, to, input::MouseButton::Left, modifiers);
     frames(2);
 }
 
