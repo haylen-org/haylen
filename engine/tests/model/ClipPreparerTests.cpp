@@ -10,6 +10,7 @@
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/AccessorReader3D.hpp"
 #include "haylen/3d/gltf/GltfReader3D.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Quat.hpp"
 #include "model/ModelTool.hpp"
@@ -27,7 +28,7 @@ class ClipPreparerTest : public ::testing::Test {
         writeWalker();
     }
 
-    void writeWalker() const {
+    void writeWalker(const core::Json& behaviors = nullptr) const {
         const std::vector<float> times{0.0F, 1.0F, 2.0F};
         const std::vector<float> walk{0.0F, 1.0F, 0.0F, 0.0F, 1.2F, 2.0F, 0.0F, 1.0F, 4.0F};
         const std::vector<float> turn{0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.70710677F, 0.0F, 0.70710677F, 0.0F, 0.0F, 0.0F, 1.0F};
@@ -38,6 +39,11 @@ class ClipPreparerTest : public ::testing::Test {
         file.document = {
             {"asset", {{"version", "2.0"}}}, {"buffers", {{{"byteLength", file.binary.size()}}}}, {"bufferViews", {{{"buffer", 0}, {"byteOffset", timesAt}, {"byteLength", times.size() * 4}}, {{"buffer", 0}, {"byteOffset", walkAt}, {"byteLength", walk.size() * 4}}, {{"buffer", 0}, {"byteOffset", turnAt}, {"byteLength", turn.size() * 4}}}}, {"accessors", {{{"bufferView", 0}, {"componentType", 5126}, {"count", 3}, {"type", "SCALAR"}, {"min", {0.0}}, {"max", {2.0}}}, {{"bufferView", 1}, {"componentType", 5126}, {"count", 3}, {"type", "VEC3"}}, {{"bufferView", 2}, {"componentType", 5126}, {"count", 3}, {"type", "VEC4"}}}}, {"nodes", {{{"name", "Root"}, {"children", {1}}}, {{"name", "Hips"}, {"children", {2}}, {"translation", {0.0, 1.0, 0.0}}}, {{"name", "Spine"}}}}, {"skins", {{{"joints", {0, 1, 2}}}}}, {"animations", {{{"name", "Take"}, {"samplers", {{{"input", 0}, {"output", 1}}, {{"input", 0}, {"output", 2}}}}, {"channels", {{{"sampler", 0}, {"target", {{"node", 1}, {"path", "translation"}}}}, {{"sampler", 1}, {"target", {{"node", 2}, {"path", "rotation"}}}}}}}}},
         };
+        if (!behaviors.is_null()) {
+            file.document["extensionsUsed"] = {"KHR_interactivity"};
+            file.document["extensions"]["KHR_interactivity"] = behaviors;
+        }
+
         const std::vector<std::uint8_t> glb = test::GltfFiles::glb(file);
         app.write("content/models/walker.glb", test::TestFiles::toText(glb));
     }
@@ -198,6 +204,16 @@ TEST_F(ClipPreparerTest, KeepsThePropertiesThatPointersNameAndCubicSplines) {
             EXPECT_EQ(document.animations[0].channels[channel].pointer, before.animations[0].channels[channel].pointer) << file;
         }
     }
+}
+
+// A behavior graph starts an animation by its place, which another set of animations would give to another one.
+TEST_F(ClipPreparerTest, KeepsThePlacesOfTheAnimationsThatBehaviorGraphsStart) {
+    writeWalker({{"graphs", {core::Json::object()}}});
+    EXPECT_EQ(run({"--clips", "walk:0:1"}), 1);
+    EXPECT_NE(errors.str().find("start its animations by their places"), std::string::npos) << errors.str();
+    EXPECT_EQ(run({"--tracks", "scale"}), 1);
+    EXPECT_NE(errors.str().find("start its animations by their places"), std::string::npos) << errors.str();
+    EXPECT_EQ(run({"--tracks", "rotation"}), 0) << errors.str();
 }
 
 TEST_F(ClipPreparerTest, RefusesClipsThatAreNoPartOfOneAnimation) {

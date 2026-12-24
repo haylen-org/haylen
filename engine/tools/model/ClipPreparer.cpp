@@ -50,6 +50,13 @@ void ClipPreparer::prepare(GltfRepacker& repacker, const gltf::GltfDocument3D& d
 
     // An animation that keeps no channel is no animation of the format.
     std::erase_if(animations.get_ref<core::Json::array_t&>(), [](const core::Json& animation) { return animation["channels"].empty(); });
+
+    // A behavior graph starts an animation by its place in the file.
+    const bool moved = !options.clips.empty() || animations.size() != document.animations.size();
+    if (moved && !document.behaviors.empty()) {
+        throw std::invalid_argument(std::format("The behavior graphs of the glTF file \"{}\" start its animations by their places, which its clips or its tracks would change. Leave \"clips\" and \"tracks\" out of the preparation of the file.", document.file));
+    }
+
     repacker.replaceAnimations(std::move(animations));
 }
 

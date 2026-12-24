@@ -355,7 +355,7 @@ A graph that the engine cannot paint either, such as one that reads the position
 
 ### Clips
 
-The object `animation` prepares the animations of the file, in the order of this table:
+The object `animation` prepares the animations of the file, in the order of this table. A [behavior graph](behaviors.md) starts an animation by its place in the file, so a file with graphs stops the build when `clips` cut its animation or `tracks` leave one of its animations empty.
 
 | Key | What it does |
 | --- | --- |

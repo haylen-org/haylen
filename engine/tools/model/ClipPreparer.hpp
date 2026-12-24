@@ -60,7 +60,7 @@ class ClipPreparer final {
         }
     };
 
-    // Writes the animations of the document again into the file of the repacker, whose `write` then takes them as rewritten. Throws `std::invalid_argument` with a sentence that names the file for clips of a file that does not hold exactly one animation and for a clip that does not lie in it.
+    // Writes the animations of the document again into the file of the repacker, whose `write` then takes them as rewritten. Throws `std::invalid_argument` with a sentence that names the file for clips of a file that does not hold exactly one animation, for a clip that does not lie in it and for clips or tracks that would move the animations that the behavior graphs of the file start.
     static void prepare(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Options& options);
 
   private:
