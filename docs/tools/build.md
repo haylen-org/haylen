@@ -1264,6 +1264,8 @@ The request `run` starts the package from `source/main.lua`, in place of the run
 
 The request `pause` keeps the last frame on screen and the app sees the pause as a suspend, as a hidden page does. A paused app runs no frame and applies no changes until `resume`. A `run` always leaves the app running. The request `stop` ends the app and leaves an empty canvas until the next `run`.
 
+The editor always acts on its own project. While an app that the project started with [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) plays, `edit` changes the files of the project, and `run`, `loadZip`, `stop` and `clearFiles` end the launched app with it.
+
 #### Running the web parts of plugins
 
 The Lua part of a plugin reaches the app through the package, as `plugins/<id>/plugin.json` and `plugins/<id>/source/`, which `edit` writes like any file. Its web part is the ES module that a built site loads from `haylen-plugins.json`, and the request `plugins` loads it into a page without a reload, before the next `run`. Each item names the `id` of the plugin, its `module`, as an address relative to the page or as the bytes of its source in an `ArrayBuffer` or a view of one, its `parameters` and the names of the methods that need a gesture of the person in `userActivation`:
