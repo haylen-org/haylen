@@ -23,17 +23,17 @@ TEST(Lighting2DTest, CreatesLightsAndAsksWhereTheyReach) {
     fixture.runLua(R"(
         lighting2d = require('haylen.lighting2d')
         graphics = require('haylen.graphics')
-        torch = lighting2d.newLight({type = 'spot', x = 10, y = 20, radius = 200, color = '#FFFF8000', intensity = 2, innerAngle = 0.4, outerAngle = 0.9, height = 30, blend = 'mix', itemMask = 3, layerMin = -2, layerMax = 4, shadows = true, shadowFilter = 'pcf5', shadowColor = '#80000040', shadowSmoothness = 1.5, shadowMask = 6})
+        torch = lighting2d.newLight({type = 'spot', x = 10, y = 20, radius = 200, color = '#FFFF8000', intensity = 2, innerConeAngle = 0.2, outerConeAngle = 0.45, height = 30, blend = 'mix', itemMask = 3, layerMin = -2, layerMax = 4, castsShadows = true, shadowFilter = 'pcf5', shadowColor = '#80000040', shadowSmoothness = 1.5, shadowMask = 6})
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("return torch.type .. ' ' .. torch.x .. ' ' .. torch.position.y .. ' ' .. torch.radius .. ' ' .. torch.intensity .. ' ' .. torch.blend .. ' ' .. torch.itemMask .. ' ' .. torch.layerMin .. ' ' .. torch.shadowFilter .. ' ' .. torch.shadowMask .. ' ' .. tostring(torch.shadows) .. ' ' .. tostring(torch.enabled) .. ' ' .. tostring(torch.texture)"), "spot 10.0 20.0 200.0 2.0 mix 3 -2 pcf5 6 true true nil");
+    EXPECT_EQ(fixture.lua("return torch.type .. ' ' .. torch.x .. ' ' .. torch.position.y .. ' ' .. torch.radius .. ' ' .. torch.intensity .. ' ' .. torch.blend .. ' ' .. torch.itemMask .. ' ' .. torch.layerMin .. ' ' .. torch.shadowFilter .. ' ' .. torch.shadowMask .. ' ' .. tostring(torch.castsShadows) .. ' ' .. tostring(torch.visible) .. ' ' .. tostring(torch.texture)"), "spot 10.0 20.0 200.0 2.0 mix 3 -2 pcf5 6 true true nil");
     EXPECT_EQ(fixture.lua("torch.texture = graphics.whiteTexture() torch.scaleX = 2 torch.rotation = 1 return torch.texture.width .. ' ' .. torch.scaleX .. ' ' .. torch.rotation"), "1 2.0 1.0");
     EXPECT_EQ(fixture.lua("torch.texture = nil return tostring(torch.texture)"), "nil");
     EXPECT_EQ(fixture.lua("return tostring(torch:affects(1, 0)) .. ' ' .. tostring(torch:affects(4, 0)) .. ' ' .. tostring(torch:affects(1, 5))"), "true false false");
 
     // A white point light adds its falloff over the ambient color, and light behind an occluder of its shadow mask is blocked.
-    fixture.runLua("lamp = lighting2d.newLight({x = 0, y = 0, radius = 100, shadows = true})");
+    fixture.runLua("lamp = lighting2d.newLight({x = 0, y = 0, radius = 100, castsShadows = true})");
     EXPECT_EQ(fixture.lua("return lamp:strengthAt(0, 0) .. ' ' .. lamp:strengthAt(200, 0)"), "1.0 0.0");
     EXPECT_EQ(fixture.lua("local c = lamp:apply('#FF202020', 0, 0) return string.format('%.3f', c.r)"), "1.125");
     EXPECT_EQ(fixture.lua("local c = lighting2d.illuminate('#FF000000', {lamp, {x = 0, y = 0, radius = 100, intensity = 0.5, blend = 'subtract'}}, 0, 0) return c.g"), "0.5");

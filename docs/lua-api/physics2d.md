@@ -1902,7 +1902,7 @@ scene.push({
         floor = world:addBody({type = 'static', position = {0, 150}, shape = physics2d.newBox({600, 20})})
         shapes = crate:occluders()
         camera = graphics2d.newCamera()
-        lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, shadows = true, shadowFilter = 'pcf5'})
+        lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, castsShadows = true, shadowFilter = 'pcf5'})
     end,
     update = function(self, dt)
         world:step(dt)

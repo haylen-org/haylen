@@ -39,8 +39,8 @@ void Light::validate() const {
         throw std::invalid_argument("A light scale must be positive.");
     }
 
-    if (type == Type::Spot && !(innerAngle >= 0.0F && innerAngle <= outerAngle && outerAngle > 0.0F && outerAngle <= math::Math::kTau)) {
-        throw std::invalid_argument("A spot light needs an outer angle up to a full turn and an inner angle from 0 to the outer angle.");
+    if (type == Type::Spot && !(innerConeAngle >= 0.0F && innerConeAngle <= outerConeAngle && outerConeAngle > 0.0F && outerConeAngle <= math::Math::kPi)) {
+        throw std::invalid_argument("A spot light needs an outer angle of at most half a turn from its direction and an inner angle from 0 to the outer angle.");
     }
 
     if (!(height >= 0.0F)) {
@@ -72,15 +72,15 @@ float Light::getStrengthAt(math::Vec2 point) const noexcept {
     if (type == Type::Spot) {
         const float distance = offset.getLength();
         const float along = distance > 0.0F ? math::Vec2::dot(offset / distance, math::Vec2::fromAngle(rotation)) : 1.0F;
-        const float outer = std::cos(outerAngle * 0.5F);
-        strength *= math::Math::smoothstep(outer, std::max(std::cos(innerAngle * 0.5F), outer + kConeEdge), along);
+        const float outer = std::cos(outerConeAngle);
+        strength *= math::Math::smoothstep(outer, std::max(std::cos(innerConeAngle), outer + kConeEdge), along);
     }
 
     return strength;
 }
 
 math::Color Light::apply(math::Color below, math::Vec2 point) const noexcept {
-    if (!enabled) {
+    if (!visible) {
         return below;
     }
 
@@ -106,7 +106,7 @@ bool Light::isShadowedAt(math::Vec2 point, std::span<const Occluder> occluders) 
         occluder.validate();
     }
 
-    if (!shadows) {
+    if (!castsShadows) {
         return false;
     }
 

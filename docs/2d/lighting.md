@@ -36,7 +36,7 @@ There are three types of light:
 | Type | What it lights |
 | --- | --- |
 | `'point'` | A circle around its position, up to its `radius`. It fades from the center through its `texture`, or through a smooth radial falloff without one. |
-| `'spot'` | The part of a point light inside a cone that points along its `rotation`. It is full inside `innerAngle` and fades out at `outerAngle`. Both are full angles in radians. |
+| `'spot'` | The part of a point light inside a cone that points along its `rotation`. It is full inside `innerConeAngle` and fades out at `outerConeAngle`. Both are in radians from its direction, so the cone spans twice each, as those of the [spot lights of 3D](../3d/lighting.md) do. |
 | `'directional'` | The whole canvas, like the sun. Its `rotation` is the direction the light travels. Position, radius, texture and scale do not apply. |
 
 A light texture gives a point or spot light any shape, such as a window or a lantern pattern. Its colors tint the light and its alpha is the strength. Turn the shape with `rotation` and stretch it with `scaleX` and `scaleY`.
@@ -48,7 +48,7 @@ local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
 local sun = lighting2d.newLight({type = 'directional', rotation = 0.6, color = '#FFFFF0D8', intensity = 0.4})
-local flashlight = lighting2d.newLight({type = 'spot', x = -300, y = 0, radius = 700, innerAngle = 0.3, outerAngle = 0.7, intensity = 2})
+local flashlight = lighting2d.newLight({type = 'spot', x = -300, y = 0, radius = 700, innerConeAngle = 0.15, outerConeAngle = 0.35, intensity = 2})
 
 scene.push({
     render = function(self)
@@ -135,7 +135,7 @@ scene.push({
 
 ## Shadows
 
-A light with `shadows = true` is blocked by occluders. An occluder is an outline, a list of points, that you draw with `graphics2d.drawOccluder` in the same canvas as the light. Create it once with `lighting2d.newOccluder`. Its points are local to its position, rotation and scale, so the occluder of a moving object copies the place of the object in every frame.
+A light with `castsShadows = true` is blocked by occluders. An occluder is an outline, a list of points, that you draw with `graphics2d.drawOccluder` in the same canvas as the light. Create it once with `lighting2d.newOccluder`. Its points are local to its position, rotation and scale, so the occluder of a moving object copies the place of the object in every frame.
 
 For each shadowed light, the engine casts a shadow map in every frame. It is a row of 1024 texels. Around a point or spot light, each texel holds the distance to the nearest occluder in one direction. For a directional light, each texel holds the depth of the nearest occluder along the light at one point across the canvas, so its shadows run across the whole view. After the map come smaller copies of it, each half as wide as the one before, whose texels keep the nearest occluder of the two texels they cover.
 
@@ -156,7 +156,7 @@ local lighting2d = require('haylen.lighting2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local torch = lighting2d.newLight({x = -150, y = 0, radius = 420, color = '#FFFFC080', intensity = 1.4, shadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1})
+local torch = lighting2d.newLight({x = -150, y = 0, radius = 420, color = '#FFFFC080', intensity = 1.4, castsShadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1})
 local crate = lighting2d.newOccluder({points = {-20, -20, 20, -20, 20, 20, -20, 20}, cull = 'counterClockwise'})
 
 scene.push({
@@ -192,7 +192,7 @@ scene.push({
         crate = world:addBody({position = {0, -200}, shape = physics2d.newBox({40, 40})})
         shadows = crate:occluders()
         camera = graphics2d.newCamera()
-        lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, shadows = true})
+        lamp = lighting2d.newLight({x = -250, y = 0, radius = 600, castsShadows = true})
     end,
     update = function(self, dt)
         world:step(dt)
@@ -222,7 +222,7 @@ The same falloff, cones and shadows also answer questions on the CPU. A stealth 
 ```lua
 local lighting2d = require('haylen.lighting2d')
 
-local lamps = {lighting2d.newLight({x = 0, y = 0, radius = 200, shadows = true}), lighting2d.newLight({x = 150, y = 0, radius = 120})}
+local lamps = {lighting2d.newLight({x = 0, y = 0, radius = 200, castsShadows = true}), lighting2d.newLight({x = 150, y = 0, radius = 120})}
 local pillar = lighting2d.newOccluder({points = {40, -20, 60, -20, 60, 20, 40, 20}})
 local playerX, playerY = 90, 0
 local seen = lighting2d.illuminate('#FF101020', lamps, playerX, playerY)
@@ -259,7 +259,7 @@ Particle emitters of [`haylen.particles2d`](particles.md) carry lights of their 
 ## Performance
 
 - Lights draw as instances of one buffer that the frame writes once. Neighbouring lights of one blend mode and texture cost one draw call, so hundreds of lights cost a few. Draw the lights of one kind together.
-- Shadow maps are cast on the CPU, in parallel on the task pool, into one atlas that the frame uploads once. Their cost grows with the number of shadowed lights times the occluder edges within their reach. Leave `shadows` off for small lights that do not need them.
+- Shadow maps are cast on the CPU, in parallel on the task pool, into one atlas that the frame uploads once. Their cost grows with the number of shadowed lights times the occluder edges within their reach. Leave `castsShadows` off for small lights that do not need them.
 - Each lit canvas keeps its own render targets at the pixel size of the canvas. Light one world canvas and draw the HUD unlit.
 
 ## From C++
@@ -284,6 +284,6 @@ class Cellar final : public haylen::core::Scene {
 
   private:
     haylen::graphics2d::Camera camera;
-    haylen::lighting2d::Light lamp{.radius = 300.0F, .shadows = true};
+    haylen::lighting2d::Light lamp{.radius = 300.0F, .castsShadows = true};
 };
 ```

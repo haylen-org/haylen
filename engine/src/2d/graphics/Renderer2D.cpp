@@ -849,7 +849,7 @@ void Renderer2D::drawLight(const lighting2d::Light& light) {
 
     light.validate();
 
-    if (!light.enabled) {
+    if (!light.visible) {
         return;
     }
 
@@ -871,13 +871,13 @@ void Renderer2D::drawLightBuffer(const LightBuffer2D& lights) {
     }
 
     lights.light.validate();
-    if (lights.light.type == lighting2d::Light::Type::Directional || lights.light.shadows) {
+    if (lights.light.type == lighting2d::Light::Type::Directional || lights.light.castsShadows) {
         throw std::invalid_argument("The lights of a light buffer are point or spot lights without shadows, since a canvas places directional lights and shadows for each light it draws.");
     }
 
     requireUsage(lights.lights, &graphics::Buffer::Usage::vertex, "light records", "vertex");
     requireRecord(lights.arguments, lights.offset, gpu::Device::kDrawArgumentsSize);
-    if (!lights.light.enabled) {
+    if (!lights.light.visible) {
         return;
     }
 

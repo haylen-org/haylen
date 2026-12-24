@@ -93,8 +93,8 @@ local lighting2d = require('haylen.lighting2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local sun = lighting2d.newLight({type = 'directional', rotation = 0.6, color = '#FFFFF0D8', shadows = true, shadowColor = '#AA000000'})
-local lamp = lighting2d.newLight({type = 'spot', x = -300, y = 0, radius = 700, innerAngle = 0.3, outerAngle = 0.7, intensity = 2, blend = 'add'})
+local sun = lighting2d.newLight({type = 'directional', rotation = 0.6, color = '#FFFFF0D8', castsShadows = true, shadowColor = '#AA000000'})
+local lamp = lighting2d.newLight({type = 'spot', x = -300, y = 0, radius = 700, innerConeAngle = 0.15, outerConeAngle = 0.35, intensity = 2, blend = 'add'})
 
 scene.push({
     render = function(self)
@@ -118,13 +118,13 @@ scene.push({
 | `rotation` | number | `0` | Turns the texture of point lights and points spot and directional lights. 0 points right and a quarter turn points down. |
 | `scaleX`, `scaleY` | number | `1` | Stretch the texture of point and spot lights. They must be positive. |
 | `texture` | Texture or nil | `nil` | The shape of point and spot lights. Its colors tint the light and its alpha is the strength. With `nil` the light uses the radial falloff. |
-| `innerAngle`, `outerAngle` | number | `0.5`, `1` | The full angles in radians of the cone of spot lights. The inner angle may not exceed the outer one, and the outer one may not exceed a full turn. |
+| `innerConeAngle`, `outerConeAngle` | number | `0.25`, `0.5` | The angles in radians from the direction of a spot light where its light starts to fade and where it ends, so the cone spans twice the outer one. The inner angle may not exceed the outer one, and the outer one may not exceed half a turn. |
 | `height` | number | `0` | The height above the canvas, which sets the angle light reaches normal-mapped draws at. It must be zero or positive. |
-| `enabled` | boolean | `true` | A disabled light draws nothing. |
+| `visible` | boolean | `true` | Whether the light shines. A light that is not visible draws nothing. |
 | `blend` | string | `'add'` | `'add'`, `'subtract'`, `'mix'` or `'max'`. |
 | `itemMask` | integer | `1` | The bits of the light masks of the draws the light reaches, from 0 to 255. |
 | `layerMin`, `layerMax` | integer | all layers | The layers of the draws the light reaches. |
-| `shadows` | boolean | `false` | Lets occluders block the light. |
+| `castsShadows` | boolean | `false` | Whether occluders block the light. |
 | `shadowFilter` | string | `'none'` | How wide the edge of a shadow fades: over 1 texel of the shadow map with `'none'`, over 5 with `'pcf5'` and over 13 with `'pcf13'`, and never over less than a pixel. |
 | `shadowColor` | Color | `'#FF000000'` | The light that shadowed pixels still receive. Its alpha sets how dark shadows are. |
 | `shadowSmoothness` | number | `0` | Widens the window of the shadow filter by this many times its width more, so `'pcf5'` with a smoothness of 1 fades the edge over 10 texels of the shadow map. It must be zero or positive. |
@@ -137,10 +137,10 @@ local lighting2d = require('haylen.lighting2d')
 local window = lighting2d.newLight({texture = assets.texture('lights/window.png'), radius = 240, scaleX = 1.5, scaleY = 0.8, height = 30})
 window.position = {320, 180}
 window.layerMax = 4
-window.shadows = true
+window.castsShadows = true
 window.shadowSmoothness = 2
 window.shadowMask = 3
-window.enabled = false
+window.visible = false
 print(window.type, window.texture, window.layerMin)
 ```
 
@@ -151,7 +151,7 @@ The function `graphics2d.drawLight` checks a light before it draws it, and so do
 - `A light radius must be positive.`
 - `A light intensity must be zero or positive.`
 - `A light scale must be positive.`
-- `A spot light needs an outer angle up to a full turn and an inner angle from 0 to the outer angle.`
+- `A spot light needs an outer angle of at most half a turn from its direction and an inner angle from 0 to the outer angle.`
 - `A light height must be zero or positive.`
 - `A light layer range needs "layerMin" at most "layerMax".`
 - `A light shadow smoothness must be zero or positive.`
@@ -174,7 +174,7 @@ Returns how strongly the light reaches a point, from 0 to 1, through the radial 
 ```lua
 local lighting2d = require('haylen.lighting2d')
 
-local spot = lighting2d.newLight({type = 'spot', x = 0, y = 0, radius = 300, rotation = 0, innerAngle = 0.4, outerAngle = 0.8})
+local spot = lighting2d.newLight({type = 'spot', x = 0, y = 0, radius = 300, rotation = 0, innerConeAngle = 0.2, outerConeAngle = 0.4})
 print(spot:strengthAt(100, 0), spot:strengthAt(0, 100))
 ```
 
@@ -196,7 +196,7 @@ Returns whether one of the occluders stands between the light and a point, with 
 ```lua
 local lighting2d = require('haylen.lighting2d')
 
-local lamp = lighting2d.newLight({x = 0, y = 0, radius = 300, shadows = true})
+local lamp = lighting2d.newLight({x = 0, y = 0, radius = 300, castsShadows = true})
 local wall = lighting2d.newOccluder({points = {100, -50, 100, 50}, closed = false})
 print(lamp:shadowedAt(200, 0, {wall}), lamp:shadowedAt(50, 0, {wall}))
 ```
@@ -216,7 +216,7 @@ local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
 local pillar = lighting2d.newOccluder({points = {{-15, -15}, {15, -15}, {15, 15}, {-15, 15}}, cull = 'counterClockwise'})
-local lamp = lighting2d.newLight({x = -200, y = 0, radius = 500, shadows = true})
+local lamp = lighting2d.newLight({x = -200, y = 0, radius = 500, castsShadows = true})
 
 scene.push({
     render = function(self)
@@ -247,7 +247,7 @@ local map = tiled.newMap(assets.load('maps/level.tmj'))
 local renderer = graphics2d.newTileMapRenderer(map)
 local walls = lighting2d.occludersFromMap(map, 'walls')
 local camera = graphics2d.newCamera()
-local lamp = lighting2d.newLight({x = 200, y = 150, radius = 500, shadows = true})
+local lamp = lighting2d.newLight({x = 200, y = 150, radius = 500, castsShadows = true})
 
 scene.push({
     render = function(self)

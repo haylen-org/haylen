@@ -10,7 +10,7 @@ local Room = require('categories.lighting-2d.room')
 local Shadows = haylen.class('Shadows', LightingTest)
 
 Shadows.code = [[
-local lamp = lighting2d.newLight({radius = 900, shadows = true, shadowFilter = 'pcf5'})
+local lamp = lighting2d.newLight({radius = 900, castsShadows = true, shadowFilter = 'pcf5'})
 lamp.shadowSmoothness, lamp.shadowColor = 1, '#FF102050'
 local wall = lighting2d.newOccluder({points = {380, -380, 380, -140, 500, -20}, closed = false})
 graphics2d.drawOccluder(wall)  -- An open outline casts a shadow from either side.
@@ -23,8 +23,8 @@ function Shadows:init(entry)
     Shadows.super.init(self, entry)
     self.room = Room()
     self.ambientLight = '#FF181C26'
-    self.held = lighting2d.newLight({radius = 900, color = '#FFFFE0B0', intensity = 1.3, shadows = true, shadowFilter = 'pcf5', shadowSmoothness = 1})
-    self.corner = lighting2d.newLight({x = 820, y = 420, radius = 700, color = '#FFFF5050', intensity = 0.7, shadows = true, shadowFilter = 'pcf13'})
+    self.held = lighting2d.newLight({radius = 900, color = '#FFFFE0B0', intensity = 1.3, castsShadows = true, shadowFilter = 'pcf5', shadowSmoothness = 1})
+    self.corner = lighting2d.newLight({x = 820, y = 420, radius = 700, color = '#FFFF5050', intensity = 0.7, castsShadows = true, shadowFilter = 'pcf13'})
     self.wall = lighting2d.newOccluder({points = {380, -380, 380, -140, 500, -20}, closed = false})
     self.door = lighting2d.newOccluder({points = {0, 0, 180, 0}, closed = false, x = -160, y = 80})
     self.bricks = Room.bricks()

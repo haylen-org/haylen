@@ -1330,7 +1330,7 @@ scene.push({
         graphics2d.drawRect({-400, -300, 800, 600}, '#FF707070')
         graphics2d.drawRect({40, -30, 60, 60}, '#FF403028', {layer = 1})
         graphics2d.drawOccluder({points = {40, -30, 100, -30, 100, 30, 40, 30}})
-        graphics2d.drawLight({x = -150, y = 0, radius = 500, color = '#FFFFC080', shadows = true})
+        graphics2d.drawLight({x = -150, y = 0, radius = 500, color = '#FFFFC080', castsShadows = true})
     end,
 })
 ```

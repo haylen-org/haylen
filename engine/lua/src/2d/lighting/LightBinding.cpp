@@ -37,15 +37,15 @@ haylen::lighting2d::Light LightBinding::read(lua_State* L, int index) {
     fields.read("scaleX", light.scale.x);
     fields.read("scaleY", light.scale.y);
     fields.read("texture", light.texture);
-    fields.read("innerAngle", light.innerAngle);
-    fields.read("outerAngle", light.outerAngle);
+    fields.read("innerConeAngle", light.innerConeAngle);
+    fields.read("outerConeAngle", light.outerConeAngle);
     fields.read("height", light.height);
-    fields.read("enabled", light.enabled);
+    fields.read("visible", light.visible);
     fields.read("blend", light.blend);
     fields.read("itemMask", light.itemMask);
     fields.read("layerMin", light.layerMin);
     fields.read("layerMax", light.layerMax);
-    fields.read("shadows", light.shadows);
+    fields.read("castsShadows", light.castsShadows);
     fields.read("shadowFilter", light.shadowFilter);
     fields.read("shadowColor", light.shadowColor);
     fields.read("shadowSmoothness", light.shadowSmoothness);
@@ -141,7 +141,7 @@ int LightBinding::shadowedAt(lua_State* L) {
 }
 
 void LightBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::lighting2d::Light>(L).field<&haylen::lighting2d::Light::type>("type").nestedField<&haylen::lighting2d::Light::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::lighting2d::Light::position, &haylen::math::Vec2::y>("y").field<&haylen::lighting2d::Light::position>("position").field<&haylen::lighting2d::Light::radius>("radius").field<&haylen::lighting2d::Light::color>("color").field<&haylen::lighting2d::Light::intensity>("intensity").field<&haylen::lighting2d::Light::rotation>("rotation").nestedField<&haylen::lighting2d::Light::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&haylen::lighting2d::Light::scale, &haylen::math::Vec2::y>("scaleY").property("texture", &lua::Binding::native<&getTexture>, &lua::Binding::native<&setTexture>).field<&haylen::lighting2d::Light::innerAngle>("innerAngle").field<&haylen::lighting2d::Light::outerAngle>("outerAngle").field<&haylen::lighting2d::Light::height>("height").field<&haylen::lighting2d::Light::enabled>("enabled").field<&haylen::lighting2d::Light::blend>("blend").field<&haylen::lighting2d::Light::itemMask>("itemMask").field<&haylen::lighting2d::Light::layerMin>("layerMin").field<&haylen::lighting2d::Light::layerMax>("layerMax").field<&haylen::lighting2d::Light::shadows>("shadows").field<&haylen::lighting2d::Light::shadowFilter>("shadowFilter").field<&haylen::lighting2d::Light::shadowColor>("shadowColor").field<&haylen::lighting2d::Light::shadowSmoothness>("shadowSmoothness").field<&haylen::lighting2d::Light::shadowMask>("shadowMask").function("affects", &lua::Binding::native<&affects>).function("strengthAt", &lua::Binding::native<&strengthAt>).function("apply", &lua::Binding::native<&apply>).function("shadowedAt", &lua::Binding::native<&shadowedAt>).install();
+    lua::ClassBuilder<haylen::lighting2d::Light>(L).field<&haylen::lighting2d::Light::type>("type").nestedField<&haylen::lighting2d::Light::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::lighting2d::Light::position, &haylen::math::Vec2::y>("y").field<&haylen::lighting2d::Light::position>("position").field<&haylen::lighting2d::Light::radius>("radius").field<&haylen::lighting2d::Light::color>("color").field<&haylen::lighting2d::Light::intensity>("intensity").field<&haylen::lighting2d::Light::rotation>("rotation").nestedField<&haylen::lighting2d::Light::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&haylen::lighting2d::Light::scale, &haylen::math::Vec2::y>("scaleY").property("texture", &lua::Binding::native<&getTexture>, &lua::Binding::native<&setTexture>).field<&haylen::lighting2d::Light::innerConeAngle>("innerConeAngle").field<&haylen::lighting2d::Light::outerConeAngle>("outerConeAngle").field<&haylen::lighting2d::Light::height>("height").field<&haylen::lighting2d::Light::visible>("visible").field<&haylen::lighting2d::Light::blend>("blend").field<&haylen::lighting2d::Light::itemMask>("itemMask").field<&haylen::lighting2d::Light::layerMin>("layerMin").field<&haylen::lighting2d::Light::layerMax>("layerMax").field<&haylen::lighting2d::Light::castsShadows>("castsShadows").field<&haylen::lighting2d::Light::shadowFilter>("shadowFilter").field<&haylen::lighting2d::Light::shadowColor>("shadowColor").field<&haylen::lighting2d::Light::shadowSmoothness>("shadowSmoothness").field<&haylen::lighting2d::Light::shadowMask>("shadowMask").function("affects", &lua::Binding::native<&affects>).function("strengthAt", &lua::Binding::native<&strengthAt>).function("apply", &lua::Binding::native<&apply>).function("shadowedAt", &lua::Binding::native<&shadowedAt>).install();
 }
 
 } // namespace haylen::lua::lighting2d

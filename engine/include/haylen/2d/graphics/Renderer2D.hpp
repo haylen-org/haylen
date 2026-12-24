@@ -306,7 +306,7 @@ class Renderer2D final : public graphics::FrameSource {
     void drawStroke(const math::Spline2D& spline, const Stroke& stroke, const DrawOrder& order = {});
     void drawImageBlend(const ImageBlend& blend, const DrawOrder& order = {});
 
-    // Lights and occluders belong to lit canvases, and a light draws in the order it was drawn over the lights before it. Disabled lights draw nothing. Both take the coordinates of the canvas, so they throw `std::logic_error` while a transform is pushed.
+    // Lights and occluders belong to lit canvases, and a light draws in the order it was drawn over the lights before it. A light that is not visible draws nothing. Both take the coordinates of the canvas, so they throw `std::logic_error` while a transform is pushed.
     void drawLight(const lighting2d::Light& light);
     void drawOccluder(const lighting2d::Occluder& occluder);
 

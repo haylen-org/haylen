@@ -148,7 +148,7 @@ void FrameSubmitter::castShadows() {
     for (const Canvas& canvas : state.canvases) {
         for (std::size_t index = canvas.lightBegin; index < canvas.lightEnd; ++index) {
             LightDraw& draw = state.lights[index];
-            if (draw.light.shadows) {
+            if (draw.light.castsShadows) {
                 draw.shadowRow = static_cast<int>(casts.size());
                 FrameStorage::append(casts, {&draw, &canvas});
             }

@@ -58,19 +58,19 @@ struct Light {
     math::Vec2 scale{1.0F, 1.0F};
     graphics::Texture texture{};
 
-    // Full angles of the cone of spot lights, which shine fully inside the inner angle and fade out at the outer angle.
-    float innerAngle = 0.5F;
-    float outerAngle = 1.0F;
+    // The angles of the cone of spot lights from the direction they point in, half of what the cone spans, which shine fully inside the inner angle and fade out at the outer angle, as those of `lighting3d::Light3D`.
+    float innerConeAngle = 0.25F;
+    float outerConeAngle = 0.5F;
 
     // Height of the light above the canvas, which sets the angle light reaches normal-mapped draws at.
     float height = 0.0F;
-    bool enabled = true;
+    bool visible = true;
     Blend blend = Blend::Add;
     std::uint8_t itemMask = 1;
     int layerMin = std::numeric_limits<int>::min();
     int layerMax = std::numeric_limits<int>::max();
 
-    bool shadows = false;
+    bool castsShadows = false;
     ShadowFilter shadowFilter = ShadowFilter::None;
 
     // Light that shadowed pixels still receive, where the alpha sets how dark the shadow is.

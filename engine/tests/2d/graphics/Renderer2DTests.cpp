@@ -953,7 +953,7 @@ TEST(Renderer2DTest, SendsTheShadowAtlasWithTheTexturesThatChanged) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.1F, 0.1F, 0.1F, 1.0F}});
         renderer.draw({.texture = glyphs});
-        renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 80.0F, .shadows = true});
+        renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 80.0F, .castsShadows = true});
         renderer.drawOccluder(wall);
     }));
     // clang-format on
@@ -982,10 +982,10 @@ TEST(Renderer2DTest, LightsShadowsAndShadesLitCanvases) {
         renderer.drawCircle({}, 4.0F, math::Color::white(), {.blend = graphics::BlendMode::Type::Opaque});
         renderer.drawImageBlend({.from = texture, .to = texture, .area = {0.0F, 0.0F, 8.0F, 8.0F}});
         renderer.drawOccluder(wall);
-        renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 64.0F, .intensity = 2.5F, .height = 16.0F, .shadows = true, .shadowFilter = Light::ShadowFilter::Pcf13});
-        renderer.drawLight({.type = Light::Type::Spot, .radius = 64.0F, .rotation = 1.0F, .blend = Light::Blend::Subtract, .shadows = true, .shadowFilter = Light::ShadowFilter::Pcf5});
-        renderer.drawLight({.type = Light::Type::Directional, .blend = Light::Blend::Mix, .itemMask = 2, .layerMin = 1, .shadows = true});
-        renderer.drawLight({.enabled = false});
+        renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 64.0F, .intensity = 2.5F, .height = 16.0F, .castsShadows = true, .shadowFilter = Light::ShadowFilter::Pcf13});
+        renderer.drawLight({.type = Light::Type::Spot, .radius = 64.0F, .rotation = 1.0F, .blend = Light::Blend::Subtract, .castsShadows = true, .shadowFilter = Light::ShadowFilter::Pcf5});
+        renderer.drawLight({.type = Light::Type::Directional, .blend = Light::Blend::Mix, .itemMask = 2, .layerMin = 1, .castsShadows = true});
+        renderer.drawLight({.visible = false});
 
         // A lit render target canvas composites into its target, and a lit canvas inside a capture into the capture.
         renderer.beginTarget(target, Camera{}, {.ambientLight = math::Color::black(), .postProcess = PostProcess{.saturation = 0.5F}});
@@ -1216,7 +1216,7 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         renderer.pushFade({-50.0F, -50.0F, 100.0F, 100.0F}, {.length = 20.0F, .left = 1.0F, .bottom = 0.5F});
         renderer.draw({.texture = texture, .order = {.distortion = 0.5F}});
         renderer.draw({.texture = capture.getTexture(), .partColors = {.red = math::Color::black()}, .order = {.partMask = texture}});
-        renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 80.0F, .shadows = true});
+        renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 80.0F, .castsShadows = true});
         renderer.drawOccluder(wall);
         renderer.drawMetaballs(points, 4.0F);
         parallax.draw(renderer, camera);
@@ -1411,7 +1411,7 @@ TEST(Renderer2DTest, DrawsTheSpritesMeshesAndLightsOfBuffersThroughTheirDrawReco
     }
 
     EXPECT_EQ(indirect, 3);
-    EXPECT_THROW(static_cast<void>(LightBuffer2D::pack({.shadows = true})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(LightBuffer2D::pack({.castsShadows = true})), std::invalid_argument);
 }
 
 } // namespace haylen::graphics2d

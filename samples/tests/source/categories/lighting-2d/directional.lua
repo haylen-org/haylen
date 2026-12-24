@@ -12,7 +12,7 @@ local Town = require('categories.lighting-2d.town')
 local Directional = haylen.class('Directional', LightingTest)
 
 Directional.code = [[
-local sun = lighting2d.newLight({type = 'directional', color = '#FFFFE6C0', shadows = true})
+local sun = lighting2d.newLight({type = 'directional', color = '#FFFFE6C0', castsShadows = true})
 sun.shadowFilter, sun.shadowColor = 'pcf13', '#B0000000'
 sun.rotation = math.atan(y, x)  -- The direction the light travels.
 graphics2d.drawOccluder(crate)
@@ -24,7 +24,7 @@ function Directional:init(entry)
     self.town = Town()
     self.ambientLight = '#FF303A58'
     self.turning = false
-    self.sun = lighting2d.newLight({type = 'directional', rotation = 0.6, color = '#FFFFE6C0', intensity = 1.1, shadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1, shadowColor = '#B0000000'})
+    self.sun = lighting2d.newLight({type = 'directional', rotation = 0.6, color = '#FFFFE6C0', intensity = 1.1, castsShadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1, shadowColor = '#B0000000'})
 end
 
 function Directional:enter()

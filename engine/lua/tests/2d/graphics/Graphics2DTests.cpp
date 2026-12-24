@@ -479,7 +479,7 @@ TEST_F(Graphics2DTest, LightsShadowsNormalMapsAndMetaballs) {
     // clang-format off
     const std::string body = R"(
         local lighting2d = require('haylen.lighting2d')
-        local lamp = lighting2d.newLight({x = 20, y = 20, radius = 120, intensity = 2, shadows = true, shadowFilter = 'pcf13'})
+        local lamp = lighting2d.newLight({x = 20, y = 20, radius = 120, intensity = 2, castsShadows = true, shadowFilter = 'pcf13'})
         graphics2d.beginWorld(graphics2d.newCamera(), {ambientLight = '#FF101010'})
         graphics2d.draw(hero, 0, 0, {normalMap = hero, specular = 0.5, shininess = 40, lightMask = 3, layer = 2})
         graphics2d.drawRect({0, 0, 10, 10}, '#FF0000', {unshaded = true})
@@ -515,7 +515,7 @@ TEST_F(Graphics2DTest, KeepsGpuPoolsSteadyAcrossFrames) {
         local lighting2d = require('haylen.lighting2d')
         local scene = require('haylen.scene')
         local ui = require('haylen.ui')
-        local lamp = lighting2d.newLight({x = 20, y = 20, radius = 120, shadows = true})
+        local lamp = lighting2d.newLight({x = 20, y = 20, radius = 120, castsShadows = true})
         local occluder = lighting2d.newOccluder({points = {40, 0, 40, 40, 50, 40}})
         local capture = graphics.newRenderTarget(64, 32)
         local target = graphics.newRenderTarget(32, 32)

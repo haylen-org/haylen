@@ -95,8 +95,8 @@ TEST(Light2DTest, RejectsValuesOutOfRange) {
     EXPECT_THROW((Light{.radius = 0.0F}).validate(), std::invalid_argument);
     EXPECT_THROW((Light{.intensity = -1.0F}).validate(), std::invalid_argument);
     EXPECT_THROW((Light{.scale = {0.0F, 1.0F}}).validate(), std::invalid_argument);
-    EXPECT_THROW((Light{.type = Light::Type::Spot, .innerAngle = 1.0F, .outerAngle = 0.5F}).validate(), std::invalid_argument);
-    EXPECT_THROW((Light{.type = Light::Type::Spot, .outerAngle = 7.0F}).validate(), std::invalid_argument);
+    EXPECT_THROW((Light{.type = Light::Type::Spot, .innerConeAngle = 0.5F, .outerConeAngle = 0.25F}).validate(), std::invalid_argument);
+    EXPECT_THROW((Light{.type = Light::Type::Spot, .outerConeAngle = 3.5F}).validate(), std::invalid_argument);
     EXPECT_THROW((Light{.height = -1.0F}).validate(), std::invalid_argument);
     EXPECT_THROW((Light{.layerMin = 2, .layerMax = 1}).validate(), std::invalid_argument);
     EXPECT_THROW((Light{.shadowSmoothness = -1.0F}).validate(), std::invalid_argument);
@@ -114,8 +114,8 @@ TEST(Light2DTest, FallsOffAroundPointsInsideSpotConesAndEverywhereFromDirections
     EXPECT_GT(stretched.getStrengthAt({0.0F, 75.0F}), 0.0F);
     EXPECT_FLOAT_EQ(stretched.getStrengthAt({75.0F, 0.0F}), 0.0F);
 
-    // The spot points right with a cone of 60 degrees fully lit inside 30 degrees.
-    const Light spot{.type = Light::Type::Spot, .radius = 100.0F, .innerAngle = haylen::math::Math::radians(30.0F), .outerAngle = haylen::math::Math::radians(60.0F)};
+    // The spot points right and shines up to 30 degrees from its direction, fully up to 15 degrees.
+    const Light spot{.type = Light::Type::Spot, .radius = 100.0F, .innerConeAngle = haylen::math::Math::radians(15.0F), .outerConeAngle = haylen::math::Math::radians(30.0F)};
     EXPECT_FLOAT_EQ(spot.getStrengthAt(haylen::math::Vec2::fromAngle(haylen::math::Math::radians(10.0F), 50.0F)), Light::falloff(0.5F));
     EXPECT_FLOAT_EQ(spot.getStrengthAt(haylen::math::Vec2::fromAngle(haylen::math::Math::radians(40.0F), 50.0F)), 0.0F);
     const float edge = spot.getStrengthAt(haylen::math::Vec2::fromAngle(haylen::math::Math::radians(22.0F), 50.0F));
@@ -138,7 +138,7 @@ TEST(Light2DTest, CombinesBlendModesInDrawOrderBeyondOne) {
     EXPECT_FLOAT_EQ(dimmer.apply(ambient, {}).g, -0.3F);
     EXPECT_EQ(red.apply(ambient, {}), (haylen::math::Color{1.0F, 0.0F, 0.0F, 1.0F}));
     EXPECT_EQ(red.apply(ambient, {200.0F, 0.0F}), ambient);
-    EXPECT_EQ((Light{.enabled = false}).apply(ambient, {}), ambient);
+    EXPECT_EQ((Light{.visible = false}).apply(ambient, {}), ambient);
 
     const std::vector<Light> lights{bright, red, dimmer};
     const haylen::math::Color lit = Light::illuminate(ambient, lights, {});
@@ -181,7 +181,7 @@ TEST(Light2DTest, ReachesDrawsByLightMaskAndLayerRange) {
 }
 
 TEST_F(ShadowMap2DTest, ShadowsWhatLiesBehindOccludersOfPointLights) {
-    const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .shadows = true};
+    const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .castsShadows = true};
     const std::vector<Occluder> occluders{box({300.0F, 100.0F})};
     const CastRow cast(light, occluders);
 
@@ -209,7 +209,7 @@ TEST_F(ShadowMap2DTest, ShadowsWhatLiesBehindOccludersOfPointLights) {
 // A light on a corner or on an edge of an occluder sees the edges through it from the side, so they shadow no direction, while the other edges still cast.
 // After the map, every smaller copy keeps in each texel the nearest occluder of the two texels it covers, so the soft filter reads wide windows from few texels and never misses an occluder, even one a texel thin.
 TEST_F(ShadowMap2DTest, KeepsTheNearestOccluderInEverySmallerCopy) {
-    const Light light{.position = {500.0F, 500.0F}, .radius = 400.0F, .shadows = true};
+    const Light light{.position = {500.0F, 500.0F}, .radius = 400.0F, .castsShadows = true};
     const CastRow cast(light, {box({700.0F, 500.0F}), {.points = {{-1.0F, 0.0F}, {1.0F, 0.0F}}, .closed = false, .position = {500.0F, 200.0F}}});
     const std::vector<float>& row = cast.row;
     std::size_t from = 0;
@@ -231,7 +231,7 @@ TEST_F(ShadowMap2DTest, KeepsTheNearestOccluderInEverySmallerCopy) {
 }
 
 TEST_F(ShadowMap2DTest, LightsAroundTheEdgesThatPassThroughTheLight) {
-    const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .shadows = true};
+    const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .castsShadows = true};
     const std::vector<Occluder> corner{box({80.0F, 120.0F})};
     const CastRow cornerCast(light, corner);
     for (const haylen::math::Vec2 point : {haylen::math::Vec2{130.0F, 130.0F}, haylen::math::Vec2{130.0F, 70.0F}, haylen::math::Vec2{70.0F, 70.0F}}) {
@@ -253,7 +253,7 @@ TEST_F(ShadowMap2DTest, LightsAroundTheEdgesThatPassThroughTheLight) {
 }
 
 TEST_F(ShadowMap2DTest, SkipsEdgesByCullModeAndMask) {
-    const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .shadows = true};
+    const Light light{.position = {100.0F, 100.0F}, .radius = 400.0F, .castsShadows = true};
     const haylen::math::Vec2 inside{300.0F, 100.0F};
     const haylen::math::Vec2 behind{400.0F, 100.0F};
 
@@ -285,7 +285,7 @@ TEST_F(ShadowMap2DTest, SkipsEdgesByCullModeAndMask) {
 
 TEST_F(ShadowMap2DTest, CastsParallelShadowsOfDirectionalLights) {
     // The sun travels down and to the right at 45 degrees.
-    const Light sun{.type = Light::Type::Directional, .rotation = haylen::math::Math::kPi * 0.25F, .shadows = true};
+    const Light sun{.type = Light::Type::Directional, .rotation = haylen::math::Math::kPi * 0.25F, .castsShadows = true};
     const std::vector<Occluder> occluders{box({200.0F, 200.0F})};
     const CastRow cast(sun, occluders);
 

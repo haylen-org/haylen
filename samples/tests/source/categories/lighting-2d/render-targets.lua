@@ -35,7 +35,7 @@ function RenderTargets:init(entry)
     self.screens = {{target = self.cellar, title = 'Cellar', x = -880, y = -250}, {target = self.garden, title = 'Garden', x = 80, y = -250}}
     self.targetCamera = graphics2d.newCamera()
     self.targetCamera.position = {width / 2, height / 2}
-    self.torch = lighting2d.newLight({x = 400, y = 225, radius = 520, color = '#FFFFB060', intensity = 1.4, shadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1})
+    self.torch = lighting2d.newLight({x = 400, y = 225, radius = 520, color = '#FFFFB060', intensity = 1.4, castsShadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1})
     self.crates = {}
     for _, place in ipairs({{150, 120, 90}, {300, 320, 76}, {540, 140, 104}, {660, 330, 80}}) do
         local x, y, size = place[1], place[2], place[3]

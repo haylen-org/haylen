@@ -603,8 +603,8 @@ TEST_P(GpuRenderer2DTest, DrawsLightsAndShadows) {
         renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0xC8C0B0FFU));
         renderer.drawRect({56.0F, 56.0F, 16.0F, 16.0F}, math::Color::fromHex(0x6B4F3AFFU));
         renderer.drawOccluder({.points = {{56.0F, 56.0F}, {72.0F, 56.0F}, {72.0F, 72.0F}, {56.0F, 72.0F}}});
-        renderer.drawLight({.position = {32.0F, 40.0F}, .radius = 96.0F, .color = math::Color::fromHex(0xFFE2A8FFU), .intensity = 1.2F, .shadows = true});
-        renderer.drawLight({.type = lighting2d::Light::Type::Spot, .position = {112.0F, 112.0F}, .radius = 72.0F, .color = math::Color::fromHex(0x6FA8FFFFU), .rotation = -2.4F, .innerAngle = 0.3F, .outerAngle = 0.6F});
+        renderer.drawLight({.position = {32.0F, 40.0F}, .radius = 96.0F, .color = math::Color::fromHex(0xFFE2A8FFU), .intensity = 1.2F, .castsShadows = true});
+        renderer.drawLight({.type = lighting2d::Light::Type::Spot, .position = {112.0F, 112.0F}, .radius = 72.0F, .color = math::Color::fromHex(0x6FA8FFFFU), .rotation = -2.4F, .innerConeAngle = 0.15F, .outerConeAngle = 0.3F});
     });
     // clang-format on
 }

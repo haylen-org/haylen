@@ -10,7 +10,7 @@ namespace haylen::graphics2d {
 std::array<std::byte, LightBuffer2D::kRecordSize> LightBuffer2D::pack(const lighting2d::Light& light) {
     static_assert(sizeof(LightInstance) == kRecordSize);
     light.validate();
-    if (light.type == lighting2d::Light::Type::Directional || light.shadows) {
+    if (light.type == lighting2d::Light::Type::Directional || light.castsShadows) {
         throw std::invalid_argument("A light of a light buffer is a point or spot light without shadows, since a canvas places directional lights and shadows for each light it draws.");
     }
 

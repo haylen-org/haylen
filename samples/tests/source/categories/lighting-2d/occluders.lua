@@ -21,7 +21,7 @@ local occluders = crate:occluders()  -- One per part of the shape of the body.
 for _, occluder in ipairs(occluders) do
     occluder.x, occluder.y, occluder.rotation = crate.x, crate.y, crate.rotation  -- Follows the body.
 end
-graphics2d.drawOccluder(walls[1])  -- Casts the shadows of the lights drawn with shadows = true.]]
+graphics2d.drawOccluder(walls[1])  -- Casts the shadows of the lights drawn with castsShadows = true.]]
 
 Occluders.maxCrates = 40
 Occluders.brick = 96
@@ -46,7 +46,7 @@ function Occluders:init(entry)
     self.ambientLight = '#FF2A2E40'
     self.map = tiled.newMap(assets.load('lighting-2d/walls.tmj'))
     self.walls = Occluders.shadeBehind(lighting2d.occludersFromMap(self.map, 'walls'))
-    self.lamp = lighting2d.newLight({radius = 1100, color = '#FFFFE4B8', intensity = 1.3, shadows = true, shadowFilter = 'pcf5', shadowSmoothness = 1})
+    self.lamp = lighting2d.newLight({radius = 1100, color = '#FFFFE4B8', intensity = 1.3, castsShadows = true, shadowFilter = 'pcf5', shadowSmoothness = 1})
     self.bricks = Room.bricks()
     self.stone = assets.texture(Room.floor, {filter = 'linear', wrap = 'repeat', mipmaps = true})
     self.plank = Occluders.plank()

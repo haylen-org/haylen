@@ -28,7 +28,7 @@ LightInstance LightInstance::make(const LightDraw& draw, const math::Rect2D& bou
     const math::Vec2 half = directional ? bounds.getSize() * 0.5F : light.scale * light.radius;
     const math::Vec2 direction = math::Vec2::fromAngle(light.rotation);
     const float energy = light.intensity * light.color.a;
-    const float outer = std::cos(light.outerAngle * 0.5F);
+    const float outer = std::cos(light.outerConeAngle);
     const float window = static_cast<float>(getShadowTaps(light.shadowFilter)) * (1.0F + light.shadowSmoothness);
     const int lowest = std::clamp(light.layerMin, lighting2d::Light::kLowestLayer, lighting2d::Light::kHighestLayer);
     const int highest = std::clamp(light.layerMax, lighting2d::Light::kLowestLayer, lighting2d::Light::kHighestLayer);
@@ -36,7 +36,7 @@ LightInstance LightInstance::make(const LightDraw& draw, const math::Rect2D& bou
         .area = {center.x, center.y, half.x, half.y},
         .color = {light.color.r * energy, light.color.g * energy, light.color.b * energy, static_cast<float>(light.blend)},
         .shape = {static_cast<float>(light.type), lighting2d::ShadowMap::getRange(light), light.height, static_cast<float>(draw.shadowRow)},
-        .cone = {direction.x, direction.y, std::max(std::cos(light.innerAngle * 0.5F), outer + lighting2d::Light::kConeEdge), outer},
+        .cone = {direction.x, direction.y, std::max(std::cos(light.innerConeAngle), outer + lighting2d::Light::kConeEdge), outer},
         .origin = {light.position.x, light.position.y, static_cast<float>(light.itemMask), directional ? 0.0F : light.rotation},
         .range = {static_cast<float>(lowest), static_cast<float>(highest), window, 0.0F},
         .shadowColor = {light.shadowColor.r, light.shadowColor.g, light.shadowColor.b, light.shadowColor.a},

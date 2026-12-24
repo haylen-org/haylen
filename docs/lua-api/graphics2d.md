@@ -1774,7 +1774,7 @@ Lights and occluders draw only in lit canvases, world or render target canvases 
 
 #### graphics2d.drawLight(light)
 
-Draws a light into the light map of the open lit canvas, over the lights drawn before it. The argument `light` is a [`Light`](lighting2d.md#light) from `lighting2d.newLight`, which a scene makes once, or a table with the same keys. The keys are such as `type`, `x`, `y`, `radius`, `color`, `intensity`, `rotation`, `innerAngle`, `outerAngle`, `height`, `blend`, `itemMask`, `layerMin`, `layerMax` and the shadow settings. Disabled lights draw nothing. Lights drawn one after another with the same blend mode and texture draw in one call, so draw the lights of one kind together.
+Draws a light into the light map of the open lit canvas, over the lights drawn before it. The argument `light` is a [`Light`](lighting2d.md#light) from `lighting2d.newLight`, which a scene makes once, or a table with the same keys. The keys are such as `type`, `x`, `y`, `radius`, `color`, `intensity`, `rotation`, `innerConeAngle`, `outerConeAngle`, `height`, `blend`, `itemMask`, `layerMin`, `layerMax` and the shadow settings. A light whose `visible` is `false` draws nothing. Lights drawn one after another with the same blend mode and texture draw in one call, so draw the lights of one kind together.
 
 Drawing a light in any other canvas raises `Lights can only be drawn in a lit canvas, a world or render target canvas with ambient light.`. A value out of its range raises an error such as `A light intensity must be zero or positive.`.
 
@@ -1785,7 +1785,7 @@ local lighting2d = require('haylen.lighting2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local beam = lighting2d.newLight({type = 'spot', x = 150, y = 50, radius = 400, rotation = 2.5, innerAngle = 0.3, outerAngle = 0.6, color = '#FF60A0FF', intensity = 1.5})
+local beam = lighting2d.newLight({type = 'spot', x = 150, y = 50, radius = 400, rotation = 2.5, innerConeAngle = 0.15, outerConeAngle = 0.3, color = '#FF60A0FF', intensity = 1.5})
 
 scene.push({
     render = function(self)
@@ -1814,7 +1814,7 @@ scene.push({
         graphics2d.drawRect({40, -30, 60, 60}, '#FF403028', {layer = 1})
         graphics2d.drawOccluder({points = {40, -30, 100, -30, 100, 30, 40, 30}, cull = 'counterClockwise'})
         graphics2d.drawOccluder({points = {{-200, 100}, {-100, 140}}, closed = false})
-        graphics2d.drawLight({x = -150, y = 0, radius = 500, shadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1})
+        graphics2d.drawLight({x = -150, y = 0, radius = 500, castsShadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1})
     end,
 })
 ```

@@ -13,7 +13,7 @@ local Stress = haylen.class('Stress', LightingTest)
 Stress.code = [[
 for index, entry in ipairs(lights) do
     entry.light.x = left + width * bounce(time * entry.speedX + entry.phaseX)
-    entry.light.shadows = index <= 16  -- Each casts a shadow map on the CPU.
+    entry.light.castsShadows = index <= 16  -- Each casts a shadow map on the CPU.
     graphics2d.drawLight(entry.light)  -- One quad each in the light pass.
 end
 print(graphics2d.stats().lights, graphics2d.stats().shadows)]]
@@ -69,7 +69,7 @@ function Stress:update(dt)
         local entry = self.lights[index]
         entry.light.x = area.x + area.width * Stress.bounce(time * entry.speedX + entry.phaseX)
         entry.light.y = area.y + area.height * Stress.bounce(time * entry.speedY + entry.phaseY)
-        entry.light.shadows = self.shadows and index <= 16
+        entry.light.castsShadows = self.shadows and index <= 16
     end
 
     self.frameTime = m.lerp(self.frameTime, haylen.unscaledDelta(), 0.05)
