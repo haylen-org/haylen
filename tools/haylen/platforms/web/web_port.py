@@ -19,6 +19,7 @@ from haylen.native.engine_part_symbols import EnginePartSymbols
 from haylen.platforms.web.web_exports import WebExports
 from haylen.platforms.web.web_platform import WebPlatform
 from haylen.sdk.sdk_folder import SdkFolder
+from haylen.shaders.page_shaders import PageShaders
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.emscripten import Emscripten
 from haylen.toolchains.shader_compiler import ShaderCompiler
@@ -101,10 +102,13 @@ class WebPort(EnginePort):
 
     @staticmethod
     def copy_player(tree: EngineSdkTree, installed: Path, names: tuple[str, ...]) -> Path:
+        """Copies the files of the player, with the shader packages of 3D that a page downloads for a project that brings none."""
         player = installed / "player"
         player.mkdir()
         for name in names:
             shutil.copy2(tree.folder / "bin" / "haylen" / name, player / name)
+        for api in tree.graphics_apis():
+            PageShaders.write(tree.folder / "share" / "haylen" / "shaders" / PageShaders.FOLDER, api, player)
         return player
 
     @staticmethod

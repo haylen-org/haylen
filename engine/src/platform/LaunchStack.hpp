@@ -64,9 +64,9 @@ class LaunchStack final {
         current.shaders = std::move(value);
     }
 
-    // Returns the package that the app plays from, with the shader packages of 3D that `AppShaders::mount` finds for it.
-    [[nodiscard]] std::shared_ptr<io::Package> mountShaders(std::shared_ptr<io::Package> package) {
-        return current.shaders.mount(std::move(package));
+    // Returns the package that the app plays from, with the shader packages of 3D that `AppShaders::mount` finds for it and the graphics API that it draws through.
+    [[nodiscard]] std::shared_ptr<io::Package> mountShaders(std::shared_ptr<io::Package> package, gpu::Api api) {
+        return current.shaders.mount(std::move(package), api);
     }
 
     [[nodiscard]] const ReturnOverlayStyle& getReturnOverlay() const noexcept {

@@ -512,6 +512,10 @@ class Graphics3DPlugin final : public core::Plugin {
 
     RenderSettings3D settings;
     std::unique_ptr<Shaders3D> shaders;
+
+    // The hold of the start of the app while the index of the shader packages of 3D is on its way, and the longest it lasts.
+    static constexpr double kIndexSeconds = 15.0;
+    std::unique_ptr<core::LifetimeSource> indexHold;
     Renderer3D renderer;
     std::unique_ptr<GuiPanels3DService> guiPanelsService;
     std::unique_ptr<Materials3DService> materialsService;

@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/gpu/Api.hpp"
 
 namespace haylen::core {
 struct AppConfig;
@@ -24,8 +25,8 @@ class AppShaders final {
     // The shaders of an app inside the one that hands them with `offer`, null for one that has none to hand.
     explicit AppShaders(std::shared_ptr<const core::Engine::ShaderHost> offered) noexcept;
 
-    // Returns the package that the app plays from: the package as it is when it holds the folder itself, when it is a protected release, which plays as it ships, or when nothing around it brings one, and otherwise the package with the folder of the apps around it or of the SDK, keeping the folder and the location of the package.
-    [[nodiscard]] std::shared_ptr<io::Package> mount(std::shared_ptr<io::Package> package);
+    // Returns the package that the app plays from: the package as it is when it holds the folder itself, when it is a protected release, which plays as it ships, or when nothing around it brings one, and otherwise the package with the folder of the apps around it or of the SDK, keeping the folder and the location of the package. The SDK of the web keeps packages of its own for the graphics API that the app draws through.
+    [[nodiscard]] std::shared_ptr<io::Package> mount(std::shared_ptr<io::Package> package, gpu::Api api);
 
     // The app around this one whose packages `mount` gave it, or null while it draws with its own or with those of the SDK.
     [[nodiscard]] const core::Engine::ShaderHost* getHost() const noexcept;
