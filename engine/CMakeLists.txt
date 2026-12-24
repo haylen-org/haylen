@@ -1038,6 +1038,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Gradient.cpp
   src/text/HighlightRules.cpp
   src/text/History.cpp
+  src/text/IconsService.cpp
   src/text/KeyframeEffect.cpp
   src/text/LanguageSegmenters.cpp
   src/text/LanguageSegmentersService.cpp

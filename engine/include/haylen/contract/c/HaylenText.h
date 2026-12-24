@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `7c220ae1f520d31506e7d510489864b8594151ff866c5896fb7a1ce43acc536a`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `de0bbdfc5106e1f43c986f207492d0e0374edbb80ef3b59c518c67f21d12f0c6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, and the families of the font library that names find.
+// The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, the families of the font library that names find, and the icons that rich text markup names.
 
 // What a segment of an outline draws from the end of the segment before it.
 enum HaylenTextFontFaceCurve { HAYLEN_TEXT_FONT_FACE_CURVE_MOVE = 0, HAYLEN_TEXT_FONT_FACE_CURVE_LINE = 1, HAYLEN_TEXT_FONT_FACE_CURVE_QUADRATIC = 2, HAYLEN_TEXT_FONT_FACE_CURVE_CUBIC = 3 };
@@ -163,6 +163,17 @@ typedef struct HaylenTextFontFamiliesFamily {
 // The id of the type of `HaylenTextFontFamiliesFamily`, the hash of `haylen.text.FontFamilies.Family`.
 static const uint64_t HAYLEN_TEXT_FONT_FAMILIES_FAMILY_TYPE = 0x5B147F07987A48EAULL;
 
+// The picture of an icon.
+typedef struct HaylenTextIconsIcon {
+    HaylenStruct header;
+    HaylenString path;
+    HaylenRect source;
+    HaylenVec2 size;
+} HaylenTextIconsIcon;
+
+// The id of the type of `HaylenTextIconsIcon`, the hash of `haylen.text.Icons.Icon`.
+static const uint64_t HAYLEN_TEXT_ICONS_ICON_TYPE = 0xA88DC52178794270ULL;
+
 // One face of a font file whose format holds its glyphs in a way of its own, which a `FontFormat` opens. Every length is in font units, with y pointing up from the baseline, and the glyph 0 is the glyph of missing characters. Any thread calls a face, so what it holds never changes, and the engine lets it go once with `release`.
 typedef struct HaylenTextFontFaceTable {
     // Returns the size of the face and the heights of its lines.
@@ -232,6 +243,17 @@ typedef struct HaylenTextFontFormatsTable {
     // Removes a format. The fonts that it opened stay.
     HaylenResult (*remove)(void* self, HaylenHandle format, HaylenError* error);
 } HaylenTextFontFormatsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenTextIconsTable`.
+static const char HAYLEN_TEXT_ICONS_SERVICE[] = "haylen.text.Icons";
+
+// The icons that `[icon=name]` shows inside a rich text, such as the buttons of a gamepad.
+typedef struct HaylenTextIconsTable {
+    // Loads the image of an icon and adds the icon under a name until its owner ends or it is removed. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows the icon lays out again. The image is on the device, since the call never waits for the network.
+    HaylenResult (*add)(void* self, HaylenString name, const HaylenTextIconsIcon* icon, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an icon.
+    HaylenResult (*remove)(void* self, HaylenHandle icon, HaylenError* error);
+} HaylenTextIconsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenTextLanguageSegmentersTable`.
 static const char HAYLEN_TEXT_LANGUAGE_SEGMENTERS_SERVICE[] = "haylen.text.LanguageSegmenters";

@@ -1,0 +1,25 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "haylen/contract/HaylenContract.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The qualified name of the service that the studio of C provides.
+static const char TEST_STUDIO_SERVICE[] = "test.Studio";
+
+// The studio of C, whose function ends the owner of everything that the plugin added.
+typedef struct TestStudioTable {
+    void (*retire)(void* self);
+} TestStudioTable;
+
+// The entry of the plugin `c-studio`, a plugin of the engine written in C11 that adds one entry to each registry of what text, images and editors show: the icon `studio-badge` of rich text, the image `studio/badge.png` of the app.
+HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_studio(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
+
+#ifdef __cplusplus
+}
+#endif

@@ -31,10 +31,11 @@ namespace haylen::text {
 class FontFamiliesService;
 class FontFormatsService;
 class GlyphFields;
+class IconsService;
 class LanguageSegmentersService;
 class ShapersService;
 
-// Owns the text services the engine shares: the font library `haylen.text.FontLibrary` with the fonts that the engine embeds, the families of names and the fonts of the system, which `haylen.platform.SystemFonts` finds where the platform provides it, the registries of the contract that plugins of any language add font formats, shapers, language segmenters and font families to, `haylen.text.FontFormats`, `Shapers`, `LanguageSegmenters` and `FontFamilies`, the registry of the effects and icons rich text markup names, and the `font` asset type for TrueType and OpenType files, the `bitmapFont` type for BMFont files, the `gridFont` type for images of equal cells and the `fontFamily` type for files that name the fonts of a family.
+// Owns the text services the engine shares: the font library `haylen.text.FontLibrary` with the fonts that the engine embeds, the families of names and the fonts of the system, which `haylen.platform.SystemFonts` finds where the platform provides it, the registries of the contract that plugins of any language add font formats, shapers, language segmenters and font families to, `haylen.text.FontFormats`, `Shapers`, `LanguageSegmenters` and `FontFamilies`, the registry of the effects and icons that rich text markup names, which `haylen.text.Icons` adds icons to, and the `font` asset type for TrueType and OpenType files, the `bitmapFont` type for BMFont files, the `gridFont` type for images of equal cells and the `fontFamily` type for files that name the fonts of a family.
 class TextPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.text.Text";
@@ -117,6 +118,7 @@ class TextPlugin final : public core::Plugin {
     FontLibrary library;
     std::unique_ptr<FontFamiliesService> familiesService;
     std::unique_ptr<FontFormatsService> formatsService;
+    std::unique_ptr<IconsService> iconsService;
     std::unique_ptr<LanguageSegmentersService> segmentersService;
     std::unique_ptr<ShapersService> shapersService;
     std::shared_ptr<GlyphFields> glyphFields;

@@ -1,6 +1,6 @@
 {
   "context": "text",
-  "documentation": "The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, and the families of the font library that names find.",
+  "documentation": "The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, the families of the font library that names find, and the icons that rich text markup names.",
   "interfaces": [
     {
       "name": "FontFace",
@@ -227,6 +227,27 @@
       "functions": [
         {"name": "add", "documentation": "Adds a format until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "format", "type": "object<FontFormat>", "documentation": "The format, which stays valid while it is added and while a font that it opened lives, and which lists at least one extension, each with its dot."}, {"name": "owner", "type": "owner", "documentation": "The owner of the format, or 0 for a format that stays until it is removed."}], "returns": {"type": "handle<FontFormat>", "documentation": "The handle of the format, which `remove` takes."}},
         {"name": "remove", "documentation": "Removes a format. The fonts that it opened stay.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "format", "type": "handle<FontFormat>", "documentation": "The handle of the format."}]}
+      ]
+    },
+    {
+      "name": "Icons",
+      "kind": "singleton",
+      "documentation": "The icons that `[icon=name]` shows inside a rich text, such as the buttons of a gamepad.",
+      "lua": {"reason": "Scripts add icons with `graphics2d.addTextIcon`, whose icons hold textures of Lua."},
+      "structs": [
+        {
+          "name": "Icon",
+          "documentation": "The picture of an icon.",
+          "fields": [
+            {"name": "path", "type": "string", "documentation": "The path of an image asset, such as `@button-kit/images/buttons.png`."},
+            {"name": "source", "type": "rect", "documentation": "The region of the image in its pixels, or a rectangle without a size for the whole image."},
+            {"name": "size", "type": "vec2", "documentation": "The size of the icon in the units of the text at its natural scale, or zero for an icon that is as tall as its text and keeps the shape of its region."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "add", "documentation": "Loads the image of an icon and adds the icon under a name until its owner ends or it is removed. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows the icon lays out again. The image is on the device, since the call never waits for the network.", "thread": "frame", "errors": ["failed", "invalid", "stale", "unsupported"], "parameters": [{"name": "name", "type": "string", "documentation": "The name that the tag gives."}, {"name": "icon", "type": "struct<Icon>", "documentation": "The picture of the icon."}, {"name": "owner", "type": "owner", "documentation": "The owner of the icon, or 0 for an icon that stays until it is removed."}], "returns": {"type": "handle<Icon>", "documentation": "The handle of the icon, which `remove` takes."}},
+        {"name": "remove", "documentation": "Removes an icon.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "icon", "type": "handle<Icon>", "documentation": "The handle of the icon."}]}
       ]
     },
     {

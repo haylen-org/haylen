@@ -41,12 +41,13 @@
 #include "text/FontFile.hpp"
 #include "text/FontFormatsService.hpp"
 #include "text/GlyphFields.hpp"
+#include "text/IconsService.hpp"
 #include "text/LanguageSegmentersService.hpp"
 #include "text/ShapersService.hpp"
 
 namespace haylen::text {
 
-TextPlugin::TextPlugin() : familiesService(std::make_unique<FontFamiliesService>(library)), formatsService(std::make_unique<FontFormatsService>(library)), segmentersService(std::make_unique<LanguageSegmentersService>(library)), shapersService(std::make_unique<ShapersService>(library)) {}
+TextPlugin::TextPlugin() : familiesService(std::make_unique<FontFamiliesService>(library)), formatsService(std::make_unique<FontFormatsService>(library)), iconsService(std::make_unique<IconsService>()), segmentersService(std::make_unique<LanguageSegmentersService>(library)), shapersService(std::make_unique<ShapersService>(library)) {}
 
 TextPlugin::~TextPlugin() = default;
 
@@ -57,6 +58,7 @@ void TextPlugin::define(core::PluginDefinition& definition) {
     definition.provide(library);
     definition.provide(FontFamiliesClient::kName, familiesService->getObject());
     definition.provide(FontFormatsClient::kName, formatsService->getObject());
+    definition.provide(IconsClient::kName, iconsService->getObject());
     definition.provide(LanguageSegmentersClient::kName, segmentersService->getObject());
     definition.provide(ShapersClient::kName, shapersService->getObject());
     definition.require(platform::SystemFontsClient::kName, systemFontsObject, core::PluginDefinition::Need::Optional);
@@ -145,6 +147,7 @@ void TextPlugin::start(core::Engine& engine) {
     systemFontsService = platform::SystemFontsClient(systemFontsObject);
     running.restart();
     registry = std::make_shared<RichTextRegistry>();
+    iconsService->start(lifetimes, manager, *registry);
 
     // clang-format off
     // The font formats read a file on the thread of the worker that decodes it, so a format of a plugin that unpacks a font never holds a frame.

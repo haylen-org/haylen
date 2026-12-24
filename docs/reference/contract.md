@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 310 of the contract.
+The engine follows version 311 of the contract.
 
 ## The context ai
 
@@ -12295,7 +12295,7 @@ In Lua: the module `haylen.storage` reaches it.
 
 ## The context text
 
-The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, and the families of the font library that names find.
+The text of the engine: the formats of the font files that fonts read, the shapers that turn the letters of a run into the glyphs of a font, the language segmenters that change the scripts, the characters and the line breaks of text by the rules of a language, the families of the font library that names find, and the icons that rich text markup names.
 
 ### `haylen.text.FontFace`
 
@@ -12530,6 +12530,27 @@ In Lua: Formats read files on the threads of the workers, where Lua never runs, 
 | --- | --- | --- | --- | --- |
 | `add(format: object<FontFormat>, owner: owner)` | `handle<FontFormat>` | `frame` | `invalid`, `stale` | Adds a format until its owner ends or it is removed. |
 | `remove(format: handle<FontFormat>)` | Nothing | `frame` | `stale` | Removes a format. The fonts that it opened stay. |
+
+### `haylen.text.Icons`
+
+A singleton service. The icons that `[icon=name]` shows inside a rich text, such as the buttons of a gamepad. The C++ layer calls it through `text::IconsClient` and implements it through `text::IconsProvider`.
+
+In Lua: Scripts add icons with `graphics2d.addTextIcon`, whose icons hold textures of Lua.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, icon: struct<Icon>, owner: owner)` | `handle<Icon>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Loads the image of an icon and adds the icon under a name until its owner ends or it is removed. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows the icon lays out again. The image is on the device, since the call never waits for the network. |
+| `remove(icon: handle<Icon>)` | Nothing | `frame` | `stale` | Removes an icon. |
+
+#### The struct `Icons.Icon` of text
+
+The picture of an icon.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `path` | `string` | The path of an image asset, such as `@button-kit/images/buttons.png`. |
+| `source` | `rect` | The region of the image in its pixels, or a rectangle without a size for the whole image. |
+| `size` | `vec2` | The size of the icon in the units of the text at its natural scale, or zero for an icon that is as tall as its text and keeps the shape of its region. |
 
 ### `haylen.text.LanguageSegmenters`
 

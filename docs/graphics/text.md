@@ -733,6 +733,22 @@ Any other tag name runs a text effect of that name. Malformed markup raises an e
 
 Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which no family of its "fonts" option or of the font library has. Add the family with "graphics.addFontFamily" or to the "fonts" option.` for a `[font]` that neither names, `The rich text uses the icon "<name>", which is not there. Add the icon with "graphics2d.addTextIcon".` for an `[icon]` that no one added or whose owner ended, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
 
+### Icons of plugins
+
+The tag `[icon=name]` shows an icon by its name. A script adds one with [`graphics2d.addTextIcon`](../lua-api/graphics2d.md#graphics2daddtexticonname-texture-options), C++ with `text::RichTextRegistry::addIcon`, and a plugin of any language with the service `haylen.text.Icons` of the [plugin contract](../reference/contract.md), which takes the path of an image. The icon added last under a name answers, so a plugin replaces an icon of the app by adding one under its name, and the icon before it answers again once the owner of the new one ends.
+
+```cpp
+#include "haylen/text/IconsClient.hpp"
+
+// The first button of a sheet of buttons, 64 pixels wide and high, which is as tall as the text around it.
+haylen::text::IconsClient::Icon confirm;
+confirm.path = "@button-kit/images/buttons.png";
+confirm.source = {0.0F, 0.0F, 64.0F, 64.0F};
+icons.add("confirm", confirm, owner);
+```
+
+The image is on the device before the call, since the call never waits for the network.
+
 ## Effects
 
 Effects move and color the glyphs of their tag every frame: their offset, color and visibility. Rich text keeps the laid out glyphs and applies the effects to a copy. So the time alone decides where a glyph is, and the same time always gives the same picture. Effects nest, and the outer one runs first. These effects are built in:
@@ -1007,7 +1023,7 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 - The class `text::FontFamily` selects faces and resolves fallbacks. Its `Faces::systemFonts` takes the `text::SystemFonts` of `text::FontLibrary::getSystemFonts`, which the engine fills with the fonts of the system that the families ask for. The text plugin finds and reads them through the service `haylen.platform.SystemFonts` of the plugin contract, which the runtime of each platform provides, so a plugin can provide the fonts of the system of a platform too.
 - The class `text::Gradient` holds the 1 to 4 color stops and the angle of the `gradient` of a `text::Style`, of a run of rich text and of a `text::Layout::Look`.
 - The types `text::Direction` and `text::Alignment` set the direction and alignment of a `text::Style`. Their names, which Lua, markup and GUIs share, come from `core::EnumNames<text::Alignment>` and `core::EnumNames<text::Direction>` in the headers that declare them.
-- The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons lays it out into a `text::Layout` and animates it.
+- The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons, which plugins of any language add icons to through the service `haylen.text.Icons`, lays it out into a `text::Layout` and animates it.
 - The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, or a `text::Layout` that `Font::layout` or `FontFamily::layout` made, which draws every frame without shaping it again, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
 - The class `text::Document` is the document that never changes, with `text::ChangeSet` for the changes of an edit, which map positions, compose and invert, `text::Selection` for the ranges of carets and selections, and `text::Transaction` for one edit. The class `text::Buffer` applies edits to a document with its selection and its `text::History` of undo, and its signal `changed` tells what each edit did. The class `text::RuleHighlighter` highlights a buffer by the `text::HighlightRules` of its language, `text::RangeSet` keeps ranges that follow edits, `text::LineHeights` keeps the heights of the lines of a view, and `text::Search` finds text in a document.
 - The font library and the registry of an engine belong to `text::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.

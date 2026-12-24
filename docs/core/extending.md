@@ -572,6 +572,7 @@ The services `haylen.graphics3d.Materials3D` and `Parameters3D` make materials a
 | `haylen.graphics.VideoDecoders` | Video formats. | - | [Video formats of plugins](../graphics/video.md#video-formats-of-plugins) |
 | `haylen.text.FontFamilies` | Families of fonts by name. | `graphics.addFontFamily` | [`haylen.graphics`](../lua-api/graphics.md#graphicsaddfontfamilyname-family-options) |
 | `haylen.text.FontFormats` | Font formats. | - | [Below](#a-font-format) |
+| `haylen.text.Icons` | Icons of rich text by name. | `graphics2d.addTextIcon` | [Icons of plugins](../graphics/text.md#icons-of-plugins) |
 | `haylen.text.LanguageSegmenters` | Where the words and lines of a language break. | `text.addLanguageSegmenter`, `contributes` | [`haylen.text`](../lua-api/text.md#textaddlanguagesegmentersegmenter-options) |
 | `haylen.text.Shapers` | Shapers that turn text into glyphs. | - | [Shapers of plugins](../graphics/text.md#shapers-of-plugins) |
 
