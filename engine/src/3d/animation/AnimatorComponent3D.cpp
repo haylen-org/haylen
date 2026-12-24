@@ -1297,6 +1297,12 @@ AnimatorComponent3D::TreeLeaf& AnimatorComponent3D::Animator::addTreeLeaf(std::u
     return *treeLeaves.back();
 }
 
+void AnimatorComponent3D::Animator::dropTreeLeaves(const Clip3D& played) {
+    if (std::erase_if(treeLeaves, [&played](const std::unique_ptr<TreeLeaf>& leaf) { return &leaf->player->getClip() == &played; }) > 0) {
+        linkLeaders();
+    }
+}
+
 // The heaviest clip of a group leads it, the first of the clips of one weight among them.
 void AnimatorComponent3D::Animator::linkLeaders() {
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {

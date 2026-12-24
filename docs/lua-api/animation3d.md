@@ -559,11 +559,11 @@ local animator = animation3d.animator(door:addComponent('animator3d', {clip = 'o
 
 ### animator:addClip(clip)
 
-Adds a clip by its name, and starts it when the animator names it and plays nothing. A clip without a name raises `A clip that joins an animator needs a name, which the animator plays it by.`, a name it holds already raises `The animator of "<path>" holds a clip named "<name>" already.`, and a track that keys a [track of a plugin](../3d/animation.md#tracks-and-blend-nodes-of-plugins) with keys that are no numbers raises `The track of "<target>" in the clip "<clip>" keys the animation track "<track>" with keys of the type "<type>", while a track of a plugin takes one to four numbers.`.
+Adds a clip by its name, and starts it when the animator names it and plays nothing. A clip without a name raises `A clip that joins an animator needs a name, which the animator plays it by.`, a name it holds already raises `The animator of "<path>" holds a clip named "<name>" already.`, and a track that keys a [track of a plugin](../3d/animation.md#tracks-and-blend-nodes-of-plugins) with keys that are no numbers raises `The track of "<target>" in the clip "<clip>" keys the animation track "<track>" with keys of the type "<type>", while a track of a plugin takes one to four numbers.`. A clip that starts at a `time` that was set before and that lies past its end raises `The time <time> lies outside the clip "<name>", which lasts <duration> seconds.`, and the animator stays without it.
 
 ### animator:removeClip(name)
 
-Removes the clip of the name, and does nothing without one. The animator stops when it plays that clip, and keeps the name in `clip`, so the clip plays again once a clip of the name joins it.
+Removes the clip of the name, and does nothing without one. The animator stops when it plays that clip, and keeps the name in `clip`, so the clip plays again once a clip of the name joins it. A blend tree of a state graph that plays the clip stops it too, and takes the next clip of the name.
 
 ### animator:crossfade(clip, options)
 

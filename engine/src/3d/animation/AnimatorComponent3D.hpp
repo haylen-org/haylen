@@ -409,6 +409,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Makes the clip of a blend tree of the key with its player, which reports its events while the clip reports them, with the errors of `blendLeaves`.
         TreeLeaf& addTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* mask);
 
+        // Ends the clips of blend trees that play the clip, so none of them goes on with a clip that left the animator.
+        void dropTreeLeaves(const Clip3D& played);
+
         // Points every clip of a group at the heaviest clip of its group, which alone reports its events, with the clips of no group.
         void linkLeaders();
 

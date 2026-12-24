@@ -40,6 +40,7 @@ void Animator3D::addClip(std::shared_ptr<const Clip3D> clip) {
     const bool starts = clip->getName() == target.animator.clip && !target.animator.player;
     if (starts) {
         target.animator.checkProperties(*clip);
+        requireTime(*clip, target.animator.options.time);
     }
 
     const std::string name = clip->getName();
@@ -74,6 +75,9 @@ void Animator3D::removeClip(std::string_view name) {
             target.animator.startLayer(layer);
         }
     }
+
+    // A blend tree plays its clips by their names, so the next clip of the name takes the place of this one there too.
+    target.animator.dropTreeLeaves(*removed);
 }
 
 const std::vector<std::shared_ptr<const Clip3D>>& Animator3D::getClips() const {
@@ -98,10 +102,9 @@ void Animator3D::requireClip(std::string_view name) const {
     }
 }
 
-void Animator3D::requireTime(std::string_view name, const std::optional<float>& time) const {
-    const float duration = AnimatorComponent3D::find(component).animator.findClip(name)->getDuration();
-    if (time && !(*time >= 0.0F && *time <= duration)) {
-        throw std::invalid_argument(std::format("The time {} lies outside the clip \"{}\", which lasts {} seconds.", *time, name, duration));
+void Animator3D::requireTime(const Clip3D& clip, const std::optional<float>& time) {
+    if (time && !(*time >= 0.0F && *time <= clip.getDuration())) {
+        throw std::invalid_argument(std::format("The time {} lies outside the clip \"{}\", which lasts {} seconds.", *time, clip.getName(), clip.getDuration()));
     }
 }
 
@@ -115,12 +118,12 @@ void Animator3D::crossfade(std::string_view clip, const Crossfade& with) {
     }
 
     AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
-    requireTime(clip, with.time);
+    requireTime(*animator.findClip(clip), with.time);
     if (!with.from.empty()) {
         requireClip(with.from);
-        requireTime(with.from, with.fromTime);
+        requireTime(*animator.findClip(with.from), with.fromTime);
     } else if (animator.player) {
-        requireTime(animator.player->getClip().getName(), with.fromTime);
+        requireTime(animator.player->getClip(), with.fromTime);
     }
 
     static_cast<void>(animator.crossfade(clip, with));

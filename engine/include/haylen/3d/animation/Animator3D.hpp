@@ -176,10 +176,10 @@ class Animator3D final {
         return component;
     }
 
-    // Adds a clip by its name, and starts it when the animator names it and plays nothing. Throws `std::invalid_argument` for no clip, a clip without a name, a name the animator holds already and a track of a plugin that the clip keys with other values than one to four numbers, and as `setClip` for the properties that a clip it starts keys.
+    // Adds a clip by its name, and starts it when the animator names it and plays nothing. Throws `std::invalid_argument` for no clip, a clip without a name, a name the animator holds already and a track of a plugin that the clip keys with other values than one to four numbers, and as `setClip` for the properties that a clip it starts keys and for a time of the animator past the end of that clip, which leaves the animator without the clip.
     void addClip(std::shared_ptr<const Clip3D> clip);
 
-    // Removes the clip of the name, or does nothing without one. The animator stops when it plays that clip, and keeps its name, so the clip plays again once a clip of the name returns.
+    // Removes the clip of the name, or does nothing without one. The animator stops when it plays that clip, and keeps its name, so the clip plays again once a clip of the name returns. A blend tree that plays it stops it too.
     void removeClip(std::string_view name);
 
     [[nodiscard]] const std::vector<std::shared_ptr<const Clip3D>>& getClips() const;
@@ -303,8 +303,8 @@ class Animator3D final {
     // Throws `std::invalid_argument` for a name that no clip of the animator has.
     void requireClip(std::string_view name) const;
 
-    // Throws `std::invalid_argument` for a time outside the clip of the name.
-    void requireTime(std::string_view name, const std::optional<float>& time) const;
+    // Throws `std::invalid_argument` for a time outside the clip.
+    static void requireTime(const Clip3D& clip, const std::optional<float>& time);
 
     nodes::Component component;
 };
