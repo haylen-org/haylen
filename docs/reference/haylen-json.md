@@ -1,8 +1,8 @@
 # 🧾 `haylen.json`
 
-This page lists every key of `haylen.json`, the manifest at the root of every app package, with its type, its default and what it does. The engine reads the keys of the app before any Lua runs, and the tooling reads the keys of the generated projects and the plugins. Every key is optional, and an unknown key or a wrong value stops the app with one of the [errors](#errors-of-haylenjson) below. The [Lua guide](../core/lua.md#haylenjson) explains what the file is for, [`haylen.config`](../lua-api/haylen.md#haylenconfig) gives a script every key with its default, and the schema `tools/haylen/schemas/haylen.schema.json` describes every key for editors.
+This page lists every key of `haylen.json`, the manifest at the root of every app package, with its type, its default and what it does. The engine reads the keys of the app before any Lua runs, and the tooling reads the keys of the generated projects and the plugins. Every key is optional, and an unknown key or a wrong value stops the app with one of the [errors](#errors-of-haylenjson) below. The [Lua guide](../core/lua.md#haylenjson) explains what the file is for, [`haylen.config`](../lua-api/haylen.md#haylenconfig) gives a script the values that the engine reads, with their defaults, and the schema `tools/haylen/schemas/haylen.schema.json` describes every key for editors.
 
-Colors are written as `"#RRGGBB"` or `"#AARRGGBB"`. A key marked "absent" has no value in `haylen.config` until `haylen.json` sets it.
+Colors are written as `"#RRGGBB"` or `"#AARRGGBB"`. A key marked "absent" has no value in `haylen.config` until `haylen.json` sets it, and neither has a section of a plugin, such as `graphics3d`, `physics2d` or `storage`. The keys that only the tooling uses, `category`, `kind`, `cpp`, `platforms`, `profiles`, `textures`, `models` and `xr.modes`, are never in it.
 
 ## Identity
 
@@ -22,13 +22,13 @@ Colors are written as `"#RRGGBB"` or `"#AARRGGBB"`. A key marked "absent" has no
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `window.title` | string | The value of `name` | The title of the window. |
-| `window.width`, `window.height` | integer | `1280`, `720` | The size of the window when it opens. |
+| `window.width`, `window.height` | integer | `1280`, `720` | The size of the window when it opens, each at least 1. |
 | `window.fullscreen` | boolean | `false` | Starts in fullscreen. |
 | `window.maxPixelDensity` | number | `0` | The most framebuffer pixels in each window point, or `0` for every pixel of the display, as [`window.setMaxPixelDensity`](../lua-api/window.md#windowsetmaxpixeldensitycap) describes. |
 | `window.resizable` | boolean | `true` | Whether the player may resize a desktop window. [`window.setResizable`](../lua-api/window.md#desktop-windows) changes it later. The canvas of a web page follows the size of the page whatever it says, since the page decides that size. |
 | `window.vsync` | boolean | `true` | Waits for the refresh of the display before it shows a frame. [`window.setVsync`](../lua-api/window.md#windowsetvsyncenabled) changes it while the app runs. |
 | `window.frameRate` | integer | `0` | The frames per second the app aims for, from 1 to 1000, or `0` for every refresh of the display. [`window.setFrameRate`](../lua-api/window.md#windowsetframerateframespersecond) changes it later. |
-| `window.sampleCount` | integer | `1` | The sample count of multisampling. |
+| `window.sampleCount` | integer | `1` | The samples of each pixel of the window, `1`, `2`, `4` or `8`. The count `4` works with every graphics API. WebGPU draws a window with `1` or `4`, Vulkan takes the most samples up to the count that the GPU has, and Metal and Direct3D do not start with a count that the GPU lacks, so the window tries the next graphics API. The shapes, the text and the UI have smooth edges without it, and the views of 3D take their samples from `graphics3d`. |
 | `window.decorated` | boolean | `true` | Whether the desktop window has a title bar and a border. |
 | `window.transparent` | boolean | `false` | Opens the window able to be transparent, and transparent, so the desktop shows through its transparent pixels. It also makes `clearColor` default to `"#00000000"`. Only a window that opened this way can turn transparent again after `window.setTransparent(false)`. |
 | `window.alwaysOnTop` | boolean | `false` | Keeps the desktop window above normal windows. A Wayland session without X11 keeps every window at the level its compositor chooses, so the window opens without it and the log says so. |
@@ -54,11 +54,11 @@ The desktop options of `window` change later through [`haylen.window`](../lua-ap
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `design.width`, `design.height` | number | `1920`, `1080` | The design resolution: the space of units that the app draws in and receives input in. |
+| `design.width`, `design.height` | number | `1920`, `1080` | The design resolution: the space of units that the app draws in and receives input in, each above 0. |
 | `design.scaling` | string | `"expand"` | How the design resolution fits the screen: `"fit"`, `"fill"`, `"stretch"`, `"expand"`, `"pixelPerfect"`, `"fitWidth"` or `"none"`, as [`haylen.viewport`](../lua-api/viewport.md) describes. |
 | `orientation` | string | `"landscape"` | The orientation of a mobile app: `"landscape"`, `"portrait"` or `"any"`. The Android backend writes it into the manifest of the project that it generates. On iPhones the `Info.plist` lists the orientations of `orientation`, which the app launches in, while an iPad turns and resizes the window of every app, so its `Info.plist` lists every orientation, and the engine keeps the design of an app of one orientation whole in a window of the other shape on iPads and the large screens of Android, as the [orientation guide](../platform/orientation.md#tablets-turn-and-resize-every-window) and the [distribution guide](../tools/distribution.md) describes. A phone or a tablet that holds a web page the other way shows the turn screen of the page. Desktop windows ignore it. |
-| `fixedRate` | number | `60` | Fixed updates per second. [`haylen.fixedStep()`](../lua-api/haylen.md#haylenfixedstep) returns the length of one step in seconds. |
-| `maxFrameTime` | number | `0.25` | The longest frame time in seconds that the clock accepts, so a stall never causes a burst of fixed steps. |
+| `fixedRate` | number | `60` | Fixed updates per second, above 0. [`haylen.fixedStep()`](../lua-api/haylen.md#haylenfixedstep) returns the length of one step in seconds. |
+| `maxFrameTime` | number | `0.25` | The longest frame time in seconds that the clock accepts, above 0, so a stall never causes a burst of fixed steps. |
 | `maxFixedSteps` | integer | `8` | The most fixed steps that one frame runs, from 1 to 240. A frame that owes more runs this many and drops the rest of its time, so the game slows down instead of every frame taking longer, as the [lifecycle guide](../core/lifecycle.md#fixed-steps) explains. |
 | `clearColor` | string | `"#FF000000"`, or `"#00000000"` for a transparent window | The background color. |
 
@@ -99,7 +99,7 @@ These options start the values of [`haylen.lifecycle()`](../lua-api/haylen.md#ha
 | --- | --- | --- | --- |
 | `input.mouseAsTouch` | boolean | `false` | Makes the mouse act as a finger from the start, as [`input.setMouseAsTouch`](../lua-api/input.md#inputsetmouseastouchenabled) describes. |
 | `input.touchAsMouse` | boolean | `false` | Makes a finger act as the mouse from the start, as [`input.setTouchAsMouse`](../lua-api/input.md#inputsettouchasmouseenabled) describes. |
-| `input.scrollSpeed` | number | `1` | Multiplies every scroll of the wheels and the trackpads from the start, as [`input.setScrollSpeed`](../lua-api/input.md#inputsetscrollspeedspeed) describes. |
+| `input.scrollSpeed` | number | `1` | Multiplies every scroll of the wheels and the trackpads from the start by a number above 0, as [`input.setScrollSpeed`](../lua-api/input.md#inputsetscrollspeedspeed) describes. |
 | `input.returnHold` | object | none | Turns the gestures of the hold that leaves the app, when another app launches it, on or off whatever the launcher picked, such as `{"escape": false}` for a game whose held Escape aims. Optional keys `escape`, `playPause`, `gamepad`, `fingers` and `back` each take a boolean, and a gesture without one follows the launcher, as [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) lists. |
 | `ui.scaleMode` | string | `"design"` | How large the interface draws: `"design"` or `"physical"`, as [`ui.setScaleMode`](../lua-api/ui.md#uisetscalemodemode) describes. |
 | `ui.scale` | number | `1` | A factor from `0.25` to `4` that multiplies the size of the interface, as [`ui.setScale`](../lua-api/ui.md#uisetscalefactor) describes. |
@@ -234,6 +234,8 @@ The key `profiles` maps the name of every build profile of the app, in camelCase
 ## Errors of haylen.json
 
 The engine checks `haylen.json` before any Lua runs. A package whose `haylen.json` fails to load shows `The app could not be loaded.` and the reason on the screen. In development the app still runs, so saving a fixed `haylen.json` restarts it.
+
+The commands of `haylen` check the file against its schema before they build or run the app, and name every problem at once in the terminal, such as `The key "window.width" is 0, and it must be at least 1.`. The table lists what the engine says.
 
 | Message | Cause |
 | --- | --- |

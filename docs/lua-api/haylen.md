@@ -57,9 +57,9 @@ print('Runs in a browser: ' .. tostring(web) .. '.')
 
 #### haylen.config
 
-A table with the settings of `haylen.json`, with the default filled in for every field that the file leaves out. The table is a copy, so changing it changes nothing in the engine. The [Lua guide](../core/lua.md#haylenjson) explains what `haylen.json` is for. The tables below list every field of `haylen.json`, which is also every key of `haylen.config`.
+A table with the settings of `haylen.json` that the engine and the Lua layer read, with the default of each one that the file leaves out, besides the fields that have no default. The table is a copy, so changing it changes nothing in the engine. It gives colors back as `#AARRGGBB`. The [Lua guide](../core/lua.md#haylenjson) explains what `haylen.json` is for.
 
-Every field is optional, and the table holds every field, with the default of each one that `haylen.json` leaves out, besides the fields that have no default. The table gives colors back as `#AARRGGBB`.
+A section that a plugin reads, such as `graphics3d`, `physics2d` or `storage`, is in the table as `haylen.json` wrote it, and only when the file has it. The keys that only the tooling uses, `category`, `kind`, `cpp`, `platforms`, `profiles`, `textures`, `models` and `xr.modes`, are not in it.
 
 ```json
 {
