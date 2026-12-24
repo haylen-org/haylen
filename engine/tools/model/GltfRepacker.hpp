@@ -35,8 +35,8 @@ class GltfRepacker final {
         bool normalized = false;
         std::uint64_t count = 0;
         std::vector<std::uint8_t> bytes;
-        std::vector<double> min;
-        std::vector<double> max;
+        std::vector<double> min{};
+        std::vector<double> max{};
         Use use = Use::Other;
     };
 
