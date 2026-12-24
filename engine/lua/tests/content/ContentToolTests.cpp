@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <format>
+#include <iterator>
 #include <span>
 #include <sstream>
 #include <stdexcept>
@@ -12,6 +14,7 @@
 
 #include "content/ContentTool.hpp"
 #include "content/crypto/Digest.hpp"
+#include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "support/PrivateFiles.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -37,6 +40,19 @@ class ContentToolTest : public ::testing::Test {
 
     [[nodiscard]] std::string getPath(const std::string& name) const {
         return (work.getPath() / name).generic_string();
+    }
+
+    // Fills a folder as the SDK keeps the packages of 3D, with the particles, which have a variant for each of many features, and the smallest programs in the place of every other package, so a command goes through all of them in a moment.
+    [[nodiscard]] std::string makeSmallSdk() const {
+        const std::filesystem::path full = test::TestPaths::getShaders() / "haylen-shaders";
+        const std::filesystem::path small = work.getPath() / "sdk" / "haylen-shaders";
+        std::filesystem::create_directories(small);
+        for (const auto& package : graphics3d::Features3D::kPackages) {
+            const std::string_view source = package.name == "particle3d" ? package.name : "present3d";
+            std::filesystem::copy_file(full / std::format("{}.shader", source), small / std::format("{}.shader", package.name));
+        }
+
+        return getPath("sdk");
     }
 
     // The hexadecimal digits of every secret of the key folder, which no output may show.
@@ -211,14 +227,14 @@ TEST_F(ContentToolTest, MarksTheCodeOfTheCompilersOfLanguageRuntimes) {
 
 TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput) {
     app.write("haylen.json", R"({"name": "Tool Test", "graphics3d": {"features": ["shadows"]}})");
-    const std::vector<std::string> command = {"shaders", "--app", app.getPath().generic_string(), "--sdk", test::TestPaths::getShaders().generic_string(), "--json"};
+    const std::vector<std::string> command = {"shaders", "--app", app.getPath().generic_string(), "--sdk", makeSmallSdk(), "--json"};
 
     ASSERT_EQ(run(command), 0) << errors.str();
     const haylen::core::Json measured = haylen::core::Json::parse(output.str());
     EXPECT_TRUE(measured.at("declared").get<bool>());
     EXPECT_LT(measured.at("bytes").get<std::uint64_t>(), measured.at("fullBytes").get<std::uint64_t>());
     EXPECT_FALSE(std::filesystem::exists(app.getPath() / "haylen-shaders"));
-    EXPECT_TRUE(std::filesystem::is_empty(work.getPath()));
+    EXPECT_EQ(std::distance(std::filesystem::directory_iterator(work.getPath()), std::filesystem::directory_iterator()), 1) << "Measuring wrote something beside the SDK.";
 
     std::vector<std::string> writing = command;
     writing.insert(writing.end() - 1, {"--output", getPath("product")});
