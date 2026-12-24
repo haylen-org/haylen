@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -196,6 +197,32 @@ TEST_F(PlanarCamera3DTest, RefusesCamerasAndSurfacesThatCannotLookThrough) {
 
     const Camera3D::Screen slanted{.lowerLeft = {-1.0F, -1.0F, 0.0F}, .lowerRight = {1.0F, -1.0F, 0.0F}, .upperLeft = {0.0F, 1.0F, 0.0F}};
     EXPECT_FALSE(refusal([&] { return PlanarCamera3D::reflect(inFront(), slanted); }).empty());
+}
+
+// A mirror of the ground whose view ends before the ground, under a camera that looks at the sky or stands higher than it sees, shows its background alone, and a view that reaches the ground, however far the ground lies, keeps its camera.
+TEST_F(PlanarCamera3DTest, ShowsTheBackgroundAloneInAViewThatEndsBeforeItsPlane) {
+    constexpr math::Vec2 kSize{160.0F, 90.0F};
+    const math::Plane3D ground{math::Vec3::up(), 0.0F};
+    Camera3D camera;
+    camera.position = {0.0F, 100.0F, 0.0F};
+    camera.farPlane = 1000.0F;
+    for (const Camera3D::Projection projection : {Camera3D::Projection::Perspective, Camera3D::Projection::Orthographic}) {
+        camera.projection = projection;
+        for (const float farPlane : {99.0F, 101.0F, 1000.0F}) {
+            camera.farPlane = farPlane;
+            camera.lookAt({0.0F, 0.0F, 0.0F}, math::Vec3::forward());
+            const Camera3D mirrored = *PlanarCamera3D::reflect(camera, ground);
+            const std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(mirrored, kSize);
+            const bool isSeen = farPlane > camera.position.y;
+            EXPECT_EQ(background.has_value(), !isSeen) << farPlane;
+            EXPECT_NO_THROW(static_cast<void>((background ? *background : mirrored).getProjectionMatrix(kSize, math::Mat4::DepthRange::ZeroToOne, true))) << farPlane;
+        }
+
+        camera.lookAt({0.0F, 200.0F, 0.0F}, math::Vec3::forward());
+        const std::optional<Camera3D> sky = ObliqueView3D::findBackgroundCamera(*PlanarCamera3D::reflect(camera, ground), kSize);
+        ASSERT_TRUE(sky.has_value());
+        EXPECT_EQ(sky->layers, 0U);
+    }
 }
 
 } // namespace haylen::graphics3d

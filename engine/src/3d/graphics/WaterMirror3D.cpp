@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <utility>
 
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -27,7 +30,7 @@ void WaterMirror3D::draw(Renderer3D& renderer, const RenderWorld3D::View& view, 
 
     // The waves tilt a reflection a little under the still water, so the view starts there, though never closer to the mirrored eye than half its way to the water.
     Camera3D mirrored = *PlanarCamera3D::reflect(view.camera, math::Plane3D::fromPoint(math::Vec3::up(), {0.0F, scene.level, 0.0F}));
-    mirrored.obliquePlane.reset();
+    mirrored.obliquePlane = math::Plane3D::fromPoint(math::Vec3::up(), {0.0F, scene.level - std::min(scene.depth, height * 0.5F), 0.0F});
     mirrored.layers &= scene.layers;
     mirrored.exposure = view.camera.getAppliedExposure();
     if (mirrored.physical) {
@@ -36,6 +39,12 @@ void WaterMirror3D::draw(Renderer3D& renderer, const RenderWorld3D::View& view, 
         mirrored.physical.reset();
     }
 
+    // A view that ends before the water, such as one that looks at the sky, shows no water that could read an image.
+    if (!ObliqueView3D::reachesPlane(mirrored, view.pixels)) {
+        return;
+    }
+
+    const std::optional<math::Plane3D> start = std::exchange(mirrored.obliquePlane, std::nullopt);
     float* row = rows.data() + views * kRows * 4;
     if (covers(mirrored, view.pixels)) {
         std::ranges::copy_n(row - kRows * 4, kRows * 4, row);
@@ -66,7 +75,7 @@ void WaterMirror3D::draw(Renderer3D& renderer, const RenderWorld3D::View& view, 
     const math::Vec2 share{drawn.x / whole.x, drawn.y / whole.y};
     mirrored.viewport = {0.0F, 0.0F, share.x, share.y};
     const math::Mat4 turn = mirrored.getProjectionMatrix(drawn, math::Mat4::DepthRange::ZeroToOne, false) * mirrored.getViewMatrix();
-    mirrored.obliquePlane = math::Plane3D::fromPoint(math::Vec3::up(), {0.0F, scene.level - std::min(scene.depth, height * 0.5F), 0.0F});
+    mirrored.obliquePlane = start;
 
     composer.beginCapture(target);
     try {

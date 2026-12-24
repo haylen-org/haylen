@@ -2384,7 +2384,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `exposure` | number | `1` | The factor that light takes on its way to the screen without a physical camera, above 0. |
 | `autoExposure` | table or `nil` | `nil` | The automatic exposure of the view, with `minStops`, `-4`, and `maxStops`, `4`, the range around `exposure` that it stays in, `compensation`, `0`, the stops it adds to middle gray, and `speedUp`, `3`, and `speedDown`, `1`, the stops each second it moves toward a brighter and a darker image, as [automatic exposure](../3d/post-processing.md#automatic-exposure) describes. A table takes the defaults for what it leaves out, and `nil` turns it off. |
 | `post` | table | no effects of the lens, `'agx'` and no grading | The post chain of the view, from its light to the colors it writes: the effects of the lens that it runs, its tone mapping and the grading of its colors, as [the post chain](#the-post-chain) lists. It reads and writes as one table, so a change of one key writes the whole table back, and a table takes the defaults for what it leaves out, while `nil` takes them all back. |
-| `obliquePlane` | `Plane3D` or `nil` | `nil` | A plane of the world that replaces the near plane, which faces away from the camera. |
+| `obliquePlane` | `Plane3D` or `nil` | `nil` | A plane of the world that replaces the near plane, which faces away from the camera. A view that ends before the plane shows only its background. |
 | `clipPlanes` | list of [`Plane3D`](math.md#plane3d) | `{}` | The planes of the world that cut everything the camera sees, at most 8 with those of the material of a surface, as the [guide](../3d/cameras.md#clip-planes) explains. A list that the property gives is a copy, so a change takes effect once the list is set again. A longer list raises `At most 8 clip planes cut a surface, not <count>.` |
 | `clipMode` | string | `'union'` | How the planes of the list cut: `'union'` cuts a point behind any of them, `'intersection'` only a point behind all of them. |
 | `viewport` | `Rect2D` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the destination the view covers, from 0 to 1 on each axis. It may reach past the edges, and the view then draws only the part inside the destination. |
@@ -2640,7 +2640,7 @@ print(camera:viewArea({x = 0, y = 0, width = 800, height = 600}).x) -- 400.0
 
 ### camera:projectionMatrix(width, height)
 
-Returns the `Mat4` projection of a view of `width` by `height` pixels, with the oblique plane and the jitter, in the range and direction of depth of the GPU device that draws the app, as the [depth section](../3d/cameras.md#depth) of the guide describes.
+Returns the `Mat4` projection of a view of `width` by `height` pixels, with the oblique plane and the jitter, in the range and direction of depth of the GPU device that draws the app, as the [depth section](../3d/cameras.md#depth) of the guide describes. A camera in front of its oblique plane raises `An oblique near plane must face away from the camera, so the camera must lie behind the plane.`, and a view that ends before the plane raises `An oblique near plane must cross the view before its far end.`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

@@ -342,7 +342,7 @@ class Camera3D final {
 
     std::optional<AutoExposure> autoExposure{};
 
-    // A plane of the world that replaces the near plane, so nothing in front of the camera and behind the plane draws, such as the world behind a mirror or a portal. The plane faces away from the camera, which lies behind it.
+    // A plane of the world that replaces the near plane, so nothing in front of the camera and behind the plane draws, such as the world behind a mirror or a portal. The plane faces away from the camera, which lies behind it. A view that ends before the plane shows only its background.
     std::optional<math::Plane3D> obliquePlane{};
 
     // The part of the destination the view covers, and the part outside which it draws nothing, from (0, 0) at the top-left to (1, 1) at the bottom-right. Both may reach past the edges of the destination, such as a pane that scrolls half off the screen, whose view keeps the projection of its whole viewport and draws only inside the destination. The scissor is the viewport when it has none.
@@ -469,7 +469,7 @@ class Camera3D final {
     // Returns the exposure that light takes on its way to the screen, from the physical camera when it has one.
     [[nodiscard]] float getAppliedExposure() const;
 
-    // Returns the projection of a view of the size in pixels, with the range and direction of depth of the graphics API, the oblique plane and the jitter.
+    // Returns the projection of a view of the size in pixels, with the range and direction of depth of the graphics API, the oblique plane and the jitter. Throws `std::invalid_argument` for an oblique plane that the camera does not lie behind or that the view ends before.
     [[nodiscard]] math::Mat4 getProjectionMatrix(math::Vec2 size, math::Mat4::DepthRange depthRange, bool reversedDepth) const;
 
     // Return the position of an eye of a stereo camera, the matrix that takes the world into its space and its projection, which shifts the view of each eye so the two meet at the convergence distance, or at the screen of a screen projection. Throw `std::invalid_argument` for a camera without stereo, an orthographic one or a stereo whose fields cannot draw.

@@ -2069,6 +2069,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ModelView3D.cpp
     src/3d/graphics/MotionBlur3D.cpp
     src/3d/graphics/NodePointers3D.cpp
+    src/3d/graphics/ObliqueView3D.cpp
     src/3d/graphics/OccluderMesh3D.cpp
     src/3d/graphics/OcclusionBuffer3D.cpp
     src/3d/graphics/OrbitControl3D.cpp

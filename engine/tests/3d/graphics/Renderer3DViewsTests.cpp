@@ -28,6 +28,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Connection.hpp"
@@ -42,6 +43,8 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/xr/Layer.hpp"
@@ -808,6 +811,24 @@ TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheFrameBeforeOnAMirrorThatSeesItself
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(getRenderer().getStats().views, 2U);
     EXPECT_GE(countDrawingPasses(), 5);
+}
+
+// The world that a planar water mirrors draws once more while the water lies in the view, and a camera that looks at the sky above it or from so high that the view ends before the water draws its own view alone.
+TEST_F(Renderer3DViewsTest, MirrorsTheWorldInAWaterOnlyWhileTheViewReachesIt) {
+    Graphics3DPlugin& plugin = fixture.engine().getService<Graphics3DPlugin>();
+    const Material3D material = Material3D::create({.shader = plugin.getShaders().getSurface("water")});
+    world->addPart(plugin.createWater({.material = material, .waves = math::GerstnerWaves3D({{}}), .reflections = Water3D::Reflections::Planar}));
+    drawEachFrame([this](core::Engine&) { getRenderer().render(world, group); });
+
+    const math::Quat down = math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kHalfPi);
+    const math::Quat up = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi);
+    const std::array<std::pair<Camera3D, std::size_t>, 3> views{{{{.position = {0.0F, 10.0F, 0.0F}, .rotation = down}, 2}, {{.position = {0.0F, 10.0F, 0.0F}, .rotation = up}, 1}, {{.position = {0.0F, 2000.0F, 0.0F}, .rotation = down, .farPlane = 1000.0F}, 1}}};
+    for (const auto& [camera, count] : views) {
+        group = camera;
+        fixture.frames(2);
+        ASSERT_EQ(fixture.engine().getError(), nullptr) << camera.position.y;
+        EXPECT_EQ(getRenderer().getStats().views, count) << camera.position.y;
+    }
 }
 
 // A mirror that comes into sight draws before the view that shows it, which keeps its picture and what it gathered over its frames, so nothing flickers as the mirror comes and leaves.

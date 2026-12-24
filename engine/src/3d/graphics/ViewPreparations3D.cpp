@@ -5,6 +5,7 @@
 #include <unordered_set>
 #include <utility>
 
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
 #include "haylen/3d/graphics/ClipGroups3D.hpp"
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
@@ -303,6 +304,11 @@ void ViewPreparations3D::drawPreparation(ViewReadiness3D::PreparationJob& job, g
     }
 
     constexpr auto kSide = static_cast<float>(kPreparedSide);
+    // A view that ends before its oblique plane shows nothing of the world, while its camera may turn to it later, so the preparation draws the world without the plane.
+    if (!ObliqueView3D::reachesPlane(job.camera, {kSide, kSide})) {
+        job.camera.obliquePlane.reset();
+    }
+
     const auto [format, samples] = cameraChecks.checkCamera(job.camera);
     ViewSight3D sight{
         .camera = &job.camera,

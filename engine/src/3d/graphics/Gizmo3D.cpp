@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/math/Math.hpp"
@@ -19,7 +21,8 @@ Gizmo3D::~Gizmo3D() {
 
 graphics::GizmoView Gizmo3D::getView(const Camera3D& camera, const math::Rect2D& destination) {
     const math::Rect2D area = camera.getViewArea(destination);
-    const math::Mat4 projection = camera.getProjectionMatrix(area.getSize(), math::Mat4::DepthRange::ZeroToOne, false);
+    const std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(camera, area.getSize());
+    const math::Mat4 projection = (background ? *background : camera).getProjectionMatrix(area.getSize(), math::Mat4::DepthRange::ZeroToOne, false);
     return {projection * camera.getViewMatrix(), area};
 }
 

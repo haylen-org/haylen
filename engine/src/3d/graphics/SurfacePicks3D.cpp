@@ -4,11 +4,13 @@
 #include <bit>
 #include <cmath>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
 #include "3d/graphics/AppliedState3D.hpp"
 #include "3d/graphics/MaskInk3D.hpp"
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
 #include "haylen/3d/graphics/Gizmo3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -139,8 +141,13 @@ void SurfacePicks3D::drawPick(PickJob& job, graphics::FrameSource& source) {
     constexpr math::Rect2D kPixel{0.0F, 0.0F, 1.0F, 1.0F};
     followPick(job);
     try {
+        const math::Vec2 wholeSize{static_cast<float>(job.width), static_cast<float>(job.height)};
+        if (std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(job.camera, wholeSize)) {
+            job.camera = std::move(*background);
+        }
+
         const auto [format, samples] = cameraChecks.checkCamera(job.camera);
-        const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, shared.depth.depthRange, shared.depth.reversedDepth);
+        const math::Mat4 wholeProjection = job.camera.getProjectionMatrix(wholeSize, shared.depth.depthRange, shared.depth.reversedDepth);
         const ViewSight3D sight{
             .camera = &job.camera,
             .position = job.camera.position,

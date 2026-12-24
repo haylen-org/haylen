@@ -5,12 +5,14 @@
 #include <format>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
 #include "3d/graphics/ClipOwners3D.hpp"
 #include "3d/graphics/FaceSorter3D.hpp"
 #include "3d/graphics/ModelMeshes3D.hpp"
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "3d/graphics/SvgWriter3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -25,7 +27,8 @@ void SvgExporter3D::encode(core::JobSystem& jobs, const MeshComponent3D& meshes,
         throw std::invalid_argument("An SVG image shows one view, so it takes a camera without stereo.");
     }
 
-    const auto source = std::make_shared<const View>(readView(meshes, world, camera, options));
+    const std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(camera, {static_cast<float>(options.width), static_cast<float>(options.height)});
+    const auto source = std::make_shared<const View>(readView(meshes, world, background ? *background : camera, options));
     // clang-format off
     jobs.run([source] {
         return SvgExporter3D(*source).draw();

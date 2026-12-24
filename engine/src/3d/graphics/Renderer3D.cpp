@@ -49,6 +49,7 @@
 #include "3d/graphics/LightmapBakes3D.hpp"
 #include "3d/graphics/LightsBlock3D.hpp"
 #include "3d/graphics/MaskDrawer3D.hpp"
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/PostChain3D.hpp"
 #include "3d/graphics/ProbeFace3D.hpp"
@@ -820,6 +821,11 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     }
 
     const auto [area, size, format, samples] = *placed;
+    if (const std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(camera, size)) {
+        render(std::move(world), *background, options);
+        return;
+    }
+
     if (current.shared.composer.getCurrentDestination() == 0) {
         noteActiveView(world, camera, size);
     }
@@ -930,6 +936,10 @@ bool Renderer3D::renderCells(std::shared_ptr<RenderWorld3D> world, const Camera3
         return false;
     }
 
+    if (const std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(camera, placed->size)) {
+        return renderCells(std::move(world), *background, cells, area);
+    }
+
     const ViewSight3D sight{
         .camera = &camera,
         .position = camera.position,
@@ -992,6 +1002,10 @@ std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorl
     const math::Rect2D destination = current.shared.getDestination(current.shared.composer.getCurrentDestination());
     const math::Rect2D groupArea = group.getViewArea(destination);
     const math::Vec2 groupSize{std::max(1.0F, std::round(groupArea.width)), std::max(1.0F, std::round(groupArea.height))};
+    if (const std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(group, groupSize)) {
+        return addGroup(world, *background, subcameras, options);
+    }
+
     const math::Mat4 groupProjection = group.getProjectionMatrix(groupSize, current.shared.depth.depthRange, current.shared.depth.reversedDepth);
     std::array<std::optional<ViewPlanner3D::Placement>, kMaxSubcameras> placements{};
     math::Vec3 viewer{};
@@ -1019,8 +1033,9 @@ std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorl
             continue;
         }
 
-        const Camera3D& subcamera = *subcameras[index];
         const ViewPlanner3D::Placement& placed = *placements[index];
+        const std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(*subcameras[index], placed.size);
+        const Camera3D& subcamera = background ? *background : *subcameras[index];
         const math::Mat4 projection = subcamera.getProjectionMatrix(placed.size, current.shared.depth.depthRange, current.shared.depth.reversedDepth);
         const ViewSight3D sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .order = options.order, .viewer = viewer, .feedsWorld = options.feedsWorld, .without = ViewState3D::getWithout(options), .group = &group, .groupProjection = groupProjection, .leader = leader};
         const std::size_t view = current.viewPlanner.addView(world, sight, destination, placed.samples, placed.format);

@@ -293,7 +293,7 @@ local orbit = graphics3d.newCamera({nearPlane = 0.05, farPlane = 2e7, logarithmi
 
 ## Oblique planes
 
-An `obliquePlane` replaces the near plane with a plane of the world, so nothing between the camera and the plane draws. A mirror or a water surface draws its reflection through a camera behind the plane, and the plane keeps whatever lies between that camera and the surface out of the reflection. The plane faces away from the camera, which lies behind it.
+An `obliquePlane` replaces the near plane with a plane of the world, so nothing between the camera and the plane draws. A mirror or a water surface draws its reflection through a camera behind the plane, and the plane keeps whatever lies between that camera and the surface out of the reflection. The plane faces away from the camera, which lies behind it. A view that ends before the plane, such as the reflection of a floor while the camera looks at the sky, shows only its background.
 
 ```lua
 local m = require('haylen.math')

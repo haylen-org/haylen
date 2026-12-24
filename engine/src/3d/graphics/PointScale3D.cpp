@@ -1,7 +1,9 @@
 #include "3d/graphics/PointScale3D.hpp"
 
 #include <algorithm>
+#include <optional>
 
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -14,7 +16,8 @@ PointScale3D::PointScale3D(const RenderWorld3D::RaycastOptions& options) : known
         return;
     }
 
-    const Camera3D& camera = *options.camera;
+    const std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(*options.camera, options.viewSize);
+    const Camera3D& camera = background ? *background : *options.camera;
     const math::Mat4 clip = camera.getProjectionMatrix(options.viewSize, math::Mat4::DepthRange::ZeroToOne, false) * camera.getViewMatrix();
     const math::Vec4 above = clip * math::Vec4::fromVec3(camera.getUp(), 0.0F);
     const float height = std::max(options.viewSize.y * math::Vec2{above.x, above.y}.getLength(), kLeastHeight);

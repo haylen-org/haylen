@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "3d/graphics/ViewImages3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
 #include "haylen/core/Failure.hpp"
@@ -125,9 +126,14 @@ void ViewCaptures3D::drawCapture(CaptureJob& job, graphics::FrameSource& source)
         job.target = shared.device.createRenderTarget(width, height, {}, {.announcesLoss = false});
     }
 
+    const math::Vec2 wholeSize{static_cast<float>(job.width), static_cast<float>(job.height)};
+    if (std::optional<Camera3D> background = ObliqueView3D::findBackgroundCamera(job.camera, wholeSize)) {
+        job.camera = std::move(*background);
+    }
+
     const auto [format, samples] = cameraChecks.checkCamera(job.camera);
     const math::Vec2 size{static_cast<float>(width), static_cast<float>(height)};
-    const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, shared.depth.depthRange, shared.depth.reversedDepth);
+    const math::Mat4 wholeProjection = job.camera.getProjectionMatrix(wholeSize, shared.depth.depthRange, shared.depth.reversedDepth);
     const ViewSight3D sight{
         .camera = &job.camera,
         .position = job.camera.position,
