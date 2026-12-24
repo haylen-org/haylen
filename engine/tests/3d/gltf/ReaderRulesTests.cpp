@@ -319,6 +319,20 @@ TEST_F(ReaderRulesTest, RefusesAttributesThatBreakTheirRules) {
               Problem::InvalidAttribute);
 }
 
+// The set of coordinates of `KHR_texture_transform` takes the place of the set of its texture, so a primitive holds the set of the transform and may lack the other.
+TEST_F(ReaderRulesTest, NeedsTheCoordinatesThatTheTransformOfATextureNames) {
+    // clang-format off
+    const auto read = [](int set, int transformed) {
+        return problemOfFile("textured-materials.glb", [set, transformed](test::GltfFiles::File& file) {
+            file.document["extensionsUsed"] = {"KHR_texture_transform"};
+            file.document["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"] = {{"index", 0}, {"texCoord", set}, {"extensions", {{"KHR_texture_transform", {{"texCoord", transformed}}}}}};
+        });
+    };
+    // clang-format on
+    EXPECT_EQ(read(1, 0), std::nullopt);
+    EXPECT_EQ(read(0, 1), Problem::InvalidAttribute);
+}
+
 // The compressed streams of meshoptimizer obey the rules of their extensions, the fallback buffer holds only what streams decode into, and the attributes take the formats of `KHR_mesh_quantization` only in a file that uses it.
 TEST_F(ReaderRulesTest, RefusesStreamsOfMeshoptimizerThatBreakTheirRules) {
     // clang-format off
