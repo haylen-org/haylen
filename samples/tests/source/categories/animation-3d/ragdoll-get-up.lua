@@ -161,7 +161,7 @@ end
 
 function GetUp:act(ray)
     local hit = self.physics:raycast(ray)
-    if hit and self.ragdoll:findPart(self:boneOf(hit.body)) then
+    if hit and self:boneOf(hit.body) then
         local direction = m.vec3(ray.direction.x, 0, ray.direction.z):normalized()
         self:knockOver(hit.body, hit.point, direction)
     end
