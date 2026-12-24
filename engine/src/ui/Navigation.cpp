@@ -624,7 +624,6 @@ void Navigation::followLaunchLink() {
     router->follow(link);
 }
 
-// The handlers of the app may show and dismiss messages, so the pass walks a copy.
 bool Navigation::isAnimating() const {
     if (std::ranges::any_of(stacks, [](const std::shared_ptr<NavigationStack>& stack) { return stack->isTransitioning(); })) {
         return true;
@@ -641,6 +640,7 @@ bool Navigation::isAnimating() const {
     // clang-format on
 }
 
+// The handlers of the app may show and dismiss messages, so the pass walks a copy.
 void Navigation::updateMessages() {
     replaceMessages();
     walkedMessages.assign(messages.begin(), messages.end());

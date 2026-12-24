@@ -1088,6 +1088,7 @@ Ui::FrameStats Ui::getLastStats() const {
     return stats;
 }
 
+// A GUI lays out as it draws for the first time, so the code of the app that places the world around its nodes finds their bounds only from the next frame. A picture that is still loading leaves its place empty.
 bool Ui::isComplete(const ui::Gui& gui) const {
     return host->isComplete(gui);
 }
@@ -1492,7 +1493,6 @@ void Ui::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) 
     }
 }
 
-// A GUI lays out as it draws for the first time, so the code of the app that places the world around its nodes finds their bounds only from the next frame. A picture that is still loading leaves its place empty.
 bool Ui::isMoving() const {
     if (!backend) {
         return false;

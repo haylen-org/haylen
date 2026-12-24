@@ -33,9 +33,9 @@ math::Vec2 Progress::measureContent(LayoutContext& layout, const Constraints& co
     return {std::min(availableWidth, 320.0F), std::max(context.getMetric(Theme::Metric::ProgressHeight), text.isEmpty() ? 0.0F : Typography::getLineHeight(context, Theme::Font::Caption) + 8.0F)};
 }
 
-// The label draws twice, cut where the fill ends across the bar: in the ink of the tone over the fill and in the text color over the empty track, so every letter keeps its contrast. The fill grows from the side the UI starts.
 void Progress::render(Context&, const math::Rect2D&) {}
 
+// The label draws twice, cut where the fill ends across the bar: in the ink of the tone over the fill and in the text color over the empty track, so every letter keeps its contrast. The fill grows from the side the UI starts.
 void Progress::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();

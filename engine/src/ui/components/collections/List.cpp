@@ -57,11 +57,11 @@ math::Vec2 List::measureContent(LayoutContext& layout, const Constraints& constr
     return {widest, height};
 }
 
-// Only the rows in view, one row on each side of them and the focused row draw and register, so a long list costs what its view shows.
 GestureInterest List::getGestureInterest(const PointerEvent&) const {
     return {.tap = true, .dragSource = getCommon().draggable};
 }
 
+// Only the rows in view, one row on each side of them and the focused row draw and register, so a long list costs what its view shows.
 void List::render(Context& context, const math::Rect2D& bounds) {
     if (!context.getDrag().isDragged()) {
         dragging.clear();

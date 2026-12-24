@@ -175,14 +175,16 @@ class Timeline final : public Component {
     [[nodiscard]] double snapTime(double time) const noexcept;
     [[nodiscard]] double getStep() const noexcept;
 
-    // The start and length of a clip, or the time of a key, as it shows, which a drag changes until it ends.
     [[nodiscard]] const std::string& getItemId(const Target& target) const noexcept;
     [[nodiscard]] std::optional<Target> findItem(Grip grip, std::string_view itemId) const;
     [[nodiscard]] static Target toPicked(const Target& target) noexcept;
     [[nodiscard]] bool isDragged(const Target& target) const noexcept;
+
+    // The track, the start and the length of a clip, or the track and the time of a key, as it shows, which a drag changes until it ends.
     [[nodiscard]] std::size_t getShownTrack(const Target& target) const noexcept;
     [[nodiscard]] double getShownStart(const Target& target) const noexcept;
     [[nodiscard]] double getShownLength(const Target& target) const noexcept;
+
     [[nodiscard]] math::Rect2D getClipRect(Context& context, const math::Rect2D& lanes, const Target& target) const;
     [[nodiscard]] math::Rect2D getKeyRect(Context& context, const math::Rect2D& lanes, const Target& target) const;
     [[nodiscard]] std::optional<Target> findTarget(Context& context, const math::Rect2D& lanes, math::Vec2 point) const;

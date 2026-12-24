@@ -158,7 +158,7 @@ bool ColorField::type(Context& context, const math::Rect2D& field) {
     return changed;
 }
 
-// A field without opacity writes the color as "#RRGGBB", since its opacity is always full.
+// A field without opacity writes the color as `#RRGGBB`, since its opacity is always full.
 void ColorField::writeColor(std::string& written, math::Color color, bool opacity) {
     written = color.toHex();
     if (!opacity) {
@@ -407,7 +407,6 @@ void ColorField::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Surfaces::draw(painter, context, Theme::Surface::Field, paintContext.getBounds(), context.getColor(hovering ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(Theme::Color::Border));
 }
 
-// The field reads its color as the text it shows, since the engine names no colors.
 bool ColorField::handleKey(InputContext&, const KeyEvent& event) {
     return entryField.handleKey(event);
 }
@@ -420,6 +419,7 @@ bool ColorField::handleAction(InputContext&, const ActionEvent& event) {
     return entryField.handleAction(event);
 }
 
+// The field reads its color as the text it shows, since the engine names no colors.
 bool ColorField::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
     element.actions = platform::AccessibilityElement::Activate;

@@ -313,12 +313,12 @@ void Dialog::drawContent(Context& context, const math::Rect2D& frame, const math
     }
 }
 
-// The content keeps the padding of the dialog, scrolls as an area of the display list, moved by the offset of the body, and fades out along the edges of the body where it continues.
 GestureInterest Dialog::getGestureInterest(const PointerEvent& down) const {
     const bool scrolls = overflowing && bodyArea.contains(down.position);
     return {.scrollsVertically = scrolls, .gliding = scrolls && scroll.isGliding()};
 }
 
+// The content keeps the padding of the dialog, scrolls as an area of the display list, moved by the offset of the body, and fades out along the edges of the body where it continues.
 void Dialog::drawBody(Context& context, const math::Rect2D& body, const math::Rect2D& inner) {
     bodyArea = body;
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);

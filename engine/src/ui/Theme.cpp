@@ -887,7 +887,6 @@ bool Theme::isSameImage(const std::optional<Image>& first, const std::optional<I
     return sameSlice && first->scale == second->scale && first->padding == second->padding && first->tint == second->tint && first->colorize == second->colorize && first->vector == second->vector && first->borders == second->borders && first->whole == second->whole;
 }
 
-// A token whose value differs is marked, and so is a kind whose component style or one of whose variants reads from a different table, compared by the tables they were read from.
 Theme::KindStyles Theme::KindStyles::fromJson(const core::Json& styles, std::string_view kind) {
     KindStyles read;
     if (styles.is_null()) {
@@ -922,6 +921,7 @@ void Theme::KindStyles::readVariants(const core::Json& variants, const std::stri
     }
 }
 
+// A token whose value differs is marked, and so is a kind whose component style or one of whose variants reads from a different table, compared by the tables they were read from.
 Theme::Changes Theme::compare(const Theme& from, const Theme& to) {
     Changes changes;
     for (std::size_t index = 0; index < kColorCount; ++index) {
