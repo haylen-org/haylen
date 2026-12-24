@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "3d/nodes/NodePlacer3D.hpp"
+#include "core/FailureList.hpp"
 #include "haylen/animation/Playhead.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -46,20 +47,18 @@ std::unique_ptr<nodes::ComponentPool> PathFollowerComponent3D::createPool(nodes:
 }
 
 void PathFollowerComponent3D::finishPhase(nodes::Phase, float) const {
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (const Notice& notice : *notices) {
         try {
             auto& signal = notice.passage.passes == 0 ? notice.follower->completed : notice.follower->looped;
             signal.emit(notice.passage);
         } catch (const std::exception&) {
-            failure = failure ? failure : std::current_exception();
+            failures.add(std::current_exception());
         }
     }
 
     notices->clear();
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 // A path that a text names keeps its node while that lives, and the nearest one above is looked for in every step, since the node may move under another parent. Another path tells again when it is missing.

@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -173,10 +174,10 @@ void StoragePlugin::stop(core::Engine& engine) {
         writes = writeAway(engine, engine.isRestartRequested());
     }
 
-    std::exception_ptr failure = engine.getStorage().drain();
+    core::FailureList failures;
+    failures.add(engine.getStorage().drain());
     for (const auto& [group, storage] : sharedStorages) {
-        const std::exception_ptr shared = storage->drain();
-        failure = failure ? failure : shared;
+        failures.add(storage->drain());
     }
 
     if (writes) {
@@ -189,9 +190,7 @@ void StoragePlugin::stop(core::Engine& engine) {
 
     core::LifetimesClient(lifetimesObject).end(std::exchange(owner, 0));
 
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 SaveSlots& StoragePlugin::getSaveSlots() {

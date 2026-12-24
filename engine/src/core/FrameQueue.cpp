@@ -3,6 +3,8 @@
 #include <exception>
 #include <utility>
 
+#include "core/FailureList.hpp"
+
 namespace haylen::core {
 
 void FrameQueue::post(std::function<void()> call) {
@@ -17,22 +19,18 @@ void FrameQueue::flush() {
     }
 
     // The running buffer keeps its capacity between frames, so a steady flow of calls does not allocate every frame.
-    std::exception_ptr failure;
+    FailureList failures;
     for (std::function<void()>& call : running) {
         try {
             call();
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     }
 
     running.clear();
 
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 void FrameQueue::clear() noexcept {

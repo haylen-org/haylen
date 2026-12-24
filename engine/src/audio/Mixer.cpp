@@ -12,6 +12,7 @@
 #include "audio/MixerState.hpp"
 #include "audio/SoundData.hpp"
 #include "audio/StreamSource.hpp"
+#include "core/FailureList.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -1001,7 +1002,7 @@ void Mixer::update(float deltaSeconds) {
     }
 
     state->clock += static_cast<double>(std::max(deltaSeconds, 0.0F));
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (const DeviceEvent event : state->output.takeEvents()) {
         if (event == DeviceEvent::RouteChanged) {
             state->output.followRoute();
@@ -1010,7 +1011,7 @@ void Mixer::update(float deltaSeconds) {
         try {
             deviceEventReceived.emit(event);
         } catch (...) {
-            failure = failure != nullptr ? failure : std::current_exception();
+            failures.add(std::current_exception());
         }
     }
 
@@ -1030,13 +1031,11 @@ void Mixer::update(float deltaSeconds) {
         try {
             bufferingChanged.emit(change);
         } catch (...) {
-            failure = failure != nullptr ? failure : std::current_exception();
+            failures.add(std::current_exception());
         }
     }
 
-    if (failure != nullptr) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 std::uint32_t Mixer::getSampleRate() const noexcept {

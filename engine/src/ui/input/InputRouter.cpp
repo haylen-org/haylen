@@ -7,6 +7,7 @@
 #include <span>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/InputClock.hpp"
 
@@ -34,21 +35,17 @@ void InputRouter::queue(const platform::Event& event) {
 void InputRouter::handleQueued() {
     liftedTouches.clear();
     std::swap(queued, handling);
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (const platform::Event& event : handling) {
         try {
             static_cast<void>(handle(event));
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     }
 
     handling.clear();
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 math::Vec2 InputRouter::toUi(math::Vec2 framebufferPoint) const noexcept {

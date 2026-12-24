@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -62,7 +63,7 @@ void VisibilityComponent3D::endViews() {
 void VisibilityComponent3D::beginFrame() {
     ++shared->frame;
     std::swap(news, telling);
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (const Notice& notice : telling) {
         if (notice.watch->removed) {
             continue;
@@ -71,14 +72,12 @@ void VisibilityComponent3D::beginFrame() {
         try {
             (notice.entered ? notice.watch->entered : notice.watch->exited).emit();
         } catch (const std::exception&) {
-            failure = failure ? failure : std::current_exception();
+            failures.add(std::current_exception());
         }
     }
 
     telling.clear();
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 // It keeps no instance in the world.

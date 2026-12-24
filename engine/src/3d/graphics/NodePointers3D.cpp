@@ -7,6 +7,7 @@
 #include <tuple>
 
 #include "3d/graphics/PointerComponent3D.hpp"
+#include "core/FailureList.hpp"
 #include "haylen/3d/graphics/Behavior3D.hpp"
 #include "haylen/graphics/GizmoDrag.hpp"
 #include "haylen/math/Math.hpp"
@@ -630,7 +631,7 @@ void NodePointers3D::rebase(Pointer3D::Event& event, const math::DVec3& offset) 
 }
 
 void NodePointers3D::emit(Events& events) {
-    std::exception_ptr failure;
+    core::FailureList failures;
     const math::DVec3 stood = shifted;
     for (Pending& pending : events) {
         if (!pending.target->alive) {
@@ -644,15 +645,13 @@ void NodePointers3D::emit(Events& events) {
         try {
             pending.target->getSignal(pending.event.kind).emitToAll(pending.event);
         } catch (const std::exception&) {
-            failure = failure ? failure : std::current_exception();
+            failures.add(std::current_exception());
         }
     }
 
     events.clear();
     storage = std::move(events);
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 // A graph hears that the pointer left it only when it heard that it came, so the pointers that the app hands the graphs itself stay.

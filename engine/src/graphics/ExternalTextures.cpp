@@ -4,6 +4,7 @@
 #include <exception>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
 
 namespace haylen::graphics {
@@ -46,7 +47,7 @@ void ExternalTextures::update(Device& device) {
     // clang-format on
 
     updating.assign(entries.begin(), entries.end());
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (const std::shared_ptr<Entry>& entry : updating) {
         if (!entry->isConnected() || entry->blocked) {
             continue;
@@ -55,14 +56,12 @@ void ExternalTextures::update(Device& device) {
         try {
             entry->texture->update(device);
         } catch (const std::exception&) {
-            failure = failure != nullptr ? failure : std::current_exception();
+            failures.add(std::current_exception());
         }
     }
 
     updating.clear();
-    if (failure != nullptr) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 void ExternalTextures::refill(Device& device) {

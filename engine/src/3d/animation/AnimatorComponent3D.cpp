@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "3d/animation/PoseBlend3D.hpp"
+#include "core/FailureList.hpp"
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -78,21 +79,17 @@ void AnimatorComponent3D::deliverEvents() const {
 void AnimatorComponent3D::applyModifiers(const ModifierPose3D::Surroundings& around) const {
     queue->modifying.clear();
     std::swap(queue->modifying, queue->modified);
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (const std::shared_ptr<Modifiers>& modifiers : queue->modifying) {
         try {
             runModifiers(*modifiers, around);
         } catch (const std::exception&) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     }
 
     queue->modifying.clear();
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 // The modifiers start from the pose that the clips wrote in this update, or else from the one they wrote last, and their own pose reaches the animator once they all ran, while the animator lives.

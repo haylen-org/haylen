@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <exception>
 
+#include "core/FailureList.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
@@ -39,19 +40,17 @@ void PointerComponent3D::beginFrame(double seconds, const input::GestureRecogniz
         }
     }
 
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (const std::shared_ptr<NodePointers3D>& pointers : updating) {
         try {
             pointers->update();
         } catch (const std::exception&) {
-            failure = failure ? failure : std::current_exception();
+            failures.add(std::current_exception());
         }
     }
 
     updating.clear();
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 PointerComponent3D::Found PointerComponent3D::find(const nodes::Component& component) {

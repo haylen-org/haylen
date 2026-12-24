@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/Prefab.hpp"
 
@@ -57,7 +58,7 @@ void World::destroy() {
     destroyed = true;
     endParts();
 
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (std::shared_ptr<NodeTree>& tree : trees) {
         if (!tree) {
             continue;
@@ -66,9 +67,7 @@ void World::destroy() {
         try {
             tree->clear();
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
 
         tree.reset();
@@ -76,9 +75,7 @@ void World::destroy() {
 
     lifetime.end();
 
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 void World::endParts() noexcept {

@@ -5,6 +5,7 @@
 #include <format>
 #include <stdexcept>
 
+#include "core/FailureList.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -79,7 +80,7 @@ void BehaviorComponent3D::moveHover(std::int32_t controller, const std::shared_p
 void BehaviorComponent3D::runGraphs() {
     shared->running.clear();
     std::swap(shared->running, shared->waiting);
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (const Waiting& entry : shared->running) {
         if (!entry.behavior->alive) {
             continue;
@@ -88,16 +89,12 @@ void BehaviorComponent3D::runGraphs() {
         try {
             entry.behavior->update(entry.deltaSeconds);
         } catch (const std::exception&) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     }
 
     shared->running.clear();
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 std::unique_ptr<nodes::ComponentPool> BehaviorComponent3D::createPool(nodes::NodeTree&) const {

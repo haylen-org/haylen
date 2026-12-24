@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -78,7 +79,7 @@ std::unique_ptr<nodes::ComponentPool> AgentComponent3D::createPool(nodes::NodeTr
 }
 
 void AgentComponent3D::finishPhase(nodes::Phase, float) const {
-    std::exception_ptr failure;
+    core::FailureList failures;
     for (const Notice& notice : *notices) {
         try {
             if (notice.arrival) {
@@ -87,14 +88,12 @@ void AgentComponent3D::finishPhase(nodes::Phase, float) const {
                 notice.agent->linkReached.emit(notice.link);
             }
         } catch (const std::exception&) {
-            failure = failure ? failure : std::current_exception();
+            failures.add(std::current_exception());
         }
     }
 
     notices->clear();
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 void AgentComponent3D::leaveCrowd(Agent& agent) {

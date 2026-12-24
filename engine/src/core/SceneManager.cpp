@@ -145,15 +145,13 @@ void SceneManager::close() {
 
 void SceneManager::clear() {
     // Every scene leaves and every completion runs even when one of them fails, and the first failure is reported at the end.
-    std::exception_ptr failure;
+    FailureList failures;
     // clang-format off
-    const auto attempt = [&failure](const auto& step) {
+    const auto attempt = [&failures](const auto& step) {
         try {
             step();
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     };
     // clang-format on
@@ -202,9 +200,7 @@ void SceneManager::clear() {
         }
     }
 
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 Scene* SceneManager::getTop() const noexcept {
@@ -1035,12 +1031,12 @@ void SceneManager::unloadScene(const std::shared_ptr<Scene>& scene) {
         load->cancel();
     }
 
-    std::exception_ptr failure;
+    FailureList failures;
     try {
         const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
         scene->unload(*engine);
     } catch (...) {
-        failure = std::current_exception();
+        failures.add(std::current_exception());
     }
 
     scene->lifetime.restart();
@@ -1049,41 +1045,33 @@ void SceneManager::unloadScene(const std::shared_ptr<Scene>& scene) {
         try {
             world->destroy();
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     }
 
     scene->state = Scene::State::Unloaded;
 
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 
     publish<SceneUnloaded>(*scene);
 }
 
 // A scene that leaves unloads even when its exit fails, so what it owns always ends, and the first failure is raised again.
 void SceneManager::retire(const std::shared_ptr<Scene>& scene) {
-    std::exception_ptr failure;
+    FailureList failures;
     try {
         exitScene(scene);
     } catch (...) {
-        failure = std::current_exception();
+        failures.add(std::current_exception());
     }
 
     try {
         unloadScene(scene);
     } catch (...) {
-        if (!failure) {
-            failure = std::current_exception();
-        }
+        failures.add(std::current_exception());
     }
 
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 void SceneManager::coverScene(const std::shared_ptr<Scene>& scene) {
@@ -1128,20 +1116,16 @@ void SceneManager::release(const std::shared_ptr<Scene>& scene, bool exitNow) {
 void SceneManager::exitLeaving() {
     const std::vector<std::shared_ptr<Scene>> exiting = std::exchange(leaving, {});
     outgoing.clear();
-    std::exception_ptr failure;
+    FailureList failures;
     for (const std::shared_ptr<Scene>& scene : exiting) {
         try {
             retire(scene);
         } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
+            failures.add(std::current_exception());
         }
     }
 
-    if (failure) {
-        std::rethrow_exception(failure);
-    }
+    failures.raise();
 }
 
 float SceneManager::getProgress(const Change& change) const {
