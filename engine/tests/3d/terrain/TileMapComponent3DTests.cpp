@@ -90,14 +90,18 @@ class TileMapComponent3DTest : public ::testing::Test {
         return counts;
     }
 
-    // Steps the physics world and plays a frame, as an app does, until the condition holds or ten seconds of the world passed.
+    // Steps the physics world and plays a frame, as an app does, until the condition holds, and returns false once the bound of `EngineFixture::frameUntil` passed.
     [[nodiscard]] bool stepUntil(const std::function<bool()>& condition) {
-        for (int step = 0; step < 600 && !condition(); ++step) {
-            physics->step(static_cast<float>(kStep));
-            app.frames(1, kStep);
-        }
+        // clang-format off
+        return app.frameUntil([this, &condition] {
+            if (condition()) {
+                return true;
+            }
 
-        return condition();
+            physics->step(static_cast<float>(kStep));
+            return false;
+        });
+        // clang-format on
     }
 
     // The height that a ray straight down meets in the physics world.

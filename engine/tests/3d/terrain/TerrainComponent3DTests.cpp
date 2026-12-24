@@ -43,9 +43,6 @@ class TerrainComponent3DTest : public ::testing::Test {
   protected:
     static constexpr double kStep = 1.0 / 60.0;
 
-    // The frames within which the chunks of a small terrain build and reach the GPU.
-    static constexpr int kBuildFrames = 600;
-
     // A flat terrain of 65 samples over 64 meters at a height, with chunks of 8 cells.
     [[nodiscard]] static std::shared_ptr<Terrain3D> makeFlat(float height) {
         auto terrain = std::make_shared<Terrain3D>(Terrain3D::Options{.resolution = 65, .size = 64.0F, .height = 40.0F, .chunkCells = 8});
@@ -61,23 +58,32 @@ class TerrainComponent3DTest : public ::testing::Test {
         return tree->add({.position = position}).addComponent(terrains().getTerrainType(), options);
     }
 
-    // Plays a frame and shows the render world to a viewer, as a view that draws it does.
-    void look(math::Vec3 viewer) {
-        app.frames(1, kStep);
+    // Shows the render world to a viewer, as a view that draws it does.
+    void show(math::Vec3 viewer) {
         world->seeParts({.world = world, .camera = camera, .viewer = viewer});
         world->prepareParts();
     }
 
-    // Looks until the chunks cover an area, and fails once the frames run out.
-    void lookUntilCovered(math::Vec3 viewer, float area) {
-        for (int frame = 0; frame < kBuildFrames; ++frame) {
-            look(viewer);
-            if (getCovered() == area) {
-                return;
-            }
-        }
+    // Plays a frame and shows the render world to a viewer.
+    void look(math::Vec3 viewer) {
+        app.frames(1, kStep);
+        show(viewer);
+    }
 
-        FAIL() << "The chunks cover " << getCovered() << " square meters instead of " << area << ".";
+    // Looks until the condition holds, since the chunks build on the task pool, and returns false once the bound of `EngineFixture::frameUntil` passed.
+    [[nodiscard]] bool lookUntil(math::Vec3 viewer, const std::function<bool()>& condition) {
+        look(viewer);
+        // clang-format off
+        return app.frameUntil([this, viewer, &condition] {
+            show(viewer);
+            return condition();
+        });
+        // clang-format on
+    }
+
+    // Looks until the chunks cover an area.
+    void lookUntilCovered(math::Vec3 viewer, float area) {
+        ASSERT_TRUE(lookUntil(viewer, [this, area] { return getCovered() == area; })) << "The chunks cover " << getCovered() << " square meters instead of " << area << ".";
     }
 
     // The box of an instance of the world.
@@ -105,14 +111,18 @@ class TerrainComponent3DTest : public ::testing::Test {
         return hit ? std::optional<float>(hit->hit.point.y) : std::nullopt;
     }
 
-    // Steps the physics world and plays a frame, as an app does, until the condition holds or ten seconds of the world passed.
+    // Steps the physics world and plays a frame, as an app does, until the condition holds, and returns false once the bound of `EngineFixture::frameUntil` passed.
     [[nodiscard]] bool stepUntil(const std::function<bool()>& condition) {
-        for (int step = 0; step < 600 && !condition(); ++step) {
-            physics->step(static_cast<float>(kStep));
-            app.frames(1, kStep);
-        }
+        // clang-format off
+        return app.frameUntil([this, &condition] {
+            if (condition()) {
+                return true;
+            }
 
-        return condition();
+            physics->step(static_cast<float>(kStep));
+            return false;
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static std::string toBytes(std::span<const std::uint16_t> values) {
@@ -154,12 +164,8 @@ TEST_F(TerrainComponent3DTest, DrawsItsGroundAroundTheViewerAtItsNode) {
     const std::size_t close = world->size();
 
     lookUntilCovered({2000.0F, 5.0F, 1.0F}, 64.0F * 64.0F);
-    for (int frame = 0; frame < kBuildFrames && world->size() != 1U; ++frame) {
-        look({2000.0F, 5.0F, 1.0F});
-    }
-
     EXPECT_GT(close, 1U);
-    ASSERT_EQ(world->size(), 1U);
+    ASSERT_TRUE(lookUntil({2000.0F, 5.0F, 1.0F}, [this] { return world->size() == 1U; }));
     EXPECT_EQ(getBounds(0).min, (math::Vec3{100.0F, 3.0F, 0.0F}));
 
     nodes3d::Node3D::from(ground.getNode()).setPosition({200.0F, 1.0F, 0.0F});
@@ -223,10 +229,7 @@ TEST_F(TerrainComponent3DTest, CollidesWithTheGroundThatTheAppEdits) {
     EXPECT_EQ(terrains().getBodies(ground).size(), 1U);
 
     terrain->setHeights(std::vector<float>(65U * 65U, 7.0F));
-    for (int frame = 0; frame < kBuildFrames && dropRay(20.0F, 10.0F).value_or(0.0F) < 6.0F; ++frame) {
-        app.frames(1, kStep);
-    }
-
+    ASSERT_TRUE(app.frameUntil([this] { return dropRay(20.0F, 10.0F).value_or(0.0F) > 6.0F; }));
     EXPECT_NEAR(dropRay(20.0F, 10.0F).value_or(-1.0F), 7.0F, 0.01F);
 
     tree->shiftOrigin({1000.0, 0.0, 0.0});

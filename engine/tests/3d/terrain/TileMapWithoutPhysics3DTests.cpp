@@ -61,15 +61,14 @@ TEST_F(TileMapWithoutPhysics3DTest, DrawsATerrainAndFindsTheWayOverIt) {
     terrain->setHeights(std::vector<float>(65U * 65U, 3.0F));
     plugin.setTerrain(world->getTree<nodes3d::NodeTree3D>()->add({}).addComponent(plugin.getTerrainType()), terrain);
 
-    // The chunks build on the task pool, which a bounded count of frames waits for.
-    constexpr int kBuildFrames = 600;
-    for (int frame = 0; frame < kBuildFrames && drawn->size() == 0U; ++frame) {
-        app.frames(1);
+    // The chunks build on the task pool, so the view asks for them until they arrive.
+    // clang-format off
+    ASSERT_TRUE(app.frameUntil([this] {
         drawn->seeParts({.world = drawn, .camera = {}, .viewer = {32.0F, 5.0F, 32.0F}});
         drawn->prepareParts();
-    }
-
-    EXPECT_GT(drawn->size(), 0U) << "The terrain never drew.";
+        return drawn->size() != 0U;
+    })) << "The terrain never drew.";
+    // clang-format on
 
     navigation3d::SourceGeometry3D source;
     terrain->addTo(source);
