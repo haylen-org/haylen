@@ -30,7 +30,7 @@ const std::string& ContractRouter::getLocation(ScreenClient screen) {
     for (const std::weak_ptr<ContractScreen>& entry : shown) {
         const std::shared_ptr<ContractScreen> found = entry.lock();
         if (found && found->shows(screen)) {
-            location = router->getLocation(*found);
+            location = router->getLocation(*found).value_or(std::string());
             break;
         }
     }

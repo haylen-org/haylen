@@ -521,9 +521,9 @@ void Router::push(std::string_view location, const NavigationTransition& transit
     stack->push(std::move(screen), transition);
 }
 
-std::string Router::getLocation(const Screen& screen) const {
+std::optional<std::string> Router::getLocation(const Screen& screen) const {
     const auto found = std::ranges::find_if(shown, [&screen](const Shown& entry) { return entry.screen.lock().get() == &screen; });
-    return found != shown.end() ? found->location : std::string();
+    return found != shown.end() ? std::optional(found->location) : std::nullopt;
 }
 
 // The screens of a stack keep their order, and the details and the presentations follow in the order they showed.
@@ -533,9 +533,8 @@ core::Json Router::save() const {
     const auto record = [&](const std::string& key, const std::shared_ptr<NavigationStack>& stack) {
         core::Json locations = core::Json::array();
         for (const std::shared_ptr<Screen>& screen : stack->getScreens()) {
-            const std::string location = getLocation(*screen);
-            if (!location.empty()) {
-                locations.push_back(location);
+            if (std::optional<std::string> location = getLocation(*screen)) {
+                locations.push_back(std::move(*location));
             }
         }
 

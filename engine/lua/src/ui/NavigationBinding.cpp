@@ -906,13 +906,13 @@ int NavigationBinding::routerMatch(lua_State* L) {
 int NavigationBinding::routerLocation(lua_State* L) {
     const haylen::ui::Router& router = lua::Userdata::check<haylen::ui::Router>(L, 1);
     const std::shared_ptr<haylen::ui::Screen> screen = readScreen(L, 2);
-    const std::string location = router.getLocation(*screen);
-    if (location.empty()) {
+    const std::optional<std::string> location = router.getLocation(*screen);
+    if (!location) {
         lua_pushnil(L);
         return 1;
     }
 
-    lua::Stack::push(L, location);
+    lua::Stack::push(L, *location);
     return 1;
 }
 

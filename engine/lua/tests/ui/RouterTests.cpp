@@ -357,6 +357,17 @@ TEST_F(RouterTest, ReadsAPlusSignAsASpaceOnlyInTheQuery) {
     EXPECT_EQ(search->parameters, (haylen::core::Json{{"term", "rock+roll"}, {"q", "rock roll"}}));
 }
 
+// A route whose path has no segment, such as the address of a site alone, keeps its screen in the state like any other.
+TEST_F(RouterTest, KeepsTheScreenOfARouteWithoutSegments) {
+    const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation().createStack({.gui = frame, .node = "middle"}, make("root"));
+    const std::shared_ptr<haylen::ui::Router> router = getNavigation().createRouter({.routes = {{.name = "start", .path = "", .screen = named("start")}}, .stack = stack, .hosts = {"music.example.com"}});
+    router->push("https://music.example.com");
+    const haylen::core::Json state = router->save();
+    stack->popToRoot();
+    router->restore(state);
+    EXPECT_EQ(describe(*stack), "root start");
+}
+
 // A saved location whose query no longer reads as its type is left out, and the rest of the state builds again.
 TEST_F(RouterTest, LeavesOutASavedLocationThatNoRouteReads) {
     const std::shared_ptr<haylen::ui::NavigationTabs> tabs = createTabs();

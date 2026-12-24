@@ -108,8 +108,8 @@ class Router final : public std::enable_shared_from_this<Router> {
     // Shows the screen of a location in the flow that shows: pushes it on the stack of the selected tab, shows it as a detail or presents it. Throws `std::invalid_argument` for a location that no route matches.
     void push(std::string_view location, const NavigationTransition& transition = {});
 
-    // The location that the router showed a screen for, or an empty text for a screen it did not show.
-    [[nodiscard]] std::string getLocation(const Screen& screen) const;
+    // The location that the router showed a screen for, which is empty for a route whose path has no segment, or nothing for a screen it did not show.
+    [[nodiscard]] std::optional<std::string> getLocation(const Screen& screen) const;
 
     // Returns the state of the navigation, the selected tab with the locations of the screens of every stack, of the details and of the presentations, which `restore` builds again. Locations that no route matches anymore are left out.
     [[nodiscard]] core::Json save() const;
