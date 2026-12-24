@@ -1165,7 +1165,7 @@ float haylen_held_light() {
 }
 #endif
 
-// The light of a rectangle or disk light, whose luminance reaches the point from every point of its lit side: the reflection of GGX, scaled by the share it keeps with the Fresnel reflection, and the diffuse light of a plain cosine that the reflection leaves, and with the layers the retroreflection of the base, the light of the thin film at a head-on view and the reflection of the clear coat over them. An area light reflects the highlight of a stretched surface as wide along every direction and leaves the sheen unlit.
+// The light of a rectangle or disk light, whose luminance reaches the point from every point of its lit side: the reflection of GGX, scaled by the share it keeps with the Fresnel reflection, and the diffuse light of a plain cosine that the reflection leaves, and with the layers the retroreflection of the base, the light of the thin film at a head-on view, the light that passes from the other side of the surface, evenly to every side, and the reflection of the clear coat over them. An area light reflects the highlight of a stretched surface as wide along every direction and leaves the sheen unlit.
 vec3 haylen_light_area(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p) {
     vec4 place = haylen_light_position(index);
     vec4 direction = haylen_light_direction(index);
@@ -1217,6 +1217,11 @@ vec3 haylen_light_area(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p) {
 #endif
     vec3 lit = (f0 * shares.x + (lobes.f90 - f0) * shares.y) * (lobes.highlight * lobes.energy) + (1.0 - lobes.reflected_share) * scattered * diffuse;
 #ifdef HAYLEN_LAYERS
+    // Only a surface that lets light through asks for the light of the area that reaches its other side.
+    vec3 passed = lobes.transmitted_color + lobes.scatter_color * exp(-lobes.scatter_thickness / lobes.scatter_radius);
+    if (max(passed.r, max(passed.g, passed.b)) > 0.0) {
+        lit += (1.0 - lobes.reflected_share) * passed * haylen_gather_area(-n, v, p, area);
+    }
     if (lobes.clearcoat > 0.0) {
         vec2 coat = haylen_reflect_area(lobes.clearcoat_normal, v, p, lobes.clearcoat_alpha, area);
         lit = lit * lobes.clearcoat_cover + vec3(lobes.clearcoat * lobes.highlight * (0.04 * coat.x + 0.96 * coat.y));

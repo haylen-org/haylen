@@ -567,6 +567,11 @@ TEST_P(GpuMaterial3DTest, GlowsWithTheDiffuseLightThatPassesFromBehind) {
         return makeGray((1.0F - kShare) * reflection.normalLight);
     });
     // clang-format on
+
+    // A lit wall behind the leaf that spans its whole sky gives it as much light as a white surface sends back as 1.
+    coverView(leaf);
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Rectangle, .intensity = 1.0F, .position = {0.0F, 0.0F, -1.0F}, .direction = {0.0F, 0.0F, 1.0F}, .range = 100000.0F, .size = {2000.0F, 2000.0F}, .widthAxis = math::Vec3::up()}));
+    expectModel("The leaf with a lit wall behind", [color](const Reflection&) { return color * kShare; }, 0.0F, math::Vec3::up());
 }
 
 // A white scattering surface sends back exactly the light that it gets, from an even sky and from one sun on each side, whether it is a sheet without a thickness or a slab that keeps most of the light on the side where it came in.
