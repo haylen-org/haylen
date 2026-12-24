@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/physics/Boat3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
@@ -17,12 +19,19 @@
 #include "haylen/core/Snapshots.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
 
 namespace haylen::physics3d {
 
 class PhysicsWorldState3DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
+
+    static void run(PhysicsWorld3D& world, int steps) {
+        for (int step = 0; step < steps; ++step) {
+            world.step(kStep);
+        }
+    }
 
     // A world of a floor, a pile of crates that falls and settles, a door on a hinge and a character that walks into the pile, which every test builds in the same order.
     struct Scene {
@@ -42,9 +51,7 @@ class PhysicsWorldState3DTest : public ::testing::Test {
         }
 
         void run(int steps) {
-            for (int step = 0; step < steps; ++step) {
-                world.step(kStep);
-            }
+            PhysicsWorldState3DTest::run(world, steps);
         }
 
         PhysicsWorld3D world;
@@ -101,10 +108,7 @@ TEST_F(PhysicsWorldState3DTest, TakesTheMotorsOfJointsBack) {
     world.restore(state);
     EXPECT_EQ(world.computeStateHash(), saved);
     EXPECT_EQ(rail.getMotor().targetVelocity, 1.0F);
-    for (int step = 0; step < 60; ++step) {
-        world.step(kStep);
-    }
-
+    run(world, 60);
     EXPECT_NEAR(rail.getPosition(), 1.0F, 0.05F);
 }
 
@@ -160,6 +164,30 @@ TEST_F(PhysicsWorldState3DTest, KnowsTheCharactersOfTheWorld) {
     scene.world.restore(state);
     EXPECT_TRUE(jumper.isOnGround());
     EXPECT_EQ(scene.world.computeStateHash(), saved);
+}
+
+// The waves of a sea go back with the boat on them, so a match on the water steps again to the hashes it had, and a world that lost its sea since the save refuses the state.
+TEST_F(PhysicsWorldState3DTest, TakesTheWavesUnderABoatBack) {
+    PhysicsWorld3D world({}, backend);
+    ForceField3D sea(world, {.kind = ForceField3D::Kind::Buoyancy, .position = {0.0F, -5.0F, 0.0F}, .size = {60.0F, 10.0F, 60.0F}, .linearDrag = 0.5F, .waves = math::GerstnerWaves3D({{.wavelength = 12.0F, .amplitude = 0.4F}})});
+    const Body3D hull = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 5.0F}}, .density = 300.0F}), .position = {0.0F, 0.5F, 0.0F}});
+    Boat3D boat(world, sea, {.body = hull, .thrustPoint = {0.0F, -0.4F, 2.4F}, .maxThrust = 12000.0F});
+    boat.setInput({.forward = 0.8F, .right = 0.2F});
+
+    run(world, 60);
+    WorldState3D state;
+    world.save(state);
+    const std::uint64_t saved = world.computeStateHash();
+    run(world, 90);
+    const std::uint64_t ahead = world.computeStateHash();
+
+    world.restore(state);
+    EXPECT_EQ(world.computeStateHash(), saved);
+    run(world, 90);
+    EXPECT_EQ(world.computeStateHash(), ahead);
+
+    sea.destroy();
+    EXPECT_THROW(world.restore(state), std::invalid_argument);
 }
 
 // A command that reaches a world of the snapshots late, such as the push of a player whose message took three steps, makes it go back to the step before the command and play the steps again, which reach every hash of a world that had the command in time.
@@ -263,7 +291,7 @@ TEST_F(PhysicsWorldState3DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndSt
     scene.run(5);
     const std::uint64_t now = scene.world.computeStateHash();
 
-    EXPECT_EQ(refusal([&] { scene.world.restore(state); }), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.");
+    EXPECT_EQ(refusal([&] { scene.world.restore(state); }), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters, articulations or force fields. Restore it into a world that holds the same ones, made in the same order.");
     EXPECT_EQ(scene.world.computeStateHash(), now);
 }
 

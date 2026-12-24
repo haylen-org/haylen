@@ -664,7 +664,7 @@ TEST(Physics3DTest, SavesAStateInMemoryAndStepsFromItToTheSameHash) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return type(state) .. ' ' .. tostring(reused == state) .. ' ' .. tostring(world:stateHash() == ahead) .. ' ' .. tostring(twin:stateHash() == ahead)"), "userdata true true true");
-    EXPECT_EQ(fixture.lua("world:addBody({shape = physics3d.newSphere(0.5)}) local ok, message = pcall(world.restore, world, state) return message:match('The state.*')"), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.");
+    EXPECT_EQ(fixture.lua("world:addBody({shape = physics3d.newSphere(0.5)}) local ok, message = pcall(world.restore, world, state) return message:match('The state.*')"), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters, articulations or force fields. Restore it into a world that holds the same ones, made in the same order.");
     EXPECT_EQ(fixture.lua("return tostring((pcall(world.restore, world, 'bytes')))"), "false");
 }
 

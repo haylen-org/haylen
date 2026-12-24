@@ -21,6 +21,7 @@ ForceField3D::ForceField3D(PhysicsWorld3D& owner, const Options& settings) : wor
     options.rotation = options.rotation.getNormalized();
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
+    world.forceFields.push_back(this);
     wake();
 }
 
@@ -39,6 +40,7 @@ void ForceField3D::destroy() noexcept {
     }
 
     destroyed = true;
+    std::erase(world.forceFields, this);
     hook.disconnect();
     originHook.disconnect();
     bodyCount = 0;

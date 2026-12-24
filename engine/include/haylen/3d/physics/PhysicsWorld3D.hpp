@@ -50,6 +50,7 @@ namespace haylen::physics3d {
 class Articulation3D;
 class ArticulationIslands3D;
 class Character3D;
+class ForceField3D;
 class Ragdoll3D;
 class RigidCharacter3D;
 class TrackedVehicle3D;
@@ -315,10 +316,10 @@ class PhysicsWorld3D final {
     // Hashes the whole state that the steps advance bit for bit, so two runs that should match compare one number. Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] std::uint64_t computeStateHash() const;
 
-    // Writes the state of the world into `state`, reusing its memory: every body, soft body, joint and vehicle with the contacts that its steps advance, the motors and targets of every joint, every character with its place, turn and velocity, and every articulation with the coordinates and velocities of its tree and the targets of its joints, so `restore` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. The time of a force field and what the hooks of the steps keep stay out, and the app keeps them itself. Throws `std::logic_error` once the world is destroyed.
+    // Writes the state of the world into `state`, reusing its memory: every body, soft body, joint and vehicle with the contacts that its steps advance, the motors and targets of every joint, every character with its place, turn and velocity, every articulation with the coordinates and velocities of its tree and the targets of its joints, and the time of every force field, so `restore` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. What the hooks of the steps keep stays out, and the app keeps it itself. Throws `std::logic_error` once the world is destroyed.
     void save(WorldState3D& state) const;
 
-    // Takes the world back to a state that `save` wrote, in this world or in another one that holds the same bodies, soft bodies, joints, vehicles, characters and articulations, made in the same order. The bodies draw where the state puts them, without motion between. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other ones, which leave the world as it was, and `std::logic_error` once the world is destroyed.
+    // Takes the world back to a state that `save` wrote, in this world or in another one that holds the same bodies, soft bodies, joints, vehicles, characters, articulations and force fields, made in the same order. The bodies draw where the state puts them, without motion between. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other ones, which leave the world as it was, and `std::logic_error` once the world is destroyed.
     void restore(const WorldState3D& state);
 
     // Writes the portable state of the world into `bytes`, which it clears first, in a format of Haylen with a version that no update of the physics library changes: the gravity, every body that the app added with its type, the kind of its shape, its place, its velocities, its sleep and its properties, and every joint between those bodies with its state. A save of a game keeps the bytes in a file, and a server sends them to a player who joins a match or to every player to correct their worlds. The bodies of characters, vehicles and articulations, soft bodies and the joints that hold them stay out, and the app keeps their state itself. Throws `std::logic_error` once the world is destroyed.
@@ -334,6 +335,7 @@ class PhysicsWorld3D final {
     friend class PortableState3D;
     friend class Character3D;
     friend class Characters3DService;
+    friend class ForceField3D;
     friend class GltfPhysics3D;
     friend class Ragdoll3D;
     friend class Ragdolls3DService;
@@ -493,6 +495,9 @@ class PhysicsWorld3D final {
 
     // The articulations of the world in the order they were made, whose trees a saved state and the hash hold.
     std::vector<Articulation3D*> articulations;
+
+    // The force fields of the world in the order they were made, whose times a saved state and the hash hold.
+    std::vector<ForceField3D*> forceFields;
 
     // Steps the articulations, once the world has one.
     std::unique_ptr<ArticulationIslands3D> articulationIslands;

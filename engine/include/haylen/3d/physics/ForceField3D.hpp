@@ -130,6 +130,7 @@ class ForceField3D final {
 
   private:
     friend class Boat3D;
+    friend class PhysicsWorld3D;
 
     void check(const Options& value) const;
     // The current at a point of the water, its flow with the flow map there and without the motion of its waves.

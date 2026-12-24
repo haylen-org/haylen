@@ -16,6 +16,7 @@
 #include "haylen/3d/physics/Articulation3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/CharacterMotion3D.hpp"
+#include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
@@ -665,10 +666,10 @@ void PhysicsWorld3D::drawDebug(const debug::DebugDrawClient& target) const {
     getSimulation().drawDebug(target);
 }
 
-// The trees of the articulations join the hash of the simulation, so a world without them keeps the hash of its simulation.
+// The characters, the trees of the articulations and the times of the force fields join the hash of the simulation, so a world without them keeps the hash of its simulation.
 std::uint64_t PhysicsWorld3D::computeStateHash() const {
     const std::uint64_t simulated = getSimulation().computeStateHash();
-    if (articulations.empty() && characters.empty()) {
+    if (articulations.empty() && characters.empty() && forceFields.empty()) {
         return simulated;
     }
 
@@ -683,6 +684,10 @@ std::uint64_t PhysicsWorld3D::computeStateHash() const {
 
     for (const Articulation3D* articulation : articulations) {
         articulation->mixState(hash);
+    }
+
+    for (const ForceField3D* field : forceFields) {
+        hash.mix(std::bit_cast<std::uint64_t>(field->time));
     }
 
     return hash.getValue();
@@ -718,6 +723,11 @@ void PhysicsWorld3D::save(WorldState3D& state) const {
     for (const TrackedVehicle3D* vehicle : trackedVehicles) {
         vehicle->writeState(state.vehicles);
     }
+
+    state.times.clear();
+    for (const ForceField3D* field : forceFields) {
+        state.times.push_back(field->time);
+    }
 }
 
 void PhysicsWorld3D::restore(const WorldState3D& state) {
@@ -732,8 +742,9 @@ void PhysicsWorld3D::restore(const WorldState3D& state) {
     }
 
     const std::size_t driven = wheeledVehicles.size() * WheeledVehicle3D::kStateSize + trackedVehicles.size() * TrackedVehicle3D::kStateSize;
-    if (state.layout != getSimulation().computeLayoutHash() || state.velocities.size() != characters.size() || state.articulations.size() != articulated || state.vehicles.size() != driven) {
-        throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.");
+    const bool sameHelpers = state.velocities.size() == characters.size() && state.articulations.size() == articulated && state.vehicles.size() == driven && state.times.size() == forceFields.size();
+    if (state.layout != getSimulation().computeLayoutHash() || !sameHelpers) {
+        throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters, articulations or force fields. Restore it into a world that holds the same ones, made in the same order.");
     }
 
     // What helpers keep in the world moves to the origin of the state with the bodies, which then take their places of the state.
@@ -761,6 +772,10 @@ void PhysicsWorld3D::restore(const WorldState3D& state) {
     for (TrackedVehicle3D* vehicle : trackedVehicles) {
         vehicle->readState(vehicles.first(TrackedVehicle3D::kStateSize));
         vehicles = vehicles.subspan(TrackedVehicle3D::kStateSize);
+    }
+
+    for (std::size_t index = 0; index < forceFields.size(); ++index) {
+        forceFields[index]->time = state.times[index];
     }
 
     for (Motion& motion : motions) {
