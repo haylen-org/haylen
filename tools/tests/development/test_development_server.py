@@ -298,6 +298,17 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         assert (message["files"], contents) == ([], [])
         assert server.scan() == ([], ["content/sprite.png"])
 
+    def test_a_file_that_an_editor_takes_away_to_write_it_again_never_goes_away_in_the_app(self, tmp_path, monkeypatch):
+        fixture = DevelopmentFixture(tmp_path, monkeypatch)
+        server = fixture.server()
+        module = fixture.folder / "source" / "level.lua"
+        module.unlink()
+        monkeypatch.setattr(fixture.context.clock, "sleep", lambda _seconds: fixture.write("source/level.lua", "return {edited = true}"))
+
+        assert server.scan() == ([], [])
+        monkeypatch.setattr(fixture.context.clock, "sleep", lambda _seconds: None)
+        assert server.scan() == (["source/level.lua"], [])
+
     def test_the_rules_of_the_app_watch_their_files_with_the_changes_since_the_package_that_it_received(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
         fixture.write("source/scripts/player.cs", "class Player {}", later=False)

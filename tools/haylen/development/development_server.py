@@ -260,16 +260,17 @@ class DevelopmentServer:
         return found
 
     def scan(self) -> tuple[list[str], list[str]]:
-        """Returns the watched files that changed and that went away since the last scan. The files that are still being written keep their stamps for the next scan, and the files that no rule names keep theirs for the first scan with a rule that does."""
+        """Returns the watched files that changed and that went away since the last scan. The files that are still being written, and the ones that an editor only took away to write them again, keep their stamps for the next scan, and the files that no rule names keep theirs for the first scan with a rule that does."""
         self.refresh_layout()
         current = self.snapshot()
         changed = sorted(path for path, stamp in current.items() if self.files.get(path) != stamp and self.is_watched(path))
         removed = sorted(path for path in self.files if path not in current and self.is_watched(path))
 
-        if changed:
+        if changed or removed:
             self.context.clock.sleep(DevelopmentServer.SETTLE_SECONDS)
             settled = self.snapshot()
             changed = [path for path in changed if settled.get(path) == current[path]]
+            removed = [path for path in removed if path not in settled]
 
         for path in changed:
             self.files[path] = current[path]
