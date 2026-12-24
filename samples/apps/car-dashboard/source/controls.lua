@@ -58,16 +58,27 @@ function Controls:change(zone, delta)
     self:showTemperature(zone)
 end
 
+function Controls.temperatureHint(zone)
+    return Text.format('%.1f °C', zone.setpoint, 0.1)
+end
+
+function Controls.seatHint(zone)
+    return zone.seat == 0 and 'Off' or Text.format('Level %d', zone.seat, 1)
+end
+
+function Controls:compassHint()
+    return self.map.northUp and 'North up' or 'Heading up'
+end
+
 function Controls:showTemperature(zone)
-    local value = Text.format('%.1f °C', zone.setpoint, 0.1)
-    self.gui:set(zone.id .. '-down', {accessibilityHint = value})
-    self.gui:set(zone.id .. '-up', {accessibilityHint = value})
+    local hint = Controls.temperatureHint(zone)
+    self.gui:set(zone.id .. '-down', {accessibilityHint = hint})
+    self.gui:set(zone.id .. '-up', {accessibilityHint = hint})
 end
 
 function Controls:heatSeat(zone)
     zone.seat = (zone.seat + 1) % 4
-    local status = zone.seat == 0 and 'Off' or Text.format('Level %d', zone.seat, 1)
-    self.gui:set(zone.id .. '-seat', {accessibilityHint = status})
+    self.gui:set(zone.id .. '-seat', {accessibilityHint = Controls.seatHint(zone)})
 end
 
 function Controls:toggleClimate(zone)
@@ -110,7 +121,7 @@ function Controls:build(layout)
         {id = 'minus', label = 'Zoom out', run = function() self.map:changeZoom(1 / 1.3) end},
         {id = 'compass', label = 'Change map orientation', run = function()
             self.map.northUp = not self.map.northUp
-            self.gui:set('map-compass', {accessibilityHint = self.map.northUp and 'North up' or 'Heading up'})
+            self.gui:set('map-compass', {accessibilityHint = self:compassHint()})
         end},
     }
     local offsets = {0, 63, 113, 175}
@@ -120,6 +131,7 @@ function Controls:build(layout)
         local options = {id = 'map-' .. action.id, icon = 'icons/' .. action.id .. '.svg', iconColor = 'text', style = self.round, accessibilityLabel = action.label, onClick = action.run}
         if action.id == 'compass' then
             options.iconColor = false
+            options.accessibilityHint = self:compassHint()
         end
         local height = (index == 2 or index == 3) and 50 or 54
         Controls.button(mapNodes, layout, options, mapX - 27, y - height * 0.5, 54, height)
@@ -162,9 +174,9 @@ function Controls:buildZone(nodes, layout, zone, rect, mirrored)
     local seatX = rect.x + (mirrored and 32 or 321) * gaps
     local y = rect.y + 39
     zone.x, zone.y, zone.first, zone.second, zone.seatX = center, y, first, second, seatX
-    local down = {id = zone.id .. '-down', icon = 'icons/minus.svg', accessibilityLabel = 'Decrease ' .. zone.label:lower() .. ' temperature', style = self.round, onClick = function() self:change(zone, -0.5) end}
-    local up = {id = zone.id .. '-up', icon = 'icons/plus.svg', accessibilityLabel = 'Increase ' .. zone.label:lower() .. ' temperature', style = self.round, onClick = function() self:change(zone, 0.5) end}
-    local seat = {id = zone.id .. '-seat', icon = 'icons/seat.svg', accessibilityLabel = zone.label .. ' seat heating', style = self.round, onClick = function() self:heatSeat(zone) end}
+    local down = {id = zone.id .. '-down', icon = 'icons/minus.svg', accessibilityLabel = 'Decrease ' .. zone.label:lower() .. ' temperature', accessibilityHint = Controls.temperatureHint(zone), style = self.round, onClick = function() self:change(zone, -0.5) end}
+    local up = {id = zone.id .. '-up', icon = 'icons/plus.svg', accessibilityLabel = 'Increase ' .. zone.label:lower() .. ' temperature', accessibilityHint = Controls.temperatureHint(zone), style = self.round, onClick = function() self:change(zone, 0.5) end}
+    local seat = {id = zone.id .. '-seat', icon = 'icons/seat.svg', accessibilityLabel = zone.label .. ' seat heating', accessibilityHint = Controls.seatHint(zone), style = self.round, onClick = function() self:heatSeat(zone) end}
     local automatic = {id = zone.id .. '-auto', text = zone.automatic and 'AUTO' or 'OFF', accessibilityLabel = zone.label .. ' automatic climate', style = self.autoStyle, onClick = function() self:toggleClimate(zone) end}
     Controls.button(nodes, layout, down, first - 27, y - 27, 54, 54)
     Controls.button(nodes, layout, up, second - 27, y - 27, 54, 54)
