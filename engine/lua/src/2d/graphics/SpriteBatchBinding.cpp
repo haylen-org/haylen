@@ -125,12 +125,14 @@ void SpriteBatchBinding::pushSpriteInstance(lua_State* L, const haylen::graphics
     lua_setfield(L, -2, "data");
 }
 
-void SpriteBatchBinding::readPartColors(lua_State* L, int table, haylen::graphics2d::SpriteBatch& batch, std::size_t index) {
+std::optional<haylen::graphics2d::PartColors> SpriteBatchBinding::readPartColors(lua_State* L, int table) {
+    std::optional<haylen::graphics2d::PartColors> colors;
     if (lua_getfield(L, table, "partColors") != LUA_TNIL) {
-        batch.setPartColors(index, lua::Stack::read<haylen::graphics2d::PartColors>(L, -1));
+        colors = lua::Stack::read<haylen::graphics2d::PartColors>(L, -1);
     }
 
     lua_pop(L, 1);
+    return colors;
 }
 
 std::size_t SpriteBatchBinding::checkIndex(lua_State* L, int index, const haylen::graphics2d::SpriteBatch& batch) {
@@ -145,14 +147,19 @@ std::size_t SpriteBatchBinding::checkFirst(lua_State* L, int index) {
     return static_cast<std::size_t>(first - 1);
 }
 
-// A sprite without a size takes the size of the texture it draws from.
+// A sprite without a size takes the size of the texture it draws from. The whole table reads before the batch changes, so a table that fails leaves the batch as it was.
 int SpriteBatchBinding::add(lua_State* L) {
     haylen::graphics2d::SpriteBatch& batch = lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const std::optional<haylen::graphics2d::SpriteData> data = readSpriteData(L, 2, batch.getTextures().size());
     const haylen::graphics::Texture& texture = batch.getTextures()[data ? data->texture : 0];
-    const std::size_t index = batch.add(lua::TypeConverter2D::readSpriteInstance(L, 2, texture, {}, {kPartColorFields, kDataFields}));
-    readPartColors(L, 2, batch, index);
+    const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter2D::readSpriteInstance(L, 2, texture, {}, {kPartColorFields, kDataFields});
+    const std::optional<haylen::graphics2d::PartColors> colors = readPartColors(L, 2);
+
+    const std::size_t index = batch.add(sprite);
+    if (colors) {
+        batch.setPartColors(index, *colors);
+    }
 
     if (data) {
         batch.setData(index, *data);
@@ -168,8 +175,13 @@ int SpriteBatchBinding::set(lua_State* L) {
     luaL_checktype(L, 3, LUA_TTABLE);
     const std::optional<haylen::graphics2d::SpriteData> data = readSpriteData(L, 3, batch.getTextures().size(), batch.getData(index));
     const haylen::graphics::Texture& texture = batch.getTextures()[data ? data->texture : batch.getData(index).texture];
-    batch.set(index, lua::TypeConverter2D::readSpriteInstance(L, 3, texture, batch.get(index), {kPartColorFields, kDataFields}));
-    readPartColors(L, 3, batch, index);
+    const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter2D::readSpriteInstance(L, 3, texture, batch.get(index), {kPartColorFields, kDataFields});
+    const std::optional<haylen::graphics2d::PartColors> colors = readPartColors(L, 3);
+
+    batch.set(index, sprite);
+    if (colors) {
+        batch.setPartColors(index, *colors);
+    }
 
     if (data) {
         batch.setData(index, *data);

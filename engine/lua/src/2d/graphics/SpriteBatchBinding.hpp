@@ -58,8 +58,8 @@ class SpriteBatchBinding final {
     // Kept from read to read on the frame thread, so a list of fields read every frame allocates nothing once it has grown.
     inline static std::vector<haylen::graphics2d::SpriteLayout::Field> layoutFields;
 
-    // Gives the sprite at an index of the batch the part colors of a sprite table that has them.
-    static void readPartColors(lua_State* L, int table, haylen::graphics2d::SpriteBatch& batch, std::size_t index);
+    // Returns the part colors of a sprite table that has them.
+    [[nodiscard]] static std::optional<haylen::graphics2d::PartColors> readPartColors(lua_State* L, int table);
     [[nodiscard]] static std::size_t checkIndex(lua_State* L, int index, const haylen::graphics2d::SpriteBatch& batch);
     [[nodiscard]] static std::size_t checkFirst(lua_State* L, int index);
 
