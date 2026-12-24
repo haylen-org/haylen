@@ -10,34 +10,39 @@
 
 namespace haylen::graphics2d {
 
-// A point that repeats the point before it adds no line, and a closed path ends with its first point again, so every line runs between two neighbors.
 TextPath2D::TextPath2D(std::span<const math::Vec2> polyline, bool closes) : closed(closes) {
     for (const math::Vec2 point : polyline) {
-        if (!std::isfinite(point.x) || !std::isfinite(point.y)) {
+        if (!point.isFinite()) {
             throw std::invalid_argument("The points of a text path must be finite numbers.");
         }
 
-        if (points.empty() || point != points.back()) {
-            points.push_back(point);
-        }
+        addLine(point);
     }
 
-    if (closed && points.size() > 1 && points.back() == points.front()) {
-        points.pop_back();
-    }
-    if (closed && !points.empty()) {
-        points.push_back(points.front());
+    // A closed path ends with its first point again, in the place of a last point that lies on it already.
+    if (closed && !points.empty() && !addLine(points.front())) {
+        points.back() = points.front();
     }
 
     if (points.size() < 2) {
         throw std::invalid_argument("A text path needs at least two different points, so its text has a line to follow.");
     }
 
-    lengths.reserve(points.size());
-    lengths.push_back(0.0F);
-    for (std::size_t index = 1; index < points.size(); ++index) {
-        lengths.push_back(lengths.back() + math::Vec2::distance(points[index - 1], points[index]));
+    if (!std::isfinite(getLength())) {
+        throw std::invalid_argument("The points of a text path lie too far apart for a length.");
     }
+}
+
+// Every line makes the path longer, so each distance along it lies on one line with a direction. A point that repeats the point before it, or lies too near it to change the length, adds none.
+bool TextPath2D::addLine(math::Vec2 end) {
+    const float length = points.empty() ? 0.0F : lengths.back() + math::Vec2::distance(points.back(), end);
+    if (!points.empty() && !(length > lengths.back())) {
+        return false;
+    }
+
+    points.push_back(end);
+    lengths.push_back(length);
+    return true;
 }
 
 TextPath2D TextPath2D::fromSpline(const math::Spline2D& spline, float tolerance) {

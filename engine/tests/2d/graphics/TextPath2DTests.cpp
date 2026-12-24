@@ -73,10 +73,29 @@ TEST(TextPath2DTest, FollowsTheCurvesOfPathsAndSplines) {
     EXPECT_NEAR(spline.getLength(), loop.getLength(), 0.05F);
 }
 
+// A line too short to change the length of a long path, such as the last step of a curve, has no direction and leaves the path.
+TEST(TextPath2DTest, DropsALineTooShortForItsLength) {
+    const std::array<math::Vec2, 4> points{math::Vec2{0.0F, 0.0F}, math::Vec2{1e6F, 0.0F}, math::Vec2{1e6F, 1e-3F}, math::Vec2{1e6F, 1e6F}};
+    const TextPath2D path(points);
+    EXPECT_EQ(path.getPoints().size(), 3U);
+    EXPECT_EQ(path.getFrame(1e6F).tangent, math::Vec2(0.0F, 1.0F));
+
+    const std::array<math::Vec2, 4> loop{math::Vec2{0.0F, 0.0F}, math::Vec2{1e6F, 0.0F}, math::Vec2{1e6F, 1e6F}, math::Vec2{0.0F, 1e-3F}};
+    const TextPath2D closed(loop, true);
+    EXPECT_EQ(closed.getPoints().size(), 4U);
+    EXPECT_EQ(closed.getPoints().back(), closed.getPoints().front());
+}
+
 // Points without length, a value that is not finite and a path of several outlines give text no line to follow.
 TEST(TextPath2DTest, RefusesWhatHasNoLineToFollow) {
     const std::array<math::Vec2, 2> same{math::Vec2{3.0F, 4.0F}, math::Vec2{3.0F, 4.0F}};
     EXPECT_THROW(TextPath2D{same}, std::invalid_argument);
+
+    // Points so near that their distance is zero, and so far apart that it has no number.
+    const std::array<math::Vec2, 2> near{math::Vec2{0.0F, 0.0F}, math::Vec2{1e-30F, 0.0F}};
+    EXPECT_THROW(TextPath2D{near}, std::invalid_argument);
+    const std::array<math::Vec2, 2> far{math::Vec2{-3e38F, 0.0F}, math::Vec2{3e38F, 0.0F}};
+    EXPECT_THROW(TextPath2D{far}, std::invalid_argument);
 
     const std::array<math::Vec2, 2> line{math::Vec2{0.0F, 0.0F}, math::Vec2{1.0F, 0.0F}};
     TextPath2D path(line);

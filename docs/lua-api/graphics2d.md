@@ -5305,6 +5305,7 @@ These messages come from the functions and methods of the module, besides the er
 | `A text path needs at least two different points, so its text has a line to follow.` | A text path got fewer than two different points. |
 | `A text path follows one outline of a path, and this path has <count>.` | A text path got a path with no outline or with several. |
 | `The points of a text path must be finite numbers.` | A text path got a point that is not a finite number. |
+| `The points of a text path lie too far apart for a length.` | The length of a text path is past the range of the numbers. |
 | `The offset and the distance of a text path must be finite numbers.` | A text path got an `offset` or a `distance` that is not a finite number. |
 | `A render target canvas needs a valid render target.` | The target of `graphics2d.beginTarget` is not valid. |
 | `A canvas draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...` | The first color of the target of `graphics2d.beginTarget` is in a format the device does not blend into. |

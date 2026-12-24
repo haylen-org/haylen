@@ -28,7 +28,7 @@ class TextPath2D final {
         math::Vec2 tangent{1.0F, 0.0F};
     };
 
-    // Takes the polyline through the points, which closes back to its first point when it is closed. Throws `std::invalid_argument` for a point that is not finite and for points that cover no length.
+    // Takes the polyline through the points, which closes back to its first point when it is closed. Throws `std::invalid_argument` for a point that is not finite and for points that cover no length or one past the range of the numbers.
     explicit TextPath2D(std::span<const math::Vec2> polyline, bool closes = false);
 
     // Follow a spline or the one outline of a path, within the tolerance of their curves and arcs. Throw `std::invalid_argument` for a tolerance that is not positive and finite, and for a path without exactly one outline.
@@ -79,6 +79,9 @@ class TextPath2D final {
     static constexpr float kTolerance = 0.1F;
 
   private:
+    // Adds the line from the last point to the end and tells whether it made the path longer.
+    bool addLine(math::Vec2 end);
+
     // The line that holds a distance of the path from 0 to its length.
     [[nodiscard]] std::size_t findLine(float along) const noexcept;
     static float requireFinite(float value);
