@@ -10,6 +10,13 @@ struct PaintStats {
     std::uint32_t records = 0;
     std::uint32_t kept = 0;
     std::uint32_t highlights = 0;
+
+    PaintStats& operator+=(const PaintStats& other) noexcept {
+        records += other.records;
+        kept += other.kept;
+        highlights += other.highlights;
+        return *this;
+    }
 };
 
 } // namespace haylen::ui

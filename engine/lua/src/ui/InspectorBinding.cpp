@@ -14,11 +14,14 @@
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
+#include "ui/SurfaceBinding.hpp"
 #include "ui/UiBinding.hpp"
 
 namespace haylen::lua::ui {
@@ -226,17 +229,33 @@ int InspectorBinding::focusPath(lua_State* L) {
     return 1;
 }
 
-// Returns the targets that the search of the focus saw in the last frame, each `{gui, id, item, part, bounds, focused, playArea, shown, editable}`.
+// Returns the targets that the search of the focus saw in the last frame, those of the screen and then those of every surface, each `{gui, surface, id, item, part, bounds, focused, playArea, shown, editable}`.
 int InspectorBinding::focusTargets(lua_State* L) {
-    haylen::ui::Ui& plugin = UiBinding::getUi(L);
-    const haylen::ui::Context& context = plugin.getContext();
-    std::vector<haylen::ui::FocusNavigator::DrawnTarget> targets;
-    plugin.getFocus().collectTargets(targets);
+    std::vector<haylen::ui::Ui::View> views;
+    UiBinding::getUi(L).collectViews(views);
+    lua_newtable(L);
+    for (const haylen::ui::Ui::View& view : views) {
+        addTargets(L, view);
+    }
 
-    lua_createtable(L, static_cast<int>(targets.size()), 0);
-    lua_Integer index = 0;
+    return 1;
+}
+
+// Appends the targets of the screen or of a surface to the list at the top of the stack.
+void InspectorBinding::addTargets(lua_State* L, const haylen::ui::Ui::View& view) {
+    const haylen::ui::Ui& plugin = UiBinding::getUi(L);
+    const haylen::ui::Context& context = *view.context;
+    std::vector<haylen::ui::FocusNavigator::DrawnTarget> targets;
+    context.getFocus().collectTargets(targets);
+
+    auto index = static_cast<lua_Integer>(lua_rawlen(L, -1));
     for (const haylen::ui::FocusNavigator::DrawnTarget& target : targets) {
-        lua_createtable(L, 0, 9);
+        lua_createtable(L, 0, 10);
+        if (view.surface) {
+            lua::Userdata::emplace<haylen::ui::Surface>(L, view.surface);
+            lua_setfield(L, -2, "surface");
+        }
+
         UiBinding::pushGui(L, plugin.findMounted(target.gui));
         lua_setfield(L, -2, "gui");
         for (const auto& [key, value] : {std::pair{"id", target.node}, std::pair{"item", target.item}, std::pair{"part", target.part}}) {
@@ -255,8 +274,6 @@ int InspectorBinding::focusTargets(lua_State* L) {
 
         lua_rawseti(L, -2, ++index);
     }
-
-    return 1;
 }
 
 // Returns the events that the nodes reported while the inspector inspected, the oldest first, each `{frame, kind, id, name, value, item, index}`.
@@ -295,10 +312,7 @@ int InspectorBinding::clearEventLog(lua_State* L) {
 
 // Returns the counters of the last frame as `{layout, style, paint}`.
 int InspectorBinding::counters(lua_State* L) {
-    const haylen::ui::Context& context = UiBinding::getUi(L).getContext();
-    const haylen::ui::LayoutStats& layout = context.getLastLayoutStats();
-    const haylen::ui::StyleStats& style = context.getLastStyleStats();
-    const haylen::ui::PaintStats& paint = context.getLastPaintStats();
+    const auto [layout, style, paint] = UiBinding::getUi(L).getLastStats();
     lua_createtable(L, 0, 3);
 
     lua_createtable(L, 0, 4);

@@ -4276,7 +4276,7 @@ print('Text draws at ' .. scale .. ' times its size.')
 
 ### Inspecting GUIs
 
-These functions show the development tools what the GUIs hold, so a tool or a test finds why a node sits where it sits, looks the way it looks or takes the focus. The [developer tools guide](../tools/developer-tools.md#the-gui-inspector) explains how to use them. The tree and the style of one GUI come from its methods [`gui:inspect`](#guiinspect) and [`gui:inspectStyle`](#guiinspectstyleid). Sizes and positions are in the design coordinates of screen canvases, like `gui:bounds`. A UI that nobody inspects records nothing, so these tools cost nothing until they are on.
+These functions show the development tools what the GUIs hold, so a tool or a test finds why a node sits where it sits, looks the way it looks or takes the focus. The [developer tools guide](../tools/developer-tools.md#the-gui-inspector) explains how to use them. The tree and the style of one GUI come from its methods [`gui:inspect`](#guiinspect) and [`gui:inspectStyle`](#guiinspectstyleid). They cover the GUIs of the screen and those of every [surface](#surface). Sizes and positions are in the design coordinates of screen canvases or in the UI units of the surface of the GUI, like `gui:bounds`. A UI that nobody inspects records nothing, so these tools cost nothing until they are on.
 
 #### ui.setInspecting(inspecting)
 
@@ -4338,7 +4338,7 @@ end
 
 #### ui.focusTargets()
 
-Returns the controls that the focus could move to in the last frame, in the order they drew. Each target is a table with its `gui`, the `id` of its node, the `item` and the `part` of a collection cell, its `bounds`, and the booleans `focused` for the target that holds the focus, `playArea` for a [play area](#uiplayareaproperties), `shown` for a target that the screen shows and `editable` for a field that takes text. A tool draws them to show where the arrows, the gamepad and the remote can go.
+Returns the controls that the focus could move to in the last frame, those of the screen and then those of every [surface](#surface) that drew, in the order they drew. Each target is a table with its `gui`, its `surface`, which is `nil` on the screen, the `id` of its node, the `item` and the `part` of a collection cell, its `bounds`, and the booleans `focused` for the target that holds the focus, `playArea` for a [play area](#uiplayareaproperties), `shown` for a target that the screen shows and `editable` for a field that takes text. A tool draws them to show where the arrows, the gamepad and the remote can go.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4729,6 +4729,7 @@ Returns a [`Surface`](#surface), a place besides the screen where GUIs draw, wit
 | `scale` | number | `1` | The pixels of one UI unit, so a surface of 400 by 200 pixels at the scale 2 lays its GUIs out in 200 by 100 units. |
 | `safeInsets` | number or table | `0` | The insets of the safe area in UI units, one number for every side or a table with `left`, `top`, `right` and `bottom`, where the GUIs of the `'safe'` placement lay out. |
 | `mipmaps` | boolean | `false` | Whether the target keeps [mipmaps](../graphics/rendering.md#render-targets), which follow each draw, so a mesh that shows it small or from the side samples it cleanly. |
+| `name` | string | `''` | The name that the development tools show the surface by, as [`surface.name`](#surfacename) describes. |
 | `clearColor` | color | transparent, or the clear color of the output | The color that the target clears to before the GUIs draw. |
 | `decorative` | boolean | `false` | Whether screen readers leave the GUIs of the surface out, as [`surface.decorative`](#surfacedecorative) describes. |
 | `output` | [`Output`](display.md#output) | none | The output that the surface shows, which takes no `width`, `height`, `scale`, `safeInsets` or `mipmaps`. |
@@ -7175,6 +7176,10 @@ terminal.focused = true
 #### surface.clearColor
 
 A readable and writable color that the target clears to before the GUIs draw.
+
+#### surface.name
+
+A readable and writable string, empty at first, or the `name` option of `ui.newSurface`. The [developer console](debug.md#console) names the surface by it, such as `GUI 2 on the surface "door panel"` in the answer of `guiTree`, and by its size without one.
 
 #### surface.decorative
 

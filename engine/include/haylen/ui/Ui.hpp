@@ -46,8 +46,12 @@
 #include "haylen/ui/input/InputRouter.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/layers/LayerStack.hpp"
+#include "haylen/ui/layout/LayoutStats.hpp"
+#include "haylen/ui/paint/PaintStats.hpp"
 #include "haylen/ui/paint/Panes.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
+#include "haylen/ui/style/StyleStats.hpp"
+#include "haylen/ui/tools/GuiInspector.hpp"
 
 namespace haylen::core {
 class Scene;
@@ -204,6 +208,23 @@ class Ui final {
     // The surface that a GUI is mounted on, or null for a GUI of the screen, and the context it draws with, whose units its bounds are in.
     [[nodiscard]] const ui::Surface* findSurface(const ui::Gui& gui) const;
     [[nodiscard]] ui::Context& getContext(const ui::Gui& gui);
+
+    // A place where GUIs drew in the last frame, the screen, which has no surface, or a surface, with the context that they draw with.
+    struct View {
+        ui::Context* context = nullptr;
+        std::shared_ptr<ui::Surface> surface;
+    };
+
+    // Replaces the list by the screen and then every surface that drew in the last frame, in the order they were made.
+    void collectViews(std::vector<View>& out) const;
+
+    // What the layout, the style and the paint of the GUIs of the screen and of every surface that shows did in the last frame.
+    struct FrameStats {
+        ui::LayoutStats layout;
+        ui::StyleStats style;
+        ui::PaintStats paint;
+    };
+    [[nodiscard]] FrameStats getLastStats() const;
 
     // Throws `std::invalid_argument` for a region whose GUI is not mounted or has no node with the id.
     void checkRegion(const ui::Region& region) const;
@@ -409,6 +430,7 @@ class Ui final {
 
     std::unique_ptr<ui::ComponentRegistry> components;
     ui::DragSession drag;
+    ui::GuiInspector inspector;
     ui::Panes panes;
     ui::ItemStack items;
     ui::FocusNavigator focus{drag, panes, items};

@@ -129,7 +129,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     counts.bodies3d = aliveOf("PhysicsBody3D");
     counts.contacts2d = aliveOf("PhysicsContact2D");
     counts.particles2d = aliveOf("Particle");
-    layout = engine.getService<ui::Ui>().getContext().getLastLayoutStats();
+    layout = engine.getService<ui::Ui>().getLastStats().layout;
 }
 
 std::size_t Stats::countScenes(const core::Engine& engine) {

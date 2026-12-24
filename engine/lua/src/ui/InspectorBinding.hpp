@@ -3,6 +3,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/motion/Transition.hpp"
 
@@ -31,6 +32,7 @@ class InspectorBinding final {
     static int clearEventLog(lua_State* L);
     static int counters(lua_State* L);
 
+    static void addTargets(lua_State* L, const haylen::ui::Ui::View& view);
     static void pushStates(lua_State* L, const haylen::ui::InteractionState& states);
     static void pushConstraints(lua_State* L, const haylen::ui::Context& context, const haylen::ui::Constraints& constraints);
     static void pushAxis(lua_State* L, haylen::ui::Constraints::Mode mode, float minimum, float maximum, float scale);

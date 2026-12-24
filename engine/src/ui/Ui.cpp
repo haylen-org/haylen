@@ -173,7 +173,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .runtimes = [&engine](std::uint64_t id) { return findRuntime(engine, id); },
         .formatter = formatter,
     };
-    context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.findClient<localization::CatalogsClient>(), engine.getService<input::Input>(), engine.getJobs(), contextSources, engine.getService<haylen::text::TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, drag, items, inspector, engine.findClient<localization::CatalogsClient>(), engine.getService<input::Input>(), engine.getJobs(), contextSources, engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
     nativeViewsService = nativeViewsClient;
     nativeViews = std::make_unique<ui::NativeViewCompositor>(engine, nativeViewsClient, ui::NativeViewCompositor::Destination{}, nativeViewNumbers);
@@ -442,6 +442,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     guiLayer->configure(backend->getPointsPerUnit(), longPressDuration);
 
     noticeLayoutSources();
+    inspector.beginFrame();
     context->beginFrame(elapsed, delta);
     images->beginFrame();
 
@@ -829,7 +830,7 @@ std::shared_ptr<ui::Surface> Ui::createSurface(const ui::Surface::Options& optio
     }
 
     auto surface = std::make_shared<ui::Surface>(owner->getGraphics(), options);
-    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, contextSources, shownTheme, ui::SurfaceRunner::Views{.service = nativeViewsService, .numbers = nativeViewNumbers}));
+    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, inspector, contextSources, shownTheme, ui::SurfaceRunner::Views{.service = nativeViewsService, .numbers = nativeViewNumbers}));
     return surface;
 }
 
@@ -845,7 +846,7 @@ std::shared_ptr<ui::Surface> Ui::createSurface(std::shared_ptr<platform::Output>
     }
 
     auto surface = std::make_shared<ui::Surface>(owner->getGraphics(), std::move(output));
-    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, contextSources, shownTheme, ui::SurfaceRunner::Views{.service = nativeViewsService, .numbers = nativeViewNumbers}));
+    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, inspector, contextSources, shownTheme, ui::SurfaceRunner::Views{.service = nativeViewsService, .numbers = nativeViewNumbers}));
     return surface;
 }
 
@@ -1039,6 +1040,42 @@ void Ui::collectMounted(std::vector<std::shared_ptr<ui::Gui>>& out) const {
     for (const std::shared_ptr<ui::GuiHost::Mounted>& entry : host->getGuis()) {
         out.push_back(entry->gui);
     }
+}
+
+void Ui::collectViews(std::vector<View>& out) const {
+    out.clear();
+    if (!context) {
+        return;
+    }
+
+    out.push_back({.context = context.get()});
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        if (runner->isDrawing()) {
+            out.push_back({.context = &runner->getContext(), .surface = runner->getSurface()});
+        }
+    }
+}
+
+Ui::FrameStats Ui::getLastStats() const {
+    FrameStats stats;
+    // clang-format off
+    const auto add = [&stats](const ui::Context& view) {
+        stats.layout += view.getLastLayoutStats();
+        stats.style += view.getLastStyleStats();
+        stats.paint += view.getLastPaintStats();
+    };
+    // clang-format on
+    if (context) {
+        add(*context);
+    }
+
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        if (runner->isDrawing()) {
+            add(runner->getContext());
+        }
+    }
+
+    return stats;
 }
 
 bool Ui::isComplete(const ui::Gui& gui) const {

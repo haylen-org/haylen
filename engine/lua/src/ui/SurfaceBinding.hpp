@@ -38,7 +38,7 @@ class SurfaceBinding final {
     static void readPointerOptions(const lua::Options& fields, haylen::ui::PointerEvent& event);
 
   private:
-    static constexpr std::array<std::string_view, 9> kOptions{"width", "height", "scale", "safeInsets", "mipmaps", "clearColor", "decorative", "output", "owner"};
+    static constexpr std::array<std::string_view, 10> kOptions{"name", "width", "height", "scale", "safeInsets", "mipmaps", "clearColor", "decorative", "output", "owner"};
     static constexpr std::array<std::string_view, 5> kShapeOptions{"width", "height", "scale", "safeInsets", "mipmaps"};
 
     static void readShape(const lua::Options& fields, haylen::ui::Surface::Options& options);
@@ -57,6 +57,8 @@ class SurfaceBinding final {
     static int mipmaps(lua_State* L);
     static int visible(lua_State* L);
     static int setVisible(lua_State* L);
+    static int name(lua_State* L);
+    static int setName(lua_State* L);
     static int decorative(lua_State* L);
     static int setDecorative(lua_State* L);
     static int screenCorners(lua_State* L);

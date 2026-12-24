@@ -205,6 +205,7 @@ void GuiInspector::setInspecting(bool value) {
 }
 
 void GuiInspector::beginFrame() {
+    ++frame;
     recorded.swap(recording);
     recording.clear();
 }
@@ -271,7 +272,7 @@ void GuiInspector::drawLayoutBounds(Context& context, std::size_t first) const {
 }
 
 // An event keeps its fields as the type registry describes them, so the log outlives the queue that held the event.
-void GuiInspector::logEvent(std::uint64_t frame, std::string_view kind, const NodeEvent& event) {
+void GuiInspector::logEvent(std::string_view kind, const NodeEvent& event) {
     if (!inspecting) {
         return;
     }

@@ -106,4 +106,32 @@ TEST_F(InspectorTest, ShowsTheFocusTheEventsAndTheCountersOfTheFrame) {
     EXPECT_EQ(getFixture().lua("return #ui.eventLog() .. ' ' .. tostring(ui.focusPath() ~= nil)"), "0 true");
 }
 
+// The GUIs of a surface show in the inspector as those of the screen do, with the surface that they are on.
+TEST_F(InspectorTest, ShowsTheGuisOfASurface) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        surface = ui.newSurface({width = 200, height = 100, name = 'door panel'})
+        panel = ui.mount(ui.column{ui.button{id = 'open', text = 'Open', width = 80, height = 40}}, {surface = surface, placement = 'screen'})
+        ui.setInspecting(true)
+    )");
+    // clang-format on
+    frames(3);
+    EXPECT_EQ(getFixture().lua("return tostring(panel:inspect()[2].clip ~= nil) .. ' ' .. tostring(ui.counters().paint.records + ui.counters().paint.kept > 0)"), "true true");
+    // clang-format off
+    EXPECT_EQ(getFixture().lua(R"(
+        for _, target in ipairs(ui.focusTargets()) do
+            if target.gui == panel then
+                return target.id .. ' ' .. target.surface.name .. ' ' .. target.bounds.width
+            end
+        end
+    )"), "open door panel 80.0");
+    // clang-format on
+
+    getFixture().runLua("surface:pointer('down', 20, 20) surface:pointer('up', 20, 20)");
+    frames(2);
+    EXPECT_EQ(getFixture().lua("local log = ui.eventLog() return #log > 0 and log[#log].id"), "open");
+    EXPECT_NE(getFixture().lua("return select(2, require('haylen.debug').runCommand('guiTree'))").find("on the surface \"door panel\""), std::string::npos);
+}
+
 } // namespace haylen::lua::ui

@@ -10,6 +10,13 @@ struct StyleStats {
     std::uint32_t changes = 0;
     std::uint32_t resolves = 0;
     std::uint32_t cacheHits = 0;
+
+    StyleStats& operator+=(const StyleStats& other) noexcept {
+        changes += other.changes;
+        resolves += other.resolves;
+        cacheHits += other.cacheHits;
+        return *this;
+    }
 };
 
 } // namespace haylen::ui

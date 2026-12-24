@@ -29,9 +29,9 @@
 namespace haylen::ui {
 
 // The native views of a surface of an output lie in the window of the output, and a surface of a render target, which no window holds, shows them only as pictures.
-SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime owner, DragSession& drag, const Context::Sources& sources, const Theme& theme, Views views) : surface(std::move(shown)), lifetime(std::move(owner)), accessibility(engine.getAccessibility()), backend(panes, engine.getWindow(), engine.getSystem()), focus(drag, panes, items), guiLayer(std::make_shared<GuiLayer>(backend, focus)), router(layers) {
+SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime owner, DragSession& drag, GuiInspector& inspector, const Context::Sources& sources, const Theme& theme, Views views) : surface(std::move(shown)), lifetime(std::move(owner)), accessibility(engine.getAccessibility()), backend(panes, engine.getWindow(), engine.getSystem()), focus(drag, panes, items), guiLayer(std::make_shared<GuiLayer>(backend, focus)), router(layers) {
     layers.add(guiLayer);
-    context = std::make_unique<Context>(backend, focus, drag, items, engine.findClient<localization::CatalogsClient>(), engine.getService<input::Input>(), engine.getJobs(), sources, engine.getService<text::TextPlugin>().getRegistry());
+    context = std::make_unique<Context>(backend, focus, drag, items, inspector, engine.findClient<localization::CatalogsClient>(), engine.getService<input::Input>(), engine.getJobs(), sources, engine.getService<text::TextPlugin>().getRegistry());
     context->setTheme(theme);
     const std::shared_ptr<platform::Output>& output = surface->getOutput();
     const NativeViewCompositor::Destination destination = output ? NativeViewCompositor::Destination{.kind = NativeViewCompositor::Destination::Kind::Output, .output = output->getId()} : NativeViewCompositor::Destination{.kind = NativeViewCompositor::Destination::Kind::Target};

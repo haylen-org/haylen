@@ -45,7 +45,7 @@ Context::EventRedirect::~EventRedirect() {
     context.redirect = previous;
 }
 
-Context::Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, localization::CatalogsClient textCatalogs, const input::Input& devices, core::JobSystem& jobSystem, Sources contextSources, std::shared_ptr<text::RichTextRegistry> registry) : backend(uiBackend), focus(focusNavigator), drag(dragSession), items(itemStack), catalogs(textCatalogs), input(devices), jobs(jobSystem), sources(std::move(contextSources)), textRegistry(std::move(registry)) {}
+Context::Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, GuiInspector& guiInspector, localization::CatalogsClient textCatalogs, const input::Input& devices, core::JobSystem& jobSystem, Sources contextSources, std::shared_ptr<text::RichTextRegistry> registry) : backend(uiBackend), focus(focusNavigator), drag(dragSession), items(itemStack), inspector(guiInspector), catalogs(textCatalogs), input(devices), jobs(jobSystem), sources(std::move(contextSources)), textRegistry(std::move(registry)) {}
 
 template <typename Value, typename FromStyle, typename FromTheme> Value Context::resolve(const FromStyle& fromStyle, const FromTheme& fromTheme) const {
     for (auto layer = layers.rbegin(); layer != layers.rend(); ++layer) {
@@ -571,7 +571,6 @@ void Context::beginFrame(double now, float delta) noexcept {
     styleStats = {};
     lastPaintStats = paintStats;
     paintStats = {};
-    inspector.beginFrame();
     handover.clear();
     messages.beginFrame();
     time = now;

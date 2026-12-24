@@ -43,6 +43,7 @@ namespace haylen::ui {
 class AccessibilityTree;
 class ComponentRegistry;
 class DragSession;
+class GuiInspector;
 class NativeViewCompositor;
 
 // Runs the frames of the UI on one surface, with a backend, a context, a focus navigator, a layer of GUIs, an input router and the views of touch editing of its own, so the GUIs of the surface lay out in its area, keep their own focus and hear the pointers of the surface alone, while they share the theme, the pictures, the fonts and the drag of the UI.
@@ -66,7 +67,7 @@ class SurfaceRunner final {
         std::uint64_t& numbers;
     };
 
-    SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime lifetime, DragSession& drag, const Context::Sources& sources, const Theme& theme, Views views);
+    SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime lifetime, DragSession& drag, GuiInspector& inspector, const Context::Sources& sources, const Theme& theme, Views views);
     ~SurfaceRunner();
 
     SurfaceRunner(const SurfaceRunner&) = delete;
@@ -79,6 +80,11 @@ class SurfaceRunner final {
     // Whether the surface ended, as the app closed it or its owner ended.
     [[nodiscard]] bool isEnded() const noexcept {
         return surface->isClosed() || lifetime.isEnded();
+    }
+
+    // Whether the surface draws in the frame, which one that nobody sees or whose output does not show leaves out.
+    [[nodiscard]] bool isDrawing() const noexcept {
+        return drawing;
     }
 
     [[nodiscard]] Context& getContext() noexcept {

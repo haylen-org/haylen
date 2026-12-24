@@ -238,7 +238,7 @@ class Context final {
         localization::FormatterClient formatter;
     };
 
-    Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, localization::CatalogsClient textCatalogs, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
+    Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, GuiInspector& guiInspector, localization::CatalogsClient textCatalogs, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
 
     // The active theme, which every node reads from unless a node around it gives a theme or a style of its own.
     void setTheme(const Theme& value) noexcept {
@@ -583,7 +583,7 @@ class Context final {
         }
 
         if (inspector.isInspecting()) {
-            inspector.logEvent(frame, component.getKind(), queue[queue.size() - 1]);
+            inspector.logEvent(component.getKind(), queue[queue.size() - 1]);
         }
     }
 
@@ -699,7 +699,7 @@ class Context final {
         PaintStats paint;
     };
 
-    // The inspector of the GUIs, which the development tools read.
+    // The inspector of the GUIs, which the screen and every surface share and the development tools read.
     [[nodiscard]] GuiInspector& getInspector() noexcept {
         return inspector;
     }
@@ -850,6 +850,7 @@ class Context final {
     FocusNavigator& focus;
     DragSession& drag;
     ItemStack& items;
+    GuiInspector& inspector;
     localization::CatalogsClient catalogs;
     std::array<TextValue, EngineTexts::kCount> engineTexts = EngineTexts::toValues();
     const input::Input& input;
@@ -895,7 +896,6 @@ class Context final {
     StyleStats lastStyleStats;
     PaintStats paintStats;
     PaintStats lastPaintStats;
-    GuiInspector inspector;
     GuiHandover handover;
     std::uint64_t layoutRevision = 1;
     math::Vec2 screenDensity;

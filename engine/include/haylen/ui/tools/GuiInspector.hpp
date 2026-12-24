@@ -27,7 +27,7 @@ class Context;
 class Gui;
 class NodeEvent;
 
-// Shows the development tools what the GUIs hold: the tree of a GUI with the place, the clip, the room and the states of every node, the style of a node with the layer and the block that gave each value and the transitions in progress, the path of the focus, and the events of the last frames. While it inspects, the nodes record where they draw and the events they report, and while the layout bounds show, every GUI draws the bounds, the margins, the paddings and the clips of its nodes over itself, so a UI that nobody inspects pays nothing.
+// Shows the development tools what the GUIs hold: the tree of a GUI with the place, the clip, the room and the states of every node, the style of a node with the layer and the block that gave each value and the transitions in progress, the path of the focus, and the events of the last frames. While it inspects, the nodes record where they draw and the events they report, and while the layout bounds show, every GUI draws the bounds, the margins, the paddings and the clips of its nodes over itself, so a UI that nobody inspects pays nothing. One inspector serves the screen and every surface of the UI.
 class GuiInspector final {
   public:
     // The events that the log keeps, the newest ones.
@@ -76,7 +76,7 @@ class GuiInspector final {
         std::vector<Motion> motions{};
     };
 
-    // An event a node reported while the inspector inspected: the frame, the kind and the id of the node, the name that Lua hears it by, its fields, and the item and its place for an event of a collection cell.
+    // An event a node reported while the inspector inspected: the frame of the UI, the kind and the id of the node, the name that Lua hears it by, its fields, and the item and its place for an event of a collection cell.
     struct Event {
         std::uint64_t frame = 0;
         std::string kind;
@@ -115,7 +115,7 @@ class GuiInspector final {
         return inspecting || layoutBoundsVisible;
     }
 
-    // Keeps what the nodes recorded in the frame that ends for the nodes that did not draw yet, and starts the record of the next one.
+    // Starts a frame of the UI: keeps what the nodes recorded in the frame that ends for the nodes that did not draw yet, and starts the record of the next one.
     void beginFrame();
 
     // Records where a node draws its bounds in the units of the nodes being drawn, while it records.
@@ -128,7 +128,7 @@ class GuiInspector final {
     void drawLayoutBounds(Context& context, std::size_t first) const;
 
     // Adds an event that a node of the kind reported to the log while it inspects.
-    void logEvent(std::uint64_t frame, std::string_view kind, const NodeEvent& event);
+    void logEvent(std::string_view kind, const NodeEvent& event);
     [[nodiscard]] const std::deque<Event>& getEvents() const noexcept {
         return events;
     }
@@ -171,6 +171,7 @@ class GuiInspector final {
 
     bool inspecting = false;
     bool layoutBoundsVisible = false;
+    std::uint64_t frame = 0;
     std::vector<Drawn> recording;
     std::vector<Drawn> recorded;
     std::deque<Event> events;

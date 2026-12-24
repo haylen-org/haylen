@@ -11,6 +11,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/layout/LayoutStats.hpp"
 #include "haylen/ui/paint/PaintStats.hpp"
@@ -20,7 +21,7 @@
 
 namespace haylen::debug {
 
-// Each node takes one line, indented by its depth, with its kind, its id, its bounds in UI units, the states it holds and how many times it recorded its paint.
+// Each GUI says the surface it is on, whose units its bounds are in, and each node takes one line, indented by its depth, with its kind, its id, its bounds in UI units, the states it holds and how many times it recorded its paint.
 std::string GuiCommands::describeTree(ui::Ui& ui) {
     std::vector<std::shared_ptr<ui::Gui>> guis;
     ui.collectMounted(guis);
@@ -28,11 +29,11 @@ std::string GuiCommands::describeTree(ui::Ui& ui) {
         return "No GUI is mounted.";
     }
 
-    ui::Context& context = ui.getContext();
     std::vector<ui::GuiInspector::Node> nodes;
     std::string text;
     for (std::size_t index = 0; index < guis.size(); ++index) {
-        appendLine(text, std::format("GUI {}", index + 1));
+        ui::Context& context = ui.getContext(*guis[index]);
+        appendLine(text, std::format("GUI {}{}", index + 1, describeSurface(ui.findSurface(*guis[index]))));
         context.getInspector().collectNodes(context, *guis[index], nodes);
         for (const ui::GuiInspector::Node& node : nodes) {
             std::string states;
@@ -67,7 +68,7 @@ std::string GuiCommands::describeStyle(ui::Ui& ui, std::string_view id) {
             continue;
         }
 
-        const ui::GuiInspector::NodeStyle style = ui::GuiInspector::inspectStyle(ui.getContext(), *node);
+        const ui::GuiInspector::NodeStyle style = ui::GuiInspector::inspectStyle(ui.getContext(*gui), *node);
         std::string text = std::format("The node \"{}\" resolves its style for \"{}\".", id, style.key.empty() ? "base" : style.key);
         for (const ui::GuiInspector::StyleValue& value : style.values) {
             const std::string part = value.part.empty() ? std::string() : value.part + ".";
@@ -104,16 +105,30 @@ std::string GuiCommands::describeFocus(ui::Ui& ui) {
         text += ".";
     }
 
+    std::vector<ui::Ui::View> views;
+    ui.collectViews(views);
     std::vector<ui::FocusNavigator::DrawnTarget> targets;
-    focus.collectTargets(targets);
-    appendLine(text, std::format("The search of the focus saw {} targets.", targets.size()));
-    for (const ui::FocusNavigator::DrawnTarget& target : targets) {
-        const math::Rect2D& bounds = target.bounds;
-        const std::string item = target.item.empty() ? std::string() : std::format(", item \"{}\"", target.item);
-        appendLine(text, std::format("  \"{}\"{} at {:g}, {:g}, {:g} by {:g}{}{}{}", target.node, item, bounds.x, bounds.y, bounds.width, bounds.height, target.focused ? ", focused" : "", target.play ? ", play area" : "", target.shown ? "" : ", out of view"));
+    for (const ui::Ui::View& view : views) {
+        view.context->getFocus().collectTargets(targets);
+        appendLine(text, std::format("The search of the focus saw {} targets{}.", targets.size(), describeSurface(view.surface.get())));
+        for (const ui::FocusNavigator::DrawnTarget& target : targets) {
+            const math::Rect2D& bounds = target.bounds;
+            const std::string item = target.item.empty() ? std::string() : std::format(", item \"{}\"", target.item);
+            appendLine(text, std::format("  \"{}\"{} at {:g}, {:g}, {:g} by {:g}{}{}{}", target.node, item, bounds.x, bounds.y, bounds.width, bounds.height, target.focused ? ", focused" : "", target.play ? ", play area" : "", target.shown ? "" : ", out of view"));
+        }
     }
 
     return text;
+}
+
+// A surface without a name reads by its size.
+std::string GuiCommands::describeSurface(const ui::Surface* surface) {
+    if (surface == nullptr) {
+        return {};
+    }
+
+    const math::Vec2 size = surface->getPixelSize();
+    return surface->getName().empty() ? std::format(" on a surface of {:g} by {:g} pixels", size.x, size.y) : std::format(" on the surface \"{}\"", surface->getName());
 }
 
 std::string GuiCommands::describeEvents(ui::Ui& ui) {
@@ -133,10 +148,7 @@ std::string GuiCommands::describeEvents(ui::Ui& ui) {
 
 // One line for each counter of the last frame: the layout with the reasons that laid subtrees out again, the style and the paint.
 std::string GuiCommands::describeCounters(ui::Ui& ui) {
-    const ui::Context& context = ui.getContext();
-    const ui::LayoutStats& layout = context.getLastLayoutStats();
-    const ui::StyleStats& style = context.getLastStyleStats();
-    const ui::PaintStats& paint = context.getLastPaintStats();
+    const auto [layout, style, paint] = ui.getLastStats();
     std::string text = std::format("Layout: {} measures, {} from the cache, {} arranges.", layout.measures, layout.cacheHits, layout.arranges);
     appendLine(text, std::format("Layout again: {} for an area, {} for the environment, {} for a change of a node.", layout.roots.area, layout.roots.environment, layout.roots.change));
     appendLine(text, std::format("Style: {} changes, {} resolves, {} from the cache.", style.changes, style.resolves, style.cacheHits));

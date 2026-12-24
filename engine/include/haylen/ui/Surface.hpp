@@ -4,6 +4,8 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/graphics/RenderTarget.hpp"
@@ -76,6 +78,14 @@ class Surface final {
         options.clear = value;
     }
 
+    // The name that the development tools show the surface by, such as `door panel`, which is empty at first.
+    [[nodiscard]] const std::string& getName() const noexcept {
+        return name;
+    }
+    void setName(std::string value) noexcept {
+        name = std::move(value);
+    }
+
     // Whether screen readers leave the GUIs of the surface out, such as a picture that only decorates a wall of a 3D world, which a surface is not by default.
     [[nodiscard]] bool isDecorative() const noexcept {
         return decorative;
@@ -137,6 +147,7 @@ class Surface final {
     graphics::Device& graphics;
     Options options;
     std::shared_ptr<platform::Output> output;
+    std::string name;
     graphics::RenderTarget target;
     std::optional<graphics::RenderTarget> sharedTarget;
     std::vector<PointerEvent> pointers;

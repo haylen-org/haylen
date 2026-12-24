@@ -6,6 +6,9 @@
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
 
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -14,13 +17,14 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "platform/OutputBinding.hpp"
 #include "ui/UiBinding.hpp"
 
 namespace haylen::lua::ui {
 
-// Makes a surface with `ui.newSurface({width, height[, scale, safeInsets, mipmaps, clearColor, decorative, owner]})` for a render target of that many pixels, or `ui.newSurface({output[, clearColor, decorative, owner]})` for an output that `display.open` opened. The surface ends with its owner, or with the default owner without one.
+// Makes a surface with `ui.newSurface({width, height[, scale, safeInsets, mipmaps, name, clearColor, decorative, owner]})` for a render target of that many pixels, or `ui.newSurface({output[, name, clearColor, decorative, owner]})` for an output that `display.open` opened. The surface ends with its owner, or with the default owner without one.
 int SurfaceBinding::create(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions});
     if (!fields) {
@@ -52,6 +56,9 @@ int SurfaceBinding::create(lua_State* L) {
         lua_pop(L, 1);
     }
 
+    std::string name;
+    fields->read("name", name);
+    surface->setName(std::move(name));
     bool decorative = false;
     fields->read("decorative", decorative);
     surface->setDecorative(decorative);
@@ -177,6 +184,16 @@ int SurfaceBinding::visible(lua_State* L) {
 
 int SurfaceBinding::setVisible(lua_State* L) {
     lua::Userdata::check<haylen::ui::Surface>(L, 1).setVisible(lua::Stack::read<bool>(L, 3));
+    return 0;
+}
+
+int SurfaceBinding::name(lua_State* L) {
+    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::ui::Surface>(L, 1).getName()));
+    return 1;
+}
+
+int SurfaceBinding::setName(lua_State* L) {
+    lua::Userdata::check<haylen::ui::Surface>(L, 1).setName(lua::Stack::read<std::string>(L, 3));
     return 0;
 }
 
@@ -313,6 +330,7 @@ void SurfaceBinding::install(lua_State* L) {
         .property("closed", &lua::Binding::native<&closed>)
         .property("focused", &lua::Binding::native<&focused>, &lua::Binding::native<&setFocused>)
         .property("clearColor", &lua::Binding::native<&clearColor>, &lua::Binding::native<&setClearColor>)
+        .property("name", &lua::Binding::native<&name>, &lua::Binding::native<&setName>)
         .property("decorative", &lua::Binding::native<&decorative>, &lua::Binding::native<&setDecorative>)
         .property("mipmaps", &lua::Binding::native<&mipmaps>)
         .property("visible", &lua::Binding::native<&visible>, &lua::Binding::native<&setVisible>)

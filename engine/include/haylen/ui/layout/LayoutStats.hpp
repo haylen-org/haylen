@@ -20,6 +20,16 @@ struct LayoutStats {
     // The arranges that placed the content of a node, which skip a node that keeps its place and holds nothing that changed.
     std::uint32_t arranges = 0;
     Roots roots;
+
+    LayoutStats& operator+=(const LayoutStats& other) noexcept {
+        measures += other.measures;
+        cacheHits += other.cacheHits;
+        arranges += other.arranges;
+        roots.area += other.roots.area;
+        roots.environment += other.roots.environment;
+        roots.change += other.roots.change;
+        return *this;
+    }
 };
 
 } // namespace haylen::ui
