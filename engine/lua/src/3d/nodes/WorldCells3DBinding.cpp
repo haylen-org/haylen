@@ -11,6 +11,7 @@
 
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -204,16 +205,26 @@ int WorldCells3DBinding::loadAsync(lua_State* L) {
 
     const lua::Promise promise(lua::Runtime::getEngine(L));
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
-    promise.tie(L, 3, "cells:loadAsync", [cancellation] { cancellation->end(); });
+    // What waits for the end of the cells goes once the load settles, since an app may load again and again on its way through a world.
+    const auto ending = std::make_shared<haylen::core::Connection>();
+    // clang-format off
+    promise.tie(L, 3, "cells:loadAsync", [cancellation, ending] {
+        cancellation->end();
+        ending->disconnect();
+    });
+    // clang-format on
 
     const haylen::core::Lifetime running = lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().getLifetime();
     // clang-format off
-    owned->cells.getLifetime().onEnd([promise, running] {
+    *ending = owned->cells.getLifetime().onEnd([promise, running] {
         if (!running.isEnded()) {
             promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The cells ended before everything in reach stood."});
         }
     });
-    owned->cells.whenReady([promise](const std::vector<std::string>& failures) { promise.resolve(failures.empty() ? haylen::core::Json::array() : haylen::core::Json(failures)); }, cancellation->getLifetime());
+    owned->cells.whenReady([promise, ending](const std::vector<std::string>& failures) {
+        ending->disconnect();
+        promise.resolve(failures.empty() ? haylen::core::Json::array() : haylen::core::Json(failures));
+    }, cancellation->getLifetime());
     // clang-format on
     promise.push(L);
     return 1;
