@@ -68,7 +68,7 @@ void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect2D& boun
         Component& control = *placed.front();
         const float available = std::max(0.0F, inner.width - labelWidth - context.getMetric(Theme::Metric::ItemSpacing));
         const math::Vec2 size = control.measure(layout, Constraints::forWidth(available));
-        const float width = control.getAlignment() == Alignment::Stretch ? available : std::min(size.x, available);
+        const float width = std::min(control.getAlignment() == Alignment::Stretch ? control.clampWidth(available) : size.x, available);
         control.arrange(layout, context.mirror({inner.getRight() - width, std::floor(inner.getCenter().y - size.y * 0.5F), width, size.y}, inner));
     }
 }

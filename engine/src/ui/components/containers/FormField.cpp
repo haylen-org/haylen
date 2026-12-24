@@ -1,5 +1,6 @@
 #include "ui/components/containers/FormField.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -53,6 +54,7 @@ math::Vec2 FormField::measureContent(LayoutContext& layout, const Constraints& c
     return size;
 }
 
+// The control stretches across the field within its size bounds and stands at the start of the field.
 void FormField::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing) * 0.5F;
@@ -64,7 +66,7 @@ void FormField::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds
     if (!getChildren().empty()) {
         Component& control = *getChildren().front();
         const math::Vec2 size = control.measure(layout, Constraints::forWidth(bounds.width));
-        const float width = control.getAlignment() == Alignment::Stretch ? bounds.width : size.x;
+        const float width = std::min(control.getAlignment() == Alignment::Stretch ? control.clampWidth(bounds.width) : size.x, bounds.width);
         control.arrange(layout, {context.alignHorizontally(Alignment::Start, bounds.x, bounds.width, width), y, width, size.y});
         y += size.y + spacing;
     }

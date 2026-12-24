@@ -160,6 +160,27 @@ TEST_F(LayoutTest, BoundsAndAlignsTheChildOfAScroll) {
     EXPECT_EQ(getBounds(*gui, "tall").height, 200.0F);
 }
 
+// A control with a width of its own keeps it inside a form field and stands at the start of the field, on the right in a right-to-left UI.
+TEST_F(LayoutTest, KeepsTheWidthOfTheControlOfAFormField) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "id": "page", "width": 800, "children": [
+        {"kind": "formField", "id": "rows", "label": "Rows", "children": [{"kind": "textArea", "id": "narrow", "width": 220}]},
+        {"kind": "formField", "label": "Name", "children": [{"kind": "textField", "id": "bounded", "maxWidth": 300}]},
+        {"kind": "formField", "label": "City", "children": [{"kind": "textField", "id": "wide"}]}
+    ]})");
+    // clang-format on
+    frames(2);
+    EXPECT_EQ(getBounds(*gui, "narrow").width, 220.0F);
+    EXPECT_EQ(getBounds(*gui, "narrow").x, getBounds(*gui, "rows").x);
+    EXPECT_EQ(getBounds(*gui, "bounded").width, 300.0F);
+    EXPECT_EQ(getBounds(*gui, "wide").width, getBounds(*gui, "rows").width);
+
+    gui->set("page", {{"direction", "rightToLeft"}});
+    frames(2);
+    EXPECT_EQ(getBounds(*gui, "narrow").width, 220.0F);
+    EXPECT_EQ(getBounds(*gui, "narrow").getRight(), getBounds(*gui, "rows").getRight());
+}
+
 // A scroll that fills stretches a child shorter than its area to the whole area, so the children that grow share the room, and scrolls the child once it is longer.
 TEST_F(LayoutTest, FillsTheAreaOfAScrollWithAShorterChild) {
     // clang-format off
