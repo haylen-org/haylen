@@ -58,7 +58,7 @@ bool RagdollModifier3D::isMoving() const {
         return false;
     }
 
-    return std::ranges::any_of(ragdoll->parts, &Body::isAwake, &Ragdoll3D::Built::body);
+    return std::ranges::any_of(ragdoll->parts, [](const Ragdoll3D::Built& built) { return built.body.isValid() && built.body.isAwake(); });
 }
 
 void RagdollModifier3D::reset() {

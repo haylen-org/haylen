@@ -219,6 +219,10 @@ void Ragdoll3D::setPose(const animation3d::Pose3D& pose, const Body::Transform& 
 void Ragdoll3D::placeParts(std::span<const math::Transform3D> local, const math::Transform3D& origin) {
     computeWorlds(local, origin);
     for (Built& built : parts) {
+        if (!built.body.isValid()) {
+            continue;
+        }
+
         built.body.setTransform(toBody(worlds[built.bone] * built.offset));
         built.body.setLinearVelocity({});
         built.body.setAngularVelocity({});
@@ -237,7 +241,9 @@ void Ragdoll3D::moveToPose(const animation3d::Pose3D& pose, const Body::Transfor
 void Ragdoll3D::moveParts(std::span<const math::Transform3D> local, const math::Transform3D& origin, float seconds) {
     computeWorlds(local, origin);
     for (Built& built : parts) {
-        built.body.moveTo(toBody(worlds[built.bone] * built.offset), seconds);
+        if (built.body.isValid()) {
+            built.body.moveTo(toBody(worlds[built.bone] * built.offset), seconds);
+        }
     }
 }
 
@@ -250,7 +256,7 @@ void Ragdoll3D::driveToPose(const animation3d::Pose3D& pose) {
 void Ragdoll3D::driveParts(std::span<const math::Transform3D> local) {
     computeWorlds(local, {});
     for (Built& built : parts) {
-        if (!built.joint) {
+        if (!built.joint || !built.joint->isValid()) {
             continue;
         }
 
@@ -271,7 +277,9 @@ void Ragdoll3D::setKinematic(bool value) {
     requireLive();
     kinematic = value;
     for (Built& built : parts) {
-        built.body.setType(value ? Body::Type::Kinematic : Body::Type::Dynamic);
+        if (built.body.isValid()) {
+            built.body.setType(value ? Body::Type::Kinematic : Body::Type::Dynamic);
+        }
     }
 }
 
@@ -288,7 +296,7 @@ void Ragdoll3D::setMotorStrength(float value) {
 void Ragdoll3D::applyMotors() {
     const Joint::Motor motor{.state = motorStrength > 0.0F ? Joint::MotorState::Position : Joint::MotorState::Off, .maxTorque = motorStrength * options.maxMotorTorque, .spring = {.mode = Joint::SpringMode::Frequency, .frequency = options.motorFrequency, .damping = options.motorDamping}};
     for (Built& built : parts) {
-        if (built.joint) {
+        if (built.joint && built.joint->isValid()) {
             built.joint->setMotor(motor, Joint::MotorSlot::Main);
             built.joint->setMotor(motor, Joint::MotorSlot::Swing);
         }
@@ -317,7 +325,7 @@ void Ragdoll3D::readParts(std::span<math::Transform3D> local, const math::Transf
     const std::span<const animation3d::Skeleton3D::Bone> bones = options.skeleton->getBones();
     for (std::size_t bone = 0; bone < bones.size(); ++bone) {
         const math::Transform3D parent = bones[bone].parent ? worlds[*bones[bone].parent] : origin;
-        if (const std::optional<std::size_t> part = partOfBone[bone]) {
+        if (const std::optional<std::size_t> part = partOfBone[bone]; part && parts[*part].body.isValid()) {
             const Built& built = parts[*part];
             worlds[bone] = toTransform(built.body.getTransform()) * built.offset.getInverse();
             const math::Vec3 scale = local[bone].scale;

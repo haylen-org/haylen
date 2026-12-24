@@ -187,6 +187,35 @@ TEST_F(Ragdoll3DTest, RefusesPartsThatFormNoTree) {
     EXPECT_EQ(world.getStats().bodies, 0);
 }
 
+// An arm that comes off with its joint flies on its own, and a head whose body left keeps its bone where the animation has it, while the rest of the ragdoll goes on.
+TEST_F(Ragdoll3DTest, GoesOnWithoutTheLimbsThatCameOff) {
+    World world({.gravity = {}}, backend);
+    Ragdoll3D ragdoll(world, makeOptions({}));
+    ragdoll.getModifier()->bind(*skeleton);
+    std::optional<Joint> shoulder = ragdoll.getJoint(3);
+    ASSERT_TRUE(shoulder);
+    shoulder->destroy();
+    Body head = ragdoll.getBody(2);
+    head.destroy();
+    Body arm = ragdoll.getBody(3);
+    arm.setLinearVelocity({3.0F, 0.0F, 0.0F});
+
+    animation3d::Pose3D pose(skeleton);
+    ragdoll.setMotorStrength(1.0F);
+    ragdoll.driveToPose(pose);
+    run(world, 60);
+    EXPECT_GT(arm.getPosition().x, 2.0F);
+    modify(*ragdoll.getModifier(), pose, {}, kStep);
+    EXPECT_TRUE(ragdoll.getModifier()->isMoving());
+    EXPECT_EQ(pose.getLocalTransforms()[3].position, skeleton->getBones()[3].rest.position);
+
+    ragdoll.setKinematic(true);
+    ragdoll.setPose(pose, {});
+    ragdoll.moveToPose(pose, {}, kStep);
+    static_cast<void>(ragdoll.readPose(pose));
+    EXPECT_TRUE(ragdoll.isValid());
+}
+
 TEST_F(Ragdoll3DTest, TakesItsBodiesOutOfTheWorldWhenDestroyed) {
     World world({}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
