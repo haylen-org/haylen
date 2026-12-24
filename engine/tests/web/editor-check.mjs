@@ -238,6 +238,22 @@ class EditorCheck {
         await this.step("terminated before the worker started", "for (let tries = 0; tries < 300 && !(window.Module && Module.haylen && Module.haylen.editor); ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const waiting = editor.request('hello').then(() => null, (error) => error.code); await Module.haylen.editor.terminate(); Module.removeRunDependency('check'); await new Promise((resolve) => setTimeout(resolve, 500)); let after = null; try { await editor.request('hello'); } catch (error) { after = error.code; } let drawable = true; try { Module.canvas.getContext('2d'); } catch (error) { drawable = false; } return (await waiting) === 'terminated' && after === 'terminated' && drawable;", 30);
     }
 
+    // A project without shaders of its own draws in 3D with those that the page downloads from next to the runtime. While the browser refuses the files with their code, the page hears why once and the next run asks for them again, and then the same project draws from a zipped package and from files that the editor wrote.
+    async followShaders() {
+        const files = "const file = async (path) => await (await fetch('shaders/' + path)).text(); const operations = [{ op: 'write', path: 'haylen.json', content: await file('haylen.json') }, { op: 'write', path: 'source/main.lua', content: await file('source/main.lua') }];";
+        const batch = `${files} await editor.request('clearFiles'); await editor.request('edit', { operations }); const ran = await editor.request('run');`;
+        const draws = "let views = 0; for (let tries = 0; tries < 300 && views < 1; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); views = Number((await editor.request('console', { line: 'lua views' })).output.trim()); }";
+        if (!this.worker) {
+            await this.session.send("Network.enable");
+            await this.session.send("Network.setBlockedURLs", { urls: ["*haylen-shaders/*.shaders*"] });
+            await this.step("told once why it draws no 3D", `const before = check.errors.length; ${batch} for (let tries = 0; tries < 100 && check.errors.length === before; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } await new Promise((resolve) => setTimeout(resolve, 500)); const heard = check.errors.slice(before).map((error) => error.message); return ran.error === null && heard.length === 1 && heard[0].includes('did not download') ? true : heard;`, 40);
+            await this.session.send("Network.setBlockedURLs", { urls: [] });
+        }
+
+        await this.step("drew 3D from a zipped package", `const ran = await editor.request('loadZip', { bytes: await (await fetch('shaders.zip')).arrayBuffer() }); ${draws} return ran.error === null && views === 1;`, 60);
+        await this.step("drew 3D from the files of the editor", `${batch} ${draws} return ran.error === null && views === 1;`, 60);
+    }
+
     // A page that names a development server without asking for development runs the app outside development, which never connects to the server.
     async followOutside() {
         const outside = new URL(this.url);
@@ -261,6 +277,7 @@ class EditorCheck {
         }
 
         if (ready) {
+            await check.followShaders();
             await check.followEditor();
         }
 
