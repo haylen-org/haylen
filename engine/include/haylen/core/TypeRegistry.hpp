@@ -13,6 +13,7 @@
 
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/Variant.hpp"
 
 namespace haylen::core {
 
@@ -52,6 +53,9 @@ class TypeRegistry final {
 
     // Returns the descriptor of an id, which every id below `size` has.
     [[nodiscard]] const TypeDescriptor& at(TypeDescriptor::Id id) const;
+
+    // Returns the reference with both names of its type, the C++ type and the id, from the one that it holds. A type without a C++ type, such as one of a plugin, keeps its id alone. Throws `std::invalid_argument` for a type that is not registered.
+    [[nodiscard]] Variant::Object resolve(const Variant::Object& object) const;
 
     [[nodiscard]] std::size_t size() const noexcept {
         return descriptors.size();

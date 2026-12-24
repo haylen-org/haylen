@@ -38,6 +38,10 @@ void RegisteredObjects::push(lua_State* L, HaylenInstance instance) {
     TypeObjects::push(L, type, instance.pointer);
 }
 
+bool RegisteredObjects::canPush(lua_State* L, const haylen::core::TypeDescriptor& type) {
+    return type.checksValidity() || findType(L, type) != nullptr;
+}
+
 void RegisteredObjects::addType(lua_State* L, const std::type_info& type, const Access& access) {
     luaL_getsubtable(L, LUA_REGISTRYINDEX, kTypes);
     lua_pushlightuserdata(L, const_cast<Access*>(&access));

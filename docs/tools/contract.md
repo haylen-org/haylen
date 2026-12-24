@@ -98,7 +98,8 @@ Every field, parameter and return names one kind. A type of the same holder or c
 | `bytes` | `HaylenBytes` | `std::span<const std::byte>` |
 | `name` | `HaylenName`, a name that the kernel interns | `HaylenName` |
 | `vec2`, `vec3`, `vec4`, `dvec3`, `quat`, `mat3`, `mat4`, `rect`, `color`, `transform2d`, `box3d` | `HaylenVec2` and the other math types | `math::Vec2` and the other math types |
-| `variant` | `HaylenVariant`, one value of a kind of `HaylenVariantKind`, with the borrowed items of a list and the borrowed keys and values of a map | `core::Variant` |
+| `variant` | `HaylenVariant`, one value of a kind of `HaylenVariantKind`, with the borrowed items of a list and the borrowed keys and values of a map, which the receiver may keep a copy of, so it never holds an object | `core::Variant` |
+| `callVariant` | `HaylenVariant`, a value that lasts for the call and so also holds an object of a registered type as `HAYLEN_VARIANT_INSTANCE`, which the reads, writes and calls of the type registry take | `core::Variant` |
 | `view` | `varn_dataview*`, memory that every language shares | `varn_dataview*` |
 | `owner` | `HaylenOwner`, the lifetime that ends what a plugin registered | `HaylenOwner` |
 | `instance` | `HaylenInstance`, an object of a registered type that a call hands out for its duration | `HaylenInstance` |

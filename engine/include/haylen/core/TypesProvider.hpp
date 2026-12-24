@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `dd04498184730b2992d9a679722d899c71f105658f3d26b295004162305d09f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a2ecfb89355b08e48a352865eff03ce088badcbe54fa433d4d0bb2a6f233792c`.
 #pragma once
 
 #include <cstdint>
@@ -77,15 +77,15 @@ class TypesProvider {
     }
 
     static HaylenResult readEntry(void* self, HaylenInstance target, uint32_t property, HaylenVariant* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "read", {}}, [&] { *result = core::ContractValues::toC(static_cast<TypesProvider*>(self)->read(target, property)); });
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "read", {}}, [&] { *result = core::ContractValues::toCallVariant(static_cast<TypesProvider*>(self)->read(target, property)); });
     }
 
     static HaylenResult writeEntry(void* self, HaylenInstance target, uint32_t property, HaylenVariant value, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "write", {}}, [&] { static_cast<TypesProvider*>(self)->write(target, property, core::ContractValues::fromC(value)); });
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "write", {}}, [&] { static_cast<TypesProvider*>(self)->write(target, property, core::ContractValues::fromCallVariant(value)); });
     }
 
     static HaylenResult invokeEntry(void* self, HaylenInstance target, uint32_t method, const HaylenVariant* arguments, size_t argumentsCount, HaylenVariant* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "invoke", {}}, [&] { *result = core::ContractValues::toC(static_cast<TypesProvider*>(self)->invoke(target, method, argumentsCount == 0 ? std::span<const HaylenVariant>() : std::span<const HaylenVariant>(arguments, argumentsCount))); });
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "invoke", {}}, [&] { *result = core::ContractValues::toCallVariant(static_cast<TypesProvider*>(self)->invoke(target, method, argumentsCount == 0 ? std::span<const HaylenVariant>() : std::span<const HaylenVariant>(arguments, argumentsCount))); });
     }
 
     [[nodiscard]] static const HaylenCoreTypesTable& getTable() noexcept {

@@ -72,6 +72,9 @@ class RegisteredObjects final {
     // Pushes an object that a call of the plugin contract handed out for its duration: as the userdata of the binding of its type, which keeps the object or its handle from then on, as an object of `TypeObjects` for a type without a binding, or as nil without an object.
     static void push(lua_State* L, HaylenInstance instance);
 
+    // Whether scripts can hold the objects of the type: a binding added it, or it tells when its objects stop being usable.
+    [[nodiscard]] static bool canPush(lua_State* L, const haylen::core::TypeDescriptor& type);
+
   private:
     static constexpr UserdataFunctions<const Access*> kUserdata{"haylen.registeredObjects"};
     static constexpr const char* kTypes = "haylen.registeredTypes";

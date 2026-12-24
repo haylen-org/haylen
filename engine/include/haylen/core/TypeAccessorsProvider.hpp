@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `b04b85891be390ccbc7c5682c568fb686ac621b095b69cab067914fd9dafd3fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `7c7ad78f9057e942064113c762220cfe8bf6b874472173aec77a1a76b2283098`.
 #pragma once
 
 #include <cstdint>
@@ -50,15 +50,15 @@ class TypeAccessorsProvider {
 
   private:
     static HaylenResult readEntry(void* self, HaylenInstance target, uint32_t property, HaylenVariant* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypeAccessorsClient::kName, "read", {}}, [&] { *result = core::ContractValues::toC(static_cast<TypeAccessorsProvider*>(self)->read(target, property)); });
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypeAccessorsClient::kName, "read", {}}, [&] { *result = core::ContractValues::toCallVariant(static_cast<TypeAccessorsProvider*>(self)->read(target, property)); });
     }
 
     static HaylenResult writeEntry(void* self, HaylenInstance target, uint32_t property, HaylenVariant value, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypeAccessorsClient::kName, "write", {}}, [&] { static_cast<TypeAccessorsProvider*>(self)->write(target, property, core::ContractValues::fromC(value)); });
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypeAccessorsClient::kName, "write", {}}, [&] { static_cast<TypeAccessorsProvider*>(self)->write(target, property, core::ContractValues::fromCallVariant(value)); });
     }
 
     static HaylenResult invokeEntry(void* self, HaylenInstance target, uint32_t method, const HaylenVariant* arguments, size_t argumentsCount, HaylenVariant* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypeAccessorsClient::kName, "invoke", {}}, [&] { *result = core::ContractValues::toC(static_cast<TypeAccessorsProvider*>(self)->invoke(target, method, argumentsCount == 0 ? std::span<const HaylenVariant>() : std::span<const HaylenVariant>(arguments, argumentsCount))); });
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypeAccessorsClient::kName, "invoke", {}}, [&] { *result = core::ContractValues::toCallVariant(static_cast<TypeAccessorsProvider*>(self)->invoke(target, method, argumentsCount == 0 ? std::span<const HaylenVariant>() : std::span<const HaylenVariant>(arguments, argumentsCount))); });
     }
 
     static bool isValidEntry(void* self, HaylenInstance target) noexcept {

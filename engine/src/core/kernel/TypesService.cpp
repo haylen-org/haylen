@@ -24,17 +24,17 @@ std::uint32_t TypesService::add(const TypesClient::Definition& definition, TypeA
     const TypeDescriptor::Category category = definition.category == TypesClient::Category::Event ? TypeDescriptor::Category::Event : TypeDescriptor::Category::Object;
     // The contexts of the type learn its id once the registry gave it one, so the accessors receive their objects with it.
     const std::size_t first = accessors.size();
-    const Accessor& typeContext = accessors.emplace_back(Accessor{.accessors = table, .type = 0, .index = 0});
+    const Accessor& typeContext = accessors.emplace_back(Accessor{.accessors = table, .registry = &types, .type = 0, .index = 0});
     TypeDescriptor::Definition described{.name = std::string(definition.name), .category = category, .origin = TypeDescriptor::Origin::Native, .type = nullptr, .base = nullptr, .upcast = nullptr, .constUpcast = nullptr, .validity = &TypesService::validityEntry, .context = &typeContext, .properties = {}, .methods = {}};
     described.properties.reserve(definition.properties.size());
     for (std::size_t index = 0; index < definition.properties.size(); ++index) {
-        described.properties.push_back(makeProperty(TypesClient::Property::fromC(definition.properties[index]), Accessor{.accessors = table, .type = 0, .index = static_cast<std::uint32_t>(index)}));
+        described.properties.push_back(makeProperty(TypesClient::Property::fromC(definition.properties[index]), Accessor{.accessors = table, .registry = &types, .type = 0, .index = static_cast<std::uint32_t>(index)}));
     }
 
     described.methods.reserve(definition.methods.size());
     for (std::size_t index = 0; index < definition.methods.size(); ++index) {
         const TypesClient::Method method = TypesClient::Method::fromC(definition.methods[index]);
-        const Accessor& context = accessors.emplace_back(Accessor{.accessors = table, .type = 0, .index = static_cast<std::uint32_t>(index)});
+        const Accessor& context = accessors.emplace_back(Accessor{.accessors = table, .registry = &types, .type = 0, .index = static_cast<std::uint32_t>(index)});
         described.methods.emplace_back(std::string(method.name), method.arity, &TypesService::invokeEntry, &context);
     }
 
@@ -99,7 +99,7 @@ const Variant& TypesService::read(HaylenInstance target, std::uint32_t property)
 
     const TypeDescriptor::Property& found = *properties[property];
     const TypeDescriptor& type = requireInstance(target, found.getOwner());
-    result = type.read(target.pointer, found);
+    result = admit(types, type.read(target.pointer, found));
     return result;
 }
 
@@ -119,8 +119,9 @@ void TypesService::write(HaylenInstance target, std::uint32_t property, const Va
         throw ContractError(HAYLEN_RESULT_INVALID, std::format("The property \"{}\" of \"{}\" is read-only.", found.getName(), found.getOwner().getName()));
     }
 
+    const Variant admitted = admit(types, value);
     try {
-        type.write(target.pointer, found, value);
+        type.write(target.pointer, found, admitted);
     } catch (const std::invalid_argument& failure) {
         throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
@@ -141,34 +142,55 @@ const Variant& TypesService::invoke(HaylenInstance target, std::uint32_t method,
     std::vector<Variant> values = std::exchange(given, {});
     values.clear();
     for (const HaylenVariant& argument : arguments) {
-        values.push_back(ContractValues::fromC(argument));
+        values.push_back(admit(types, ContractValues::fromCallVariant(argument)));
     }
 
-    result = type.invoke(target.pointer, found, values);
+    result = admit(types, type.invoke(target.pointer, found, values));
     given = std::move(values);
     return result;
 }
 
 Variant TypesService::readEntry(const void* context, const void* object) {
-    return toClient(context).read(toInstance(context, object), static_cast<const Accessor*>(context)->index);
+    return admit(getRegistry(context), toClient(context).read(toInstance(context, object), static_cast<const Accessor*>(context)->index));
 }
 
 void TypesService::writeEntry(const void* context, void* object, const Variant& value) {
-    toClient(context).write(toInstance(context, object), static_cast<const Accessor*>(context)->index, value);
+    toClient(context).write(toInstance(context, object), static_cast<const Accessor*>(context)->index, admit(getRegistry(context), value));
 }
 
 Variant TypesService::invokeEntry(const void* context, void* object, std::span<const Variant> arguments) {
     std::vector<HaylenVariant> values;
     values.reserve(arguments.size());
     for (const Variant& argument : arguments) {
-        values.push_back(ContractValues::toC(argument));
+        values.push_back(ContractValues::toCallVariant(admit(getRegistry(context), argument)));
     }
 
-    return toClient(context).invoke(toInstance(context, object), static_cast<const Accessor*>(context)->index, values);
+    return admit(getRegistry(context), toClient(context).invoke(toInstance(context, object), static_cast<const Accessor*>(context)->index, values));
 }
 
 bool TypesService::validityEntry(const void* context, const void* object) {
     return toClient(context).isValid(toInstance(context, object));
+}
+
+// The contract names the type of an object by its id and C++ by its C++ type, so every value that crosses here gets both, and nobody receives an object that its type calls gone.
+Variant TypesService::admit(const TypeRegistry& registry, Variant value) {
+    if (value.getKind() != Variant::Kind::Object || value.getObject().pointer == nullptr) {
+        return value;
+    }
+
+    Variant::Object object;
+    try {
+        object = registry.resolve(value.getObject());
+    } catch (const std::invalid_argument& failure) {
+        throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+
+    requireUsable(registry.at(*object.typeId), object.pointer);
+    return Variant::fromObject(object);
+}
+
+const TypeRegistry& TypesService::getRegistry(const void* context) noexcept {
+    return *static_cast<const Accessor*>(context)->registry;
 }
 
 TypeAccessorsClient TypesService::toClient(const void* context) noexcept {
@@ -232,11 +254,14 @@ const TypeDescriptor& TypesService::requireInstance(HaylenInstance target, const
         throw ContractError(HAYLEN_RESULT_INVALID, std::format("The type \"{}\" does not have the members of \"{}\".", type.getName(), owner.getName()));
     }
 
-    if (!type.isValid(target.pointer)) {
+    requireUsable(type, target.pointer);
+    return type;
+}
+
+void TypesService::requireUsable(const TypeDescriptor& type, const void* object) {
+    if (!type.isValid(object)) {
         throw ContractError(HAYLEN_RESULT_STALE, std::format("The object of the type \"{}\" is no longer usable.", type.getName()));
     }
-
-    return type;
 }
 
 } // namespace haylen::core

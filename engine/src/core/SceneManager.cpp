@@ -410,6 +410,7 @@ const Scene* SceneManager::findPhaseTarget(const Change& change) const {
 }
 
 void SceneManager::registerEvents(TypeRegistry& types) {
+    types.add<Scene>();
     types.add<SceneLoading>();
     types.add<SceneLoaded>();
     types.add<SceneLoadFailed>();

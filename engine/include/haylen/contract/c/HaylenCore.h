@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d3c54ae00ce9574e8a63547aac572519e8c2cdedd67e39d8b9f320db1e9b4113`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d223e00d150cca367ad805064b24a547e774e5dd23e437fd97c2f57566099344`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -174,7 +174,7 @@ static const uint64_t HAYLEN_CORE_LIFETIMES_ENDED_TYPE = 0x6059AA98F41E6CADULL;
 enum HaylenCoreTypesCategory { HAYLEN_CORE_TYPES_CATEGORY_OBJECT = 0, HAYLEN_CORE_TYPES_CATEGORY_EVENT = 1 };
 
 // The kind of the values of a property.
-enum HaylenCoreTypesKind { HAYLEN_CORE_TYPES_KIND_BOOL = 0, HAYLEN_CORE_TYPES_KIND_INTEGER = 1, HAYLEN_CORE_TYPES_KIND_NUMBER = 2, HAYLEN_CORE_TYPES_KIND_STRING = 3, HAYLEN_CORE_TYPES_KIND_VEC2 = 4, HAYLEN_CORE_TYPES_KIND_VEC3 = 5, HAYLEN_CORE_TYPES_KIND_VEC4 = 6, HAYLEN_CORE_TYPES_KIND_QUAT = 7, HAYLEN_CORE_TYPES_KIND_COLOR = 8, HAYLEN_CORE_TYPES_KIND_LIST = 9, HAYLEN_CORE_TYPES_KIND_MAP = 10, HAYLEN_CORE_TYPES_KIND_DVEC3 = 11 };
+enum HaylenCoreTypesKind { HAYLEN_CORE_TYPES_KIND_BOOL = 0, HAYLEN_CORE_TYPES_KIND_INTEGER = 1, HAYLEN_CORE_TYPES_KIND_NUMBER = 2, HAYLEN_CORE_TYPES_KIND_STRING = 3, HAYLEN_CORE_TYPES_KIND_VEC2 = 4, HAYLEN_CORE_TYPES_KIND_VEC3 = 5, HAYLEN_CORE_TYPES_KIND_VEC4 = 6, HAYLEN_CORE_TYPES_KIND_QUAT = 7, HAYLEN_CORE_TYPES_KIND_COLOR = 8, HAYLEN_CORE_TYPES_KIND_LIST = 9, HAYLEN_CORE_TYPES_KIND_MAP = 10, HAYLEN_CORE_TYPES_KIND_DVEC3 = 11, HAYLEN_CORE_TYPES_KIND_OBJECT = 12 };
 
 // Whether tools write a property.
 enum HaylenCoreTypesAccess { HAYLEN_CORE_TYPES_ACCESS_READ_WRITE = 0, HAYLEN_CORE_TYPES_ACCESS_READ_ONLY = 1 };
@@ -613,11 +613,11 @@ typedef struct HaylenCoreTypesTable {
     HaylenResult (*findProperty)(void* self, uint32_t type, HaylenString name, uint32_t* result, HaylenError* error);
     // Finds a method of a type or of one of its bases once.
     HaylenResult (*findMethod)(void* self, uint32_t type, HaylenString name, uint32_t* result, HaylenError* error);
-    // Reads a property of an object, whose text stays valid until the next call of the service.
+    // Reads a property of an object, whose text and whose object stay valid until the next call of the service. An object that it hands out changes only through `write` and `invoke`, which check it, never through its address.
     HaylenResult (*read)(void* self, HaylenInstance target, uint32_t property, HaylenVariant* result, HaylenError* error);
-    // Writes a property of an object. The object that an event delivery hands out is read-only.
+    // Writes a property of an object. The object that an event delivery hands out is read-only. A property that refers to an object takes null for none, and an object inside a list or a map fails with `invalid`, since nothing keeps an object.
     HaylenResult (*write)(void* self, HaylenInstance target, uint32_t property, HaylenVariant value, HaylenError* error);
-    // Calls a method of an object, whose result text stays valid until the next call of the service.
+    // Calls a method of an object, whose result, with its text and its object, stays valid until the next call of the service.
     HaylenResult (*invoke)(void* self, HaylenInstance target, uint32_t method, const HaylenVariant* arguments, size_t argumentsCount, HaylenVariant* result, HaylenError* error);
 } HaylenCoreTypesTable;
 

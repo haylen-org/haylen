@@ -410,7 +410,7 @@ Every value of the contract has one form in Lua, in the arguments that a method 
 | Enums | The names of their values, such as `'fill'`. |
 | Names | Strings. |
 | Handles and owners | Integers. An owner that a script passes may also be a table or an object that owns what it registers, such as a scene, or nothing for the default owner. |
-| Variants | Lua values, with tables for lists and maps. |
+| Variants | Lua values, with tables for lists and maps. The values of `read`, `write` and `invoke` of the service `haylen.core.Types` may also be objects of registered types, which every other variant refuses, since its receiver may keep it. |
 | Bytes | Strings, and a script may also pass a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md). |
 | Views | Views of `dataview`, which share their memory with native code. |
 | Instances | The objects of registered types, such as a node. |

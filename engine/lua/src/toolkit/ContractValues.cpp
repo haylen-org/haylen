@@ -20,6 +20,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/ValueCheck.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "runtime/Owners.hpp"
 #include "varn/dataview/DataView.h"
 #include "varn/dataview/DataViewModule.h"
@@ -68,8 +69,12 @@ std::span<const std::byte> ContractValues::Storage::keepBytes(std::span<const st
 
 varn_dataview* ContractValues::Storage::keepView(lua_State* L, int index) {
     const varn::dataview::DataView& view = varn::dataview::DataViewModule::check(L, index);
-    views.emplace_back(L, index);
+    keepValue(L, index);
     return view.handle();
+}
+
+void ContractValues::Storage::keepValue(lua_State* L, int index) {
+    values.emplace_back(L, index);
 }
 
 void ContractValues::Storage::keepProvider(std::shared_ptr<ScriptedProvider> provider) {
@@ -125,7 +130,7 @@ void ContractValues::Storage::clear() noexcept {
     texts.clear();
     bytes.clear();
     lists.clear();
-    views.clear();
+    values.clear();
     sinks.clear();
     unbindProviders();
     providers.clear();
@@ -217,6 +222,15 @@ HaylenInstance ContractValues::readInstance(lua_State* L, int index) {
     }
 
     return *instance;
+}
+
+haylen::core::Variant ContractValues::readCallVariant(lua_State* L, int index, Storage& storage) {
+    const haylen::core::Variant value = VariantConverter::readCallValue(L, index);
+    if (value.getKind() == haylen::core::Variant::Kind::Object) {
+        storage.keepValue(L, index);
+    }
+
+    return value;
 }
 
 void ContractValues::pushOwner(lua_State* L, HaylenOwner owner) {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 309 of the contract.
+The engine follows version 310 of the contract.
 
 ## The context ai
 
@@ -1637,9 +1637,9 @@ In Lua: the module `haylen.types` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `read(target: instance, property: u32)` | `variant` | `frame` | `invalid`, `stale` | Reads a property of the object. |
-| `write(target: instance, property: u32, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Writes a property of the object, which the engine calls only for a property that is not read-only, with a value of the kind of the property. |
-| `invoke(target: instance, method: u32, arguments: list<variant>)` | `variant` | `frame` | `invalid`, `stale`, `failed` | Calls a method of the object with as many arguments as the method takes. |
+| `read(target: instance, property: u32)` | `callVariant` | `frame` | `invalid`, `stale` | Reads a property of the object. |
+| `write(target: instance, property: u32, value: callVariant)` | Nothing | `frame` | `invalid`, `stale` | Writes a property of the object, which the engine calls only for a property that is not read-only, with a value of the kind of the property. |
+| `invoke(target: instance, method: u32, arguments: list<callVariant>)` | `callVariant` | `frame` | `invalid`, `stale`, `failed` | Calls a method of the object with as many arguments as the method takes. |
 | `isValid(target: instance)` | `bool` | `frame` | None | Tells whether the object is still usable, such as an object whose resource went away, and nothing else of it is read when it is not. |
 
 ### `haylen.core.SnapshotPart`
@@ -1945,9 +1945,9 @@ In Lua: the module `haylen.types` reaches it.
 | `find(name: string)` | `u32` | `frame` | `notFound` | Finds a registered type by its name, such as `Camera2D` or `maps.MapView`. |
 | `findProperty(type: u32, name: string)` | `u32` | `frame` | `notFound` | Finds a property of a type or of one of its bases once, so later reads and writes name it by its id without looking it up. |
 | `findMethod(type: u32, name: string)` | `u32` | `frame` | `notFound` | Finds a method of a type or of one of its bases once. |
-| `read(target: instance, property: u32)` | `variant` | `frame` | `invalid`, `notFound`, `stale` | Reads a property of an object, whose text stays valid until the next call of the service. |
-| `write(target: instance, property: u32, value: variant)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Writes a property of an object. The object that an event delivery hands out is read-only. |
-| `invoke(target: instance, method: u32, arguments: list<variant>)` | `variant` | `frame` | `invalid`, `notFound`, `stale`, `failed` | Calls a method of an object, whose result text stays valid until the next call of the service. |
+| `read(target: instance, property: u32)` | `callVariant` | `frame` | `invalid`, `notFound`, `stale` | Reads a property of an object, whose text and whose object stay valid until the next call of the service. An object that it hands out changes only through `write` and `invoke`, which check it, never through its address. |
+| `write(target: instance, property: u32, value: callVariant)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Writes a property of an object. The object that an event delivery hands out is read-only. A property that refers to an object takes null for none, and an object inside a list or a map fails with `invalid`, since nothing keeps an object. |
+| `invoke(target: instance, method: u32, arguments: list<callVariant>)` | `callVariant` | `frame` | `invalid`, `notFound`, `stale`, `failed` | Calls a method of an object, whose result, with its text and its object, stays valid until the next call of the service. |
 
 #### The enum `Types.Category` of core
 
@@ -1976,6 +1976,7 @@ The kind of the values of a property.
 | `list` | A list of values in order. |
 | `map` | Values by text keys. |
 | `dvec3` | A 3D point in 64 bits. |
+| `object` | An object of a registered type, or null for none. |
 
 #### The enum `Types.Access` of core
 

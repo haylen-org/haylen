@@ -12,7 +12,7 @@ struct lua_State;
 
 namespace haylen::lua {
 
-// Moves the values of the type registry between C++ and the Lua stack: nil, booleans, integers, numbers and strings as Lua values, vectors, rotations and colors as their userdata, lists as sequences and maps as tables with text keys, and objects through the function that the binding of their type adds, such as the table of a scene, or as a table of the properties of a registered type without one. A property that holds an enum pushes the name of its value.
+// Moves the values of the type registry between C++ and the Lua stack: nil, booleans, integers, numbers and strings as Lua values, vectors, rotations and colors as their userdata, lists as sequences and maps as tables with text keys, and objects through the function that the binding of their type adds, such as the table of a scene, as the userdata of their type that `lua::RegisteredObjects` pushes, or as a table of their properties for a type whose objects scripts cannot hold. A property that holds an enum pushes the name of its value.
 class VariantConverter final {
   public:
     static void push(lua_State* L, const haylen::core::Variant& value);
@@ -26,6 +26,9 @@ class VariantConverter final {
 
     // Reads any Lua value that a value holds, by its own type: nil, which a missing argument reads as, a boolean, an integer, a number, a string, the userdata of a vector, rotation or color, and a table, which is a list when its keys are 1 to its length and a map when every key is a string. Raises a Lua error for any other value, such as a function, a table that mixes both kinds of keys or a table nested deeper than `kMaxDepth`, which a table that holds itself reaches.
     [[nodiscard]] static haylen::core::Variant read(lua_State* L, int index);
+
+    // Reads a value for a call that uses it only while it runs, such as an argument of a method: an object of a registered type, which lives as long as its userdata stays on the Lua stack, or any value that `read` takes. Whoever keeps the value reads it with `read`, which refuses an object.
+    [[nodiscard]] static haylen::core::Variant readCallValue(lua_State* L, int index);
 
     // Pushes a table with every property of the object, including those of the bases of its type, and leaves out the properties that hold nil.
     static void pushFields(lua_State* L, const haylen::core::TypeDescriptor& type, const void* object);

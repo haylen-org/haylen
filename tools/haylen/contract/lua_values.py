@@ -19,7 +19,7 @@ class LuaValues:
     OWN: ClassVar[dict[str, str]] = {"char": "Character", "name": "Name", "bytes": "Bytes", "view": "View", "instance": "Instance", "owner": "Owner"}
     MATH: ClassVar[frozenset[str]] = frozenset({"vec2", "vec3", "vec4", "dvec3", "quat", "mat3", "mat4", "rect", "color", "transform2d", "box3d"})
     # The kinds whose reading keeps something in the storage of the call.
-    KEPT: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "view", "sink", "list"})
+    KEPT: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "view", "callVariant", "sink", "list"})
 
     FOLDER = "haylen/lua"
 
@@ -99,7 +99,7 @@ class LuaValues:
             return f"haylen::lua::Stack::push(L, {expression});"
         if parsed.kind == "string":
             return f"haylen::lua::Stack::push(L, {expression});"
-        if parsed.kind == "variant":
+        if parsed.kind in ContractType.VARIANTS:
             self.uses |= {'"haylen/core/Variant.hpp"', '"haylen/lua/VariantConverter.hpp"'}
             return f"haylen::lua::VariantConverter::push(L, {expression});"
         if parsed.kind in LuaValues.OWN:
@@ -132,6 +132,9 @@ class LuaValues:
         if parsed.kind == "variant":
             self.uses |= {'"haylen/core/Variant.hpp"', '"haylen/lua/VariantConverter.hpp"'}
             return f"haylen::lua::VariantConverter::read(L, {index})"
+        if parsed.kind == "callVariant":
+            self.uses.add('"haylen/core/Variant.hpp"')
+            return f"haylen::lua::ContractValues::readCallVariant(L, {index}, {storage})"
         if parsed.kind in ("bytes", "view"):
             return f"haylen::lua::ContractValues::read{LuaValues.OWN[parsed.kind]}(L, {index}, {storage})"
         if parsed.kind in LuaValues.OWN:
@@ -158,7 +161,7 @@ class LuaValues:
         """The C++ form of a value in its C form, such as an item of a list."""
         if parsed.kind in ContractType.CONVERTED:
             self.uses.add('"haylen/core/ContractValues.hpp"')
-            return f"haylen::core::ContractValues::fromC({expression})"
+            return f"haylen::core::ContractValues::{parsed.conversion('from')}({expression})"
         if parsed.kind == "enum":
             return f"static_cast<{self.cpp_type(context, owner, parsed)}>({expression})"
         if parsed.kind == "struct":
@@ -170,7 +173,7 @@ class LuaValues:
     def to_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
         if parsed.kind in ContractType.CONVERTED:
             self.uses.add('"haylen/core/ContractValues.hpp"')
-            return f"haylen::core::ContractValues::toC({expression})"
+            return f"haylen::core::ContractValues::{parsed.conversion('to')}({expression})"
         if parsed.kind == "enum":
             return f"static_cast<std::uint32_t>({expression})"
         if parsed.kind == "struct":
@@ -256,7 +259,7 @@ class LuaValues:
             ]
         if read and f"read{name}" not in self.helpers:
             self.helpers[f"read{name}"] = []
-            borrowed = item.kind in ("struct", "variant")
+            borrowed = item.kind in ("struct", *ContractType.VARIANTS)
             lines = [
                 f"[[nodiscard]] static std::span<{constant}> read{name}(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {{",
                 "    haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);",

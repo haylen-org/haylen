@@ -168,13 +168,13 @@ class LuaProviderWriter:
             parsed = LuaValues.parse(parameter["type"])
             cpp = values.cpp_type(context, owner, parsed)
             lends = lends or parsed.kind in ("object", "sink")
-            by_reference = parsed.kind in ("struct", "mat3", "mat4", "variant")
+            by_reference = parsed.kind in ("struct", "mat3", "mat4", *ContractType.VARIANTS)
             parameters.append(f"const {cpp}& {parameter['name']}" if by_reference else f"{cpp} {parameter['name']}")
         member = None
         result_type = "void"
         if returned is not None:
             result_type = values.cpp_type(context, owner, returned)
-            if returned.kind == "variant":
+            if returned.kind in ContractType.VARIANTS:
                 member = f"haylen::core::Variant {name}Result;"
                 result_type = f"const {result_type}&"
         nodiscard = "[[nodiscard]] " if returned is not None else ""

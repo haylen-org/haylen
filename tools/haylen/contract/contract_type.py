@@ -36,6 +36,7 @@ class ContractType:
         "transform2d": "HaylenTransform2D",
         "box3d": "HaylenBox3D",
         "variant": "HaylenVariant",
+        "callVariant": "HaylenVariant",
         "view": "varn_dataview*",
         "owner": "HaylenOwner",
         "instance": "HaylenInstance",
@@ -66,13 +67,16 @@ class ContractType:
         "transform2d": "math::Transform2D",
         "box3d": "math::Box3D",
         "variant": "core::Variant",
+        "callVariant": "core::Variant",
         "view": "varn_dataview*",
         "owner": "HaylenOwner",
         "instance": "HaylenInstance",
         "kernel": "const HaylenKernel*",
     }
     # The kinds whose C and C++ forms differ, which `core::ContractValues` converts.
-    CONVERTED: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "vec2", "vec3", "vec4", "dvec3", "quat", "mat3", "mat4", "rect", "color", "transform2d", "box3d", "variant"})
+    CONVERTED: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "vec2", "vec3", "vec4", "dvec3", "quat", "mat3", "mat4", "rect", "color", "transform2d", "box3d", "variant", "callVariant"})
+    # The kinds that hold a value of any kind, the one that its receiver may keep and the one that lasts for its call and so also holds an object.
+    VARIANTS: ClassVar[frozenset[str]] = frozenset({"variant", "callVariant"})
     # The kinds that take the name of a type or an interface of the description.
     NAMED: ClassVar[frozenset[str]] = frozenset({"enum", "struct", "object", "handle", "callback", "sink"})
     PATTERN = re.compile(r"^(\w+)(?:<(.+)>)?$")
@@ -97,6 +101,10 @@ class ContractType:
     def constant(c_type: str) -> str:
         """The C type of the items of a list that a call only reads, which keeps a pointer item, such as a data view, a pointer the receiver may take a reference through."""
         return f"{c_type} const" if c_type.endswith("*") else f"const {c_type}"
+
+    def conversion(self, direction: str) -> str:
+        """The function of `core::ContractValues` that converts a value of a converted kind in the `direction` `to` or `from` its C form."""
+        return f"{direction}CallVariant" if self.kind == "callVariant" else f"{direction}C"
 
     def text(self) -> str:
         if self.item is not None:

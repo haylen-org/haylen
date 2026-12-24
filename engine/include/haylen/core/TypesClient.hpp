@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `07c63e2ad5aa30e8c1b3fde173499ea39e8b31e62c18a09e3d1127569cd03f2c`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c44a60cfa8666b0c11d78f49fd6de63b4ca0ef87efef8f16729548d3c26b8261`.
 #pragma once
 
 #include <array>
@@ -39,6 +39,7 @@ class TypesClient final {
         List,
         Map,
         Dvec3,
+        Object,
     };
 
     // Whether tools write a property.
@@ -230,12 +231,12 @@ class TypesClient final {
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->read(self, target, property, &result, failure.getError());
         failure.check(code, kName, "read");
-        return core::ContractValues::fromC(result);
+        return core::ContractValues::fromCallVariant(result);
     }
 
     void write(HaylenInstance target, std::uint32_t property, const core::Variant& value) const {
         core::ContractGuard::Collector failure;
-        const HaylenResult code = table->write(self, target, property, core::ContractValues::toC(value), failure.getError());
+        const HaylenResult code = table->write(self, target, property, core::ContractValues::toCallVariant(value), failure.getError());
         failure.check(code, kName, "write");
     }
 
@@ -244,7 +245,7 @@ class TypesClient final {
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->invoke(self, target, method, arguments.data(), arguments.size(), &result, failure.getError());
         failure.check(code, kName, "invoke");
-        return core::ContractValues::fromC(result);
+        return core::ContractValues::fromCallVariant(result);
     }
 
   private:
@@ -257,7 +258,7 @@ template <> struct EnumNames<haylen::core::TypesClient::Category> : EnumTable<ha
 };
 
 template <> struct EnumNames<haylen::core::TypesClient::Kind> : EnumTable<haylen::core::TypesClient::Kind> {
-    static constexpr std::array<Entry, 12> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"list", Value::List}, {"map", Value::Map}, {"dvec3", Value::Dvec3}}};
+    static constexpr std::array<Entry, 13> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"list", Value::List}, {"map", Value::Map}, {"dvec3", Value::Dvec3}, {"object", Value::Object}}};
 };
 
 template <> struct EnumNames<haylen::core::TypesClient::Access> : EnumTable<haylen::core::TypesClient::Access> {

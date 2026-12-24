@@ -122,7 +122,8 @@ int TypeObjects::newIndex(lua_State* L) {
         throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" is read-only.", name, object.type->getName()));
     }
 
-    const haylen::core::Variant value = VariantConverter::readProperty(L, 3, *property);
+    const bool refers = property->getKind() == haylen::core::Variant::Kind::Object;
+    const haylen::core::Variant value = refers ? VariantConverter::readCallValue(L, 3) : VariantConverter::readProperty(L, 3, *property);
     object.type->write(object.pointer, *property, value);
     return 0;
 }
@@ -144,7 +145,7 @@ int TypeObjects::call(lua_State* L) {
     std::vector<haylen::core::Variant> arguments;
     arguments.reserve(count);
     for (std::size_t argument = 0; argument < count; ++argument) {
-        arguments.push_back(VariantConverter::read(L, static_cast<int>(argument) + 2));
+        arguments.push_back(VariantConverter::readCallValue(L, static_cast<int>(argument) + 2));
     }
 
     const haylen::core::Variant result = object.type->invoke(object.pointer, method, arguments);

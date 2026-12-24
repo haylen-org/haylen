@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `bebf8bfaf4e67a378916dcaeff5496384aaa1989faae3f7b74698183c2e42d00`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `aa572159ba9e82c1f76d75b8e448a8402c153f8611593be67de96f6173900cc1`.
 #pragma once
 
 #include <cstdint>
@@ -33,12 +33,12 @@ class TypeAccessorsClient final {
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->read(self, target, property, &result, failure.getError());
         failure.check(code, kName, "read");
-        return core::ContractValues::fromC(result);
+        return core::ContractValues::fromCallVariant(result);
     }
 
     void write(HaylenInstance target, std::uint32_t property, const core::Variant& value) const {
         core::ContractGuard::Collector failure;
-        const HaylenResult code = table->write(self, target, property, core::ContractValues::toC(value), failure.getError());
+        const HaylenResult code = table->write(self, target, property, core::ContractValues::toCallVariant(value), failure.getError());
         failure.check(code, kName, "write");
     }
 
@@ -47,7 +47,7 @@ class TypeAccessorsClient final {
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->invoke(self, target, method, arguments.data(), arguments.size(), &result, failure.getError());
         failure.check(code, kName, "invoke");
-        return core::ContractValues::fromC(result);
+        return core::ContractValues::fromCallVariant(result);
     }
 
     [[nodiscard]] bool isValid(HaylenInstance target) const noexcept {

@@ -727,6 +727,10 @@
             {
               "name": "dvec3",
               "documentation": "A 3D point in 64 bits."
+            },
+            {
+              "name": "object",
+              "documentation": "An object of a registered type, or null for none."
             }
           ]
         },
@@ -978,7 +982,7 @@
         },
         {
           "name": "read",
-          "documentation": "Reads a property of an object, whose text stays valid until the next call of the service.",
+          "documentation": "Reads a property of an object, whose text and whose object stay valid until the next call of the service. An object that it hands out changes only through `write` and `invoke`, which check it, never through its address.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -998,13 +1002,13 @@
             }
           ],
           "returns": {
-            "type": "variant",
+            "type": "callVariant",
             "documentation": "The value."
           }
         },
         {
           "name": "write",
-          "documentation": "Writes a property of an object. The object that an event delivery hands out is read-only.",
+          "documentation": "Writes a property of an object. The object that an event delivery hands out is read-only. A property that refers to an object takes null for none, and an object inside a list or a map fails with `invalid`, since nothing keeps an object.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1024,14 +1028,14 @@
             },
             {
               "name": "value",
-              "type": "variant",
-              "documentation": "The value, of the kind of the property."
+              "type": "callVariant",
+              "documentation": "The value, of the kind of the property, where an object is valid while the call runs."
             }
           ]
         },
         {
           "name": "invoke",
-          "documentation": "Calls a method of an object, whose result text stays valid until the next call of the service.",
+          "documentation": "Calls a method of an object, whose result, with its text and its object, stays valid until the next call of the service.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1052,12 +1056,12 @@
             },
             {
               "name": "arguments",
-              "type": "list<variant>",
-              "documentation": "The arguments of the call."
+              "type": "list<callVariant>",
+              "documentation": "The arguments of the call, whose objects are valid while it runs."
             }
           ],
           "returns": {
-            "type": "variant",
+            "type": "callVariant",
             "documentation": "The result, or null for a method without one."
           }
         }
@@ -2450,8 +2454,8 @@
             }
           ],
           "returns": {
-            "type": "variant",
-            "documentation": "The value, whose text stays valid until the next call of an accessor of the object."
+            "type": "callVariant",
+            "documentation": "The value, whose text and whose object stay valid until the next call of an accessor of the object."
           }
         },
         {
@@ -2475,8 +2479,8 @@
             },
             {
               "name": "value",
-              "type": "variant",
-              "documentation": "The value to write."
+              "type": "callVariant",
+              "documentation": "The value to write, null for a property that shall refer to no object. The accessors check the type of an object and keep its handle, never its address."
             }
           ]
         },
@@ -2502,12 +2506,12 @@
             },
             {
               "name": "arguments",
-              "type": "list<variant>",
-              "documentation": "The arguments of the call."
+              "type": "list<callVariant>",
+              "documentation": "The arguments of the call, whose objects are valid while it runs."
             }
           ],
           "returns": {
-            "type": "variant",
+            "type": "callVariant",
             "documentation": "The result of the method, or null for a method without one."
           }
         },

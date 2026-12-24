@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `eeb16d10ccdddbc05140dc5bf7c30b0c76242e0e0fb3b1ce161a2438d3598cec`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e6474b61253d2755e17b4825e8a63e51e2d4012aa6d00f7fe17180904816413b`.
 #pragma once
 
 #include <array>
@@ -113,9 +113,10 @@ class TypesClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::core::TypesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto target = haylen::lua::ContractValues::readInstance(L, 2);
             const auto property = haylen::lua::Stack::read<std::uint32_t>(L, 3);
-            const auto value = haylen::lua::VariantConverter::read(L, 4);
+            const auto value = haylen::lua::ContractValues::readCallVariant(L, 4, storage);
             client.write(target, property, value);
             return 0;
         });
@@ -129,12 +130,25 @@ class TypesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto target = haylen::lua::ContractValues::readInstance(L, 2);
             const auto method = haylen::lua::Stack::read<std::uint32_t>(L, 3);
-            const auto arguments = readVariantList(L, 4, storage);
+            const auto arguments = readCallVariantList(L, 4, storage);
             const auto result = client.invoke(target, method, arguments);
             haylen::lua::VariantConverter::push(L, result);
             return 1;
         });
         // clang-format on
+    }
+
+    [[nodiscard]] static std::span<const HaylenVariant> readCallVariantList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        const auto count = static_cast<std::size_t>(luaL_len(L, table));
+        const std::span<HaylenVariant> items = storage.makeItems<HaylenVariant>(count);
+        const std::span<haylen::core::Variant> values = storage.makeItems<haylen::core::Variant>(count);
+        for (std::size_t position = 0; position < count; ++position) {
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = haylen::lua::ContractValues::readCallVariant(L, -1, storage); });
+            items[position] = haylen::core::ContractValues::toCallVariant(values[position]);
+        }
+        return items;
     }
 
     [[nodiscard]] static haylen::core::TypeAccessorsClient readCoreTypeAccessorsObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
@@ -234,19 +248,6 @@ class TypesClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "maximum", [&] { result.maximum = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "step", [&] { result.step = haylen::lua::Stack::read<double>(L, -1); });
         return result;
-    }
-
-    [[nodiscard]] static std::span<const HaylenVariant> readVariantList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
-        const int table = lua_absindex(L, index);
-        const auto count = static_cast<std::size_t>(luaL_len(L, table));
-        const std::span<HaylenVariant> items = storage.makeItems<HaylenVariant>(count);
-        const std::span<haylen::core::Variant> values = storage.makeItems<haylen::core::Variant>(count);
-        for (std::size_t position = 0; position < count; ++position) {
-            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = haylen::lua::VariantConverter::read(L, -1); });
-            items[position] = haylen::core::ContractValues::toC(values[position]);
-        }
-        return items;
     }
 };
 

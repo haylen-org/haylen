@@ -89,6 +89,21 @@ const TypeDescriptor& TypeRegistry::at(TypeDescriptor::Id id) const {
     return *descriptors[id];
 }
 
+Variant::Object TypeRegistry::resolve(const Variant::Object& object) const {
+    const TypeDescriptor* found = nullptr;
+    if (object.typeId) {
+        found = *object.typeId < descriptors.size() ? descriptors[*object.typeId].get() : nullptr;
+    } else if (object.type != nullptr) {
+        found = find(*object.type);
+    }
+
+    if (found == nullptr) {
+        throw std::invalid_argument("The object is of no type that the type registry holds. Register its type before a value refers to it.");
+    }
+
+    return {.type = found->getType(), .pointer = object.pointer, .typeId = found->getId()};
+}
+
 // The name of a type is the name of its C++ class, which also names its Lua type, so it starts with an uppercase letter and holds only letters and digits. The type of a plugin puts the id of its plugin and a dot in front of it, such as `maps.MapView`, so the types of two plugins never meet.
 void TypeRegistry::requireTypeName(const std::string& name) {
     const std::size_t dot = name.rfind('.');

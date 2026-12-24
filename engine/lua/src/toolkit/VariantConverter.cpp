@@ -14,6 +14,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -173,6 +174,16 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index) {
     return readValue(L, lua_absindex(L, index), 0);
 }
 
+haylen::core::Variant VariantConverter::readCallValue(lua_State* L, int index) {
+    const std::optional<HaylenInstance> instance = RegisteredObjects::read(L, index);
+    if (!instance) {
+        return read(L, index);
+    }
+
+    const haylen::core::TypeDescriptor& type = Runtime::getEngine(L).getTypes().at(instance->type);
+    return haylen::core::Variant::fromObject({.type = type.getType(), .pointer = instance->pointer, .typeId = instance->type});
+}
+
 haylen::core::Variant VariantConverter::readValue(lua_State* L, int index, int depth) {
     switch (lua_type(L, index)) {
     case LUA_TNONE:
@@ -294,7 +305,7 @@ void VariantConverter::pushFields(lua_State* L, const haylen::core::TypeDescript
     }
 }
 
-// A null object is nil, an object whose binding added a pusher goes through it, and an object of a registered type without one, such as a type of a plugin, is a table of its properties, since a value only reads the object. An object of a type that the registry does not hold is a defect of the engine.
+// A null object is nil, an object whose binding added a pusher goes through it, an object that scripts can hold is the userdata of its type, and any other object of a registered type is a table of its properties. An object of a type that the registry does not hold is a defect of the engine.
 void VariantConverter::pushObject(lua_State* L, const haylen::core::Variant::Object& object) {
     if (object.pointer == nullptr) {
         lua_pushnil(L);
@@ -307,9 +318,15 @@ void VariantConverter::pushObject(lua_State* L, const haylen::core::Variant::Obj
         return;
     }
 
-    const haylen::core::TypeDescriptor* type = object.type != nullptr ? Runtime::getEngine(L).getTypes().find(*object.type) : nullptr;
+    const haylen::core::TypeRegistry& types = Runtime::getEngine(L).getTypes();
+    const haylen::core::TypeDescriptor* type = object.typeId ? &types.at(*object.typeId) : (object.type != nullptr ? types.find(*object.type) : nullptr);
     if (type == nullptr) {
         throw std::logic_error("Haylen hit an internal error: a value refers to an object that Lua cannot show. Please report it.");
+    }
+
+    if (RegisteredObjects::canPush(L, *type)) {
+        RegisteredObjects::push(L, {.type = type->getId(), .pointer = const_cast<void*>(object.pointer)});
+        return;
     }
 
     pushFields(L, *type, object.pointer);

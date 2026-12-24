@@ -128,7 +128,7 @@ class ContractDescription:
         """Whether a value of a type holds a variant, directly or in a field of a struct, whose conversion to C++ may fail."""
         if parsed is None:
             return False
-        if parsed.kind == "variant":
+        if parsed.kind in ContractType.VARIANTS:
             return True
         if parsed.kind == "list":
             return self.holds_variant(context, owner, parsed.item)

@@ -12,7 +12,7 @@ The engine owns one `core::TypeRegistry`, which `Engine::getTypes()` returns. It
 - Its properties, each with the kind of its value, a getter and an optional setter, and its marks.
 - Its methods, which the console calls.
 
-A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color`, `object`, `list`, `map` and `dvec3`, a point of 3D in 64 bits. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it. A `std::vector` field or getter of a type that a kind holds is a property of the kind `list`, such as the points of a curve in a `std::vector<math::Vec2>`, which reads as a list of those values and takes a list whose items are all of that kind. The method `getItemKind` of the property returns the kind of its items, such as `vec2`, so a tool that reads a saved scene or a table of a script knows what each item must be. The blackboard of an `ai::BehaviorTree` holds its values as variants too, so the tools that show variants show the blackboard of any tree.
+A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color`, `object`, `list`, `map` and `dvec3`, a point of 3D in 64 bits. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a registered type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A property that refers to an object takes `null` for none. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it. A `std::vector` field or getter of a type that a kind holds is a property of the kind `list`, such as the points of a curve in a `std::vector<math::Vec2>`, which reads as a list of those values and takes a list whose items are all of that kind. The method `getItemKind` of the property returns the kind of its items, such as `vec2`, so a tool that reads a saved scene or a table of a script knows what each item must be. The blackboard of an `ai::BehaviorTree` holds its values as variants too, so the tools that show variants show the blackboard of any tree.
 
 ## Registering a type
 
@@ -219,6 +219,24 @@ const haylen::core::Variant value = types.read({.type = mapView, .pointer = &vie
 ```
 
 The services `Types` and `Events` hand an object out as a `HaylenInstance`, the id of its type and its address, which stays valid for the call that hands it out. The value of an event that reaches a listener is read-only, so `Types.write` refuses it.
+
+A property of the kind `object` and the arguments and results of a method refer to an object the same way, so a method of a plugin returns a node or a texture and a script receives the userdata that the rest of its module takes. In C the value has the kind `HAYLEN_VARIANT_INSTANCE` and holds the instance in `value.instance`, and in C++ `getObject` returns its address and the id of its type:
+
+```cpp
+// The scene of an event, whose name the plugin reads through the registry.
+const haylen::core::Variant entered = types.read(delivery.event, sceneOfEvent);
+const haylen::core::Variant::Object scene = entered.getObject();
+const HaylenInstance instance{.type = *scene.typeId, .pointer = const_cast<void*>(scene.pointer)};
+const std::string name = types.read(instance, sceneName).getString();
+```
+
+Three rules hold for such an object:
+
+- It lasts for the call. Keep the handle of the object, such as the key of a node, and never its address.
+- It changes only through `Types.write` and `Types.invoke`, whose setters and methods check it, and never through its address, also when a read handed it out.
+- Nothing that keeps a value takes it. A list or a map with an object, and an object among the parameters of a scene, the values of a blackboard or the ends of a tween, fail with `invalid`.
+
+An object whose type calls it gone fails with `stale`.
 
 ## From Lua
 

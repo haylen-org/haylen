@@ -64,7 +64,7 @@ class FakeWriter:
 
     @staticmethod
     def returns_variant(function: dict[str, Any]) -> bool:
-        return "returns" in function and ContractType.parse(function["returns"]["type"]).kind == "variant"
+        return "returns" in function and ContractType.parse(function["returns"]["type"]).kind in ContractType.VARIANTS
 
     def answer(self, context: str, owner: str, function: dict[str, Any]) -> str:
         """The member of `answers` of a function, whose function takes the parameters of the function and returns what it returns, a variant by value."""

@@ -50,12 +50,18 @@ class Variant final {
         Dvec3,
     };
 
-    // A reference to an object of a C++ type that a value reads but never changes, such as the scene of an event. A null pointer refers to no object.
+    // A reference to an object that a value reads but never changes, such as the scene of an event. A null pointer refers to no object. C++ names the type of the object by its C++ type and the plugin contract by its id in the type registry, which `TypeRegistry::resolve` completes from each other, and a type that a plugin registers has no C++ type.
     struct Object {
         const std::type_info* type = nullptr;
         const void* pointer = nullptr;
+        std::optional<std::uint32_t> typeId{};
 
-        [[nodiscard]] bool operator==(const Object&) const noexcept = default;
+        // Two references are equal when they hold the same address and no name of the type that both know differs, so a value of a C++ pointer equals the one that the contract makes of the same object.
+        [[nodiscard]] bool operator==(const Object& other) const noexcept {
+            const bool sameType = type == nullptr || other.type == nullptr || *type == *other.type;
+            const bool sameId = !typeId || !other.typeId || *typeId == *other.typeId;
+            return pointer == other.pointer && sameType && sameId;
+        }
     };
 
     Variant() = default;
@@ -104,7 +110,7 @@ class Variant final {
     // Returns the value of the key of a map, or null when the map has no such key. Throws `std::invalid_argument` for a value that is no map.
     [[nodiscard]] const Variant* find(std::string_view key) const;
 
-    // Whether the value crosses the plugin contract as it is: every value but an object, which crosses only as the handle of its registered type, and a list or a map that holds one.
+    // Whether the value crosses the plugin contract to a receiver that may keep it: every value but an object, which crosses only for the length of a call of the type registry, and a list or a map that holds one.
     [[nodiscard]] bool canCross() const noexcept;
 
     // The C form of the value, whose text, items, keys and values stay in this value, so it lives as long as this value. A list and a map made their C form once and keep it, so they cross the plugin contract without a copy. A value that cannot cross is null in it.
@@ -187,7 +193,7 @@ class Variant final {
         }
     }
 
-    // Reads the value as a C++ value of a type that `kindOf` knows, where an object reads as a pointer to a constant object, null reads as an empty optional and a list reads as a `std::vector` whose items each read as its item type. Throws `std::invalid_argument` for a value of another kind, an integer out of the range of the type, an object of another type and a list with an item that its item type does not take.
+    // Reads the value as a C++ value of a type that `kindOf` knows, where an object reads as a pointer to a constant object, null reads as an empty optional and as a null pointer and a list reads as a `std::vector` whose items each read as its item type. Throws `std::invalid_argument` for a value of another kind, an integer out of the range of the type, an object of another type and a list with an item that its item type does not take.
     template <typename Value> [[nodiscard]] Value to() const {
         using Plain = std::remove_cvref_t<Value>;
         static_assert(kindOf<Plain>().has_value() && !std::is_same_v<Plain, std::string_view>, "No kind of value holds this type.");
@@ -231,6 +237,10 @@ class Variant final {
             return getColor();
         } else {
             static_assert(std::is_const_v<std::remove_pointer_t<Plain>>, "A value reads an object as a pointer to a constant object.");
+            if (isNil()) {
+                return nullptr;
+            }
+
             const Object object = getObject();
             requireObjectType(object, typeid(std::remove_cv_t<std::remove_pointer_t<Plain>>));
             return static_cast<Plain>(object.pointer);

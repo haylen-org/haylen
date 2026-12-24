@@ -32,11 +32,12 @@ class TypesService final : public TypesProvider {
 
   private:
     // The kind of the values of a property by the place of its kind in the contract.
-    static constexpr std::array<Variant::Kind, 12> kKinds{Variant::Kind::Bool, Variant::Kind::Integer, Variant::Kind::Number, Variant::Kind::String, Variant::Kind::Vec2, Variant::Kind::Vec3, Variant::Kind::Vec4, Variant::Kind::Quat, Variant::Kind::Color, Variant::Kind::List, Variant::Kind::Map, Variant::Kind::Dvec3};
+    static constexpr std::array<Variant::Kind, 13> kKinds{Variant::Kind::Bool, Variant::Kind::Integer, Variant::Kind::Number, Variant::Kind::String, Variant::Kind::Vec2, Variant::Kind::Vec3, Variant::Kind::Vec4, Variant::Kind::Quat, Variant::Kind::Color, Variant::Kind::List, Variant::Kind::Map, Variant::Kind::Dvec3, Variant::Kind::Object};
 
-    // The accessors of a type that a plugin registered, the id of the type and the place of one of its properties or methods, which the readers, writers and methods of its descriptor receive as their context.
+    // The accessors of a type that a plugin registered, the registry that holds it, the id of the type and the place of one of its properties or methods, which the readers, writers and methods of its descriptor receive as their context.
     struct Accessor {
         HaylenObject accessors{};
+        const TypeRegistry* registry = nullptr;
         std::uint32_t type = 0;
         std::uint32_t index = 0;
     };
@@ -45,11 +46,16 @@ class TypesService final : public TypesProvider {
     static void writeEntry(const void* context, void* object, const Variant& value);
     [[nodiscard]] static Variant invokeEntry(const void* context, void* object, std::span<const Variant> arguments);
     [[nodiscard]] static bool validityEntry(const void* context, const void* object);
+
+    // Returns the value with both names of the type of its object, which must still be usable, and any other value as it is.
+    [[nodiscard]] static Variant admit(const TypeRegistry& registry, Variant value);
+    [[nodiscard]] static const TypeRegistry& getRegistry(const void* context) noexcept;
     [[nodiscard]] static TypeAccessorsClient toClient(const void* context) noexcept;
     [[nodiscard]] static HaylenInstance toInstance(const void* context, const void* object) noexcept;
     [[nodiscard]] TypeDescriptor::Property makeProperty(const TypesClient::Property& property, Accessor place);
     [[nodiscard]] const TypeDescriptor& requireType(std::uint32_t type) const;
     [[nodiscard]] const TypeDescriptor& requireInstance(HaylenInstance target, const TypeDescriptor& owner) const;
+    static void requireUsable(const TypeDescriptor& type, const void* object);
 
     TypeRegistry& types;
     std::deque<Accessor> accessors;

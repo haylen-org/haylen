@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `51fa3dc05c9dbbe3f99dc3e16cc36fe11ac70653f8888f704827da860221ed78`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3d54c867092282c1ac6e3710f2c56ac3185f0061683452881b76aa340787fb6d`.
 #pragma once
 
 #include <array>
@@ -51,9 +51,10 @@ class TypeAccessorsClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::core::TypeAccessorsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto target = haylen::lua::ContractValues::readInstance(L, 2);
             const auto property = haylen::lua::Stack::read<std::uint32_t>(L, 3);
-            const auto value = haylen::lua::VariantConverter::read(L, 4);
+            const auto value = haylen::lua::ContractValues::readCallVariant(L, 4, storage);
             client.write(target, property, value);
             return 0;
         });
@@ -67,7 +68,7 @@ class TypeAccessorsClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto target = haylen::lua::ContractValues::readInstance(L, 2);
             const auto method = haylen::lua::Stack::read<std::uint32_t>(L, 3);
-            const auto arguments = readVariantList(L, 4, storage);
+            const auto arguments = readCallVariantList(L, 4, storage);
             const auto result = client.invoke(target, method, arguments);
             haylen::lua::VariantConverter::push(L, result);
             return 1;
@@ -87,15 +88,15 @@ class TypeAccessorsClientBinding final {
         // clang-format on
     }
 
-    [[nodiscard]] static std::span<const HaylenVariant> readVariantList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+    [[nodiscard]] static std::span<const HaylenVariant> readCallVariantList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenVariant> items = storage.makeItems<HaylenVariant>(count);
         const std::span<haylen::core::Variant> values = storage.makeItems<haylen::core::Variant>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = haylen::lua::VariantConverter::read(L, -1); });
-            items[position] = haylen::core::ContractValues::toC(values[position]);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = haylen::lua::ContractValues::readCallVariant(L, -1, storage); });
+            items[position] = haylen::core::ContractValues::toCallVariant(values[position]);
         }
         return items;
     }

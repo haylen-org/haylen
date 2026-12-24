@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -140,13 +141,44 @@ class ContractValues final {
         return {.min = fromC(value.min), .max = fromC(value.max)};
     }
 
-    // The text, the list and the map of a variant stay in the variant, so the converted value lives as long as the variant. An object reaches the contract only as the handle of its registered type, which the type service converts.
+    // The text, the list and the map of a variant stay in the variant, so the converted value lives as long as the variant. The receiver may keep the value, so an object is refused, also inside a list or a map.
     [[nodiscard]] static HaylenVariant toC(const Variant& value) {
         if (!value.canCross()) {
-            throw ContractError(HAYLEN_RESULT_INVALID, "An object crosses the plugin contract only as the handle of its registered type, which the service \"haylen.core.Types\" gives, also inside a list or a map.");
+            throwKeptObject();
         }
 
         return value.getContractValue();
+    }
+
+    // Converts a value of a call that may hand over an object for its length, such as the value of a property, where no object is null. An object inside a list or a map is refused, since the copies of a list and a map share and keep it.
+    [[nodiscard]] static HaylenVariant toCallVariant(const Variant& value) {
+        if (value.getKind() != Variant::Kind::Object) {
+            return toC(value);
+        }
+
+        const Variant::Object object = value.getObject();
+        HaylenVariant result{};
+        if (object.pointer == nullptr) {
+            return result;
+        }
+
+        if (!object.typeId) {
+            throw ContractError(HAYLEN_RESULT_INVALID, "The object has no type of the type registry, so plugins cannot read it. Register its type first.");
+        }
+
+        result.kind = HAYLEN_VARIANT_INSTANCE;
+        result.value.instance = {.type = *object.typeId, .pointer = const_cast<void*>(object.pointer)};
+        return result;
+    }
+
+    // Converts a value back, whose object knows only the id of its type until `TypeRegistry::resolve` finds the C++ type.
+    [[nodiscard]] static Variant fromCallVariant(const HaylenVariant& value) {
+        if (value.kind != HAYLEN_VARIANT_INSTANCE) {
+            return fromC(value);
+        }
+
+        const HaylenInstance instance = value.value.instance;
+        return instance.pointer == nullptr ? Variant() : Variant::fromObject({.type = nullptr, .pointer = instance.pointer, .typeId = instance.type});
     }
 
     [[nodiscard]] static Variant fromC(const HaylenVariant& value) {
@@ -177,12 +209,18 @@ class ContractValues final {
             return fromC(value.value.map);
         case HAYLEN_VARIANT_DVEC3:
             return Variant::fromDVec3(fromC(value.value.dvec3));
+        case HAYLEN_VARIANT_INSTANCE:
+            throwKeptObject();
         default:
-            throw ContractError(HAYLEN_RESULT_INVALID, "A handle reaches C++ as an object only through the service \"haylen.core.Types\", which knows its registered type.");
+            throw ContractError(HAYLEN_RESULT_INVALID, std::format("The value has the kind {}, which this version of Haylen does not know.", value.kind));
         }
     }
 
   private:
+    [[noreturn]] static void throwKeptObject() {
+        throw ContractError(HAYLEN_RESULT_INVALID, "An object lasts only for the call that hands it out, so nothing can keep it, and a list or a map cannot hold it. Pass the object itself to \"read\", \"write\" or \"invoke\" of the type registry, or keep its handle.");
+    }
+
     [[nodiscard]] static Variant fromC(const HaylenVariantList& list) {
         std::vector<Variant> items;
         items.reserve(list.count);

@@ -102,7 +102,7 @@ class TypeDescriptor final {
             return access.kind;
         }
 
-        // Returns the C++ type of the objects that an object property refers to, or null for a property of another kind.
+        // Returns the C++ type of the objects that an object property refers to, or null for a property of another kind and for one of a plugin, which takes the objects that its accessors know.
         [[nodiscard]] const std::type_info* getObjectType() const noexcept {
             return access.objectType;
         }
@@ -159,7 +159,7 @@ class TypeDescriptor final {
         [[nodiscard]] std::vector<std::string_view> getEnumNames() const;
         [[nodiscard]] std::string_view getEnumNameAt(std::size_t index) const;
 
-        // Reads and writes the property of an object of its owner type. A write takes a value of the kind of the property, one of its choices for a text that has them, null for a nullable property, the name of a value of an enum and a number for an integer when the number has no fraction. Both throw `std::invalid_argument` for a value it cannot take, and a write throws `std::logic_error` for a read-only property.
+        // Reads and writes the property of an object of its owner type. A write takes a value of the kind of the property, one of its choices for a text that has them, null for a nullable property and for one that refers to no object, the name of a value of an enum and a number for an integer when the number has no fraction. Both throw `std::invalid_argument` for a value it cannot take, and a write throws `std::logic_error` for a read-only property.
         [[nodiscard]] Variant read(const void* object) const;
         void write(void* object, const Variant& value) const;
 

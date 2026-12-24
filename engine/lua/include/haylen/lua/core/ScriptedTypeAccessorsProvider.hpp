@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d5cad3eb53535ad9bee2aba70bdb33ded2641473a25e6c191d618006b900b853`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `93f082a89cf84a35470e9b9edc21cd5c841fc02fb23d32697a6fc0153307ae44`.
 #pragma once
 
 #include <cstddef>
@@ -29,12 +29,13 @@ class ScriptedTypeAccessorsProvider final : public haylen::core::TypeAccessorsPr
     }
 
     [[nodiscard]] const haylen::core::Variant& read(HaylenInstance target, std::uint32_t property) override {
+        results.clear();
         // clang-format off
         runMethod("read", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, target);
             haylen::lua::Stack::push(L, property);
             callMethod(L, 2, 1);
-            readResult = haylen::lua::VariantConverter::read(L, -1);
+            readResult = haylen::lua::ContractValues::readCallVariant(L, -1, results);
         });
         // clang-format on
         return readResult;
@@ -52,13 +53,14 @@ class ScriptedTypeAccessorsProvider final : public haylen::core::TypeAccessorsPr
     }
 
     [[nodiscard]] const haylen::core::Variant& invoke(HaylenInstance target, std::uint32_t method, std::span<const HaylenVariant> arguments) override {
+        results.clear();
         // clang-format off
         runMethod("invoke", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, target);
             haylen::lua::Stack::push(L, method);
-            pushVariantList(L, arguments);
+            pushCallVariantList(L, arguments);
             callMethod(L, 3, 1);
-            invokeResult = haylen::lua::VariantConverter::read(L, -1);
+            invokeResult = haylen::lua::ContractValues::readCallVariant(L, -1, results);
         });
         // clang-format on
         return invokeResult;
@@ -81,16 +83,17 @@ class ScriptedTypeAccessorsProvider final : public haylen::core::TypeAccessorsPr
     }
 
   private:
-    static void pushVariantList(lua_State* L, std::span<const HaylenVariant> items) {
+    static void pushCallVariantList(lua_State* L, std::span<const HaylenVariant> items) {
         lua_createtable(L, static_cast<int>(items.size()), 0);
         for (std::size_t position = 0; position < items.size(); ++position) {
-            haylen::lua::VariantConverter::push(L, haylen::core::ContractValues::fromC(items[position]));
+            haylen::lua::VariantConverter::push(L, haylen::core::ContractValues::fromCallVariant(items[position]));
             lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
         }
     }
 
     haylen::core::Variant readResult;
     haylen::core::Variant invokeResult;
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::core

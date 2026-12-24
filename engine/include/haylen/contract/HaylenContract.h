@@ -36,7 +36,7 @@ typedef uint64_t HaylenHandle;
 // A lifetime that `haylen.core.Lifetimes` makes, which ends every registration, callback, task and listener made under it.
 typedef uint64_t HaylenOwner;
 
-// An object of a type of the type registry that a call hands out for its duration: the id of its type and its address, which only the accessors of its type read through the service `haylen.core.Types`.
+// An object of a type of the type registry that a call hands out for its duration: the id of its type and its address, which only the accessors of its type read through the service `haylen.core.Types`. An object changes only through `Types.write` and `Types.invoke`, whose setters and methods check it, and never through its address, also when a read handed it out.
 typedef struct HaylenInstance {
     uint32_t type;
     void* pointer;
@@ -133,7 +133,7 @@ typedef struct HaylenBox3D {
 } HaylenBox3D;
 
 // The kinds of value that a variant holds.
-enum HaylenVariantKind { HAYLEN_VARIANT_NULL = 0, HAYLEN_VARIANT_BOOL = 1, HAYLEN_VARIANT_INTEGER = 2, HAYLEN_VARIANT_NUMBER = 3, HAYLEN_VARIANT_STRING = 4, HAYLEN_VARIANT_VEC2 = 5, HAYLEN_VARIANT_VEC3 = 6, HAYLEN_VARIANT_VEC4 = 7, HAYLEN_VARIANT_QUAT = 8, HAYLEN_VARIANT_COLOR = 9, HAYLEN_VARIANT_HANDLE = 10, HAYLEN_VARIANT_LIST = 11, HAYLEN_VARIANT_MAP = 12, HAYLEN_VARIANT_DVEC3 = 13 };
+enum HaylenVariantKind { HAYLEN_VARIANT_NULL = 0, HAYLEN_VARIANT_BOOL = 1, HAYLEN_VARIANT_INTEGER = 2, HAYLEN_VARIANT_NUMBER = 3, HAYLEN_VARIANT_STRING = 4, HAYLEN_VARIANT_VEC2 = 5, HAYLEN_VARIANT_VEC3 = 6, HAYLEN_VARIANT_VEC4 = 7, HAYLEN_VARIANT_QUAT = 8, HAYLEN_VARIANT_COLOR = 9, HAYLEN_VARIANT_INSTANCE = 10, HAYLEN_VARIANT_LIST = 11, HAYLEN_VARIANT_MAP = 12, HAYLEN_VARIANT_DVEC3 = 13 };
 
 struct HaylenVariant;
 
@@ -150,10 +150,9 @@ typedef struct HaylenVariantMap {
     size_t count;
 } HaylenVariantMap;
 
-// Any value of the kinds of `HaylenVariantKind`, for generic access through the type registry and for the values that a call hands over as they are, such as the parameters of a scene. A handle names its registered type in `type`, which is 0 for the other kinds, and a text, a list and a map are borrowed like every value that crosses, with every value inside them.
+// Any value of the kinds of `HaylenVariantKind`, for generic access through the type registry and for the values that a call hands over as they are, such as the parameters of a scene. A text, a list and a map are borrowed like every value that crosses, with every value inside them. An instance is an object that only the reads, writes and calls of the type registry take, valid while the call runs, so nothing that keeps a value takes one, and a list or a map never holds one.
 typedef struct HaylenVariant {
     uint32_t kind;
-    uint32_t type;
     union {
         bool boolean;
         int64_t integer;
@@ -164,7 +163,7 @@ typedef struct HaylenVariant {
         HaylenVec4 vec4;
         HaylenQuat quat;
         HaylenColor color;
-        HaylenHandle handle;
+        HaylenInstance instance;
         HaylenVariantList list;
         HaylenVariantMap map;
         HaylenDVec3 dvec3;

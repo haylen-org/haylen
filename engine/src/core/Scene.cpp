@@ -3,7 +3,13 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "haylen/core/TypeBuilder.hpp"
+
 namespace haylen::core {
+
+void Scene::describe(TypeBuilder<Scene>& type) {
+    type.name("Scene").property<&Scene::getName>("name").property<&Scene::getState>("state");
+}
 
 std::string Scene::getName() const {
     return "Scene";

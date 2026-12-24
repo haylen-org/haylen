@@ -11,7 +11,7 @@ class CppLayerWriter:
     """Writes the C++ layer of a context of the description: the class `Stages` with the names of its stages, for each service and interface a client class that calls its table and a provider base that fills one, with the enums, structs and events of the holder nested in its client, and a file of its own for each enum and struct of the context. Every event has the accessors that read its fields for the type registry, `addType`, which registers its type through `haylen.core.Types`, and `emit`, which publishes it through `haylen.core.Events`. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, and every provider runs its functions through `core::ContractGuard` with the development checks of `core::ContractChecks` for the thread of each function that runs on the frame thread and the type of each struct that a call passes."""
 
     # The kinds that the C++ layer passes by reference instead of by value.
-    BY_REFERENCE: ClassVar[frozenset[str]] = frozenset({"struct", "mat3", "mat4", "variant"})
+    BY_REFERENCE: ClassVar[frozenset[str]] = frozenset({"struct", "mat3", "mat4", *ContractType.VARIANTS})
     # The kind of the property of the type registry that each kind of the field of an event becomes, with the function of `core::Variant` that holds its value.
     PROPERTIES: ClassVar[dict[str, tuple[str, str]]] = {
         "bool": ("Bool", "fromBool"),
@@ -418,7 +418,7 @@ class CppLayerWriter:
     def to_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
         core = ContractNames.scope(context, "core")
         if parsed.kind in ContractType.CONVERTED:
-            return f"{core}ContractValues::toC({expression})"
+            return f"{core}ContractValues::{parsed.conversion('to')}({expression})"
         if parsed.kind == "enum":
             return f"static_cast<std::uint32_t>({expression})"
         if parsed.kind == "struct":
@@ -430,7 +430,7 @@ class CppLayerWriter:
     def from_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
         core = ContractNames.scope(context, "core")
         if parsed.kind in ContractType.CONVERTED:
-            return f"{core}ContractValues::fromC({expression})"
+            return f"{core}ContractValues::{parsed.conversion('from')}({expression})"
         if parsed.kind == "enum":
             return f"static_cast<{self.cpp_type(context, owner, parsed)}>({expression})"
         if parsed.kind in ("struct", "object"):
@@ -502,7 +502,7 @@ class CppLayerWriter:
         returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
         result_type = self.cpp_type(context, owner, returned, namespace) if returned is not None else "void"
         # A provider keeps the variant it returns, whose text the caller borrows until the next call of the provider.
-        if returned is not None and returned.kind == "variant":
+        if returned is not None and returned.kind in ContractType.VARIANTS:
             result_type = f"const {result_type}&"
         parameters = ", ".join(self.parameter(context, owner, parameter, namespace) for parameter in function["parameters"])
         qualifier = "" if function.get("errors") else " noexcept"
@@ -646,7 +646,7 @@ class CppLayerWriter:
             return {"<cstddef>", "<span>", '"haylen/core/ContractValues.hpp"'}
         if parsed.kind in CppLayerWriter.MATH:
             return {f'"haylen/math/{CppLayerWriter.MATH[parsed.kind]}.hpp"', '"haylen/core/ContractValues.hpp"'}
-        if parsed.kind == "variant":
+        if parsed.kind in ContractType.VARIANTS:
             return {'"haylen/core/Variant.hpp"', '"haylen/core/ContractValues.hpp"'}
         if parsed.kind in ("struct", "object", "enum"):
             entry = self.description.resolve(context, owner, parsed.argument or "")

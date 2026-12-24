@@ -17,13 +17,14 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua {
 
-// Moves the values of the plugin contract that are more than one plain Lua value between scripts and the C++ layer of the contract, for the providers and the clients that `haylen engine contract` generates for the Lua layer: names as texts, bytes as strings or data views, data views as the data views of Varn, objects of registered types as the objects of `lua::TypeObjects`, owners as the values that own things in scripts, callbacks and sinks as functions, and objects of interfaces as the userdata of their clients or as tables that implement them.
+// Moves the values of the plugin contract that are more than one plain Lua value between scripts and the C++ layer of the contract, for the providers and the clients that `haylen engine contract` generates for the Lua layer: names as texts, bytes as strings or data views, data views as the data views of Varn, objects of registered types as the userdata of their bindings or the objects of `lua::TypeObjects`, owners as the values that own things in scripts, callbacks and sinks as functions, and objects of interfaces as the userdata of their clients or as tables that implement them.
 class ContractValues final {
   public:
     // Reads a struct from the table at the index and hands it to a callback or a sink, which the generated code writes for every struct that a callback or a sink carries.
@@ -33,7 +34,7 @@ class ContractValues final {
     // Pushes a struct that a callback or a sink receives in its C form as a table.
     using StructPusher = void (*)(lua_State* L, const void* value);
 
-    // Keeps what the C++ layer reads from Lua values alive while it reads them: the texts and the bytes that Lua values gave, the items of lists, the data views, the sinks that functions became and the providers that tables became. A call keeps its storage until it returns, and a provider keeps the storage of its results until its next call.
+    // Keeps what the C++ layer reads from Lua values alive while it reads them: the texts and the bytes that Lua values gave, the items of lists, the data views, the objects of registered types, the sinks that functions became and the providers that tables became. A call keeps its storage until it returns, and a provider keeps the storage of its results until its next call.
     class Storage final {
       public:
         Storage() = default;
@@ -45,6 +46,9 @@ class ContractValues final {
         [[nodiscard]] std::string_view keepText(std::string_view text);
         [[nodiscard]] std::span<const std::byte> keepBytes(std::span<const std::byte> bytes);
         [[nodiscard]] varn_dataview* keepView(lua_State* L, int index);
+
+        // Keeps the Lua value at the index, such as the userdata of an object that a function returned.
+        void keepValue(lua_State* L, int index);
 
         // Returns the items of a list, each of its empty value, which live as long as the storage.
         template <typename T> [[nodiscard]] std::span<T> makeItems(std::size_t count) {
@@ -87,7 +91,7 @@ class ContractValues final {
         std::deque<std::string> texts;
         std::deque<std::vector<std::byte>> bytes;
         std::vector<std::shared_ptr<void>> lists;
-        std::vector<Reference> views;
+        std::vector<Reference> values;
         std::vector<std::unique_ptr<SinkEntry>> sinks;
         // How many providers a storage holds before it first looks for finished ones.
         static constexpr std::size_t kFirstSweep = 16;
@@ -146,6 +150,9 @@ class ContractValues final {
     // Pushes an object of a registered type and reads one through `lua::RegisteredObjects`. The object that a script gave is valid while its value stays on the Lua stack, so a plugin that keeps it longer keeps its handle instead.
     static void pushInstance(lua_State* L, HaylenInstance instance);
     [[nodiscard]] static HaylenInstance readInstance(lua_State* L, int index);
+
+    // Reads a value that lasts for a call, which is an object of a registered type or any value that `VariantConverter::read` takes. The storage keeps the userdata of the object, so the object lives as long as the storage.
+    [[nodiscard]] static haylen::core::Variant readCallVariant(lua_State* L, int index, Storage& storage);
 
     // Pushes an owner of the contract as an integer, which scripts hand back to the functions that take an owner. An owner reads from such an integer, from a value that owns things in scripts, such as a scene or a table, whose end ends the owner, or from `nil`, which takes the default owner of scripts or no owner without one.
     static void pushOwner(lua_State* L, HaylenOwner owner);

@@ -16,10 +16,6 @@ TypeDescriptor::Property::Property(std::string propertyName, Access propertyAcce
         throw std::invalid_argument(std::format("The property \"{}\" needs a reader.", name));
     }
 
-    if (access.kind == Variant::Kind::Object && access.objectType == nullptr) {
-        throw std::invalid_argument(std::format("The object property \"{}\" needs the type of its objects.", name));
-    }
-
     // A tween writes the values between the ends of a property, which only a writable value that is never empty and whose kind has values between them holds.
     const bool travels = access.writer != nullptr && !access.nullable && access.enumName == nullptr && VariantMath::isAnimatable(access.kind);
     if (options.flags.animate && !travels) {
@@ -118,7 +114,8 @@ void TypeDescriptor::Property::write(void* object, const Variant& value) const {
 // Scripts and files do not always tell an integer from a number, and they name the values of enums, so a write takes those forms too.
 Variant TypeDescriptor::Property::convert(const Variant& value) const {
     const Variant::Kind given = value.getKind();
-    if (access.nullable && given == Variant::Kind::Null) {
+    const bool empties = access.nullable || access.kind == Variant::Kind::Object;
+    if (empties && given == Variant::Kind::Null) {
         return value;
     }
 
@@ -152,7 +149,8 @@ Variant TypeDescriptor::Property::convert(const Variant& value) const {
         throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" has no option \"{}\".", name, owner->getName(), value.getString()));
     }
 
-    if (given == Variant::Kind::Object && (value.getObject().type == nullptr || *value.getObject().type != *access.objectType)) {
+    const bool typed = given == Variant::Kind::Object && access.objectType != nullptr;
+    if (typed && (value.getObject().type == nullptr || *value.getObject().type != *access.objectType)) {
         throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" takes an object of another type.", name, owner->getName()));
     }
 

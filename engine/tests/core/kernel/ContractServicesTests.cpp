@@ -7,6 +7,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -19,6 +20,7 @@
 #include "haylen/core/AppConfigClient.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/EventsClient.hpp"
@@ -36,6 +38,8 @@
 #include "haylen/core/ProfilerClient.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
+#include "haylen/core/Scene.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/SnapshotPartProvider.hpp"
 #include "haylen/core/Snapshots.hpp"
@@ -44,6 +48,8 @@
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TweenProperty.hpp"
+#include "haylen/core/TypeAccessorsClient.hpp"
+#include "haylen/core/TypeAccessorsProvider.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/TypesClient.hpp"
@@ -162,6 +168,43 @@ class ContractServicesTest : public ::testing::Test {
         std::array<std::int64_t, 8> saved{};
     };
 
+    // The accessors of the type `test.Pair` of a plugin, whose property `gauge` and method `swap` take and give the gauge of another plugin.
+    class PairAccessors final : public TypeAccessorsProvider {
+      public:
+        explicit PairAccessors(std::uint32_t gauges) noexcept : gaugeType(gauges) {}
+
+        const Variant& read(HaylenInstance, std::uint32_t) override {
+            return give(gauge);
+        }
+
+        void write(HaylenInstance, std::uint32_t, const Variant& value) override {
+            gauge = take(value);
+        }
+
+        const Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant> arguments) override {
+            return give(std::exchange(gauge, take(ContractValues::fromCallVariant(arguments[0]))));
+        }
+
+        bool isValid(HaylenInstance) noexcept override {
+            return true;
+        }
+
+        const void* gauge = nullptr;
+
+      private:
+        [[nodiscard]] static const void* take(const Variant& value) {
+            return value.isNil() ? nullptr : value.getObject().pointer;
+        }
+
+        [[nodiscard]] const Variant& give(const void* object) {
+            result = Variant::fromObject({.pointer = object, .typeId = gaugeType});
+            return result;
+        }
+
+        std::uint32_t gaugeType;
+        Variant result;
+    };
+
     static void collectHash(void* user, const void* item) {
         const SnapshotsClient::PartHash hash = SnapshotsClient::PartHash::fromC(*static_cast<const HaylenCoreSnapshotsPartHash*>(item));
         auto& texts = *static_cast<std::string*>(user);
@@ -186,6 +229,16 @@ class ContractServicesTest : public ::testing::Test {
         }
 
         return HAYLEN_RESULT_OK;
+    }
+
+    [[nodiscard]] static std::string messageOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const ContractError& error) {
+            return error.what();
+        }
+
+        return {};
     }
 
     static void addCounter(PluginSet& set) {
@@ -250,6 +303,49 @@ TEST_F(ContractServicesTest, RegistersTheTypesOfPluginsForTheInspectorTweensAndO
     // An object that its plugin retired is stale, and nothing of it is read.
     gauge->retired = true;
     EXPECT_EQ(resultOf([&] { static_cast<void>(types.read(instance, property)); }), HAYLEN_RESULT_STALE);
+    gauge->retired = false;
+}
+
+// An object crosses for the length of a read, a write or a call, and nothing that keeps a value takes one.
+TEST_F(ContractServicesTest, HandsObjectsToTheReadsWritesAndMethodsOfPlugins) {
+    Fixture fixture(nullptr, &ContractServicesTest::addCounter);
+    Engine& engine = fixture.engine();
+    void* self = nullptr;
+    TestCounterGauge* gauge = getCounter(engine, self).getGauge(self);
+
+    const TypesClient types = find<TypesClient>(engine);
+    PairAccessors accessors(types.find("c-counter.Gauge"));
+    const std::array properties{TypesClient::Property::toC({.name = "gauge", .kind = TypesClient::Kind::Object, .access = TypesClient::Access::ReadWrite})};
+    const std::array methods{TypesClient::Method::toC({.name = "swap", .arity = 1})};
+    const std::uint32_t pair = types.add({.name = "test.Pair", .category = TypesClient::Category::Object, .properties = properties, .methods = methods}, TypeAccessorsClient(accessors.getObject()));
+    const HaylenInstance target{.type = pair, .pointer = &accessors};
+    const std::uint32_t property = types.findProperty(pair, "gauge");
+    const std::uint32_t swap = types.findMethod(pair, "swap");
+
+    const Variant given = Variant::fromObject({.pointer = gauge, .typeId = types.find("c-counter.Gauge")});
+    types.write(target, property, given);
+    EXPECT_EQ(accessors.gauge, gauge);
+    EXPECT_EQ(types.read(target, property), given);
+    EXPECT_EQ(types.invoke(target, swap, std::array{ContractValues::toCallVariant(Variant())}), given);
+    EXPECT_TRUE(types.read(target, property).isNil());
+
+    // The event names the scene by its C++ type, and the contract by the id of that type.
+    Scene scene;
+    const SceneManager::SceneEntered entered{.scene = &scene};
+    const std::uint32_t event = engine.getTypes().get<SceneManager::SceneEntered>().getId();
+    const Variant shown = types.read({.type = event, .pointer = const_cast<SceneManager::SceneEntered*>(&entered)}, types.findProperty(event, "scene"));
+    EXPECT_EQ(shown, Variant::of(&scene));
+    EXPECT_EQ(shown.getObject().typeId, engine.getTypes().get<Scene>().getId());
+
+    // A list keeps its items, so an object inside it is refused.
+    const std::array items{ContractValues::toCallVariant(given)};
+    HaylenVariant list{};
+    list.kind = HAYLEN_VARIANT_LIST;
+    list.value.list = {.items = items.data(), .count = items.size()};
+    EXPECT_EQ(messageOf([&] { static_cast<void>(types.invoke(target, swap, std::array{list})); }), "An object lasts only for the call that hands it out, so nothing can keep it, and a list or a map cannot hold it. Pass the object itself to \"read\", \"write\" or \"invoke\" of the type registry, or keep its handle.");
+
+    gauge->retired = true;
+    EXPECT_EQ(resultOf([&] { types.write(target, property, given); }), HAYLEN_RESULT_STALE);
     gauge->retired = false;
 }
 

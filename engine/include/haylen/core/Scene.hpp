@@ -25,6 +25,7 @@ class World;
 namespace haylen::core {
 
 class Engine;
+template <typename T> class TypeBuilder;
 
 // A screen of the app, such as a menu or a level. Every scene goes through the same states: it loads, enters the stack, is covered while other scenes sit on top of it, exits and unloads, and a scene that unloaded can load again. Only the top scene updates and hears the input of the player, when it is not covered and its process mode lets it run in the current pause state, and scenes below a transparent scene keep rendering. A scene hears that input through `input::Input::listen` with its lifetime as the owner, and its listener checks `SceneManager::isTakingInput`. Connections a scene listens with, and any connection added to its scope, end when it unloads. Every scene owns a `nodes::World` from the start of its load until it unloads, with its trees of nodes and the parts of its world, such as its physics worlds and its render world, which pauses while the scene is covered and is destroyed once the scene unloaded.
 class Scene {
@@ -42,6 +43,8 @@ class Scene {
     };
 
     virtual ~Scene() = default;
+
+    static void describe(TypeBuilder<Scene>& type);
 
     // The name the debug overlay shows the scene by, `Scene` unless the scene gives one.
     [[nodiscard]] virtual std::string getName() const;
