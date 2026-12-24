@@ -591,7 +591,7 @@ The first adds a tile and returns its number. The second replaces the tile of a 
 | --- | --- | --- | --- |
 | `name` | string | the `node` | The name of the tile, which no other tile of the tileset has. |
 | `mesh` | `Mesh3D` | none | What the tile draws. A tile without a mesh draws nothing, such as an invisible wall. |
-| `materials` | `Material3D` or a list | none | The materials of the slots of the mesh. A mesh needs one or more. |
+| `materials` | list of `Material3D` | none | The materials of the slots of the mesh. A mesh needs one or more. |
 | `model` | `Model3D` | none | A model that gives the tile its mesh and its materials, in place of `mesh` and `materials`. |
 | `node` | string | the `name` | The node of the model whose mesh the tile draws, with its rotation and its scale in the model and without its place there. |
 | `transform` | `Mat4` | the identity | Where the mesh lies in the space of the tile. |
