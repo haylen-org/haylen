@@ -28,14 +28,17 @@ class FractureBakerTest : public ::testing::Test {
         }
 
         const std::vector<std::uint16_t> indices(kBoxTriangles.begin(), kBoxTriangles.end());
-        test::GltfFiles::File file;
         const std::uint32_t positionsAt = test::GltfFiles::append(file.binary, positions);
         const std::uint32_t indicesAt = test::GltfFiles::append(file.binary, indices);
         file.document = {
             {"asset", {{"version", "2.0"}}}, {"buffers", {{{"byteLength", file.binary.size()}}}}, {"bufferViews", {{{"buffer", 0}, {"byteOffset", positionsAt}, {"byteLength", positions.size() * 4}}, {{"buffer", 0}, {"byteOffset", indicesAt}, {"byteLength", indices.size() * 2}}}}, {"accessors", {{{"bufferView", 0}, {"componentType", 5126}, {"count", 8}, {"type", "VEC3"}, {"min", {-1.0, -0.5, -0.5}}, {"max", {1.0, 0.5, 0.5}}}, {{"bufferView", 1}, {"componentType", 5123}, {"count", indices.size()}, {"type", "SCALAR"}}}}, {"materials", {{{"name", "Stone"}}}}, {"meshes", {{{"name", "Slab"}, {"primitives", {{{"attributes", {{"POSITION", 0}}}, {"indices", 1}, {"material", 0}}}}}}}, {"nodes", {{{"name", "Slab"}, {"mesh", 0}}, {{"name", "Empty"}}}}, {"scenes", {{{"nodes", {0, 1}}}}}, {"scene", 0},
         };
+        writeModel("models/slab.glb");
+    }
+
+    void writeModel(const std::string& path) const {
         const std::vector<std::uint8_t> glb = test::GltfFiles::glb(file);
-        app.write("content/models/slab.glb", std::string(glb.begin(), glb.end()));
+        app.write("content/" + path, std::string(glb.begin(), glb.end()));
     }
 
     int run(const std::vector<std::string>& arguments) {
@@ -47,6 +50,7 @@ class FractureBakerTest : public ::testing::Test {
     static constexpr std::array<std::uint16_t, 36> kBoxTriangles{0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5};
 
     test::TemporaryDirectory app;
+    test::GltfFiles::File file;
     std::ostringstream output;
     std::ostringstream errors;
 };
@@ -76,6 +80,20 @@ TEST_F(FractureBakerTest, WritesThePiecesOfANodeIntoASceneOfTheirOwnThatTheRunti
     }
 
     EXPECT_NEAR(volume, 2.0F, 0.05F);
+}
+
+// Every reader shows the root nodes of a file without scenes, and the scene of the pieces must not take their place.
+TEST_F(FractureBakerTest, KeepsShowingAModelWhoseFileHoldsNoScenes) {
+    file.document.erase("scenes");
+    file.document.erase("scene");
+    writeModel("models/plain.glb");
+    ASSERT_EQ(run({"fracture", "--app", app.getPath().generic_string(), "--model", "models/plain.glb", "--output", "broken/plain.glb", "--node", "Slab"}), 0) << errors.str();
+
+    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+    const gltf::Document document = gltf::Reader::read(*package, "broken/plain.glb");
+    ASSERT_EQ(document.scenes.size(), 2U);
+    EXPECT_EQ(document.scenes[document.scene.value_or(0)].nodes, (std::vector<std::size_t>{0, 1}));
+    EXPECT_EQ(document.scenes[1].name, "Slab pieces");
 }
 
 TEST_F(FractureBakerTest, RefusesNodesItCannotSplitAndFilesThatHoldTheirPieces) {

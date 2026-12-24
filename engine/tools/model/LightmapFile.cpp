@@ -20,6 +20,7 @@ LightmapFile::Written LightmapFile::write(const gltf::Document& document, core::
     file.addPlaces();
     file.moveLights();
     file.copyAnimations();
+    GltfRepacker::nameScene(file.repacker.getJson(), document);
     file.addGrids();
     file.addReflections();
     GltfRepacker::markExtension(file.repacker.getJson(), gltf::FormatNames::kLightmap, false);

@@ -581,6 +581,21 @@ void GltfRepacker::markExtension(core::Json& json, std::string_view extension, b
     }
 }
 
+void GltfRepacker::nameScene(core::Json& json, const gltf::Document& document) {
+    if (!document.scenes.empty()) {
+        return;
+    }
+
+    core::Json roots = core::Json::array();
+    for (std::size_t node = 0; node < document.nodes.size(); ++node) {
+        if (!document.nodes[node].parent) {
+            roots.push_back(node);
+        }
+    }
+
+    json["scenes"][0]["nodes"] = std::move(roots);
+}
+
 void GltfRepacker::unmarkExtension(core::Json& json, std::string_view extension) {
     for (const char* list : {"extensionsUsed", "extensionsRequired"}) {
         if (!json.contains(list)) {

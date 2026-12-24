@@ -88,6 +88,9 @@ class GltfRepacker final {
     // Adds an extension to the extensions that the file uses, and to those it requires when `required` is true.
     static void markExtension(core::Json& json, std::string_view extension, bool required);
 
+    // Gives a file without scenes the one that readers show of it, which holds every root node of the document, so a scene or a node that a bake adds never hides the model.
+    static void nameScene(core::Json& json, const gltf::Document& document);
+
     // Takes an extension out of the extensions that the file uses and requires.
     static void unmarkExtension(core::Json& json, std::string_view extension);
 

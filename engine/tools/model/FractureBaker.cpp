@@ -11,6 +11,7 @@
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/io/Package.hpp"
+#include "model/GltfRepacker.hpp"
 
 namespace haylen::tools::model {
 
@@ -86,6 +87,7 @@ void FractureBaker::writePieces(GltfFileWriter& writer, const gltf::Document& do
         json["nodes"].push_back({{"name", std::format("{} piece {}", name, index)}, {"mesh", made}, {"translation", {place.x, place.y, place.z}}});
     }
 
+    GltfRepacker::nameScene(json, document);
     json["scenes"].push_back({{"name", std::format("{} pieces", name)}, {"nodes", roots}, {"extras", {{"fracture", {{"node", node}}}}}});
 }
 
