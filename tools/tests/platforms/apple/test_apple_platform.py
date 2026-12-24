@@ -195,7 +195,7 @@ class ApplePlatformTest:
         (reports / "Other.ips").write_text("/Devices/OTHER/data/Containers", encoding="utf-8")
         assert [path.name for path in SimulatorDiagnostics.crash_reports(reports, "PHONE", 0.0)] == ["SpringBoard.ips"]
         assert SimulatorDiagnostics.crash_reports(reports, "PHONE", 4102444800.0) == []
-        assert SimulatorDiagnostics.log_command(Path("/data"), 1764190000.4) == ["log", "show", "-D", "/data/var/db/diagnostics", "--start", "@1764190000", "--style", "compact"]
+        assert SimulatorDiagnostics.log_command(Path("/data"), 1764190000.4) == ["log", "show", "-D", str(Path("/data/var/db/diagnostics")), "--start", "@1764190000", "--style", "compact"]
 
     def test_storyboards_of_apple_tv_are_documents_of_apple_tv(self):
         # The interface compiler of tvOS fails without a message on a storyboard of the iOS document type.

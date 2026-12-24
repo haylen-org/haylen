@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import pytest
@@ -72,6 +73,7 @@ class DesktopLinksTest:
         assert not (project / DesktopLinks.SCRIPT).exists()
         assert "CPACK_INNOSETUP" not in (project / "app.cmake").read_text(encoding="utf-8")
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="A desktop entry names its program by a path of Linux, which a path of Windows is not.")
     def test_a_run_registers_the_links_of_an_app_whose_folder_holds_a_space(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(Path, "home", staticmethod(lambda: fixture.folder / "home"))
         monkeypatch.setattr("haylen.platforms.desktop.desktop_links.shutil.which", lambda _: None)

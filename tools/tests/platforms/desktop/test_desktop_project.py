@@ -324,7 +324,7 @@ class DesktopProjectTest:
         (installed / "lib" / "sky-garden" / "app" / "haylen.json").write_text("{}", encoding="utf-8")
         (installed / "lib" / "sky-garden" / "sky-garden").write_bytes(b"code")
         (installed / "bin").mkdir()
-        (installed / "bin" / "sky-garden").symlink_to("../lib/sky-garden/sky-garden")
+        (installed / "bin" / "sky-garden").symlink_to(Path("..", "lib", "sky-garden", "sky-garden"))
         layout = DesktopLayout.of("linux", app, installed)
         details = [check.detail for check in DesktopVerifier.checks("linux", app, layout, Configuration.DEBUG, tmp_path / "native", tmp_path / "files")]
         assert details == ['The built app lacks the desktop entry "share/applications/com.haylen.app.skygarden.desktop", by which Linux desktops find the name and the icon of the window of the app.']

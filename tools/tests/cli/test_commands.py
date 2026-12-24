@@ -643,7 +643,7 @@ class CommandsTest:
         with pytest.raises(IncompatibleSdkError) as raised:
             CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["project", "inspect", str(fixture.app({})), "--target", "fake"])
         build = '"haylen sdk build --target fake --config Release"'
-        assert raised.value.message == f'The SDK `{sdk.folder}` of "fake" is incomplete, since it holds no shader packages of 3D. Build it again with {build}.'
+        assert raised.value.message == f'The SDK `{sdk.folder.as_posix()}` of "fake" is incomplete, since it holds no shader packages of 3D. Build it again with {build}.'
         assert tool.commands == []
 
     def test_the_release_of_the_content_build_carries_the_shader_packages_of_3d_of_its_target(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -768,15 +768,15 @@ class CommandsTest:
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         older = fixture.unusable_sdk("fake-release")
         damaged = fixture.unusable_sdk("web-release", damaged=True)
-        rebuild = f'The SDK of "fake" in {older} was built by an older version of Haylen. Build it again with "haylen sdk build --target fake".'
+        rebuild = f'The SDK of "fake" in {older.as_posix()} was built by an older version of Haylen. Build it again with "haylen sdk build --target fake".'
 
         CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["doctor"])
         lines = fixture.output.getvalue().splitlines()
         assert re.fullmatch("  fake +fake +— +— +\u00d7 Built by an older Haylen", lines[4])
         assert f"  ✗ {rebuild}" in lines
-        assert f'  ✗ The SDK in {damaged} cannot be read, since its file "haylen-sdk.json" is damaged. Build it again with "haylen sdk build --target <target>".' in lines
+        assert f'  ✗ The SDK in {damaged.as_posix()} cannot be read, since its file "haylen-sdk.json" is damaged. Build it again with "haylen sdk build --target <target>".' in lines
         described = CommandsTest.run(CommandsTest.session(fixture, monkeypatch, structured=True), ["doctor", "--target", "fake"])
-        assert described["targets"][0]["sdk"] == rebuild.replace(str(older), f"`{older}`")
+        assert described["targets"][0]["sdk"] == rebuild.replace(older.as_posix(), f"`{older.as_posix()}`")
 
         fixture.output.seek(0)
         fixture.output.truncate()
@@ -785,8 +785,8 @@ class CommandsTest:
         # The doctor printed before, so the first group starts after a blank line.
         lines = printed.splitlines()[1:]
         assert lines[0] == "SDKs  2"
-        assert re.fullmatch(rf"  {re.escape(str(older))} +— +— +— +\u00d7 Built by an older Haylen", lines[2])
-        assert re.fullmatch(rf"  {re.escape(str(damaged))} +— +— +— +\u00d7 Unreadable", lines[3])
+        assert re.fullmatch(rf"  {re.escape(older.as_posix())} +— +— +— +\u00d7 Built by an older Haylen", lines[2])
+        assert re.fullmatch(rf"  {re.escape(damaged.as_posix())} +— +— +— +\u00d7 Unreadable", lines[3])
         assert f"  \u00d7 {rebuild}" in lines
         assert not re.search(r"\[\d+\]|libraries", printed)
         listed = CommandsTest.run(CommandsTest.session(fixture, monkeypatch, structured=True), ["sdk", "list"])

@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 from haylen.content.model_tool import ModelTool
@@ -76,7 +77,8 @@ class AndroidBackendTest:
 
         assert sorted(path.name for path in (project / "app" / "src" / "main" / "assets" / "app").iterdir()) == sorted(["app.hmanifest", "content.hmanifest", f"{'ab' * 32}.hpak"])
         assert (project / "native" / "HaylenBootstrap.cpp").read_bytes() == RecordingContentTool.BOOTSTRAP
-        assert (project / "native" / "HaylenBootstrap.cpp").stat().st_mode & 0o777 == 0o600
+        if os.name == "posix":
+            assert (project / "native" / "HaylenBootstrap.cpp").stat().st_mode & 0o777 == 0o600
         assert 'haylen_add_app(haylen-app LUA CONTENT "${CMAKE_CURRENT_LIST_DIR}/../app/src/main/assets/app" BOOTSTRAP "${CMAKE_CURRENT_LIST_DIR}/HaylenBootstrap.cpp")' in cmake
         assert 'android:value="haylen-app"' in manifest
         assert not (project / "app" / "src" / "main" / "assets" / "app" / "haylen-package-index.json").exists(), "A release ships no package index."

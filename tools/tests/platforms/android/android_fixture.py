@@ -38,7 +38,9 @@ class AndroidFixture:
         self.tooling = ToolingFixture(folder)
         base = self.tooling.context
         (folder / "android-sdk").mkdir(parents=True)
-        self.context = ToolingContext(base.terminal, base.process, base.clock, 1, {"ANDROID_HOME": str(folder / "android-sdk"), "HOME": str(folder / "home")})
+        self.context = ToolingContext(
+            base.terminal, base.process, base.clock, 1, {"ANDROID_HOME": str(folder / "android-sdk"), "HOME": str(folder / "home"), "APPDATA": str(folder / "home" / "AppData")}
+        )
         self.backend = AndroidBackend(self.context)
         self.registry = BackendRegistry(self.context, [("android", lambda: AndroidBackend)], [])
         self.sdk = self.engine_sdk(folder / "sdk")

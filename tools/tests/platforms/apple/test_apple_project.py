@@ -1,5 +1,6 @@
 import json
 import re
+from pathlib import Path
 from typing import ClassVar
 
 import pytest
@@ -49,7 +50,7 @@ class AppleProjectTest:
         assert first.changed
         assert not second.changed
         assert spec.stat().st_mtime_ns == written
-        assert [command[1] for command in apple.recorded.commands if command[0] == "/tools/xcodegen"] == ["generate"]
+        assert [command[1] for command in apple.recorded.commands if command[0] == str(AppleFixture.XCODEGEN)] == ["generate"]
 
     def test_a_deleted_project_prepares_into_the_same_files(self, apple):
         app = apple.app({"plugins": {"camera": {}}})
@@ -82,9 +83,9 @@ class AppleProjectTest:
     def plugin_parts(target: dict) -> tuple:
         """The sources, packages, SDKs, vendor frameworks and scripts that the camera plugin gives an app target, with the paths relative to the plugin folder."""
         sources = [source for source in target["sources"] if source.get("group") == "Plugins"]
-        plugins = [source | {"path": source["path"].split("/camera/")[1]} for source in sources]
+        plugins = [source | {"path": Path(source["path"]).as_posix().split("/camera/")[1]} for source in sources]
         dependencies = [dependency for dependency in target["dependencies"] if "package" in dependency or "sdk" in dependency or "Vendor" in dependency.get("framework", "")]
-        vendor = [dependency | {"framework": dependency["framework"].split("/camera/")[1]} if "framework" in dependency else dependency for dependency in dependencies]
+        vendor = [dependency | {"framework": Path(dependency["framework"]).as_posix().split("/camera/")[1]} if "framework" in dependency else dependency for dependency in dependencies]
         return plugins, vendor, target["postBuildScripts"]
 
     def test_the_plugin_list_names_the_class_of_every_plugin_with_one_in_load_order(self, apple):
@@ -325,7 +326,7 @@ class AppleProjectTest:
         prepared = apple.prepare(app)
 
         widgets = AppleFixture.spec(prepared)["targets"]["WatchWidgets"]["settings"]["base"]
-        assert widgets["CODE_SIGN_ENTITLEMENTS"].endswith("companions/Watch/Widgets/WatchWidgets.entitlements")
+        assert Path(widgets["CODE_SIGN_ENTITLEMENTS"]).as_posix().endswith("companions/Watch/Widgets/WatchWidgets.entitlements")
         signed = AppleFixture.plist(prepared, "companions/Watch/Widgets/WatchWidgets.entitlements")
         assert signed == {"com.apple.security.application-groups": ["group.com.haylen.app.notes"], "com.apple.developer.healthkit": True}
         assert AppleFixture.plist(prepared, "companions/Watch/Widgets/Info.plist")["NSHealthShareUsageDescription"] == "Shows the steps of today."

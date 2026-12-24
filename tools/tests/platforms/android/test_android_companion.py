@@ -57,7 +57,8 @@ class AndroidCompanionTest:
         assert 'xmlns:android="http://schemas.android.com/apk/res/android"' in manifest
         resources = module / "src" / "main" / "res"
         assert (resources / "drawable" / "ic_launcher_foreground.xml").read_text(encoding="utf-8") == "<vector />\n"
-        assert (resources / "mipmap-anydpi" / "ic_launcher.xml").read_bytes() == (project / "app" / "src" / "main" / "res" / "mipmap-anydpi" / "ic_launcher.xml").read_bytes()
+        icon = (resources / "mipmap-anydpi" / "ic_launcher.xml").read_text(encoding="utf-8")
+        assert icon == (project / "app" / "src" / "main" / "res" / "mipmap-anydpi" / "ic_launcher.xml").read_text(encoding="utf-8")
         assert (resources / "values" / "ic_launcher.xml").is_file()
         assert 'classpath("org.jetbrains.kotlin:compose-compiler-gradle-plugin:' in (project / "build.gradle.kts").read_text(encoding="utf-8")
         verification = (project / "gradle" / "verification-metadata.xml").read_text(encoding="utf-8")

@@ -1,5 +1,6 @@
 import dataclasses
 import signal
+import sys
 from pathlib import Path
 
 import pytest
@@ -140,6 +141,7 @@ class AppleAppCheckTest:
         with pytest.raises(BuildError, match='Allow the app that runs the check, such as the terminal, in "Accessibility"'):
             AppleAppCheck(dataclasses.replace(recorded.context, clock=app.clock), lambda executable, arguments: app).check(AppleAppCheckTest.EXECUTABLE, "closeButton")
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="The app of the test is a shell script.")
     def test_the_process_of_an_app_keeps_its_last_lines_and_ends_when_it_stops(self, tmp_path):
         ended = AppleAppCheck.Run(RecordedCommands(tmp_path).context.process, AppleAppCheckTest.script(tmp_path, "echo 'The app could not start.'\nexit 1"))
         assert ended.wait(AppleAppCheckTest.PROCESS_SECONDS) == 1

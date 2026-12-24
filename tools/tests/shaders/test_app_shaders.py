@@ -299,6 +299,7 @@ class AppShadersTest:
         with pytest.raises(BuildError, match=re.escape('"screen_vs" for a simulation in textures, or declare programs of one compute stage each')):
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "mixed.glsl", shaders / "mixed.shader", None, "", "content/shaders/test.glsl")
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
     def test_the_shaders_of_3d_leave_out_the_variants_of_the_features_of_3d_that_the_app_lacks(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)
@@ -390,6 +391,7 @@ class AppShadersTest:
         assert "library.glsl:4:1: error: The block is missing." in raised.value.details, "The terminal shows every line that the compiler names."
         assert not AppShadersTest.compiled(app, "glow").exists()
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
     def test_the_shaders_of_the_content_of_a_plugin_compile_into_the_import_cache_and_name_the_plugin_when_they_fail(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)

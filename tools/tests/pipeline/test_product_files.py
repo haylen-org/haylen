@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from pathlib import Path
 from typing import ClassVar
@@ -53,7 +54,8 @@ class ProductFilesTest:
         native, files, values = ProductFilesTest.prepare(fixture, contributions, target)
 
         assert (native / library).read_bytes() == ProductFilesTest.BINARIES[f"vendor/{library}"]
-        assert (files / f"vendor-{helper}").stat().st_mode & 0o111
+        if os.name == "posix":
+            assert (files / f"vendor-{helper}").stat().st_mode & 0o111
         assert (files / "vendor" / "servers.json").is_file()
         assert (files / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "License."
         assert "set(HAYLEN_APP_LAUNCHER [[vendor-helper]])" in values

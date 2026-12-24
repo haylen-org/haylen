@@ -42,12 +42,12 @@ class GccCheckTest:
 
         assert result["tree"] == str(tree)
         assert "-DCMAKE_CXX_COMPILER=/usr/bin/g++" in configured[0] and "-DHAYLEN_WARNINGS_AS_ERRORS=ON" in configured[0], "The tree builds with the GCC of the machine and warnings as errors."
-        assert recorded.commands[0] == ["/usr/bin/ninja", "-C", str(tree), "build.ninja"], "A tree whose CMake files changed generates again before the check reads its compile commands."
-        assert recorded.commands[1] == ["/usr/bin/ninja", "-C", str(tree), "-f", "objects.ninja", "-j", "4", "-k", "0", "haylen-objects"], (
+        assert recorded.commands[0] == [str(Path("/usr/bin/ninja")), "-C", str(tree), "build.ninja"], "A tree whose CMake files changed generates again before the check reads its compile commands."
+        assert recorded.commands[1] == [str(Path("/usr/bin/ninja")), "-C", str(tree), "-f", "objects.ninja", "-j", "4", "-k", "0", "haylen-objects"], (
             "The check goes on after a failure and builds only the objects."
         )
         assert (tree / "objects.ninja").read_text(encoding="utf-8").splitlines() == [
             "# Written by the tooling for the check of every source with GCC.",
             "include build.ninja",
-            "build haylen-objects: phony objects/My$ Folder/a.cpp.o objects/b.cpp.o",
+            f"build haylen-objects: phony {Path('objects/My$ Folder/a.cpp.o')} {Path('objects/b.cpp.o')}",
         ]

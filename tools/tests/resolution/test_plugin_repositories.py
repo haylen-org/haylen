@@ -141,7 +141,10 @@ class PluginRepositoriesTest:
             PluginRepositoriesTest.version(app, Configuration.RELEASE)
 
     @pytest.mark.parametrize("path", ["../outside", "/plugins/kit", "plugins/../../outside", "escape"])
-    def test_a_path_that_leads_outside_the_checkout_is_refused(self, tmp_path, path):
+    def test_a_path_that_leads_outside_the_checkout_is_refused(self, tmp_path, monkeypatch, path):
+        # Git for Windows writes a link as a text file unless its settings turn links on.
+        for name, value in {"COUNT": "1", "KEY_0": "core.symlinks", "VALUE_0": "true"}.items():
+            monkeypatch.setenv(f"GIT_CONFIG_{name}", value)
         fixture = ToolingFixture(tmp_path)
         repository = PluginRepositoriesTest.repository(fixture)
         outside = fixture.plugin(tmp_path / "outside", "kit", {})

@@ -29,7 +29,7 @@ class AndroidUiTestsTest:
         recorded = RecordedCommands(tmp_path)
         command = [str(part) for part in AndroidUiTests(recorded.context).gradle(Path("/app/ui-tests/android"), "com.haylen.app.tests", Path("/build/android-ui-tests"))]
         assert command[1:4] == ["-p", str(AndroidUiTests.PROJECT), ":runner:assembleDebug"]
-        assert command[-3:] == ["-PhaylenUiTests=/app/ui-tests/android", "-PhaylenUiApp=com.haylen.app.tests", "-PhaylenBuildDirectory=/build/android-ui-tests"]
+        assert command[-3:] == [f"-PhaylenUiTests={Path('/app/ui-tests/android')}", "-PhaylenUiApp=com.haylen.app.tests", f"-PhaylenBuildDirectory={Path('/build/android-ui-tests')}"]
         assert AndroidUiTests.instrument("com.haylen.app.tests") == ["am", "instrument", "-w", "-r", "com.haylen.app.tests.test/androidx.test.runner.AndroidJUnitRunner"]
         classes = ["-e", "class", "com.haylen.app.uitests.DeviceTests,com.haylen.app.uitests.PermissionTests"]
         assert AndroidUiTests.instrument("com.haylen.app.tests", ["DeviceTests", "PermissionTests"]) == [
@@ -107,6 +107,7 @@ class AndroidUiTestsTest:
         assert AndroidUiTests.is_emulator("emulator-5554")
         assert not AndroidUiTests.is_emulator("0061296928")
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="The adb of the test is a script with a shebang.")
     def test_the_android_run_reads_the_accelerometer_from_the_lines_of_the_emulator_console(self, tmp_path):
         tools = tmp_path / "sdk" / "platform-tools"
         tools.mkdir(parents=True)

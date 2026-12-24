@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ class BlenderTest:
 
     @staticmethod
     def program(folder: Path, name: str = "blender") -> Path:
-        program = folder / "bin" / name
+        program = folder / "bin" / (f"{name}.exe" if os.name == "nt" else name)
         program.parent.mkdir(parents=True, exist_ok=True)
         program.write_text("#!/bin/sh\n", encoding="utf-8")
         program.chmod(0o755)

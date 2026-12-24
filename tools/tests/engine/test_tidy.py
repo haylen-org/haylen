@@ -7,6 +7,7 @@ import pytest
 from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
+from haylen.core.terminal import Terminal
 from haylen.engine.tidy import Tidy
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.llvm import Llvm
@@ -39,20 +40,20 @@ class TidyTest:
         assert Tidy(recorded.context).run([], None) == {"tree": str(tree), "sources": 2}, "The tests and the generated sources stay out of the check."
 
         assert recorded.commands == [
-            ["/usr/bin/ninja", "-C", str(tree), "build.ninja"],
-            ["/usr/bin/ninja", "-C", str(tree), "-f", "tidy.ninja", "-j", "4", "-k", "0", "haylen-tidy"],
+            [str(Path("/usr/bin/ninja")), "-C", str(tree), "build.ninja"],
+            [str(Path("/usr/bin/ninja")), "-C", str(tree), "-f", "tidy.ninja", "-j", "4", "-k", "0", "haylen-tidy"],
         ]
         assert (tree / "tidy.ninja").read_text(encoding="utf-8").splitlines() == [
             "# Written by the tooling for the check of the sources with clang-tidy.",
             "include build.ninja",
             "rule haylen_tidy",
-            f"  command = /opt/llvm@22/bin/clang-tidy --quiet -p {tree} $source",
+            f"  command = {Path('/opt/llvm@22/bin/clang-tidy')} --quiet -p {tree} $source",
             "  description = Checking $source",
             "build haylen-tidy-prepared: phony cmake_object_order_depends_target_haylen-engine",
             "build haylen-tidy-0: haylen_tidy || haylen-tidy-prepared",
-            f"  source = '{tmp_path.resolve()}/engine/lua/src/My Folder/Stack.cpp'",
+            f"  source = {Terminal.command_line([str(tmp_path.resolve() / 'engine/lua/src/My Folder/Stack.cpp')])}",
             "build haylen-tidy-1: haylen_tidy || haylen-tidy-prepared",
-            f"  source = {tmp_path.resolve()}/engine/src/core/Log.cpp",
+            f"  source = {tmp_path.resolve() / 'engine/src/core/Log.cpp'}",
             "build haylen-tidy: phony haylen-tidy-0 haylen-tidy-1",
         ]
 

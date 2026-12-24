@@ -2,6 +2,7 @@ import argparse
 import functools
 import http.server
 import json
+import os
 import threading
 from unittest import mock
 
@@ -55,7 +56,8 @@ class AppCaptureTest:
             port = listener.server_address[1]
             server.start("0.0.0.0", port, None)
             [record] = DevelopmentRecord.read_all(fixture.folder)
-            assert record.stat().st_mode & 0o777 == 0o600
+            if os.name == "posix":
+                assert record.stat().st_mode & 0o777 == 0o600
             assert [run.address for run in DevelopmentRecord.running(fixture.folder)] == [f"http://127.0.0.1:{port}"]
             assert command.run(arguments, session) == {"results": [written]}
             assert 'The app wrote the GPU capture of 1 frame with "metalFrameCapture" to /captures/one.gputrace.' in fixture.output.getvalue()

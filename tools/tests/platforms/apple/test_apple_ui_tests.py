@@ -36,7 +36,7 @@ class AppleUiTestsTest:
 
     def test_the_runner_runs_the_scheme_of_the_platform_and_its_info_names_the_app(self):
         project = (Path("/build/HaylenUITests.xcodeproj"), "visionOS", "id=SIMULATOR-ID", Path("/build/derived"))
-        common = ["-project", "/build/HaylenUITests.xcodeproj", "-scheme", "visionOS", "-destination", "id=SIMULATOR-ID", "-derivedDataPath", "/build/derived"]
+        common = ["-project", str(Path("/build/HaylenUITests.xcodeproj")), "-scheme", "visionOS", "-destination", "id=SIMULATOR-ID", "-derivedDataPath", str(Path("/build/derived"))]
         assert [str(part) for part in AppleUiRunner.command("build-for-testing", *project)] == ["xcodebuild", "build-for-testing", *common]
         limits = ["-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", "600", "-collect-test-diagnostics", "never"]
         assert [str(part) for part in AppleUiRunner.command("test-without-building", *project)] == ["xcodebuild", "test-without-building", *common, *limits]
@@ -45,8 +45,8 @@ class AppleUiTestsTest:
         env = AppleUiTests.generation({"HOME": "/Users/me"}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.app.tests", "/build/screenshots")
         assert env == {
             "HOME": "/Users/me",
-            "HAYLEN_UI_TESTS": "/app/ui-tests/apple",
-            "HAYLEN_UI_RUNNER": "/build/runner",
+            "HAYLEN_UI_TESTS": str(Path("/app/ui-tests/apple")),
+            "HAYLEN_UI_RUNNER": str(Path("/build/runner")),
             "HAYLEN_UI_BUNDLE": "com.haylen.app.tests.uitests",
             "HAYLEN_UI_APP": "com.haylen.app.tests",
             "HAYLEN_UI_APP_PATH": "",
@@ -58,7 +58,7 @@ class AppleUiTestsTest:
         simulator = AppleUiTests.generation({}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.app.tests", "/build/screenshots", simulator=True)
         assert simulator["HAYLEN_UI_CONTENT_SIZE"] == str(Path("/build/runner/content-size"))
         mac = AppleUiTests.generation({}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.app.tests", "/build/screenshots", Path("/build/products/Tests.app"))
-        assert mac["HAYLEN_UI_APP_PATH"] == "/build/products/Tests.app"
+        assert mac["HAYLEN_UI_APP_PATH"] == str(Path("/build/products/Tests.app"))
         assert mac["HAYLEN_UI_INPUT_SOURCE"] == str(Path("/build/runner/input-source"))
         assert mac["HAYLEN_UI_CONTENT_SIZE"] == ""
 
@@ -136,7 +136,7 @@ class AppleUiTestsTest:
     def test_the_runner_of_the_mac_keeps_its_screenshots_in_its_result_bundle_under_the_names_of_the_tests(self, tmp_path):
         project = (Path("/build/HaylenUITests.xcodeproj"), "macOS", "platform=macOS,arch=arm64", Path("/build/derived"))
         command = AppleUiRunner.command("test-without-building", *project, ["MacTextInputTests"], Path("/build/results/macos/tests.xcresult"))
-        assert [str(part) for part in command[-2:]] == ["-resultBundlePath", "/build/results/macos/tests.xcresult"]
+        assert [str(part) for part in command[-2:]] == ["-resultBundlePath", str(Path("/build/results/macos/tests.xcresult"))]
         assert AppleUiTests.attachment_name("mac-text-typed_0_F94D26F7-1A0F-4684-8E9F-28323BDE0082.png") == "mac-text-typed.png"
         assert AppleUiTests.attachment_name("Screenshot at failure.png") is None
         assert AppleUiTests.attachment_name("Debug description for `Any (First Match)`_0_673AA5DB-655A-4A79-AA1E-C275192DDF41.txt") is None

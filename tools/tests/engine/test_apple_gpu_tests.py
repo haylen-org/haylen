@@ -25,7 +25,7 @@ class AppleGpuTestsTest:
     def test_a_simulator_spawns_the_tests_and_hands_them_the_variables_of_the_tests_alone(self):
         environment = {"GTEST_FILTER": "GpuBlendTest.*", "HAYLEN_TEST_GPU_LOW_POWER": "1", "HAYLEN_R2_SECRET": "secret", "HOME": "/Users/me"}
         command, env = AppleGpuTests.command(Path("/build/haylen-gpu-tests"), "SIMULATOR-ID", "metal", environment)
-        assert [str(part) for part in command] == ["xcrun", "simctl", "spawn", "SIMULATOR-ID", "/build/haylen-gpu-tests"]
+        assert [str(part) for part in command] == ["xcrun", "simctl", "spawn", "SIMULATOR-ID", str(Path("/build/haylen-gpu-tests"))]
         assert env["SIMCTL_CHILD_HAYLEN_TEST_GRAPHICS_API"] == "metal"
         assert env["SIMCTL_CHILD_GTEST_FILTER"] == "GpuBlendTest.*"
         assert env["SIMCTL_CHILD_HAYLEN_TEST_GPU_LOW_POWER"] == "1"

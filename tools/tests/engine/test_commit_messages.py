@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -60,7 +61,8 @@ class CommitMessagesTest:
 
         assert hook.install() == hooks / CommitHook.NAME
         assert (hooks / CommitHook.NAME).read_text(encoding="utf-8") == CommitHook.SCRIPT
-        assert (hooks / CommitHook.NAME).stat().st_mode & 0o111
+        if os.name == "posix":
+            assert (hooks / CommitHook.NAME).stat().st_mode & 0o111
         assert hook.install() == hooks / CommitHook.NAME
 
         (hooks / CommitHook.NAME).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
