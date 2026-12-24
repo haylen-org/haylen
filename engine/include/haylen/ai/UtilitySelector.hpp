@@ -28,7 +28,7 @@ class UtilitySelector final {
 
     struct Option {
         std::string name{};
-        std::vector<Consideration> considerations;
+        std::vector<Consideration> considerations{};
         float weight = 1.0F;
     };
 
