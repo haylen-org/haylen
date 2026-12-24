@@ -139,14 +139,19 @@ class AndroidUiTests:
     def run_on(self, serial: str, name: str, product: BuildProduct, runner: Path, output: Path, classes: Sequence[str]) -> None:
         """Runs the tests of the runner of the phone on a device with the settings that the tests need, which it gives back afterwards, and uninstalls the app and the runner."""
         identifier = product.prepared.product.app.identifier
-        self.context.terminal.step(f'Installing the app and the UI test runner on "{name}"')
-        self.context.process.run(self.bridge.command(serial, "install", "-r", product.path))
-        self.bridge.install_test_app(serial, AndroidUiTests.runner(identifier), runner)
-        self.context.terminal.step(f'Running the UI tests on "{name}"')
-        kept = {setting: self.setting(serial, setting) for setting in AndroidUiTests.SETTINGS}
-        for setting, value in AndroidUiTests.SETTINGS.items():
-            self.context.process.run(self.bridge.command(serial, "shell", "settings", "put", "secure", setting, value))
+        kept: dict[str, str | None] = {}
+        installed: list[str] = []
         try:
+            self.context.terminal.step(f'Installing the app and the UI test runner on "{name}"')
+            self.context.process.run(self.bridge.command(serial, "install", "-r", product.path))
+            installed.append(identifier)
+            self.bridge.install_test_app(serial, AndroidUiTests.runner(identifier), runner)
+            installed.append(AndroidUiTests.runner(identifier))
+
+            self.context.terminal.step(f'Running the UI tests on "{name}"')
+            for setting, value in AndroidUiTests.SETTINGS.items():
+                kept[setting] = self.setting(serial, setting)
+                self.context.process.run(self.bridge.command(serial, "shell", "settings", "put", "secure", setting, value))
             self.instrument_on(serial, identifier, classes)
         except BuildError:
             self.keep_log(serial, output)
@@ -156,7 +161,7 @@ class AndroidUiTests:
                 self.restore_setting(serial, setting, value)
             self.restore_acceleration(serial)
             self.copy_results(serial, identifier, output)
-            for package in (identifier, AndroidUiTests.runner(identifier)):
+            for package in reversed(installed):
                 self.bridge.uninstall(serial, package)
 
     def run_on_watch(self, phone: str, product: BuildProduct, tests: Path, classes: Sequence[str], requested: str | None) -> str:
@@ -171,19 +176,23 @@ class AndroidUiTests:
         runner = self.build_runner(tests, identifier, AndroidUiTests.WATCH_RUNNER)
         output = UiTestFolder.output(resolved.app.folder, AndroidUiTests.WATCH_RUNNER)
         name = self.bridge.name(watch)
-        self.context.terminal.step(f'Installing the app on the phone and the Wear OS app and its UI test runner on "{name}"')
-        self.context.process.run(self.bridge.command(phone, "install", "-r", product.path))
-        self.context.process.run(self.bridge.command(watch, "install", "-r", AndroidCompanion.apk(product.prepared.folders.products, identifier)))
-        self.bridge.install_test_app(watch, AndroidUiTests.runner(identifier), runner)
-        self.context.terminal.step(f'Running the UI tests of the Wear OS app on "{name}"')
+        installed: list[tuple[str, str]] = []
         try:
+            self.context.terminal.step(f'Installing the app on the phone and the Wear OS app and its UI test runner on "{name}"')
+            for serial, apk in ((phone, product.path), (watch, AndroidCompanion.apk(product.prepared.folders.products, identifier))):
+                self.context.process.run(self.bridge.command(serial, "install", "-r", apk))
+                installed.append((serial, identifier))
+            self.bridge.install_test_app(watch, AndroidUiTests.runner(identifier), runner)
+            installed.append((watch, AndroidUiTests.runner(identifier)))
+
+            self.context.terminal.step(f'Running the UI tests of the Wear OS app on "{name}"')
             self.instrument_on(watch, identifier, classes)
         except BuildError:
             self.keep_log(watch, output)
             raise
         finally:
             self.copy_results(watch, identifier, output)
-            for serial, package in ((watch, identifier), (watch, AndroidUiTests.runner(identifier)), (phone, identifier)):
+            for serial, package in reversed(installed):
                 self.bridge.uninstall(serial, package)
         return name
 

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from haylen.core.clock import Clock
+from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.process import Process
 from haylen.core.repository import Repository
@@ -178,4 +179,13 @@ class AndroidUiTestsTest:
             ["emulator-5556", "com.haylen.app.notes.test"],
         ]
         uninstalled = [command[1:] for command in recorded.commands if command[0] == "uninstall"]
-        assert uninstalled == [["emulator-5556", "com.haylen.app.notes"], ["emulator-5556", "com.haylen.app.notes.test"], ["emulator-5554", "com.haylen.app.notes"]]
+        assert uninstalled == [["emulator-5556", "com.haylen.app.notes.test"], ["emulator-5556", "com.haylen.app.notes"], ["emulator-5554", "com.haylen.app.notes"]]
+
+        def refused(serial: str, package: str, apk: Path) -> None:
+            raise BuildError("The runner does not install.")
+
+        recorded.commands.clear()
+        monkeypatch.setattr(tests.bridge, "install_test_app", refused)
+        with pytest.raises(BuildError, match="does not install"):
+            tests.run_on_watch("emulator-5554", product, tmp_path / "notes" / "ui-tests" / "wearos", (), None)
+        assert [command[1:] for command in recorded.commands if command[0] == "uninstall"] == [["emulator-5556", "com.haylen.app.notes"], ["emulator-5554", "com.haylen.app.notes"]]
