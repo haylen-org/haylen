@@ -8622,7 +8622,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011, em cinco linhas: cenas, entrada, tempo, conversas e localização com uma, o resto de `net`, `port`, `xr`, `storage` e `io` com outra, `ai`, a física 2D, a navegação, `spatial` e `procedural` com a terceira, `graphics` com a quarta, e `animation` com as partes 2D menores, de `nodes` a `tiled`, com a quinta. Outra linha lê `engine/platform`. As áreas `ui`, `runtime`, `platform`, `audio`, `core`, `math`, `assets`, `content`, `gpu`, `debug`, `text` e `2d/graphics`, a camada Lua e as ferramentas de `tools/haylen` estão lidas por inteiro, com as correções na `main`. As áreas do 3D começam quando os cartões que as mudam terminarem.
+- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011, em cinco linhas: cenas, entrada, tempo, conversas e localização com uma, o resto de `net`, `port`, `xr`, `storage` e `io` com outra, a física 2D, a navegação, `spatial` e `procedural` com a terceira, `graphics` com a quarta, e `animation` com as partes 2D menores, de `nodes` a `tiled`, com a quinta. Outra linha lê `engine/platform`. As áreas `ui`, `runtime`, `platform`, `audio`, `core`, `math`, `assets`, `content`, `gpu`, `debug`, `text`, `ai` e `2d/graphics`, a camada Lua e as ferramentas de `tools/haylen` estão lidas por inteiro, com as correções na `main`. As áreas do 3D começam quando os cartões que as mudam terminarem.
 
 #### Description
 
@@ -9230,7 +9230,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** low
 - **Complexity:** 3
 - **Parent:** [KB-288 · Documentação final e repositório sem passado](#kb-288)
-- **Progress:** As páginas do céu, das nuvens, dos ambientes e da hora do dia estão corrigidas e completas na `main`. Em trabalho por módulo: cada página de `docs/lua-api/` contra o seu binding na `main`, depois os guias do mesmo bloco e por fim `docs/reference/`. As da entrada de texto, dos mapas de luz e da rede ficam para o fim, porque o código delas ainda muda.
+- **Progress:** As páginas de `docs/lua-api/` estão conferidas contra os bindings e completas na `main`, com as do céu, das nuvens, dos ambientes e da hora do dia. Em trabalho em duas frentes: `docs/reference/` com uma, e com a outra todos os guias, bloco a bloco, com os exemplos em Lua rodados no player. As páginas da entrada de texto, dos mapas de luz e das sondas de luz ficam para o fim, porque o código delas ainda muda.
 
 #### Description
 
