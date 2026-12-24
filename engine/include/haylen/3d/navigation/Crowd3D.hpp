@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
@@ -20,7 +21,8 @@
 
 namespace haylen::core {
 class JobSystem;
-}
+template <typename T> class TypeBuilder;
+} // namespace haylen::core
 
 namespace haylen::debug {
 class DebugDrawClient;
@@ -31,7 +33,7 @@ namespace haylen::navigation3d {
 class CrowdBackend3D;
 
 // Many agents that walk a navigation mesh together: each one follows a corridor of polygons toward its target, which path requests plan within a budget of each step, steers around the corners ahead, keeps clear of the walls near it and of the other agents on the plane of the mesh by sampling the velocities that do not hit them soon, and crosses the links on its way by their kind. Every agent and buffer is allocated when the crowd is made, so a step allocates no more as agents move. The work of each agent spreads over the job system, and a step gives the same result whatever the number of threads. Agents are named by ids that are never reused while the crowd lives. The crowd checks every value and hands it to the part that the backend of its mesh made for it.
-class Crowd3D final {
+class Crowd3D final : public std::enable_shared_from_this<Crowd3D> {
   public:
     using AgentId = std::uint32_t;
 
@@ -99,6 +101,9 @@ class Crowd3D final {
     static constexpr std::size_t kMaxFilters = 16;
     static constexpr std::size_t kMaxCorridor = 256;
 
+    // Describes the type for the type registry, whose objects plugins and scripts hand to each other.
+    static void describe(core::TypeBuilder<Crowd3D>& type);
+
     // Throws `std::invalid_argument` for options out of their range.
     Crowd3D(const NavMesh3D& mesh, const Options& options = kDefaultOptions);
     ~Crowd3D();
@@ -129,6 +134,11 @@ class Crowd3D final {
     bool removeAgent(AgentId id);
     [[nodiscard]] bool hasAgent(AgentId id) const noexcept;
     [[nodiscard]] std::size_t getAgentCount() const noexcept;
+
+    // The names of the areas of its mesh from area 1 on, which the filters of the crowd speak of.
+    [[nodiscard]] const std::vector<std::string>& getAreas() const noexcept {
+        return areas;
+    }
 
     // The ids of the agents in the order that the bulk reads and writes use, which changes only when an agent is added or removed.
     [[nodiscard]] const std::vector<AgentId>& getAgents() const noexcept;
@@ -177,6 +187,7 @@ class Crowd3D final {
     [[nodiscard]] static AgentOptions resolve(const AgentOptions& value) noexcept;
 
     Options options;
+    std::vector<std::string> areas;
     std::vector<NavQueryFilter3D> filters{NavQueryFilter3D{}};
     std::unordered_map<AgentId, AgentOptions> agents;
     std::unique_ptr<CrowdBackend3D> backend;

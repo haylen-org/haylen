@@ -9,7 +9,7 @@
 
 namespace haylen::navigation2d {
 
-Crowd2DClient LentCrowd2D::lend(std::unique_ptr<Crowd2D> crowd, core::JobSystem* jobs) {
+Crowd2DClient LentCrowd2D::lend(std::shared_ptr<Crowd2D> crowd, core::JobSystem* jobs) {
     auto* lent = new LentCrowd2D(std::move(crowd), jobs);
     return lent->getClient();
 }

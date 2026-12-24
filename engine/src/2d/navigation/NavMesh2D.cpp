@@ -7,10 +7,23 @@
 
 #include "haylen/2d/navigation/Backend2D.hpp"
 #include "haylen/2d/navigation/NavMeshBackend2D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::navigation2d {
 
 const NavMesh2D::QueryOptions NavMesh2D::kDefaultQuery{};
+
+void NavMesh2D::describe(core::TypeBuilder<NavMesh2D>& type) {
+    // clang-format off
+    type.name("NavMesh2D")
+        .property<&NavMesh2D::getTileCount>("tileCount", {.flags = {.inspect = true}})
+        .property<&NavMesh2D::getPolygonCount>("polygonCount", {.flags = {.inspect = true}})
+        .property<&NavMesh2D::getObstacleCount>("obstacleCount", {.flags = {.inspect = true}})
+        .property<&NavMesh2D::getLinkCount>("linkCount", {.flags = {.inspect = true}})
+        .property<&NavMesh2D::getPendingTileCount>("pendingTiles", {.flags = {.inspect = true}})
+        .property<&NavMesh2D::isUpToDate>("upToDate", {.flags = {.inspect = true}});
+    // clang-format on
+}
 
 NavMesh2D::NavMesh2D(std::unique_ptr<NavMeshBackend2D> value) : backend(std::move(value)) {
     if (backend == nullptr) {

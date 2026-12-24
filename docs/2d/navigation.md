@@ -387,6 +387,35 @@ void CountingPlugin::start(haylen::core::Engine&) {
 }
 ```
 
+### Meshes of the app from plugins
+
+A plugin asks the meshes of the app for paths too, such as one that marks the way of a unit, and puts agents of its own into a crowd of the app. The service `haylen.navigation2d.NavMeshes2D` turns an object of the registered type `NavMesh2D` or `Crowd2D` into the interface of the same name. The object comes from an asset, as `getValue` of `haylen.assets.Assets` returns it for a `.navmesh2d` file, or from a script that passes its mesh or its crowd to a method of the plugin.
+
+The plugin shares the object until it calls `release`, whatever the app does with its own reference. The engine rebuilds the tiles that changed, so a plugin that adds an obstacle calls nothing more, and whoever made a crowd steps it:
+
+```cpp
+#include "haylen/2d/navigation/NavMeshes2DClient.hpp"
+#include "haylen/assets/AssetsClient.hpp"
+
+float WayPlugin::measure(haylen::math::Vec2 start, haylen::math::Vec2 goal) {
+    const haylen::assets::AssetsClient assets(assetsObject);
+    const haylen::navigation2d::NavMeshes2DClient meshes(meshesObject);
+    const HaylenHandle room = assets.load("navMesh2d", "levels/room.navmesh2d", {}, owner);
+    const haylen::navigation2d::NavMesh2DClient mesh = meshes.fromInstance(assets.getValue(room));
+
+    // Every area costs the same.
+    std::array<float, 64> costs{};
+    costs.fill(1.0F);
+    const haylen::navigation2d::NavMesh2DClient::Query query{.filter = {.costs = costs}, .searchExtents = {20.0F, 20.0F}, .maxNodes = 4096, .maxPolygons = 1024, .maxPoints = 256, .radius = 8.0F};
+    const float length = mesh.findPath(start, goal, query, points).length;
+    mesh.release();
+    assets.release(room);
+    return length;
+}
+```
+
+The call `preload` of `haylen.assets.Assets` loads the file in the background, which keeps a large mesh from holding a frame up. The sink `points` receives the corners of the path.
+
 ## Steering
 
 A path is a list of points. Walking it with fixed steps looks stiff: the unit turns sharply and stops at once. A [`SteeringAgent2D`](../lua-api/navigation2d.md#steeringagent2d) moves like a body with momentum. Each behavior returns the change of velocity it wants, the app adds the behaviors it uses, and `agent:apply` turns the velocity toward the sum, no faster than `maxForce` allows.

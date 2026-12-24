@@ -2,11 +2,13 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavMesh3DProvider.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -14,11 +16,11 @@ class JobSystem;
 
 namespace haylen::navigation3d {
 
-// A navigation mesh of the engine lent through `haylen.navigation3d.NavMesh3D`, such as a mesh of the built-in backend that a backend of a plugin wraps, which checks every value of the plugin as the meshes of scripts do and rebuilds on the job system of the engine until its holder releases it.
+// A navigation mesh of the engine lent through `haylen.navigation3d.NavMesh3D`, such as a mesh of the app that a plugin asks for paths or a mesh of the built-in backend that a backend of a plugin wraps. It checks every value of the plugin as the meshes of scripts do, rebuilds on the job system of the engine, and shares the mesh until its holder releases it.
 class LentNavMesh3D final : public NavMesh3DProvider {
   public:
     // Lends the mesh and returns the object that its holder releases once.
-    [[nodiscard]] static NavMesh3DClient lend(NavMesh3D mesh, core::JobSystem* jobs);
+    [[nodiscard]] static NavMesh3DClient lend(std::shared_ptr<NavMesh3D> lent, core::JobSystem* jobSystem);
 
     void encode(HaylenSink pieces) override;
     [[nodiscard]] NavMesh3DClient::Facts getFacts() noexcept override;
@@ -47,15 +49,16 @@ class LentNavMesh3D final : public NavMesh3DProvider {
     void release() noexcept override;
 
   private:
-    LentNavMesh3D(NavMesh3D lent, core::JobSystem* jobSystem) noexcept : mesh(std::move(lent)), jobs(jobSystem) {}
+    LentNavMesh3D(std::shared_ptr<NavMesh3D> lent, core::JobSystem* jobSystem) noexcept : mesh(std::move(lent)), jobs(jobSystem) {}
 
     [[nodiscard]] static std::function<void(std::string)> settleWith(HaylenCallback done);
 
     // Runs a query with the options of the plugin, whose values the mesh checks, and answers `invalid` for the values that it refuses.
     template <typename Query> auto ask(const NavMesh3DClient::Query& query, Query&& run) const;
 
-    NavMesh3D mesh;
+    std::shared_ptr<NavMesh3D> mesh;
     core::JobSystem* jobs;
+    core::LifetimeSource lifetime;
     NavLink3D answeredLink;
 };
 

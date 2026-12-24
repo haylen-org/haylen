@@ -57,6 +57,15 @@ std::shared_ptr<NodeTree> NodeKeys::requireTree(const NodesPlugin& plugin, std::
     return tree;
 }
 
+std::shared_ptr<NodeTree> NodeKeys::requireTree(const NodesPlugin* plugin, std::uint64_t key, Dimension dimension) {
+    std::shared_ptr<NodeTree> tree = plugin == nullptr ? nullptr : plugin->findTree(key);
+    if (!tree || tree->getDimension() != dimension) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No world of the engine holds a {}D node tree with the key {}.", static_cast<std::uint32_t>(dimension), key));
+    }
+
+    return tree;
+}
+
 std::uint64_t NodeKeys::getTree(World& world, std::uint32_t dimension) {
     for (const Dimension known : World::kDimensions) {
         if (dimension == static_cast<std::uint32_t>(known)) {

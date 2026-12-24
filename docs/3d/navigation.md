@@ -452,6 +452,35 @@ void CountingPlugin::start(haylen::core::Engine&) {
 }
 ```
 
+## Meshes and agents of the app from plugins
+
+A plugin reaches the navigation of the app too, such as one that sends the guards of a level to a noise. Three things cross the contract:
+
+- The service `haylen.navigation3d.NavMeshes3D` finds the mesh that a world of nodes holds under a name, the crowd of its agents and its origin, by the key of the tree of the world. It also turns an object of the registered type `NavMesh3D` or `Crowd3D` into the interface of the same name, such as the asset of a `.navmesh` file that `getValue` of `haylen.assets.Assets` returns, or the mesh that a script passes to a method of the plugin.
+- The interface `NavMesh3D` answers paths, rays and walls and takes obstacles and links, and the interface `Crowd3D` takes agents of the plugin, which keep clear of the agents of the app. A plugin shares the object until it calls `release`. Their points are measured from the origin of the mesh.
+- The service `haylen.navigation3d.Agents3D` reaches the agent of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. It sends the agent to a point of the tree, steers and stops it, sets its filter, tells what it does and calls a listener when it arrives or reaches a link. The size, the speed and the mesh of an agent are properties of the component `agent3d`, which `haylen.nodes.Trees` sets.
+
+The engine rebuilds the tiles that changed and steps the crowds of the worlds, so a plugin calls neither `update` nor `step` on them:
+
+```cpp
+#include "haylen/3d/navigation/Agents3DClient.hpp"
+#include "haylen/core/ContractCallback.hpp"
+
+void GuardsPlugin::investigate(std::uint64_t tree, std::uint64_t guard, haylen::math::Vec3 noise) {
+    using Agents = haylen::navigation3d::Agents3DClient;
+    const Agents agents(agentsObject);
+    if (!agents.walkTo(tree, guard, noise)) {
+        return;
+    }
+
+    agents.listen(tree, guard, Agents::Event::Arrive, haylen::core::ContractCallback::make<Agents::Moment>([this, guard](const Agents::Moment& moment) {
+        lookAround(guard, moment.position);
+    }), owner);
+}
+```
+
+Every function is listed in [the contract reference](../reference/contract.md).
+
 ## Costs
 
 The command `haylen engine bench --suite navigation3d` times the parts of 3D navigation on a yard of 200 by 200 meters with 300 boxes of crates and walls, baked with an agent of 0.4 meters and the other settings at their defaults. These are the times of a Release build on an x86-64 cloud machine with 16 threads:

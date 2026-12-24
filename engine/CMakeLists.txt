@@ -254,6 +254,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/nodes/ListenerComponent3D.cpp
   src/3d/nodes/MarkerComponent3D.cpp
   src/3d/nodes/Node3D.cpp
+  src/3d/nodes/NodeKeys3D.cpp
   src/3d/nodes/NodeObjects3D.cpp
   src/3d/nodes/NodePlacer3D.cpp
   src/3d/nodes/NodeTree3D.cpp
@@ -2283,6 +2284,7 @@ haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugi
 haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp SOURCES
     src/3d/navigation/Agent3D.cpp
     src/3d/navigation/AgentComponent3D.cpp
+    src/3d/navigation/Agents3DService.cpp
     src/3d/navigation/Backend3D.cpp
     src/3d/navigation/BackendRegistry3D.cpp
     src/3d/navigation/Backends3DService.cpp
@@ -2297,6 +2299,7 @@ haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPl
     src/3d/navigation/LentCrowd3D.cpp
     src/3d/navigation/LentNavMesh3D.cpp
     src/3d/navigation/NavMesh3D.cpp
+    src/3d/navigation/NavMeshes3DService.cpp
     src/3d/navigation/NavMeshSettings3D.cpp
     src/3d/navigation/NavQueryFilter3D.cpp
     src/3d/navigation/NavVolume3D.cpp

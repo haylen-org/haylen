@@ -6,12 +6,16 @@
 #include <utility>
 
 #include "3d/navigation/AgentComponent3D.hpp"
+#include "3d/navigation/Agents3DService.hpp"
 #include "3d/navigation/Backends3DService.hpp"
+#include "3d/navigation/NavMeshes3DService.hpp"
 #include "3d/navigation/ObstacleComponent3D.hpp"
 #include "3d/navigation/PlacedDrawing3D.hpp"
 #include "3d/navigation/TreeMeshes3D.hpp"
 #include "3d/navigation/WorldMeshes3D.hpp"
+#include "haylen/3d/navigation/Agents3DClient.hpp"
 #include "haylen/3d/navigation/Backends3DClient.hpp"
+#include "haylen/3d/navigation/NavMeshes3DClient.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -26,7 +30,7 @@
 
 namespace haylen::navigation3d {
 
-Navigation3DPlugin::Navigation3DPlugin() : backendsService(std::make_unique<Backends3DService>(backends)), treeMeshes(std::make_shared<TreeMeshes3D>()) {}
+Navigation3DPlugin::Navigation3DPlugin() : backendsService(std::make_unique<Backends3DService>(backends)), treeMeshes(std::make_shared<TreeMeshes3D>()), meshesService(std::make_unique<NavMeshes3DService>(treeMeshes)), agentsService(std::make_unique<Agents3DService>(*this)) {}
 
 Navigation3DPlugin::~Navigation3DPlugin() = default;
 
@@ -35,6 +39,8 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("3D navigation");
     definition.provide(*this);
     definition.provide(Backends3DClient::kName, backendsService->getObject());
+    definition.provide(NavMeshes3DClient::kName, meshesService->getObject());
+    definition.provide(Agents3DClient::kName, agentsService->getObject());
     definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -46,6 +52,8 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
 void Navigation3DPlugin::start(core::Engine& engine) {
     readSection(engine.getConfig());
     backendsService->start(engine.getKernel().getLifetimes(), engine.getJobs());
+    meshesService->start(engine);
+    agentsService->start(engine);
 
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<NavMesh3D>, std::shared_ptr<NavMesh3D>, NavMesh3D>({
@@ -58,6 +66,7 @@ void Navigation3DPlugin::start(core::Engine& engine) {
             return decoded;
         },
     }, getLifetime());
+    engine.getAssets().addKind<std::shared_ptr<NavMesh3D>, NavMesh3D>("navMesh3d", engine.getTypes(), [](NavMesh3D& mesh, const assets::Manager::Request&) { return mesh.shared_from_this(); });
     // clang-format on
 
     // The obstacles stand before the agents take their way around them.

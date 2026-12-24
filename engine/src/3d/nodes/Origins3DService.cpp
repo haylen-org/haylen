@@ -1,9 +1,7 @@
 #include "3d/nodes/Origins3DService.hpp"
 
-#include <format>
-
 #include "haylen/3d/nodes/NodeTree3D.hpp"
-#include "haylen/core/ContractError.hpp"
+#include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/Origins3DClient.hpp"
 #include "nodes/NodeKeys.hpp"
@@ -42,12 +40,7 @@ void Origins3DService::unfollow(std::uint64_t tree) {
 }
 
 std::shared_ptr<NodeTree3D> Origins3DService::require(std::uint64_t tree) const {
-    const std::shared_ptr<nodes::NodeTree> found = plugin.findTree(tree);
-    if (!found || found->getDimension() != nodes::Dimension::ThreeD) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No world of the engine holds a 3D node tree with the key {}.", tree));
-    }
-
-    return std::static_pointer_cast<NodeTree3D>(found);
+    return std::static_pointer_cast<NodeTree3D>(nodes::NodeKeys::requireTree(&plugin, tree, nodes::Dimension::ThreeD));
 }
 
 } // namespace haylen::nodes3d

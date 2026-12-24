@@ -21,14 +21,14 @@ NavMesh3DClient LentBackend3D::bake(const Geometry3D& geometry, const BakeSettin
         return NavMesh3D::build(*backend, *source, ContractTypes3D::fromContract(settings));
     });
     // clang-format on
-    return LentNavMesh3D::lend(std::move(mesh), jobs);
+    return LentNavMesh3D::lend(std::make_shared<NavMesh3D>(std::move(mesh)), jobs);
 }
 
 // A file that the backend refuses answers `invalid` with the sentence that names it.
 NavMesh3DClient LentBackend3D::decode(std::span<const std::byte> bytes, std::string_view file) {
     const std::span<const std::uint8_t> data(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
     try {
-        return LentNavMesh3D::lend(NavMesh3D::decode(*backend, data, file), jobs);
+        return LentNavMesh3D::lend(std::make_shared<NavMesh3D>(NavMesh3D::decode(*backend, data, file)), jobs);
     } catch (const content::Error& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }

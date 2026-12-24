@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `f12cefaaf04670dd64a7edb50a035b9bcd0c8eda047e669aa15ab1892688da55`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `1f0b9cd2821dd1a910741b558fb7797c340038545d623d56241e1e0ba6302996`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, and the part of each crowd that moves its agents over a mesh.
+// The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes and the crowds of the app that plugins reach.
 
 // How an agent crosses a link.
 enum HaylenNavigation2DLinkKind2D { HAYLEN_NAVIGATION2D_LINK_KIND2D_JUMP = 0, HAYLEN_NAVIGATION2D_LINK_KIND2D_LADDER = 1, HAYLEN_NAVIGATION2D_LINK_KIND2D_TELEPORT = 2 };
@@ -440,6 +440,17 @@ typedef struct HaylenNavigation2DBackends2DTable {
     // Returns the backend of a name, such as the built-in `delaunay` that a backend of a plugin wraps, which stays valid while the backend is added.
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
 } HaylenNavigation2DBackends2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNavigation2DNavMeshes2DTable`.
+static const char HAYLEN_NAVIGATION2D_NAV_MESHES2D_SERVICE[] = "haylen.navigation2d.NavMeshes2D";
+
+// The 2D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh2d` file is the asset type `navMesh2d`, which `haylen.assets.Assets` loads. The engine rebuilds the tiles that changed at the start of every frame, so a plugin never calls `update`, and whoever made a crowd steps it.
+typedef struct HaylenNavigation2DNavMeshes2DTable {
+    // Shares a mesh that somebody hands over as an object of the registered type `NavMesh2D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenObject* result, HaylenError* error);
+    // Shares a crowd that somebody hands over as an object of the registered type `Crowd2D`, such as an argument that a script passes. The crowd stays until its holder releases it.
+    HaylenResult (*crowdFromInstance)(void* self, HaylenInstance instance, HaylenObject* result, HaylenError* error);
+} HaylenNavigation2DNavMeshes2DTable;
 
 #ifdef __cplusplus
 }

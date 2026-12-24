@@ -8,12 +8,17 @@
 
 #include "haylen/2d/navigation/CrowdBackend2D.hpp"
 #include "haylen/2d/navigation/NavMeshBackend2D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::navigation2d {
 
 const Crowd2D::Options Crowd2D::kDefaultOptions{};
 
-Crowd2D::Crowd2D(const NavMesh2D& mesh, const Options& value) : options(value) {
+void Crowd2D::describe(core::TypeBuilder<Crowd2D>& type) {
+    type.name("Crowd2D").property<&Crowd2D::getAgentCount>("count", {.flags = {.inspect = true}});
+}
+
+Crowd2D::Crowd2D(const NavMesh2D& mesh, const Options& value) : options(value), areas(mesh.getAreas()) {
     if (options.maxAgents == 0 || options.maxAgents > kMaxAgents) {
         throw std::invalid_argument("A crowd holds from 1 to 65535 agents.");
     }

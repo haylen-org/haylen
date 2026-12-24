@@ -2301,7 +2301,7 @@ An engine part reaches 3D and XR through the same registries that the parts of t
 | Camera controls | `haylen.graphics3d.CameraControls3D` | [Cameras](../3d/cameras.md#controls-of-plugins) |
 | Operations of the behavior graphs of glTF files | `haylen.graphics3d.BehaviorOperations3D` | [Behaviors](../3d/behaviors.md#plugins-of-any-language) |
 | A physics engine, or hooks and queries of the worlds of 3D physics | `haylen.physics3d.Backends3D` and `Worlds3D` | [3D physics](../3d/physics.md#backends-of-the-plugin-contract) |
-| A path finder and its meshes | `haylen.navigation3d.Backends3D` | [3D navigation](../3d/navigation.md) |
+| A path finder and its meshes, or the paths and the agents of the app | `haylen.navigation3d.Backends3D`, `NavMeshes3D` and `Agents3D` | [3D navigation](../3d/navigation.md) |
 | Spatial structures | `haylen.spatial3d.Indexes3D` | [3D spatial structures](../3d/spatial.md#indexes-from-plugins) |
 | Booleans that join, cut and intersect meshes | `haylen.procedural3d.Booleans3D` | [Procedural generation 3D](../3d/procedural.md#booleans-from-plugins) |
 | A headset, the augmented reality of a phone or a feature of every session | `haylen.xr.Runtimes` and `Extensions` | [XR in plugins](../xr/plugins.md) |

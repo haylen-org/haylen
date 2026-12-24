@@ -228,7 +228,7 @@ print(island.type, island.value.width)
 
 The assets of a plugin can be objects of the engine, such as a texture that the plugin fills from a file of its own. The type names the registered type of the object as the `value` of its description, such as `Texture`, and `getValue` of its asset returns the object, such as the instance that `Textures.getInstance` gives for the handle of a texture. Every load then hands out a texture like any other, to scripts, the UI and every renderer.
 
-The types `texture`, `spriteAtlas2d` and `skeleton2d` of the engine share their values this way, as `Texture`, `SpriteAtlas` and `Skeleton2D`. These rules hold for such a type:
+The types `texture`, `spriteAtlas2d`, `skeleton2d`, `navMesh2d` and `navMesh3d` of the engine share their values this way, as `Texture`, `SpriteAtlas`, `Skeleton2D`, `NavMesh2D` and `NavMesh3D`. These rules hold for such a type:
 
 - A load that names the type of the engine finds the type of the plugin by the extension. So `ui.image('art/floor.tile')` and a material that names `art/floor.tile` work. When two types claim one extension, the one added last answers.
 - The loads take the options of the type of the engine, such as `filter`, besides the options of the plugin. The engine checks them, and the plugin reads them from the request and makes its object with them.

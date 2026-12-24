@@ -1,11 +1,15 @@
 #include <gtest/gtest.h>
+#include <lua.hpp>
 
 #include <chrono>
+#include <optional>
 #include <string>
 
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Engine.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -183,6 +187,20 @@ TEST_F(Navigation3DTest, StepsACrowdAndReadsEveryAgentInOneCall) {
     // Only the values that the table names change.
     EXPECT_EQ(lua("local id = crowd.agents[1] local before = crowd:agentOptions(id) crowd:setAgent(id, {maxSpeed = 2, avoidance = 'low'}) local after = crowd:agentOptions(id) return after.maxSpeed .. ' ' .. after.avoidance .. ' ' .. tostring(after.radius == before.radius) .. ' ' .. tostring(crowd:target(id) ~= nil)"), "2.0 low true true");
     EXPECT_NE(lua("crowd:setAgent(crowd.agents[1], {position = {0, 0, 0}})").find("Unknown option \"position\"."), std::string::npos);
+}
+
+// A plugin that hands a script the crowd it received gives it the same crowd, with the names of the areas for the filters of its agents.
+TEST_F(Navigation3DTest, TakesACrowdBackFromAPlugin) {
+    fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings) crowd = navigation3d.newCrowd(mesh) guard = crowd:addAgent({position = {-10, 0, 8}})");
+    lua_State* state = fixture.lua();
+    lua_getglobal(state, "crowd");
+    const std::optional<HaylenInstance> handed = RegisteredObjects::read(state, -1);
+    ASSERT_TRUE(handed.has_value());
+    RegisteredObjects::push(state, *handed);
+    lua_setglobal(state, "returned");
+    lua_pop(state, 1);
+
+    EXPECT_EQ(lua("return tostring(returned == crowd) .. ' ' .. returned.count .. ' ' .. returned:agentOptions(guard).filter:cost('ground')"), "true 1 1.0");
 }
 
 // An agent that left its crowd is gone by its id, which no later agent takes, and every call that names it says so.

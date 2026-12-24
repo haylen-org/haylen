@@ -2,12 +2,14 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/2d/navigation/NavMesh2DProvider.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -15,11 +17,11 @@ class JobSystem;
 
 namespace haylen::navigation2d {
 
-// A navigation mesh of the engine lent through `haylen.navigation2d.NavMesh2D`, such as a mesh of the built-in backend that a backend of a plugin wraps, which checks every value of the plugin as the meshes of scripts do and rebuilds on the job system of the engine until its holder releases it.
+// A navigation mesh of the engine lent through `haylen.navigation2d.NavMesh2D`, such as a mesh of the app that a plugin asks for paths or a mesh of the built-in backend that a backend of a plugin wraps. It checks every value of the plugin as the meshes of scripts do, rebuilds on the job system of the engine, and shares the mesh until its holder releases it.
 class LentNavMesh2D final : public NavMesh2DProvider {
   public:
     // Lends the mesh and returns the object that its holder releases once.
-    [[nodiscard]] static NavMesh2DClient lend(NavMesh2D mesh, core::JobSystem* jobs);
+    [[nodiscard]] static NavMesh2DClient lend(std::shared_ptr<NavMesh2D> lent, core::JobSystem* jobSystem);
 
     void encode(HaylenSink pieces) override;
     [[nodiscard]] NavMesh2DClient::Facts getFacts() noexcept override;
@@ -48,15 +50,16 @@ class LentNavMesh2D final : public NavMesh2DProvider {
     void release() noexcept override;
 
   private:
-    LentNavMesh2D(NavMesh2D lent, core::JobSystem* jobSystem) noexcept : mesh(std::move(lent)), jobs(jobSystem) {}
+    LentNavMesh2D(std::shared_ptr<NavMesh2D> lent, core::JobSystem* jobSystem) noexcept : mesh(std::move(lent)), jobs(jobSystem) {}
 
     [[nodiscard]] static std::function<void(std::string)> settleWith(HaylenCallback done);
 
     // Runs a query with the options of the plugin, whose values the mesh checks, and answers `invalid` for the values that it refuses.
     template <typename Query> auto ask(const NavMesh2DClient::Query& query, Query&& run) const;
 
-    NavMesh2D mesh;
+    std::shared_ptr<NavMesh2D> mesh;
     core::JobSystem* jobs;
+    core::LifetimeSource lifetime;
     NavLink2D answeredLink;
     std::vector<float> answeredPoints;
 };

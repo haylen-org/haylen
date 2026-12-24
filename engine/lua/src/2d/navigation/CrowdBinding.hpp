@@ -2,7 +2,9 @@
 
 #include "2d/navigation/ScriptedCrowd2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -33,6 +35,13 @@ class CrowdBinding final {
     // Reads the options that the table at the index names over the ones given, with their filter shared in the crowd.
     [[nodiscard]] static haylen::navigation2d::Crowd2D::AgentOptions readAgent(lua_State* L, const lua::Options& fields, haylen::navigation2d::Crowd2D& crowd, int index, haylen::navigation2d::Crowd2D::AgentOptions options);
 
+    // C++ and plugins reach the crowd of a script as an object of the registered type `Crowd2D`, and a script holds a crowd that a plugin hands out as one of its own.
+    [[nodiscard]] static lua::RegisteredObjects::Object findObject(lua_State* L, int index);
+    [[nodiscard]] static HaylenInstance readObject(lua_State* L, int index);
+    static void pushObject(lua_State* L, const void* object);
+
+    static constexpr lua::RegisteredObjects::Access kAccess{.find = &findObject, .read = &readObject, .push = &pushObject};
+
     static int addAgent(lua_State* L);
     static int setAgent(lua_State* L);
     static int agentOptions(lua_State* L);
@@ -56,6 +65,7 @@ class CrowdBinding final {
     static int linkEntries(lua_State* L);
     static int agents(lua_State* L);
     static int count(lua_State* L);
+    static int equal(lua_State* L);
 };
 
 } // namespace haylen::lua::navigation2d

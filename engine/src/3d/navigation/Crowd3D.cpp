@@ -8,12 +8,17 @@
 
 #include "haylen/3d/navigation/CrowdBackend3D.hpp"
 #include "haylen/3d/navigation/NavMeshBackend3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::navigation3d {
 
 const Crowd3D::Options Crowd3D::kDefaultOptions{};
 
-Crowd3D::Crowd3D(const NavMesh3D& mesh, const Options& value) : options(value) {
+void Crowd3D::describe(core::TypeBuilder<Crowd3D>& type) {
+    type.name("Crowd3D").property<&Crowd3D::getAgentCount>("count", {.flags = {.inspect = true}});
+}
+
+Crowd3D::Crowd3D(const NavMesh3D& mesh, const Options& value) : options(value), areas(mesh.getAreas()) {
     if (options.maxAgents == 0 || options.maxAgents > kMaxAgents) {
         throw std::invalid_argument("A crowd holds from 1 to 65535 agents.");
     }

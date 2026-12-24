@@ -7,6 +7,7 @@
 
 #include "haylen/3d/navigation/Backend3D.hpp"
 #include "haylen/3d/navigation/NavMeshBackend3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::navigation3d {
 
@@ -16,6 +17,18 @@ void NavMesh3D::QueryOptions::validate() const {
     if (!searchExtents.isFinite() || searchExtents.x < 0.0F || searchExtents.y < 0.0F || searchExtents.z < 0.0F) {
         throw std::invalid_argument("The option \"searchExtents\" of a query of a navigation mesh must be a vector of finite numbers of at least zero.");
     }
+}
+
+void NavMesh3D::describe(core::TypeBuilder<NavMesh3D>& type) {
+    // clang-format off
+    type.name("NavMesh3D")
+        .property<&NavMesh3D::getTileCount>("tileCount", {.flags = {.inspect = true}})
+        .property<&NavMesh3D::getPolygonCount>("polygonCount", {.flags = {.inspect = true}})
+        .property<&NavMesh3D::getObstacleCount>("obstacleCount", {.flags = {.inspect = true}})
+        .property<&NavMesh3D::getLinkCount>("linkCount", {.flags = {.inspect = true}})
+        .property<&NavMesh3D::getPendingTileCount>("pendingTiles", {.flags = {.inspect = true}})
+        .property<&NavMesh3D::isUpToDate>("upToDate", {.flags = {.inspect = true}});
+    // clang-format on
 }
 
 NavMesh3D::NavMesh3D(std::unique_ptr<NavMeshBackend3D> value) : backend(std::move(value)) {

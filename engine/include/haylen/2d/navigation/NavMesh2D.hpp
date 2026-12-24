@@ -23,6 +23,10 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::core {
+template <typename T> class TypeBuilder;
+}
+
 namespace haylen::debug {
 class DebugDrawClient;
 }
@@ -33,7 +37,7 @@ class Backend2D;
 class NavMeshBackend2D;
 
 // A navigation mesh of 2D: the walkable area of a world as triangles in tiles, built from a `SourceGeometry2D` by a `Backend2D`, which `delaunay` does with a constrained Delaunay triangulation, with the areas that query filters give a cost, the off-mesh links that cross its gaps and the obstacles that carve it while they stand. Queries find paths for agents of any radius, the nearest point, rays along the area and random points, in the units of the world, on the frame thread. Builds and the rebuilds of tiles run on the task pool, and their tiles take their place on the frame thread in `update`, so a query never waits for a build and never sees half of one. The mesh checks every value and hands it to the part that its backend made for it. A mesh moves but does not copy.
-class NavMesh2D final {
+class NavMesh2D final : public std::enable_shared_from_this<NavMesh2D> {
   public:
     // A triangle of the mesh. A reference stays valid until its tile rebuilds.
     using PolygonRef = std::uint64_t;
@@ -83,6 +87,9 @@ class NavMesh2D final {
     };
 
     using BuildCallback = std::function<void(core::JobSystem::Result<NavMesh2D>)>;
+
+    // Describes the type for the type registry, whose objects plugins and scripts hand to each other.
+    static void describe(core::TypeBuilder<NavMesh2D>& type);
 
     // Takes the part that a backend made, such as a mesh that a backend of a plugin built itself. Throws `std::invalid_argument` for an empty part.
     explicit NavMesh2D(std::unique_ptr<NavMeshBackend2D> value);

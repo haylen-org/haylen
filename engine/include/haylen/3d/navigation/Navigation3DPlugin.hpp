@@ -27,7 +27,9 @@ class FrameClock;
 namespace haylen::navigation3d {
 
 class AgentComponent3D;
+class Agents3DService;
 class Backends3DService;
+class NavMeshes3DService;
 class ObstacleComponent3D;
 class TreeMeshes3D;
 class WorldMeshes3D;
@@ -100,6 +102,8 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
     core::LiveObjects<const NavVolume3D> volumes;
     core::LiveObjects<Crowd3D> crowds;
     std::shared_ptr<TreeMeshes3D> treeMeshes;
+    std::unique_ptr<NavMeshes3DService> meshesService;
+    std::unique_ptr<Agents3DService> agentsService;
     std::shared_ptr<const AgentComponent3D> agent;
     std::shared_ptr<const ObstacleComponent3D> obstacle;
     HaylenObject nodesObject{};

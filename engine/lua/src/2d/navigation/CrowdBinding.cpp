@@ -133,7 +133,7 @@ int CrowdBinding::agentOptions(lua_State* L) {
     lua_setfield(L, -2, "linkTraversal");
     lua::Stack::push(L, options.climbSpeed);
     lua_setfield(L, -2, "climbSpeed");
-    lua::Userdata::emplace<ScriptedQueryFilter2D>(L, ScriptedQueryFilter2D{.filter = crowd.getFilters()[options.filter], .areas = self.mesh->getAreas()});
+    lua::Userdata::emplace<ScriptedQueryFilter2D>(L, ScriptedQueryFilter2D{.filter = crowd.getFilters()[options.filter], .areas = crowd.getAreas()});
     lua_setfield(L, -2, "filter");
     return 1;
 }
@@ -268,8 +268,29 @@ int CrowdBinding::count(lua_State* L) {
     return 1;
 }
 
+int CrowdBinding::equal(lua_State* L) {
+    const auto* first = lua::Userdata::test<ScriptedCrowd2D>(L, 1);
+    const auto* second = lua::Userdata::test<ScriptedCrowd2D>(L, 2);
+    lua::Stack::push(L, first != nullptr && second != nullptr && first->crowd == second->crowd);
+    return 1;
+}
+
+lua::RegisteredObjects::Object CrowdBinding::findObject(lua_State* L, int index) {
+    return {.type = &lua::Runtime::getEngine(L).getTypes().get<haylen::navigation2d::Crowd2D>(), .pointer = lua::Userdata::check<ScriptedCrowd2D>(L, index).crowd};
+}
+
+HaylenInstance CrowdBinding::readObject(lua_State* L, int index) {
+    return {.type = lua::Runtime::getEngine(L).getTypes().get<haylen::navigation2d::Crowd2D>().getId(), .pointer = lua::Userdata::check<ScriptedCrowd2D>(L, index).crowd.get()};
+}
+
+void CrowdBinding::pushObject(lua_State* L, const void* object) {
+    auto& crowd = *static_cast<haylen::navigation2d::Crowd2D*>(const_cast<void*>(object));
+    lua::Userdata::emplace<ScriptedCrowd2D>(L, ScriptedCrowd2D{.mesh = nullptr, .crowd = crowd.shared_from_this()});
+}
+
 void CrowdBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedCrowd2D>(L).function("addAgent", &lua::Binding::native<&addAgent>).function("setAgent", &lua::Binding::native<&setAgent>).function("agentOptions", &lua::Binding::native<&agentOptions>).function("setFilter", &lua::Binding::native<&setFilter>).function("removeAgent", &lua::Binding::native<&removeAgent>).function("hasAgent", &lua::Binding::native<&hasAgent>).function("setTarget", &lua::Binding::native<&setTarget>).function("setTargets", &lua::Binding::native<&setTargets>).function("setVelocity", &lua::Binding::native<&setVelocity>).function("clearTarget", &lua::Binding::native<&clearTarget>).function("setPosition", &lua::Binding::native<&setPosition>).function("completeLink", &lua::Binding::native<&completeLink>).function("step", &lua::Binding::native<&step>).function("position", &lua::Binding::native<&position>).function("velocity", &lua::Binding::native<&velocity>).function("state", &lua::Binding::native<&state>).function("partial", &lua::Binding::native<&partial>).function("target", &lua::Binding::native<&target>).function("readPositions", &lua::Binding::native<&readPositions>).function("readVelocities", &lua::Binding::native<&readVelocities>).function("linkEntries", &lua::Binding::native<&linkEntries>).property("agents", &lua::Binding::native<&agents>).property("count", &lua::Binding::native<&count>).install();
+    lua::ClassBuilder<ScriptedCrowd2D>(L).function("addAgent", &lua::Binding::native<&addAgent>).function("setAgent", &lua::Binding::native<&setAgent>).function("agentOptions", &lua::Binding::native<&agentOptions>).function("setFilter", &lua::Binding::native<&setFilter>).function("removeAgent", &lua::Binding::native<&removeAgent>).function("hasAgent", &lua::Binding::native<&hasAgent>).function("setTarget", &lua::Binding::native<&setTarget>).function("setTargets", &lua::Binding::native<&setTargets>).function("setVelocity", &lua::Binding::native<&setVelocity>).function("clearTarget", &lua::Binding::native<&clearTarget>).function("setPosition", &lua::Binding::native<&setPosition>).function("completeLink", &lua::Binding::native<&completeLink>).function("step", &lua::Binding::native<&step>).function("position", &lua::Binding::native<&position>).function("velocity", &lua::Binding::native<&velocity>).function("state", &lua::Binding::native<&state>).function("partial", &lua::Binding::native<&partial>).function("target", &lua::Binding::native<&target>).function("readPositions", &lua::Binding::native<&readPositions>).function("readVelocities", &lua::Binding::native<&readVelocities>).function("linkEntries", &lua::Binding::native<&linkEntries>).property("agents", &lua::Binding::native<&agents>).property("count", &lua::Binding::native<&count>).meta("__eq", &lua::Binding::native<&equal>).install();
+    lua::RegisteredObjects::add<ScriptedCrowd2D, haylen::navigation2d::Crowd2D>(L, kAccess);
 }
 
 } // namespace haylen::lua::navigation2d

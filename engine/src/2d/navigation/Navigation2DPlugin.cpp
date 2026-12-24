@@ -6,7 +6,9 @@
 #include <utility>
 
 #include "2d/navigation/Backends2DService.hpp"
+#include "2d/navigation/NavMeshes2DService.hpp"
 #include "haylen/2d/navigation/Backends2DClient.hpp"
+#include "haylen/2d/navigation/NavMeshes2DClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
@@ -17,7 +19,7 @@
 
 namespace haylen::navigation2d {
 
-Navigation2DPlugin::Navigation2DPlugin() : backendsService(std::make_unique<Backends2DService>(backends)) {}
+Navigation2DPlugin::Navigation2DPlugin() : backendsService(std::make_unique<Backends2DService>(backends)), meshesService(std::make_unique<NavMeshes2DService>()) {}
 
 Navigation2DPlugin::~Navigation2DPlugin() = default;
 
@@ -26,6 +28,7 @@ void Navigation2DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("2D navigation");
     definition.provide(*this);
     definition.provide(Backends2DClient::kName, backendsService->getObject());
+    definition.provide(NavMeshes2DClient::kName, meshesService->getObject());
     definition.readSection(kSection);
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -36,6 +39,7 @@ void Navigation2DPlugin::define(core::PluginDefinition& definition) {
 void Navigation2DPlugin::start(core::Engine& engine) {
     readSection(engine.getConfig());
     backendsService->start(core::LifetimesClient(lifetimesObject), engine.getJobs());
+    meshesService->start(engine);
 
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<NavMesh2D>, std::shared_ptr<NavMesh2D>, NavMesh2D>({
@@ -48,6 +52,7 @@ void Navigation2DPlugin::start(core::Engine& engine) {
             return decoded;
         },
     }, getLifetime());
+    engine.getAssets().addKind<std::shared_ptr<NavMesh2D>, NavMesh2D>("navMesh2d", engine.getTypes(), [](NavMesh2D& mesh, const assets::Manager::Request&) { return mesh.shared_from_this(); });
     // clang-format on
 
     drawings = debug::DrawingsClient(drawingsObject);

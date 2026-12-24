@@ -14,11 +14,11 @@ class JobSystem;
 
 namespace haylen::navigation3d {
 
-// A crowd of the engine lent through `haylen.navigation3d.Crowd3D`, such as a crowd of the built-in backend that a backend of a plugin wraps, which checks every value of the plugin as the crowds of scripts do and steps on the job system of the engine until its holder releases it.
+// A crowd of the engine lent through `haylen.navigation3d.Crowd3D`, such as a crowd of the app that a plugin sends its own agents into or a crowd of the built-in backend that a backend of a plugin wraps. It checks every value of the plugin as the crowds of scripts do, steps on the job system of the engine, and shares the crowd until its holder releases it.
 class LentCrowd3D final : public Crowd3DProvider {
   public:
     // Lends the crowd and returns the object that its holder releases once.
-    [[nodiscard]] static Crowd3DClient lend(std::unique_ptr<Crowd3D> crowd, core::JobSystem* jobs);
+    [[nodiscard]] static Crowd3DClient lend(std::shared_ptr<Crowd3D> crowd, core::JobSystem* jobs);
 
     [[nodiscard]] std::uint32_t addFilter(const AreaCosts3D& filter) override;
     void setFilter(std::uint32_t index, const AreaCosts3D& filter) override;
@@ -39,9 +39,9 @@ class LentCrowd3D final : public Crowd3DProvider {
     void release() noexcept override;
 
   private:
-    LentCrowd3D(std::unique_ptr<Crowd3D> lent, core::JobSystem* jobSystem) noexcept : crowd(std::move(lent)), jobs(jobSystem) {}
+    LentCrowd3D(std::shared_ptr<Crowd3D> lent, core::JobSystem* jobSystem) noexcept : crowd(std::move(lent)), jobs(jobSystem) {}
 
-    std::unique_ptr<Crowd3D> crowd;
+    std::shared_ptr<Crowd3D> crowd;
     core::JobSystem* jobs;
     std::vector<Crowd3DClient::AgentMotion> motions;
     std::vector<Crowd3D::LinkEntry> linkEntries;

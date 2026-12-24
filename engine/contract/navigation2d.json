@@ -1,6 +1,6 @@
 {
   "context": "navigation2d",
-  "documentation": "The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, and the part of each crowd that moves its agents over a mesh.",
+  "documentation": "The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes and the crowds of the app that plugins reach.",
   "luaModules": ["haylen.navigation2d"],
   "enums": [
     {
@@ -773,6 +773,34 @@
             {"name": "name", "type": "string", "documentation": "The name."}
           ],
           "returns": {"type": "object<Backend2D>", "documentation": "The backend."}
+        }
+      ]
+    },
+    {
+      "name": "NavMeshes2D",
+      "kind": "singleton",
+      "documentation": "The 2D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh2d` file is the asset type `navMesh2d`, which `haylen.assets.Assets` loads. The engine rebuilds the tiles that changed at the start of every frame, so a plugin never calls `update`, and whoever made a crowd steps it.",
+      "lua": {"reason": "Scripts hold the `NavMesh2D` and the `Crowd2D` themselves, which `haylen.navigation2d` makes, loads and returns."},
+      "functions": [
+        {
+          "name": "fromInstance",
+          "documentation": "Shares a mesh that somebody hands over as an object of the registered type `NavMesh2D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object, of the type `NavMesh2D`."}
+          ],
+          "returns": {"type": "object<NavMesh2D>", "documentation": "The mesh, which its holder releases once."}
+        },
+        {
+          "name": "crowdFromInstance",
+          "documentation": "Shares a crowd that somebody hands over as an object of the registered type `Crowd2D`, such as an argument that a script passes. The crowd stays until its holder releases it.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "instance", "type": "instance", "documentation": "The object, of the type `Crowd2D`."}
+          ],
+          "returns": {"type": "object<Crowd2D>", "documentation": "The crowd, which its holder releases once."}
         }
       ]
     }

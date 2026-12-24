@@ -19,6 +19,7 @@
 namespace haylen::navigation2d {
 
 class Backends2DService;
+class NavMeshes2DService;
 
 // Holds the backends of 2D navigation, to which the built-in plugin `haylen.navigation2d.delaunay` adds `delaunay`, the selected one unless a plugin selects another or the key `backend` of the `navigation2d` section of `haylen.json` chooses one by its name. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there, or through the registry `haylen.navigation2d.Backends2D` of the plugin contract, which lends the backends of the engine to the plugins that wrap them. Registers the `navMesh2d` asset type for `.navmesh2d` files, which the selected backend checks and assembles on a worker thread. It follows the navigation meshes and crowds that the app holds, starts the rebuilds of the tiles of the meshes at the start of every frame on the task pool, so an app that redraws on change draws while a tile waits, and draws the meshes and the agents of the crowds for the `navigation2d` debug drawing in every canvas of the world, which it adds to `haylen.debug.Drawings` while that service runs.
 class Navigation2DPlugin final : public core::Plugin, public debug::DrawerProvider {
@@ -62,6 +63,7 @@ class Navigation2DPlugin final : public core::Plugin, public debug::DrawerProvid
 
     BackendRegistry2D backends;
     std::unique_ptr<Backends2DService> backendsService;
+    std::unique_ptr<NavMeshes2DService> meshesService;
     core::LiveObjects<NavMesh2D> meshes;
     core::LiveObjects<Crowd2D> crowds;
     HaylenObject lifetimesObject{};

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `bd816fecbc26edeb0b7a242b6fdf48248555545de9e64b4bb4772df15ab89368`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `99bc934c11c8cad964f6a3820eadaae961564f1937012a1fe135f0e1389b356a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The 3D navigation of the engine, which the built-in plugin `haylen.navigation3d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, and the part of each crowd that moves its agents over a mesh.
+// The 3D navigation of the engine, which the built-in plugin `haylen.navigation3d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes, the crowds and the agents of the app that plugins reach.
 
 // How an agent crosses a link.
 enum HaylenNavigation3DLinkKind3D { HAYLEN_NAVIGATION3D_LINK_KIND3D_JUMP = 0, HAYLEN_NAVIGATION3D_LINK_KIND3D_LADDER = 1, HAYLEN_NAVIGATION3D_LINK_KIND3D_TELEPORT = 2 };
@@ -362,6 +362,40 @@ typedef struct HaylenNavigation3DNavMesh3DSettled {
 // The id of the type of `HaylenNavigation3DNavMesh3DSettled`, the hash of `haylen.navigation3d.NavMesh3D.Settled`.
 static const uint64_t HAYLEN_NAVIGATION3D_NAV_MESH3D_SETTLED_TYPE = 0x47FC4FDA4FA05519ULL;
 
+// What an agent reports.
+enum HaylenNavigation3DAgents3DEvent { HAYLEN_NAVIGATION3D_AGENTS3D_EVENT_ARRIVE = 0, HAYLEN_NAVIGATION3D_AGENTS3D_EVENT_LINK = 1 };
+
+// What an agent does.
+typedef struct HaylenNavigation3DAgents3DFacts {
+    HaylenStruct header;
+    uint32_t state;
+    bool hasTarget;
+    HaylenVec3 target;
+    HaylenVec3 velocity;
+    bool partial;
+    bool joined;
+    uint32_t agent;
+} HaylenNavigation3DAgents3DFacts;
+
+// The id of the type of `HaylenNavigation3DAgents3DFacts`, the hash of `haylen.navigation3d.Agents3D.Facts`.
+static const uint64_t HAYLEN_NAVIGATION3D_AGENTS3D_FACTS_TYPE = 0x7E3AA31181506707ULL;
+
+// An event of an agent as its listeners receive it. The fields of the link are empty for an arrival.
+typedef struct HaylenNavigation3DAgents3DMoment {
+    HaylenStruct header;
+    uint64_t tree;
+    uint64_t node;
+    uint32_t event;
+    HaylenVec3 position;
+    bool partial;
+    uint32_t link;
+    uint32_t linkKind;
+    HaylenVec3 linkEnd;
+} HaylenNavigation3DAgents3DMoment;
+
+// The id of the type of `HaylenNavigation3DAgents3DMoment`, the hash of `haylen.navigation3d.Agents3D.Moment`.
+static const uint64_t HAYLEN_NAVIGATION3D_AGENTS3D_MOMENT_TYPE = 0x679EA83A5BCFAE6CULL;
+
 // The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range.
 typedef struct HaylenNavigation3DCrowd3DTable {
     // Adds a filter after the default filter 0 and returns its index.
@@ -476,6 +510,46 @@ typedef struct HaylenNavigation3DBackends3DTable {
     // Returns the backend of a name, such as the built-in `recast` that a backend of a plugin wraps, which stays valid while the backend is added.
     HaylenResult (*find)(void* self, HaylenString name, HaylenObject* result, HaylenError* error);
 } HaylenNavigation3DBackends3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNavigation3DNavMeshes3DTable`.
+static const char HAYLEN_NAVIGATION3D_NAV_MESHES3D_SERVICE[] = "haylen.navigation3d.NavMeshes3D";
+
+// The 3D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh` file is the asset type `navMesh3d`, which `haylen.assets.Assets` loads, and a world of nodes holds meshes by their names, each with the crowd of its agents. The engine rebuilds the tiles that changed at the start of every frame and steps the crowds of the worlds, so a plugin calls neither `update` on a mesh nor `step` on the crowd of a world.
+typedef struct HaylenNavigation3DNavMeshes3DTable {
+    // Shares the mesh that a world of nodes holds under a name. Its points lie at `getOrigin` in the world.
+    HaylenResult (*find)(void* self, uint64_t tree, HaylenString name, HaylenObject* result, HaylenError* error);
+    // Shares the crowd in which the agents of a world walk the mesh of a name, to which a plugin adds agents of its own that keep clear of the agents of the nodes. The crowd belongs to that mesh and stays behind once the app gives the world another mesh under the name.
+    HaylenResult (*findCrowd)(void* self, uint64_t tree, HaylenString name, HaylenObject* result, HaylenError* error);
+    // Returns the place in the world that the zero of a mesh stands for. A point of the mesh or of its crowd lies there plus the point.
+    HaylenResult (*getOrigin)(void* self, uint64_t tree, HaylenString name, HaylenDVec3* result, HaylenError* error);
+    // Shares a mesh that somebody hands over as an object of the registered type `NavMesh3D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference.
+    HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenObject* result, HaylenError* error);
+    // Shares a crowd that somebody hands over as an object of the registered type `Crowd3D`, such as an argument that a script passes. The crowd stays until its holder releases it.
+    HaylenResult (*crowdFromInstance)(void* self, HaylenInstance instance, HaylenObject* result, HaylenError* error);
+} HaylenNavigation3DNavMeshes3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNavigation3DAgents3DTable`.
+static const char HAYLEN_NAVIGATION3D_AGENTS3D_SERVICE[] = "haylen.navigation3d.Agents3D";
+
+// The agents of the 3D nodes, the `agent3d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose size, speed and mesh are properties of the component. This service sends them on their way and tells what they do. An agent is named by its tree and its node, and every place is a place of that tree, in meters. A node without an agent fails with `notFound`.
+typedef struct HaylenNavigation3DAgents3DTable {
+    // Sends the agent to a point, which snaps to the mesh near it. An agent that has not joined a mesh yet keeps the point and goes once it joins.
+    HaylenResult (*walkTo)(void* self, uint64_t tree, uint64_t node, HaylenVec3 point, bool* result, HaylenError* error);
+    // Moves the agent at a velocity along the mesh instead of toward a point, such as by the stick of a player, until the next `walkTo` or `stop`.
+    HaylenResult (*steer)(void* self, uint64_t tree, uint64_t node, HaylenVec3 velocity, HaylenError* error);
+    // Ends the walk or the steering, and the agent slows down where it is.
+    HaylenResult (*stop)(void* self, uint64_t tree, uint64_t node, HaylenError* error);
+    // Lets an agent that waits at the start of a link with `manual` traversal go on from its end.
+    HaylenResult (*completeLink)(void* self, uint64_t tree, uint64_t node, bool* result, HaylenError* error);
+    // Returns what the agent does now.
+    HaylenResult (*getFacts)(void* self, uint64_t tree, uint64_t node, HaylenNavigation3DAgents3DFacts* result, HaylenError* error);
+    // Sets the areas that the agent walks and what they cost it, such as a guard that stays off the grass. The way of the agent follows the new costs from the next step on.
+    HaylenResult (*setFilter)(void* self, uint64_t tree, uint64_t node, const HaylenNavigation3DAreaCosts3D* filter, HaylenError* error);
+    // Returns the areas that the agent walks and what they cost it.
+    HaylenResult (*getFilter)(void* self, uint64_t tree, uint64_t node, HaylenNavigation3DAreaCosts3D* result, HaylenError* error);
+    // Calls a listener on every event of a kind of the agent, once every agent of the frame moved, until the agent is gone or the owner ends.
+    HaylenResult (*listen)(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error);
+} HaylenNavigation3DAgents3DTable;
 
 #ifdef __cplusplus
 }

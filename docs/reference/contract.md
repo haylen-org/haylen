@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 356 of the contract.
+The engine follows version 357 of the contract.
 
 ## The context ai
 
@@ -8029,7 +8029,7 @@ In Lua: Scripts add autoloads with `haylen.autoload`, which the module `haylen` 
 
 ## The context navigation2d
 
-The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, and the part of each crowd that moves its agents over a mesh.
+The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes and the crowds of the app that plugins reach.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.navigation2d`.
 
@@ -8443,9 +8443,20 @@ In Lua: Backends bake on the workers of the task pool, where Lua never runs, and
 | `remove(backend: handle<Backend>)` | Nothing | `frame` | `stale` | Removes a backend. |
 | `find(name: string)` | `object<Backend2D>` | `frame` | `notFound` | Returns the backend of a name, such as the built-in `delaunay` that a backend of a plugin wraps, which stays valid while the backend is added. |
 
+### `haylen.navigation2d.NavMeshes2D`
+
+A singleton service. The 2D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh2d` file is the asset type `navMesh2d`, which `haylen.assets.Assets` loads. The engine rebuilds the tiles that changed at the start of every frame, so a plugin never calls `update`, and whoever made a crowd steps it. The C++ layer calls it through `navigation2d::NavMeshes2DClient` and implements it through `navigation2d::NavMeshes2DProvider`.
+
+In Lua: Scripts hold the `NavMesh2D` and the `Crowd2D` themselves, which `haylen.navigation2d` makes, loads and returns.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `fromInstance(instance: instance)` | `object<NavMesh2D>` | `frame` | `invalid` | Shares a mesh that somebody hands over as an object of the registered type `NavMesh2D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference. |
+| `crowdFromInstance(instance: instance)` | `object<Crowd2D>` | `frame` | `invalid` | Shares a crowd that somebody hands over as an object of the registered type `Crowd2D`, such as an argument that a script passes. The crowd stays until its holder releases it. |
+
 ## The context navigation3d
 
-The 3D navigation of the engine, which the built-in plugin `haylen.navigation3d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, and the part of each crowd that moves its agents over a mesh.
+The 3D navigation of the engine, which the built-in plugin `haylen.navigation3d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes, the crowds and the agents of the app that plugins reach.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.navigation3d`.
 
@@ -8898,6 +8909,75 @@ In Lua: Backends bake on the workers of the task pool, where Lua never runs, and
 | `add(backend: object<Backend3D>, owner: owner)` | `handle<Backend>` | `frame` | `invalid`, `stale` | Adds a backend under the owner, failing with `invalid` for a name that another backend holds. |
 | `remove(backend: handle<Backend>)` | Nothing | `frame` | `stale` | Removes a backend. |
 | `find(name: string)` | `object<Backend3D>` | `frame` | `notFound` | Returns the backend of a name, such as the built-in `recast` that a backend of a plugin wraps, which stays valid while the backend is added. |
+
+### `haylen.navigation3d.NavMeshes3D`
+
+A singleton service. The 3D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh` file is the asset type `navMesh3d`, which `haylen.assets.Assets` loads, and a world of nodes holds meshes by their names, each with the crowd of its agents. The engine rebuilds the tiles that changed at the start of every frame and steps the crowds of the worlds, so a plugin calls neither `update` on a mesh nor `step` on the crowd of a world. The C++ layer calls it through `navigation3d::NavMeshes3DClient` and implements it through `navigation3d::NavMeshes3DProvider`.
+
+In Lua: Scripts hold the `NavMesh3D` and the `Crowd3D` themselves, which `haylen.navigation3d` makes, loads and finds in the worlds of nodes.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `find(tree: u64, name: string)` | `object<NavMesh3D>` | `frame` | `notFound` | Shares the mesh that a world of nodes holds under a name. Its points lie at `getOrigin` in the world. |
+| `findCrowd(tree: u64, name: string)` | `object<Crowd3D>` | `frame` | `notFound` | Shares the crowd in which the agents of a world walk the mesh of a name, to which a plugin adds agents of its own that keep clear of the agents of the nodes. The crowd belongs to that mesh and stays behind once the app gives the world another mesh under the name. |
+| `getOrigin(tree: u64, name: string)` | `dvec3` | `frame` | `notFound` | Returns the place in the world that the zero of a mesh stands for. A point of the mesh or of its crowd lies there plus the point. |
+| `fromInstance(instance: instance)` | `object<NavMesh3D>` | `frame` | `invalid` | Shares a mesh that somebody hands over as an object of the registered type `NavMesh3D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference. |
+| `crowdFromInstance(instance: instance)` | `object<Crowd3D>` | `frame` | `invalid` | Shares a crowd that somebody hands over as an object of the registered type `Crowd3D`, such as an argument that a script passes. The crowd stays until its holder releases it. |
+
+### `haylen.navigation3d.Agents3D`
+
+A singleton service. The agents of the 3D nodes, the `agent3d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose size, speed and mesh are properties of the component. This service sends them on their way and tells what they do. An agent is named by its tree and its node, and every place is a place of that tree, in meters. A node without an agent fails with `notFound`. The C++ layer calls it through `navigation3d::Agents3DClient` and implements it through `navigation3d::Agents3DProvider`.
+
+In Lua: A script holds the agent itself, the `Agent3D` that `navigation3d.agent` of `haylen.navigation3d` returns, which offers the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `walkTo(tree: u64, node: u64, point: vec3)` | `bool` | `frame` | `notFound`, `stale`, `invalid` | Sends the agent to a point, which snaps to the mesh near it. An agent that has not joined a mesh yet keeps the point and goes once it joins. |
+| `steer(tree: u64, node: u64, velocity: vec3)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the agent at a velocity along the mesh instead of toward a point, such as by the stick of a player, until the next `walkTo` or `stop`. |
+| `stop(tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale` | Ends the walk or the steering, and the agent slows down where it is. |
+| `completeLink(tree: u64, node: u64)` | `bool` | `frame` | `notFound`, `stale` | Lets an agent that waits at the start of a link with `manual` traversal go on from its end. |
+| `getFacts(tree: u64, node: u64)` | `struct<Facts>` | `frame` | `notFound`, `stale` | Returns what the agent does now. |
+| `setFilter(tree: u64, node: u64, filter: struct<AreaCosts3D>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Sets the areas that the agent walks and what they cost it, such as a guard that stays off the grass. The way of the agent follows the new costs from the next step on. |
+| `getFilter(tree: u64, node: u64)` | `struct<AreaCosts3D>` | `frame` | `notFound`, `stale` | Returns the areas that the agent walks and what they cost it. |
+| `listen(tree: u64, node: u64, event: enum<Event>, heard: callback<Moment>, owner: owner)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Calls a listener on every event of a kind of the agent, once every agent of the frame moved, until the agent is gone or the owner ends. |
+
+#### The enum `Agents3D.Event` of navigation3d
+
+What an agent reports.
+
+| Value | Description |
+| --- | --- |
+| `arrive` | The agent ended a walk, at its target or short of it. |
+| `link` | The agent reached a link. |
+
+#### The struct `Agents3D.Facts` of navigation3d
+
+What an agent does.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<Crowd3D.AgentState>` | What the agent does in its crowd, `invalid` while it has joined none. |
+| `hasTarget` | `bool` | Whether `walkTo` sent the agent to a point that it has not reached yet. |
+| `target` | `vec3` | That point. |
+| `velocity` | `vec3` | The velocity in meters per second. |
+| `partial` | `bool` | Whether the way to the target ends short of it, because the target is cut off from the agent. |
+| `joined` | `bool` | Whether the agent walks in the crowd of its mesh. |
+| `agent` | `u32` | The agent in that crowd, which `NavMeshes3D.findCrowd` returns by the property `mesh` of the component. |
+
+#### The struct `Agents3D.Moment` of navigation3d
+
+An event of an agent as its listeners receive it. The fields of the link are empty for an arrival.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tree` | `u64` | The key of the tree of the agent. |
+| `node` | `u64` | The key of the node of the agent. |
+| `event` | `enum<Event>` | The kind of the event. |
+| `position` | `vec3` | Where the agent ended its walk, or where the link starts. |
+| `partial` | `bool` | Whether the walk ended short of its target because no way leads there. |
+| `link` | `u32` | The link in the mesh. |
+| `linkKind` | `enum<LinkKind3D>` | How the agent crosses the link. |
+| `linkEnd` | `vec3` | Where the link ends. |
 
 ## The context net
 
