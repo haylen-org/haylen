@@ -1147,6 +1147,10 @@ walk:sample(puppet)
 breath:sampleAdditive(puppet, 0.6)
 ```
 
+### player:on(event, listener, options)
+
+Calls `listener` with the [event table](animation.md#event-tables) of every report of `event` and returns a [`Connection`](signal.md#connection) that stops it, with the events and tables of [`animator:on`](#animatoronevent-listener-options-1) of an `Animator2D`. Listeners run inside `player:update`. A name the player lacks raises `The clip player has no event "<name>". Its events are "event" and "complete".`
+
 ## BoneMask2D
 
 A `BoneMask2D` holds a weight for each bone of one skeleton, which multiplies the share of a clip that a clip player samples into a pose. The slots on a bone and the inverse kinematics constraints whose chains start at it take the weight of the bone, while the draw order and the targets of the tracks of plugins belong to no bone, so a mask leaves them to what the pose held. It comes from `animation2d.newBoneMask`, once, and serves every frame without allocating.
@@ -1186,10 +1190,6 @@ scene.push({
 ### mask:weight(bone)
 
 Returns the weight of the bone of the name, from 0 to 1. A name of no bone of the skeleton raises `The skeleton of the bone mask has no bone "<bone>".`
-
-### player:on(event, listener, options)
-
-Calls `listener` with the [event table](animation.md#event-tables) of every report of `event` and returns a [`Connection`](signal.md#connection) that stops it, with the events and tables of [`animator:on`](#animatoronevent-listener-options-1) of an `Animator2D`. Listeners run inside `player:update`. A name the player lacks raises `The clip player has no event "<name>". Its events are "event" and "complete".`
 
 ## AtlasBuilder
 
