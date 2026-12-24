@@ -23,7 +23,7 @@ class TextureResource;
 // Shared handle to a GPU texture. The GPU resource is released on the frame thread after the last handle goes away.
 class Texture final {
   public:
-    // `Nearest` reads the closest pixel of the texture and `Linear` blends the pixels around the point. `PixelArt` keeps every pixel of a texture drawn larger in one flat color and blends two of them only along their border, within one pixel of the destination, so pixel art stays sharp and even at any scale and turn of a 2D draw. It draws a texture smaller, and in the draws of 3D, like `Linear`.
+    // `Nearest` reads the closest pixel of the texture and `Linear` blends the pixels around the point. `PixelArt` keeps every pixel of a texture drawn larger in one flat color and blends two of them only along their border, within one pixel of the destination, so pixel art stays sharp and even at any scale and turn of a 2D draw. It draws a texture smaller, and in the draws of 3D, like `Linear` with one sample of anisotropic filtering.
     enum class Filter : std::uint8_t {
         Nearest,
         Linear,
@@ -60,7 +60,7 @@ class Texture final {
         // Keeps smaller copies of the image down to one pixel, which a texture drawn smaller than its size samples, blended by `mipFilter`. Unset, a texture made from an image keeps them when the filter that draws it smaller is linear, so art drawn far below its size stays smooth, while pixel art with the nearest filter keeps its hard pixels. Render targets and textures that change in place keep them only when it is `true`, and the GPU generates them.
         std::optional<bool> mipmaps{};
 
-        // The most samples of anisotropic filtering, which a texture drawn much smaller along one side than the other takes along its longer side. Unset, a texture whose filters are all linear and that has mipmaps takes the most that the device has, and the others take one.
+        // The most samples of anisotropic filtering, which a texture drawn much smaller along one side than the other takes along its longer side. Unset, a texture with mipmaps that the filter `Linear` draws larger and no `Nearest` draws smaller takes the most that the device has, and the others take one.
         std::optional<int> anisotropy{};
 
         // The bias that the sampler adds to the level of detail of each lookup, which a negative value sharpens, on a device whose capabilities take one, and the levels of detail that lookups stay within.
@@ -102,14 +102,14 @@ class Texture final {
             return mipmaps.value_or(getMinFilter() != Filter::Nearest);
         }
 
-        // The samples of anisotropic filtering that a sampler of the options takes on a device with `most` of them: those that the options ask for, or the most for a texture whose filters are all linear and that has mipmaps, and otherwise one.
+        // The samples of anisotropic filtering that a sampler of the options takes on a device with `most` of them: those that the options ask for, or the most for a texture that takes several, and otherwise one.
         [[nodiscard]] constexpr int getAnisotropy(int most) const noexcept {
             return anisotropy.value_or(takesAnisotropy() ? most : 1);
         }
 
-        // Tells whether lookups with the options may take several samples along the longer side of the texture.
+        // Tells whether lookups with the options may take several samples along the longer side of the texture. The filter `PixelArt` blends its pixels across one pixel of the destination by itself and moves the points that it reads, so samples along the way between two of those points would blur what it keeps flat.
         [[nodiscard]] constexpr bool takesAnisotropy() const noexcept {
-            return mipmaps.value_or(false) && filter != Filter::Nearest && getMinFilter() != Filter::Nearest && getMipFilter() != Filter::Nearest;
+            return mipmaps.value_or(false) && filter == Filter::Linear && getMinFilter() != Filter::Nearest && getMipFilter() != Filter::Nearest;
         }
 
         // Sets the wrap of every axis.
