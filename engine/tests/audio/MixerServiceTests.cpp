@@ -242,16 +242,22 @@ TEST_F(MixerServiceTest, OpensTheFilesOfADecoderOfAPluginWhileItsOwnerLasts) {
     EXPECT_EQ(resultOf([&] { static_cast<void>(decoders.open(io::LentPackageReader::lend(std::make_shared<io::MemoryReader>(file)))); }), HAYLEN_RESULT_UNSUPPORTED);
 }
 
-TEST_F(MixerServiceTest, GivesTheVoicesBackToTheSpatializerOfTheEngineAsTheOwnerOfAPluginOneEnds) {
+TEST_F(MixerServiceTest, KeepsTheSpatializerAndTheZonesOfAPluginUntilTheirOwnerEnds) {
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    const MixerClient::Zone cave{.shape = MixerClient::ZoneShape::Sphere, .radius = 2.0F, .bus = mixer.findBus("sfx")};
     mixer.setSpatializer(left.getClient(), owner);
+    const HaylenHandle zone = mixer.addZone(cave, owner);
     EXPECT_EQ(std::dynamic_pointer_cast<PanSpatializer>(getMixer().getSpatializer()), nullptr);
+    EXPECT_TRUE(getMixer().getZone(zone));
 
     lifetimes.end(owner);
     EXPECT_NE(std::dynamic_pointer_cast<PanSpatializer>(getMixer().getSpatializer()), nullptr);
+    EXPECT_FALSE(getMixer().getZone(zone));
 
     EXPECT_EQ(resultOf([&] { mixer.setSpatializer(left.getClient(), owner); }), HAYLEN_RESULT_STALE);
     EXPECT_NE(std::dynamic_pointer_cast<PanSpatializer>(getMixer().getSpatializer()), nullptr) << "A refused spatializer must place no voice.";
+    EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.addZone(cave, owner)); }), HAYLEN_RESULT_STALE);
+    EXPECT_FALSE(getMixer().getZone(zone + 1)) << "A refused zone must change no voice.";
 }
 
 // A live stream of the engine plays as it is, and a live stream of a plugin reaches its voice through the frames that the mixer moves for it in every frame.

@@ -92,6 +92,7 @@ TEST_F(AudioSessionTest, TheSessionFollowsItsRequests) {
     EXPECT_EQ(target.getYield(), Session::Yield::Duck);
 
     lifetimes.end(owner);
+    EXPECT_THROW(static_cast<void>(session.addRequest({.category = Session::Category::Ambient, .mixWithOthers = false, .record = true, .voice = true, .yield = Session::Yield::Duck}, owner)), core::ContractError);
     EXPECT_FALSE(session.getState().record);
     EXPECT_EQ(target.getYield(), Session::Yield::None);
 

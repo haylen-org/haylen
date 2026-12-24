@@ -181,8 +181,8 @@ MeshInstance3D RenderWorlds3DService::requireMesh(const Placed& placed) {
     return placed.parts.front().instance;
 }
 
-HaylenHandle RenderWorlds3DService::keep(Placed placed, HaylenOwner owner) {
-    return instances.add(std::make_shared<Placed>(std::move(placed)), engine->getKernel().getLifetimes().toLifetime(owner));
+HaylenHandle RenderWorlds3DService::keep(Placed placed, const core::Lifetime& owner) {
+    return instances.add(std::make_shared<Placed>(std::move(placed)), owner);
 }
 
 void RenderWorlds3DService::leave(const Placed& placed) {
@@ -207,18 +207,20 @@ void RenderWorlds3DService::leaveLight(const PlacedLight& placed) {
 
 HaylenHandle RenderWorlds3DService::addMesh(HaylenHandle world, HaylenHandle mesh, const math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) {
     const std::shared_ptr<RenderWorld3D> shown = get(world);
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     RenderWorld3D::InstanceOptions made = readOptions(options);
     made.mesh = meshes.get(mesh);
     made.transform = transform;
     // clang-format off
     const MeshInstance3D instance = core::ContractError::asInvalidResult([&] { return shown->add(made); });
     // clang-format on
-    return keep({.world = shown, .parts = {{.instance = instance}}, .scale = RenderWorld3D::measureScale(transform)}, owner);
+    return keep({.world = shown, .parts = {{.instance = instance}}, .scale = RenderWorld3D::measureScale(transform)}, lifetime);
 }
 
 HaylenHandle RenderWorlds3DService::addModel(HaylenHandle world, HaylenHandle model, const math::Mat4& transform, const RenderWorlds3DClient::Options& options, HaylenOwner owner) {
     const std::shared_ptr<RenderWorld3D> shown = get(world);
     const Model3D& source = models.get(model);
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     RenderWorld3D::InstanceOptions made = readOptions(options);
     made.transform = transform;
     Placed placed{.world = shown, .scale = RenderWorld3D::measureScale(transform), .model = true};
@@ -238,7 +240,7 @@ HaylenHandle RenderWorlds3DService::addModel(HaylenHandle world, HaylenHandle mo
         throw;
     }
 
-    return keep(std::move(placed), owner);
+    return keep(std::move(placed), lifetime);
 }
 
 void RenderWorlds3DService::addPart(RenderWorld3D& world, const Model3D& model, std::size_t node, const math::Mat4& local, const RenderWorld3D::InstanceOptions& options, Placed& placed) const {
@@ -621,10 +623,11 @@ lighting3d::Light3D RenderWorlds3DService::readLight(const RenderWorlds3DClient:
 
 HaylenHandle RenderWorlds3DService::addLight(HaylenHandle world, const RenderWorlds3DClient::Light& light, HaylenOwner owner) {
     const std::shared_ptr<RenderWorld3D> lit = get(world);
+    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     // clang-format off
     const LightInstance3D added = core::ContractError::asInvalidResult([&] { return lit->addLight(readLight(light)); });
     // clang-format on
-    return lights.add({.world = lit, .light = added}, engine->getKernel().getLifetimes().toLifetime(owner));
+    return lights.add({.world = lit, .light = added}, lifetime);
 }
 
 void RenderWorlds3DService::setLight(HaylenHandle light, const RenderWorlds3DClient::Light& value) {

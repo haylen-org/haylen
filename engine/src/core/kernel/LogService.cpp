@@ -37,6 +37,7 @@ void LogService::write(const LogClient::Record& record) {
 // The log hands its lines to the sinks on the thread that writes them, so a sink leaves the log before its callback is released.
 void LogService::addSink(HaylenCallback sink, const LogClient::SinkOptions& options) {
     auto held = std::make_shared<ContractCallback>(sink);
+    const Lifetime owner = lifetimes.toLifetime(options.owner);
     // clang-format off
     const std::uint64_t listener = Log::addListener([this, held](Log::Level level, std::string_view line) {
         const LogClient::Record record{.level = static_cast<LogClient::Level>(level), .message = line, .next = nullptr};
@@ -54,12 +55,7 @@ void LogService::addSink(HaylenCallback sink, const LogClient::SinkOptions& opti
         sinks.emplace(listener, std::move(held));
     }
 
-    try {
-        lifetimes.onEnd(options.owner, [this, listener] { removeSink(listener); });
-    } catch (...) {
-        removeSink(listener);
-        throw;
-    }
+    owner.onEnd([this, listener] { removeSink(listener); });
 }
 
 void LogService::removeSink(std::uint64_t listener) noexcept {

@@ -21,20 +21,16 @@ HaylenHandle CatalogSourcesService::add(std::string_view name, CatalogSourceClie
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The catalog source \"{}\" needs a name that starts with the id of its plugin and a dot, such as \"remote-texts.Server\".", name));
     }
 
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
     const HaylenHandle id = next++;
     added.emplace(id, Entry{.name = std::string(name), .source = source, .asked = {}});
 
     // clang-format off
-    try {
-        lifetimes->onEnd(owner, [this, living = alive.getLifetime(), id] {
-            if (!living.isEnded() && added.contains(id)) {
-                forget(id);
-            }
-        });
-    } catch (...) {
-        added.erase(id);
-        throw;
-    }
+    lifetime.onEnd([this, living = alive.getLifetime(), id] {
+        if (!living.isEnded() && added.contains(id)) {
+            forget(id);
+        }
+    });
     // clang-format on
 
     ask(id);

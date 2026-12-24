@@ -116,7 +116,7 @@ class RenderWorlds3DService final : public RenderWorlds3DProvider {
     // The one part of an instance of a mesh, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for an instance of a model.
     [[nodiscard]] static MeshInstance3D requireMesh(const Placed& placed);
 
-    [[nodiscard]] HaylenHandle keep(Placed placed, HaylenOwner owner);
+    [[nodiscard]] HaylenHandle keep(Placed placed, const core::Lifetime& owner);
     static void leave(const Placed& placed);
     static void leaveLight(const PlacedLight& placed);
 

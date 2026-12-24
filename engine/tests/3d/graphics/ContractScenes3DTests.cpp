@@ -8,10 +8,17 @@
 
 #include "ScenePlugin.h"
 #include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/Models3DClient.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/RenderWorlds3DClient.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/GltfFiles.hpp"
@@ -68,6 +75,32 @@ TEST_F(ContractScenes3DTest, TheInstancesOfAnOwnerThatEndedSayWhatHappened) {
     getScene().retire(object.self);
     EXPECT_EQ(moveTo(1.0F), HAYLEN_RESULT_STALE);
     EXPECT_NE(refusal.find("was removed or its owner ended."), std::string::npos) << refusal;
+}
+
+// What a refused call left in the world would draw until the world ends, since no handle names it.
+TEST_F(ContractScenes3DTest, AnOwnerThatEndedPlacesNothingInTheWorld) {
+    core::Engine& engine = fixture.engine();
+    const auto worlds = engine.getClient<RenderWorlds3DClient>();
+    const auto models = engine.getClient<Models3DClient>();
+    const auto lifetimes = engine.getClient<core::LifetimesClient>();
+    auto wall = engine.getAssets().load<Model3D>("model3d", "models/garden.wall");
+    const HaylenHandle model = models.fromInstance({.type = engine.getTypes().get<Model3D>().getId(), .pointer = &wall}, 0);
+    const HaylenHandle mesh = models.getMesh(model, 0, 0);
+    const HaylenHandle world = worlds.create(0, {});
+    const auto& shown = *static_cast<const RenderWorld3D*>(worlds.getInstance(world).pointer);
+
+    const HaylenOwner owner = lifetimes.create({});
+    static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), worlds.getDefaults(), owner));
+    static_cast<void>(worlds.addLight(world, worlds.getDefaultLight(), owner));
+    EXPECT_EQ(shown.size(), 1U);
+    EXPECT_EQ(shown.getLightCount(), 1U);
+
+    lifetimes.end(owner);
+    EXPECT_THROW(static_cast<void>(worlds.addMesh(world, mesh, math::Mat4::identity(), worlds.getDefaults(), owner)), core::ContractError);
+    EXPECT_THROW(static_cast<void>(worlds.addModel(world, model, math::Mat4::identity(), worlds.getDefaults(), owner)), core::ContractError);
+    EXPECT_THROW(static_cast<void>(worlds.addLight(world, worlds.getDefaultLight(), owner)), core::ContractError);
+    EXPECT_EQ(shown.size(), 0U);
+    EXPECT_EQ(shown.getLightCount(), 0U);
 }
 
 // A load that names the type of the engine takes the model that the plugin made, and a changed file with other nodes gives the live model its contents.
