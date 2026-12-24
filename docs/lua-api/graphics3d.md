@@ -685,7 +685,7 @@ The properties of the `mesh3d` component, which `node:addComponent('mesh3d', opt
 | `receivesShadows` | boolean | `true` | Whether shadows fall on the instance. |
 | `shadowOnly` | boolean | `false` | Whether the instance draws in no view and only casts its shadows. |
 | `visible` | boolean | `true` | Whether the instance shows while its node is visible. |
-| `lodBias` | number | `1` | How early the instance takes its finer levels of detail. |
+| `lodBias` | number | `1` | How early the instance takes its finer levels of detail. A value that is not a finite number above 0 raises `The bias of the levels of detail of a mesh instance must be a finite number above 0.` |
 | `lodGroupLevel` | integer | `0` | The level of the nearest [`lodGroup3d` component](#the-group-of-levels-component) at its node or above it that shows the instance, which means nothing without one. |
 | `dualQuaternions` | boolean | `false` | Whether the skin of the mesh bends the instance by dual quaternions. |
 

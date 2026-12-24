@@ -188,6 +188,17 @@ TEST_F(MeshComponent3DTest, OutlinesEveryMeshOfANode) {
     EXPECT_EQ(graphics().getOutline(copy), outline);
 }
 
+// A component refuses a setting that no instance takes as it is set, before its mesh shows too, so the frame that shows the mesh never fails on it.
+TEST_F(MeshComponent3DTest, RefusesASettingBeforeItsMeshShows) {
+    nodes::Component component = addMesh({});
+    EXPECT_THROW(component.set("lodBias", core::Variant::fromNumber(0.0)), std::invalid_argument);
+    EXPECT_THROW(component.set("lightMapPlace", core::Variant::fromVec4({0.0F, 0.0F, -1.0F, 1.0F})), std::invalid_argument);
+
+    app.frames(1);
+    ASSERT_EQ(world->size(), 1U);
+    EXPECT_EQ(world->getInstances().lodBiases[0], 1.0F);
+}
+
 // Once the meshes are in place, a frame whose nodes hold still places no instance and allocates nothing in the sync, and a world that is destroyed takes the instances of its tree along.
 TEST_F(MeshComponent3DTest, LeavesStillNodesAlone) {
     for (int index = 0; index < 500; ++index) {

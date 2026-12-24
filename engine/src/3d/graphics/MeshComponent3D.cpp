@@ -276,8 +276,11 @@ void MeshComponent3D::Pool::remove(std::size_t index) {
     entries.pop_back();
 }
 
+// A mesh that does not show yet refuses its settings here too, so no frame fails later on a value that the component kept.
 void MeshComponent3D::Pool::apply(std::size_t index) {
     const Entry& entry = entries[index];
+    RenderWorld3D::checkLodBias(entry.settings.lodBias);
+    Copies3D::checkLightMapPlace(entry.settings.lightMapPlace);
     if (entry.instance && attached) {
         show(entry);
     }
