@@ -4845,7 +4845,7 @@ Este cartão traz também o componente de nós 3D de sonda de reflexo, registrad
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Estão na `main`, lidos linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Escritos e lidos em ramos locais, à espera da entrada conjunta dos shaders do `mesh3d`: o assador de lightmaps com `haylen app bake lightmaps`, as grades que acompanham o mundo por raios na placa de vídeo, a luz com direção, as máscaras das luzes mistas, a leitura bicúbica, as grades e os sensores assados junto com os lightmaps, o assador na placa de vídeo com `graphics3d.bakeLightmapAsync`, as grades vivas que acompanham o jogador em níveis e a página `G3D-073` da luz assada. Mapas de blocos e malhas feitas em código passam pelo mesmo assador, por um arquivo GLB que o app escreve com `graphics3d.writeModelAsync`, e o assador refaz as coordenadas de um arquivo cujas partes ficam perto demais para a densidade pedida. Em escrita: o volume único do mundo, que serve os cones e os campos de distância, e o exportador de modelos com lightmaps, sondas de luz e sondas de reflexão. O rebote por mapas de sombra refletivos fica como medição de janeiro. As páginas `G3D-068`, `G3D-071` e `G3D-073` esperam as capturas em ramos locais.
+- **Progress:** Estão na `main`, lidos linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Escritos e lidos em ramos locais, à espera da entrada conjunta dos shaders do `mesh3d`: o assador de lightmaps com `haylen app bake lightmaps`, as grades que acompanham o mundo por raios na placa de vídeo, a luz com direção, as máscaras das luzes mistas, a leitura bicúbica, as grades e os sensores assados junto com os lightmaps, o assador na placa de vídeo com `graphics3d.bakeLightmapAsync`, as grades vivas que acompanham o jogador em níveis, o exportador de modelos que escreve lightmaps, grades de sondas e sondas de reflexão para um arquivo que lido de novo deve dar a mesma luz, e a página `G3D-073` da luz assada. Mapas de blocos e malhas feitas em código passam pelo mesmo assador, por um arquivo GLB que o app escreve com `graphics3d.writeModelAsync`, e o assador refaz as coordenadas de um arquivo cujas partes ficam perto demais para a densidade pedida. Em escrita: o volume único do mundo, que serve os cones e os campos de distância. O rebote por mapas de sombra refletivos fica como medição de janeiro. As páginas `G3D-068`, `G3D-071` e `G3D-073` esperam as capturas em ramos locais, e o teste de ida e volta do exportador espera a execução.
 
 #### Description
 
@@ -4917,7 +4917,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz do ambiente que acompanha o sol, a hora do dia, o panorama que se deita no chão, o movimento do céu para a suavização temporal, as camadas 2D de nuvens com a sombra delas no mundo e o céu que o app desenha com um shader seu estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. As páginas `G3D-070`, `L3D-004` e `L3D-005` esperam as capturas em um ramo local. As nuvens volumétricas estão escritas e lidas por inteiro em um ramo local e entram na `main` depois dos mapas de luz e das grades vivas em níveis, com uma compilação só dos shaders para as três partes.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz do ambiente que acompanha o sol, a hora do dia, o panorama que se deita no chão, o movimento do céu para a suavização temporal, as camadas 2D de nuvens com a sombra delas no mundo e o céu que o app desenha com um shader seu estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. As páginas `G3D-070`, `L3D-004` e `L3D-005` esperam as capturas em um ramo local. As nuvens volumétricas, com a névoa que cobre cada nuvem pela distância até ela, estão escritas e lidas por inteiro em um ramo local e entram na `main` depois dos mapas de luz e das grades vivas em níveis, com uma compilação só dos shaders para as três partes. Em escrita: a mesma névoa na camada fina entre a câmera e essas nuvens.
 
 #### Description
 
@@ -8273,8 +8273,8 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** Faltam as saídas inteiras exatas de IDs e de stencil e as referências da maioria dos itens visuais das fases, como flares, raios de luz, AO, SSGI, profundidade de campo, desfoque de movimento, panoramas, skinning, água, terreno, partículas e vegetação, além dos 14 casos que existem.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+- **Progress:** A lista do que falta provar está fechada: oito cenas pequenas com nove imagens, a oclusão de ambiente nos dois modos, a luz indireta da tela, a profundidade de campo, o borrão de movimento, os reflexos de lente, as camadas do terreno, as partículas com quadros e a água. Os números exatos, os estênceis, os raios de luz, os panoramas, a pele dos personagens e a vegetação têm outros testes que os provam. Em escrita em um ramo próprio, e cada imagem sai do próximo player e é vista antes de entrar.
 
 #### Description
 
@@ -8622,7 +8622,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011. Estão lidas por inteiro, com as correções na `main`: `ui`, `runtime`, `platform`, `engine/platform`, `audio`, `net`, `core`, `math`, `assets`, `content`, `gpu`, `debug`, `text`, `ai`, `scenes`, `input`, `tweens`, `timers`, `viewport`, `conversation`, `localization`, `2d/graphics`, `2d/physics`, a camada Lua e as ferramentas de `tools/haylen`. Em leitura: `port` e `xr`, `storage` e `io`, a navegação com `spatial` e `procedural`, `graphics`, e `animation` com as partes 2D menores, de `nodes` a `tiled`. As áreas do 3D começam quando os cartões que as mudam terminarem.
+- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011. Estão lidas por inteiro, com as correções na `main`: `ui`, `runtime`, `platform`, `engine/platform`, `audio`, `net`, `core`, `math`, `assets`, `content`, `gpu`, `graphics`, `debug`, `text`, `ai`, `scenes`, `input`, `tweens`, `timers`, `viewport`, `conversation`, `localization`, `storage`, `io`, `port`, do 2D `graphics`, `physics`, `navigation`, `animation`, `nodes`, `particles`, `lighting` e `tiled`, a camada Lua e as ferramentas de `tools/haylen`. Em leitura: `xr`, `spatial` e `procedural`, e do 3D `physics`, `navigation`, `gltf`, `animation`, `nodes` e `terrain`. Faltam `particles` do 3D e, quando os cartões que as mudam terminarem, `lighting` e `graphics` do 3D.
 
 #### Description
 
