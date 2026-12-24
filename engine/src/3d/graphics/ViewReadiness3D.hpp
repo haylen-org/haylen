@@ -9,7 +9,6 @@
 
 #include "3d/graphics/CameraChecks3D.hpp"
 #include "3d/graphics/RendererState3D.hpp"
-#include "3d/graphics/ShadowMaps3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "3d/graphics/SurfacePipelines3D.hpp"
 #include "3d/graphics/SurfaceTraits3D.hpp"
@@ -66,11 +65,10 @@ class ViewReadiness3D final {
         WorldRecords3D& worldRecords;
         const SurfaceVariants3D& variants;
         SurfacePipelines3D& pipelines;
-        const ShadowMaps3D& shadowMaps;
         CameraChecks3D& cameraChecks;
     };
 
-    explicit ViewReadiness3D(const Parts& parts) noexcept : shared(parts.shared), planner(parts.planner), worldRecords(parts.worldRecords), variants(parts.variants), pipelines(parts.pipelines), shadowMaps(parts.shadowMaps), cameraChecks(parts.cameraChecks) {}
+    explicit ViewReadiness3D(const Parts& parts) noexcept : shared(parts.shared), planner(parts.planner), worldRecords(parts.worldRecords), variants(parts.variants), pipelines(parts.pipelines), cameraChecks(parts.cameraChecks) {}
 
     void forgetReady();
 
@@ -95,8 +93,7 @@ class ViewReadiness3D final {
     // The signature of an instance that comes after another one, whose signature it takes where nothing that picks a program differs, so thousands of copies cost one signature and a short comparison each.
     [[nodiscard]] std::uint64_t followSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, std::optional<std::uint32_t> before, std::uint64_t signature);
     [[nodiscard]] static SurfaceTraits3D getSurfaceTraits(const ViewState3D& view) noexcept;
-    [[nodiscard]] bool isWaiting(const ViewState3D& view, std::size_t before) const noexcept;
-    [[nodiscard]] static bool awaitsLight(const ViewState3D& view) noexcept;
+    [[nodiscard]] bool isBlank(ViewState3D& view) const noexcept;
 
   private:
     [[nodiscard]] bool drawsCamera(const Camera3D& camera);
@@ -106,7 +103,6 @@ class ViewReadiness3D final {
     WorldRecords3D& worldRecords;
     const SurfaceVariants3D& variants;
     SurfacePipelines3D& pipelines;
-    const ShadowMaps3D& shadowMaps;
     CameraChecks3D& cameraChecks;
 
     // The signatures that a preparation readied in any world, each folded into the key of its camera and the traits of its view, so an instance that was prepared in a world of its own shows at once in another one that draws the same way.

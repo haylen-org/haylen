@@ -631,7 +631,8 @@ void ViewLights3D::prepareClusters(ViewState3D& view) {
         made = true;
     }
 
-    view.recordsChanged = view.writtenRecords != view.lightRecords;
+    const bool recordsChanged = view.writtenRecords != view.lightRecords;
+    view.changed = view.changed || recordsChanged;
     const std::span<const lighting3d::LightProfile3D> profiles = view.world->getLightProfiles();
     const bool profilesChanged = !std::ranges::equal(view.writtenProfiles, profiles);
     const bool clustersChanged = made || view.clusters.isChanged();
@@ -641,7 +642,7 @@ void ViewLights3D::prepareClusters(ViewState3D& view) {
             shared.device.writeBuffer(view.lightRecordsBuffer, 0, std::as_bytes(std::span(view.profileSamples)));
         }
 
-        const int recordRows = view.recordsChanged ? writeLightRecords(view) : 0;
+        const int recordRows = recordsChanged ? writeLightRecords(view) : 0;
         if (recordRows > 0) {
             shared.device.writeBuffer(view.lightRecordsBuffer, kProfilesVectors * 4 * sizeof(float), std::as_bytes(std::span(view.writtenRecords)));
         }
@@ -666,7 +667,7 @@ void ViewLights3D::prepareClusters(ViewState3D& view) {
         endRow = kRecordRow;
     }
 
-    if (view.recordsChanged) {
+    if (recordsChanged) {
         const int recordRows = writeLightRecords(view);
         firstRow = std::min(firstRow, kRecordRow);
         endRow = std::max(endRow, kRecordRow + recordRows);

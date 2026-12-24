@@ -323,14 +323,16 @@ void ShadowMaps3D::drawShadows(ViewState3D& view) {
     drawLocalShadows();
     const ViewState3D& leader = shared.views[view.leader];
     const ShadowPlanner3D::Plan& plan = leader.shadows;
-    if (plan.cascadeCount == 0 || shadowsHeld == view.leader + 1) {
-        return;
+    if (plan.cascadeCount != 0 && shadowsHeld != view.leader + 1) {
+        shadowsHeld = view.leader + 1;
+        const std::size_t waited = shared.pipelineWaits.getCount();
+        drawCascades(leader);
+        cascadesWait = shared.pipelineWaits.getCount() > waited;
     }
 
-    shadowsHeld = view.leader + 1;
-    const std::size_t waited = shared.pipelineWaits.getCount();
-    drawCascades(leader);
-    cascadesWait = shared.pipelineWaits.getCount() > waited;
+    if (localShadowsWait || (cascadesWait && shadowsHeld == view.leader + 1)) {
+        view.waits.add(ViewWaits3D::Part::Shadows);
+    }
 }
 
 void ShadowMaps3D::drawCascades(const ViewState3D& leader) {

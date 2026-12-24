@@ -87,7 +87,7 @@ void CellViews3D::clearCells(ViewCells3D& cells) {
 void CellViews3D::landCells(ViewState3D& view) {
     ViewCells3D& cells = *view.cells;
     clearCells(cells);
-    if (view.waiting) {
+    if (view.isWaiting()) {
         return;
     }
 

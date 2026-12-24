@@ -49,6 +49,7 @@ class SkyLights3D final {
     [[nodiscard]] static bool isDimming(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept;
 
   private:
+    void chooseSky(ViewState3D& view);
     void takeEnvironment(ViewState3D& view);
     static void dimLights(ViewState3D& view);
 

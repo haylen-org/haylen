@@ -119,10 +119,10 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
     view.tile = sight.capture != 0 ? ViewState3D::scaleTile(sight.tile, scale) : ViewTile3D{.width = width, .height = height};
     view.areaTile = sight.capture != 0 ? sight.tile : ViewTile3D{.width = sight.width, .height = sight.height};
 
-    view.cameraKept = view.history && sameCamera && held == holds;
+    const bool cameraKept = view.history && sameCamera && held == holds;
     view.givenCamera = given;
     view.drawnFrame = shared.frame;
-    view.waiting = false;
+    view.waits = {};
     view.coarse = false;
     view.measuredRates = false;
     view.world = world;
@@ -157,7 +157,7 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
     view.lightHeight = lightHeight;
     const float enlarged = std::max(static_cast<float>(lightWidth) / static_cast<float>(width), static_cast<float>(lightHeight) / static_cast<float>(height));
     const bool showedPaths = std::exchange(view.traced, nullptr) != nullptr;
-    const bool jitters = view.antialiasingNeeds.jitter && !(view.history && view.cameraKept && (view.resolved || showedPaths));
+    const bool jitters = view.antialiasingNeeds.jitter && !(cameraKept && (view.resolved || showedPaths));
     view.jittered = jitters;
     view.jitter = jitters ? view.antialiasing->getJitter(view.getEffectFrame(), enlarged) : math::Vec2{};
     static_assert(std::has_single_bit(ViewEffect3D::kNoiseFrames) && kAlphaNoiseStride % 2 == 1);
@@ -190,6 +190,8 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
         view.previousJitter = view.jitter;
     }
 
+    // A view changes with its camera and its matrices, and one without a history starts from nothing.
+    view.changed = !cameraKept || view.steadyProjection != view.previousSteadyProjection || view.viewMatrix != view.previousViewMatrix;
     viewImages.placeDepth(view);
     if (!view.continues) {
         view.previousReconstruction = shared.makeReconstruction(view);

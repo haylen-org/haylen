@@ -46,6 +46,7 @@
 #include "3d/graphics/SurfaceTraits3D.hpp"
 #include "3d/graphics/ViewBlock3D.hpp"
 #include "3d/graphics/ViewSight3D.hpp"
+#include "3d/graphics/ViewWaits3D.hpp"
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
@@ -488,7 +489,6 @@ struct ViewState3D {
     // The records of the lights the view took, with two for each of its decals after them, and those that its storage buffer or its data image holds.
     std::vector<LightRecord3D> lightRecords;
     std::vector<LightRecord3D> writtenRecords;
-    bool recordsChanged = false;
 
     // The profiles of the lights of the world that the storage buffer of the records or the data image holds, and their samples.
     std::vector<lighting3d::LightProfile3D> writtenProfiles;
@@ -658,8 +658,9 @@ struct ViewState3D {
     bool jittered = false;
     bool settling = false;
 
-    // Whether the frame skipped a draw by the time the view drew, whose pipeline the device still compiled, so the view shows nothing and starts its history over.
-    bool waiting = false;
+    // What the frame leaves out of the view, and whether anything that the view draws differs from the frame before, which each part of the renderer tells for what it writes.
+    ViewWaits3D waits;
+    bool changed = false;
 
     // Whether the slot showed a picture in the frame before, so a pass that its view did not draw before compiles inside the frame instead of taking the picture off the screen.
     bool shows = false;
@@ -679,9 +680,8 @@ struct ViewState3D {
     // What the surfaces of a view that prepares ask of its passes besides those it draws.
     SurfaceTraits3D like;
 
-    // What the view draws besides its matrices: the camera as the app gave it and whether it stayed from the frame before, a digest of the lights of its world, its draws and casters with their meshes, materials and textures and its effects in this frame and the frame before.
+    // What the view draws besides its matrices: the camera as the app gave it, and a digest of the lights of its world, its draws and casters with their meshes, materials and textures and its effects in this frame and the frame before.
     Camera3D givenCamera;
-    bool cameraKept = false;
     std::uint64_t digest = 0;
     std::uint64_t previousDigest = 0;
 
@@ -752,6 +752,10 @@ struct ViewState3D {
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
     [[nodiscard]] static std::uint32_t getWithout(const Renderer3D::ViewOptions& options) noexcept;
     [[nodiscard]] static ViewSight3D seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect2D& area, math::Vec2 size, const DepthConvention3D& depth);
+
+    // Whether the image of the view stays where the app reads it, such as a tile of a capture or a face of a sky, and whether the view lands nothing in its destination this time: it is blank, or its image stays and lacks a part of its light.
+    [[nodiscard]] bool keepsImage() const noexcept;
+    [[nodiscard]] bool isWaiting() const noexcept;
     [[nodiscard]] static ViewTile3D scaleTile(const ViewTile3D& tile, float scale) noexcept;
     [[nodiscard]] std::uint64_t getEffectFrame() const noexcept;
     [[nodiscard]] static math::Mat4 cropProjection(const math::Mat4& projection, const math::Rect2D& part, int width, int height) noexcept;

@@ -176,15 +176,10 @@ SurfaceTraits3D ViewReadiness3D::getSurfaceTraits(const ViewState3D& view) noexc
     };
 }
 
-// A view waits for its own draws and for the shadows that it reads, whichever view draws them, and never for the draws of another view.
-bool ViewReadiness3D::isWaiting(const ViewState3D& view, std::size_t before) const noexcept {
-    const bool shadowsWait = shadowMaps.getLocalShadowsWait() || (shadowMaps.getCascadesWait() && shadowMaps.getShadowsHeld() == view.leader + 1);
-    return shadowsWait || shared.pipelineWaits.getCount() > before;
-}
-
-// The sky of a view is on its way while its shader compiles, and its ambient light until the GPU handed it back after the bake, also after a change of the sky, whose old light the views of the app show meanwhile.
-bool ViewReadiness3D::awaitsLight(const ViewState3D& view) noexcept {
-    return view.awaitsSky || (view.environment && (!view.environment->ambient || view.environment->changes));
+// Whether the view lacks a surface or a shadow by now, among them the draws that its passes left out so far.
+bool ViewReadiness3D::isBlank(ViewState3D& view) const noexcept {
+    view.waits.takeDraws(shared.pipelineWaits);
+    return view.waits.isBlank();
 }
 
 } // namespace haylen::graphics3d

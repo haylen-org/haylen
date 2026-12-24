@@ -57,7 +57,7 @@ void ViewPreparations3D::finishPreparedFrame(const ViewState3D& view) {
     ViewReadiness3D::PreparationJob& job = preparations.front();
     const bool second = view.partner && view.leader == *view.partner;
     job.traits = second ? job.traits : view.traitsDigest;
-    if (view.waiting) {
+    if (view.isWaiting()) {
         job.ready = 0;
     } else if (!second && ++job.ready == kPreparedFrames && !ViewReadiness3D::preparesWhole(job)) {
         readiness.keepReady(job, view);

@@ -48,9 +48,8 @@ void ProbeFaces3D::prepareReflectionEnvironments(ViewState3D& view) {
     }
 }
 
-// Each environment that a view reflects takes the lights block of the view with the reflection intensity, the mip levels and the turn of its own sky, which no reflection probe covers, while the ambient light stays that of the view, and the block goes with the upload when it changed. Returns whether every block stayed as it was.
-bool ProbeFaces3D::writeReflectionEnvironments(ViewState3D& view) {
-    bool kept = true;
+// Each environment that a view reflects takes the lights block of the view with the reflection intensity, the mip levels and the turn of its own sky, which no reflection probe covers, while the ambient light stays that of the view, and the block goes with the upload when it changed.
+void ProbeFaces3D::writeReflectionEnvironments(ViewState3D& view) {
     for (ViewState3D::ReflectionEnvironment& reflection : view.reflectionEnvironments) {
         if (!reflection.bake) {
             continue;
@@ -73,10 +72,8 @@ bool ProbeFaces3D::writeReflectionEnvironments(ViewState3D& view) {
         shared.device.writeBuffer(reflection.buffer, 0, std::as_bytes(std::span(&reflection.lights, 1)));
         reflection.written = reflection.lights;
         shared.stats.uploadedBytes += sizeof(LightsBlock3D);
-        kept = false;
+        view.changed = true;
     }
-
-    return kept;
 }
 
 // A probe or a grid that cannot draw ends with the sentence that says why, and the others go on.

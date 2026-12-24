@@ -2228,6 +2228,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ViewReadiness3D.cpp
     src/3d/graphics/ViewState3D.cpp
     src/3d/graphics/ViewStillness3D.cpp
+    src/3d/graphics/ViewWaits3D.cpp
     src/3d/graphics/Volume3D.cpp
     src/3d/graphics/VolumeComponent3D.cpp
     src/3d/graphics/VolumeData3D.cpp

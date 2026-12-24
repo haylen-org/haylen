@@ -39,6 +39,15 @@ void SkyLights3D::findEnvironment(ViewState3D& view) {
 
 // A view asks for its sky as the app draws it, so the frame knows that its light still bakes, and once more as the frame ends, when its world holds the lights that the view draws. A view whose new sky is one of a shader goes on with the environment that it showed until that shader compiled and its light is there.
 void SkyLights3D::takeSky(ViewState3D& view) {
+    chooseSky(view);
+
+    // The ambient light of a sky is on its way until the GPU handed it back after the bake, also after a change of the sky, whose old light the views of the app show meanwhile.
+    if (view.awaitsSky || (view.environment && (!view.environment->ambient || view.environment->changes))) {
+        view.waits.add(ViewWaits3D::Part::Sky);
+    }
+}
+
+void SkyLights3D::chooseSky(ViewState3D& view) {
     if (view.skyFrame + 1 < shared.frame || view.skyWorld.lock() != view.world) {
         view.shownEnvironment.reset();
         view.skyTarget.reset();

@@ -41,7 +41,7 @@ class ProbeFaces3D final {
     // Tells the live grids that take their light from captures what changed in their worlds.
     void followCapturedWorlds();
     void prepareReflectionEnvironments(ViewState3D& view);
-    [[nodiscard]] bool writeReflectionEnvironments(ViewState3D& view);
+    void writeReflectionEnvironments(ViewState3D& view);
     void drawProbes(graphics::FrameSource& source, bool whole);
 
   private:

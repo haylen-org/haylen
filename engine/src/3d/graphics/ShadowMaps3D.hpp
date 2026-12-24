@@ -55,15 +55,6 @@ class ShadowMaps3D final {
     [[nodiscard]] bool getPreparedShadowsWait() const noexcept {
         return preparedShadowsWait;
     }
-    [[nodiscard]] bool getLocalShadowsWait() const noexcept {
-        return localShadowsWait;
-    }
-    [[nodiscard]] bool getCascadesWait() const noexcept {
-        return cascadesWait;
-    }
-    [[nodiscard]] std::size_t getShadowsHeld() const noexcept {
-        return shadowsHeld;
-    }
 
   private:
     // The draws that waited before a tile of the shadows drew: those that hold a view back, and all that were left out.

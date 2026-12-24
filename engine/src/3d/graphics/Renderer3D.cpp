@@ -260,7 +260,7 @@ struct Renderer3D::State {
     core::LifetimeSource reading;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), imageTransitions({.shared = shared, .viewOutput = viewOutput, .targetDepth = targetDepth, .viewPlanner = viewPlanner}), cellViews({.shared = shared, .viewOutput = viewOutput, .stillness = stillness, .probeFaces = probeFaces}), qualityChanges({.shared = shared, .planner = planner, .shadowCache = shadowCache, .reflectionProbes = reflectionProbes, .viewCulling = viewCulling, .shadowMaps = shadowMaps, .viewPreparations = viewPreparations}), colorPass({.shared = shared, .viewImages = viewImages, .splatLayer = splatLayer, .skyDrawer = skyDrawer, .cloudDrawer = cloudDrawer, .surfaceDrawer = surfaceDrawer, .viewPaths = viewPaths, .transparencyDrawer = transparencyDrawer}), debugLineDrawer(shared, shadowCache) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), imageTransitions({.shared = shared, .viewOutput = viewOutput, .targetDepth = targetDepth, .viewPlanner = viewPlanner}), cellViews({.shared = shared, .viewOutput = viewOutput, .stillness = stillness, .probeFaces = probeFaces}), qualityChanges({.shared = shared, .planner = planner, .shadowCache = shadowCache, .reflectionProbes = reflectionProbes, .viewCulling = viewCulling, .shadowMaps = shadowMaps, .viewPreparations = viewPreparations}), colorPass({.shared = shared, .viewImages = viewImages, .splatLayer = splatLayer, .skyDrawer = skyDrawer, .cloudDrawer = cloudDrawer, .surfaceDrawer = surfaceDrawer, .viewPaths = viewPaths, .transparencyDrawer = transparencyDrawer}), debugLineDrawer(shared, shadowCache) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -424,6 +424,7 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
 
     shared.prepareScreenTexels();
     view.history = view.history && follows && !resized && !made;
+    view.changed = view.changed || !view.history;
 }
 
 // A view of a group camera takes what the view that leads the group culled, chose and planned through the sight of the group: its draws in their order with the runs of its stream, its lights with their tiles of the shadow atlas, whose shadows the leader draws, and its counts. Its own camera gives the eye of its lights, its clusters and its contact shadows.
@@ -1557,13 +1558,15 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         }
 
         current.viewFog.planFog(view);
-        const bool reflectionsKept = current.probeFaces.writeReflectionEnvironments(view);
-        const bool lightsKept = view.writtenLights == view.lights && !view.recordsChanged && reflectionsKept;
-        const bool timeKept = !view.readsTime || buffer.time == buffer.previousTime;
-        const bool drawsKept = view.digest == view.previousDigest;
-        const bool voxelsKept = !view.volume || !current.radianceVolumes.isChanging(*view.volume);
-        const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && voxelsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
-        view.stillFrames = still ? view.stillFrames + 1 : 0;
+        current.probeFaces.writeReflectionEnvironments(view);
+
+        // The second eye of a pair that draws in one pass of two views reads the lights of the first, so it changes with it.
+        const bool lightsChanged = view.eyeLayer == 1 ? current.shared.views[*view.partner].changed : view.writtenLights != view.lights;
+        const bool timePassed = view.readsTime && buffer.time != buffer.previousTime;
+        const bool voxelsChange = view.volume && current.radianceVolumes.isChanging(*view.volume);
+        const bool worldChanged = buffer.changed || buffer.deformations.hasChanged();
+        view.changed = view.changed || lightsChanged || timePassed || voxelsChange || worldChanged || view.digest != view.previousDigest;
+        view.stillFrames = view.changed ? 0 : view.stillFrames + 1;
 
         current.viewPaths.planPaths(view, buffer);
         if (view.coarse) {
@@ -1571,7 +1574,6 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
             current.shared.stats.uploadedBytes += ShadingRates3D::kBlockSize;
         }
 
-        // The second eye of a pair that draws in one pass of two views reads the lights and the shadows of the first.
         if (view.eyeLayer == 1) {
             continue;
         }
@@ -1652,7 +1654,12 @@ void Renderer3D::State::renderPreparation(ViewState3D& view) {
     const std::size_t waited = shared.pipelineWaits.getCount();
     casterDrawer.prepareCasters(view);
     renderView(view);
-    view.waiting = view.waiting || shared.pipelineWaits.getCount() > waited || shadowMaps.getPreparedShadowsWait() || view.awaitsSky;
+    if (shared.pipelineWaits.getCount() > waited) {
+        view.waits.add(ViewWaits3D::Part::Draws);
+    }
+    if (shadowMaps.getPreparedShadowsWait()) {
+        view.waits.add(ViewWaits3D::Part::Shadows);
+    }
     shared.pipelineWaits.restore(waited);
 }
 
@@ -1689,7 +1696,7 @@ void Renderer3D::State::renderImpostor(ViewState3D& view) {
 }
 
 void Renderer3D::State::renderView(ViewState3D& view) {
-    const std::size_t before = shared.pipelineWaits.getCount();
+    view.waits.begin(shared.pipelineWaits);
 
     // The second eye of a pair that the first eye drew in passes of two views shows the second layer of the light that the steps of the first left, and draws only the depth of its target.
     shared.composer.pushDebugGroup("haylen-view3d");
@@ -1700,7 +1707,8 @@ void Renderer3D::State::renderView(ViewState3D& view) {
         view.untoned = {};
         targetDepth.drawTargetDepth(view);
         shared.composer.popDebugGroup();
-        view.waiting = first.waiting || shared.pipelineWaits.getCount() > before;
+        view.waits.follow(first.waits);
+        view.waits.takeDraws(shared.pipelineWaits);
         return;
     }
 
@@ -1728,11 +1736,11 @@ void Renderer3D::State::renderView(ViewState3D& view) {
 
     shared.composer.pushDebugGroup("haylen-gbuffer3d");
     surfaceDrawer.drawSurfaces(view);
-    if (view.anchorCamera != nullptr && !readiness.isWaiting(view, before)) {
+    if (view.anchorCamera != nullptr && !readiness.isBlank(view)) {
         anchors.measure({.composer = shared.composer, .shaders = shared.shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = shared.depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = shared.makeReconstruction(view)});
     }
 
-    if (view.sceneDepth && !readiness.isWaiting(view, before)) {
+    if (view.sceneDepth && !readiness.isBlank(view)) {
         sceneDepths.draw({.composer = shared.composer, .shaders = shared.shaders, .target = *view.sceneDepth, .depth = view.surfaceDepths[view.depthIndex].get(), .layered = view.eyeLayer == 0, .farDepth = shared.depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = shared.makeReconstruction(view)});
     }
 
@@ -1773,7 +1781,7 @@ void Renderer3D::State::renderView(ViewState3D& view) {
     postChain.antialias(view);
     postChain.keepLight(view);
     if (view.adapts && !view.lockedExposure.isValid()) {
-        postChain.adaptExposure(view, readiness.isWaiting(view, before));
+        postChain.adaptExposure(view, readiness.isBlank(view));
     }
 
     postChain.runPostEffects(view, PostEffect3D::Stage::Lens);
@@ -1783,9 +1791,8 @@ void Renderer3D::State::renderView(ViewState3D& view) {
     shared.composer.popDebugGroup();
 
     // A view that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so it shows no surface and no effect missing.
-    if (readiness.isWaiting(view, before)) {
+    if (readiness.isBlank(view)) {
         viewOutput.prepareOutput(view);
-        view.waiting = true;
         view.drawnFrame = 0;
         shared.composer.popDebugGroup();
         return;
@@ -1795,10 +1802,15 @@ void Renderer3D::State::renderView(ViewState3D& view) {
     shared.composer.popDebugGroup();
 
     // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target. A view of a capture and a face of a sky also wait for the light of their own sky and for the first light of the probes and of the volume of voxels that they read, and for the instances that still wait for their pipelines, so every image that stays shows them.
-    const bool stays = view.capture != 0 || view.skyFace;
-    const bool arrives = stays && !view.prepares && !shared.buffers[view.buffer].arrivals.empty();
-    view.waiting = readiness.isWaiting(view, before) || arrives || (stays && (ViewReadiness3D::awaitsLight(view) || reflectionProbes.isWaiting() || lightProbeGrids.isWaiting() || radianceVolumes.isWaiting()));
-    if (view.capture == 0 && !view.waiting) {
+    view.waits.takeDraws(shared.pipelineWaits);
+    if (!view.prepares && !shared.buffers[view.buffer].arrivals.empty()) {
+        view.waits.add(ViewWaits3D::Part::Arrivals);
+    }
+    if (reflectionProbes.isWaiting() || lightProbeGrids.isWaiting() || radianceVolumes.isWaiting()) {
+        view.waits.add(ViewWaits3D::Part::Probes);
+    }
+
+    if (view.capture == 0 && !view.isWaiting()) {
         shared.buffers[view.buffer].sights.insert(view.cameraKey);
         shared.buffers[view.buffer].sights.insert(view.lightsKey);
     }
@@ -1949,7 +1961,7 @@ void Renderer3D::composite(std::size_t entry, const graphics::FramePass& pass) {
 
     const ViewState3D& view = current.shared.views[entry];
     const math::Rect2D clip = view.scissor.intersection(pass.bounds);
-    if (view.waiting || view.picks || view.impostor || clip.isEmpty()) {
+    if (view.isWaiting() || view.picks || view.impostor || clip.isEmpty()) {
         return;
     }
 
@@ -2017,17 +2029,17 @@ void Renderer3D::endFrame() noexcept {
         view.settling = view.settling || (skyFollows && view.environment && !view.sight.captured);
         if (view.probeFace) {
             // A face whose environment waits for its ambient light would keep a dark world, so it draws again too.
-            const bool waited = !committed || view.waiting || ViewReadiness3D::awaitsLight(view);
+            const bool waited = !committed || view.isWaiting() || view.waits.has(ViewWaits3D::Part::Sky);
             if (view.probeFace->owner == ProbeFace3D::Slot::Owner::ReflectionProbe) {
                 current.reflectionProbes.finishFace(view.probeFace->index, waited);
             } else {
                 current.lightProbeGrids.finishFace(view.probeFace->index, waited);
             }
-        } else if (committed && view.skyFace && !view.waiting) {
+        } else if (committed && view.skyFace && !view.isWaiting()) {
             current.viewCaptures.finishSkyFace();
         } else if (committed && view.prepares) {
             current.viewPreparations.finishPreparedFrame(view);
-        } else if (committed && view.capture != 0 && !view.picks && !current.viewCaptures.getCaptures().empty() && !view.waiting) {
+        } else if (committed && view.capture != 0 && !view.picks && !current.viewCaptures.getCaptures().empty() && !view.isWaiting()) {
             current.viewCaptures.finishCaptureFrame(view);
         }
 

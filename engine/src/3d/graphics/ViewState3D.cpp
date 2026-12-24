@@ -44,6 +44,14 @@ math::Rect2D ViewState3D::placePart(const math::Rect2D& part, const math::Rect2D
     return {destination.x + part.x * destination.width, destination.y + part.y * destination.height, part.width * destination.width, part.height * destination.height};
 }
 
+bool ViewState3D::keepsImage() const noexcept {
+    return capture != 0 || skyFace;
+}
+
+bool ViewState3D::isWaiting() const noexcept {
+    return waits.isBlank() || (keepsImage() && !waits.isEmpty());
+}
+
 bool ViewState3D::readsVoxels() const noexcept {
     return !effects.empty() && needs.voxelSize > 0.0F;
 }
