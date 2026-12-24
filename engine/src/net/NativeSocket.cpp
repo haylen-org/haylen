@@ -15,7 +15,7 @@ NativeSocket::NativeSocket(varn::runtime::Scheduler& scheduler, const std::strin
     const int timeoutMs = std::max(1, static_cast<int>(std::ceil(options.connectTimeout * 1000.0F)));
 
     // clang-format off
-    auto connected = [target = link, withoutDelay = options.noDelay](std::shared_ptr<varn::socket::TcpConnection> socket, const std::string& error) {
+    auto connected = [target = link, withoutDelay = options.noDelay](std::shared_ptr<varn::socket::TcpConnection> socket, const varn::socket::Error& error) {
         target->attempt.reset();
         if (target->finished) {
             if (socket) {
@@ -25,7 +25,7 @@ NativeSocket::NativeSocket(varn::runtime::Scheduler& scheduler, const std::strin
         }
 
         if (!socket) {
-            fail(*target, error);
+            fail(*target, error.message);
             return;
         }
 
@@ -65,13 +65,13 @@ NativeSocket::~NativeSocket() {
 // An empty piece is the end of what the server sends, and the connection closes once both sides ended.
 void NativeSocket::receive(const std::shared_ptr<Link>& target) {
     // clang-format off
-    target->socket->receiveAsync(kReadSize, [target](bool ok, std::string data) {
+    target->socket->receiveAsync(kReadSize, [target](bool ok, std::string data, const varn::socket::Error& error) {
         if (target->finished) {
             return;
         }
 
         if (!ok) {
-            fail(*target, data);
+            fail(*target, error.message);
             return;
         }
 
@@ -99,10 +99,10 @@ void NativeSocket::send(std::string bytes) {
     const std::size_t size = bytes.size();
     link->waiting += size;
     // clang-format off
-    link->socket->sendAsync(std::move(bytes), [target = link, size](bool ok, const std::string& error) {
+    link->socket->sendAsync(std::move(bytes), [target = link, size](bool ok, const varn::socket::Error& error) {
         target->waiting -= size;
         if (!ok && !target->finished) {
-            fail(*target, error);
+            fail(*target, error.message);
         }
     });
     // clang-format on
@@ -115,13 +115,13 @@ void NativeSocket::shutdownSend() {
 
     link->localEnded = true;
     // clang-format off
-    link->socket->shutdownSendAsync([target = link](bool ok, const std::string& error) {
+    link->socket->shutdownSendAsync([target = link](bool ok, const varn::socket::Error& error) {
         if (target->finished) {
             return;
         }
 
         if (!ok) {
-            fail(*target, error);
+            fail(*target, error.message);
             return;
         }
 

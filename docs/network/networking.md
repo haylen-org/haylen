@@ -882,9 +882,9 @@ Every kind of connection has its own way to stop waiting.
 - A controller of `http.client.controller()` cancels every request of `http.client` that names it in its option `controller`, at once, when the app calls `controller:cancel()`. A controller in a to-be-closed variable, `local scope <close> = http.client.controller()`, cancels them when its scope ends. A task of `haylen.spawn` that stops because its owner ended closes its variables, so a request made with such a controller ends with the scene that started it, and a download removes its partial file.
 - The function `async.timeout(promise, ms)` stops waiting for any promise at a deadline of the app, and a task of `haylen.spawn` stops for good when its owner ends and never resumes. Neither of them cancels a request by itself: without a controller, the request runs to its end, and nobody receives its answer.
 - The option `timeoutMs` of `socket.tcp.connect(host, port, {timeoutMs = 1000})` fails a connection that takes longer, the lookup of its host name included.
-- A `receive` of the `socket` module has no timeout of its own. A task waits for it with `async.timeout` and closes the socket when the peer stays silent, which rejects the pending `receive` with `The socket was closed.`.
+- A `receive` of the `socket` module has no timeout of its own. A task waits for it with `async.timeout` and closes the socket when the peer stays silent, which rejects the pending `receive` with `The socket was closed.` and the code `cancelled`. A connection that the other side ended fails with the code `closed` instead.
 - A server that `listen` returned closes with `server:close()`. With `server:close({graceful = true})` it first lets the requests in flight finish. Either way its port is free again at once.
-- A listener of the `socket` module closes with `listener:close()`, which rejects a pending `accept` with `The listener was closed.`.
+- A listener of the `socket` module closes with `listener:close()`, which rejects a pending `accept` with `The listener was closed.` and the code `cancelled`.
 
 ```lua
 local haylen = require('haylen')
@@ -973,6 +973,6 @@ A failure always names the address and the cause.
 
 - A socket of `haylen.net` reports a failed connection in its `error` event with a table of its `code`, such as `timeout`, and its `message`, such as `The WebSocket connection to "ws://127.0.0.1:1/" failed. The server refused the connection.` or `The WebSocket connection to "<url>" did not open within <seconds> seconds.`. On Android, the message of an app without the permission `INTERNET` ends with what to add. The [reference](../lua-api/net.md#errors) lists every code and message.
 - A function of `haylen.net` that fails raises the same table, so `pcall` hands the app a `code` to compare, such as `notOpen` for a message sent before the socket opened, and `tostring` reads the table as its message.
-- The modules of Varn reject their promises with messages that name the address and the cause, such as `The connection to 127.0.0.1:1 was refused.`.
+- The modules of Varn reject their promises with messages that name the address and the cause, such as `The connection to 127.0.0.1:1 was refused.`, and with a failure whose `code` an app compares, such as `offline`, `timeout` or `closed`, the third value of `await`. The [reference of the `async` module of Varn](https://github.com/varn-org/varn/blob/main/docs/lua-api/async.md#failure-codes) lists every code.
 - An error raised in a listener, a callback or a task stops the app with the error screen and the stack of the code that failed. The same holds for a handler or a route of a server of the `http` module, a callback of a WebSocket route and a callback of `http.client.stream`. The [Lua guide](../core/lua.md#errors-and-stack-traces) describes the error screen.
 - A server answers the request whose handler failed with status `500`, and the WebSocket connection whose callback failed stays open.

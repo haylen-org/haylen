@@ -78,10 +78,10 @@ class WebSocketServerTest : public ::testing::Test {
         void connectStranger() {
             const WebSocketProtocol::Address address = WebSocketProtocol::parseAddress("ws://127.0.0.1:" + std::to_string(server->getPort()));
             // clang-format off
-            stranger = varn::socket::SocketTransport::connectAsync(jobs.getScheduler(), address.host, address.port, 10000, 4096, [this, address](std::shared_ptr<varn::socket::TcpConnection> connection, const std::string& error) {
-                ASSERT_TRUE(connection) << error;
+            stranger = varn::socket::SocketTransport::connectAsync(jobs.getScheduler(), address.host, address.port, 10000, 4096, [this, address](std::shared_ptr<varn::socket::TcpConnection> connection, const varn::socket::Error& error) {
+                ASSERT_TRUE(connection) << error.message;
                 silent = std::move(connection);
-                silent->sendAsync(WebSocketProtocol::makeRequest(address, WebSocketProtocol::makeKey(), {}), [](bool, const std::string&) {});
+                silent->sendAsync(WebSocketProtocol::makeRequest(address, WebSocketProtocol::makeKey(), {}), [](bool, const varn::socket::Error&) {});
             });
             // clang-format on
         }

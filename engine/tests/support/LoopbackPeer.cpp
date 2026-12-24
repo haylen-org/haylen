@@ -52,7 +52,7 @@ std::optional<std::string> LoopbackPeer::readExactly(std::size_t size, std::chro
 bool LoopbackPeer::write(std::string bytes) {
     // clang-format off
     return runOnLoop(scheduler, [target = connection, data = std::move(bytes)](std::function<void(bool)> done) mutable {
-        target->sendAsync(std::move(data), [done = std::move(done)](bool ok, const std::string&) { done(ok); });
+        target->sendAsync(std::move(data), [done = std::move(done)](bool ok, const varn::socket::Error&) { done(ok); });
     });
     // clang-format on
 }
@@ -60,7 +60,7 @@ bool LoopbackPeer::write(std::string bytes) {
 void LoopbackPeer::shutdownSend() {
     // clang-format off
     std::ignore = runOnLoop(scheduler, [target = connection](std::function<void(bool)> done) {
-        target->shutdownSendAsync([done = std::move(done)](bool ok, const std::string&) { done(ok); });
+        target->shutdownSendAsync([done = std::move(done)](bool ok, const varn::socket::Error&) { done(ok); });
     });
     // clang-format on
 }
@@ -92,7 +92,7 @@ bool LoopbackPeer::fill(std::unique_lock<std::mutex>& lock, std::size_t maxBytes
         state->receiving = true;
         // clang-format off
         scheduler.mainLoop().post([target = connection, shared = state, maxBytes] {
-            target->receiveAsync(static_cast<int>(maxBytes), [shared](bool ok, std::string data) {
+            target->receiveAsync(static_cast<int>(maxBytes), [shared](bool ok, std::string data, const varn::socket::Error&) {
                 {
                     const std::scoped_lock received(shared->mutex);
                     shared->receiving = false;

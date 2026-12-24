@@ -461,7 +461,7 @@ A rejection that the engine reports another way never stops the app like this. S
 - The content promises of [`haylen.content`](../lua-api/content.md#errors).
 - A permission or a capability that the person or the platform refused, which the log reports once.
 - A GPU capture that failed after it started, which the log reports.
-- A bridge call, a dialog or a screen that was cancelled, and a task that raised a failure whose `code` is `cancelled`.
+- A bridge call, a dialog, a screen or a request of `http.client` that the app cancelled, a call on a socket or a listener that the app closed, a combinator such as `async.all` that one of them ended, and a task that raised a failure whose `code` is `cancelled`.
 
 ### Long computations
 
@@ -488,9 +488,9 @@ Engine work written in C++, such as decoding images and sounds, already runs on 
 
 ### Timeouts of requests
 
-The option `timeoutSeconds` of Varn's `http` requests is one deadline for the whole request. It counts from the connection to the last byte of the answer, across every redirect, so a server that keeps sending a little at a time still ends on time. It takes any positive number of seconds, fractions such as `2.5` included, and any other value fails the request with a message that names the option. A request past its deadline rejects with a message that says it did not finish within its timeout. A secure request never waits for the server to confirm the close of its connection once the answer is whole.
+The option `timeoutSeconds` of Varn's `http` requests is one deadline for the whole request. It counts from the connection to the last byte of the answer, across every redirect, so a server that keeps sending a little at a time still ends on time. It takes any positive number of seconds, fractions such as `2.5` included, and any other value fails the request with a message that names the option. A request past its deadline rejects with the code `timeout` and a message that says it did not finish within its timeout. A secure request never waits for the server to confirm the close of its connection once the answer is whole.
 
-The function `async.timeout(promise, ms)` stops waiting for any promise instead, while the request it waits for goes on until its own deadline. The [networking guide](../network/networking.md#timeouts-cancellation-and-owners) shows the other ways to stop waiting.
+The function `async.timeout(promise, ms)` stops waiting for any promise instead and rejects with the code `timeout`, while the request it waits for goes on until its own deadline. The [networking guide](../network/networking.md#timeouts-cancellation-and-owners) shows the other ways to stop waiting.
 
 ```lua
 local async = require('async')

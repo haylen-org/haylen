@@ -54,7 +54,7 @@ UdpSocket::UdpSocket(core::JobSystem& jobSystem, Options options) : host(std::mo
     binding->address = std::format("{}:{}", host, options.port);
 
     // clang-format off
-    auto bound = [target = binding, broadcast = options.broadcast](std::shared_ptr<varn::socket::UdpSocket> socket, const std::string& error) {
+    auto bound = [target = binding, broadcast = options.broadcast](std::shared_ptr<varn::socket::UdpSocket> socket, const varn::socket::Error& error) {
         if (target->finished) {
             if (socket) {
                 socket->close();
@@ -63,7 +63,7 @@ UdpSocket::UdpSocket(core::JobSystem& jobSystem, Options options) : host(std::mo
         }
 
         if (!socket) {
-            fail(*target, error);
+            fail(*target, error.message);
             finish(*target);
             return;
         }
@@ -98,13 +98,13 @@ UdpSocket::~UdpSocket() {
 // A failed read leaves the socket unable to receive, so it ends the socket, while a failed send ends only its datagram.
 void UdpSocket::receive(const std::shared_ptr<Binding>& target) {
     // clang-format off
-    target->socket->receiveManyAsync(kReadBatch, kReadSize, [target](bool ok, std::vector<varn::socket::UdpDatagram> datagrams, const std::string& error) {
+    target->socket->receiveManyAsync(kReadBatch, kReadSize, [target](bool ok, std::vector<varn::socket::UdpDatagram> datagrams, const varn::socket::Error& error) {
         if (target->finished) {
             return;
         }
 
         if (!ok) {
-            fail(*target, error);
+            fail(*target, error.message);
             finish(*target);
             return;
         }
@@ -139,10 +139,10 @@ void UdpSocket::send(std::string_view toHost, int toPort, std::span<const std::u
     binding->waiting += size;
     bufferedAmount += size;
     // clang-format off
-    binding->socket->sendToAsync(std::string(toHost), toPort, std::string(bytes.begin(), bytes.end()), [target = binding, size](bool ok, const std::string& error) {
+    binding->socket->sendToAsync(std::string(toHost), toPort, std::string(bytes.begin(), bytes.end()), [target = binding, size](bool ok, const varn::socket::Error& error) {
         target->waiting -= size;
         if (!ok && !target->finished) {
-            fail(*target, error);
+            fail(*target, error.message);
         }
 
         if (target->closing && target->waiting == 0) {

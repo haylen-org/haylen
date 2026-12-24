@@ -75,10 +75,10 @@ void NativeWebSocket::start(const std::shared_ptr<Connection>& target, float con
     const int timeoutMs = std::max(1, static_cast<int>(std::ceil(connectTimeout * 1000.0F)));
 
     // clang-format off
-    auto connected = [target](std::shared_ptr<varn::socket::TcpConnection> socket, const std::string& error) {
+    auto connected = [target](std::shared_ptr<varn::socket::TcpConnection> socket, const varn::socket::Error& error) {
         target->attempt.reset();
         if (!socket) {
-            fail(target, error);
+            fail(target, error.message);
             return;
         }
 
@@ -100,13 +100,13 @@ void NativeWebSocket::start(const std::shared_ptr<Connection>& target, float con
 // An empty piece is the end of the stream, which ends an open connection without a close frame as an abnormal closure, and as a failure when it cuts a frame or a message short.
 void NativeWebSocket::receive(const std::shared_ptr<Connection>& target) {
     // clang-format off
-    target->socket->receiveAsync(kReadSize, [target](bool ok, std::string data) {
+    target->socket->receiveAsync(kReadSize, [target](bool ok, std::string data, const varn::socket::Error& error) {
         if (target->finished) {
             return;
         }
 
         if (!ok) {
-            fail(target, data);
+            fail(target, error.message);
             return;
         }
 
@@ -252,10 +252,10 @@ void NativeWebSocket::handleClose(const std::shared_ptr<Connection>& target, con
 void NativeWebSocket::write(const std::shared_ptr<Connection>& target, std::string frame, std::size_t counted) {
     target->buffered += counted;
     // clang-format off
-    target->socket->sendAsync(std::move(frame), [target, counted](bool ok, const std::string& error) {
+    target->socket->sendAsync(std::move(frame), [target, counted](bool ok, const varn::socket::Error& error) {
         target->buffered -= counted;
         if (!ok && !target->finished) {
-            fail(target, error);
+            fail(target, error.message);
         }
     });
     // clang-format on
@@ -310,7 +310,7 @@ void NativeWebSocket::hangUp(const std::shared_ptr<Connection>& target) {
 // The last frame gets a bounded time to leave, so a server that reads nothing never holds the socket open.
 void NativeWebSocket::hangUpAfter(const std::shared_ptr<Connection>& target, std::string frame) {
     // clang-format off
-    target->socket->sendAsync(std::move(frame), [target](bool, const std::string&) {
+    target->socket->sendAsync(std::move(frame), [target](bool, const varn::socket::Error&) {
         hangUp(target);
     });
     target->scheduler.mainLoop().postDelayed(kCloseTimeoutMs, [target] {

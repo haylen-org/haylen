@@ -821,6 +821,35 @@ TEST_F(EngineTest, ShowsTheFailuresOfRaisedTablesExceptCancellations) {
     EXPECT_EQ(fixture.engine().getError()->getMessage(), "A promise rejected, and nothing awaited or caught it. The download broke.");
 }
 
+// A request that the app cancelled, alone or inside a combinator, and a wait on a listener that it closed end by its own decision, so nothing stops the app when nobody awaits them.
+TEST_F(EngineTest, KeepsTheNetworkCallsThatTheAppEndedOffTheErrorScreen) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        local async, http, socket = require('async'), require('http'), require('socket')
+        closed = false
+        async.spawn(function()
+            local listener = socket.tcp.listen('127.0.0.1', 0):await()
+            local controller = http.client.controller()
+            local options = {url = 'http://127.0.0.1:' .. listener.port .. '/', controller = controller}
+            http.client.request(options)
+            async.all({http.client.request(options)})
+            async.sleep(20):await()
+            controller:cancel()
+            listener:close()
+
+            local idle = socket.tcp.listen('127.0.0.1', 0):await()
+            idle:accept()
+            idle:close()
+            closed = true
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return closed") == "true"; }));
+    fixture.frames(5);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(EngineTest, StopsTheAppWhenARejectionOfNativeCodeIsNotObserved) {
     test::LuaFixture fixture({{"source/main.lua", "require('haylen.jobs').spawn(function() error('The job that nobody awaits failed.', 0) end)"}});
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));

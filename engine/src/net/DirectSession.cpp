@@ -132,7 +132,7 @@ void DirectSession::findServers() {
 
     for (const Server& server : servers) {
         // clang-format off
-        auto found = [this, port = server.port, alive = lifetime.getLifetime()](bool, std::vector<std::string> addresses, const std::string&) {
+        auto found = [this, port = server.port, alive = lifetime.getLifetime()](bool, std::vector<std::string> addresses, const varn::socket::Error&) {
             if (!alive.isEnded()) {
                 hearServer(addresses, port);
             }

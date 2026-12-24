@@ -18,7 +18,7 @@ namespace haylen::test {
 LoopbackServer::LoopbackServer(Handler connectionHandler) : handler(std::move(connectionHandler)), scheduler(std::make_unique<varn::runtime::Scheduler>(varn::runtime::Scheduler::Options{.taskThreads = 1, .ioThreads = 1})), loopThread([this] { runLoop(); }) {
     // clang-format off
     const bool listening = LoopbackPeer::runOnLoop(*scheduler, [this](std::function<void(bool)> done) {
-        varn::socket::SocketTransport::listenAsync(*scheduler, "127.0.0.1", 0, {}, [this, done = std::move(done)](std::shared_ptr<varn::socket::TcpListener> opened, const std::string&) {
+        varn::socket::SocketTransport::listenAsync(*scheduler, "127.0.0.1", 0, {}, [this, done = std::move(done)](std::shared_ptr<varn::socket::TcpListener> opened, const varn::socket::Error&) {
             if (!opened) {
                 done(false);
                 return;
@@ -76,7 +76,7 @@ int LoopbackServer::findRefusedPort() {
     for (int candidate = kFirstRefusedPort; candidate < kFirstEphemeralPort; ++candidate) {
         std::optional<bool> free;
         // clang-format off
-        varn::socket::SocketTransport::listenAsync(probe, "127.0.0.1", candidate, {}, [&free](std::shared_ptr<varn::socket::TcpListener> opened, const std::string&) {
+        varn::socket::SocketTransport::listenAsync(probe, "127.0.0.1", candidate, {}, [&free](std::shared_ptr<varn::socket::TcpListener> opened, const varn::socket::Error&) {
             free = opened != nullptr;
             if (opened) {
                 opened->close();
@@ -109,7 +109,7 @@ void LoopbackServer::runLoop() {
 // Runs on the event loop, which accepts one connection at a time and asks for the next once a handler took it.
 void LoopbackServer::acceptNext() {
     // clang-format off
-    listener->acceptAsync([this](std::shared_ptr<varn::socket::TcpConnection> connection, const std::string&) {
+    listener->acceptAsync([this](std::shared_ptr<varn::socket::TcpConnection> connection, const varn::socket::Error&) {
         if (!connection) {
             return;
         }

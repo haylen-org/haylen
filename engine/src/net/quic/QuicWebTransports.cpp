@@ -158,7 +158,7 @@ int QuicWebTransports::Connection::readPort(std::string_view text, std::string_v
 // The name resolves on the event loop of the engine, and the end of the lifetime of the connection keeps the answer from reaching a connection that is gone.
 void QuicWebTransports::Connection::resolve() {
     // clang-format off
-    auto found = [this, alive = lifetime.getLifetime()](bool ok, std::vector<std::string> addresses, const std::string&) {
+    auto found = [this, alive = lifetime.getLifetime()](bool ok, std::vector<std::string> addresses, const varn::socket::Error&) {
         if (!alive.isEnded()) {
             hearResolved(ok, addresses);
         }
