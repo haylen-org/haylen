@@ -25,12 +25,14 @@ void ActionMaps::setCapture(const ActionMap::Capture& value) noexcept {
     }
 }
 
+// A map that a trigger of a plugin creates while the maps update joins the next update.
 void ActionMaps::update(const Input& input, const VirtualInput& virtualInput, bool blocked) {
     std::erase_if(created, [](const std::weak_ptr<ActionMap>& map) { return map.expired(); });
+    const std::size_t count = created.size();
     defaultMap->update(input, virtualInput, blocked);
 
-    for (const std::weak_ptr<ActionMap>& map : created) {
-        if (const std::shared_ptr<ActionMap> live = map.lock()) {
+    for (std::size_t index = 0; index < count; ++index) {
+        if (const std::shared_ptr<ActionMap> live = created[index].lock()) {
             live->update(input, virtualInput, blocked);
         }
     }

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <map>
+#include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/input/ActionSourceClient.hpp"
@@ -43,6 +44,9 @@ class ActionSourcesService final : public input::ActionSourcesProvider {
     input::ActionSources& sources;
     core::Engine* engine = nullptr;
     std::map<HaylenHandle, Added> added;
+
+    // The sources that a read walks, since a source may add and remove sources while it reads.
+    std::vector<Added> reading;
     HaylenHandle next = 1;
 };
 

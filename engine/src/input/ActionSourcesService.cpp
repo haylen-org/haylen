@@ -45,12 +45,19 @@ void ActionSourcesService::remove(HaylenHandle source) {
     added.erase(found);
 }
 
-// A source whose owner ended leaves before the reads, so no call reaches the object of a plugin that is gone.
+// A source that was removed or whose owner ended is never read, also when another source of the same read removed it, so no call reaches the object of a plugin that is gone.
 void ActionSourcesService::read() {
     std::erase_if(added, [this](const auto& entry) { return !sources.contains(entry.second.id); });
+    reading.clear();
     for (const auto& [handle, entry] : added) {
-        const input::ActionSourceClient::Reading reading = entry.source.read();
-        sources.update(entry.id, reading.value, reading.vector);
+        reading.push_back(entry);
+    }
+
+    for (const Added& entry : reading) {
+        if (sources.contains(entry.id)) {
+            const input::ActionSourceClient::Reading read = entry.source.read();
+            sources.update(entry.id, read.value, read.vector);
+        }
     }
 }
 
