@@ -54,7 +54,7 @@
 #include "3d/graphics/ProbeFace3D.hpp"
 #include "3d/graphics/ProbeFaces3D.hpp"
 #include "3d/graphics/ProbeTiles3D.hpp"
-#include "3d/graphics/QualityController3D.hpp"
+#include "3d/graphics/QualityChanges3D.hpp"
 #include "3d/graphics/RadianceVolumes3D.hpp"
 #include "3d/graphics/RecordStream3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
@@ -207,11 +207,6 @@ struct Renderer3D::State {
 
     // The frames that a slot keeps its images while no view takes it, about a second, so a view that comes back soon goes on with them.
     static constexpr std::uint64_t kKeptSlotFrames = 60;
-    void prepareQuality();
-    void finishQualityChange();
-    void startAdaptation();
-    void takeAdaptation();
-    void noteUses() noexcept;
     void renderView(ViewState3D& view);
     void renderPreparation(ViewState3D& view);
     void forgetImages();
@@ -303,9 +298,7 @@ struct Renderer3D::State {
     ImpostorCaptures3D impostorCaptures;
     ImageTransitions3D imageTransitions;
     CellViews3D cellViews;
-    QualityController3D qualityController;
-    QualityController3D::Uses qualityUses;
-    bool untimedNoted = false;
+    QualityChanges3D qualityChanges;
 
     // The drawers of the debug drawings of the views, the drawings of the debug plugin that they join, the drawing of the view that the drawings fill, and the lines of the views of the frame with their shader.
     std::vector<std::shared_ptr<DebugDrawerEntry>> debugDrawers;
@@ -334,7 +327,7 @@ struct Renderer3D::State {
     core::LifetimeSource reading;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), imageTransitions({.shared = shared, .viewOutput = viewOutput, .targetDepth = targetDepth, .viewPlanner = viewPlanner}), cellViews({.shared = shared, .viewOutput = viewOutput, .stillness = stillness, .probeFaces = probeFaces}) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}), viewCulling({.shared = shared, .extensions = extensions, .variants = variants, .pipelines = pipelines, .detailLevels = detailLevels, .copyCulling = copyCulling, .stillness = stillness, .capDrawer = capDrawer}), viewPaths({.shared = shared, .binder = binder, .viewLights = viewLights, .surfaceDrawer = surfaceDrawer}), debugViewDrawer({.shared = shared, .variants = variants, .binder = binder, .maskDrawer = maskDrawer, .surfaceDrawer = surfaceDrawer}), shadowMaps({.shared = shared, .shadowImages = shadowImages, .planner = planner, .shadowCache = shadowCache, .lightLayers = lightLayers, .casterDrawer = casterDrawer, .viewCulling = viewCulling}), transparencyDrawer({.shared = shared, .shadowImages = shadowImages, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .splatLayer = splatLayer, .surfaceDrawer = surfaceDrawer, .shadowMaps = shadowMaps}), cameraChecks({.shared = shared, .viewImages = viewImages, .postChain = postChain, .debugViewDrawer = debugViewDrawer}), readiness({.shared = shared, .planner = planner, .worldRecords = worldRecords, .variants = variants, .pipelines = pipelines, .shadowMaps = shadowMaps, .cameraChecks = cameraChecks}), viewPlanner({.shared = shared, .anchors = anchors, .extensions = extensions, .viewImages = viewImages, .skyLights = skyLights, .postChain = postChain, .viewPaths = viewPaths, .debugViewDrawer = debugViewDrawer, .cameraChecks = cameraChecks, .readiness = readiness}), surfacePicks({.shared = shared, .worldRecords = worldRecords, .maskDrawer = maskDrawer, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), viewPreparations({.shared = shared, .worldRecords = worldRecords, .viewImages = viewImages, .cameraChecks = cameraChecks, .readiness = readiness, .viewPlanner = viewPlanner}), viewCaptures({.shared = shared, .extensions = extensions, .postChain = postChain, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), probeFaces({.shared = shared, .environments = environments, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .extensions = extensions, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), impostorCaptures({.shared = shared, .impostors = impostors, .variants = variants, .stillness = stillness, .cameraChecks = cameraChecks, .viewPlanner = viewPlanner}), imageTransitions({.shared = shared, .viewOutput = viewOutput, .targetDepth = targetDepth, .viewPlanner = viewPlanner}), cellViews({.shared = shared, .viewOutput = viewOutput, .stillness = stillness, .probeFaces = probeFaces}), qualityChanges({.shared = shared, .planner = planner, .shadowCache = shadowCache, .reflectionProbes = reflectionProbes, .viewCulling = viewCulling, .shadowMaps = shadowMaps, .viewPreparations = viewPreparations}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -342,7 +335,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
     };
     // clang-format on
     shared.device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = refill}, reading.getLifetime());
-    startAdaptation();
+    qualityChanges.startAdaptation();
 }
 
 // Runs before a lost GPU device goes, whose images and buffers held the frames so far. The views and the worlds start as new ones do, without a history, and a capture measures its whole view again before it goes on with the tile it was at.
@@ -1012,117 +1005,6 @@ bool Renderer3D::isRunning() const noexcept {
 void Renderer3D::requireRunning() const {
     if (!state) {
         throw std::logic_error("The 3D renderer draws only while its plugin runs.");
-    }
-}
-
-// Another filter of the shadows takes other variants of the surfaces and the casters, so each view that the app draws with shadows while the change waits prepares once for every set of programs, and a view of the app that comes later joins them. The captures, the picks, the faces of the probes and the cells wait for their pipelines on their own.
-void Renderer3D::State::prepareQuality() {
-    if (!shared.qualityChange || shared.qualityChange->value.shadows.filter == shared.quality.shadows.filter) {
-        return;
-    }
-
-    shared.qualityChange->collected = true;
-    for (std::size_t index = 0; index < shared.viewCount; ++index) {
-        const ViewState3D& view = shared.views[index];
-        const bool second = view.partner && view.leader == *view.partner;
-        if (view.capture != 0 || view.probeFace || view.impostor || view.cells || second || !shared.views[view.leader].shadows.hasTiles()) {
-            continue;
-        }
-
-        const std::uint64_t sight = ViewState3D::fold(ViewState3D::getSightCamera(view).layers, view.eyeLayer == 0 ? 1U : 0U);
-        const std::uint64_t programs = ViewState3D::fold(ViewState3D::fold(viewCulling.foldPrograms(view), sight), std::hash<const RenderWorld3D*>{}(view.world.get()));
-        if (std::ranges::find(shared.qualityChange->programs, programs) != shared.qualityChange->programs.end()) {
-            continue;
-        }
-
-        shared.qualityChange->programs.push_back(programs);
-        viewPreparations.addQualityJob(view);
-    }
-}
-
-// A change takes effect before the app draws the views of the frame, which take their size from it, once a frame named the views that it prepares and none of them is left. The state holds no change while the callback runs, which may ask for another one.
-void Renderer3D::State::finishQualityChange() {
-    if (!shared.qualityChange) {
-        return;
-    }
-
-    const bool ended = shared.qualityChange->owner.isEnded();
-    const bool prepared = shared.qualityChange->collected && std::ranges::none_of(viewPreparations.getPreparations(), &ViewReadiness3D::PreparationJob::forQuality);
-    if (!ended && !prepared && shared.qualityChange->value.shadows.filter != shared.quality.shadows.filter) {
-        return;
-    }
-
-    const RendererState3D::QualityChange change = *std::exchange(shared.qualityChange, std::nullopt);
-    viewPreparations.dropQualityJobs();
-    if (ended) {
-        return;
-    }
-
-    shared.quality = change.value;
-    shadowMaps.resizeAgain();
-    ++shared.qualityVersion;
-    startAdaptation();
-    if (change.done) {
-        change.done(true);
-    }
-}
-
-// The quality of now takes its options of the adaptation along, which a quality with the same ones goes on with.
-void Renderer3D::State::startAdaptation() {
-    qualityController.start(shared.quality.adaptive);
-    takeAdaptation();
-    if (qualityController.isRunning() && !shared.device.getGpu().getCapabilities().gpuTiming && !untimedNoted) {
-        untimedNoted = true;
-        core::Log::info("This device does not measure the time that the GPU takes for a frame, so the adaptive quality of 3D follows the heat and the power saving of the device alone.");
-    }
-}
-
-// The log names each kind of step once as it comes, and not every scale of the views.
-void Renderer3D::State::takeAdaptation() {
-    const QualityAdaptation3D before = std::exchange(shared.adaptation, qualityController.getAdaptation());
-    if (before.step == shared.adaptation.step && before.reason == shared.adaptation.reason) {
-        return;
-    }
-
-    if (shared.adaptation.step == QualityAdaptation3D::Step::None) {
-        core::Log::info("The 3D views draw the whole quality of the app again.");
-        return;
-    }
-
-    std::string_view step = "the views draw fewer pixels";
-    if (shared.adaptation.step == QualityAdaptation3D::Step::Clouds) {
-        step = "the views march through the clouds in half the steps";
-    } else if (shared.adaptation.step == QualityAdaptation3D::Step::ReflectionProbes) {
-        step = "the reflection probes draw one face in a frame";
-    } else if (shared.adaptation.step == QualityAdaptation3D::Step::LocalShadows) {
-        step = "the shadows of spot and point lights take half their texels on a side";
-    } else if (shared.adaptation.step == QualityAdaptation3D::Step::SunShadows) {
-        step = "the shadows of directional lights take half their texels on a side";
-    }
-
-    std::string_view reason = "the GPU takes longer for a frame than its budget";
-    if (shared.adaptation.reason == QualityAdaptation3D::Reason::Thermal) {
-        reason = "the device is hot";
-    } else if (shared.adaptation.reason == QualityAdaptation3D::Reason::PowerSaving) {
-        reason = "the device saves power";
-    }
-
-    core::Log::info("The adaptive quality of 3D is down to the step where {}, since {}.", step, reason);
-}
-
-// What the views of the frame drew by the values of the quality, which tells the next frame the steps that would save something. A tile of the smallest side has no texels to give.
-void Renderer3D::State::noteUses() noexcept {
-    qualityUses = {.reflectionProbes = shared.quality.reflectionProbes.facesPerFrame > 1 && reflectionProbes.isFollowingQuality()};
-    const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
-    for (std::size_t index = 0; index < shared.viewCount; ++index) {
-        const ViewState3D& view = shared.views[index];
-        qualityUses.clouds = qualityUses.clouds || (view.marchesClouds && view.capture == 0);
-        qualityUses.sunShadows = qualityUses.sunShadows || view.shadows.sunFollows;
-        for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
-            const ShadowCache3D::Entry* entry = request.entry ? &entries[shadowCache.getPlaced(*request.entry)] : nullptr;
-            const bool gives = entry != nullptr && !entry->light.shadowMapSize && (entry->share < 1.0F || entry->size > planner.getMinTileSize());
-            qualityUses.localShadows = qualityUses.localShadows || gives;
-        }
     }
 }
 
@@ -1830,7 +1712,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
     // The tiles of spot and point lights collect their casters at the levels that the views chose, once every view planned its lights.
     current.shadowMaps.cacheShadows();
-    current.noteUses();
+    current.qualityChanges.noteUses();
     current.shadowMaps.prepareShadowLayers();
     current.reflectionProbes.prepare();
 
@@ -2288,31 +2170,15 @@ std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const std::sh
 
 std::optional<QualityAdaptation3D> Renderer3D::getQualityAdaptation() const {
     requireRunning();
-    if (!state->qualityController.isRunning()) {
-        return std::nullopt;
-    }
-
-    QualityAdaptation3D adaptation = state->shared.adaptation;
-    adaptation.facesPerFrame = std::min(adaptation.facesPerFrame, state->shared.quality.reflectionProbes.facesPerFrame);
-    adaptation.measured = state->shared.device.getGpu().getCapabilities().gpuTiming;
-    return adaptation;
+    return state->qualityChanges.getQualityAdaptation();
 }
 
 void Renderer3D::setHeat(platform::ThermalState thermal, bool powerSaving) noexcept {
-    state->qualityController.setHeat(thermal, powerSaving);
+    state->qualityChanges.setHeat(thermal, powerSaving);
 }
 
 void Renderer3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) {
-    State& current = *state;
-    current.shared.gpuTime = time;
-    current.shared.frameInterval = interval;
-    if (time) {
-        current.qualityController.addFrame(*time, interval, current.qualityUses);
-    } else if (!current.shared.device.getGpu().getCapabilities().gpuTiming) {
-        current.qualityController.followHeat();
-    }
-
-    current.takeAdaptation();
+    state->qualityChanges.setGpuTime(time, interval);
 }
 
 void Renderer3D::setParameters(std::string_view collection, std::string_view uniform, std::span<const float> numbers) {
@@ -2359,7 +2225,7 @@ const Quality3D& Renderer3D::getQuality() const {
 }
 
 void Renderer3D::takeQuality() {
-    state->finishQualityChange();
+    state->qualityChanges.finishQualityChange();
 }
 
 bool Renderer3D::isChangingQuality() const noexcept {
@@ -2719,7 +2585,7 @@ void Renderer3D::endFrame() noexcept {
     current.stillness.endMotion();
     current.shared.parameters.keepDrawn();
     current.imageTransitions.endTransitions();
-    current.prepareQuality();
+    current.qualityChanges.prepareQuality();
     current.viewPreparations.prepareComing();
     current.settling = false;
 

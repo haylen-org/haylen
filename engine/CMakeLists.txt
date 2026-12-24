@@ -2105,6 +2105,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ProbeRays3D.cpp
     src/3d/graphics/ProbeTiles3D.cpp
     src/3d/graphics/Quality3D.cpp
+    src/3d/graphics/QualityChanges3D.cpp
     src/3d/graphics/QualityController3D.cpp
     src/3d/graphics/RadialBlur3D.cpp
     src/3d/graphics/RadianceVolume3D.cpp
