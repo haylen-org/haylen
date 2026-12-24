@@ -511,10 +511,12 @@ Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
         return Edit{};
     }
 
-    const int firstColumn = std::clamp(static_cast<int>(std::ceil(left)), 0, last);
-    const int lastColumn = std::clamp(static_cast<int>(std::floor(right)), 0, last);
-    const int firstRow = std::clamp(static_cast<int>(std::ceil(front)), 0, last);
-    const int lastRow = std::clamp(static_cast<int>(std::floor(back)), 0, last);
+    // A brush may reach past every whole number, so its edges stop at the terrain before they become samples.
+    const auto end = static_cast<float>(last);
+    const auto firstColumn = static_cast<int>(std::clamp(std::ceil(left), 0.0F, end));
+    const auto lastColumn = static_cast<int>(std::clamp(std::floor(right), 0.0F, end));
+    const auto firstRow = static_cast<int>(std::clamp(std::ceil(front), 0.0F, end));
+    const auto lastRow = static_cast<int>(std::clamp(std::floor(back), 0.0F, end));
     if (firstColumn > lastColumn || firstRow > lastRow) {
         return Edit{};
     }

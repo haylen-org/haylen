@@ -150,6 +150,13 @@ TEST_F(Terrain3DTest, UndoesAndRedoesEveryBrush) {
     EXPECT_EQ(terrain.getRevision(), before);
 }
 
+TEST_F(Terrain3DTest, CoversTheWholeTerrainWithABrushFarWiderThanIt) {
+    Terrain3D terrain = makeTerrain();
+    terrain.applyBrush({.kind = Terrain3D::BrushKind::Flatten, .center = {8.0F, 8.0F}, .radius = 1e12F, .strength = 1.0F, .falloff = 0.0F, .target = 3.0F});
+    EXPECT_FLOAT_EQ(terrain.getSample(0, 0), 3.0F);
+    EXPECT_FLOAT_EQ(terrain.getSample(16, 16), 3.0F);
+}
+
 TEST_F(Terrain3DTest, PaintsLayersWhoseWeightsKeepTheirSum) {
     Terrain3D terrain = makeTerrain(3, 1);
     const Terrain3D::Edit paint = terrain.applyBrush({.kind = Terrain3D::BrushKind::Paint, .center = {4.0F, 4.0F}, .radius = 2.0F, .strength = 0.6F, .falloff = 0.0F, .layer = 1});
