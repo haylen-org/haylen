@@ -1,4 +1,4 @@
-// The effects of a camera over the light of a 3D view. Every program places a pixel in the whole image that the view draws a part of, with `place`, the left and top edges of the light in the image and 1 over the size of the image, and `view`, the size of the light in pixels and, in its fourth number, 1 where its light is compressed as x / (1 + x), as in a view of 8 bits. The program `lens3d` bends the image as a lens does, splits its colors at the edges, sharpens it, darkens its corners and adds the grain of film in one pass. The programs of the depth of field measure the blur of each pixel from its distance or its place into an image of half the size with `dof3d_coc`, gather the light of a disc or of the shape of the blades of an aperture around each pixel of that image with `dof3d_gather`, and mix the blurred light over the light of the view with `dof3d_combine`. The program `motion3d` blurs each pixel along the motion of what it shows, and `radial3d` blurs each pixel around a center or toward it. Every program also compiles with `stereo`, which draws both eyes of a view of two eyes at once, each in its own layer of the images, and whose depth of field reads the numbers of each eye.
+// The effects of a camera over the light of a 3D view. Every program places a pixel in the whole image that the view draws a part of, with `place`, the left and top edges of the light in the image and 1 over the size of the image, and `view`, the size of the light in pixels and, in its fourth number, 1 where its light is compressed as x / (1 + x), as in a view of 8 bits. The program `lens3d` bends the image as a lens does, splits its colors at the edges, sharpens it, darkens its corners and adds the grain of film in one pass. The programs of the depth of field measure the blur of each pixel from its distance or its place into an image of half the size with `dof3d_coc`, gather the light of a disc or of the shape of the blades of an aperture around each pixel of that image with `dof3d_gather`, what lies behind apart from what spreads in front of it, join the points of that gather into even discs with `dof3d_fill`, and lay both over the light of the view with `dof3d_combine`. The program `motion3d` blurs each pixel along the motion of what it shows, and `radial3d` blurs each pixel around a center or toward it. Every program also compiles with `stereo`, which draws both eyes of a view of two eyes at once, each in its own layer of the images, and whose depth of field reads the numbers of each eye.
 @include haylen/3d/stereo3d.glsl
 @include haylen/3d/view3d.glsl
 @include haylen/3d/tone3d.glsl
@@ -85,9 +85,8 @@ void main() {
 }
 @end
 
-@fs dof3d_coc_fs
-@include_block haylen_stereo3d
-// The focus: the mode, 0 for the distance of the settings, 1 for the lens of a physical camera and 2 for a band of the image, the distance in focus in meters and the half width of the sharp band in meters or as a share of the height of the image. The transitions: the meters over which the blur grows in front of the band and behind it, or the share of the height of the image over which it grows away from the band, and the most blur, in pixels of the half image. The lens: its focal length in meters, the width of its aperture in meters and the height of its sensor in meters. The band: its middle as a share of the height of the image from the top. The numbers that place the pixels of the view follow, four rows for each eye in a view of two eyes.
+@block dof3d_focus
+// The focus: the mode, 0 for the distance of the settings, 1 for the lens of a physical camera and 2 for a band of the image, the distance in focus in meters and the half width of the sharp band in meters or as a share of the height of the image. The transitions: the meters over which the blur grows in front of the band and behind it, or the share of the height of the image over which it grows away from the band, and the most blur, in pixels of the half image. The lens: its focal length in meters, the width of its aperture in meters and the height of its sensor in meters. The band: its middle as a share of the height of the image from the top. The images: the size of a pixel of the light in the images of half the size, and the pixels of the depth image that the frame moved the surfaces by for the antialiasing. The numbers that place the pixels of the view follow, four rows for each eye in a view of two eyes.
 layout(binding=0) uniform haylen_dof3d_coc_params {
     vec4 place;
     vec4 view;
@@ -95,6 +94,7 @@ layout(binding=0) uniform haylen_dof3d_coc_params {
     vec4 transitions;
     vec4 lens;
     vec4 band;
+    vec4 images;
 #ifdef HAYLEN_STEREO
     vec4 eye_reconstruction[8];
 #else
@@ -109,29 +109,22 @@ layout(binding=0) uniform haylen_dof3d_coc_params {
 #define view_offsets eye_reconstruction[haylen_eye * 4 + 2]
 #define view_depth eye_reconstruction[haylen_eye * 4 + 3]
 #endif
-layout(binding=0) uniform haylen_layer_texture light_image;
-layout(binding=0) uniform sampler light_sampler;
-@sample_type depth_image depth
-@sampler_type depth_sampler nonfiltering
-layout(binding=1) uniform haylen_layer_texture depth_image;
-layout(binding=1) uniform sampler depth_sampler;
+@end
 
-out vec4 frag_color;
+@block dof3d_measure
+// The place of a point of the light in the depth image, which has the size of the view, since an antialiasing may have made the view smaller than its light.
+vec2 dof3d_depth_place(vec2 point) {
+    return point * view_size.xy / view.xy;
+}
 
-@include_block haylen_expand3d
-@include_block haylen_view3d
-@include_block haylen_camera3d
-
-// The blur of a pixel of the light, in pixels of the half image, below 0 in front of the focus.
-float dof3d_blur(ivec2 pixel) {
+// The blur of a texel of the depth image, in pixels of the half image, below 0 in front of the focus, or the blur of a row of the light for a band of the image.
+float dof3d_blur(ivec2 texel, float row) {
     if (focus.x > 1.5) {
-        float across = abs((place.y + float(pixel.y)) * place.w - band.x);
+        float across = abs((place.y + row) * place.w - band.x);
         return clamp((across - focus.z) / transitions.x, 0.0, 1.0) * transitions.z;
     }
 
-    // The depth has the size of the view, which an antialiasing may have made smaller than its light.
-    ivec2 texel = ivec2((vec2(pixel) + 0.5) * view_size.xy / view.xy);
-    float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(min(texel, ivec2(view_size.xy) - 1)), 0).r;
+    float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(clamp(texel, ivec2(0), ivec2(view_size.xy) - 1)), 0).r;
     float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
     if (focus.x > 0.5) {
         float circle = lens.y * lens.x * (distance - focus.y) / max(distance * (focus.y - lens.x), 1e-6);
@@ -145,83 +138,230 @@ float dof3d_blur(ivec2 pixel) {
     float near_blur = clamp((focus.y - focus.z - distance) / transitions.x, 0.0, 1.0);
     return (far_blur - near_blur) * transitions.z;
 }
+@end
 
+@block dof3d_aperture
+// The share of the radius that the light reaches at an angle through an aperture of straight blades, all of it through a round one, whose blades are 0.
+float dof3d_shape(float angle, float blades) {
+    if (blades < 2.5) {
+        return 1.0;
+    }
+
+    float side = 6.28318531 / blades;
+    return cos(side * 0.5) / cos(mod(angle, side) - side * 0.5);
+}
+
+// The share of the radius of the blur that the last program of the gather spreads its lookups over, which the lookups of the first leave free at the rim.
+const float kFill = 0.17;
+@end
+
+@fs dof3d_coc_fs
+@include_block haylen_stereo3d
+@include_block dof3d_focus
+@sampler_type light_sampler nonfiltering
+layout(binding=0) uniform haylen_layer_texture light_image;
+layout(binding=0) uniform sampler light_sampler;
+@sample_type depth_image depth
+@sampler_type depth_sampler nonfiltering
+layout(binding=1) uniform haylen_layer_texture depth_image;
+layout(binding=1) uniform sampler depth_sampler;
+
+out vec4 frag_color;
+
+@include_block haylen_expand3d
+@include_block haylen_view3d
+@include_block haylen_camera3d
+@include_block dof3d_measure
+
+// A pixel of half the size takes the largest blur of the four pixels it covers and the light of those that share it, so the edge of a sharp surface never mixes into the blurred light around it.
 void main() {
-    ivec2 first = ivec2(gl_FragCoord.xy) * 2;
-    vec2 middle = vec2(first) + 1.0;
-    vec3 color = camera3d_read(light_image, light_sampler, middle, view);
-    float blur = dof3d_blur(first);
-    blur = abs(dof3d_blur(first + ivec2(1, 0))) > abs(blur) ? dof3d_blur(first + ivec2(1, 0)) : blur;
-    blur = abs(dof3d_blur(first + ivec2(0, 1))) > abs(blur) ? dof3d_blur(first + ivec2(0, 1)) : blur;
-    blur = abs(dof3d_blur(first + ivec2(1, 1))) > abs(blur) ? dof3d_blur(first + ivec2(1, 1)) : blur;
-    frag_color = vec4(color, blur);
+    vec2 first = floor(gl_FragCoord.xy) * 2.0 + 0.5;
+    float blurs[4];
+    float chosen = 0.0;
+    for (int index = 0; index < 4; ++index) {
+        vec2 pixel = first + vec2(float(index & 1), float(index >> 1));
+        blurs[index] = dof3d_blur(ivec2(dof3d_depth_place(pixel)), floor(pixel.y));
+        chosen = abs(blurs[index]) > abs(chosen) ? blurs[index] : chosen;
+    }
+
+    vec3 sum = vec3(0.0);
+    float weights = 0.0;
+    for (int index = 0; index < 4; ++index) {
+        float weight = abs(chosen) > 1e-4 ? max(blurs[index] / chosen, 0.0) : 1.0;
+        sum += camera3d_read(light_image, light_sampler, first + vec2(float(index & 1), float(index >> 1)), view) * weight;
+        weights += weight;
+    }
+    frag_color = vec4(sum / weights, chosen);
 }
 @end
 
 @fs dof3d_gather_fs
 @include_block haylen_stereo3d
-// The settings: 1 over the size of the half image, the most blur in its pixels, and the blades of the aperture, 0 for a round one. The light of a pixel takes the light of every pixel of the disc around it whose own blur reaches it, and a pixel behind the focus takes no light from what lies behind it unless it is blurred too, so a sharp edge stays sharp in front of a blurred background.
+// The settings: 1 over the size of the half image, the most blur in its pixels, and the blades of the aperture, 0 for a round one. The program writes what lies behind the front of each pixel, with the pixels that its blur reaches in the alpha, and the light in front of the focus that spreads over the pixel, premultiplied by the share that it covers.
 layout(binding=0) uniform dof3d_gather_params {
     vec4 settings;
 };
+@sampler_type coc_sampler nonfiltering
 layout(binding=0) uniform haylen_layer_texture coc_image;
 layout(binding=0) uniform sampler coc_sampler;
 
-out vec4 frag_color;
+layout(location=0) out vec4 frag_back;
+layout(location=1) out vec4 frag_front;
 
-const int kSamples = 48;
-const float kGoldenAngle = 2.39996323;
+@include_block dof3d_aperture
 
-void main() {
-    vec2 at = gl_FragCoord.xy;
-    vec4 center = textureLod(haylen_layer_sampler(coc_image, coc_sampler), haylen_layer_point(at * settings.xy), 0.0);
-    float own = abs(center.a);
-    vec3 sum = center.rgb;
-    float weight = 1.0;
-    float reached = own;
-    for (int index = 0; index < kSamples; ++index) {
-        float angle = float(index) * kGoldenAngle;
-        float radius = sqrt((float(index) + 0.5) / float(kSamples)) * settings.z;
-        if (settings.w > 2.5) {
-            float side = 6.28318531 / settings.w;
-            radius *= cos(side * 0.5) / cos(mod(angle, side) - side * 0.5);
-        }
-        vec4 other = textureLod(haylen_layer_sampler(coc_image, coc_sampler), haylen_layer_point((at + vec2(cos(angle), sin(angle)) * radius) * settings.xy), 0.0);
-        float spread = other.a < center.a ? abs(other.a) : min(abs(other.a), own);
-        float share = clamp(spread - radius + 1.0, 0.0, 1.0);
-        sum += other.rgb * share;
-        weight += share;
-        if (other.a < 0.0 && share > 0.0) {
-            reached = max(reached, abs(other.a));
+// The rings of lookups, of which each has 8 more than the one inside it, and the small ring that shares the weight of the middle, which finds what a little blur in front of the focus spreads.
+const int kRings = 3;
+const float kInner = 0.12;
+const float kInnerWeight = 1.0 / 9.0;
+
+// The light in front of the focus with its weight, the largest of its blurs, and the light behind it with its weight.
+vec4 front_light;
+float front_blur;
+vec4 back_light;
+
+float dof3d_reaches(float blur, float radius) {
+    return clamp(blur - radius + 1.0, 0.0, 1.0) * clamp(blur, 0.0, 1.0);
+}
+
+// Takes the light of a lookup: in front of the focus where its blur reaches the pixel, and behind it where its blur reaches the pixel too, so a sharp surface gives none, or for a pixel in front of the focus wherever the lookup lies behind that front.
+void dof3d_take(float blur, float angle, float radius, float weight) {
+    float away = radius * (1.0 - kFill) * dof3d_shape(angle, settings.w);
+    vec4 other = textureLod(haylen_layer_sampler(coc_image, coc_sampler), haylen_layer_point((gl_FragCoord.xy + vec2(cos(angle), sin(angle)) * away) * settings.xy), 0.0);
+    float front = dof3d_reaches(-other.a, radius) * weight;
+    front_light += vec4(other.rgb, 1.0) * front;
+    front_blur = front > 0.0 ? max(front_blur, -other.a) : front_blur;
+
+    float back = blur < -0.5 ? step(-0.5, other.a) : dof3d_reaches(other.a, radius);
+    back_light += vec4(other.rgb, 1.0) * back * weight;
+}
+
+void dof3d_take_rings(float blur, float radius) {
+    for (int ring = 1; ring <= kRings; ++ring) {
+        int count = ring * 8;
+        for (int index = 0; index < count; ++index) {
+            dof3d_take(blur, 6.28318531 * float(index) / float(count), radius * float(ring) / float(kRings), 1.0);
         }
     }
-    frag_color = vec4(sum / weight, clamp(reached - 0.5, 0.0, 1.0));
+}
+
+// The share of the weight of all lookups that a blur reaches.
+float dof3d_expected(float blur, float radius) {
+    float sum = kInnerWeight + 8.0 * kInnerWeight * clamp(blur - kInner * radius + 1.0, 0.0, 1.0);
+    for (int ring = 1; ring <= kRings; ++ring) {
+        sum += float(ring * 8) * clamp(blur - radius * float(ring) / float(kRings) + 1.0, 0.0, 1.0);
+    }
+    return sum;
+}
+
+void main() {
+    vec4 center = textureLod(haylen_layer_sampler(coc_image, coc_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0);
+    float most = settings.z;
+    float own = abs(center.a);
+
+    // The lookups over the most blur find everything in front of the focus that spreads over the pixel. The light of the pixel itself counts behind the front only where nothing else does.
+    front_light = vec4(0.0);
+    front_blur = max(-center.a, 0.0);
+    back_light = vec4(center.rgb, 1.0) * 1e-4;
+    dof3d_take(center.a, 0.0, 0.0, kInnerWeight);
+    for (int index = 0; index < 8; ++index) {
+        dof3d_take(center.a, 0.78539816 * float(index), most * kInner, kInnerWeight);
+    }
+    dof3d_take_rings(center.a, most);
+    float covered = clamp(front_light.a / dof3d_expected(front_blur, most), 0.0, 1.0);
+    vec4 front = vec4(front_light.rgb / max(front_light.a, 1e-4), 1.0) * covered;
+    float reach = max(own, front_blur);
+
+    // A pixel of a smaller blur gathers over its own disc, which the lookups over the most blur would find only a few points of.
+    if (own > 0.5 && own < most * 0.95) {
+        float share = center.a < 0.0 ? clamp((own / front_blur - 0.6) / 0.3, 0.0, 1.0) : 0.0;
+        front_light = vec4(0.0);
+        back_light = vec4(center.rgb, 1.0) * 1e-4;
+        dof3d_take(center.a, 0.0, 0.0, 1.0);
+        dof3d_take_rings(center.a, own);
+        front = mix(front, front_light / float(1 + 4 * kRings * (kRings + 1)), share);
+    }
+    frag_back = vec4(back_light.rgb / back_light.a, reach);
+    frag_front = front;
+}
+@end
+
+@fs dof3d_fill_fs
+@include_block haylen_stereo3d
+// The settings of the gather. A small disc of 8 lookups around each pixel, a share of the blur that reaches it, joins the points that the gather leaves of a bright light into an even disc.
+layout(binding=0) uniform dof3d_fill_params {
+    vec4 settings;
+};
+layout(binding=0) uniform haylen_layer_texture back_image;
+layout(binding=0) uniform sampler back_sampler;
+layout(binding=1) uniform haylen_layer_texture front_image;
+layout(binding=1) uniform sampler front_sampler;
+
+layout(location=0) out vec4 frag_back;
+layout(location=1) out vec4 frag_front;
+
+@include_block dof3d_aperture
+
+void main() {
+    vec4 back = textureLod(haylen_layer_sampler(back_image, back_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0);
+    vec4 front = textureLod(haylen_layer_sampler(front_image, front_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0);
+    float reach = back.a * kFill;
+    for (int index = 0; index < 8; ++index) {
+        float angle = 0.78539816 * (float(index) + 0.5);
+        vec2 place = (gl_FragCoord.xy + vec2(cos(angle), sin(angle)) * reach * dof3d_shape(angle, settings.w)) * settings.xy;
+        back += textureLod(haylen_layer_sampler(back_image, back_sampler), haylen_layer_point(place), 0.0);
+        front += textureLod(haylen_layer_sampler(front_image, front_sampler), haylen_layer_point(place), 0.0);
+    }
+    frag_back = back / 9.0;
+    frag_front = front / 9.0;
 }
 @end
 
 @fs dof3d_combine_fs
 @include_block haylen_stereo3d
-layout(binding=0) uniform dof3d_combine_params {
-    vec4 place;
-    vec4 view;
-    vec4 settings;
-};
+@include_block dof3d_focus
 @sampler_type light_sampler nonfiltering
 layout(binding=0) uniform haylen_layer_texture light_image;
 layout(binding=0) uniform sampler light_sampler;
-layout(binding=1) uniform haylen_layer_texture blur_image;
-layout(binding=1) uniform sampler blur_sampler;
+@sample_type depth_image depth
+@sampler_type depth_sampler nonfiltering
+layout(binding=1) uniform haylen_layer_texture depth_image;
+layout(binding=1) uniform sampler depth_sampler;
+layout(binding=2) uniform haylen_layer_texture back_image;
+layout(binding=2) uniform sampler back_sampler;
+layout(binding=3) uniform haylen_layer_texture front_image;
+layout(binding=3) uniform sampler front_sampler;
 
 out vec4 frag_color;
 
 @include_block haylen_expand3d
+@include_block haylen_view3d
 @include_block haylen_camera3d
+@include_block dof3d_measure
 
+// The share of the blurred light in a pixel, from the texels of the depth image around the place where the frame drew the pixel. The antialiasing moves that place in every frame, so the texels weigh by how near they lie, which keeps the edge of a sharp surface still, and a pixel that such an edge crosses keeps its sharp light.
+float dof3d_share() {
+    vec2 around = dof3d_depth_place(gl_FragCoord.xy) + images.zw - 0.5;
+    ivec2 texel = ivec2(floor(around));
+    vec2 way = around - floor(around);
+    float row = floor(gl_FragCoord.y);
+    float sum = 0.0;
+    for (int index = 0; index < 4; ++index) {
+        ivec2 corner = ivec2(index & 1, index >> 1);
+        vec2 near = mix(1.0 - way, way, vec2(corner));
+        sum += clamp(abs(dof3d_blur(texel + corner, row)), 0.0, 1.0) * near.x * near.y;
+    }
+    return clamp(sum * 2.0 - 1.0, 0.0, 1.0);
+}
+
+// Each pixel of the view takes the light behind the front by its own blur, measured at the size of the view, so what lies in focus keeps its exact edge, and then the light in front of the focus that spreads over it.
 void main() {
     vec4 light = texelFetch(haylen_layer_sampler(light_image, light_sampler), haylen_layer_texel(ivec2(gl_FragCoord.xy)), 0);
-    vec4 blurred = textureLod(haylen_layer_sampler(blur_image, blur_sampler), haylen_layer_point(gl_FragCoord.xy * settings.xy), 0.0);
     vec3 color = view.w > 0.5 ? haylen_expand_light(light.rgb) : light.rgb;
-    frag_color = vec4(camera3d_store(mix(color, blurred.rgb, blurred.a), view), light.a);
+    vec3 back = textureLod(haylen_layer_sampler(back_image, back_sampler), haylen_layer_point(gl_FragCoord.xy * images.xy), 0.0).rgb;
+    vec4 front = textureLod(haylen_layer_sampler(front_image, front_sampler), haylen_layer_point(gl_FragCoord.xy * images.xy), 0.0);
+    vec3 blurred = mix(color, back, dof3d_share()) * (1.0 - front.a) + front.rgb;
+    frag_color = vec4(camera3d_store(blurred, view), light.a);
 }
 @end
 
@@ -301,12 +441,14 @@ void main() {
 @program lens3d stereo3d_vs lens3d_fs
 @program dof3d_coc stereo3d_vs dof3d_coc_fs
 @program dof3d_gather stereo3d_vs dof3d_gather_fs
+@program dof3d_fill stereo3d_vs dof3d_fill_fs
 @program dof3d_combine stereo3d_vs dof3d_combine_fs
 @program motion3d stereo3d_vs motion3d_fs
 @program radial3d stereo3d_vs radial3d_fs
 @variants lens3d [stereo]
 @variants dof3d_coc [stereo]
 @variants dof3d_gather [stereo]
+@variants dof3d_fill [stereo]
 @variants dof3d_combine [stereo]
 @variants motion3d [stereo]
 @variants radial3d [stereo]

@@ -44,10 +44,14 @@ class ScreenPass3D final {
     // Draws the pipeline over the whole image of the attachment, `width` by `height` pixels, in a pass of its own of the count of views, which draws the layers of the attachment from its layer on.
     static void draw(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const std::byte> settings, std::string_view label, int views = 1);
 
+    // Draws as the other `draw` does into every attachment of `colors`, one for each output of the program.
+    static void draw(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const std::byte> settings, std::string_view label, int views = 1);
+
     // Draws as `draw` does with every block of `uniforms` at its slot besides slot 1, which holds the turn of the vertex stage.
     static void drawUniforms(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views = 1);
 
   private:
+    static void drawInto(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views);
     [[nodiscard]] static std::uint64_t getKey(std::uint64_t index, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering) noexcept;
     [[nodiscard]] static gpu::Device::Blend getBlend(Layering layering) noexcept;
 
