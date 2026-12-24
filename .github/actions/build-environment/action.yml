@@ -52,6 +52,12 @@ runs:
       with:
         python-version-file: .python-version
 
+    # A runner of Windows keeps the folder of the user and the workspace on two disks, and uv links the files of a package from its cache only within one disk, so its cache takes the disk of the workspace there.
+    - name: Keep the cache of uv on the disk of the workspace
+      if: runner.os == 'Windows' && runner.environment == 'github-hosted'
+      shell: bash
+      run: echo "UV_CACHE_DIR=$RUNNER_TEMP\\uv-cache" >> "$GITHUB_ENV"
+
     # The tooling is a package that uv runs from the lock of the repository, with the Python that `.python-version` pins, and its locked development group brings CMake, Ninja and clang-format to every command that runs through it.
     - name: Set up uv
       uses: astral-sh/setup-uv@v10.3.3

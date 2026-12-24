@@ -1,0 +1,35 @@
+name: Player app
+description: Builds an app for the desktop player of the SDK of the run, which stages its package and builds the native libraries and the engine parts of its plugins, and names the paths of the result, so a job plays the app with a player of the SDK. A build that fails leaves its error in the log of the job.
+
+inputs:
+  app:
+    description: The folder of the app.
+    required: true
+
+outputs:
+  player:
+    description: The desktop player of the SDK, next to which the headless player lies.
+    value: ${{ steps.build.outputs.player }}
+  native:
+    description: The folder of the native libraries, which the option "--native" of the player takes.
+    value: ${{ steps.build.outputs.native }}
+  plugins:
+    description: The list of the engine parts, which the option "--plugins" of the player takes.
+    value: ${{ steps.build.outputs.plugins }}
+  package:
+    description: The staged package of the app.
+    value: ${{ steps.build.outputs.package }}
+
+runs:
+  using: composite
+  steps:
+    # The command writes its one JSON document, the result or the error, into a file, so a build that failed prints the file.
+    - name: Build the app for the player
+      id: build
+      shell: bash
+      env:
+        APP: ${{ inputs.app }}
+      run: |
+        document="$RUNNER_TEMP/player-app.json"
+        uv run --locked haylen --json --jobs "$JOBS" app build "$APP" --target player > "$document" || { cat "$document"; exit 1; }
+        uv run --locked python "$GITHUB_ACTION_PATH/product.py" < "$document" >> "$GITHUB_OUTPUT"

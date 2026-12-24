@@ -108,14 +108,18 @@ jobs:
         with:
           name: linux-sdk
       - name: Build the test project for the player
-        run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build samples/tests --target player > build/test-project.json
+        id: app
+        uses: ./.github/actions/player-app
+        with:
+          app: samples/tests
       - name: Run the test project
         env:
           HAYLEN_TESTS_SHARD: ${{ matrix.shard }}
-        run: |
-          product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/test-project.json)
-          read -r player native plugins package <<< "$product"
-          "$(dirname "$player")/haylen-headless" --native "$native" --plugins "$plugins" "$package" --frames 60000
+          PLAYER: ${{ steps.app.outputs.player }}
+          NATIVE: ${{ steps.app.outputs.native }}
+          PLUGINS: ${{ steps.app.outputs.plugins }}
+          PACKAGE: ${{ steps.app.outputs.package }}
+        run: '"$(dirname "$PLAYER")/haylen-headless" --native "$NATIVE" --plugins "$PLUGINS" "$PACKAGE" --frames 60000'
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -164,12 +168,17 @@ jobs:
         with:
           targets: player linux
       - name: Build the copy for the player
-        run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build build/tests-prebuilt --target player > build/tests-prebuilt.json
+        id: app
+        uses: ./.github/actions/player-app
+        with:
+          app: build/tests-prebuilt
       - name: Run the test of the engine part on its binaries
-        run: |
-          product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/tests-prebuilt.json)
-          read -r player native plugins package <<< "$product"
-          "$(dirname "$player")/haylen-headless" --native "$native" --plugins "$plugins" "$package" --frames 6000 -- --test PLG-030
+        env:
+          PLAYER: ${{ steps.app.outputs.player }}
+          NATIVE: ${{ steps.app.outputs.native }}
+          PLUGINS: ${{ steps.app.outputs.plugins }}
+          PACKAGE: ${{ steps.app.outputs.package }}
+        run: '"$(dirname "$PLAYER")/haylen-headless" --native "$NATIVE" --plugins "$PLUGINS" "$PACKAGE" --frames 6000 -- --test PLG-030'
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -313,14 +322,18 @@ jobs:
         uses: ./.github/actions/sdk
         with:
           name: macos-sdk
-      # The target `player` stages the package of the test project and builds the native libraries of its plugins for the player of the SDK, which the result names with the player.
       - name: Build the test project for the player
-        run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build samples/tests --target player > build/test-project.json
+        id: app
+        uses: ./.github/actions/player-app
+        with:
+          app: samples/tests
       - name: Run the test project on Metal
-        run: |
-          product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/test-project.json)
-          read -r player native plugins package <<< "$product"
-          "$player" --native "$native" --plugins "$plugins" "$package" --graphics-api metal -- --run-all --section graphics-2d --section graphics-3d --section gameplay-3d --section 2d-and-3d
+        env:
+          PLAYER: ${{ steps.app.outputs.player }}
+          NATIVE: ${{ steps.app.outputs.native }}
+          PLUGINS: ${{ steps.app.outputs.plugins }}
+          PACKAGE: ${{ steps.app.outputs.package }}
+        run: '"$PLAYER" --native "$NATIVE" --plugins "$PLUGINS" "$PACKAGE" --graphics-api metal -- --run-all --section graphics-2d --section graphics-3d --section gameplay-3d --section 2d-and-3d'
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
         if: failure()

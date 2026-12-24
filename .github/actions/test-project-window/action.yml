@@ -13,18 +13,23 @@ runs:
   using: composite
   steps:
     - name: Build the test project for the player
-      shell: bash
-      run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build samples/tests --target player > build/test-project.json
+      id: app
+      uses: ./.github/actions/player-app
+      with:
+        app: samples/tests
 
-    # Every run plays, so a page that fails in the first one hides no failure of the videos. The names end without a line break, whose carriage return on Windows would join the last path.
+    # Every run plays, so a page that fails in the first one hides no failure of the videos.
     - name: Play the test project
       shell: bash
+      env:
+        PLAYER: ${{ steps.app.outputs.player }}
+        NATIVE: ${{ steps.app.outputs.native }}
+        PLUGINS: ${{ steps.app.outputs.plugins }}
+        PACKAGE: ${{ steps.app.outputs.package }}
       run: |
-        product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"], end="")' < build/test-project.json)
-        read -r player native plugins package <<< "$product"
         status=0
         for tests in "--section system" "--test VID-001" "--test VID-002"; do
-          ${{ inputs.display }} "$player" --native "$native" --plugins "$plugins" "$package" -- --run-all --pictures $tests || status=1
+          ${{ inputs.display }} "$PLAYER" --native "$NATIVE" --plugins "$PLUGINS" "$PACKAGE" -- --run-all --pictures $tests || status=1
         done
         exit $status
 
