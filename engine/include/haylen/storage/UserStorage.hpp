@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -23,7 +24,7 @@
 
 namespace haylen::storage {
 
-// Private, writable files of the current user and app. Writes are atomic, and `flush` makes them durable on platforms that buffer storage, such as the browser. A durable write also flushes the file and its folder to the disk before and after it replaces the file, so a loss of power leaves the old file or the new one, never an empty one. Temporary files that a crash left behind go when the storage opens. Every call may run on any thread, and two writes of the same file never mix. A storage whose platform keeps the user data from the app, such as a web page whose user data another tab of the site holds, refuses every call with the sentence of the platform. Each operation has an asynchronous form, which runs on the I/O pool one at a time in the order it was queued and answers on the frame thread, so the frame thread never waits for the disk.
+// Private, writable files of the current user and app. Writes are atomic, and `flush` makes them durable on platforms that buffer storage, such as the browser. A durable write also flushes the file and its folder to the disk before and after it replaces the file, so a loss of power leaves the old file or the new one, never an empty one. Temporary files that a crash left behind go when the storage opens, once they are old enough that no other process still writes them. Every call may run on any thread, and two writes of the same file never mix, also from another process, such as another app of an app group. A storage whose platform keeps the user data from the app, such as a web page whose user data another tab of the site holds, refuses every call with the sentence of the platform. Each operation has an asynchronous form, which runs on the I/O pool one at a time in the order it was queued and answers on the frame thread, so the frame thread never waits for the disk.
 class UserStorage final {
   public:
     enum class Durability : std::uint8_t {
@@ -51,6 +52,8 @@ class UserStorage final {
     [[nodiscard]] std::string readText(std::string_view path) const;
     void write(std::string_view path, std::span<const std::uint8_t> bytes, Durability durability = Durability::Atomic);
     void writeText(std::string_view path, std::string_view text, Durability durability = Durability::Atomic);
+
+    // Removes a file or an empty folder, and returns whether it removed something. Throws `std::runtime_error` for a file that the system keeps, such as one that another program holds on Windows.
     bool remove(std::string_view path);
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const;
     void flush();
@@ -93,6 +96,10 @@ class UserStorage final {
     [[nodiscard]] std::exception_ptr drain();
 
   private:
+    // How old a temporary file is before the storage takes it for one that a crash left behind, since another process may still write a younger one.
+    static constexpr std::chrono::hours kStaleAge{1};
+
+    [[nodiscard]] static std::string makeWriter();
     [[nodiscard]] std::filesystem::path resolve(std::string_view path) const;
 
     // Throws `std::runtime_error` with the sentence of the platform while it keeps the user data from the app.
@@ -107,6 +114,9 @@ class UserStorage final {
     std::filesystem::path root;
     std::function<void()> persist;
     std::string refusalReason;
+
+    // Names the temporary files of this storage apart from those of another process that writes the same folder.
+    std::string writer = makeWriter();
     std::atomic<std::uint64_t> writeCount = 0;
     mutable std::shared_mutex mutex;
     core::SerialQueue operations;

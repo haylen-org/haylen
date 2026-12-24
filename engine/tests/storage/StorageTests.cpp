@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -94,29 +95,15 @@ TEST(UserStorageTest, RemovesStaleTemporaryFilesWhenItOpens) {
         UserStorage storage(jobs, directory.getPath());
         storage.writeText("saves/kept.json", "kept", UserStorage::Durability::Durable);
     }
-    test::TestFiles::write(directory.getPath() / "saves" / "kept.json.7.tmp", "interrupted");
+    const std::filesystem::path stale = directory.getPath() / "saves" / "kept.json.7.tmp";
+    const std::filesystem::path young = directory.getPath() / "saves" / "kept.json.8.tmp";
+    test::TestFiles::write(stale, "interrupted");
+    test::TestFiles::write(young, "still being written");
+    std::filesystem::last_write_time(stale, std::filesystem::file_time_type::clock::now() - std::chrono::hours(2));
     const UserStorage reopened(jobs, directory.getPath());
-    EXPECT_FALSE(std::filesystem::exists(directory.getPath() / "saves" / "kept.json.7.tmp"));
+    EXPECT_FALSE(std::filesystem::exists(stale));
+    EXPECT_TRUE(std::filesystem::exists(young)) << "Another process may still write it, such as another app of an app group.";
     EXPECT_EQ(reopened.readText("saves/kept.json"), "kept");
-}
-
-TEST(UserStorageTest, FailedWriteKeepsThePreviousFile) {
-    const test::TemporaryDirectory directory;
-    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
-    UserStorage storage(jobs, directory.getPath());
-    storage.writeText("save.json", "good");
-
-    // A folder where the temporary file of the second write goes makes that write fail before anything replaces the file, and the cleanup that cannot remove the folder keeps the original error.
-    std::filesystem::create_directories(directory.getPath() / "save.json.2.tmp" / "blocked");
-    std::string error;
-    try {
-        storage.writeText("save.json", "lost");
-    } catch (const std::runtime_error& failure) {
-        error = failure.what();
-    }
-
-    EXPECT_EQ(error, "The storage file \"save.json\" could not be written.");
-    EXPECT_EQ(storage.readText("save.json"), "good");
 }
 
 TEST(UserStorageTest, FailedWritesLeaveNoTemporaryFileAndNameTheRelativePath) {
@@ -143,6 +130,35 @@ TEST(UserStorageTest, FailedWritesLeaveNoTemporaryFileAndNameTheRelativePath) {
 }
 
 #if !defined(_WIN32)
+// A folder that takes no change stops the temporary file of a write before anything replaces the file, and keeps a file from its removal, which no caller may take for a file that was never there.
+TEST(UserStorageTest, FailedWritesAndRemovalsKeepTheFile) {
+    const test::TemporaryDirectory directory;
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UserStorage storage(jobs, directory.getPath());
+    storage.writeText("locked/save.json", "good");
+    const std::filesystem::path locked = directory.getPath() / "locked";
+    std::filesystem::permissions(locked, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+
+    // A user who writes into every folder, such as the superuser, cannot meet the problem.
+    if (std::ofstream(locked / "probe").is_open()) {
+        std::filesystem::permissions(locked, std::filesystem::perms::owner_all);
+        GTEST_SKIP() << "The user writes into folders without permission.";
+    }
+
+    std::vector<std::string> failures;
+    for (const std::function<void()>& call : {std::function<void()>([&] { storage.writeText("locked/save.json", "lost"); }), std::function<void()>([&] { storage.remove("locked/save.json"); })}) {
+        try {
+            call();
+        } catch (const std::runtime_error& failure) {
+            failures.emplace_back(failure.what());
+        }
+    }
+
+    std::filesystem::permissions(locked, std::filesystem::perms::owner_all);
+    EXPECT_EQ(failures, (std::vector<std::string>{"The storage file \"locked/save.json\" could not be written.", "The storage file \"locked/save.json\" could not be removed."}));
+    EXPECT_EQ(storage.readText("locked/save.json"), "good");
+}
+
 TEST(UserStorageTest, RefusesToListAFolderPartly) {
     const test::TemporaryDirectory directory;
     core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};

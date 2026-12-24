@@ -1,8 +1,10 @@
 #include "haylen/storage/UserStorage.hpp"
 
 #include <algorithm>
+#include <format>
 #include <fstream>
 #include <mutex>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -24,6 +26,11 @@ UserStorage::UserStorage(core::JobSystem& owningJobs, std::filesystem::path fold
     removeTemporaryFiles();
 }
 
+std::string UserStorage::makeWriter() {
+    std::random_device random;
+    return std::format("{:08x}{:08x}", random(), random());
+}
+
 const std::filesystem::path& UserStorage::getRoot() const {
     requireAvailable();
     return root;
@@ -35,13 +42,19 @@ void UserStorage::requireAvailable() const {
     }
 }
 
-// A write that a crash interrupted leaves its temporary sibling, which nothing reads, so the storage drops them when it opens.
+// A write that a crash interrupted leaves its temporary sibling, which nothing reads, so the storage drops them when it opens, while a young one may belong to a write of another process.
 void UserStorage::removeTemporaryFiles() noexcept {
     std::error_code error;
     std::vector<std::filesystem::path> stale;
+    const std::filesystem::file_time_type oldest = std::filesystem::file_time_type::clock::now() - kStaleAge;
     for (auto iterator = std::filesystem::recursive_directory_iterator(root, error); !error && iterator != std::filesystem::recursive_directory_iterator(); iterator.increment(error)) {
         std::error_code status;
-        if (iterator->is_regular_file(status) && iterator->path().extension() == ".tmp") {
+        if (!iterator->is_regular_file(status) || iterator->path().extension() != ".tmp") {
+            continue;
+        }
+
+        const std::filesystem::file_time_type written = std::filesystem::last_write_time(iterator->path(), status);
+        if (!status && written < oldest) {
             stale.push_back(iterator->path());
         }
     }
@@ -102,7 +115,7 @@ void UserStorage::write(std::string_view path, std::span<const std::uint8_t> byt
 
     // The data goes to a sibling file first so a crash mid-write never leaves a truncated save behind, and each write has a sibling of its own, so writes of the same file on two threads never mix.
     std::filesystem::path temporary = file;
-    temporary += "." + std::to_string(++writeCount) + ".tmp";
+    temporary += std::format(".{}.{}.tmp", writer, ++writeCount);
     if (!replace(file, temporary, bytes, durability)) {
         std::error_code ignored;
         std::filesystem::remove(temporary, ignored);
@@ -170,7 +183,13 @@ bool UserStorage::remove(std::string_view path) {
     const std::filesystem::path file = resolve(path);
     std::error_code error;
     const std::scoped_lock lock(mutex);
-    return std::filesystem::remove(file, error);
+    const bool removed = std::filesystem::remove(file, error);
+    std::error_code status;
+    if (error && std::filesystem::is_regular_file(file, status)) {
+        throw std::runtime_error("The storage file \"" + std::string(path) + "\" could not be removed.");
+    }
+
+    return removed;
 }
 
 std::vector<std::string> UserStorage::list(std::string_view directory) const {

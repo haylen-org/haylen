@@ -30,7 +30,7 @@ Every path is relative to the storage folder, such as `'data/progress.json'`. Sl
 - An empty path raises `A storage path cannot be empty.`.
 - A path with the `.tmp` extension raises `The storage path "<path>" ends with ".tmp", which the storage keeps for the temporary files of its writes.`.
 
-Every write goes to a temporary sibling file with the `.tmp` extension first. The storage removes the temporary files that a crash left behind when the app starts.
+Every write goes to a temporary sibling file with the `.tmp` extension first. The storage removes the temporary files that a crash left behind when the app starts, once they are more than an hour old, since a younger one may belong to another app that writes the same folder.
 
 ### JSON values
 
@@ -155,7 +155,7 @@ end
 
 #### storage.remove(path)
 
-Deletes the file at `path`, or the folder at `path` when it is empty. Returns `true` when it removed something. A missing path or a folder that still holds files returns `false` and removes nothing.
+Deletes the file at `path`, or the folder at `path` when it is empty. Returns `true` when it removed something. A missing path or a folder that still holds files returns `false` and removes nothing. A file that the system keeps, such as one that another program holds open on Windows, raises `The storage file "<path>" could not be removed.`.
 
 ```lua
 local storage = require('haylen.storage')
@@ -968,6 +968,7 @@ These messages come from the files and their paths.
 | `The storage file "<path>" was not found.` | The file to read does not exist. |
 | `The storage file "<path>" could not be read.` | The system refused to read the file. |
 | `The storage file "<path>" could not be written.` | The write failed, such as over a folder or below a path that names a file. |
+| `The storage file "<path>" could not be removed.` | The system keeps the file, such as one that another program holds open on Windows. |
 | `The storage folder "<directory>" could not be listed, and the file system reported "<reason>".` | A folder below `directory` cannot be read. |
 | `The user storage could not be listed, and the file system reported "<reason>".` | A folder cannot be read while the whole storage is listed. |
 | `The file "<path>" is not valid JSON. Check line <line>, column <column>.` | The file that `storage.readJson` or `storage.readJsonAsync` read is not valid JSON. |
