@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <deque>
+#include <initializer_list>
 #include <iterator>
 #include <memory>
 #include <span>
@@ -194,6 +195,9 @@ class ContractValues final {
     // Makes the client at the index unusable, such as the client of an object that a script released, or of the service that a wrapper of a plugin forwards to once the plugin stopped.
     static void endObject(lua_State* L, int index);
 
+    // Ends the client of an object that a script hands over, whose receiver releases it, so a later use is an error that names the receiver, a text that lasts as long as the program. The path names the fields that lead from the table at the index to the object, or is empty for the value itself, and a value that is no client stays as it is.
+    static void handOver(lua_State* L, int index, std::initializer_list<const char*> path, const char* receiver);
+
     // Raises the error of a value that is neither the client of an interface nor a table that implements it, and so never returns. The refusal is the sentence that says why no table implements the interface, or empty for one that tables implement.
     static int refuseObject(lua_State* L, int index, std::string_view interfaceName, std::string_view refusal = {});
 
@@ -204,6 +208,8 @@ class ContractValues final {
     struct ObjectData {
         HaylenObject object{};
         bool ended = false;
+        // Whom the object belongs to once a script handed it over.
+        const char* receiver = nullptr;
     };
 
     struct CallbackData {

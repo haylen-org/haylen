@@ -83,6 +83,8 @@ class ScenesService final : public ScenesProvider {
 
     // Takes the scene back, or returns null for a missing scene or a scene of another implementation, and releases the object of a scene that is there.
     [[nodiscard]] static std::shared_ptr<core::Scene> takeScene(SceneClient scene) noexcept;
+
+    // Returns the scene of the engine behind an object, which stays with the caller.
     [[nodiscard]] static std::shared_ptr<core::Scene> requireScene(SceneClient scene);
 
     // Takes back the custom transition and the loading view of a change and releases their objects.

@@ -398,8 +398,9 @@ MixerClient::PanningModel MixerService::getBusPanningModel(HaylenHandle bus) {
 }
 
 void MixerService::addBusEffect(HaylenHandle bus, EffectClient effect) {
-    const Mixer::BusId target = requireBus(bus);
+    // The mixer takes the effect first, so a call that names no bus releases it too.
     std::shared_ptr<Effect> added = takeEffect(effect);
+    const Mixer::BusId target = requireBus(bus);
     refuseInvalid([&] { getMixer().addBusEffect(target, std::move(added)); });
 }
 

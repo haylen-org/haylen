@@ -297,6 +297,25 @@ class LuaValues:
         """Whether whoever receives an object of the interface lets it go once with its function `release`."""
         return any(function["name"] == "release" and not function["parameters"] for function in holder.get("functions", []))
 
+    def taken(self, context: str, owner: str | None, parsed: ContractType, marked: bool) -> list[tuple[str, ...]]:
+        """The objects of an argument that its call takes over, each by the path of its field through the structs of the argument, which is empty for the argument itself."""
+        if marked:
+            return [()]
+        if parsed.kind != "struct":
+            return []
+        entry = self.entry(context, owner, parsed)
+        found = []
+        for field in entry.data["fields"]:
+            inner = self.taken(entry.context, entry.owner, LuaValues.parse(field["type"]), "taken" in field)
+            found += [(field["name"], *path) for path in inner]
+        return found
+
+    @staticmethod
+    def hand_over(index: str, path: tuple[str, ...], receiver: str) -> str:
+        """The statement that ends the client of an object that a script handed over, where `receiver` tells whom the object belongs to from then on."""
+        fields = ", ".join(LuaValues.literal(field) for field in path)
+        return f"haylen::lua::ContractValues::handOver(L, {index}, {{{fields}}}, {LuaValues.literal(receiver)});"
+
     def object_helper(self, context: str, owner: str | None, parsed: ContractType) -> str:
         """Writes the helper that reads the client of an object of an interface, or a table that becomes a provider of the interface when Lua can implement it, which the storage keeps."""
         entry = self.entry(context, owner, parsed)

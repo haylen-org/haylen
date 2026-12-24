@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f5fb5a35c14bea174da66896c06ad10883b8f9e325d5cee390012871b1c12266`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3783419a9feac8eced228e4ea6396748b05a1663bbc4d15b2287bc7d489e069d`.
 #pragma once
 
 #include <exception>
@@ -121,10 +121,9 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
     }
 
     void pushScene(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) override {
-        haylen::lua::ContractValues::Lent lent;
         // clang-format off
         runMethod("pushScene", [&](lua_State* L) {
-            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene", &lent);
+            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene");
             pushScenesScenesChange(L, options);
             callMethod(L, 2, 0);
         });
@@ -132,10 +131,9 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
     }
 
     void replaceScene(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) override {
-        haylen::lua::ContractValues::Lent lent;
         // clang-format off
         runMethod("replaceScene", [&](lua_State* L) {
-            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene", &lent);
+            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene");
             pushScenesScenesChange(L, options);
             callMethod(L, 2, 0);
         });
@@ -153,10 +151,9 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
     }
 
     void preload(haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) override {
-        haylen::lua::ContractValues::Lent lent;
         // clang-format off
         runMethod("preload", [&](lua_State* L) {
-            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene", &lent);
+            haylen::lua::ContractValues::pushObject(L, scene.getObject(), "haylen.scenes.Scene");
             pushScenesScenesChange(L, options);
             callMethod(L, 2, 0);
         });
@@ -201,6 +198,7 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
             haylen::lua::Stack::push(L, index);
             callMethod(L, 1, 1);
             result = lua_isnoneornil(L, -1) ? haylen::scenes::SceneClient() : readScenesSceneObject(L, -1);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"getScene\" of \"haylen.scenes.Scenes\", which the function returned it to");
         });
         // clang-format on
         return result;
@@ -229,6 +227,7 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
             pushScenesScenesEffectOptions(L, options);
             callMethod(L, 2, 1);
             result = lua_isnoneornil(L, -1) ? haylen::scenes::TransitionClient() : readScenesTransitionObject(L, -1);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"makeEffect\" of \"haylen.scenes.Scenes\", which the function returned it to");
         });
         // clang-format on
         return result;

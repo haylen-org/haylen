@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a85a95b8e0d9e667914ebe4ea977a0712eef09dbad6c477f8c9e4e370fd1aa3d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `916fb5ade5128cfe7f264823cfebf77e9a4dc0d1366144ab1e1b1d48d0732dc3`.
 #pragma once
 
 #include <array>
@@ -69,6 +69,7 @@ class ScriptedRuntimeProvider final : public haylen::xr::RuntimeProvider, public
             haylen::lua::ContractValues::pushObject(L, tracking.getObject(), "haylen.xr.Tracking", &lent);
             callMethod(L, 3, 1);
             result = readXrSessionObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"open\" of \"haylen.xr.Runtime\", which the function returned it to");
         });
         // clang-format on
         return result;

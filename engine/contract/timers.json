@@ -32,7 +32,8 @@
               "name": "parent",
               "type": "object<core.ProcessModeSource>",
               "optional": true,
-              "documentation": "The mode that a timer of the mode `inherit` follows, such as the mode of the scene that owns it, which the timer releases once it ended, also when the call fails, or none for a timer without a parent."
+              "taken": true,
+              "documentation": "The mode that a timer of the mode `inherit` follows, such as the mode of the scene that owns it, which the service releases once the timer ended, or none for a timer without a parent."
             },
             {
               "name": "unscaled",

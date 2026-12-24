@@ -177,7 +177,7 @@ class LuaProviderWriter:
         for parameter in function["parameters"]:
             parsed = LuaValues.parse(parameter["type"])
             cpp = values.cpp_type(context, owner, parsed)
-            lends = lends or parsed.kind in ("object", "sink")
+            lends = lends or (parsed.kind in ("object", "sink") and "taken" not in parameter)
             by_reference = parsed.kind in ("struct", "mat3", "mat4", *ContractType.VARIANTS)
             parameters.append(f"const {cpp}& {parameter['name']}" if by_reference else f"{cpp} {parameter['name']}")
         member = None
@@ -191,7 +191,11 @@ class LuaProviderWriter:
         qualifier = "" if fails else " noexcept"
         head = f"    {nodiscard}{result_type} {name}({', '.join(parameters)}){qualifier} override {{"
 
-        statements = [values.push(context, owner, LuaValues.parse(parameter["type"]), parameter["name"], "lent" if lends else None) for parameter in function["parameters"]]
+        statements = []
+        for parameter in function["parameters"]:
+            # A call lends its objects until it returns, besides the ones that it hands over, which the script keeps until it releases them or hands them on.
+            lent = "lent" if lends and "taken" not in parameter else None
+            statements.append(values.push(context, owner, LuaValues.parse(parameter["type"]), parameter["name"], lent))
         completes = returned is None and bool(function["parameters"]) and LuaValues.parse(function["parameters"][-1]["type"]).kind == "callback"
         if completes:
             failure = self.failure(context, owner, LuaValues.parse(function["parameters"][-1]["type"]), values)
@@ -209,6 +213,9 @@ class LuaProviderWriter:
             else:
                 local = "result"
                 statements.append(f"result = {value};")
+            if returned.kind == "object" and LuaValues.releases(values.entry(context, owner, returned).data):
+                qualified = ContractNames.qualified(context, None, owner)
+                statements.append(LuaValues.hand_over("-1", (), f'the caller of "{name}" of "{qualified}", which the function returned it to'))
 
         run = ["// clang-format off", f'runMethod("{name}", [&](lua_State* L) {{', *[f"    {statement}" for statement in statements], "});", "// clang-format on"]
         lines = [head]

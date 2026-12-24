@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `742a5685d05ac568b05a7ffdc5685f702e18f5f2501686e2b63a235011d1026a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `617e0bf2c3b8462301bc9ca55ea9600ba2cdc401110007d84603ee945cb6c39a`.
 #pragma once
 
 #include <cstddef>
@@ -39,6 +39,7 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
             pushNetMatchmakerLobbyOptions(L, options);
             callMethod(L, 2, 1);
             result = readNetLobbyObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"hostLobby\" of \"haylen.net.Matchmaker\", which the function returned it to");
         });
         // clang-format on
         return result;
@@ -52,6 +53,7 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
             haylen::lua::ContractValues::pushCallback(L, events, &callNetLobbyEvent);
             callMethod(L, 2, 1);
             result = readNetLobbyObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"joinLobby\" of \"haylen.net.Matchmaker\", which the function returned it to");
         });
         // clang-format on
         return result;

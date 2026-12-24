@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `adbb1997c3dc4fe8bcc1bbadc64b3b79209d8c8038f065304bd95e85a64fe94e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac8599fe24305f47a9a27221239c1ef56a1b33993031800c9570f13d31ac5e0b`.
 #pragma once
 
 #include <lua.hpp>
@@ -37,6 +37,7 @@ class ScriptedSocketsProvider final : public haylen::platform::SocketsProvider, 
             haylen::lua::ContractValues::pushCallback(L, events, &callPlatformSocketsEvent);
             callMethod(L, 4, 1);
             result = readPlatformSocketConnectionObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"connect\" of \"haylen.platform.Sockets\", which the function returned it to");
         });
         // clang-format on
         return result;

@@ -148,7 +148,8 @@
             {
               "name": "file",
               "type": "object<io.PackageReader>",
-              "documentation": "The file, which the type reads in ranges during the call and releases once it is done with it."
+              "taken": true,
+              "documentation": "The file, which the type reads in ranges during the call."
             },
             {
               "name": "request",
@@ -240,7 +241,8 @@
             {
               "name": "file",
               "type": "object<io.PackageReader>",
-              "documentation": "The changed file, which the asset reads during the call and releases once it is done with it."
+              "taken": true,
+              "documentation": "The changed file, which the asset reads during the call."
             },
             {
               "name": "request",

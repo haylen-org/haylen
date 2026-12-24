@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `91c885fca42bfec2db8e55c52adf1f5ff7c10a5ca76c8d5e6402a9ef8c32524a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2fe271462abcc181918132c1a66e0645bffe70f8a4d08b2e1cabdbaaef6dd5b6`.
 #pragma once
 
 #include <exception>
@@ -53,6 +53,7 @@ class ScriptedNativeViewsProvider final : public haylen::platform::NativeViewsPr
             haylen::lua::Stack::push(L, output);
             callMethod(L, 1, 1);
             result = readPlatformNativeOverlayObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"openOverlay\" of \"haylen.platform.NativeViews\", which the function returned it to");
         });
         // clang-format on
         return result;
@@ -66,6 +67,7 @@ class ScriptedNativeViewsProvider final : public haylen::platform::NativeViewsPr
             pushPlatformNativeViewsOptions(L, options);
             callMethod(L, 2, 1);
             result = readPlatformNativeViewObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"create\" of \"haylen.platform.NativeViews\", which the function returned it to");
         });
         // clang-format on
         return result;

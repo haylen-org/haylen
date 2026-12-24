@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `54f2e8f8f0783baa205cc34f48bae6dd79c52df2cbce5f5c8e6aaa68ce81d733`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cc4898ab547cef5febe3e385e38f4bdcdc0e78676822685d57f07aac8cf29713`.
 #pragma once
 
 #include <lua.hpp>
@@ -35,6 +35,7 @@ class ScriptedPeerConnectionsProvider final : public haylen::platform::PeerConne
             haylen::lua::ContractValues::pushCallback(L, events, &callPlatformPeerConnectionsEvent);
             callMethod(L, 2, 1);
             result = readPlatformPeerConnectionObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"open\" of \"haylen.platform.PeerConnections\", which the function returned it to");
         });
         // clang-format on
         return result;

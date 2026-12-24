@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `346947e6e48fa500c81fd22d665075f9540f2a23c061db7c0c2bcc5bc4a73f3a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f64c7697e01cc89f5d913386c0cdac6a110ddcdd744e0fb94839dfee65e04f34`.
 #pragma once
 
 #include <lua.hpp>
@@ -36,6 +36,7 @@ class ScriptedTransportProvider final : public haylen::net::TransportProvider, p
             haylen::lua::VariantConverter::push(L, options);
             callMethod(L, 2, 1);
             result = readNetPeerObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"open\" of \"haylen.net.Transport\", which the function returned it to");
         });
         // clang-format on
         return result;

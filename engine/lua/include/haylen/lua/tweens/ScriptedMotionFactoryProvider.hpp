@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `122049fbeaa99f984cbff1308f05d9a93b13cbb1fa341c40fe16dfd56ac78f89`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `06be28e215513aa797bc9676a5e965f70eeefe383822f0f663a60b7575df1dbe`.
 #pragma once
 
 #include <lua.hpp>
@@ -35,6 +35,7 @@ class ScriptedMotionFactoryProvider final : public haylen::tweens::MotionFactory
             haylen::lua::VariantConverter::push(L, parameters);
             callMethod(L, 1, 1);
             result = readTweensMotionObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"make\" of \"haylen.tweens.MotionFactory\", which the function returned it to");
         });
         // clang-format on
         return result;

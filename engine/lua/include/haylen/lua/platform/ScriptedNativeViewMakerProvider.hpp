@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `effda2fcdfe55fa2ef8d009bb1564bc94e08e178c97e5d583e765f122e6a238d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a44a0dfdcf351e6f686880f5693aaa006dc69a99edbd8096c927a9f4dd4155e6`.
 #pragma once
 
 #include <lua.hpp>
@@ -37,6 +37,7 @@ class ScriptedNativeViewMakerProvider final : public haylen::platform::NativeVie
             haylen::lua::ContractValues::pushCallback(L, events, &callPlatformNativeViewsEvent);
             callMethod(L, 2, 1);
             result = readPlatformNativeViewContentObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"make\" of \"haylen.platform.NativeViewMaker\", which the function returned it to");
         });
         // clang-format on
         return result;

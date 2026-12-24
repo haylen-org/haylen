@@ -145,8 +145,10 @@ class ReferenceWriter:
 
     @staticmethod
     def value_type(value: dict[str, Any]) -> str:
-        """The type of a field, a parameter or a return, with `or none` after an object that may be missing."""
-        return f"{value['type']} or none" if "optional" in value else value["type"]
+        """The type of a field, a parameter or a return, with `taken` before an object that the receiver of the call takes over and `or none` after one that may be missing."""
+        taken = "taken " if "taken" in value else ""
+        missing = " or none" if "optional" in value else ""
+        return f"{taken}{value['type']}{missing}"
 
     def enum(self, context: str, owner: str | None, enum: dict[str, Any]) -> list[str]:
         local = f"{owner}.{enum['name']}" if owner else enum["name"]

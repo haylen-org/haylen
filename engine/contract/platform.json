@@ -2536,7 +2536,7 @@
           "thread": "any",
           "errors": ["failed", "unsupported"],
           "parameters": [
-            {"name": "file", "type": "object<io.PackageReader>", "documentation": "The reader of the file."},
+            {"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The reader of the file, which the reader of the video releases with itself."},
             {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoder."}
           ],
           "returns": {"type": "object<VideoReader>", "documentation": "The reader, which the caller releases."}

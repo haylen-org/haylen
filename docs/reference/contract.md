@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 334 of the contract.
+The engine follows version 335 of the contract.
 
 ## The context ai
 
@@ -573,7 +573,7 @@ In Lua: Asset types decode their files on the threads of the workers, where Lua 
 | `describe()` | `struct<Description>` | `frame` | None | Returns what the type is, which the registry reads once as the type is added. |
 | `listExtensions(extensions: sink<Extension>)` | Nothing | `frame` | None | Writes the extensions of the files that load as the type into the sink, none for a type that every load names. |
 | `listOptions(options: sink<Option>)` | Nothing | `frame` | None | Writes the options that the loads of the type take into the sink, so the manager refuses any other option before a load starts. |
-| `decode(file: object<io.PackageReader>, request: struct<Asset.Request>)` | `object<Asset>` | `worker` | `invalid`, `failed`, `unsupported` | Decodes the file of a load into an asset, failing with `invalid` for options whose values the type does not take and with `failed` for a file that does not decode. It makes nothing that only the frame thread makes, which `Asset.finalize` does. |
+| `decode(file: taken object<io.PackageReader>, request: struct<Asset.Request>)` | `object<Asset>` | `worker` | `invalid`, `failed`, `unsupported` | Decodes the file of a load into an asset, failing with `invalid` for options whose values the type does not take and with `failed` for a file that does not decode. It makes nothing that only the frame thread makes, which `Asset.finalize` does. |
 
 #### The struct `Type.Description` of assets
 
@@ -610,7 +610,7 @@ In Lua: The manager releases an asset on whatever thread its last holder lets go
 | --- | --- | --- | --- | --- |
 | `listDependencies(dependencies: sink<Dependency>)` | Nothing | `frame` | `failed` | Writes the assets that the asset needs into the sink, which load through the cache with their default options before `finalize` runs and stay loaded while it runs, so `finalize` takes them with `Assets.load`, which finds them loaded. |
 | `finalize()` | Nothing | `frame` | `failed` | Makes what only the frame thread makes, such as the objects of the device of the GPU, once before any load hands the asset out. |
-| `reload(file: object<io.PackageReader>, request: struct<Request>)` | Nothing | `frame` | `failed`, `unsupported` | Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails. |
+| `reload(file: taken object<io.PackageReader>, request: struct<Request>)` | Nothing | `frame` | `failed`, `unsupported` | Updates the asset in place from the changed file of a type that reloads, so every holder sees the new content, and keeps it as it was when the call fails. |
 | `getValue()` | `instance` | `frame` | None | Returns the value of the asset, an object of a type that its plugin added to `haylen.core.Types`, which stays usable while the asset lives and which scripts and plugins read and call through the type registry. |
 | `release()` | Nothing | `any` | None | Lets the asset go once nothing holds it. |
 
@@ -731,7 +731,7 @@ In Lua: Decoders read files on the threads of the workers, where Lua never runs,
 | --- | --- | --- | --- | --- |
 | `listExtensions(extensions: sink<Extension>)` | Nothing | `any` | None | Writes the extensions of the files of the format into the sink. |
 | `recognizes(file: object<io.PackageReader>)` | `bool` | `any` | `failed` | Tells from the first bytes of a file whether it belongs to the format, reading only what that needs. |
-| `open(file: object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed` | Opens a file that the decoder recognized and reads its header, failing with `failed` when its data does not decode. |
+| `open(file: taken object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed` | Opens a file that the decoder recognized and reads its header, failing with `failed` when its data does not decode. |
 
 #### The struct `Decoder.Extension` of audio
 
@@ -975,7 +975,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `play(sound: object<Sound>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts a voice of a sound. When every voice is busy, the voice that is not music with the lowest priority stops to make room, and the limit of the sound may stop one of its own voices or start nothing, which answers a voice that already ended. |
 | `playMusic(sound: object<Sound>, options: struct<MusicOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Plays one music track at a time, crossfading from the track before, and returns its voice. Asking for the track that plays keeps its voice and only changes its volume. |
 | `getMusic()` | `object<Sound>` | `frame` | `notFound` | Returns the music track that plays, failing with `notFound` while none plays. |
-| `playStream(stream: object<SoundStream>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts a voice of a live stream, such as the sound of a video or the samples that a script or a plugin pushes, which never ends by itself and plays until it is stopped. A read of the stream that returns fewer frames than the view holds means that the rest has not arrived yet, so the voice plays silence for them and reads again, and the voice never seeks the stream. |
+| `playStream(stream: taken object<SoundStream>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts a voice of a live stream, such as the sound of a video or the samples that a script or a plugin pushes, which never ends by itself and plays until it is stopped. A read of the stream that returns fewer frames than the view holds means that the rest has not arrived yet, so the voice plays silence for them and reads again, and the voice never seeks the stream. |
 | `stopMusic(fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades the music track out and stops it. |
 | `stop(voice: handle<Voice>, fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades a voice out and stops it, which ends it at once. |
 | `stopAll(fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades every voice out and stops it. |
@@ -1255,7 +1255,7 @@ In Lua: Decoders read files on the threads of the workers, where Lua never runs,
 | --- | --- | --- | --- | --- |
 | `add(decoder: object<Decoder>, owner: owner)` | `handle<Decoder>` | `frame` | `invalid`, `stale` | Adds a decoder until its owner ends or it is removed. |
 | `remove(decoder: handle<Decoder>)` | Nothing | `frame` | `stale` | Removes a decoder, while the streams that it opened stay with whoever holds them. |
-| `open(file: object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed`, `unsupported` | Opens a file through the decoder that recognizes it, failing with `unsupported` when none does. |
+| `open(file: taken object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed`, `unsupported` | Opens a file through the decoder that recognizes it, failing with `unsupported` when none does. |
 
 ### `haylen.audio.Session`
 
@@ -3827,7 +3827,7 @@ In Lua: Decoders of video files open files and decode frames on the threads of t
 | --- | --- | --- | --- | --- |
 | `listExtensions(extensions: sink<Extension>)` | Nothing | `any` | None | Writes the extensions of the files of the format into the sink. |
 | `recognizes(file: object<io.PackageReader>)` | `bool` | `any` | `failed` | Tells from the first bytes of a file whether it belongs to the format, reading only what that needs. |
-| `open(file: object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed` | Opens a file that the decoder recognized and reads its header, on a worker of the I/O pool, failing with `failed` when its data does not decode. |
+| `open(file: taken object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed` | Opens a file that the decoder recognized and reads its header, on a worker of the I/O pool, failing with `failed` when its data does not decode. |
 
 #### The struct `VideoDecoder.Extension` of graphics
 
@@ -4298,7 +4298,7 @@ In Lua: Decoders of video files open files and decode frames on the threads of t
 | --- | --- | --- | --- | --- |
 | `add(decoder: object<VideoDecoder>, owner: owner)` | `handle<VideoDecoder>` | `frame` | `invalid`, `stale` | Adds a decoder until its owner ends or it is removed. |
 | `remove(decoder: handle<VideoDecoder>)` | Nothing | `frame` | `stale` | Removes a decoder. |
-| `open(file: object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed`, `unsupported` | Opens a reader of a video file through the decoder that recognizes it, or through the decoders of the platform, on a worker of the I/O pool. A file that no decoder opens fails with `unsupported`, while a decoder that fails keeps its own result. |
+| `open(file: taken object<io.PackageReader>, path: string)` | `object<platform.VideoReader>` | `any` | `failed`, `unsupported` | Opens a reader of a video file through the decoder that recognizes it, or through the decoders of the platform, on a worker of the I/O pool. A file that no decoder opens fails with `unsupported`, while a decoder that fails keeps its own result. |
 
 ## The context graphics2d
 
@@ -11932,7 +11932,7 @@ In Lua: the module `haylen.video` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `open(file: object<io.PackageReader>, path: string)` | `object<VideoReader>` | `any` | `failed`, `unsupported` | Opens a reader of the video file that a package reader reads, on a worker of the I/O pool, so several may open at once. The reader of the video takes the package reader and releases it with itself, and a call that fails releases the package reader at once. |
+| `open(file: taken object<io.PackageReader>, path: string)` | `object<VideoReader>` | `any` | `failed`, `unsupported` | Opens a reader of the video file that a package reader reads, on a worker of the I/O pool, so several may open at once. The reader of the video takes the package reader and releases it with itself, and a call that fails releases the package reader at once. |
 
 ### `haylen.platform.AudioRoute`
 
@@ -13316,12 +13316,12 @@ In Lua: the module `haylen.scene` reaches it.
 | `getTree(scene: handle<Scene>, dimension: u32)` | `u64` | `frame` | `stale`, `notFound`, `invalid` | Returns the key of the tree of the nodes of a dimension in the world of a scene, which the functions of `haylen.nodes.Trees` take. The world makes the tree the first time it is asked for, and it ends with the scene. |
 | `getDepth()` | `u32` | `frame` | None | Counts the scenes of the stack. |
 | `isTransitioning()` | `bool` | `frame` | None | Tells whether a change of the stack plays. |
-| `pushScene(scene: object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Puts a scene that its maker built whole on top of the stack, which covers the scene below, and loads it first when it is not loaded or preloaded. |
-| `replaceScene(scene: object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Puts a scene that its maker built whole in place of the scene on top of the stack, and loads it first when it is not loaded or preloaded. |
+| `pushScene(scene: taken object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Puts a scene that its maker built whole on top of the stack, which covers the scene below, and loads it first when it is not loaded or preloaded. |
+| `replaceScene(scene: taken object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Puts a scene that its maker built whole in place of the scene on top of the stack, and loads it first when it is not loaded or preloaded. |
 | `popTo(level: u32, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `notFound`, `stale`, `unsupported` | Takes scenes off the stack from the top down until the level of scenes remains, and uncovers the scene left on top. A stack with that many scenes or fewer stays as it is. |
-| `preload(scene: object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Starts loading a scene in the background, so a later push or replace of the scene takes it without loading it again. The callback of the options hears how the load ended. |
+| `preload(scene: taken object<Scene>, options: struct<Change>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Starts loading a scene in the background, so a later push or replace of the scene takes it without loading it again. The callback of the options hears how the load ended. |
 | `cancelPreload(scene: object<Scene>)` | Nothing | `frame` | `invalid`, `unsupported` | Unloads a preloaded scene that no change took, stopping its load when it still runs. |
-| `isPreloaded(scene: object<Scene>)` | `bool` | `frame` | `unsupported` | Tells whether a scene is preloaded and no change took it yet. |
+| `isPreloaded(scene: object<Scene>)` | `bool` | `frame` | `invalid`, `unsupported` | Tells whether a scene is preloaded and no change took it yet. |
 | `clear()` | Nothing | `frame` | `failed` | Removes every scene at once, from the top down, together with the scenes still leaving, loading or preloaded, and drops the changes that wait. |
 | `getScene(index: u32)` | `object<Scene> or none` | `frame` | `failed` | Lends the scene at a position of the stack, counted from 0 at the bottom. |
 | `getLoadingViewOpacity()` | `f32` | `frame` | None | Tells how much of the loading view of the change still shows, which falls from 1 to 0 while it fades out. |
@@ -13346,7 +13346,7 @@ How a change of the stack plays.
 | `transition` | `string` | The name of the effect of the transition, or an empty text for a change without one or whose `custom` transition gives it. |
 | `seconds` | `f32` | How long the transition plays, on real time. |
 | `easing` | `string` | The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own. |
-| `custom` | `object<Transition> or none` | A transition that its maker built whole, which takes the place of `transition` and `easing` and which the service releases, or none for a change that names its effect. |
+| `custom` | `taken object<Transition> or none` | A transition that its maker built whole, which takes the place of `transition` and `easing`, or none for a change that names its effect. |
 | `inputDuringChange` | `bool` | Whether the scenes and the action map hear input while the change plays, including the load of the next scene, which a change holds back without it. |
 | `motionReduction` | `enum<core.MotionReduction>` | What the transition does while the system asks for reduced motion, which the change reads when it starts. |
 | `owner` | `owner` | The owner whose end drops the callback of the change, or 0. |
@@ -13358,7 +13358,7 @@ How the next scene of a push or a replace loads, which a caller chains to its ch
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `view` | `object<LoadingView> or none` | The view that shows while the next scene loads, which the service releases, or none for a change that shows the covered frame of the transition or the current scenes. |
+| `view` | `taken object<LoadingView> or none` | The view that shows while the next scene loads, or none for a change that shows the covered frame of the transition or the current scenes. |
 | `delay` | `f32` | The seconds the load runs before the view shows. |
 | `minimumTime` | `f32` | The seconds the view stays once it shows. |
 | `fadeOut` | `f32` | The seconds the view takes to fade out into the covered frame of an effect that covers the screen, where 0 removes it at once. |
@@ -14157,7 +14157,7 @@ How a timer runs.
 | Field | Type | Description |
 | --- | --- | --- |
 | `processMode` | `enum<core.ProcessMode>` | How the timer behaves while the game is paused, where `inherit` follows the `parent`, or counts as `pausable` without one. |
-| `parent` | `object<core.ProcessModeSource> or none` | The mode that a timer of the mode `inherit` follows, such as the mode of the scene that owns it, which the timer releases once it ended, also when the call fails, or none for a timer without a parent. |
+| `parent` | `taken object<core.ProcessModeSource> or none` | The mode that a timer of the mode `inherit` follows, such as the mode of the scene that owns it, which the service releases once the timer ended, or none for a timer without a parent. |
 | `unscaled` | `bool` | Whether the timer counts real time, ignoring the time scale. |
 | `count` | `i32` | How many times a repeating timer fires, or -1 to fire until it is cancelled. A timer that fires once ignores it. |
 | `owner` | `owner` | The owner whose end cancels the timer before it would fire again, or 0. |
@@ -14273,13 +14273,13 @@ In Lua: the module `haylen.tween` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `animate(object: instance, property: string, finished: callback<Finished>, options: struct<Options>)` | `handle<Tween>` | `frame` | `invalid`, `stale`, `unsupported` | Plays a tween of a property of an object from the value of `from` to the value of `to`. The callback is released on the frame thread once the tween ended. |
-| `animateTrack(track: object<TweenTrack>, finished: callback<Finished>, options: struct<Options>)` | `handle<Tween>` | `frame` | `invalid`, `stale`, `unsupported` | Plays a tween that writes its values through a track of the caller, with the timing, the easing and the callbacks of the options, whose `from`, `to`, `interpolator` and `motion` the track replaces and stay empty. The track and the callback are released on the frame thread once the tween ended. |
+| `animateTrack(track: taken object<TweenTrack>, finished: callback<Finished>, options: struct<Options>)` | `handle<Tween>` | `frame` | `invalid`, `stale`, `unsupported` | Plays a tween that writes its values through a track of the caller, with the timing, the easing and the callbacks of the options, whose `from`, `to`, `interpolator` and `motion` the track replaces and stay empty. The track and the callback are released on the frame thread once the tween ended. |
 | `cancel(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Cancels a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call. |
 | `complete(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call. |
 | `pause(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Pauses a tween where it is. |
 | `resume(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Lets a paused tween run again from where it stood. |
 | `cancelTag(tag: string)` | Nothing | `frame` | `failed` | Cancels every tween with the tag. A callback of a tween that fails as it hears the end fails the call. |
-| `play(tween: object<Tween>)` | `handle<Tween>` | `frame` | `invalid`, `unsupported` | Plays a tween that its maker built whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update. |
+| `play(tween: taken object<Tween>)` | `handle<Tween>` | `frame` | `invalid`, `unsupported` | Plays a tween that its maker built whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update. |
 | `overwrite(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `unsupported`, `failed` | Makes a tween the only one that animates its fields, so every other tween gives up the same fields of the same targets and a tween left with nothing to animate is cancelled. |
 | `completeTag(tag: string, options: struct<Completion>)` | Nothing | `frame` | `failed`, `unsupported` | Moves every tween with the tag to its end at once. A callback of a tween that fails as it hears the end fails the call. |
 | `pauseTag(tag: string)` | Nothing | `frame` | `failed` | Pauses every tween with the tag where it is. |
@@ -14323,7 +14323,7 @@ How a tween plays.
 | `repeatCount` | `i32` | How many times the tween repeats after its first loop, or -1 to repeat until it is cancelled. |
 | `loopMode` | `enum<LoopMode>` | How the tween plays its repeats. |
 | `processMode` | `enum<core.ProcessMode>` | How the tween behaves while the game is paused, where `inherit` counts as `pausable`. |
-| `parent` | `object<core.ProcessModeSource> or none` | The mode that a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which the tween releases once it ended, also when the call fails, or none for a tween without a parent. |
+| `parent` | `taken object<core.ProcessModeSource> or none` | The mode that a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which the service releases once the tween ended, or none for a tween without a parent. |
 | `unscaled` | `bool` | Whether the tween plays in real time, ignoring the time scale. |
 | `tag` | `string` | The tag that groups the tween with others for `cancelTag` and `setTimeScale`, or an empty text. |
 | `target` | `owner` | The owner of the object, whose end cancels the tween before it writes into the object again. A value other than 0 is required. |

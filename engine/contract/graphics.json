@@ -323,7 +323,7 @@
           "thread": "any",
           "errors": ["failed"],
           "parameters": [
-            {"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the reader of the video reads in ranges and releases with itself, or the decoder releases when the call fails."},
+            {"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The file, which the reader of the video reads in ranges and releases with itself."},
             {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoder."}
           ],
           "returns": {"type": "object<platform.VideoReader>", "documentation": "The reader of the frames and the sound of the file, which the caller releases."}
@@ -1214,7 +1214,7 @@
           "thread": "any",
           "errors": ["failed", "unsupported"],
           "parameters": [
-            {"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the reader of the video takes and releases with itself, or the call releases when it fails."},
+            {"name": "file", "type": "object<io.PackageReader>", "taken": true, "documentation": "The file, which the reader of the video reads in ranges and releases with itself."},
             {"name": "path", "type": "string", "documentation": "The path of the file in the package, relative to its `content` folder, which names the file in the messages of the decoders."}
           ],
           "returns": {"type": "object<platform.VideoReader>", "documentation": "The reader, which the caller releases."}

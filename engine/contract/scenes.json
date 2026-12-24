@@ -391,7 +391,8 @@
               "name": "custom",
               "type": "object<Transition>",
               "optional": true,
-              "documentation": "A transition that its maker built whole, which takes the place of `transition` and `easing` and which the service releases, or none for a change that names its effect."
+              "taken": true,
+              "documentation": "A transition that its maker built whole, which takes the place of `transition` and `easing`, or none for a change that names its effect."
             },
             {
               "name": "inputDuringChange",
@@ -423,7 +424,8 @@
               "name": "view",
               "type": "object<LoadingView>",
               "optional": true,
-              "documentation": "The view that shows while the next scene loads, which the service releases, or none for a change that shows the covered frame of the transition or the current scenes."
+              "taken": true,
+              "documentation": "The view that shows while the next scene loads, or none for a change that shows the covered frame of the transition or the current scenes."
             },
             {
               "name": "delay",
@@ -621,7 +623,8 @@
             {
               "name": "scene",
               "type": "object<Scene>",
-              "documentation": "The scene, which the service releases, also when the call fails."
+              "taken": true,
+              "documentation": "The scene."
             },
             {
               "name": "options",
@@ -645,7 +648,8 @@
             {
               "name": "scene",
               "type": "object<Scene>",
-              "documentation": "The scene, which the service releases, also when the call fails."
+              "taken": true,
+              "documentation": "The scene."
             },
             {
               "name": "options",
@@ -691,7 +695,8 @@
             {
               "name": "scene",
               "type": "object<Scene>",
-              "documentation": "The scene, which the service releases, also when the call fails."
+              "taken": true,
+              "documentation": "The scene."
             },
             {
               "name": "options",
@@ -712,7 +717,7 @@
             {
               "name": "scene",
               "type": "object<Scene>",
-              "documentation": "The scene, which the service releases. A scene that is not preloaded fails with `invalid`."
+              "documentation": "The scene, which stays with the caller. A scene that is not preloaded fails with `invalid`."
             }
           ]
         },
@@ -721,13 +726,14 @@
           "documentation": "Tells whether a scene is preloaded and no change took it yet.",
           "thread": "frame",
           "errors": [
+            "invalid",
             "unsupported"
           ],
           "parameters": [
             {
               "name": "scene",
               "type": "object<Scene>",
-              "documentation": "The scene, which the service releases."
+              "documentation": "The scene, which stays with the caller."
             }
           ],
           "returns": {

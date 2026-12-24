@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `85896cfbbf29d16a8ed0772daa9112b637fe3c7c4848860742d0a17a4555fe60`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c703e048adb67e5f48192bb0429260df642ffa47bbc7b9a7f26c839099faeba`.
 #pragma once
 
 #include <lua.hpp>
@@ -37,6 +37,7 @@ class ScriptedInputProvider final : public haylen::audio::InputProvider, public 
             haylen::lua::ContractValues::pushObject(L, sink.getObject(), "haylen.audio.Sink", &lent);
             callMethod(L, 2, 1);
             result = readAudioRecordingObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"open\" of \"haylen.audio.Input\", which the function returned it to");
         });
         // clang-format on
         return result;

@@ -9,14 +9,17 @@ namespace haylen::scenes {
 
 SceneObject::SceneObject(std::shared_ptr<core::Scene> lent) noexcept : scene(std::move(lent)) {}
 
-// The receiver owns the lent object from here on and ends it with `release`.
-SceneClient SceneObject::lend(std::shared_ptr<core::Scene> scene) {
+std::unique_ptr<SceneObject> SceneObject::make(std::shared_ptr<core::Scene> scene) {
     if (!scene) {
         throw std::invalid_argument("A scene to lend needs a scene.");
     }
 
-    auto* lent = new SceneObject(std::move(scene));
-    return lent->getClient();
+    return std::unique_ptr<SceneObject>(new SceneObject(std::move(scene)));
+}
+
+// The receiver owns the lent object from here on and ends it with `release`.
+SceneClient SceneObject::lend(std::shared_ptr<core::Scene> scene) {
+    return make(std::move(scene)).release()->getClient();
 }
 
 // The spares take room for every object that was made, so an object that returns to them never allocates.

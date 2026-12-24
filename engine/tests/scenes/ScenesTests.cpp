@@ -306,7 +306,8 @@ TEST_F(ScenesTest, PlaysTheScenesThatTheEngineLends) {
 
     scenes.preload(SceneObject::lend(level), recorded());
     fixture.frames(1);
-    EXPECT_TRUE(scenes.isPreloaded(SceneObject::lend(level)));
+    const std::unique_ptr<SceneObject> asked = SceneObject::make(level);
+    EXPECT_TRUE(scenes.isPreloaded(asked->getClient()));
 
     auto effect = std::make_shared<test::RecordingEffect>(0.5F, 1.0F);
     ScenesClient::Change options = recorded();
@@ -317,7 +318,7 @@ TEST_F(ScenesTest, PlaysTheScenesThatTheEngineLends) {
     scenes.replaceScene(SceneObject::lend(level), options);
     fixture.frames(8, 0.1);
     EXPECT_FALSE(effect->progresses.empty());
-    EXPECT_FALSE(scenes.isPreloaded(SceneObject::lend(level)));
+    EXPECT_FALSE(scenes.isPreloaded(asked->getClient()));
     EXPECT_EQ(scenes.getDepth(), 1U);
 
     scenes.popTo(0, recorded());
@@ -327,7 +328,7 @@ TEST_F(ScenesTest, PlaysTheScenesThatTheEngineLends) {
     EXPECT_EQ(releases, 4);
 }
 
-// The service of the engine refuses the scenes, transitions and views of other implementations, which it cannot run, and releases them and the callback of the change.
+// The service of the engine refuses the scenes, transitions and views of other implementations, which it cannot run, and releases those of a change with its callback, while a question about a scene leaves it with the caller.
 TEST_F(ScenesTest, RefusesTheObjectsOfOtherImplementations) {
     std::vector<std::string> log;
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
@@ -345,14 +346,14 @@ TEST_F(ScenesTest, RefusesTheObjectsOfOtherImplementations) {
     options.next = &loading.header;
     EXPECT_EQ(resultOf([&] { scenes.replaceScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_UNSUPPORTED);
     EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.isPreloaded(foreign.SceneProvider::getClient())); }), HAYLEN_RESULT_UNSUPPORTED);
-    EXPECT_EQ(resultOf([&] { scenes.cancelPreload(SceneObject::lend(menu)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { scenes.cancelPreload(SceneObject::make(menu)->getClient()); }), HAYLEN_RESULT_INVALID);
 
     options = recorded();
     options.transition = "fade";
     options.custom = TransitionObject::lend(std::make_shared<test::RecordingEffect>(0.5F, 1.0F), {});
     EXPECT_EQ(resultOf([&] { scenes.pushScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_INVALID);
 
-    EXPECT_EQ(foreign.releases, 4);
+    EXPECT_EQ(foreign.releases, 3);
     EXPECT_EQ(releases, 4);
     EXPECT_TRUE(endings.empty());
     EXPECT_TRUE(log.empty());

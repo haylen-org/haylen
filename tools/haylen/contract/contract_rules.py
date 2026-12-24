@@ -6,7 +6,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, only an object is marked as one that may be missing, only an object that its receiver releases is marked as taken, a function that returns any other object can fail, scripts call every object that they receive and have to release, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -37,6 +37,7 @@ class ContractRules:
             found += self.type_problems(file, document)
             found += self.kernel_problems(file, document)
             found += ContractRules.optional_problems(file, document, document["context"])
+            found += self.taken_problems(file, document)
             found += self.received_problems(file, document)
             found += self.enum_problems(file, document)
             found += self.member_problems(file, document)
@@ -103,6 +104,49 @@ class ContractRules:
         for value in node.values():
             found += ContractRules.optional_problems(file, value, named)
         return found
+
+    def taken_problems(self, file: str, document: dict[str, Any]) -> list[str]:
+        """The receiver releases a taken object with the `release` of its interface, and only a call hands one over, itself or in a field of the struct that it takes, so a list, a callback, a sink and a result carry none."""
+        found = []
+        context = document["context"]
+        values = [(None, f'the field "{field["name"]}" of "{struct["name"]}"', field) for struct in document.get("structs", []) for field in struct["fields"]]
+        for _, holder in self.description.holders(document):
+            name = holder["name"]
+            for struct in holder.get("structs", []) + holder.get("events", []):
+                values += [(name, f'the field "{field["name"]}" of "{name}.{struct["name"]}"', field) for field in struct["fields"]]
+            for function in holder.get("functions", []):
+                values += [(name, f'the parameter "{parameter["name"]}" of the function "{name}.{function["name"]}"', parameter) for parameter in function["parameters"]]
+        for owner, place, value in values:
+            parsed = ContractType.parse(value["type"])
+            if "taken" in value and not self.is_released(context, owner, parsed):
+                found.append(
+                    f'The file `{file}` marks {place} of the type "{value["type"]}" as "taken", which only an object of an interface with the function "release" is. Remove the mark, or give the interface the function.'
+                )
+        for parsed, text, owner, place in self.description.types_of(document):
+            if parsed is None or (parsed.kind in ("object", "struct") and not place.startswith("the result")):
+                continue
+            carried = parsed.item if parsed.item is not None else parsed
+            if self.hands_over(context, owner, carried.argument):
+                found.append(
+                    f'The file `{file}` gives {place} the type "{text}", whose struct has a field marked as "taken", while only the parameters of a call hand an object over. Remove the mark, or take the struct as a parameter.'
+                )
+        return found
+
+    def is_released(self, context: str, owner: str | None, parsed: ContractType | None) -> bool:
+        """Whether a value is an object that its holder lets go of with `release`."""
+        entry = self.description.resolve(context, owner, parsed.argument or "") if parsed is not None and parsed.kind == "object" else None
+        return entry is not None and any(function["name"] == "release" for function in entry.data["functions"])
+
+    def hands_over(self, context: str, owner: str | None, struct: str | None) -> bool:
+        """Whether a struct has a field marked as taken, itself or in the structs of its fields."""
+        entry = self.description.resolve(context, owner, struct) if struct is not None else None
+        if entry is None or entry.category != "struct":
+            return False
+        for field in entry.data["fields"]:
+            parsed = ContractType.parse(field["type"])
+            if "taken" in field or (parsed is not None and parsed.kind == "struct" and self.hands_over(entry.context, entry.owner, parsed.argument)):
+                return True
+        return False
 
     def received_problems(self, file: str, document: dict[str, Any]) -> list[str]:
         """A script releases an object that a function answers it, or that a table of the script receives in a call, through the client of its interface, which an interface that stays out of Lua lacks."""

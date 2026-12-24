@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0b016b55f6b569ca4a8d9ea164ef6e9f5c88ac5655ef9e5e3c76962f6d02d98b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dee0f6808c8184cf4ed624c634c39e3c57c90c83014627076317ffe0ce781014`.
 #pragma once
 
 #include <cstddef>
@@ -38,6 +38,7 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
             haylen::lua::ContractValues::pushCallback(L, events, &callPlatformWebTransportsEvent);
             callMethod(L, 2, 1);
             result = readPlatformWebTransportConnectionObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"open\" of \"haylen.platform.WebTransports\", which the function returned it to");
         });
         // clang-format on
         return result;

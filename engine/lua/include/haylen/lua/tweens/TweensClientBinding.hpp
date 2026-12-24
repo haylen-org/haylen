@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `80c9c7156a49961d0fde175e1b929e53cb27403de9fd5b353e85be8acbc0614f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b0a3addd8647e9101babcdbf946c2357f66dc81763d838d7638ed649552c08fe`.
 #pragma once
 
 #include <array>
@@ -57,6 +57,7 @@ class TweensClientBinding final {
             const auto property = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
             const auto finished = haylen::lua::ContractValues::readCallback(L, 4, &pushCTweensTweensFinished);
             const auto options = readTweensTweensOptions(L, 5, storage);
+            haylen::lua::ContractValues::handOver(L, 5, {"parent"}, "\"haylen.tweens.Tweens\", which took it in \"animate\"");
             const auto result = client.animate(object, property, finished, options);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -72,6 +73,8 @@ class TweensClientBinding final {
             const auto track = readTweensTweenTrackObject(L, 2);
             const auto finished = haylen::lua::ContractValues::readCallback(L, 3, &pushCTweensTweensFinished);
             const auto options = readTweensTweensOptions(L, 4, storage);
+            haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.tweens.Tweens\", which took it in \"animateTrack\"");
+            haylen::lua::ContractValues::handOver(L, 4, {"parent"}, "\"haylen.tweens.Tweens\", which took it in \"animateTrack\"");
             const auto result = client.animateTrack(track, finished, options);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -140,6 +143,7 @@ class TweensClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto tween = readTweensTweenObject(L, 2);
+            haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.tweens.Tweens\", which took it in \"play\"");
             const auto result = client.play(tween);
             haylen::lua::Stack::push(L, result);
             return 1;

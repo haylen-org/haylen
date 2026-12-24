@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ab4e941208325a760627b88d09639479c76b6b8c1440feadc91169bad8795bc1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c76ae578240d16653a615803fd8792411e44d40252911c4e6ccfe722f31ef43f`.
 #pragma once
 
 #include <array>
@@ -42,6 +42,7 @@ class TimersClientBinding final {
             const auto seconds = haylen::lua::Stack::read<float>(L, 2);
             const auto fired = haylen::lua::ContractValues::readCallback(L, 3, &pushCTimersTimersFired);
             const auto options = readTimersTimersOptions(L, 4);
+            haylen::lua::ContractValues::handOver(L, 4, {"parent"}, "\"haylen.timers.Timers\", which took it in \"after\"");
             const auto result = client.after(seconds, fired, options);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -56,6 +57,7 @@ class TimersClientBinding final {
             const auto seconds = haylen::lua::Stack::read<float>(L, 2);
             const auto fired = haylen::lua::ContractValues::readCallback(L, 3, &pushCTimersTimersFired);
             const auto options = readTimersTimersOptions(L, 4);
+            haylen::lua::ContractValues::handOver(L, 4, {"parent"}, "\"haylen.timers.Timers\", which took it in \"every\"");
             const auto result = client.every(seconds, fired, options);
             haylen::lua::Stack::push(L, result);
             return 1;

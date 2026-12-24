@@ -406,6 +406,67 @@ TEST_F(ScriptedPluginTest, CallsTheObjectsThatScriptsNeverImplement) {
     EXPECT_NE(fixture.lua("timers:after(1, function() end, {parent = {getProcessMode = function() return 'always' end}})").find("Scripts call the objects of the interface \"haylen.core.ProcessModeSource\" and implement none."), std::string::npos);
 }
 
+// The plugin `curtain` stands in front of the scenes. A change takes over the scene and the transition of its options, also when it fails, so a later use of either names who has it, while a mistake in the arguments leaves both with the script, and an object that a function of the plugin returned belongs to its caller.
+TEST_F(ScriptedPluginTest, EndsTheObjectsThatAScriptHandsOver) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"curtain": {}}})"},
+        {"plugins/curtain/plugin.json", R"({"contract": 1, "id": "curtain", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"wraps": ["haylen.scenes.Scenes"]}}})"},
+        {"plugins/curtain/source/plugin.lua", R"(
+            local Curtain = {}
+            failures = {}
+
+            function Curtain.try(object, call, ...)
+                local succeeded, failure = pcall(call, object, ...)
+                failures[#failures + 1] = succeeded and 'none' or tostring(failure)
+            end
+
+            Curtain.wraps = {
+                ['haylen.scenes.Scenes'] = function(inner)
+                    return setmetatable({
+                        pushScene = function(_, scene, options)
+                            Curtain.try(inner, inner.pushScene, scene, {custom = options.custom, seconds = 'long'})
+                            asked = inner:isPreloaded(scene)
+                            inner:pushScene(scene, options)
+                            Curtain.try(inner, inner.isPreloaded, scene)
+                            Curtain.try(inner, inner.pop, {custom = options.custom})
+                        end,
+                        replaceScene = function(_, scene, options)
+                            Curtain.try(inner, inner.replaceScene, scene, {seconds = -1})
+                            Curtain.try(scene, scene.release)
+                        end,
+                        getScene = function(_, index)
+                            given = inner:getScene(index)
+                            return given
+                        end,
+                    }, {__index = function(_, name)
+                        return function(_, ...) return inner[name](inner, ...) end
+                    end})
+                end,
+            }
+
+            return Curtain
+        )"},
+        {"source/main.lua", R"(
+            scene = require('haylen.scene')
+            menu = {enter = function() entered = true end}
+            scene.push(menu, {effect = 'fade', duration = 0.1})
+        )"},
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(entered)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return tostring(asked) .. ' ' .. tostring(scene.top() == menu)"), "false true");
+    EXPECT_EQ(fixture.lua("scene.replace({}) return #failures"), "5");
+
+    const std::string takenByPush = "now belongs to \"haylen.scenes.Scenes\", which took it in \"pushScene\". Use an object before you hand it over, and make another one or ask for it again to go on.";
+    EXPECT_NE(fixture.lua("return failures[1]").find("The field \"seconds\""), std::string::npos);
+    EXPECT_NE(fixture.lua("return failures[2]").find("The object \"haylen.scenes.Scene\" " + takenByPush), std::string::npos);
+    EXPECT_NE(fixture.lua("return failures[3]").find("The object \"haylen.scenes.Transition\" " + takenByPush), std::string::npos);
+    EXPECT_NE(fixture.lua("return failures[4]").find("must be a finite number of 0 or more."), std::string::npos);
+    EXPECT_NE(fixture.lua("return failures[5]").find("which took it in \"replaceScene\""), std::string::npos);
+    EXPECT_NE(fixture.lua("given:release()").find("now belongs to the caller of \"getScene\" of \"haylen.scenes.Scenes\", which the function returned it to."), std::string::npos);
+}
+
 // The plugin `curves` adds an easing curve to the registry of the contract from its plugin file, which the plugin owns, so the curve eases while the plugin runs and leaves the registry as the plugin stops.
 TEST_F(ScriptedPluginTest, ContributesToARegistryOfTheContractUntilItStops) {
     std::string seen;

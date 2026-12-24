@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cd7c7433f0d5d57a70a0910a2c5b74f44670de632849543d127d733af0e0da8b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `22ac90cf0988138f544e74e905e6fed0ad48a4bae60f1d5cbe1abf5ed33a6757`.
 #pragma once
 
 #include <exception>
@@ -44,11 +44,10 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
     }
 
     [[nodiscard]] HaylenHandle animateTrack(haylen::tweens::TweenTrackClient track, HaylenCallback finished, const haylen::tweens::TweensClient::Options& options) override {
-        haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off
         runMethod("animateTrack", [&](lua_State* L) {
-            haylen::lua::ContractValues::pushObject(L, track.getObject(), "haylen.tweens.TweenTrack", &lent);
+            haylen::lua::ContractValues::pushObject(L, track.getObject(), "haylen.tweens.TweenTrack");
             haylen::lua::ContractValues::pushCallback(L, finished, &callTweensTweensFinished);
             pushTweensTweensOptions(L, options);
             callMethod(L, 3, 1);
@@ -104,11 +103,10 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
     }
 
     [[nodiscard]] HaylenHandle play(haylen::tweens::TweenClient tween) override {
-        haylen::lua::ContractValues::Lent lent;
         HaylenHandle result{};
         // clang-format off
         runMethod("play", [&](lua_State* L) {
-            haylen::lua::ContractValues::pushObject(L, tween.getObject(), "haylen.tweens.Tween", &lent);
+            haylen::lua::ContractValues::pushObject(L, tween.getObject(), "haylen.tweens.Tween");
             callMethod(L, 1, 1);
             result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
         });

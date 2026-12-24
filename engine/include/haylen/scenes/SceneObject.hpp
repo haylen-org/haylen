@@ -18,6 +18,9 @@ class SceneObject final : public SceneProvider {
     // The released objects that a lender keeps for the scenes it lends next, so lending a scene every frame allocates nothing.
     using Spares = std::vector<std::unique_ptr<SceneObject>>;
 
+    // Makes the object of a scene for the calls that only ask about it, such as `isPreloaded`, which the caller keeps through its client and ends itself.
+    [[nodiscard]] static std::unique_ptr<SceneObject> make(std::shared_ptr<core::Scene> scene);
+
     // Lends the scene and returns the client of the lent object, which the receiver releases once.
     [[nodiscard]] static SceneClient lend(std::shared_ptr<core::Scene> scene);
 

@@ -283,8 +283,13 @@ int SceneBinding::preloadAsync(lua_State* L) {
     promise.tie(L, 3, "scene.preloadAsync", [&engine, held] {
         const std::shared_ptr<lua::core::ScriptedScene> preloaded = held.lock();
         const haylen::scenes::ScenesClient scenes = engine.findClient<haylen::scenes::ScenesClient>();
-        if (preloaded && scenes.isPresent() && scenes.isPreloaded(haylen::scenes::SceneObject::lend(preloaded))) {
-            scenes.cancelPreload(haylen::scenes::SceneObject::lend(preloaded));
+        if (!preloaded || !scenes.isPresent()) {
+            return;
+        }
+
+        const std::unique_ptr<haylen::scenes::SceneObject> asked = haylen::scenes::SceneObject::make(preloaded);
+        if (scenes.isPreloaded(asked->getClient())) {
+            scenes.cancelPreload(asked->getClient());
         }
     });
     // clang-format on

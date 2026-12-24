@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9e5865ef54d007281293b6b4aeb1fe61f96da7f88ff815f20246ffb64284336b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `67b6c0442692efc1d59ff7b2a1bf8bdada6260aa6ce4fcce9b48c412e645ec65`.
 #pragma once
 
 #include <array>
@@ -78,6 +78,7 @@ class MixerClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto stream = readAudioSoundStreamObject(L, 2);
             const auto options = readAudioMixerPlayOptions(L, 3, storage);
+            haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.audio.Mixer\", which took it in \"playStream\"");
             const auto result = client.playStream(stream, options);
             haylen::lua::Stack::push(L, result);
             return 1;

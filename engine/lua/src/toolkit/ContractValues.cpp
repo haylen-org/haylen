@@ -419,7 +419,7 @@ void ContractValues::pushObject(lua_State* L, HaylenObject object, const char* m
     }
 
     auto* data = static_cast<ObjectData*>(lua_newuserdatauv(L, sizeof(ObjectData), 0));
-    *data = ObjectData{.object = object, .ended = false};
+    *data = ObjectData{.object = object};
     // Lua holds no client of an interface that stays out of it, so the first object of one that reaches a script makes its metatable without methods, through which the script hands the object on as it is.
     Userdata::newMetatable(L, metatable);
     lua_setmetatable(L, -2);
@@ -432,6 +432,10 @@ bool ContractValues::testObject(lua_State* L, int index, const char* metatable, 
     auto* data = static_cast<ObjectData*>(luaL_testudata(L, index, metatable));
     if (data == nullptr) {
         return false;
+    }
+
+    if (data->receiver != nullptr) {
+        throw std::runtime_error(std::format("The object \"{}\" now belongs to {}. Use an object before you hand it over, and make another one or ask for it again to go on.", metatable, data->receiver));
     }
 
     if (data->ended) {
@@ -453,6 +457,22 @@ HaylenObject ContractValues::checkObject(lua_State* L, int index, const char* me
 
 void ContractValues::endObject(lua_State* L, int index) {
     endLent(L, index);
+}
+
+void ContractValues::handOver(lua_State* L, int index, std::initializer_list<const char*> path, const char* receiver) {
+    const int top = lua_gettop(L);
+    lua_pushvalue(L, index);
+    for (const char* field : path) {
+        if (lua_istable(L, -1)) {
+            lua_getfield(L, -1, field);
+        }
+    }
+
+    if (lua_type(L, -1) == LUA_TUSERDATA) {
+        static_cast<ObjectData*>(lua_touserdata(L, -1))->receiver = receiver;
+    }
+
+    lua_settop(L, top);
 }
 
 int ContractValues::refuseObject(lua_State* L, int index, std::string_view interfaceName, std::string_view refusal) {

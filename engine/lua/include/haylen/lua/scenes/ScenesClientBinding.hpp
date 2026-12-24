@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `759deef6b9a060c9d7dc53ba84cc33ecf252335a731ac36416897ca8002eac83`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `76d6c4794afca8d52e1e86bb8f1f10510752bd9be7f608059cb14f98c03df4df`.
 #pragma once
 
 #include <array>
@@ -56,6 +56,7 @@ class ScenesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto type = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto options = readScenesScenesChange(L, 3, storage);
+            haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"push\"");
             const auto result = client.push(type, options);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -70,6 +71,7 @@ class ScenesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto type = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto options = readScenesScenesChange(L, 3, storage);
+            haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"replace\"");
             const auto result = client.replace(type, options);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -83,6 +85,7 @@ class ScenesClientBinding final {
             const haylen::scenes::ScenesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto options = readScenesScenesChange(L, 2, storage);
+            haylen::lua::ContractValues::handOver(L, 2, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"pop\"");
             client.pop(options);
             return 0;
         });
@@ -143,6 +146,8 @@ class ScenesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto scene = readScenesSceneObject(L, 2);
             const auto options = readScenesScenesChange(L, 3, storage);
+            haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.scenes.Scenes\", which took it in \"pushScene\"");
+            haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"pushScene\"");
             client.pushScene(scene, options);
             return 0;
         });
@@ -156,6 +161,8 @@ class ScenesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto scene = readScenesSceneObject(L, 2);
             const auto options = readScenesScenesChange(L, 3, storage);
+            haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.scenes.Scenes\", which took it in \"replaceScene\"");
+            haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"replaceScene\"");
             client.replaceScene(scene, options);
             return 0;
         });
@@ -169,6 +176,7 @@ class ScenesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto level = haylen::lua::Stack::read<std::uint32_t>(L, 2);
             const auto options = readScenesScenesChange(L, 3, storage);
+            haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"popTo\"");
             client.popTo(level, options);
             return 0;
         });
@@ -182,6 +190,8 @@ class ScenesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto scene = readScenesSceneObject(L, 2);
             const auto options = readScenesScenesChange(L, 3, storage);
+            haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.scenes.Scenes\", which took it in \"preload\"");
+            haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"preload\"");
             client.preload(scene, options);
             return 0;
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5f26a582e5ed2b8618ec14176c1233393ec8cf868cd552e6910c47a9cf37ed9e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3c6de468ffab5e8ca7b88cd3fa9176ec571384459eb8001fee11bb7fa407606e`.
 #pragma once
 
 #include <cstddef>
@@ -39,6 +39,7 @@ class ScriptedWebSocketsProvider final : public haylen::platform::WebSocketsProv
             haylen::lua::ContractValues::pushCallback(L, events, &callPlatformWebSocketsEvent);
             callMethod(L, 3, 1);
             result = readPlatformWebSocketConnectionObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"open\" of \"haylen.platform.WebSockets\", which the function returned it to");
         });
         // clang-format on
         return result;

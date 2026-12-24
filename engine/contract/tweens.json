@@ -486,7 +486,8 @@
               "name": "parent",
               "type": "object<core.ProcessModeSource>",
               "optional": true,
-              "documentation": "The mode that a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which the tween releases once it ended, also when the call fails, or none for a tween without a parent."
+              "taken": true,
+              "documentation": "The mode that a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which the service releases once the tween ended, or none for a tween without a parent."
             },
             {
               "name": "unscaled",
@@ -561,7 +562,8 @@
             {
               "name": "track",
               "type": "object<TweenTrack>",
-              "documentation": "The track, which the service releases."
+              "taken": true,
+              "documentation": "The track, which the service releases once the tween ended."
             },
             {
               "name": "finished",
@@ -668,7 +670,8 @@
             {
               "name": "tween",
               "type": "object<Tween>",
-              "documentation": "The tween, which the service keeps and releases once the tween ended, also when the call fails."
+              "taken": true,
+              "documentation": "The tween, which the service releases once it ended."
             }
           ],
           "returns": {

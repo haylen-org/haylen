@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5aceb21dffb6c097ea4ee18be70f354c485aa5d17a267c5467f8ae1f1c5d2dd4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f92f9ea44b03a3a35e738bd75386000e87561fe320252100983c1c96cffc65ed`.
 #pragma once
 
 #include <array>
@@ -34,6 +34,7 @@ class SystemVideoDecodersClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto file = readIoPackageReaderObject(L, 2);
             const auto path = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.platform.SystemVideoDecoders\", which took it in \"open\"");
             const auto result = client.open(file, path);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.VideoReader");
             return 1;

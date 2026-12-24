@@ -27,6 +27,7 @@
     "memberName": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
     "type": {"type": "string", "minLength": 1},
     "optional": {"const": true, "description": "Marks an object that may be missing, for which a script receives and gives `nil`. Only a value of the kind `object` takes the key."},
+    "taken": {"const": true, "description": "Marks an object that the receiver of the call takes over and releases, also when the call fails, so the caller never uses it again. Only an object of an interface with the function `release` takes the key."},
     "enum": {
       "type": "object",
       "additionalProperties": false,
@@ -53,6 +54,7 @@
         "name": {"$ref": "#/$defs/memberName"},
         "type": {"$ref": "#/$defs/type"},
         "optional": {"$ref": "#/$defs/optional"},
+        "taken": {"$ref": "#/$defs/taken"},
         "documentation": {"$ref": "#/$defs/documentation"}
       }
     },

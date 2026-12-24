@@ -105,17 +105,16 @@ void ScenesService::preload(SceneClient scene, const ScenesClient::Change& optio
 }
 
 void ScenesService::cancelPreload(SceneClient scene) {
-    const std::shared_ptr<core::Scene> taken = requireScene(scene);
-    if (!stack.isPreloaded(*taken)) {
+    const std::shared_ptr<core::Scene> preloaded = requireScene(scene);
+    if (!stack.isPreloaded(*preloaded)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The scene is not preloaded, or a change took it already.");
     }
 
-    stack.cancelPreload(*taken);
+    stack.cancelPreload(*preloaded);
 }
 
 bool ScenesService::isPreloaded(SceneClient scene) {
-    const std::shared_ptr<core::Scene> taken = requireScene(scene);
-    return stack.isPreloaded(*taken);
+    return stack.isPreloaded(*requireScene(scene));
 }
 
 void ScenesService::clear() {
@@ -216,12 +215,12 @@ std::shared_ptr<core::Scene> ScenesService::requireScene(SceneClient scene) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The call needs the scene.");
     }
 
-    std::shared_ptr<core::Scene> taken = takeScene(scene);
-    if (!taken) {
+    const SceneObject* lent = SceneObject::find(scene);
+    if (lent == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The scenes of the engine take only the scenes that the engine lends, such as the scenes of scripts.");
     }
 
-    return taken;
+    return lent->getScene();
 }
 
 // A transition with a duration draws its custom effect or the effect of its name, and a change without either switches the scenes at once.
