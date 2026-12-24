@@ -3,6 +3,7 @@
 #include <emscripten/emscripten.h>
 
 #include <cstdlib>
+#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -20,14 +21,14 @@ namespace haylen::platform::web {
 
 std::string_view Formatter::formatNumber(std::string_view language, double value, const Client::NumberOptions& options) {
     localization::FormatterRules::checkNumber(value, options);
-    const core::Json request{{"kind", "number"}, {"language", language}, {"value", value}, {"style", core::EnumNames<Client::NumberStyle>::name(options.style)}, {"minimum", options.minimumFractionDigits}, {"maximum", options.maximumFractionDigits}, {"currency", options.currency}, {"grouping", options.grouping}};
-    return keepText(request);
+    core::Json request{{"kind", "number"}, {"language", language}, {"value", value}, {"style", core::EnumNames<Client::NumberStyle>::name(options.style)}, {"minimum", options.minimumFractionDigits}, {"maximum", options.maximumFractionDigits}, {"currency", options.currency}, {"grouping", options.grouping}};
+    return keepText(std::move(request));
 }
 
 std::string_view Formatter::formatDate(std::string_view language, std::int64_t seconds, const Client::DateOptions& options) {
     localization::FormatterRules::checkDate(options);
-    const core::Json request{{"kind", "date"}, {"language", language}, {"seconds", seconds}, {"parts", core::EnumNames<Client::DateParts>::name(options.parts)}, {"date", core::EnumNames<Client::DateStyle>::name(options.date)}, {"timeZone", core::EnumNames<Client::TimeZone>::name(options.timeZone)}, {"offsetMinutes", options.offsetMinutes}};
-    return keepText(request);
+    core::Json request{{"kind", "date"}, {"language", language}, {"seconds", seconds}, {"parts", core::EnumNames<Client::DateParts>::name(options.parts)}, {"date", core::EnumNames<Client::DateStyle>::name(options.date)}, {"timeZone", core::EnumNames<Client::TimeZone>::name(options.timeZone)}, {"offsetMinutes", options.offsetMinutes}};
+    return keepText(std::move(request));
 }
 
 std::string_view Formatter::formatList(std::string_view language, std::span<const HaylenString> items, Client::ListType type) {
@@ -36,8 +37,8 @@ std::string_view Formatter::formatList(std::string_view language, std::span<cons
         texts.push_back(core::ContractValues::fromC(item));
     }
 
-    const core::Json request{{"kind", "list"}, {"language", language}, {"items", std::move(texts)}, {"type", core::EnumNames<Client::ListType>::name(type)}};
-    return keepText(request);
+    core::Json request{{"kind", "list"}, {"language", language}, {"items", std::move(texts)}, {"type", core::EnumNames<Client::ListType>::name(type)}};
+    return keepText(std::move(request));
 }
 
 Formatter::Client::Calendar Formatter::getCalendar(std::string_view language) {
@@ -61,7 +62,8 @@ std::string_view Formatter::getDayPeriodName(std::string_view language, Client::
     return keepText({{"kind", "dayPeriod"}, {"language", language}, {"period", core::EnumNames<Client::DayPeriod>::name(period)}});
 }
 
-core::Json Formatter::ask(const core::Json& request) {
+core::Json Formatter::ask(core::Json request) {
+    request["fallback"] = localization::FormatterRules::kDefaultLanguage;
     char* text = haylen_js_format(request.dump(-1, ' ', false, core::Json::error_handler_t::replace).c_str());
     core::Json answer = core::Json::parse(text);
     std::free(text);
@@ -72,8 +74,8 @@ core::Json Formatter::ask(const core::Json& request) {
     return answer;
 }
 
-std::string_view Formatter::keepText(const core::Json& request) {
-    result = ask(request).at("text").get<std::string>();
+std::string_view Formatter::keepText(core::Json request) {
+    result = ask(std::move(request)).at("text").get<std::string>();
     return result;
 }
 

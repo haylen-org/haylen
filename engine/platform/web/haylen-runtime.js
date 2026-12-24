@@ -2323,10 +2323,12 @@ class HaylenContextLoss {
 
 // The formatter of numbers, dates and lists of the engine on the web, which writes them through the `Intl` of the browser in the Gregorian calendar. Each request and its answer cross as JSON, and an answer holds the text, the facts of a calendar or the code and the message of a failure.
 class HaylenFormatter {
+    // The engine names the language of the call and the one that takes its place in a browser that does not know it, since `Intl` alone would turn to the language of the browser.
     // A failure answers the code "failed" with a sentence that names the language whose text the browser could not write.
     answer(request) {
         const call = JSON.parse(request);
         try {
+            call.language = Intl.DateTimeFormat.supportedLocalesOf([call.language, call.fallback])[0];
             switch (call.kind) {
                 case "number":
                     return JSON.stringify({ text: this.formatNumber(call) });

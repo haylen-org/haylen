@@ -26,8 +26,8 @@ class Formatter final : public localization::FormatterProvider {
 
   private:
     // Sends a request to the runtime and returns its answer, or throws `core::ContractError` with the code and the message of the failure that the browser answered.
-    [[nodiscard]] static core::Json ask(const core::Json& request);
-    std::string_view keepText(const core::Json& request);
+    [[nodiscard]] static core::Json ask(core::Json request);
+    std::string_view keepText(core::Json request);
 
     std::string result;
     cldr::Formatter cldr;
