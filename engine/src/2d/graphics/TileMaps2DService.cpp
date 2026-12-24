@@ -23,7 +23,8 @@ HaylenHandle TileMaps2DService::create(HaylenOwner owner, const TileMaps2DClient
 }
 
 void TileMaps2DService::update(HaylenHandle drawing, float seconds) {
-    get(drawing).update(seconds);
+    TileMapRenderer2D& map = get(drawing);
+    core::ContractError::asInvalidResult([&] { map.update(seconds); });
 }
 
 void TileMaps2DService::draw(HaylenHandle drawing, const TileMaps2DClient::Draw& options) {

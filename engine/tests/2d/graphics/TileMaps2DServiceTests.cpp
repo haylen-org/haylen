@@ -124,6 +124,7 @@ TEST_F(TileMaps2DServiceTest, FailsForWhatItCannotDraw) {
     EXPECT_EQ(resultOf([&] { static_cast<void>(drawings.create(0, {.map = map})); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(resultOf([&] { drawings.draw(drawing, {.mapLayer = "sky"}); }), HAYLEN_RESULT_NOT_FOUND);
     EXPECT_EQ(resultOf([&] { drawings.draw(drawing, {}); }), HAYLEN_RESULT_INVALID) << "No canvas is open.";
+    EXPECT_EQ(resultOf([&] { drawings.update(drawing, -0.1F); }), HAYLEN_RESULT_INVALID);
     drawings.release(drawing);
     EXPECT_EQ(resultOf([&] { drawings.update(drawing, 0.1F); }), HAYLEN_RESULT_STALE);
 }

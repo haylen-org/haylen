@@ -252,6 +252,28 @@ TEST_F(DrawLists2DTest, DrawsThePolygonsOfPluginsAtTheirProgress) {
     lists.release(list);
 }
 
+// A plugin shows a whole continent or one pixel of a sprite, so its camera has no limits of zoom.
+TEST_F(DrawLists2DTest, ShowsAWorldAtAnyZoomOfItsCamera) {
+    math::Vec2 whole{};
+    math::Vec2 far{};
+    math::Vec2 near{};
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        const Renderer2D& renderer = engine.getService<Renderer2D>();
+        canvases.beginWorld({.zoom = 1.0F}, {});
+        whole = renderer.getCanvasBounds().getSize();
+        canvases.beginWorld({.zoom = 0.0078125F}, {});
+        far = renderer.getCanvasBounds().getSize();
+        canvases.beginWorld({.zoom = 64.0F}, {});
+        near = renderer.getCanvasBounds().getSize();
+        EXPECT_THROW(canvases.beginWorld({.zoom = 0.0F}, {}), core::ContractError);
+    });
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_FLOAT_EQ(far.x, whole.x * 128.0F);
+    EXPECT_FLOAT_EQ(near.x, whole.x / 64.0F);
+}
+
 TEST_F(DrawLists2DTest, RefusesPolygonsThatEncloseNoAreaAndEndsThemWithTheirOwner) {
     const std::array<HaylenGraphics2DPolygonShapes2DVertex, 4> crossed{PolygonShapes2DClient::Vertex::toC({.position = {0.0F, 0.0F}}), PolygonShapes2DClient::Vertex::toC({.position = {1.0F, 1.0F}}), PolygonShapes2DClient::Vertex::toC({.position = {1.0F, 0.0F}}), PolygonShapes2DClient::Vertex::toC({.position = {0.0F, 1.0F}})};
     EXPECT_THROW(static_cast<void>(polygons.create(0, {.kind = PolygonShapes2DClient::Kind::Custom, .vertices = crossed})), core::ContractError);

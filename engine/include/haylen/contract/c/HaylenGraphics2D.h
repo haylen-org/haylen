@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `db41a3ef741290681cf4b3e46f4781290a17e67af186b5a02ee5c1a9766deedd`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `eb7858893e90efc98e31924f84a2fd48b4e164f7d40708f8ff84e7409a429165`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -621,7 +621,7 @@ static const char HAYLEN_GRAPHICS2D_TILE_MAPS2D_SERVICE[] = "haylen.graphics2d.T
 typedef struct HaylenGraphics2DTileMaps2DTable {
     // Makes a drawing of a map.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics2DTileMaps2DOptions* options, HaylenHandle* result, HaylenError* error);
-    // Moves the animated tiles on, which stand still between the calls, such as while the plugin pauses its level.
+    // Moves the animated tiles on, which stand still between the calls, such as while the plugin pauses its level. Fails with `invalid` for seconds below 0 or that are not finite.
     HaylenResult (*update)(void* self, HaylenHandle drawing, float seconds, HaylenError* error);
     // Draws the map, or one of its layers, into the canvas that is open, such as one that `Canvases2D.beginWorld` began. Only what the canvas shows draws, and a layer with a parallax moves with the middle of a world canvas. It fails with `notFound` for a layer that the map lacks and with `invalid` when no canvas is open.
     HaylenResult (*draw)(void* self, HaylenHandle drawing, const HaylenGraphics2DTileMaps2DDraw* options, HaylenError* error);

@@ -1,5 +1,7 @@
 #include "2d/graphics/Canvases2DService.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include "2d/graphics/ContractLights2D.hpp"
@@ -91,13 +93,17 @@ Renderer2D::CanvasOptions Canvases2DService::toOptions(const Canvases2DClient::C
 }
 
 Camera2D Canvases2DService::toCamera(const Canvases2DClient::Camera& camera) {
-    if (!(camera.zoom > 0.0F)) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The zoom of the camera of a canvas must be above 0.");
+    if (!(camera.zoom > 0.0F && std::isfinite(camera.zoom))) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The zoom of the camera of a canvas must be a finite number above 0.");
     }
 
     Camera2D view;
     view.position = camera.position;
     view.rotation = camera.rotation;
+
+    // The limits of a camera belong to its app, so the view of a plugin takes the zoom as it is.
+    view.setMaxZoom(std::max(view.getMaxZoom(), camera.zoom));
+    view.setMinZoom(std::min(view.getMinZoom(), camera.zoom));
     view.setZoom({camera.zoom, camera.zoom});
     return view;
 }

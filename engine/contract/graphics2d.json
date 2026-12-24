@@ -149,7 +149,7 @@
             {
               "name": "zoom",
               "type": "f32",
-              "documentation": "The zoom of the view, above 0."
+              "documentation": "The zoom of the view, a finite number above 0."
             },
             {
               "name": "rotation",
@@ -483,9 +483,9 @@
         },
         {
           "name": "update",
-          "documentation": "Moves the animated tiles on, which stand still between the calls, such as while the plugin pauses its level.",
+          "documentation": "Moves the animated tiles on, which stand still between the calls, such as while the plugin pauses its level. Fails with `invalid` for seconds below 0 or that are not finite.",
           "thread": "frame",
-          "errors": ["stale"],
+          "errors": ["stale", "invalid"],
           "parameters": [
             {"name": "drawing", "type": "handle<TileMap2D>", "documentation": "The drawing."},
             {"name": "seconds", "type": "f32", "documentation": "The seconds since the last call."}

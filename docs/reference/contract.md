@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 469 of the contract.
+The engine follows version 470 of the contract.
 
 ## The context ai
 
@@ -6553,7 +6553,7 @@ The view of a canvas of a world.
 | Field | Type | Description |
 | --- | --- | --- |
 | `position` | `vec2` | The point of the world at the center of the view. |
-| `zoom` | `f32` | The zoom of the view, above 0. |
+| `zoom` | `f32` | The zoom of the view, a finite number above 0. |
 | `rotation` | `f32` | The turn of the view, in radians. |
 
 #### The struct `Canvases2D.Light` of graphics2d
@@ -6606,7 +6606,7 @@ In Lua: Scripts draw the maps of `haylen.tiled` with `newTileMapRenderer` of `ha
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(owner: owner, options: struct<Options>)` | `handle<TileMap2D>` | `frame` | `stale`, `unsupported` | Makes a drawing of a map. |
-| `update(drawing: handle<TileMap2D>, seconds: f32)` | Nothing | `frame` | `stale` | Moves the animated tiles on, which stand still between the calls, such as while the plugin pauses its level. |
+| `update(drawing: handle<TileMap2D>, seconds: f32)` | Nothing | `frame` | `stale`, `invalid` | Moves the animated tiles on, which stand still between the calls, such as while the plugin pauses its level. Fails with `invalid` for seconds below 0 or that are not finite. |
 | `draw(drawing: handle<TileMap2D>, options: struct<Draw>)` | Nothing | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Draws the map, or one of its layers, into the canvas that is open, such as one that `Canvases2D.beginWorld` began. Only what the canvas shows draws, and a layer with a parallax moves with the middle of a world canvas. It fails with `notFound` for a layer that the map lacks and with `invalid` when no canvas is open. |
 | `release(drawing: handle<TileMap2D>)` | Nothing | `frame` | `stale` | Lets a drawing and its hold on the map go. |
 
