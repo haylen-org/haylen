@@ -1,4 +1,4 @@
--- Light that follows the world: two rooms with a sliding door between them, one with a lamp and a red wall and one without a lamp, whose light a grid of probes captured once on the left and follows with rays on the right. The door opens by itself once both grids hold the light of the closed rooms, so the second room fills with the light that comes through the door on the right alone. The person opens and closes the door, moves the lamp, switches it off, and sets how quickly the probes take new light.
+-- Light that follows the world: two rooms with a sliding door between them, one with a lamp and a red wall and one without a lamp, whose light a grid of probes captured once on the left and follows with rays on the right, where the person may also light it by a volume of voxels around the rooms instead. The door opens by itself once both grids hold the light of the closed rooms, so the second room fills with the light that comes through the door on the right alone. The person opens and closes the door, moves the lamp, switches it off, and sets how quickly the probes take new light.
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -19,12 +19,16 @@ LiveLight.wall = 0.12
 
 -- The opening between the rooms along the depth and its height, the door that covers it with the places of its middle while it is closed and open, in meters, and the seconds that it slides.
 LiveLight.opening = {back = 0.2, front = 1.6, height = 2.1}
-LiveLight.door = {length = 1.5, thickness = 0.06, closed = 0.9, open = -0.62, seconds = 1.2}
+LiveLight.door = {length = 1.5, thickness = 0.12, closed = 0.9, open = -0.62, seconds = 1.2}
 
 -- The lamp: the radius of its bulb, its light in candela, its color and the part of the first room that it hangs in.
 LiveLight.lamp = {radius = 0.11, intensity = 16, color = {r = 1, g = 0.92, b = 0.78, a = 1}, room = m.box3d({-2.6, 0.5, -1.4}, {-0.6, 2.3, 1.4})}
 
 LiveLight.captured = {size = m.vec3(5.6, 2.2, 3.6), counts = {8, 4, 5}, position = m.vec3(0, 1.3, 0), normalBias = 0.3, probesPerFrame = 8, bounces = 4}
+
+-- What lights the right view, and the volume of voxels, whose voxels are smaller than the walls and the door are thick, so no light leaks through them, in meters.
+LiveLight.sources = {{id = 'probes', text = 'Grid of probes'}, {id = 'voxels', text = 'Voxels'}}
+LiveLight.volume = {voxelSize = 0.1, distance = 12}
 
 -- The seconds that the automatic run waits for the light at most.
 LiveLight.patience = 20
@@ -34,6 +38,14 @@ world:addLightProbeGrid({
     position = m.vec3(0, 1.3, 0), size = m.vec3(5.6, 2.2, 3.6), counts = {8, 4, 5},
     update = 'live', hysteresis = 0.90,
 })]]
+
+LiveLight.voxelCode = [[
+local voxels = graphics3d.newVoxelGlobalIllumination({
+    voxelSize = 0.1, distance = 12,
+    centerDistance = 14.0,
+})
+graphics3d.addEffect('roomVoxels', voxels, {owner = self})
+camera.effects = {'ambientOcclusion', 'roomVoxels'}]]
 
 function LiveLight:enter()
     local half = LiveLight.size * 0.5
@@ -53,15 +65,20 @@ function LiveLight:enter()
         live[key] = value
     end
     self.grid = self:renderWorld(2):addLightProbeGrid(live)
-    self.reason = features.lightProbeGridRays.state ~= 'supported' and features.lightProbeGridRays.reason or nil
+    self.hysteresis = 0.9
+    self.source = 'probes'
+    self.voxels = graphics3d.newVoxelGlobalIllumination(LiveLight.volume)
+    graphics3d.addEffect('roomVoxels', self.voxels, {owner = self})
+    self.reasons = {probes = features.lightProbeGridRays.reason, voxels = self.voxels:support().reason}
 
     self:addHandle({id = 'lamp', text = 'Lamp', pane = 2, box = LiveLight.lamp.room, color = Test.warm, size = LiveLight.lamp.radius, get = function() return self.lampPoint end, set = function(point) self:moveLamp(point) end})
     self:frame({
-        hint = 'Only the room on the left of each view has a lamp. Both views captured the light while the door was closed. On the right the light goes through the open door and around its corner into the second room, and it leaves the walls when the lamp goes out, while on the left the walls keep the light of the closed rooms.',
+        hint = 'Only the room on the left of each view has a lamp. Both views captured the light while the door was closed. On the right the light goes through the open door and around its corner into the second room, and it leaves the walls when the lamp goes out, while on the left the walls keep the light of the closed rooms. The right view takes this light from its grid of probes or from the voxels around the rooms.',
         act = 'Open or close the door',
         controls = {
             ui.toggle{id = 'lampOn', text = 'Lamp on', checked = true, onChange = function(event) self:switchLamp(event.checked) end},
             ui.toggle{id = 'doorOpen', text = 'Door open', checked = false, onChange = function(event) self:slide(event.checked) end},
+            ui.formField{label = 'Light of the right view', ui.stepper{id = 'source', items = LiveLight.sources, selected = 'probes', wrap = true, onChange = function(event) self:lightBy(event.value) end}},
             ui.formField{label = 'Light kept by each pass', ui.slider{id = 'hysteresis', min = 0.5, max = 0.98, step = 0.02, value = 0.9, showValue = true, decimals = 2, onChange = function(event) self:keep(event.value) end}},
         },
     })
@@ -140,10 +157,37 @@ function LiveLight:switchLamp(on)
     end
 end
 
--- Sets the share of its light that a probe keeps in each pass, and writes the card with it.
+-- Sets the share of its light that a probe keeps in each pass.
 function LiveLight:keep(value)
+    self.hysteresis = value
     self.grid.hysteresis = value
-    self:setCode((LiveLight.code:gsub('hysteresis = [%d.]+', string.format('hysteresis = %.2f', value))))
+    self:showCode()
+end
+
+-- Lights the right view by its grid of probes or by the voxels, never by both, so the person compares them.
+function LiveLight:lightBy(source)
+    self.source = source
+    self.grid.visible = source == 'probes'
+    self:eye(2).effects = source == 'voxels' and {'ambientOcclusion', 'roomVoxels'} or {'ambientOcclusion'}
+    self:showCode()
+end
+
+-- The volume keeps its small voxels around the rooms while the camera orbits them and moves closer and farther.
+function LiveLight:centerVoxels()
+    local eye = self:eye(2)
+    local distance = math.max((m.vec3(0, LiveLight.size.y / 2, 0) - eye.position):dot(eye.forward), 0)
+    if math.abs(distance - self.voxels.centerDistance) > 0.1 then
+        self.voxels.centerDistance = distance
+        self:showCode()
+    end
+end
+
+function LiveLight:showCode()
+    if self.source == 'voxels' then
+        self:setCode((LiveLight.voxelCode:gsub('centerDistance = [%d.]+', string.format('centerDistance = %.1f', self.voxels.centerDistance))))
+    else
+        self:setCode((LiveLight.code:gsub('hysteresis = [%d.]+', string.format('hysteresis = %.2f', self.hysteresis))))
+    end
 end
 
 function LiveLight:act()
@@ -160,6 +204,7 @@ end
 function LiveLight:update(dt)
     LiveLight.super.update(self, dt)
     self.waited = self.waited + dt
+    self:centerVoxels()
     local stats = graphics3d.stats()
 
     -- The grid that captures once ends with the first frame that draws no face of a capture after those that did.
@@ -179,8 +224,10 @@ function LiveLight:update(dt)
         end
     end
 
-    if self.reason then
-        self:status(self.reason)
+    if self.reasons[self.source] ~= '' then
+        self:status(self.reasons[self.source])
+    elseif self.source == 'voxels' then
+        self:status(string.format('Voxels of %.2f meters hold the light of the rooms', self.voxels.voxelSize))
     elseif stats.lightProbeRays > 0 then
         self:status(string.format('The probes send %d rays in this frame', stats.lightProbeRays))
     else
