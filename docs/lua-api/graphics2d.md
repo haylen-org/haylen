@@ -75,7 +75,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.drawRichText(markup, x, y, options)`](#graphics2ddrawrichtextmarkup-x-y-options) | Nothing | [RichText](#richtext) |
 | [`graphics2d.measureRichText(markup, options)`](#graphics2dmeasurerichtextmarkup-options) | The width and height of a rich text block | [RichText](#richtext) |
 | [`graphics2d.addTextEffect(name, effect, options)`](#graphics2daddtexteffectname-effect-options) | A connection that removes the effect | [RichText](#richtext) |
-| [`graphics2d.addTextIcon(name, texture, options)`](#graphics2daddtexticonname-texture-options) | Nothing | [RichText](#richtext) |
+| [`graphics2d.addTextIcon(name, texture, options)`](#graphics2daddtexticonname-texture-options) | A connection that removes the icon | [RichText](#richtext) |
 | [`graphics2d.textEffectNames()`](#graphics2dtexteffectnames) | The names of the registered text effects | [RichText](#richtext) |
 | [`graphics2d.newNineSlice(texture, options)`](#graphics2dnewnineslicetexture-options) | A nine-slice | [NineSlice](#nineslice) |
 | [`graphics2d.sprite(component)`](#graphics2dspritecomponent) | A copy of the sprite of a node | [Components of nodes](#components-of-nodes) |
@@ -4698,14 +4698,16 @@ local title = graphics2d.newRichText('[bounce height=12]Jump![/bounce] [rise]Lev
 
 ### graphics2d.addTextIcon(name, texture, options)
 
-Adds an image that `[icon=name]` shows inline, such as an input prompt. The table `options` takes `source`, a `Rect2D` of the texture that is the whole texture by default, and `width` and `height`. An icon without a size is as tall as its text and keeps the shape of its region, and the tag may set its own `width`, `height`, `color` and `valign`. An empty name raises `A text icon needs a name.`, and a texture that is not valid raises `The text icon "<name>" needs a texture.`.
+Adds an image that `[icon=name]` shows inline, such as an input prompt, and returns a [`Connection`](signal.md#connection) that removes it. The table `options` takes `owner`, a table or a userdata, and the icon ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows an icon lays out again when an icon comes or ends, and raises the error of a missing icon once no one holds the name.
+
+The options also take `source`, a `Rect2D` of the texture that is the whole texture by default, and `width` and `height`. An icon without a size is as tall as its text and keeps the shape of its region, and the tag may set its own `width`, `height`, `color` and `valign`. An empty name raises `A text icon needs a name.`, and a texture that is not valid raises `The text icon "<name>" needs a texture.`.
 
 ```lua
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 
 local prompts = assets.texture('ui/prompts.png', {filter = 'linear'})
-graphics2d.addTextIcon('confirm', prompts, {source = {0, 0, 64, 64}})
+graphics2d.addTextIcon('confirm', prompts, {source = {0, 0, 64, 64}, owner = self})
 local hint = graphics2d.newRichText('Press [icon=confirm] to open the chest.', {size = 28})
 ```
 

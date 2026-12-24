@@ -571,7 +571,7 @@ ui.mount(ui.column{
 
 Rich text shows text written in the BBCode markup of the [text guide](../graphics/text.md#markup). The markup gives bold, italic, colors, outlines, shadows, glows, lists, rules, tables, inline images and icons, links, hints, animated effects and a typewriter reveal. The 2D renderer draws the text inside the clip of the UI, from the font family of its theme font role. So a family of the font library that the role names, which [`graphics.addFontFamily`](#fonts) adds, gives it real bold and italic faces and fallback fonts.
 
-The tags `[font=name]` name the families of the font library, which `graphics.addFontFamily` adds. The tags `[img=path]` load images through the UI, like `ui.image`. The tags `[icon=name]` show icons registered with `graphics2d.addTextIcon`. Links are items that the pointer, the keyboard and gamepads focus and activate, and hints show as tooltips. The [transforms](#uitransform) of the node and of the nodes around it scale, fade and tint its text like the rest of the UI.
+The tags `[font=name]` name the families of the font library, which `graphics.addFontFamily` adds. The tags `[img=path]` load images through the UI, like `ui.image`. The tags `[icon=name]` show the icons that `graphics2d.addTextIcon` adds. Links are items that the pointer, the keyboard and gamepads focus and activate, and hints show as tooltips. The [transforms](#uitransform) of the node and of the nodes around it scale, fade and tint its text like the rest of the UI.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

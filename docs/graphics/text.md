@@ -658,7 +658,7 @@ Rich text is text with tags in square brackets:
 | `[url=payload]`, `[url]text[/url]` | A link, underlined unless the host turns that off, whose payload hit tests and the UI report. Without a payload the text is the payload. |
 | `[hint=text]` | A hint that the UI shows as a tooltip and `text:hintAt` reports. |
 | `[img=path width=24 height=24 region=x,y,w,h color=c valign=center]` | An inline image of the package content, which keeps the shape of its region when only one side is given. The image is a `texture` asset that lives while the layout of the text holds it, so rich text that draws every frame, such as `graphics2d.drawRichText`, loads each image once and keeps it while frames draw it. |
-| `[icon=name width= height= color= valign=]` | An icon that `graphics2d.addTextIcon` registered, as tall as its text unless sized. |
+| `[icon=name width= height= color= valign=]` | An icon that `graphics2d.addTextIcon` added, as tall as its text unless sized. |
 | `[pause=0.5]` | Holds the typewriter reveal for half a second before the next character. |
 | `[speed=2]` | Reveals the text inside twice as fast. |
 | `[p align=center dir=rightToLeft indent=1 hang=2]` | A paragraph block with an alignment (`start`, `end`, `left`, `center`, `right` or `fill`) and a direction (`auto`, `leftToRight` or `rightToLeft`). The indent counts levels of one and a half times the base size and stands on the side where the paragraph starts. The hanging indent, in the same levels, moves every line after the first further in, as wrapped code reads. |
@@ -731,7 +731,7 @@ Any other tag name runs a text effect of that name. Malformed markup raises an e
 | `The "bullet" of "[ul]" is one line of text.` | The bullet of a list holds a line break. |
 | `Rich text nests at most 256 tags inside each other.` | Tags open inside each other deeper than that. |
 
-Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which no family of its "fonts" option or of the font library has. Add the family with "graphics.addFontFamily" or to the "fonts" option.` for a `[font]` that neither names, `The rich text uses the icon "<name>", which is not registered.` for an `[icon]` that no one registered, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
+Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which no family of its "fonts" option or of the font library has. Add the family with "graphics.addFontFamily" or to the "fonts" option.` for a `[font]` that neither names, `The rich text uses the icon "<name>", which is not there. Add the icon with "graphics2d.addTextIcon".` for an `[icon]` that no one added or whose owner ended, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
 
 ## Effects
 

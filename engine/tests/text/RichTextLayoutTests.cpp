@@ -239,12 +239,39 @@ TEST_F(RichTextLayoutTest, PlacesImagesAndIconsAgainstTheText) {
     EXPECT_LT(laid.images[0].rect.getBottom(), glyphOf(laid, U'b').baseline);
     EXPECT_FLOAT_EQ(laid.characters[2].box.x, laid.images[0].rect.getRight());
 
-    registry()->addIcon("jump", {.texture = wide});
+    const core::Connection jump = registry()->addIcon("jump", {.texture = wide});
     RichText iconic = make("press [icon=jump] now", {.size = 30.0F});
     ASSERT_EQ(iconic.getLayout().images.size(), 1U);
     EXPECT_EQ(iconic.getLayout().images[0].rect.getSize(), math::Vec2(60.0F, 30.0F));
     EXPECT_THROW(static_cast<void>(make("[icon=missing]").getLayout()), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(make("[img=a.png]").getLayout()), std::invalid_argument);
+}
+
+// The icon added last under a name answers until it is disconnected, blocked or its owner ends, and text laid out before lays out again with the icon that answers then.
+TEST_F(RichTextLayoutTest, LaysOutAgainOnceAnIconLeaves) {
+    const graphics::Texture wide = fixture.engine().getGraphics().createTexture(graphics::Image(20, 10, math::Color::white()));
+    core::Connection plain = registry()->addIcon("jump", {.texture = wide, .size = {10.0F, 10.0F}});
+    RichText text = make("[icon=jump]", {.size = 20.0F});
+    // clang-format off
+    const auto width = [&text] {
+        return text.getLayout().images.at(0).rect.width;
+    };
+    // clang-format on
+    EXPECT_EQ(width(), 10.0F);
+
+    core::LifetimeSource owner;
+    core::Connection covering = registry()->addIcon("jump", {.texture = wide, .size = {30.0F, 10.0F}}, owner.getLifetime());
+    EXPECT_EQ(width(), 30.0F);
+    covering.setBlocked(true);
+    EXPECT_EQ(width(), 10.0F);
+    covering.setBlocked(false);
+    EXPECT_EQ(width(), 30.0F);
+    owner.end();
+    EXPECT_FALSE(covering.isConnected());
+    EXPECT_EQ(width(), 10.0F);
+
+    plain.disconnect();
+    EXPECT_THROW(static_cast<void>(text.getLayout()), std::invalid_argument);
 }
 
 TEST_F(RichTextLayoutTest, HitTestsLinksAndHints) {

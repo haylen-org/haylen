@@ -1,6 +1,7 @@
 #include "haylen/text/RichTextRegistry.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <stdexcept>
 #include <utility>
 
@@ -107,7 +108,7 @@ bool RichTextRegistry::isEnded(std::string_view name) const noexcept {
     return found != registrations.end() && found->second->owner.isEnded();
 }
 
-void RichTextRegistry::addIcon(std::string name, Icon icon) {
+core::Connection RichTextRegistry::addIcon(std::string name, Icon icon, core::Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("A text icon needs a name.");
     }
@@ -120,12 +121,51 @@ void RichTextRegistry::addIcon(std::string name, Icon icon) {
         icon.source = {0.0F, 0.0F, icon.texture.getSize().x, icon.texture.getSize().y};
     }
 
-    icons.insert_or_assign(std::move(name), std::move(icon));
+    auto entry = std::make_shared<IconEntry>();
+    entry->registry = this;
+    entry->name = std::move(name);
+    entry->icon = std::move(icon);
+    entry->owner = std::move(owner);
+    icons.push_back(entry);
+    ++iconRevision;
+    return core::Connection(entry);
 }
 
 const RichTextRegistry::Icon* RichTextRegistry::findIcon(std::string_view name) const noexcept {
-    const auto found = icons.find(name);
-    return found != icons.end() ? &found->second : nullptr;
+    for (std::size_t index = icons.size(); index > 0; --index) {
+        const IconEntry& entry = *icons[index - 1];
+        if (entry.name == name && entry.isConnected() && !entry.isBlocked()) {
+            return &entry.icon;
+        }
+    }
+
+    return nullptr;
+}
+
+std::uint64_t RichTextRegistry::getIconRevision() {
+    removeEndedIcons();
+    return iconRevision;
+}
+
+void RichTextRegistry::IconEntry::disconnect() {
+    if (connected) {
+        connected = false;
+        ++registry->iconRevision;
+    }
+}
+
+void RichTextRegistry::IconEntry::setBlocked(bool value) {
+    if (blocked != value) {
+        blocked = value;
+        ++registry->iconRevision;
+    }
+}
+
+// A disconnected icon counted its revision as it disconnected, and an icon whose owner ended counts it here.
+void RichTextRegistry::removeEndedIcons() {
+    const auto ended = static_cast<std::size_t>(std::ranges::count_if(icons, [](const std::shared_ptr<IconEntry>& entry) { return entry->connected && entry->owner.isEnded(); }));
+    std::erase_if(icons, [](const std::shared_ptr<IconEntry>& entry) { return !entry->isConnected(); });
+    iconRevision += ended;
 }
 
 void RichTextRegistry::clear() {
@@ -136,6 +176,7 @@ void RichTextRegistry::clear() {
     registrations.clear();
     effects.clear();
     icons.clear();
+    ++iconRevision;
     addBuiltInEffects();
 }
 

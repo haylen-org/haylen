@@ -7,11 +7,18 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/text/RichTextRegistry.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/TestFiles.hpp"
 #include "support/UiFixture.hpp"
@@ -62,6 +69,21 @@ TEST_F(RichTextComponentTest, KeepsItsLinksInsideThePaddingOfItsStyle) {
     pointer(platform::Event::Type::MouseMove, bounds.getMin() + math::Vec2{36.0F, line * 0.5F});
     frames(2);
     EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", false}}));
+}
+
+// A GUI measures its rich text again once an icon that it shows leaves, without a change of the GUI.
+TEST_F(RichTextComponentTest, MeasuresAgainOnceAnIconLeaves) {
+    text::RichTextRegistry& registry = *getEngine().getService<text::TextPlugin>().getRegistry();
+    const graphics::Texture image = getEngine().getGraphics().createTexture(graphics::Image(16, 16, math::Color::white()));
+    const core::Connection plain = registry.addIcon("coin", {.texture = image, .size = {16.0F, 40.0F}});
+    core::Connection covering = registry.addIcon("coin", {.texture = image, .size = {16.0F, 90.0F}});
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "richText", "id": "prize", "text": "[icon=coin] coins"}]})");
+    frames(2);
+    const float tall = getBounds(*gui, "prize").height;
+
+    covering.disconnect();
+    frames(2);
+    EXPECT_FLOAT_EQ(tall - getBounds(*gui, "prize").height, 50.0F);
 }
 
 TEST_F(RichTextComponentTest, FocusesEachLinkOnceAndActivatesIt) {

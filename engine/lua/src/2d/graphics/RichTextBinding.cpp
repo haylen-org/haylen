@@ -6,6 +6,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -327,20 +328,22 @@ int RichTextBinding::addTextEffect(lua_State* L) {
     return 1;
 }
 
-// Adds an icon for `[icon=name]` with `addTextIcon(name, texture, {source, width, height})`.
+// Adds an icon for `[icon=name]` with `addTextIcon(name, texture, {source, width, height, owner})`, and returns the connection that removes it.
 int RichTextBinding::addTextIcon(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     haylen::text::RichTextRegistry::Icon icon{.texture = lua::Stack::read<haylen::graphics::Texture>(L, 2)};
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        const lua::Options fields(L, 3, {kIconFields});
-        fields.read("source", icon.source);
-        fields.read("width", icon.size.x);
-        fields.read("height", icon.size.y);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kIconFields});
+    if (fields) {
+        fields->read("source", icon.source);
+        fields->read("width", icon.size.x);
+        fields->read("height", icon.size.y);
     }
 
-    getRegistry(L)->addIcon(std::move(name), std::move(icon));
-    return 0;
+    const int owner = lua::Owners::pushOwner(L, fields);
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+    haylen::core::Connection connection = getRegistry(L)->addIcon(std::move(name), std::move(icon), lifetime);
+    lua::Owners::pushConnection(L, owner, std::move(connection));
+    return 1;
 }
 
 int RichTextBinding::textEffectNames(lua_State* L) {

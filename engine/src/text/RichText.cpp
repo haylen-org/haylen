@@ -145,8 +145,9 @@ void RichText::update(float deltaSeconds) {
 RichText::CachedLayout& RichText::getCachedLayout(float maxWidth) {
     requireIdle();
 
-    // A font of a family that changed, such as one that hot reload read again, lays every layout of the text out again.
-    std::erase_if(layouts, [](const CachedLayout& entry) { return countFacesRevisions(entry.layout) != entry.facesRevision; });
+    // A font of a family that changed, such as one that hot reload read again, and an icon that came or left lay every layout of the text out again.
+    const std::uint64_t iconRevision = getIconRevision();
+    std::erase_if(layouts, [iconRevision](const CachedLayout& entry) { return entry.iconRevision != iconRevision || countFacesRevisions(entry.layout) != entry.facesRevision; });
 
     for (auto entry = layouts.begin(); entry != layouts.end(); ++entry) {
         if (entry->maxWidth == maxWidth && entry->scale == options.scale) {
@@ -163,7 +164,7 @@ RichText::CachedLayout& RichText::getCachedLayout(float maxWidth) {
     const std::uint64_t fontRevisions = built.waitingForFonts ? countFontRevisions(built) : 0;
     const std::size_t readyImages = built.waitingForImages ? countReadyImages() : 0;
     const std::uint64_t facesRevision = countFacesRevisions(built);
-    layouts.push_front({.maxWidth = maxWidth, .scale = options.scale, .generation = ++builds, .layout = std::move(built), .facesRevision = facesRevision, .fontRevisions = fontRevisions, .readyImages = readyImages});
+    layouts.push_front({.maxWidth = maxWidth, .scale = options.scale, .generation = ++builds, .layout = std::move(built), .facesRevision = facesRevision, .iconRevision = iconRevision, .fontRevisions = fontRevisions, .readyImages = readyImages});
 
     if (layouts.size() > kCachedLayouts) {
         layouts.pop_back();
@@ -202,6 +203,10 @@ std::uint64_t RichText::countFacesRevisions(const Layout& laid) {
 
 std::size_t RichText::countReadyImages() const {
     return static_cast<std::size_t>(std::ranges::count_if(document.images, [this](const RichTextDocument::Image& image) { return options.images(image.path).isValid(); }));
+}
+
+std::uint64_t RichText::getIconRevision() const {
+    return document.icons.empty() ? 0 : registry->getIconRevision();
 }
 
 const Layout& RichText::getLayout() {

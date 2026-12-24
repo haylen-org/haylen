@@ -89,6 +89,7 @@ class RichText final {
         std::uint64_t generation = 0;
         Layout layout;
         std::uint64_t facesRevision = 0;
+        std::uint64_t iconRevision = 0;
         std::uint64_t fontRevisions = 0;
         std::size_t readyImages = 0;
     };
@@ -110,6 +111,9 @@ class RichText final {
     [[nodiscard]] static std::uint64_t countFontRevisions(const Layout& laid) noexcept;
     [[nodiscard]] static std::uint64_t countFacesRevisions(const Layout& laid);
     [[nodiscard]] std::size_t countReadyImages() const;
+
+    // The revision of the icons of the registry for a text that shows icons, or 0 for any other text, which an icon never lays out again.
+    [[nodiscard]] std::uint64_t getIconRevision() const;
     [[nodiscard]] const std::vector<float>& getRevealTimes();
     [[nodiscard]] std::size_t countRevealed(float clock);
     void applyEffects(Layout& moved);

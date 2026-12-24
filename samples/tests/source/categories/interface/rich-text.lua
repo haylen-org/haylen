@@ -10,7 +10,7 @@ local layout = require('categories.interface.layout')
 local RichText = haylen.class('RichText', Test)
 
 RichText.code = [[
-graphics2d.addTextIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png'))
+graphics2d.addTextIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png'), {owner = self})
 ui.richText{text = '[b]Bold[/b], [color=gold]gold[/color], [wave]waves[/wave], the [url=map]map[/url] and [icon=coin] coins.', onLink = function(event) open(event.link) end}
 ui.richText{id = 'dialogue', text = '[b]Keeper:[/b] You made it.[pause=0.5] Few do.', revealSpeed = 30}
 gui:set('dialogue', {visibleCharacters = -1})  -- Shows the rest at once.]]
@@ -51,8 +51,8 @@ end
 -- The fantasy theme registers the font that the markup names, and the icons that `[icon=name]` shows are registered for the whole app.
 function RichText:enter()
     ui.loadTheme('interface/themes/fantasy/theme.json', 'dark')
-    graphics2d.addTextIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png'))
-    graphics2d.addTextIcon('confirm', assets.texture('interface/themes/fantasy/icons/star.png'))
+    graphics2d.addTextIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png'), {owner = self})
+    graphics2d.addTextIcon('confirm', assets.texture('interface/themes/fantasy/icons/star.png'), {owner = self})
     self:frame{
         hint = 'Click, tap or focus a link and press Enter to follow it, and rest the pointer on FAQ for its hint. Next line reveals the next line of the dialogue, and Skip shows the rest at once.',
         code = RichText.code,

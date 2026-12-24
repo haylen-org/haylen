@@ -11,7 +11,7 @@ local fonts = require('categories.text.fonts')
 local RichText = haylen.class('RichText', TextTest)
 
 RichText.code = [[
-graphics2d.addTextIcon('south', prompts, {source = {0, 0, 64, 64}})
+graphics2d.addTextIcon('south', prompts, {source = {0, 0, 64, 64}, owner = self})
 local options = {family = family, size = 30, maxWidth = 760, fonts = {pixel = pixelFamily}}
 local text = graphics2d.newRichText('[b]Bold[/b], [color=gold]gold[/color] and [icon=south]', options)
 text:draw(x, y)
@@ -62,7 +62,7 @@ end
 function RichText:enter()
     local prompts = assets.texture('text/prompts.png', {filter = 'linear'})
     for index, name in ipairs(RichText.prompts) do
-        graphics2d.addTextIcon(name, prompts, {source = {(index - 1) * 64, 0, 64, 64}})
+        graphics2d.addTextIcon(name, prompts, {source = {(index - 1) * 64, 0, 64, 64}, owner = self})
     end
     self.texts = {}
     for index, markup in ipairs({RichText.inline, RichText.paragraphs, RichText.lists}) do

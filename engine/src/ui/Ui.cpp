@@ -1216,7 +1216,7 @@ void Ui::setTheme(std::string_view name, const ThemeTransition& transition) {
 }
 
 void Ui::noticeLayoutSources() {
-    std::uint64_t sources = images->getRevision() + images->getArrivals() + libraryRevision.value_or(0) + context->getTextRevision();
+    std::uint64_t sources = images->getRevision() + images->getArrivals() + libraryRevision.value_or(0) + context->getTextRevision() + context->getTextRegistry()->getIconRevision();
     for (const auto& [name, shown] : shownFamilies) {
         sources += shown.revision;
     }

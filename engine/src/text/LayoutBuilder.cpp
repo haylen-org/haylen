@@ -491,7 +491,7 @@ LayoutBuilder::Piece LayoutBuilder::measureImage(const RichTextDocument::Inline&
     const RichTextDocument::Icon& icon = document.icons[item.object];
     const RichTextRegistry::Icon* registered = registry != nullptr ? registry->findIcon(icon.name) : nullptr;
     if (registered == nullptr) {
-        throw std::invalid_argument("The rich text uses the icon \"" + icon.name + "\", which is not registered.");
+        throw std::invalid_argument("The rich text uses the icon \"" + icon.name + "\", which is not there. Add the icon with \"graphics2d.addTextIcon\".");
     }
 
     const math::Vec2 shape = registered->source.getSize();

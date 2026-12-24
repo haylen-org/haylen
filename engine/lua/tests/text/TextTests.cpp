@@ -412,6 +412,13 @@ TEST_F(TextTest, RegistersEffectsIconsAndFonts) {
     EXPECT_EQ(lua("local layout = graphics2d.newRichText('pay [icon=coin] [icon=coin height=10]'):frame() return layout.images[1].rect.width .. ' ' .. layout.images[2].rect.width"), "20.0 10.0");
     EXPECT_NE(lua("graphics2d.addTextIcon('bad', nil)").find("error"), std::string::npos);
 
+    // An icon ends with its owner or its connection, and text laid out before measures again.
+    fixture.runLua("paying = graphics2d.newRichText('[icon=coin]') cover = {} graphics2d.addTextIcon('coin', assets.texture('images/coin.png'), {width = 30, height = 20, owner = cover})");
+    EXPECT_EQ(lua("return (paying:size())"), "30.0");
+    fixture.runLua("cover = nil collectgarbage() collectgarbage()");
+    EXPECT_EQ(lua("return (paying:size())"), "20.0");
+    EXPECT_NE(lua("graphics2d.addTextIcon('gem', assets.texture('images/coin.png')):disconnect() graphics2d.newRichText('[icon=gem]'):frame()").find("Add the icon with \"graphics2d.addTextIcon\"."), std::string::npos);
+
     fixture.runLua("family = graphics.newFontFamily({regular = font})");
     EXPECT_EQ(lua("local story = graphics2d.newRichText('[font=serif]x[/font]', {fonts = {serif = family}}) return story.characterCount"), "1");
 }
