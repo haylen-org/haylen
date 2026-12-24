@@ -31,6 +31,11 @@
         "take": "Erguer o barril",
         "board": "Entrar no barco"
     },
+    "touch": {
+        "act": "Agir",
+        "strike": "Golpear",
+        "jump": "Pular"
+    },
     "notice": {
         "start": "Leve um barril de óleo a cada farol.",
         "board": "Guie pela proa. Os barris a bordo desembarcam com você.",

@@ -31,6 +31,11 @@
         "take": "Lift the barrel",
         "board": "Board the boat"
     },
+    "touch": {
+        "act": "Act",
+        "strike": "Strike",
+        "jump": "Jump"
+    },
     "notice": {
         "start": "Carry a barrel of oil to every beacon.",
         "board": "Steer over the bow. Barrels in the hold come ashore with you.",

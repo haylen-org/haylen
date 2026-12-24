@@ -24,9 +24,9 @@ function Hud.touchControls()
         visible = preferences.get('touch'),
         ui.touchStick{action = 'move', radius = 140, mode = 'floating', touchOnly = true, width = 720, height = 420},
         ui.spacer{grow = 1},
-        ui.touchButton{id = 'touchAct', action = 'act', image = widgets.icon('hand'), size = 150, touchOnly = true, visible = false},
-        ui.touchButton{action = 'strike', image = widgets.icon('pole'), size = 170, touchOnly = true},
-        ui.touchButton{action = 'jump', image = widgets.icon('jump'), size = 190, touchOnly = true},
+        ui.touchButton{id = 'touchAct', action = 'act', image = widgets.icon('hand'), accessibilityLabel = widgets.text('touch.act'), size = 150, touchOnly = true, visible = false},
+        ui.touchButton{action = 'strike', image = widgets.icon('pole'), accessibilityLabel = widgets.text('touch.strike'), size = 170, touchOnly = true},
+        ui.touchButton{action = 'jump', image = widgets.icon('jump'), accessibilityLabel = widgets.text('touch.jump'), size = 190, touchOnly = true},
     }
 end
 
@@ -46,7 +46,7 @@ function Hud:init(cove, onPause)
         onCancel = onPause,
         ui.playArea{id = 'world', anchor = 'stretch', anchorTo = 'screen', autofocus = true, focusRing = false},
         ui.column{
-            align = 'stretch',
+            anchor = 'stretch',
             padding = 32,
             ui.row{
                 align = 'stretch',
