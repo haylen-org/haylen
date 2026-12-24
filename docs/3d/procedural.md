@@ -668,7 +668,7 @@ The others make buildings, cities, trees and solids:
 - The call `meshBlocks` builds the mesh of a box of [blocks](#meshes-with-few-triangles). A box with `bordered` brings the blocks around it as its outermost ones, so the meshes of boxes side by side meet without a face between them.
 - The call `editField` joins shapes to a [solid](#solids-that-players-dig), cuts them out or paints with them, and tells the box that changed. The call `meshSurface` turns the surface of the solid, or the part of it in a box, into triangles.
 
-A geometry holds its positions, normals, texture coordinates, colors and indices, with one group of indices for each material. It names nothing of the renderer, so a plugin hands it on as it likes, such as to a collider, to a file or to a mesh of its own.
+A geometry holds its positions, normals, texture coordinates, colors and indices, with one group of indices for each material. It names nothing of the renderer, so a plugin hands it on as it likes, such as to a collider, to a file or to a mesh. To draw it, the plugin gives its lists to `create` of the service `haylen.graphics3d.Meshes3D`, with one submesh for each group, and places the mesh in a render world, as [scenes of plugins](rendering.md#scenes-of-plugins) shows.
 
 The work runs on the workers, so a frame never waits for it. Each call copies what it takes, and its callback runs once on the frame thread with the outcome `completed`, `unsolved` when no attempt fit the tiles, or `failed` with the sentence that says why. The lists of an answer stay valid while the callback runs. A call whose owner ends before gets no answer. This plugin of C wears a hill of 129 by 129 samples:
 
