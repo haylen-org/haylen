@@ -5282,7 +5282,7 @@ local ui = require('haylen.ui')
 local Settings = haylen.class('Settings', ui.Screen)
 
 function Settings:build()
-    return ui.column{ui.label{text = 'Settings', font = 'title'}, ui.toggle{id = 'sound', text = 'Sound', value = true}}
+    return ui.column{ui.label{text = 'Settings', font = 'title'}, ui.toggle{id = 'sound', text = 'Sound', checked = true}}
 end
 
 function Settings:appeared()
