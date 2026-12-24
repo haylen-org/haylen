@@ -813,11 +813,11 @@ class HaylenWebTransportSession {
         HaylenEngineCalls.withBuffers([data], (table, count) => this.report("haylen_web_transport_datagram", ["number", "number"], [table, count]));
     }
 
-    // The server opened a stream, whose bytes follow the event that names it.
+    // The server opened a stream, whose bytes follow the event that names it. The stream is known before the event, so an app that gives it up as it hears of it finds it.
     addRemote(ends, bidirectional) {
         const id = this.nextStream++;
-        this.report("haylen_web_transport_stream_opened", ["number", "number"], [id, bidirectional ? 1 : 0]);
         this.streams.set(id, new HaylenWebTransportStream(this, id, Promise.resolve(ends)));
+        this.report("haylen_web_transport_stream_opened", ["number", "number"], [id, bidirectional ? 1 : 0]);
     }
 
     // The streams of one direction open in the order the app asked for them, each waiting until the server allows it.
