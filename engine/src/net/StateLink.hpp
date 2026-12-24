@@ -95,6 +95,10 @@ class StateLink final {
     // The most states sent since the confirmed one that the other side surely still has, which is below the shortest history.
     static constexpr std::uint64_t kMaxUnconfirmed = 32;
     static constexpr unsigned kAwakeBits = 6;
+
+    // The steps without a confirmation after which the player gets no state, such as while its app is halted, and the steps between the empty packets that ask it for one from then on.
+    static constexpr std::uint64_t kSilentSteps = 300;
+    static constexpr std::uint64_t kAskSteps = 20;
     static constexpr std::size_t kMaxReceivedWords = std::size_t{1} << 20U;
     static constexpr double kFirstRoundTrip = 16.0;
     static constexpr double kTimeoutMargin = 8.0;
@@ -178,6 +182,12 @@ class StateLink final {
 
     [[nodiscard]] bool isOnItsWay(std::uint64_t packet) const noexcept;
     [[nodiscard]] bool hasRemovalToSend() const noexcept;
+
+    // Whether the player confirmed nothing for so long that it only hears an empty packet from time to time.
+    [[nodiscard]] bool isSilent() const noexcept;
+
+    // Whether the captured step has something left to send.
+    [[nodiscard]] bool hasContent() const noexcept;
     void writeHeader(bool content);
     void writeRemovals(std::size_t limit, SentPacket& packet);
     void writeObjects(std::size_t limit, SentPacket& packet);
@@ -222,6 +232,9 @@ class StateLink final {
     std::array<SentPacket, kSentPackets> sentPackets;
     std::uint64_t sentNumber = 0;
     std::uint64_t confirmedNumber = 0;
+
+    // The step of the first packet that left since the last confirmation.
+    std::optional<std::uint64_t> unansweredStep;
     double roundTrip = kFirstRoundTrip;
     BitWriter writer;
 

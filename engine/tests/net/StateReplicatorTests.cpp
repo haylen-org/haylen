@@ -915,6 +915,81 @@ TEST_F(StateReplicatorTest, TakesAnObjectThatGoesBetweenThePacketsOfAStep) {
     EXPECT_EQ(client.getObjects(), std::vector<std::uint32_t>{next});
 }
 
+// The page of a hidden tab keeps its connection and runs no frame, so its player confirms nothing until the person comes back.
+TEST_F(StateReplicatorTest, WaitsForAPlayerThatConfirmsNothing) {
+    StateReplicator server({.schema = makeSchema(), .authority = true});
+    StateReplicator playing({.schema = makeSchema(), .localPlayer = 2});
+    StateReplicator away({.schema = makeSchema(), .localPlayer = 3});
+    server.addPlayer(2);
+    server.addPlayer(3);
+    playing.addPlayer(1);
+    away.addPlayer(1);
+    const std::uint32_t lasting = server.addObject(0);
+    std::uint32_t passing = server.addObject(0);
+    std::uint64_t step = 0;
+    std::size_t allocations = 0;
+
+    // Each step puts another object in the place of the one before, so a player always has something new to hear.
+    // clang-format off
+    const auto run = [&](std::uint64_t steps, bool present) {
+        for (const std::uint64_t last = step + steps; step < last;) {
+            ++step;
+            server.removeObject(passing);
+            passing = server.addObject(0);
+            server.setValue(lasting, kPosition, at(static_cast<float>(step % 500), 0.0F));
+            server.capture(step);
+            carry(server, 1, playing, 2);
+            playing.update(static_cast<double>(step));
+            playing.capture(step);
+            carry(playing, 2, server, 1);
+            if (present) {
+                carry(server, 1, away, 3);
+                away.update(static_cast<double>(step));
+                away.capture(step);
+                carry(away, 3, server, 1);
+                continue;
+            }
+
+            const test::AllocationTracker tracker;
+            for (std::span<const std::byte> packet = server.write(3); !packet.empty(); packet = server.write(3)) {}
+            allocations += tracker.getAllocations();
+        }
+
+        // An object that left goes with the update after the one that showed it.
+        for (StateReplicator* player : {&playing, &away}) {
+            player->update(static_cast<double>(step));
+        }
+    };
+    // clang-format on
+    const std::uint32_t removed = server.addObject(0);
+    run(20, true);
+    ASSERT_EQ(away.getObjects(), server.getObjects());
+    ASSERT_TRUE(away.hasObject(removed));
+
+    // An object takes the place of one that the player shows, and the player never confirms it.
+    server.removeObject(removed);
+    const std::uint32_t added = server.addObject(0);
+    server.setValue(added, kHealth, whole(42));
+    server.setValue(added, kPosition, at(7.0F, 8.0F));
+    run(400, false);
+    const StateReplicator::Stats before = server.getStats(3);
+    allocations = 0;
+    run(600, false);
+    const StateReplicator::Stats after = server.getStats(3);
+    EXPECT_EQ(allocations, 0U);
+    EXPECT_LE(after.sentPackets - before.sentPackets, 30U);
+    EXPECT_LE(after.sentBytes - before.sentBytes, 600U);
+    EXPECT_EQ(playing.getObjects(), server.getObjects());
+    EXPECT_TRUE(away.hasObject(removed));
+
+    run(40, true);
+    EXPECT_FALSE(away.hasObject(removed));
+    EXPECT_EQ(away.getObjects(), server.getObjects());
+    EXPECT_EQ(away.getValue(added, kHealth), whole(42));
+    EXPECT_EQ(away.getValue(added, kPosition), server.getValue(added, kPosition));
+    EXPECT_EQ(away.getValue(lasting, kPosition), server.getValue(lasting, kPosition));
+}
+
 TEST_F(StateReplicatorTest, AStepAllocatesNothingOnceWarm) {
     StateReplicator server({.schema = makeSchema(), .authority = true});
     StateReplicator client({.schema = makeSchema(), .localPlayer = 2});

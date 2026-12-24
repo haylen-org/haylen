@@ -132,6 +132,11 @@ void StateLink::prepareObject(std::size_t slot) {
         return;
     }
 
+    // A player that confirms no removals takes no new object, so what it still has to hear of stays within a bound.
+    if (sending.id == 0 && removals.size() >= context.maxObjects) {
+        return;
+    }
+
     if (sending.id == 0 || sending.ownership != object->ownership) {
         start(sending, *object);
     }
@@ -156,6 +161,12 @@ void StateLink::prepare(std::uint64_t step) {
     currentStep = step;
     candidates.clear();
     nextCandidate = 0;
+
+    // What came, changed and went meanwhile shows once the player confirms again, since the objects of the last step that it got stay known.
+    if (isSilent()) {
+        return;
+    }
+
     sendings.resize(std::max(sendings.size(), context.objects.getSlotCount()));
     for (std::size_t slot = 0; slot < sendings.size(); ++slot) {
         prepareObject(slot);
@@ -186,6 +197,19 @@ bool StateLink::hasRemovalToSend() const noexcept {
     return std::ranges::any_of(removals, [this](const Removal& removal) { return !isOnItsWay(removal.sentPacket); });
 }
 
+bool StateLink::isSilent() const noexcept {
+    return unansweredStep && *currentStep - *unansweredStep >= kSilentSteps;
+}
+
+bool StateLink::hasContent() const noexcept {
+    if (isSilent()) {
+        return *currentStep - sentPackets[sentNumber % kSentPackets].step >= kAskSteps;
+    }
+
+    const bool allowed = bytesPerStep <= 0.0 || credit > 0.0;
+    return allowed && (nextCandidate < candidates.size() || hasRemovalToSend());
+}
+
 void StateLink::writeHeader(bool content) {
     writer.clear();
     writer.write(context.schemaHash & 0xFFFFU, 16);
@@ -207,8 +231,7 @@ std::span<const std::byte> StateLink::write(std::uint64_t step) {
         prepare(step);
     }
 
-    const bool allowed = bytesPerStep <= 0.0 || credit > 0.0;
-    const bool content = allowed && (nextCandidate < candidates.size() || hasRemovalToSend());
+    const bool content = hasContent();
     if (!content && !confirmationDue) {
         return {};
     }
@@ -228,10 +251,16 @@ std::span<const std::byte> StateLink::write(std::uint64_t step) {
         // A player with little bandwidth takes a small packet in each step rather than a large one from time to time, while one object always fits.
         const std::size_t whole = context.packetSize * 8;
         const std::size_t limit = bytesPerStep > 0.0 ? std::min(whole, static_cast<std::size_t>(credit * 8.0)) : whole;
-        writeRemovals(limit, packet);
-        writeObjects(limit, packet);
+        if (!isSilent()) {
+            writeRemovals(limit, packet);
+            writeObjects(limit, packet);
+        }
+
         writer.writeFlag(false);
         ++stats.sentPackets;
+        if (!unansweredStep) {
+            unansweredStep = step;
+        }
     }
 
     confirmationDue = false;
@@ -377,19 +406,30 @@ StateLink::Confirmation StateLink::readConfirmation(BitReader& reader) const {
 
 void StateLink::confirm(const Confirmation& confirmation) {
     confirmedNumber = std::max(confirmedNumber, confirmation.newest);
+    bool answered = false;
     for (std::uint64_t back = 0; back <= kConfirmedBefore && back < confirmation.newest; ++back) {
         const std::uint64_t number = confirmation.newest - back;
         SentPacket& packet = sentPackets[number % kSentPackets];
         const bool arrived = back == 0 || ((confirmation.before >> (back - 1)) & 1U) != 0;
         if (arrived && packet.number == number && !packet.confirmed) {
             confirmPacket(packet);
+            answered = true;
         }
+    }
+
+    if (answered) {
+        unansweredStep.reset();
     }
 }
 
 void StateLink::confirmPacket(SentPacket& packet) {
     packet.confirmed = true;
-    roundTrip += (static_cast<double>(*currentStep - packet.step) + 1.0 - roundTrip) / 8.0;
+
+    // The time that a silent player was away tells nothing of the network.
+    if (!isSilent()) {
+        roundTrip += (static_cast<double>(*currentStep - packet.step) + 1.0 - roundTrip) / 8.0;
+    }
+
     for (const SentEntry& entry : packet.entries) {
         if (entry.removal) {
             std::erase_if(removals, [&entry](const Removal& removal) { return removal.id == entry.id && removal.step == entry.recordStep; });
