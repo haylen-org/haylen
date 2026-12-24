@@ -974,7 +974,8 @@ Makes a `RenderTarget` of `width` by `height` pixels. The table `options` takes 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `filter` | string | `'nearest'` | The filter of its textures, `'nearest'` or `'linear'`. |
-| `wrap` | string | `'clamp'` | The wrap of its textures, `'clamp'`, `'repeat'` or `'mirror'`. |
+| `wrap` | string | `'clamp'` | The wrap of its textures, `'clamp'`, `'repeat'`, `'mirror'` or `'border'`. |
+| `minFilter`, `mipFilter`, `wrapU`, `wrapV`, `wrapW`, `anisotropy`, `lodBias`, `minLod`, `maxLod`, `borderColor`, `colorSpace` | | | The other sampling options of [`graphics.newTexture`](#graphicsnewtexturewidth-height-options), with the same defaults and errors. |
 | `colors` | list of strings | `{'rgba8'}` | The pixel format of each color, from one to four, each a format whose [`graphics.formatSupport`](#graphicsformatsupportformat) has `render` and `filter`, such as `'rgba16Float'` for colors brighter than white. |
 | `depthFormat` | string | none | A depth format that adds a depth attachment: `'depth16'`, `'depth32Float'`, `'depth24Stencil8'` or `'depth32FloatStencil8'`. |
 | `samples` | integer | `1` | The samples of each pixel, one of the `sampleCounts` of every format of the target. With more than one, each pass draws into the samples and resolves them into the textures when it ends, so edges come out smooth. |
@@ -2142,10 +2143,18 @@ An empty name raises `A font family needs a name.`, the names `engine` and `engi
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
 
-local title = graphics.newFontFamily({regular = assets.font('fonts/title.ttf'), bold = assets.font('fonts/title-bold.ttf')})
-graphics.addFontFamily('title', title, {owner = self})
-graphics2d.drawRichText('[font=title][b]Night 3[/b][/font] begins', 40, 40, {size = 32})
+scene.push({
+    enter = function(self)
+        local title = graphics.newFontFamily({regular = assets.font('fonts/title.ttf'), bold = assets.font('fonts/title-bold.ttf')})
+        graphics.addFontFamily('title', title, {owner = self})
+    end,
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRichText('[font=title][b]Night 3[/b][/font] begins', 40, 40, {size = 32})
+    end,
+})
 ```
 
 ### graphics.fontFamily(name)
@@ -2546,7 +2555,6 @@ These messages come from the functions and methods of the module.
 | `Image dimensions cannot be negative.` | The size of `graphics.newTexture` with `pixels` is negative. |
 | `The pixels of <width> by <height> are <bytes> bytes, four for each pixel, but <count> were given.` | The `pixels` of `graphics.newTexture` have another length than `width * height * 4`. |
 | `The external texture has no event "<name>". Its only event is "frame".` | The method `external:on` of an external texture names another event. |
-| `A texture that changes in place has no mipmaps.` | A dynamic texture asked for mipmaps. |
 | `A render target with mipmaps has one color, not <count>.` | A render target of several colors asked for mipmaps. |
 | `The graphics API "<api>" of this device generates no mipmaps of the format "<format>". Make the render target without mipmaps or in a format whose "mipmaps" its format support holds.` | A render target asked for mipmaps in a format that the device cannot shrink. |
 | `A render target has from 1 to 4 colors, not <count>.` | The list `colors` of a render target is empty or holds more than four formats. |
@@ -2664,3 +2672,14 @@ These messages come from the functions and methods of the module.
 | `The tolerance of a comparison of images needs a difference of a channel from 0 to 255 and a share of the pixels from 0 to 1.` | An option of `image:compare` or `image:compareAsync` is out of range. |
 | `An image of <width> by <height> pixels has no difference to show against a reference of <width> by <height>. Give two images of the same size.` | The images of `image:difference` have different sizes. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
+| `The "usage" of "graphics.newBuffer" must be a list of usage names, such as {"vertex"}.` | The `usage` of `graphics.newBuffer` is not a list. |
+| `The buffer usage "<usage>" does not exist. Use "vertex", "index", "uniform", "storage", "indirect", "copySource" or "copyDestination".` | The `usage` of `graphics.newBuffer` names another usage. |
+| `The offset of "buffer:write" must not be negative.` | The method `buffer:write` got a negative offset. |
+| `The offsets of "buffer:copy" must not be negative, and its size must be positive.` | An option of `buffer:copy` is out of range. |
+| `The offset of "buffer:readAsync" must not be negative, and its size must be positive.` | The `offset` or the `size` of `buffer:readAsync` is out of range. |
+| `The "indirectOffset" of "graphics.dispatch" must not be negative.` | The option `indirectOffset` of `graphics.dispatch` is out of range. |
+| `The "bindings" of "graphics.dispatch" name each binding of the compute program by its name.` | The `bindings` of `graphics.dispatch` hold a key that is not a name. |
+| `The "offset" of a binding of "graphics.dispatch" must not be negative.` | The `offset` of a buffer in the `bindings` of `graphics.dispatch` is out of range. |
+| `The "programs" of a step name the program of each state that it updates, such as {pressure = 'jacobi'}.` | The `programs` of `simulation:step` hold a key or a value that is not a name. |
+| `The "programs" of a step name at least one state. Leave them out to update every state.` | The `programs` of `simulation:step` are empty. |
+| `The colors of a gradient are a list of colors.` | The `colors` of the gradient of a text are not a list. |

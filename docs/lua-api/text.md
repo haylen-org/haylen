@@ -478,3 +478,9 @@ print(first, heights:top(first), heights.total)
 | `The text of a document must be valid UTF-8.` | Raised by `text.newDocument`, as its section explains. |
 | `The "endGroup" call has no matching "beginGroup".` | Raised by `buffer:endGroup`, as its section explains. |
 | `The text buffer has no event "<event>". Its only event is "change".` | Raised by `buffer:on`, as its section explains. |
+| `Line <line> lies outside the <count> lines of the text. Lines count from 1.` | A method of a [`TextDocument`](#textdocument) got a line that the text does not have. |
+| `Columns count from 1.` | The method `document:rectangle` got a column below 1. |
+| `A tab needs a size of 1 column or more.` | The option `tabSize` of a method of a `TextDocument` is below 1. |
+| `The main range <main> of a selection must be one of its <count> ranges, counted from 1.` | The `main` of a selection names no range of it. |
+| `The budget of a highlighter must be zero or more seconds.` | The `budget` of `highlighter:update` is negative or not finite. |
+| `Line <line> lies outside the lines from 1 to <count> of the view.` | A method of a [`LineHeights`](#lineheights) got a line that the view does not have. |

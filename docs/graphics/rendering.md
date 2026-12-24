@@ -728,7 +728,7 @@ The GPU device keeps the objects of each kind in a pool, and `debug.stats().pool
 | `images` | 4096 | Every texture, render target and font atlas. The white, light and metaball textures of the renderer and its shadow atlas. The pages of the vector atlas, the targets of each canvas with lighting or post-processing, and the field of each metaball draw. |
 | `buffers` | 4096 | Every static batch, including each baked region run of a Tiled layer, plus the quad of the renderer and its three streaming buffers. |
 | `samplers` | 256 | One for each mix of filter, wrap and mipmaps that a texture uses, which every texture with the same mix shares. |
-| `programs` | 512 | The twenty-two programs of the renderer, each made the first time a draw needs it, plus every program of a custom shader that a draw has used, up to ten per shader: its sprite, batch, text, mesh and shape programs and their lit versions. |
+| `programs` | 512 | The programs of the renderer, each made the first time a draw needs it, plus every program of a custom shader that a draw has used, up to ten per shader: its sprite, batch, text, mesh and shape programs and their lit versions. |
 | `pipelines` | 2048 | One for each program, blend mode and kind of target the renderer has drawn with, for its own programs and for the programs of every custom shader. |
 
 Creating an object in a full pool throws. In Lua this raises an error, which shows the error screen unless the app catches it:
@@ -740,11 +740,9 @@ Creating an object in a full pool throws. In Lua this raises an error, which sho
 | `The graphics device has no room for another sampler. At most 256 samplers can exist at once.` | The sampler pool is full. |
 | `The graphics device has no room for another shader. At most 512 shader programs can exist at once.` | The shader pool is full. |
 | `The graphics device has no room for another pipeline. At most 2048 pipelines can exist at once.` | The pipeline pool is full. |
-| `The graphics device could not create a <width>x<height> texture.` | The graphics API rejected the texture. |
-| `The graphics device could not create a buffer of <size> bytes.` | The graphics API rejected the buffer. |
-| `The graphics device could not create the shader "<label>".` | The graphics API rejected a shader program. The label of a custom shader is its name and program, such as `ripple/sprite_lit`. |
-| `The graphics device could not create the pipeline "<label>".` | The graphics API rejected a pipeline. |
 | `Texture dimensions must be positive.` and `Texture dimensions exceed the device limit.` | A texture or render target size outside the limits of the device, which `graphics.maxTextureSize()` and `Device::getMaxTextureSize()` report. |
+
+An object that the driver of the GPU refuses raises an error of the graphics API, which names the object and gives the reason, such as `The GPU has no memory for the image "<name>" of <width>x<height> pixels.` or `The fragment stage of the program "<name>" did not compile: <reason>` on OpenGL. The name of a program of a custom shader is the name of the shader and the program, such as `ripple/sprite_lit`.
 
 A slot is freed when the last handle to its object goes away. The object is destroyed at the end of that frame, once no queued draw can use it. Lua handles go away when the garbage collector finalizes them. Assets loaded through a preload group stay alive until `assets.unloadGroup` releases the group, as the [assets reference](../lua-api/assets.md) explains.
 
