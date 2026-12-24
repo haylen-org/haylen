@@ -37,6 +37,10 @@ BreakingJoints.deck = 110
 -- The lamps hang from the arm of a gantry, whose post stands at the right end of the arm.
 BreakingJoints.gantry = {left = -510, right = -170, y = -300, post = -182}
 BreakingJoints.lamps = {-430, -270}
+-- The chains of the lamps hold this share of the break force of the other joints, so a pull tears them.
+BreakingJoints.chainShare = 0.5
+-- A fixed joint breaks under the weight that its break force names this far from it, in world units.
+BreakingJoints.arm = 40
 BreakingJoints.links = 5
 BreakingJoints.link = 24
 BreakingJoints.shapes = {
@@ -102,7 +106,7 @@ function BreakingJoints:build()
     for row = 0, 2 do
         local y = -170 + row * 140
         local shelf = self:add(-640, y, BreakingJoints.shapes.shelf, 'wood')
-        self.world:addJoint('fixed', wall, shelf, {point = {-740, y}, breakForce = weight * self.strength, breakTorque = weight * self.strength * 40})
+        self.world:addJoint('fixed', wall, shelf, {point = {-740, y}, breakForce = weight * self.strength, breakTorque = weight * self.strength * BreakingJoints.arm})
         self.shelves[#self.shelves + 1] = shelf
     end
 
@@ -126,13 +130,15 @@ function BreakingJoints:build()
         local linkShape = physics2d.newBox({6, length})
         for index = 1, BreakingJoints.links do
             link = self:add(x, top + (index - 0.5) * length, linkShape)
-            self.world:addJoint('hinge', hook, link, {point = {x, top + (index - 1) * length}, breakForce = weight * self.strength * 0.5})
+            link.data = {chain = true}
+            self.world:addJoint('hinge', hook, link, {point = {x, top + (index - 1) * length}, breakForce = weight * self.strength * BreakingJoints.chainShare})
             links[index] = link
             hook = link
         end
         local bottom = top + BreakingJoints.links * length
         local shade = self:add(x, bottom + 20, BreakingJoints.shapes.shade, 'gold')
-        self.world:addJoint('hinge', hook, shade, {point = {x, bottom}, breakForce = weight * self.strength * 0.5})
+        self.world:addJoint('hinge', hook, shade, {point = {x, bottom}, breakForce = weight * self.strength * BreakingJoints.chainShare})
+        shade.data.chain = true
         self.lamps[#self.lamps + 1] = {links = links, shade = shade}
     end
 
@@ -141,20 +147,21 @@ function BreakingJoints:build()
         local body = info.second or info.first
         if body then
             self.sparks:fire(body.x, body.y)
-            self:note(body.x, body.y, info.force / weight)
+            local load = math.max(info.force, info.torque / BreakingJoints.arm) / weight
+            self:note(body.x, body.y, load, body.data and body.data.chain and self.strength * BreakingJoints.chainShare or self.strength)
         end
     end)
 end
 
--- Shows the force of a break where it happened. Breaks close to a label that still shows join it, such as the planks of the bridge that give way together, so the labels never pile on each other.
-function BreakingJoints:note(x, y, force)
+-- Shows the load of a break and the limit it passed where it happened. Breaks close to a label that still shows join it, such as the planks of the bridge that give way together, so the labels never pile on each other.
+function BreakingJoints:note(x, y, force, limit)
     for _, label in ipairs(self.labels) do
         if math.abs(label.x - x) < BreakingJoints.labelReach[1] and math.abs(label.y - y) < BreakingJoints.labelReach[2] then
             label.count, label.force, label.age = label.count + 1, math.max(label.force, force), 0
             return
         end
     end
-    self.labels[#self.labels + 1] = {x = x, y = y, age = 0, count = 1, force = force, limit = self.strength}
+    self.labels[#self.labels + 1] = {x = x, y = y, age = 0, count = 1, force = force, limit = limit}
 end
 
 -- Returns the joints of a chain of planks of equal pitch hanging across a span, with slopes that grow evenly toward the ends like a hanging chain, found by bisection.
@@ -209,7 +216,7 @@ function BreakingJoints:update(dt)
             table.remove(self.labels, index)
         end
     end
-    self:status(string.format('%d joints broke so far, each holding up to %d crate weights.', self.breaks, self.strength))
+    self:status(string.format('%d joints broke so far. Each holds up to %d crate weights, and the chains of the lamps hold half of that.', self.breaks, self.strength))
 end
 
 function BreakingJoints:fixedUpdate(step)
@@ -282,7 +289,7 @@ function BreakingJoints:draw(area)
     self.sparks:draw()
     for _, label in ipairs(self.labels) do
         local force = math.floor(label.force + 0.5)
-        local text = label.count == 1 and string.format('Broke under %d crates, limit %d', force, label.limit) or string.format('%d joints broke, under up to %d crates', label.count, force)
+        local text = label.count == 1 and string.format('Broke under %d crates, limit %g', force, label.limit) or string.format('%d joints broke, under up to %d crates', label.count, force)
         self:label(text, label.x, label.y - 40 - label.age * 30, {size = 18, plate = PhysicsTest.problemPlate})
     end
     self.grab:draw()
