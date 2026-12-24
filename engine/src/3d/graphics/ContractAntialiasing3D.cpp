@@ -1,8 +1,11 @@
 #include "3d/graphics/ContractAntialiasing3D.hpp"
 
 #include <format>
+#include <span>
 
+#include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
@@ -25,7 +28,37 @@ math::Vec2 ContractAntialiasing3D::getJitter(std::uint64_t frame, float enlargem
     return client.getJitter(frame, enlargement);
 }
 
+void ContractAntialiasing3D::enlarge(const Frame& frame, gpu::Device::Image source, gpu::Device::Image target) {
+    graphics::Shader shader = frame.shaders.get("scale3d");
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = source;
+    bindings.samplers[0] = frame.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    const float width = static_cast<float>(frame.width);
+    const float height = static_cast<float>(frame.height);
+    const ScaleBlock block{.settings = {width / static_cast<float>(frame.outputWidth), height / static_cast<float>(frame.outputHeight), 1.0F, 0.0F}, .size = {1.0F / width, 1.0F / height, frame.compresses ? 1.0F : 0.0F, 0.0F}};
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.device, shader, "scale3d", {}, frame.format, gpu::Device::ColorMask::All, frame.getViews());
+    const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(frame.device, frame.composer, color, frame.outputWidth, frame.outputHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-antialiasing3d-left", frame.getViews());
+}
+
+Antialiasing3D::Result ContractAntialiasing3D::keepLight(const Frame& frame) {
+    if (!frame.upscales()) {
+        return {.light = frame.light, .additive = frame.additive};
+    }
+
+    enlarge(frame, frame.light, frame.output);
+    if (frame.additive.isValid()) {
+        enlarge(frame, frame.additive, frame.additiveOutput);
+    }
+
+    return {.light = frame.output, .additive = frame.additiveOutput};
+}
+
 Antialiasing3D::Result ContractAntialiasing3D::render(const Frame& frame) {
+    if (!client.isPresent()) {
+        return keepLight(frame);
+    }
+
     const DepthConvention3D depth = DepthConvention3D::of(frame.device.getGpu().getCapabilities());
     const math::Vec2 size{static_cast<float>(frame.width), static_cast<float>(frame.height)};
     const math::Vec2 outputSize{static_cast<float>(frame.outputWidth), static_cast<float>(frame.outputHeight)};

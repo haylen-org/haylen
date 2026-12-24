@@ -282,6 +282,27 @@ TEST_F(Graphics3DContractTest, LightsAViewWithoutTheEffectOfAPluginThatLeftBefor
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
+// A view that took the upscaler of a plugin before the plugin ended reaches the size of its area without a call to the plugin.
+TEST_F(Graphics3DContractTest, FinishesAViewWhoseUpscalerLeftBeforeTheFrameEnded) {
+    const Antialiasings3DClient antialiasings = fixture.engine().getClient<Antialiasings3DClient>();
+    UpscalingAntialiasing method;
+    camera.antialiasing = "upscaler";
+    camera.upscaling = Camera3D::Upscaling::Temporal;
+    camera.resolutionScale = 0.5F;
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &antialiasings, &method](core::Engine& engine) {
+        const HaylenHandle added = antialiasings.add("upscaler", method.getClient(), 0);
+        engine.getService<Renderer3D>().render(world, camera);
+        antialiasings.remove(added);
+    }));
+    // clang-format on
+    fixture.frames(1);
+
+    EXPECT_TRUE(method.frames.empty());
+    EXPECT_GT(countInstances(), 0);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
 TEST_F(Graphics3DContractTest, RefusesBytesThatAreNoShaderPackage) {
     const std::array<std::byte, 4> garbage{std::byte{1}, std::byte{2}, std::byte{3}, std::byte{4}};
     const ToneMappings3DClient toneMappings = fixture.engine().getClient<ToneMappings3DClient>();

@@ -19,8 +19,8 @@ HaylenHandle Antialiasings3DService::add(std::string_view name, Antialiasing3DCl
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
     auto added = std::make_shared<ContractAntialiasing3D>(method);
     try {
-        core::Connection connection = renderer.addAntialiasing(std::string(name), std::move(added), lifetime);
-        return methods.add(std::move(connection), lifetime);
+        core::Connection connection = renderer.addAntialiasing(std::string(name), added, lifetime);
+        return methods.add({.method = std::move(added), .connection = std::move(connection)}, lifetime);
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
@@ -28,6 +28,13 @@ HaylenHandle Antialiasings3DService::add(std::string_view name, Antialiasing3DCl
 
 void Antialiasings3DService::remove(HaylenHandle method) {
     methods.remove(method, std::format("The antialiasing {} of 3D views", method));
+}
+
+// A view that took the method earlier in the frame still holds its adapter.
+void Antialiasings3DService::leave(const Entry& entry) {
+    core::Connection connection = entry.connection;
+    connection.disconnect();
+    entry.method->close();
 }
 
 } // namespace haylen::graphics3d

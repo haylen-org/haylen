@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string_view>
 
 #include "core/OwnedEntries.hpp"
@@ -14,6 +15,7 @@ class Engine;
 
 namespace haylen::graphics3d {
 
+class ContractAntialiasing3D;
 class Renderer3D;
 
 // The provider of `haylen.graphics3d.Antialiasings3D`, which adds the antialiasing methods of plugins to the 3D renderer under their names until they are removed or their owners end.
@@ -35,9 +37,17 @@ class Antialiasings3DService final : public Antialiasings3DProvider {
     void remove(HaylenHandle method) override;
 
   private:
+    // A method that joined the renderer, which its adapter reaches through the object of the plugin.
+    struct Entry {
+        std::shared_ptr<ContractAntialiasing3D> method;
+        core::Connection connection;
+    };
+
+    static void leave(const Entry& entry);
+
     Renderer3D& renderer;
     core::Engine* engine = nullptr;
-    core::OwnedEntries<core::Connection> methods{[](core::Connection connection) { connection.disconnect(); }};
+    core::OwnedEntries<Entry> methods{&Antialiasings3DService::leave};
 };
 
 } // namespace haylen::graphics3d
