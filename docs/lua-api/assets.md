@@ -758,7 +758,7 @@ The optional `progress` function receives the fraction of the group that finishe
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-The owner, a table or a userdata such as a scene, also ends the progress function when it is released or collected, like the [owners of `haylen.events`](events.md#owners), and the progress function never keeps its owner alive. Without an `owner`, the call and the progress function take the default owner, which in development is the module that preloads at its top level. A call that its owner or its cancellation gives up rejects with the message `The call "assets.preloadAsync" was cancelled.`, while the group goes on loading for the other preloads that wait for it.
+The owner, a table or a userdata such as a scene, also ends the progress function when it is released or collected, like the [owners of `haylen.events`](events.md#owners), and the progress function never keeps its owner alive. The cancellation ends the progress function too. Without an `owner`, the call and the progress function take the default owner, which in development is the module that preloads at its top level. A call that its owner or its cancellation gives up rejects with the message `The call "assets.preloadAsync" was cancelled.`, while the group goes on loading for the other preloads that wait for it.
 
 The group checks every entry before it starts to load. So an error leaves the group as it was, without the progress function of that call.
 

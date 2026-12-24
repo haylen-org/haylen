@@ -289,7 +289,7 @@ int AssetsBinding::defineGroup(lua_State* L) {
     return 0;
 }
 
-// Starts loading a group and returns a promise that resolves with the list of failures. The optional function receives progress from 0 to 1 while its owner lives, and without an `owner` it takes the default owner, which in development is the module that preloads at its top level. The owner and the cancellation give the call up, while the group goes on loading for the other preloads that wait for it.
+// Starts loading a group and returns a promise that resolves with the list of failures. The optional function receives progress from 0 to 1 while its owner lives, and without an `owner` it takes the default owner, which in development is the module that preloads at its top level. The owner and the cancellation give the call up with its progress, while the group goes on loading for the other preloads that wait for it.
 int AssetsBinding::preload(lua_State* L) {
     lua_settop(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -299,6 +299,7 @@ int AssetsBinding::preload(lua_State* L) {
         luaL_checktype(L, 2, LUA_TFUNCTION);
     }
 
+    lua::Promise::checkOptions(L, 3);
     const std::optional<lua::Options> fields = lua::Options::find(L, 3, {lua::Promise::kTieOptions});
     haylen::assets::Manager::GroupProgress onProgress;
     if (lua_isfunction(L, 2)) {
@@ -318,12 +319,13 @@ int AssetsBinding::preload(lua_State* L) {
     }
 
     const lua::Promise promise(engine);
+    const auto given = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
     engine.getAssets().preload(name, std::move(onProgress), [promise](std::vector<std::string> errors) {
         promise.resolveWith([errors = std::move(errors)](lua_State* state) { lua::Stack::push(state, errors); });
-    });
+    }, given->getLifetime());
     // clang-format on
-    promise.tie(L, 3, "assets.preloadAsync");
+    promise.tie(L, 3, "assets.preloadAsync", [given] { given->end(); });
     promise.push(L);
     return 1;
 }
