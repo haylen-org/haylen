@@ -361,7 +361,7 @@ void TextMesher3D::addBoxes(const text::Layout& layout, bool underText, math::Co
     }
 }
 
-// A box on a path, such as an underline or a background, bends along it as a strip whose pieces share the frames between them, within the ends of an open path.
+// A box on a path, such as an underline or a background, bends along it as a strip whose pieces share the frames between them, within the ends of an open path. A box far longer than a closed path goes around it many times, so its pieces have a bound.
 void TextMesher3D::addBox(const math::Rect2D& rect, math::Color color) {
     useLook({.image = true});
     if (placement.path == nullptr) {
@@ -381,7 +381,7 @@ void TextMesher3D::addBox(const math::Rect2D& rect, math::Color color) {
         return;
     }
 
-    const auto pieces = static_cast<std::uint32_t>(std::max(1.0F, std::ceil((to - from) * placement.pixelSize / path.getStep())));
+    const auto pieces = static_cast<std::uint32_t>(std::clamp(std::ceil((to - from) * placement.pixelSize / path.getStep()), 1.0F, kMostPieces));
     const math::Color light = color.getLinear();
     const auto first = static_cast<std::uint32_t>(data.positions.size());
     for (std::uint32_t index = 0; index <= pieces; ++index) {

@@ -134,6 +134,9 @@ class TextMesher3D final {
     // How far inside a piece its colors are read, so a stop where the color jumps gives each side its own.
     static constexpr float kPieceInset = 1e-4F;
 
+    // The pieces that a box on a path splits into at most.
+    static constexpr float kMostPieces = 16384.0F;
+
     // The corners that a rectangle has at most once two parallel lines cut it.
     static constexpr std::size_t kMaxCorners = 6;
 
