@@ -81,6 +81,7 @@
 #include "3d/graphics/SplatLayer3D.hpp"
 #include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceBits3D.hpp"
+#include "3d/graphics/SurfaceDrawer3D.hpp"
 #include "3d/graphics/SurfacePipelines3D.hpp"
 #include "3d/graphics/SurfaceSlots3D.hpp"
 #include "3d/graphics/SurfaceTraits3D.hpp"
@@ -483,9 +484,6 @@ struct Renderer3D::State {
     // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
 
-    // The texture slots of the textures of a lit material after its base color texture: metallic and roughness, normal, occlusion and emissive.
-    static constexpr int kSurfaceTextures = 4;
-
     State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings);
 
     // Draws the output of a view of cells into the image that holds them, each changed cell inside its scissor, while the others keep their pictures. A view whose pipelines still compile leaves the cells for a later frame.
@@ -700,12 +698,6 @@ struct Renderer3D::State {
     void beginShadowPyramids(gpu::Device::Image image, gpu::Device::Load load, int layer = 0);
     void drawShadowPyramid(ShadowPyramidPass pass, const math::Rect2D& pixels, const ShadowPyramidBlock& block, std::span<const gpu::Device::Image> images);
     [[nodiscard]] gpu::Device::Pipeline getShadowPyramidPipeline(ShadowPyramidPass pass);
-    void drawSurfaces(ViewState3D& view);
-    void drawDepthSurfaces(const ViewState3D& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly = false);
-    void drawDepthSurface(const ViewState3D& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied);
-    void drawSurface(const ViewState3D& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied);
-    void drawSurface(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied);
-    void drawCaps(const ViewState3D& view, AppliedState3D& applied);
     void prepareDebug(ViewState3D& view);
 
     // The drawers of the drawings `lights3d`, `bounds3d` and `shadows3d`. The shadows of a view are planned after its drawing filled, so the drawer only marks the view, and `gatherDebugLines` shows the volumes of its tiles of spot and point lights and tints its surfaces by the cascade of the sun that shades them.
@@ -738,7 +730,6 @@ struct Renderer3D::State {
     void copyLight(const ViewState3D& view);
     void prepareShadowSampler();
     void drawView(ViewState3D& view);
-    void drawUntoned(ViewState3D& view);
     void mergeEyes();
     void compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass);
     void drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, const ViewOptions& options);
@@ -793,6 +784,7 @@ struct Renderer3D::State {
     PostChain3D postChain;
     ClipCapDrawer3D capDrawer;
     ScreenShadowDrawer3D screenShadowDrawer;
+    SurfaceDrawer3D surfaceDrawer;
 
     // The instances of a world that one job tests at a time.
     static constexpr std::size_t kClassifiedInstances = 1024;
@@ -883,7 +875,7 @@ struct Renderer3D::State {
     graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : shared(graphics, workers, frames, packages, settings), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, shared.deviceSupport.drawsMoments(), shared.deviceSupport.drawsTransmittance()), shadowCache(planner), environments(graphics, frames, packages, shared.deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), radianceVolumes(graphics, frames, packages), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages), anchors(graphics, shared.deviceSupport, shared.degradations), sceneDepths(graphics), worldRecords(shared), extensions(shared), variants(shared), binder(shared, worldRecords), pipelines(shared, variants, binder), viewFog({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers}), detailLevels(shared), viewOutput(shared), copyCulling(shared, worldRecords), viewImages(shared, variants), splatLayer(shared, binder), skyDrawer({.shared = shared, .environments = environments, .skyShaders = skyShaders, .binder = binder}), skyLights({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .skyShaders = skyShaders, .skyDrawer = skyDrawer}), cloudDrawer({.shared = shared, .environments = environments, .cloudVolumes = cloudVolumes, .binder = binder, .skyLights = skyLights}), maskDrawer({.shared = shared, .variants = variants, .binder = binder, .pipelines = pipelines, .splatLayer = splatLayer}), casterDrawer({.shared = shared, .shadowImages = shadowImages, .planner = planner, .variants = variants, .binder = binder, .pipelines = pipelines, .copyCulling = copyCulling}), stillness({.shared = shared, .variants = variants, .pipelines = pipelines, .skyLights = skyLights}), viewLights({.shared = shared, .decalAtlas = decalAtlas, .reflectionProbes = reflectionProbes, .lightProbeGrids = lightProbeGrids, .viewFog = viewFog}), worldLight({.shared = shared, .environments = environments, .lightLayers = lightLayers, .lightProbeGrids = lightProbeGrids, .radianceVolumes = radianceVolumes, .lightmapBakes = lightmapBakes}), targetDepth(shared, casterDrawer), postChain({.shared = shared, .lightLayers = lightLayers, .extensions = extensions, .viewOutput = viewOutput, .viewImages = viewImages, .maskDrawer = maskDrawer}), capDrawer({.shared = shared, .worldRecords = worldRecords, .detailLevels = detailLevels, .stillness = stillness}), screenShadowDrawer(shared, planner, casterDrawer), surfaceDrawer({.shared = shared, .shadowImages = shadowImages, .decalAtlas = decalAtlas, .lightLayers = lightLayers, .variants = variants, .binder = binder, .pipelines = pipelines, .viewImages = viewImages, .skyDrawer = skyDrawer, .stillness = stillness, .viewLights = viewLights}) {
     // clang-format off
     const auto refill = [this] {
         environments.refill();
@@ -1222,7 +1214,7 @@ void Renderer3D::State::planPaths(ViewState3D& view, const WorldBuffer3D& buffer
 
 // The image lies over the background, with the depth of the opaque surfaces that it shows, so what the view draws after it stands among them.
 void Renderer3D::State::drawPaths(const ViewState3D& view, AppliedState3D& applied) {
-    drawDepthSurfaces(view, DrawItem3D::Queue::Mask, ViewState3D::getViewBits(view), true, true);
+    surfaceDrawer.drawDepthSurfaces(view, DrawItem3D::Queue::Mask, ViewState3D::getViewBits(view), true, true);
     view.tracer->draw(*pathPrograms, shared.pipelineWaits, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = binder.getFogCells(view)});
     ++shared.stats.drawCalls;
     ++shared.stats.pipelineChanges;
@@ -3198,138 +3190,6 @@ gpu::Device::Pipeline Renderer3D::State::getShadowPyramidPipeline(ShadowPyramidP
     return casterDrawer.getTilesShader()->keepPipeline(key, shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = shared.pipelineWaits.getQueue(), .label = "haylen-shadows3d-pyramid"}));
 }
 
-// The opaque and masked surfaces of a view whose camera names effects draw their normals, their roughness and their depth into its G-buffer, one sample each, with their motion where the effects read it, before the effects read them. The draws of the view sort the blended surfaces last, and the G-buffer stops at the first of them. The depth images take turns, so the depth of the frame before stays.
-void Renderer3D::State::drawSurfaces(ViewState3D& view) {
-    if (!ViewState3D::drawsGBuffer(view)) {
-        return;
-    }
-
-    gpu::Device& gpu = shared.device.getGpu();
-    const bool moving = view.motion.isValid();
-    if (moving) {
-        view.depthIndex ^= 1U;
-    }
-
-    const std::array<gpu::Device::ColorAttachment, 2> colors{{
-        {.image = view.surfaceNormals.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()},
-        {.image = view.motion.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()},
-    }};
-    const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.surfaceDepths[view.depthIndex].get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = shared.depth.reversedDepth ? 0.0F : 1.0F};
-    shared.composer.beginPass({.colors = std::span(colors.data(), moving ? 2 : 1), .depthStencil = depthAttachment, .label = "haylen-gbuffer3d-pass", .views = ViewState3D::getViews(view)});
-    ++shared.stats.passes;
-
-    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
-    gpu.applyViewport(pixels);
-    gpu.applyScissor(pixels);
-    drawDepthSurfaces(view, DrawItem3D::Queue::Mask, ViewState3D::getViewBits(view) | (moving ? SurfaceBits3D::kMotionBit : 0U), false);
-    if (moving) {
-        skyDrawer.drawSkyMotion(view);
-    }
-    shared.composer.endPass();
-}
-
-// Draws the surfaces of the draws of a view up to the last queue with the program of the G-buffer: into the G-buffer, or into the depth of the view for its depth prepass, whose pipelines write no color and which leaves out the surfaces that write no depth and those that test a stencil, which the pass of the view fills in the order of its draws. Both leave out the surfaces without tone mapping, which take no effect of the screen. The draws sort the queues in order, so the list stops at the first draw past the last queue.
-void Renderer3D::State::drawDepthSurfaces(const ViewState3D& view, DrawItem3D::Queue last, std::uint64_t passBits, bool prepass, bool pathsOnly) {
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    AppliedState3D applied;
-    if (!prepass) {
-        for (const DrawItem3D& draw : view.capDraws) {
-            drawDepthSurface(view, draw, passBits, prepass, false, applied);
-        }
-    }
-
-    for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
-        if (DrawItem3D::getDrawQueue(draw) > last) {
-            break;
-        }
-
-        if ((ViewState3D::isUntoned(material) && view.debugView == DebugView3D::None) || (prepass && (!DrawItem3D::writesDepth(material.getOptions()) || DrawItem3D::testsStencil(view, material)))) {
-            continue;
-        }
-
-        if (pathsOnly && !ViewState3D::showsPaths(view, draw, material)) {
-            continue;
-        }
-
-        drawDepthSurface(view, draw, passBits, prepass, false, applied);
-    }
-}
-
-void Renderer3D::State::drawDepthSurface(const ViewState3D& view, const DrawItem3D& draw, std::uint64_t passBits, bool prepass, bool adds, AppliedState3D& applied) {
-    const bool joins = ViewState3D::getViews(view) == 1;
-    if (joins && draw.follows) {
-        return;
-    }
-
-    gpu::Device& gpu = shared.device.getGpu();
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = shared.getDrawMesh(instances, draw);
-    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
-    const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
-    if (!range) {
-        return;
-    }
-
-    std::uint64_t bits = SurfaceVariants3D::getSurfaceBits(mesh, material, SurfaceVariants3D::getPipelineBits(mesh, material, false, false)) | DrawItem3D::getDrawBits(draw, mesh) | DrawItem3D::getCutBits(draw) | passBits;
-    if ((passBits & SurfaceBits3D::kMotionBit) != 0 && mesh.getDeformation().keepsMotion) {
-        bits |= stillness.followMotion(view, draw, mesh, material, bits);
-    }
-
-    if (view.debugView != DebugView3D::None && !variants.hasVariant(variants.getSurfaceShader(material), bits & ~(SurfaceBits3D::kLayoutBits | SurfaceBits3D::kContourNormalsBit), SurfaceVariants3D::Pass::Surfaces)) {
-        variants.noteDebugShader(view, variants.getSurfaceShader(material), "gbuffer");
-        return;
-    }
-
-    const gpu::Device::Pipeline pipeline = pipelines.getSurfacePipeline(variants.getSurfaceShader(material), bits, mesh, view, prepass, adds, DrawItem3D::getDrawState(draw, material));
-    if (pipeline != applied.pipeline) {
-        if (shared.waitsForPipeline(pipeline)) {
-            return;
-        }
-
-        gpu.applyPipeline(pipeline);
-        viewImages.applyViewBlock(view);
-        applied = {.pipeline = pipeline};
-        ++shared.stats.pipelineChanges;
-    }
-
-    gpu::Device::Bindings bindings;
-    const int copies = binder.bindMesh(bindings, mesh, material, shared.buffers[view.buffer], shared.getStream(view), draw, instances, joins);
-    binder.bindLights(bindings, view, view.lightsBuffer);
-    if (material.hasShader()) {
-        binder.bindMaterialTextures(bindings, material);
-    } else if (SurfaceVariants3D::readsBaseColor(bits)) {
-        binder.bindTexture(bindings, 0, material.getOptions().baseColorTexture);
-    }
-
-    if ((bits & SurfaceBits3D::kExtensionsBit) != 0) {
-        binder.bindMaps(bindings, material);
-    }
-
-    if (bindings != applied.bindings) {
-        gpu.applyBindings(bindings);
-        applied.bindings = bindings;
-    }
-
-    shared.applyStencilReference(view, draw, material, applied);
-
-    // A surface of the G-buffer cuts its alpha as one sample does, against its cutoff or the noise of hashed alpha.
-    if (applied.material != &material || applied.version != material.getVersion() || applied.fade != draw.fade || applied.clips != draw.clips) {
-        binder.applyMaterial(pipeline, material, DrawItem3D::getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, DrawItem3D::getDrawClip(view, instances, draw, material), {}, {AppliedState3D::kEveryLayer, true}, std::nullopt, draw.fade);
-        applied.material = &material;
-        applied.version = material.getVersion();
-        applied.fade = draw.fade;
-        applied.clips = draw.clips;
-    }
-
-    if (view.cells) {
-        binder.scissorCell(view, instances, draw);
-    }
-
-    binder.drawRange(shared.getStream(view), draw, *range, copies, joins);
-}
-
 // The debug view that a view shows: the one of its camera, or else the one of every camera, in the views that people see, never in captures, picks and what the world reads.
 DebugView3D Renderer3D::State::findDebugView(const ViewSight3D& sight) const noexcept {
     // A view of an impostor draws the values of its surfaces as the debug views do, the base color first.
@@ -3478,7 +3338,7 @@ void Renderer3D::State::drawDebugValues(const ViewState3D& view, gpu::Device::Im
     for (const DrawItem3D& draw : view.capDraws) {
         const Material3D* const substitute = draw.part == DrawItem3D::Part::CapFace ? variants.findSubstitute(view, draw, shared.getDrawMesh(instances, draw), DrawItem3D::getDrawMaterial(view, instances, draw)) : nullptr;
         if (substitute != nullptr) {
-            drawSurface(view, draw, *substitute, {.writesDepth = false, .depthTest = MeshState3D::DepthTest::Exact}, applied);
+            surfaceDrawer.drawSurface(view, draw, *substitute, {.writesDepth = false, .depthTest = MeshState3D::DepthTest::Exact}, applied);
         }
     }
 
@@ -3508,7 +3368,7 @@ void Renderer3D::State::drawDebugValues(const ViewState3D& view, gpu::Device::Im
             meshState.depthTest = MeshState3D::DepthTest::Exact;
         }
 
-        drawSurface(view, shown, *substitute, meshState, applied);
+        surfaceDrawer.drawSurface(view, shown, *substitute, meshState, applied);
     }
 
     shared.composer.endPass();
@@ -3688,7 +3548,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
 
     const bool prepassed = view.prepassed;
     if (prepassed) {
-        drawDepthSurfaces(view, DrawItem3D::Queue::Opaque, ViewState3D::getViewBits(view), true);
+        surfaceDrawer.drawDepthSurfaces(view, DrawItem3D::Queue::Opaque, ViewState3D::getViewBits(view), true);
     }
 
     // The weighted surfaces draw in passes of their own after the pass of the view, and the overlays after them in the pass that lays them over the view.
@@ -3707,7 +3567,7 @@ void Renderer3D::State::drawView(ViewState3D& view) {
         drawPaths(view, applied);
     }
 
-    drawCaps(view, applied);
+    surfaceDrawer.drawCaps(view, applied);
     DrawPass current = DrawPass::View;
     bool addedCleared = false;
     bool cloudsLaid = !view.marchesClouds;
@@ -3783,16 +3643,16 @@ void Renderer3D::State::drawView(ViewState3D& view) {
 
         // A blended surface that draws its depth first draws its color only where that depth is its own, on its nearest layer, and a double-sided blended surface draws its back faces before its front faces unless it takes a single pass.
         if (queue == DrawItem3D::Queue::Blend && options.depthWrite == Material3D::DepthWrite::Prepass && drawQueue != DrawItem3D::Queue::Overlay) {
-            drawDepthSurface(view, draw, ViewState3D::getViewBits(view), true, meshState.adds, applied);
+            surfaceDrawer.drawDepthSurface(view, draw, ViewState3D::getViewBits(view), true, meshState.adds, applied);
             meshState.depthTest = MeshState3D::DepthTest::Equal;
             meshState.writesDepth = false;
         } else if (queue == DrawItem3D::Queue::Blend && options.doubleSided && !options.singlePass) {
             meshState.faces = MeshState3D::Faces::Back;
-            drawSurface(view, draw, meshState, applied);
+            surfaceDrawer.drawSurface(view, draw, meshState, applied);
             meshState.faces = MeshState3D::Faces::Front;
         }
 
-        drawSurface(view, draw, meshState, applied);
+        surfaceDrawer.drawSurface(view, draw, meshState, applied);
     }
 
     if (!skyDrawn) {
@@ -3823,66 +3683,6 @@ void Renderer3D::State::drawView(ViewState3D& view) {
             viewImages.resolveView(view, 1);
         }
     }
-}
-
-// The surfaces without tone mapping draw after every other surface of the view, in the order of their queues, into the last color of its image, which their pass clears, over the depth of the view, which they test and write as their materials say, through the projection without the jitter of the antialiasing, so their edges hold still while the antialiasing gathers frames. The samples of that color resolve as the pass ends, or by their weights in a pass of their own on a device that reads them one by one.
-void Renderer3D::State::drawUntoned(ViewState3D& view) {
-    if (view.untonedDraws == 0) {
-        view.untoned = {};
-        return;
-    }
-
-    view.steadyBlock = view.block;
-    view.steadyBlock.viewProjection = (view.steadyProjection * view.viewMatrix).values;
-    const std::size_t index = view.target.getColorCount() - 1;
-    const gpu::Device::Image resolved = view.target.getTexture(index).getResource()->getImage();
-    gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(index), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
-    if (view.samples > 1 && !view.weighted) {
-        color.resolve = resolved;
-    }
-
-    const bool keeps = view.camera.clear == Camera3D::Clear::None;
-    const gpu::Device::Store store = keeps ? gpu::Device::Store::Store : gpu::Device::Store::Discard;
-    gpu::Device::DepthStencilAttachment depthAttachment{.image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment(), .depthLoad = gpu::Device::Load::Keep, .depthStore = store};
-    if (view.stencilDepth) {
-        depthAttachment.stencilLoad = gpu::Device::Load::Keep;
-        depthAttachment.stencilStore = store;
-    }
-
-    shared.composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-untoned3d-pass", .views = ViewState3D::getViews(view)});
-    ++shared.stats.passes;
-
-    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
-    shared.device.getGpu().applyViewport(pixels);
-    shared.device.getGpu().applyScissor(pixels);
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    AppliedState3D applied;
-    for (const DrawItem3D& draw : view.draws) {
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
-        if (!ViewState3D::isUntoned(material)) {
-            continue;
-        }
-
-        const Material3D::Options& options = material.getOptions();
-        MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = DrawItem3D::writesDepth(options), .alpha = DrawItem3D::getAlphaDraw(options, view.samples, draw.clips != 0), .render = RenderState3D::of(options), .steady = true};
-        if (DrawItem3D::getDrawQueue(draw) == DrawItem3D::Queue::Overlay) {
-            meshState.depthTest = MeshState3D::DepthTest::Always;
-            meshState.writesDepth = false;
-        } else if (DrawItem3D::getQueue(material) == DrawItem3D::Queue::Blend && options.doubleSided && !options.singlePass) {
-            meshState.faces = MeshState3D::Faces::Back;
-            drawSurface(view, draw, meshState, applied);
-            meshState.faces = MeshState3D::Faces::Front;
-        }
-
-        drawSurface(view, draw, meshState, applied);
-    }
-
-    shared.composer.endPass();
-    if (view.samples > 1 && view.weighted) {
-        viewImages.resolveView(view, index);
-    }
-
-    view.untoned = resolved;
 }
 
 // A pair of eyes draws in one pass of two views in a frame where the device draws two views at once into the layers of its images, the app keeps the variants of `stereoViews`, both eyes draw images of the same size and format of one sample, which is all a pass of two views draws into, and every shader of their surfaces draws two views. Everything the eyes draw then runs on both at once: the background with its depth, the logarithmic depth, the G-buffer and every step that reads it, the effects of the screen, the volumes and planar shadows of the lights, the soft, weighted, transmissive and blended surfaces with the light they add, the outlines, the masks of the effects, the debug drawings, the antialiasing, the effects of the lens and the display. The first eye then lists its lights in the clusters of the group camera, which both eyes read, and otherwise each eye draws in a pass of its own as any view of a group camera does.
@@ -3931,7 +3731,7 @@ void Renderer3D::State::layOverlays(const ViewState3D& view, std::size_t overlay
         }
 
         const MeshState3D meshState{.faces = options.doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = false, .depthTest = MeshState3D::DepthTest::Always, .alpha = DrawItem3D::getAlphaDraw(options, view.samples, draw.clips != 0 && pass != DrawPass::Added), .adds = pass == DrawPass::Added, .render = RenderState3D::of(options)};
-        drawSurface(view, draw, meshState, overlaid);
+        surfaceDrawer.drawSurface(view, draw, meshState, overlaid);
     }
 
     shared.composer.endPass();
@@ -4101,7 +3901,7 @@ void Renderer3D::State::drawWeighted(const ViewState3D& view) {
         const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
         if (DrawItem3D::isWeighted(view, instances, draw, material)) {
             const MeshState3D meshState{.faces = material.getOptions().doubleSided ? MeshState3D::Faces::Both : MeshState3D::Faces::Front, .writesDepth = false, .alpha = MeshState3D::AlphaDraw::Weighted};
-            drawSurface(view, draw, meshState, added);
+            surfaceDrawer.drawSurface(view, draw, meshState, added);
         }
     }
 
@@ -4308,176 +4108,6 @@ void Renderer3D::State::layWeighted(const ViewState3D& view) {
     gpu.applyUniforms(ViewOutput3D::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.draw(0, 3, 1);
     ++shared.stats.drawCalls;
-}
-
-// The caps draw before every surface of the view and leave its stencil as they found it, 0, so a material with a stencil never meets their count.
-void Renderer3D::State::drawCaps(const ViewState3D& view, AppliedState3D& applied) {
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    for (const DrawItem3D& draw : view.capDraws) {
-        const Material3D& material = DrawItem3D::getDrawMaterial(view, instances, draw);
-        drawSurface(view, draw, material, DrawItem3D::getMeshState(view, draw, material, false), applied);
-    }
-}
-
-// Draws a submesh of the view with the mesh program in the state, applying only what the draw before it did not.
-void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied) {
-    drawSurface(view, draw, DrawItem3D::getDrawMaterial(view, view.world->getInstances(), draw), meshState, applied);
-}
-
-void Renderer3D::State::drawSurface(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, const MeshState3D& meshState, AppliedState3D& applied) {
-    const bool joins = ViewState3D::getViews(view) == 1;
-    if (joins && draw.follows) {
-        return;
-    }
-
-    gpu::Device& gpu = shared.device.getGpu();
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Mesh3D& mesh = shared.getDrawMesh(instances, draw);
-    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
-    const std::optional<DrawItem3D::IndexRange> range = DrawItem3D::getIndexRange(mesh, submesh);
-    if (!range) {
-        return;
-    }
-
-    const ViewState3D& leader = shared.views[view.leader];
-    const bool transmits = view.transmits && Material3D::isTransmissive(material.getOptions());
-    DrawBinder3D::checkCoordinates(mesh, material);
-    const std::uint64_t bits = variants.getColorBits(view, draw, mesh, material, meshState.adds);
-
-    // The blocks of the view and the material and the bindings go again with every pipeline, since a device may lose them with the pipeline before.
-    const gpu::Device::Pipeline pipeline = pipelines.getMeshPipeline(variants.getSurfaceShader(material), meshState, bits, mesh, view);
-    if (pipeline != applied.pipeline) {
-        if (shared.waitsForPipeline(pipeline)) {
-            return;
-        }
-
-        gpu.applyPipeline(pipeline);
-        if (meshState.steady) {
-            gpu.applyUniforms(SurfaceSlots3D::kViewBlock, std::as_bytes(std::span(&view.steadyBlock, 1)));
-        } else {
-            viewImages.applyViewBlock(view);
-        }
-
-        if (transmits) {
-            binder.applyTransmissionBlock(view);
-        }
-
-        applied = {.pipeline = pipeline};
-        ++shared.stats.pipelineChanges;
-    }
-
-    shared.applyStencilReference(view, draw, material, applied);
-    gpu::Device::Bindings bindings;
-    const int copies = binder.bindMesh(bindings, mesh, material, shared.buffers[view.buffer], shared.getStream(view), draw, instances, joins);
-    const ViewState3D::ReflectionEnvironment* reflection = ViewState3D::findReflectionEnvironment(view, material);
-    binder.bindLights(bindings, view, reflection != nullptr ? reflection->buffer : view.lightsBuffer);
-    const gpu::Device::Sampler clusterSampler = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    if ((bits & SurfaceBits3D::kLitBit) != 0 && shared.deviceSupport.getTier() == Tier3D::Modern) {
-        bindings.storageBuffers[SurfaceSlots3D::kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
-        bindings.storageBuffers[SurfaceSlots3D::kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
-        bindings.storageBuffers[SurfaceSlots3D::kLtcStorage] = viewLights.getLtcBuffer().getGpuBuffer();
-    } else if ((bits & SurfaceBits3D::kLitBit) != 0) {
-        bindings.textures[SurfaceSlots3D::kLightDataSlot] = view.lightImage.get();
-        bindings.samplers[SurfaceSlots3D::kLightSamplerSlot] = clusterSampler;
-    }
-
-    if ((bits & (SurfaceBits3D::kLitBit | SurfaceBits3D::kDisplayBit)) != 0) {
-        bindings.samplers[SurfaceSlots3D::kLinearSamplerSlot] = shared.linearSampler;
-        if (reflection != nullptr) {
-            bindings.textures[SurfaceSlots3D::kEnvironmentSlot] = reflection->bake->cube;
-        } else {
-            bindings.textures[SurfaceSlots3D::kEnvironmentSlot] = view.environment ? view.environment->cube : shared.device.getWhiteTexture(gpu::Device::TextureType::Cube).getResource()->getImage();
-        }
-    }
-
-    if ((bits & SurfaceBits3D::kLitBit) != 0) {
-        bindings.textures[SurfaceSlots3D::kLightLayersSlot] = lightLayers.getImage();
-    }
-
-    if ((bits & SurfaceBits3D::kLitBit) != 0 && !transmits) {
-        const gpu::Device::Image layers = decalAtlas.getImage();
-        bindings.textures[SurfaceSlots3D::kDecalLayersSlot] = layers.isValid() ? layers : shared.device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage();
-    }
-
-    const Material3D::Options& options = material.getOptions();
-    if (material.hasShader()) {
-        binder.bindMaterialTextures(bindings, material);
-    } else if (SurfaceVariants3D::readsBaseColor(bits)) {
-        binder.bindTexture(bindings, 0, options.baseColorTexture);
-    }
-
-    if ((bits & SurfaceBits3D::kDisplayBit) != 0) {
-        binder.bindTexture(bindings, SurfaceSlots3D::kMatcapSlot, options.matcapTexture);
-        if ((bits & SurfaceBits3D::kMapsBit) != 0) {
-            binder.bindTexture(bindings, SurfaceSlots3D::kNormalTextureSlot, options.normalTexture);
-        }
-    } else if (SurfaceVariants3D::readsSurfaceTextures(bits)) {
-        const std::array<const graphics::Texture*, kSurfaceTextures> surfaceTextures{&options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
-        for (std::size_t index = 0; index < surfaceTextures.size(); ++index) {
-            binder.bindTexture(bindings, index + 1, *surfaceTextures[index]);
-        }
-    }
-
-    if ((bits & SurfaceBits3D::kExtensionsBit) != 0 && !material.hasShader()) {
-        binder.bindMaps(bindings, material);
-    }
-
-    // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the sampler that blends texels.
-    if ((bits & SurfaceBits3D::kShadowBit) != 0) {
-        const gpu::Device::Image atlas = shadowImages.shadowAtlas.isValid() ? shadowImages.shadowAtlas.getResource()->getImage() : shadowImages.shadowStandIn.get();
-        bindings.uniformBuffers[SurfaceSlots3D::kShadowsBlock] = {.buffer = leader.shadowsBuffer.getGpuBuffer()};
-        bindings.textures[SurfaceSlots3D::kShadowSlot] = atlas;
-        bindings.samplers[SurfaceSlots3D::kShadowSlot] = shadowImages.shadowSampler.get();
-        bindings.textures[SurfaceSlots3D::kShadowDepthsSlot] = atlas;
-        bindings.samplers[SurfaceSlots3D::kNearestSamplerSlot] = clusterSampler;
-    }
-
-    // The images of the light of the screen read through the sampler of single texels, and one that no effect of the view writes is a texel, or an array of a texel for each eye in a pass of two views. The images tell the surfaces of the G-buffer, so a surface that stays out of it, such as a blended one, takes its whole light instead of the shadows and the reflections of the surface behind it.
-    if ((bits & SurfaceBits3D::kOcclusionBit) != 0) {
-        const bool stereo = (bits & SurfaceBits3D::kStereoBit) != 0;
-        const bool measured = DrawItem3D::getDrawQueue(draw) <= DrawItem3D::Queue::Mask;
-        const gpu::Device::Image black = stereo ? shared.blackLayers.get() : shared.blackTexel.get();
-        const gpu::Device::Image white = stereo ? shared.whiteLayers.get() : shared.whiteTexel.get();
-        bindings.textures[SurfaceSlots3D::kOcclusionSlot] = measured && view.occlusion.isValid() ? view.occlusion.get() : white;
-        bindings.samplers[SurfaceSlots3D::kNearestSamplerSlot] = clusterSampler;
-        bindings.textures[SurfaceSlots3D::kReflectionsSlot] = measured && view.reflections.isValid() ? view.reflections.get() : black;
-        bindings.textures[SurfaceSlots3D::kIndirectSlot] = measured && view.indirect.isValid() ? view.indirect.get() : black;
-    }
-
-    // A soft surface reads the depth and the normals of the G-buffer through the sampler of single texels.
-    if ((bits & SurfaceBits3D::kSoftBit) != 0) {
-        bindings.textures[SurfaceSlots3D::kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
-        bindings.textures[SurfaceSlots3D::kViewNormalsSlot] = view.surfaceNormals.get();
-        bindings.samplers[SurfaceSlots3D::kViewDepthSamplerSlot] = clusterSampler;
-    }
-
-    // A transmissive surface reads the depth of the G-buffer through the sampler of single texels, and the copy of the light of the view with its mip levels.
-    if (transmits) {
-        bindings.textures[SurfaceSlots3D::kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
-        bindings.textures[SurfaceSlots3D::kCopySlot] = view.lightCopy.get();
-        bindings.samplers[SurfaceSlots3D::kCopySamplerSlot] = shared.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
-    }
-
-    if (bindings != applied.bindings) {
-        gpu.applyBindings(bindings);
-        applied.bindings = bindings;
-    }
-
-    const AppliedState3D::Receiver receiver = DrawItem3D::getReceiver(instances, draw.place, view.receiverLayers);
-    if (applied.material != &material || applied.version != material.getVersion() || applied.receiver != receiver || applied.fade != draw.fade || applied.clips != draw.clips) {
-        binder.applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection, DrawItem3D::getDrawClip(view, instances, draw, material), {}, receiver, std::nullopt, draw.fade);
-        applied.material = &material;
-        applied.version = material.getVersion();
-        applied.receiver = receiver;
-        applied.fade = draw.fade;
-        applied.clips = draw.clips;
-    }
-
-    if (view.cells) {
-        binder.scissorCell(view, instances, draw);
-    }
-
-    binder.drawRange(shared.getStream(view), draw, *range, copies, joins);
 }
 
 // A view takes its slot with what it draws through and where it lands, inside the scissor of its camera, and returns its place among the views of the frame.
@@ -7356,7 +6986,7 @@ void Renderer3D::State::renderImpostor(ViewState3D& view) {
     shared.composer.pushDebugGroup("haylen-impostor3d");
     const std::size_t waited = shared.pipelineWaits.getCount();
     cullCopies(view);
-    drawSurfaces(view);
+    surfaceDrawer.drawSurfaces(view);
     for (std::size_t value = 0; value < kValues.size(); ++value) {
         view.debugView = kValues[value];
         drawDebugValues(view, impostors.getValues(value));
@@ -7422,7 +7052,7 @@ void Renderer3D::State::renderView(ViewState3D& view) {
     }
 
     shared.composer.pushDebugGroup("haylen-gbuffer3d");
-    drawSurfaces(view);
+    surfaceDrawer.drawSurfaces(view);
     if (view.anchorCamera != nullptr && !isWaiting(view, before)) {
         anchors.measure({.composer = shared.composer, .shaders = shared.shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = shared.depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = shared.makeReconstruction(view)});
     }
@@ -7450,7 +7080,7 @@ void Renderer3D::State::renderView(ViewState3D& view) {
         shared.composer.pushDebugGroup("haylen-surfaces3d");
         drawView(view);
         drawReactive(view);
-        drawUntoned(view);
+        surfaceDrawer.drawUntoned(view);
         shared.composer.popDebugGroup();
     }
 

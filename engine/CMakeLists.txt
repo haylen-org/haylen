@@ -2155,6 +2155,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/StrokeBody3D.cpp
     src/3d/graphics/StrokeKit3D.cpp
     src/3d/graphics/Substitutes3D.cpp
+    src/3d/graphics/SurfaceDrawer3D.cpp
     src/3d/graphics/SurfaceMask3D.cpp
     src/3d/graphics/SunShift3D.cpp
     src/3d/graphics/SurfaceNeeds3D.cpp
