@@ -158,6 +158,16 @@ TEST_F(PhysicsHelper3DTest, PushesBodiesAwayFromABlastAndSparesTheOnesBehindOthe
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(Explosion3D::explode(world, {.radius = 0.0F})); }), "An explosion needs a positive and finite \"radius\" and a finite \"impulse\".");
 }
 
+// The center of a long beam lies past the radius, and the blast beside its end still throws it.
+TEST_F(PhysicsHelper3DTest, PushesALongBodyByTheEndNextToTheBlast) {
+    World world({.gravity = {}}, backend);
+    const Body beam = world.addBody({.shape = make(CollisionShape3D::Box{.size = {16.0F, 0.5F, 0.5F}}), .position = {8.0F, 0.0F, 1.0F}});
+    const std::vector<Explosion3D::Hit> hits = Explosion3D::explode(world, {.radius = 5.0F, .impulse = 100.0F});
+    ASSERT_EQ(hits.size(), 1U);
+    EXPECT_GT(hits.front().impulse.z, 50.0F);
+    EXPECT_GT(beam.getLinearVelocity().z, 0.0F);
+}
+
 TEST_F(PhysicsHelper3DTest, DragsABodyTowardItsTargetAndLetsGoWhenTheBodyGoes) {
     World world({}, backend);
     Body crate = world.addBody({.shape = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}), .position = {0.0F, 2.0F, 0.0F}});

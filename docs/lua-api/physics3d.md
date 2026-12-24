@@ -692,7 +692,7 @@ end)
 
 #### world:explode(options)
 
-Pushes the dynamic bodies around a point away from it at once and returns a list of `{body, point, impulse}` tables, with the point of each body that the blast reached and the impulse it took, a Vec3. A ray from the center toward each body finds the point of its surface that faces the blast, so a body hit off its middle spins. The table `options` is required, and an unknown key raises `Unknown option "<key>".`. A radius that is not positive or an impulse that is not finite raises `An explosion needs a positive and finite "radius" and a finite "impulse".`.
+Pushes the dynamic bodies around a point away from it at once and returns a list of `{body, point, impulse}` tables, with the point of each body that the blast reached and the impulse it took, a Vec3. A ray from the center toward each body finds the point of its surface that faces the blast, so a body hit off its middle spins. The impulse fades with the distance to the nearest side of the body, so a long beam whose end lies next to the blast takes nearly all of it. The table `options` is required, and an unknown key raises `Unknown option "<key>".`. A radius that is not positive or an impulse that is not finite raises `An explosion needs a positive and finite "radius" and a finite "impulse".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
