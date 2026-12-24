@@ -24608,7 +24608,7 @@ O `AGENTS.md` diz que um plugin acrescenta uma placa de vídeo ao registro `gpu:
 - **Priority:** high
 - **Complexity:** 6
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** Em trabalho: os seis serviços estão desenhados e aprovados. Os ícones do texto, os temas com dono, os editores de propriedades, as prévias de arquivos e os formatos de imagem vetorial vêm primeiro, um commit por serviço, e os efeitos de texto por último.
+- **Progress:** Os seis serviços estão na `main`: ícones do texto, temas, editores de propriedades, prévias de arquivos, formatos de imagem vetorial e efeitos de texto. Os testes ainda não rodaram. Falta o ícone que recebe uma textura de um plugin, que espera o serviço de texturas do KB-788.
 
 #### Description
 
