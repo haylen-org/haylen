@@ -13,8 +13,8 @@
 
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
+#include "gpu/PlatformFrames.hpp"
 #include "graphics/DeviceCalls.hpp"
-#include "graphics/PlatformFrames.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
@@ -279,7 +279,7 @@ void TexturesService::replace(HaylenHandle texture, const TexturesClient::Image&
 // The frame takes the callback first, so every refusal hands the buffer back to the plugin.
 TexturesClient::ImportState TexturesService::importImage(HaylenHandle texture, const gpu::PlatformFrame& frame, HaylenCallback released) {
     // clang-format off
-    gpu::Device::ExternalFrame made = PlatformFrames::make(frame, [callback = core::ContractCallback(released), handle = frame.handle] {
+    gpu::Device::ExternalFrame made = gpu::PlatformFrames::make(frame, [callback = core::ContractCallback(released), handle = frame.handle] {
         letGo(callback, handle);
     });
     // clang-format on

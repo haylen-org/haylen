@@ -1,4 +1,4 @@
-#include "graphics/PlatformFrames.hpp"
+#include "gpu/PlatformFrames.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -11,10 +11,10 @@
 #include "haylen/gpu/ColorMatrix.hpp"
 #include "haylen/gpu/ColorRange.hpp"
 
-namespace haylen::graphics {
+namespace haylen::gpu {
 
-gpu::Device::ExternalFrame PlatformFrames::make(const gpu::PlatformFrame& frame, core::InplaceFunction<void()> release) {
-    const bool known = core::EnumNames<gpu::FrameKind>::indexOf(frame.kind) && core::EnumNames<gpu::FrameFormat>::indexOf(frame.format) && core::EnumNames<gpu::ColorMatrix>::indexOf(frame.matrix) && core::EnumNames<gpu::ColorRange>::indexOf(frame.range);
+Device::ExternalFrame PlatformFrames::make(const PlatformFrame& frame, core::InplaceFunction<void()> release) {
+    const bool known = core::EnumNames<FrameKind>::indexOf(frame.kind) && core::EnumNames<FrameFormat>::indexOf(frame.format) && core::EnumNames<ColorMatrix>::indexOf(frame.matrix) && core::EnumNames<ColorRange>::indexOf(frame.range);
     if (!known) {
         release();
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A frame in a buffer of the platform names a kind of buffer, a pixel format, a color matrix or a color range that this version of Haylen does not know.");
@@ -25,11 +25,11 @@ gpu::Device::ExternalFrame PlatformFrames::make(const gpu::PlatformFrame& frame,
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A frame in a buffer of the platform needs a size of at least one pixel.");
     }
 
-    const bool video = gpu::Device::ExternalFrame::isVideo(frame.format);
-    const bool colorless = frame.matrix == gpu::ColorMatrix::Unknown || frame.range == gpu::ColorRange::Unknown;
-    if (video && colorless && frame.kind != gpu::FrameKind::HardwareBuffer) {
+    const bool video = Device::ExternalFrame::isVideo(frame.format);
+    const bool colorless = frame.matrix == ColorMatrix::Unknown || frame.range == ColorRange::Unknown;
+    if (video && colorless && frame.kind != FrameKind::HardwareBuffer) {
         release();
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A frame of video in a buffer of the kind \"{}\" needs the matrix and the range of its colors. Only a hardware buffer of Android may leave them unknown, whose driver picks them.", core::EnumNames<gpu::FrameKind>::name(frame.kind)));
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A frame of video in a buffer of the kind \"{}\" needs the matrix and the range of its colors. Only a hardware buffer of Android may leave them unknown, whose driver picks them.", core::EnumNames<FrameKind>::name(frame.kind)));
     }
 
     // clang-format off
@@ -54,9 +54,4 @@ gpu::Device::ExternalFrame PlatformFrames::make(const gpu::PlatformFrame& frame,
     // clang-format on
 }
 
-bool PlatformFrames::imports(const ExternalTexture& texture, gpu::FrameKind kind, gpu::FrameFormat format) noexcept {
-    const bool known = core::EnumNames<gpu::FrameKind>::indexOf(kind) && core::EnumNames<gpu::FrameFormat>::indexOf(format);
-    return known && texture.importsFrames(kind, format);
-}
-
-} // namespace haylen::graphics
+} // namespace haylen::gpu

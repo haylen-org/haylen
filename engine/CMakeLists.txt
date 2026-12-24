@@ -569,6 +569,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/gpu/DeviceRequests.cpp
   src/gpu/DeviceRequestsService.cpp
   src/gpu/EmbeddedDevice.cpp
+  src/gpu/PlatformFrames.cpp
   src/gpu/SurfaceTurn.cpp
   src/graphics/Buffer.cpp
   src/graphics/BufferResource.cpp
@@ -625,7 +626,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/PresenterService.cpp
   src/graphics/RadianceImageDecoder.cpp
   src/graphics/PixelMemory.cpp
-  src/graphics/PlatformFrames.cpp
   src/graphics/Readbacks.cpp
   src/graphics/ReadbacksService.cpp
   src/graphics/RenderGraph.cpp

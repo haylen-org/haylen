@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "graphics/PlatformFrames.hpp"
+#include "gpu/PlatformFrames.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -644,7 +644,7 @@ void Session::trackHits(std::uint32_t source, std::uint64_t key, std::span<const
 void Session::trackCamera(std::uint32_t source, const TrackingClient::CameraImage& image, const gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) {
     const std::uint32_t view = image.view;
     // clang-format off
-    gpu::Device::ExternalFrame made = graphics::PlatformFrames::make(frame, [callback = core::ContractCallback(released), view, timestamp]() {
+    gpu::Device::ExternalFrame made = gpu::PlatformFrames::make(frame, [callback = core::ContractCallback(released), view, timestamp]() {
         const HaylenXrTrackingCameraReleased arguments = TrackingClient::CameraReleased::toC({.view = view, .timestamp = timestamp});
         callback.invoke(arguments.header);
     });
