@@ -90,6 +90,8 @@ local host = server:addPeer()
 local socket = net.connectWebSocket('ws://192.168.1.20:7400')
 local client = socket:addPeer()
 
+local scene = {}
+
 -- The server is the player 1, which a client reaches once it joined.
 function scene:update()
     for _, event in ipairs(client:receive()) do
@@ -131,6 +133,8 @@ local host = server:addPeer()
 -- Every player of a native app.
 local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
 local client = session:addPeer()
+
+local scene = {}
 
 function scene:update()
     for _, event in ipairs(client:receive()) do

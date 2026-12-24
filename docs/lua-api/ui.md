@@ -5737,8 +5737,8 @@ local ui = require('haylen.ui')
 local router = ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, restore = true, routes = {
     {name = 'home', path = 'home', tab = 'home'},
     {name = 'search', path = 'search', tab = 'search', query = {q = 'string'}, screen = function(parameters) return Search(parameters.q) end},
-    {name = 'artist', path = 'artist/{id}', tab = 'search', screen = function(parameters) return Artist(parameters.id) end},
-    {name = 'album', path = 'album/{id:integer}', parent = 'artist', screen = function(parameters) return Album(parameters.id) end},
+    {name = 'artist', path = 'artist/{artist:integer}', tab = 'search', screen = function(parameters) return Artist(parameters.artist) end},
+    {name = 'album', path = 'artist/{artist:integer}/album/{id:integer}', parent = 'artist', screen = function(parameters) return Album(parameters.id) end},
     {name = 'player', path = 'player', present = {detents = {'large'}}, screen = function() return Player() end},
 }, onUnmatched = function(event)
     print('The link ' .. event.url .. ' leads nowhere.')
@@ -6528,7 +6528,7 @@ A `Router`, named `haylen.Router` in messages, turns links and locations into th
 Builds the state that a link or a location opens, the way a link that opens the app does: the modal presentations leave, the tab of the route shows, its stack holds the root of the tab, the screens of the parents of the route and the screen of the route, and a route with `detail` or `present` shows its screen there over the screens of its parents. A link that no route matches raises `No route matches the link "<link>".`, and a query parameter whose text is not of its type raises `The query parameter "<name>" of the link "<link>" must be of the type "<type>".`.
 
 ```lua
-router:open('music://album/7?track=3')
+router:open('music://artist/42/album/7')
 ```
 
 ### router:push(location, transition)

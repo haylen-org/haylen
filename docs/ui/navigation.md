@@ -343,19 +343,19 @@ The screen that a pop or a dismissal would take away hears `back` first and may 
 
 ## Routes for links
 
-A link that opens the app, such as a link to an album that a friend sent, lands on the screen it names, with the screens the person would have reached by hand under it. The routes of the app decide that state. A route has a path whose segments may be typed parameters, such as `album/{id:integer}`, and typed query parameters. It names the tab it shows in, the route whose screens lie under it, and whether its screen is a detail or a presentation. The screens of the parents come from the parameters of the route, so its path holds every path parameter of its parents. A plus sign stands for a space only in a query.
+A link that opens the app, such as a link to an album that a friend sent, lands on the screen it names, with the screens the person would have reached by hand under it. The routes of the app decide that state. A route has a path whose segments may be typed parameters, such as `artist/{artist:integer}`, and typed query parameters. It names the tab it shows in, the route whose screens lie under it, and whether its screen is a detail or a presentation. The screens of the parents come from the parameters of the route, so its path holds every path parameter of its parents. A plus sign stands for a space only in a query.
 
 ```lua
 local router = ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, restore = true, routes = {
     {name = 'home', path = 'home', tab = 'home'},
-    {name = 'artist', path = 'artist/{id}', tab = 'search', screen = function(p) return Artist(p.id) end},
-    {name = 'album', path = 'album/{id:integer}', parent = 'artist', screen = function(p) return Album(p.id) end},
+    {name = 'artist', path = 'artist/{artist:integer}', tab = 'search', screen = function(p) return Artist(p.artist) end},
+    {name = 'album', path = 'artist/{artist:integer}/album/{id:integer}', parent = 'artist', screen = function(p) return Album(p.id) end},
     {name = 'chat', path = 'chat/{person}', tab = 'messages', detail = true, screen = function(p) return Chat(p.person) end},
     {name = 'player', path = 'player', present = {detents = {'large'}}, screen = function() return Player() end},
 }}
 ```
 
-The link `music://album/7?artist=42` reads as the location `album/7`, since the host of a link of a scheme of the app is the first segment of its path. A web link of a host of the app, such as `https://music.example.com/album/7`, reads its path the same way. The first route that matches takes the link. A segment that does not read as the type of its parameter makes the route not match, so `album/seven` reaches no album.
+The link `music://artist/42/album/7` reads as the location `artist/42/album/7`, since the host of a link of a scheme of the app is the first segment of its path. A web link of a host of the app, such as `https://music.example.com/artist/42/album/7`, reads its path the same way. The first route that matches takes the link. A segment that does not read as the type of its parameter makes the route not match, so `artist/42/album/seven` reaches no album.
 
 The router opens every link that [`linkOpened`](../core/lifecycle.md#the-whole-lifecycle) reports, the one that launched the app and those that arrive while it runs, through the same flow that the platform and the plugins use for links. A link that opens the app before it creates its router, such as the link that launched it while its first scene loads, waits for the first router that opens links, which opens the last such link once the app registered it. Opening a link builds the whole state: the modal presentations leave, the tab of the route shows, and its stack holds the root of the tab, the screens of the parents of the route and the screen of the route. A route with `detail` shows its screen as the detail of the split that the screen under it holds, and a route with `present` presents it over them. A link that no route matches leaves the app as it is, and the router logs `No route matches the link "<link>".` and tells `onUnmatched`.
 
