@@ -26,7 +26,7 @@ class CcdIk3D final : public SkeletonModifier3D {
         ChainLimits3D limits{};
     };
 
-    // Throws `std::invalid_argument` for no iterations, a tolerance that is not a finite number above zero and a limit of a bone outside the chain, which `bind` finds.
+    // Throws `std::invalid_argument` for no iterations or more than `BoneChain3D::kMaxIterations`, a tolerance that is not a finite number above zero and a limit of a bone outside the chain, which `bind` finds.
     explicit CcdIk3D(Settings value);
 
     [[nodiscard]] const Settings& getSettings() const noexcept {

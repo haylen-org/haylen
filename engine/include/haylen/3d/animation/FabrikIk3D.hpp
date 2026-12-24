@@ -25,7 +25,7 @@ class FabrikIk3D final : public SkeletonModifier3D {
         float tolerance = 0.001F;
     };
 
-    // Throws `std::invalid_argument` for no iterations and a tolerance that is not a finite number above zero.
+    // Throws `std::invalid_argument` for no iterations or more than `BoneChain3D::kMaxIterations` and a tolerance that is not a finite number above zero.
     explicit FabrikIk3D(Settings value);
 
     [[nodiscard]] const Settings& getSettings() const noexcept {

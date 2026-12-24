@@ -19,6 +19,9 @@ class Skeleton3D;
 // A chain of bones from a root bone down to a tip bone, each the parent of the next, such as a leg, a spine or a tail, which the solvers of inverse kinematics move.
 class BoneChain3D final {
   public:
+    // A solver passes over its chain at most this many times, so its work in a frame stays bounded whatever a script asks for.
+    static constexpr std::size_t kMaxIterations = 1000;
+
     BoneChain3D() = default;
     BoneChain3D(std::string rootBone, std::string tipBone);
 

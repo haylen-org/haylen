@@ -1,6 +1,7 @@
 #include "haylen/3d/animation/FabrikIk3D.hpp"
 
 #include <cmath>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -11,8 +12,8 @@
 namespace haylen::animation3d {
 
 FabrikIk3D::FabrikIk3D(Settings value) : settings(std::move(value)) {
-    if (settings.iterations == 0) {
-        throw std::invalid_argument("A chain of forward and backward reaching needs at least one iteration.");
+    if (settings.iterations == 0 || settings.iterations > BoneChain3D::kMaxIterations) {
+        throw std::invalid_argument(std::format("A chain of forward and backward reaching needs from 1 to {} iterations.", BoneChain3D::kMaxIterations));
     }
 
     if (!std::isfinite(settings.tolerance) || settings.tolerance <= 0.0F) {

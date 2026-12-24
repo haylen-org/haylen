@@ -33,7 +33,7 @@ class JacobianIk3D final : public SkeletonModifier3D {
         ChainLimits3D limits{};
     };
 
-    // Throws `std::invalid_argument` for no iterations, a tolerance that is not a finite number above zero and a damping below `kMinDamping`.
+    // Throws `std::invalid_argument` for no iterations or more than `BoneChain3D::kMaxIterations`, a tolerance that is not a finite number above zero and a damping below `kMinDamping`.
     explicit JacobianIk3D(Settings value);
 
     [[nodiscard]] const Settings& getSettings() const noexcept {

@@ -226,6 +226,12 @@ TEST_F(SkeletonModifier3DTest, ReachesWithForwardAndBackwardPassesAndKeepsTheLen
         EXPECT_NEAR((posed.positionOf(bone) - posed.positionOf(bone - 1)).getLength(), 1.0F, 1e-3F);
     }
 
+    // The passes of every solver of a chain have a bound, so no description holds a frame up.
+    const std::size_t endless = BoneChain3D::kMaxIterations + 1;
+    EXPECT_THROW(CcdIk3D({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = endless}), std::invalid_argument);
+    EXPECT_THROW(FabrikIk3D({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = endless}), std::invalid_argument);
+    EXPECT_THROW(JacobianIk3D({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = endless}), std::invalid_argument);
+
     // A chain names bones that hang one under the other.
     Posed crossed(arm());
     FabrikIk3D backward({.chain = BoneChain3D("Tip", "Shoulder")});
