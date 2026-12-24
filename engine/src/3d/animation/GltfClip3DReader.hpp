@@ -1,9 +1,12 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
+#include "3d/gltf/PointerRange.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/AnimationPointer.hpp"
 #include "haylen/3d/gltf/Document.hpp"
@@ -20,7 +23,7 @@ class GltfClip3DReader final {
     [[nodiscard]] static bool keys(const gltf::Animation::Channel& channel);
 
   private:
-    // What one track of a channel keys: its target and property, the type of its keys and of the values of the file, how many morph targets each key weighs, and how the values of the file become those of the track.
+    // What one track of a channel keys: its target and property, the type of its keys and of the values of the file, how many morph targets each key weighs, how the values of the file become those of the track, and the values that the property takes, where it takes no other.
     struct Binding {
         std::string target;
         std::string property;
@@ -28,6 +31,7 @@ class GltfClip3DReader final {
         gltf::Accessor::Type expected = gltf::Accessor::Type::Scalar;
         std::size_t morphTargets = 0;
         float scale = 1.0F;
+        std::optional<gltf::PointerRange> range{};
     };
 
     GltfClip3DReader(const gltf::Document& file, std::size_t index);
@@ -38,6 +42,9 @@ class GltfClip3DReader final {
     void addMeshWeights(std::size_t channel, std::size_t mesh);
     void addParts(std::size_t channel, const gltf::AnimationPointer& pointer, const std::string& property, Track3D::Type type, float scale);
     [[nodiscard]] Track3D readChannel(std::size_t channel, const Binding& binding) const;
+
+    // Says once for a track that a key lies outside the values that its property takes.
+    void reportKeys(std::span<const float> values, animation::Interpolation interpolation, const Binding& binding) const;
     [[nodiscard]] std::size_t getMorphTargets(std::size_t channel, std::size_t node) const;
     [[nodiscard]] static std::vector<float> addAlpha(const std::vector<float>& values, bool cubicSpline);
     [[noreturn]] void fail(gltf::ReadError::Problem problem, const std::string& reason) const;

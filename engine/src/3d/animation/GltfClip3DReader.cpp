@@ -9,6 +9,7 @@
 #include "3d/animation/GltfAccessors3D.hpp"
 #include "3d/gltf/FormatNames.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
+#include "haylen/core/Log.hpp"
 
 namespace haylen::animation3d {
 
@@ -171,7 +172,7 @@ void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPoin
     case Object::Material: {
         const gltf::Accessor::Type type = pointer.getType();
         const Track3D::Type keyType = type == gltf::Accessor::Type::Vec4 ? Track3D::Type::Vec4 : type == gltf::Accessor::Type::Vec3 ? Track3D::Type::Vec3 : type == gltf::Accessor::Type::Vec2 ? Track3D::Type::Vec2 : Track3D::Type::Number;
-        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kMaterialTrack), .type = keyType, .expected = type}));
+        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kMaterialTrack), .type = keyType, .expected = type, .range = gltf::PointerRange::find(pointer.property)}));
         return;
     }
     case Object::Texture:
@@ -245,6 +246,10 @@ Track3D GltfClip3DReader::readChannel(std::size_t channel, const Binding& bindin
         value = binding.type == Track3D::Type::Boolean ? (value != 0.0F ? 1.0F : 0.0F) : value * binding.scale;
     }
 
+    if (binding.range) {
+        reportKeys(description.values, sampler.interpolation, binding);
+    }
+
     // A color of the file gives red, green and blue, and a color of a track holds its alpha too.
     if (binding.type == Track3D::Type::Color) {
         description.values = addAlpha(description.values, sampler.interpolation == animation::Interpolation::CubicSpline);
@@ -266,6 +271,15 @@ Track3D GltfClip3DReader::readChannel(std::size_t channel, const Binding& bindin
     const gltf::Accessor::ComponentType stored = document.accessors[sampler.output].componentType;
     const bool small = !gltf::FormatNames::isFloating(stored) && stored != gltf::Accessor::ComponentType::UnsignedInt;
     return small && binding.type != Track3D::Type::Boolean ? track->quantized() : std::move(*track);
+}
+
+// The track that writes the property keeps every value inside its range, so the file plays, and its author hears of the key.
+void GltfClip3DReader::reportKeys(std::span<const float> values, animation::Interpolation interpolation, const Binding& binding) const {
+    const std::size_t components = gltf::Accessor::getComponentCount(binding.expected);
+    const std::optional<float> outside = binding.range->findOutside(values, components, interpolation == animation::Interpolation::CubicSpline);
+    if (outside) {
+        core::Log::warning("The animation {} of the glTF file \"{}\" keys \"{}\" with the value {}, which must {}, so the clip plays the nearest value that the material takes. Correct the key in the tool that made the file.", animation, document.file, binding.target, *outside, binding.range->words);
+    }
 }
 
 // The alpha of a value is 1, and the alpha of the tangents of a cubic spline, which come before and after each value, is 0.

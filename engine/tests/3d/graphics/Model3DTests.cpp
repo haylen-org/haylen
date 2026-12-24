@@ -1042,6 +1042,56 @@ TEST_F(Model3DTest, PlacesACharacterInATree) {
     EXPECT_EQ(renderWorld->size(), 1U);
 }
 
+// A spline that swings past the values of a material between two keys plays the nearest one without a word, and a key of the file outside them plays the same way with one warning.
+TEST_F(Model3DTest, KeepsAnAnimatedMaterialInsideItsValues) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    constexpr std::array<float, 2> kTimes{0.0F, 1.0F};
+    constexpr std::array<float, 6> kSwinging{0.0F, 1.0F, 1.0F, 0.0F, 0.9F, 0.0F};
+    constexpr std::array<float, 2> kWrong{0.5F, 1.5F};
+    const std::size_t times = test::GltfFiles::addAccessor(file, kTimes, "SCALAR", 2);
+    const std::size_t swinging = test::GltfFiles::addAccessor(file, kSwinging, "SCALAR", 6);
+    const std::size_t wrong = test::GltfFiles::addAccessor(file, kWrong, "SCALAR", 2);
+    core::Json& document = file.document;
+    document["accessors"][times]["min"] = {0.0};
+    document["accessors"][times]["max"] = {1.0};
+    document["materials"] = core::Json::array({core::Json::object()});
+    document["meshes"][0]["primitives"][0]["material"] = 0;
+    document["extensionsUsed"] = {"KHR_animation_pointer"};
+    const core::Json target{{"path", "pointer"}, {"extensions", {{"KHR_animation_pointer", {{"pointer", "/materials/0/pbrMetallicRoughness/roughnessFactor"}}}}}};
+    const core::Json channels = core::Json::array({core::Json{{"sampler", 0}, {"target", target}}});
+    document["animations"] = core::Json::array();
+    document["animations"].push_back({{"name", "Swing"}, {"samplers", core::Json::array({core::Json{{"input", times}, {"output", swinging}, {"interpolation", "CUBICSPLINE"}}})}, {"channels", channels}});
+    document["animations"].push_back({{"name", "Wrong"}, {"samplers", core::Json::array({core::Json{{"input", times}, {"output", wrong}}})}, {"channels", channels}});
+    app.package().setFile("content/paint.glb", test::GltfFiles::glb(file));
+
+    std::vector<std::string> warnings;
+    // clang-format off
+    test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
+        if (level == core::Log::Level::Warning) {
+            warnings.emplace_back(line);
+        }
+    });
+    // clang-format on
+    const nodes3d::Node3D root = graphics().instantiate(load("paint.glb"), *tree, {}, {});
+    animation3d::Animator3D animator(root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()));
+    animator.setPaused(true);
+    // clang-format off
+    const auto showRoughness = [&](const char* clip, float time) {
+        animator.setClip(clip);
+        animator.setTime(time);
+        app.frames(1);
+        return renderWorld->getInstances().materials[0][0].getOptions().roughness;
+    };
+    // clang-format on
+    EXPECT_EQ(showRoughness("Swing", 0.5F), 1.0F);
+    EXPECT_EQ(showRoughness("Wrong", 0.75F), 1.0F);
+    EXPECT_EQ(showRoughness("Wrong", 0.0F), 0.5F);
+    ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
+    listener.stop();
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_NE(warnings[0].find("The animation 1 of the glTF file \"paint.glb\" keys \"/materials/0/pbrMetallicRoughness/roughnessFactor\" with the value 1.5, which must lie from 0 to 1"), std::string::npos) << warnings[0];
+}
+
 // A mesh starts from the morph weights of its node, and the animation of the weights of the file moves them as the animator plays it, crossfading into the weights of a clip that keys the same node.
 TEST_F(Model3DTest, AnimatesTheMorphWeightsOfAMesh) {
     const Model3D model = load("morph.glb");
