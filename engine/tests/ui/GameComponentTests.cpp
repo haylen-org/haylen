@@ -559,7 +559,9 @@ TEST_F(GameComponentTest, CarriesAnItemToTheEndOfAList) {
         });
         // clang-format on
 
+        // The first press of a player who could not see the ring only shows it, so a direction that leads nowhere shows it before the walk.
         focus(*gui, "bag");
+        key(input::Key::Up);
         walkDown(each.rows + 1);
         EXPECT_TRUE(isFocused(*gui, "done"));
 
