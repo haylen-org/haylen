@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e6639f1837f96e90cfc10b4a4fd6ab84c62bed13c8b3f580607c123ec8d885af`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c0c6ecf08eb71a3de2b4bcf8fa9ca651671a7b72d20e1dd635531727dc882c1a`.
 #pragma once
 
 #include <array>
@@ -81,8 +81,10 @@ class RecognizersClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::input::RecognizersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto heard = haylen::lua::ContractValues::readCallback(L, 2, &pushCInputRecognizersGesture);
+            haylen::lua::ContractValues::Storage storage;
+            const auto heard = haylen::lua::ContractValues::readCallback(L, 2, &pushCInputRecognizersGesture, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
+            storage.handCallbacks();
             client.listen(heard, owner);
             return 0;
         });

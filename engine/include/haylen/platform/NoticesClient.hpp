@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `817ede42fbda7a901e59dfdd378da6bbbd5150d263d25de946d692fd2edc90a6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `49ecbf3910a6c3fd1e114d3b6a305061b8d64281eb02dd0c57214139e11f6d80`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -56,10 +57,16 @@ class NoticesClient final {
     }
 
     void read(std::string_view file, HaylenCallback contents) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(contents);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->read(self, haylen::core::ContractValues::toC(file), contents, failure.getError());
         failure.check(code, kName, "read");
     }

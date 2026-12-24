@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3bf6628bde5be96caa558429dd96e2486bf2779866979bcaa3ac4985c265edf0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3da8979ee06a67fedd280c286cf347605eb6413a1aab449f9f7d5759291e4010`.
 #pragma once
 
 #include <array>
@@ -39,7 +39,8 @@ class FilesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto path = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageFilesContent);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageFilesContent, storage);
+            storage.handCallbacks();
             client.read(path, owner, answer);
             return 0;
         });
@@ -54,7 +55,8 @@ class FilesClientBinding final {
             const auto path = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto bytes = haylen::lua::ContractValues::readBytes(L, 3, storage);
             const auto options = readStorageFilesWriteOptions(L, 4);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 5, &pushCStorageFilesWritten);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 5, &pushCStorageFilesWritten, storage);
+            storage.handCallbacks();
             client.write(path, bytes, options, answer);
             return 0;
         });
@@ -68,7 +70,8 @@ class FilesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto path = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageFilesRemoved);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageFilesRemoved, storage);
+            storage.handCallbacks();
             client.remove(path, owner, answer);
             return 0;
         });
@@ -82,7 +85,8 @@ class FilesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto folder = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageFilesListing);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageFilesListing, storage);
+            storage.handCallbacks();
             client.list(folder, owner, answer);
             return 0;
         });

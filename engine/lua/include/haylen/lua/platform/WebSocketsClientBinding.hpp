@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `254d617dfb0be18dc519ebe714088ce014fcc8b6a3d98e99ff98c99c8ba57445`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f4736ca3112eb1efe763135b9fa78caf85120a69dc09aa6ce09d53994d05f71c`.
 #pragma once
 
 #include <array>
@@ -36,7 +36,8 @@ class WebSocketsClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto protocols = readStringList(L, 3, storage);
-            const auto events = haylen::lua::ContractValues::readCallback(L, 4, &pushCPlatformWebSocketsEvent);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 4, &pushCPlatformWebSocketsEvent, storage);
+            storage.handCallbacks();
             const auto result = client.open(url, protocols, events);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.WebSocketConnection");
             return 1;

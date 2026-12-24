@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `aada0e0225bba3df112878af70459a0647c61bbd8a9e31e49d15cbbd9d35576a`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `31ba7dbf23e63cd375ccc3c226f53d79eca0e86afeea2d979d362422dddd16fe`.
 #pragma once
 
 #include <cstdint>
@@ -77,30 +77,34 @@ class ScenesProvider {
   private:
     static HaylenResult pushEntry(void* self, HaylenString type, const HaylenScenesScenesChange* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "push", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "push");
-            }, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "push", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_SCENES_SCENES_CHANGE_TYPE) {
                 haylen::core::ContractArguments::release<TransitionClient>(options->custom);
                 haylen::core::ContractArguments::release(options->ended);
                 static_cast<ScenesProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<ScenesProvider*>(self)->push(haylen::core::ContractValues::fromC(type), ScenesClient::Change::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "push");
+            const auto optionsValue = ScenesClient::Change::fromC(*options);
+            handed.pass();
+            *result = static_cast<ScenesProvider*>(self)->push(haylen::core::ContractValues::fromC(type), optionsValue);
         });
         // clang-format on
     }
 
     static HaylenResult replaceEntry(void* self, HaylenString type, const HaylenScenesScenesChange* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "replace", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "replace");
-            }, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "replace", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_SCENES_SCENES_CHANGE_TYPE) {
                 haylen::core::ContractArguments::release<TransitionClient>(options->custom);
                 haylen::core::ContractArguments::release(options->ended);
                 static_cast<ScenesProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<ScenesProvider*>(self)->replace(haylen::core::ContractValues::fromC(type), ScenesClient::Change::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "replace");
+            const auto optionsValue = ScenesClient::Change::fromC(*options);
+            handed.pass();
+            *result = static_cast<ScenesProvider*>(self)->replace(haylen::core::ContractValues::fromC(type), optionsValue);
         });
         // clang-format on
     }
@@ -119,15 +123,17 @@ class ScenesProvider {
 
     static HaylenResult popEntry(void* self, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "pop", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "pop");
-            }, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "pop", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_SCENES_SCENES_CHANGE_TYPE) {
                 haylen::core::ContractArguments::release<TransitionClient>(options->custom);
                 haylen::core::ContractArguments::release(options->ended);
                 static_cast<ScenesProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<ScenesProvider*>(self)->pop(ScenesClient::Change::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "pop");
+            const auto optionsValue = ScenesClient::Change::fromC(*options);
+            handed.pass();
+            static_cast<ScenesProvider*>(self)->pop(optionsValue);
         });
         // clang-format on
     }
@@ -150,34 +156,38 @@ class ScenesProvider {
 
     static HaylenResult pushSceneEntry(void* self, HaylenObject scene, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "pushScene", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "pushScene");
-                haylen::core::ContractArguments::require(scene, ScenesClient::kName, "pushScene", "scene");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release<SceneClient>(scene);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "pushScene", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release<SceneClient>(scene);
+            if (options != nullptr && options->header.type == HAYLEN_SCENES_SCENES_CHANGE_TYPE) {
                 haylen::core::ContractArguments::release<TransitionClient>(options->custom);
                 haylen::core::ContractArguments::release(options->ended);
                 static_cast<ScenesProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<ScenesProvider*>(self)->pushScene(SceneClient(scene), ScenesClient::Change::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "pushScene");
+            haylen::core::ContractArguments::require(scene, ScenesClient::kName, "pushScene", "scene");
+            const auto optionsValue = ScenesClient::Change::fromC(*options);
+            handed.pass();
+            static_cast<ScenesProvider*>(self)->pushScene(SceneClient(scene), optionsValue);
         });
         // clang-format on
     }
 
     static HaylenResult replaceSceneEntry(void* self, HaylenObject scene, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "replaceScene", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "replaceScene");
-                haylen::core::ContractArguments::require(scene, ScenesClient::kName, "replaceScene", "scene");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release<SceneClient>(scene);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "replaceScene", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release<SceneClient>(scene);
+            if (options != nullptr && options->header.type == HAYLEN_SCENES_SCENES_CHANGE_TYPE) {
                 haylen::core::ContractArguments::release<TransitionClient>(options->custom);
                 haylen::core::ContractArguments::release(options->ended);
                 static_cast<ScenesProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<ScenesProvider*>(self)->replaceScene(SceneClient(scene), ScenesClient::Change::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "replaceScene");
+            haylen::core::ContractArguments::require(scene, ScenesClient::kName, "replaceScene", "scene");
+            const auto optionsValue = ScenesClient::Change::fromC(*options);
+            handed.pass();
+            static_cast<ScenesProvider*>(self)->replaceScene(SceneClient(scene), optionsValue);
         });
         // clang-format on
     }
@@ -201,32 +211,36 @@ class ScenesProvider {
 
     static HaylenResult popToEntry(void* self, uint32_t level, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "popTo", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "popTo");
-            }, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "popTo", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_SCENES_SCENES_CHANGE_TYPE) {
                 haylen::core::ContractArguments::release<TransitionClient>(options->custom);
                 haylen::core::ContractArguments::release(options->ended);
                 static_cast<ScenesProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<ScenesProvider*>(self)->popTo(level, ScenesClient::Change::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "popTo");
+            const auto optionsValue = ScenesClient::Change::fromC(*options);
+            handed.pass();
+            static_cast<ScenesProvider*>(self)->popTo(level, optionsValue);
         });
         // clang-format on
     }
 
     static HaylenResult preloadEntry(void* self, HaylenObject scene, const HaylenScenesScenesChange* options, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "preload", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "preload");
-                haylen::core::ContractArguments::require(scene, ScenesClient::kName, "preload", "scene");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release<SceneClient>(scene);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScenesClient::kName, "preload", {{options == nullptr ? nullptr : &options->header, HAYLEN_SCENES_SCENES_CHANGE_TYPE, "haylen.scenes.Scenes.Change"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release<SceneClient>(scene);
+            if (options != nullptr && options->header.type == HAYLEN_SCENES_SCENES_CHANGE_TYPE) {
                 haylen::core::ContractArguments::release<TransitionClient>(options->custom);
                 haylen::core::ContractArguments::release(options->ended);
                 static_cast<ScenesProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<ScenesProvider*>(self)->preload(SceneClient(scene), ScenesClient::Change::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ScenesProvider*>(self)->getKnownChains(), ScenesClient::kName, "preload");
+            haylen::core::ContractArguments::require(scene, ScenesClient::kName, "preload", "scene");
+            const auto optionsValue = ScenesClient::Change::fromC(*options);
+            handed.pass();
+            static_cast<ScenesProvider*>(self)->preload(SceneClient(scene), optionsValue);
         });
         // clang-format on
     }

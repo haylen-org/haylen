@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0250789d1af0926b46a7c3c2d1a4d2a986f2ebb08b3c317ed33337f860211014`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cceb2911f5d5a053ecbcd43babc119848bedcee39c1309f5bbe5a1ae892642e5`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -54,10 +55,16 @@ class ClipboardClient final {
     }
 
     void setText(std::string_view text, HaylenCallback answer) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->setText(self, haylen::core::ContractValues::toC(text), answer, failure.getError());
         failure.check(code, kName, "setText");
     }
@@ -70,10 +77,16 @@ class ClipboardClient final {
     }
 
     void readText(HaylenCallback contents) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(contents);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->readText(self, contents, failure.getError());
         failure.check(code, kName, "readText");
     }

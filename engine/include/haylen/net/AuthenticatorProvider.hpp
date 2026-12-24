@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e737dbe2ebe754886daaa2fae47c1f0aadde5e30ef61e31c9592ab11bc6630dc`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e80c47008b09b465f3b7c8fa2cdf08596ab2439f813d20d4ec418433941d0318`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -48,7 +49,15 @@ class AuthenticatorProvider {
 
   private:
     static HaylenResult signInEntry(void* self, HaylenVariant options, HaylenCallback done, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorClient::kName, "signIn", {}}, [&] { static_cast<AuthenticatorProvider*>(self)->signIn(haylen::core::ContractValues::fromC(options), done); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AuthenticatorClient::kName, "signIn", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        }, [&](auto& handed) {
+            const auto optionsValue = haylen::core::ContractValues::fromC(options);
+            handed.pass();
+            static_cast<AuthenticatorProvider*>(self)->signIn(optionsValue, done);
+        });
+        // clang-format on
     }
 
     static HaylenResult signOutEntry(void* self, HaylenError* error) noexcept {

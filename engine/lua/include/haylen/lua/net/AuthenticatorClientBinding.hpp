@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9f48768077767a1e42bd2c2854e14463ce57331ba353bb390364227b957ff79d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3a648aeaac73e37ae0c46718e75a042d48e72e2880ef58cd26b3eb1e45dbc5a8`.
 #pragma once
 
 #include <array>
@@ -33,8 +33,10 @@ class AuthenticatorClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::AuthenticatorClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto options = haylen::lua::VariantConverter::read(L, 2);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetAuthenticatorSignIn);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetAuthenticatorSignIn, storage);
+            storage.handCallbacks();
             client.signIn(options, done);
             return 0;
         });

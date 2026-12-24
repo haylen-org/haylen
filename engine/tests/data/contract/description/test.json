@@ -1,6 +1,6 @@
 {
   "context": "test",
-  "documentation": "A context of the tests of the engine, which proves the events that a description generates and the registries that take the objects of an interface that plugins implement.",
+  "documentation": "A context of the tests of the engine, which proves the events that a description generates, the registries that take the objects of an interface that plugins implement and the release of what a refused call hands over.",
   "interfaces": [
     {
       "name": "Painter",
@@ -22,6 +22,19 @@
             "type": "u32",
             "documentation": "The strokes that the painter painted."
           }
+        }
+      ]
+    },
+    {
+      "name": "Canvas",
+      "documentation": "What a commission is painted on, which the call that takes it hands over.",
+      "functions": [
+        {
+          "name": "release",
+          "documentation": "Lets go of the canvas.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
         }
       ]
     }
@@ -160,6 +173,72 @@
             "type": "u32",
             "documentation": "How many painters painted."
           }
+        }
+      ]
+    },
+    {
+      "name": "Commissions",
+      "kind": "singleton",
+      "documentation": "Takes commissions of paintings, whose calls hand over a canvas and callbacks, one of them inside a struct.",
+      "absent": "No painter of the tests takes commissions.",
+      "structs": [
+        {
+          "name": "Finished",
+          "documentation": "What the callbacks of a commission receive.",
+          "fields": [
+            {
+              "name": "strokes",
+              "type": "u32",
+              "documentation": "The strokes painted so far."
+            }
+          ]
+        },
+        {
+          "name": "Order",
+          "documentation": "What to paint.",
+          "fields": [
+            {
+              "name": "strokes",
+              "type": "u32",
+              "documentation": "The strokes of the painting."
+            },
+            {
+              "name": "progressed",
+              "type": "callback<Finished>",
+              "documentation": "The callback that hears each stroke."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "commission",
+          "documentation": "Commissions a painting from a painter.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {
+              "name": "painter",
+              "type": "object<Painter>",
+              "documentation": "The painter."
+            },
+            {
+              "name": "canvas",
+              "type": "object<Canvas>",
+              "taken": true,
+              "documentation": "The canvas, which the service releases once the painting is done."
+            },
+            {
+              "name": "order",
+              "type": "struct<Order>",
+              "documentation": "What to paint."
+            },
+            {
+              "name": "finished",
+              "type": "callback<Finished>",
+              "documentation": "The callback that hears the end of the painting."
+            }
+          ]
         }
       ]
     }

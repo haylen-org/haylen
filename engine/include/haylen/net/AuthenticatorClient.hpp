@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `eb649a208b593186d134a59afad05b6b027f387219f6529589519d9a0722e0f1`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1702d98e88dc4ff6b521bce81e3b712913fd14b130f8f5f918d086a99bb93c13`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -71,8 +72,15 @@ class AuthenticatorClient final {
     }
 
     void signIn(const haylen::core::Variant& options, HaylenCallback done) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
+        const auto optionsValue = haylen::core::ContractValues::toC(options);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->signIn(self, haylen::core::ContractValues::toC(options), done, failure.getError());
+        handed.pass();
+        const HaylenResult code = table->signIn(self, optionsValue, done, failure.getError());
         failure.check(code, kName, "signIn");
     }
 

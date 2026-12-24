@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `93330b8e0e79e279ebfeddf4390e6f8a1d85b7fff63b71a94d8bcc8ac209c725`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `c1779b2982ac490de8b1776df04c1bc6c1896294121ca4f629941a74f11794b8`.
 #pragma once
 
 #include <cstddef>
@@ -110,14 +110,16 @@ class Meshes3DProvider {
 
     static HaylenResult mergeEntry(void* self, const HaylenGraphics3DMeshes3DMergePart* parts, size_t partsCount, const HaylenGraphics3DMeshes3DMergeOptions* options, HaylenOwner owner, HaylenCallback merged, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Meshes3DClient::kName, "merge", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MESHES3D_MERGE_OPTIONS_TYPE, "haylen.graphics3d.Meshes3D.MergeOptions"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Meshes3DProvider*>(self)->getKnownChains(), Meshes3DClient::kName, "merge");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(merged);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Meshes3DClient::kName, "merge", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MESHES3D_MERGE_OPTIONS_TYPE, "haylen.graphics3d.Meshes3D.MergeOptions"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_GRAPHICS3D_MESHES3D_MERGE_OPTIONS_TYPE) {
                 static_cast<Meshes3DProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<Meshes3DProvider*>(self)->merge(partsCount == 0 ? std::span<const HaylenGraphics3DMeshes3DMergePart>() : std::span<const HaylenGraphics3DMeshes3DMergePart>(parts, partsCount), Meshes3DClient::MergeOptions::fromC(*options), owner, merged);
+            }
+            haylen::core::ContractArguments::release(merged);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Meshes3DProvider*>(self)->getKnownChains(), Meshes3DClient::kName, "merge");
+            const auto optionsValue = Meshes3DClient::MergeOptions::fromC(*options);
+            handed.pass();
+            static_cast<Meshes3DProvider*>(self)->merge(partsCount == 0 ? std::span<const HaylenGraphics3DMeshes3DMergePart>() : std::span<const HaylenGraphics3DMeshes3DMergePart>(parts, partsCount), optionsValue, owner, merged);
         });
         // clang-format on
     }

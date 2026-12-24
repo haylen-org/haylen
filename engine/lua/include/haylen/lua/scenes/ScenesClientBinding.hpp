@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `251c3f267d123c6e240e29495d6bdbd8a7718af35267810658cf096b62698a2f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `62cac486e64a53e7517c37e5c9ca8adad28cae9aba756205eaa80498ec809e7e`.
 #pragma once
 
 #include <array>
@@ -40,6 +40,7 @@ class ScenesClientBinding final {
             const auto type = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto options = readScenesScenesChange(L, 3, storage);
             haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"push\"");
+            storage.handCallbacks();
             const auto result = client.push(type, options);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -55,6 +56,7 @@ class ScenesClientBinding final {
             const auto type = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto options = readScenesScenesChange(L, 3, storage);
             haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"replace\"");
+            storage.handCallbacks();
             const auto result = client.replace(type, options);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -107,6 +109,7 @@ class ScenesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto options = readScenesScenesChange(L, 2, storage);
             haylen::lua::ContractValues::handOver(L, 2, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"pop\"");
+            storage.handCallbacks();
             client.pop(options);
             return 0;
         });
@@ -169,6 +172,7 @@ class ScenesClientBinding final {
             const auto options = readScenesScenesChange(L, 3, storage);
             haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.scenes.Scenes\", which took it in \"pushScene\"");
             haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"pushScene\"");
+            storage.handCallbacks();
             client.pushScene(scene, options);
             return 0;
         });
@@ -184,6 +188,7 @@ class ScenesClientBinding final {
             const auto options = readScenesScenesChange(L, 3, storage);
             haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.scenes.Scenes\", which took it in \"replaceScene\"");
             haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"replaceScene\"");
+            storage.handCallbacks();
             client.replaceScene(scene, options);
             return 0;
         });
@@ -235,6 +240,7 @@ class ScenesClientBinding final {
             const auto level = haylen::lua::Stack::read<std::uint32_t>(L, 2);
             const auto options = readScenesScenesChange(L, 3, storage);
             haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"popTo\"");
+            storage.handCallbacks();
             client.popTo(level, options);
             return 0;
         });
@@ -250,6 +256,7 @@ class ScenesClientBinding final {
             const auto options = readScenesScenesChange(L, 3, storage);
             haylen::lua::ContractValues::handOver(L, 2, {}, "\"haylen.scenes.Scenes\", which took it in \"preload\"");
             haylen::lua::ContractValues::handOver(L, 3, {"custom"}, "\"haylen.scenes.Scenes\", which took it in \"preload\"");
+            storage.handCallbacks();
             client.preload(scene, options);
             return 0;
         });
@@ -375,7 +382,7 @@ class ScenesClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "inputDuringChange", [&] { result.inputDuringChange = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "motionReduction", [&] { result.motionReduction = haylen::lua::Stack::read<haylen::core::MotionReduction>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "ended", [&] { result.ended = haylen::lua::ContractValues::readCallback(L, -1, &pushCScenesScenesEnded); });
+        haylen::lua::ContractValues::readField(L, table, "ended", [&] { result.ended = haylen::lua::ContractValues::readCallback(L, -1, &pushCScenesScenesEnded, storage); });
         return result;
     }
 

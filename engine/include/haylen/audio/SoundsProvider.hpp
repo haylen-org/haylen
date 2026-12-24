@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `482255569d113ce03bb2455906b7b30b203bef5af467456815eb6eecb0b86329`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `59196c43a1022dd368527de2e277a77b37ab952190b1f6879fede23223cfc557`.
 #pragma once
 
 #include <cstdint>
@@ -55,15 +55,17 @@ class SoundsProvider {
   private:
     static HaylenResult openEntry(void* self, HaylenObject file, const HaylenAudioSoundsOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, SoundsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_SOUNDS_OPTIONS_TYPE, "haylen.audio.Sounds.Options"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SoundsProvider*>(self)->getKnownChains(), SoundsClient::kName, "open");
-                haylen::core::ContractArguments::require(file, SoundsClient::kName, "open", "file");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, SoundsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_SOUNDS_OPTIONS_TYPE, "haylen.audio.Sounds.Options"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+            if (options != nullptr && options->header.type == HAYLEN_AUDIO_SOUNDS_OPTIONS_TYPE) {
                 static_cast<SoundsProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<SoundsProvider*>(self)->open(haylen::io::PackageReaderClient(file), SoundsClient::Options::fromC(*options)).getObject();
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SoundsProvider*>(self)->getKnownChains(), SoundsClient::kName, "open");
+            haylen::core::ContractArguments::require(file, SoundsClient::kName, "open", "file");
+            const auto optionsValue = SoundsClient::Options::fromC(*options);
+            handed.pass();
+            *result = static_cast<SoundsProvider*>(self)->open(haylen::io::PackageReaderClient(file), optionsValue).getObject();
         });
         // clang-format on
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f244b04583b05cdaecda18ee9ad6bc5501c4cdb63139ae7206a99e78e9dd5716`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `644a127c5013ce1b8117a00f67d77a9de0ec23c1138f098405a153574c24eb16`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -48,7 +49,14 @@ class PeerConnectionsProvider {
 
   private:
     static HaylenResult openEntry(void* self, HaylenString configuration, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerConnectionsClient::kName, "open", {}}, [&] { *result = static_cast<PeerConnectionsProvider*>(self)->open(haylen::core::ContractValues::fromC(configuration), events).getObject(); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerConnectionsClient::kName, "open", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        }, [&](auto& handed) {
+            handed.pass();
+            *result = static_cast<PeerConnectionsProvider*>(self)->open(haylen::core::ContractValues::fromC(configuration), events).getObject();
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenPlatformPeerConnectionsTable& getTable() noexcept {

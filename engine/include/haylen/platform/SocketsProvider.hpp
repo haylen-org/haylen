@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bd44e30748c5427837b132104ad5f4619af7e929ed77b102b3ed3a56634fef05`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1a5001fe2e8697a1a7d8907e7031991f4fdb1ba3ed9725a02d1bc1ac2e6d08c2`.
 #pragma once
 
 #include <cstdint>
@@ -54,14 +54,16 @@ class SocketsProvider {
   private:
     static HaylenResult connectEntry(void* self, HaylenString host, int32_t port, const HaylenPlatformSocketsOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SocketsClient::kName, "connect", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_SOCKETS_OPTIONS_TYPE, "haylen.platform.Sockets.Options"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SocketsProvider*>(self)->getKnownChains(), SocketsClient::kName, "connect");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(events);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SocketsClient::kName, "connect", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_SOCKETS_OPTIONS_TYPE, "haylen.platform.Sockets.Options"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_PLATFORM_SOCKETS_OPTIONS_TYPE) {
                 static_cast<SocketsProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<SocketsProvider*>(self)->connect(haylen::core::ContractValues::fromC(host), port, SocketsClient::Options::fromC(*options), events).getObject();
+            }
+            haylen::core::ContractArguments::release(events);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SocketsProvider*>(self)->getKnownChains(), SocketsClient::kName, "connect");
+            const auto optionsValue = SocketsClient::Options::fromC(*options);
+            handed.pass();
+            *result = static_cast<SocketsProvider*>(self)->connect(haylen::core::ContractValues::fromC(host), port, optionsValue, events).getObject();
         });
         // clang-format on
     }

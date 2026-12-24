@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `ed738fff47446e7a3651715d326023aa94f592a21e569759cfd0788110615f40`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `bf2d4caea364ba60797889b9c8c1a58c3994cea086d25b399f56bbdd7568c51a`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenTweens.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/ProcessMode.hpp"
@@ -179,18 +180,33 @@ class TweensClient final {
     }
 
     [[nodiscard]] HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const TweensClient::Options& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(finished);
+            haylen::core::ContractArguments::release<haylen::core::ProcessModeSourceClient>(options.parent.getObject());
+        });
+        // clang-format on
         const HaylenTweensTweensOptions optionsValue = TweensClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->animate(self, object, haylen::core::ContractValues::toC(property), finished, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "animate");
         return result;
     }
 
     [[nodiscard]] HaylenHandle animateTrack(TweenTrackClient track, HaylenCallback finished, const TweensClient::Options& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<TweenTrackClient>(track.getObject());
+            haylen::core::ContractArguments::release(finished);
+            haylen::core::ContractArguments::release<haylen::core::ProcessModeSourceClient>(options.parent.getObject());
+        });
+        // clang-format on
         const HaylenTweensTweensOptions optionsValue = TweensClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->animateTrack(self, track.getObject(), finished, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "animateTrack");
         return result;

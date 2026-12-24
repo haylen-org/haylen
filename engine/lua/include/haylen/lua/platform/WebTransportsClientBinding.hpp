@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `576cab8dedaf888ca081ec92d234743fc06c6f3ff96386c841a6f232fb1019c4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `825c5a22d4bd8d19871ded3a955b671646b5f5b6bf4955ae4b6b112f1ea7cf59`.
 #pragma once
 
 #include <array>
@@ -35,7 +35,8 @@ class WebTransportsClientBinding final {
             const haylen::platform::WebTransportsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto request = readPlatformWebTransportsRequest(L, 2, storage);
-            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformWebTransportsEvent);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformWebTransportsEvent, storage);
+            storage.handCallbacks();
             const auto result = client.open(request, events);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.WebTransportConnection");
             return 1;

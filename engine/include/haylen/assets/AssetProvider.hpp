@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `23f67ac67a5e7c527e773b16eba2fe4860f3f5c8eb053947f1d5e87f918da31d`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `f35c18f69ac1a582a1bbc62e785326a12971e3df40ce60e23ba027f16d3ee5e5`.
 #pragma once
 
 #include <cstdint>
@@ -64,15 +64,17 @@ class AssetProvider {
 
     static HaylenResult reloadEntry(void* self, HaylenObject file, const HaylenAssetsAssetRequest* request, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetClient::kName, "reload", {{request == nullptr ? nullptr : &request->header, HAYLEN_ASSETS_ASSET_REQUEST_TYPE, "haylen.assets.Asset.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<AssetProvider*>(self)->getKnownChains(), AssetClient::kName, "reload");
-                haylen::core::ContractArguments::require(file, AssetClient::kName, "reload", "file");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetClient::kName, "reload", {{request == nullptr ? nullptr : &request->header, HAYLEN_ASSETS_ASSET_REQUEST_TYPE, "haylen.assets.Asset.Request"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+            if (request != nullptr && request->header.type == HAYLEN_ASSETS_ASSET_REQUEST_TYPE) {
                 static_cast<AssetProvider*>(self)->releaseChain(request->header.next);
-            });
-            static_cast<AssetProvider*>(self)->reload(haylen::io::PackageReaderClient(file), AssetClient::Request::fromC(*request));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<AssetProvider*>(self)->getKnownChains(), AssetClient::kName, "reload");
+            haylen::core::ContractArguments::require(file, AssetClient::kName, "reload", "file");
+            const auto requestValue = AssetClient::Request::fromC(*request);
+            handed.pass();
+            static_cast<AssetProvider*>(self)->reload(haylen::io::PackageReaderClient(file), requestValue);
         });
         // clang-format on
     }

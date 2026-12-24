@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `b21c342cad1411f7c18c453cc4517183def6d39fc85279d11d03172b5598f9f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `03cdf40ac4f8ceab5af266559374a0e0fe4f4296952af7e2f5f66a22e0e40966`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/content/PackSourceClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -48,7 +49,14 @@ class PackSourceProvider {
 
   private:
     static HaylenResult acquireEntry(void* self, HaylenString pack, HaylenCallback events, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PackSourceClient::kName, "acquire", {}}, [&] { static_cast<PackSourceProvider*>(self)->acquire(haylen::core::ContractValues::fromC(pack), events); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PackSourceClient::kName, "acquire", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<PackSourceProvider*>(self)->acquire(haylen::core::ContractValues::fromC(pack), events);
+        });
+        // clang-format on
     }
 
     static void releaseEntry(void* self) noexcept {

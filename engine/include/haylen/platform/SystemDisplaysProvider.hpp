@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fb218dce1b283b8dc5937bb1737185e0c89692adc98dd92516867cd8de9a5ebb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `eb442fe840c2f34ee52dccad958f38eccf0baf9f633ce71c75ea03b8334de224`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -64,7 +65,14 @@ class SystemDisplaysProvider {
     }
 
     static HaylenResult requestEveryScreenEntry(void* self, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "requestEveryScreen", {}}, [&] { static_cast<SystemDisplaysProvider*>(self)->requestEveryScreen(answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SystemDisplaysClient::kName, "requestEveryScreen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<SystemDisplaysProvider*>(self)->requestEveryScreen(answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult getWindowFrameEntry(void* self, HaylenRect* result, HaylenError* error) noexcept {

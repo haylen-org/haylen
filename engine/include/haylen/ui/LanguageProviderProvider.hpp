@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a1502be74ff5ff312e926091b1e24f275271f13ae79d10ea9581784eb492398c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `daa63aec7160ad39f3d42a988aeec4d5bef49ccd54cdb87ca8e1a85958fef6ae`.
 #pragma once
 
 #include <cstdint>
@@ -57,84 +57,96 @@ class LanguageProviderProvider {
   private:
     static HaylenResult suggestEntry(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "suggest", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "suggest");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(done);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "suggest", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&]() noexcept {
+            if (request != nullptr && request->header.type == HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE) {
                 static_cast<LanguageProviderProvider*>(self)->releaseChain(request->header.next);
-            });
-            static_cast<LanguageProviderProvider*>(self)->suggest(LanguageProviderClient::Request::fromC(*request), done);
+            }
+            haylen::core::ContractArguments::release(done);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "suggest");
+            const auto requestValue = LanguageProviderClient::Request::fromC(*request);
+            handed.pass();
+            static_cast<LanguageProviderProvider*>(self)->suggest(requestValue, done);
         });
         // clang-format on
     }
 
     static HaylenResult hoverEntry(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "hover", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "hover");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(done);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "hover", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&]() noexcept {
+            if (request != nullptr && request->header.type == HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE) {
                 static_cast<LanguageProviderProvider*>(self)->releaseChain(request->header.next);
-            });
-            static_cast<LanguageProviderProvider*>(self)->hover(LanguageProviderClient::Request::fromC(*request), done);
+            }
+            haylen::core::ContractArguments::release(done);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "hover");
+            const auto requestValue = LanguageProviderClient::Request::fromC(*request);
+            handed.pass();
+            static_cast<LanguageProviderProvider*>(self)->hover(requestValue, done);
         });
         // clang-format on
     }
 
     static HaylenResult signatureEntry(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "signature", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "signature");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(done);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "signature", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&]() noexcept {
+            if (request != nullptr && request->header.type == HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE) {
                 static_cast<LanguageProviderProvider*>(self)->releaseChain(request->header.next);
-            });
-            static_cast<LanguageProviderProvider*>(self)->signature(LanguageProviderClient::Request::fromC(*request), done);
+            }
+            haylen::core::ContractArguments::release(done);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "signature");
+            const auto requestValue = LanguageProviderClient::Request::fromC(*request);
+            handed.pass();
+            static_cast<LanguageProviderProvider*>(self)->signature(requestValue, done);
         });
         // clang-format on
     }
 
     static HaylenResult findActionsEntry(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "findActions", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "findActions");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(done);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "findActions", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&]() noexcept {
+            if (request != nullptr && request->header.type == HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE) {
                 static_cast<LanguageProviderProvider*>(self)->releaseChain(request->header.next);
-            });
-            static_cast<LanguageProviderProvider*>(self)->findActions(LanguageProviderClient::Request::fromC(*request), done);
+            }
+            haylen::core::ContractArguments::release(done);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "findActions");
+            const auto requestValue = LanguageProviderClient::Request::fromC(*request);
+            handed.pass();
+            static_cast<LanguageProviderProvider*>(self)->findActions(requestValue, done);
         });
         // clang-format on
     }
 
     static HaylenResult formatEntry(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "format", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "format");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(done);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "format", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&]() noexcept {
+            if (request != nullptr && request->header.type == HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE) {
                 static_cast<LanguageProviderProvider*>(self)->releaseChain(request->header.next);
-            });
-            static_cast<LanguageProviderProvider*>(self)->format(LanguageProviderClient::Request::fromC(*request), done);
+            }
+            haylen::core::ContractArguments::release(done);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "format");
+            const auto requestValue = LanguageProviderClient::Request::fromC(*request);
+            handed.pass();
+            static_cast<LanguageProviderProvider*>(self)->format(requestValue, done);
         });
         // clang-format on
     }
 
     static HaylenResult diagnoseEntry(void* self, const HaylenUiLanguageProviderRequest* request, HaylenCallback done, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "diagnose", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "diagnose");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(done);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProviderClient::kName, "diagnose", {{request == nullptr ? nullptr : &request->header, HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE, "haylen.ui.LanguageProvider.Request"}}}, [&]() noexcept {
+            if (request != nullptr && request->header.type == HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE) {
                 static_cast<LanguageProviderProvider*>(self)->releaseChain(request->header.next);
-            });
-            static_cast<LanguageProviderProvider*>(self)->diagnose(LanguageProviderClient::Request::fromC(*request), done);
+            }
+            haylen::core::ContractArguments::release(done);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<LanguageProviderProvider*>(self)->getKnownChains(), LanguageProviderClient::kName, "diagnose");
+            const auto requestValue = LanguageProviderClient::Request::fromC(*request);
+            handed.pass();
+            static_cast<LanguageProviderProvider*>(self)->diagnose(requestValue, done);
         });
         // clang-format on
     }

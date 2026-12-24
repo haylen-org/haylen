@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `3a1b54835bdfd676ddfbdd099a4995d21a4998f5acb4bce17b59d6ca90180e8a`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `780c7185832802359482adb301142f841a3d70d3fc8d38a46a318109ca116e9a`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/content/DownloadsClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -66,15 +67,36 @@ class DownloadsProvider {
     }
 
     static HaylenResult prefetchEntry(void* self, const HaylenString* paths, size_t pathsCount, HaylenOwner owner, HaylenCallback finished, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DownloadsClient::kName, "prefetch", {}}, [&] { static_cast<DownloadsProvider*>(self)->prefetch(pathsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(paths, pathsCount), owner, finished); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DownloadsClient::kName, "prefetch", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(finished);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<DownloadsProvider*>(self)->prefetch(pathsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(paths, pathsCount), owner, finished);
+        });
+        // clang-format on
     }
 
     static HaylenResult checkEntry(void* self, HaylenOwner owner, HaylenCallback checked, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DownloadsClient::kName, "check", {}}, [&] { static_cast<DownloadsProvider*>(self)->check(owner, checked); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DownloadsClient::kName, "check", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(checked);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<DownloadsProvider*>(self)->check(owner, checked);
+        });
+        // clang-format on
     }
 
     static HaylenResult downloadEntry(void* self, HaylenOwner owner, HaylenCallback finished, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DownloadsClient::kName, "download", {}}, [&] { static_cast<DownloadsProvider*>(self)->download(owner, finished); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DownloadsClient::kName, "download", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(finished);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<DownloadsProvider*>(self)->download(owner, finished);
+        });
+        // clang-format on
     }
 
     static HaylenResult applyEntry(void* self, HaylenError* error) noexcept {

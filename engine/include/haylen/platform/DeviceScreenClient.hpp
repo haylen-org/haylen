@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a431ea77d4899c0eba711068433de8e87163ea171966381dec2dc79db731a900`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `646051831d5b4f413e080ef390dcff60fc3f7c696dc59d802aea36f49bed1e25`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -167,10 +168,16 @@ class DeviceScreenClient final {
     }
 
     void lockOrientation(DeviceScreenClient::Orientation orientation, HaylenCallback answer) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->lockOrientation(self, static_cast<std::uint32_t>(orientation), answer, failure.getError());
         failure.check(code, kName, "lockOrientation");
     }

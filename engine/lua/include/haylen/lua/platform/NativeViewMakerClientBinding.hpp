@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `98e65c74a8b83b76c1fbbb3644c23ecf10b0c5d28d0b30f9c4a7ee3ddda90157`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b147d4c238ca3b127dd7518e1366cc2ef028b6c12ab07cb41b5a5e6f1fd4dfcf`.
 #pragma once
 
 #include <array>
@@ -34,7 +34,8 @@ class NativeViewMakerClientBinding final {
             const haylen::platform::NativeViewMakerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto request = readPlatformNativeViewMakerRequest(L, 2, storage);
-            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformNativeViewsEvent);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformNativeViewsEvent, storage);
+            storage.handCallbacks();
             const auto result = client.make(request, events);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.NativeViewContent");
             return 1;

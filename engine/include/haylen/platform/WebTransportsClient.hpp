@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d51d5dff927bc9adc9373cce83189fbc08226690b4ddc6780e4a148a5e2babb8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `86f19e342738fa8b5c76e5b685970cc2e68be6a2621ae1358928e1ce95a14f34`.
 #pragma once
 
 #include <array>
@@ -10,6 +10,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -144,12 +145,18 @@ class WebTransportsClient final {
     }
 
     [[nodiscard]] WebTransportConnectionClient open(const WebTransportsClient::Request& request, HaylenCallback events) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformWebTransportsRequest requestValue = WebTransportsClient::Request::toC(request);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->open(self, &requestValue, events, &result, failure.getError());
         failure.check(code, kName, "open");
         failure.require(result, kName, "open");

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `a3408bb87f3ee2ec2c515c0c5cc390fac4be05a2609cf4c0d15893146a7fd663`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `1fe15272468a3f671e14569e73d2141e545bf606f2056fa35472184df40a4ec1`.
 #pragma once
 
 #include <cstdint>
@@ -101,7 +101,14 @@ class TimelinePlayers3DProvider {
     }
 
     static HaylenResult listenEntry(void* self, HaylenHandle player, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimelinePlayers3DClient::kName, "listen", {}}, [&] { static_cast<TimelinePlayers3DProvider*>(self)->listen(player, static_cast<TimelinePlayers3DClient::Event>(event), heard, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimelinePlayers3DClient::kName, "listen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(heard);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<TimelinePlayers3DProvider*>(self)->listen(player, static_cast<TimelinePlayers3DClient::Event>(event), heard, owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult getInstanceEntry(void* self, HaylenHandle player, HaylenInstance* result, HaylenError* error) noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `4b4d7f2854c37bd52e381b95814ec11e756a906cdc5d649e1855cef8d0670ebf`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `eacfa204f0fba156d759097c73db1c62f645cae8b41bde4640bf4cedbd51a48d`.
 #pragma once
 
 #include <cstdint>
@@ -59,30 +59,34 @@ class TimersProvider {
   private:
     static HaylenResult afterEntry(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "after", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "after");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(fired);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "after", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(fired);
+            if (options != nullptr && options->header.type == HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE) {
                 haylen::core::ContractArguments::release<haylen::core::ProcessModeSourceClient>(options->parent);
                 static_cast<TimersProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<TimersProvider*>(self)->after(seconds, fired, TimersClient::Options::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "after");
+            const auto optionsValue = TimersClient::Options::fromC(*options);
+            handed.pass();
+            *result = static_cast<TimersProvider*>(self)->after(seconds, fired, optionsValue);
         });
         // clang-format on
     }
 
     static HaylenResult everyEntry(void* self, float seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "every", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "every");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(fired);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "every", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(fired);
+            if (options != nullptr && options->header.type == HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE) {
                 haylen::core::ContractArguments::release<haylen::core::ProcessModeSourceClient>(options->parent);
                 static_cast<TimersProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<TimersProvider*>(self)->every(seconds, fired, TimersClient::Options::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TimersProvider*>(self)->getKnownChains(), TimersClient::kName, "every");
+            const auto optionsValue = TimersClient::Options::fromC(*options);
+            handed.pass();
+            *result = static_cast<TimersProvider*>(self)->every(seconds, fired, optionsValue);
         });
         // clang-format on
     }

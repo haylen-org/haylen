@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `21b48c08e29d022f86a68ce64e06c8fbe3f3301206c9f0c537a70a54e9367423`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `38406a49d790b0700e5ceeb1d2446eff0bb510317bddae85848e93eb3cddf6fa`.
 #pragma once
 
 #include <cstdint>
@@ -123,20 +123,29 @@ class WindowProvider {
 
     static HaylenResult enterFullscreenEntry(void* self, const HaylenPlatformWindowFullscreenTarget* target, HaylenCallback answer, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "enterFullscreen", {{target == nullptr ? nullptr : &target->header, HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE, "haylen.platform.Window.FullscreenTarget"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(target->header.next, static_cast<WindowProvider*>(self)->getKnownChains(), WindowClient::kName, "enterFullscreen");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(answer);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "enterFullscreen", {{target == nullptr ? nullptr : &target->header, HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE, "haylen.platform.Window.FullscreenTarget"}}}, [&]() noexcept {
+            if (target != nullptr && target->header.type == HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE) {
                 static_cast<WindowProvider*>(self)->releaseChain(target->header.next);
-            });
-            static_cast<WindowProvider*>(self)->enterFullscreen(WindowClient::FullscreenTarget::fromC(*target), answer);
+            }
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(target->header.next, static_cast<WindowProvider*>(self)->getKnownChains(), WindowClient::kName, "enterFullscreen");
+            const auto targetValue = WindowClient::FullscreenTarget::fromC(*target);
+            handed.pass();
+            static_cast<WindowProvider*>(self)->enterFullscreen(targetValue, answer);
         });
         // clang-format on
     }
 
     static void leaveFullscreenEntry(void* self, HaylenCallback answer) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "leaveFullscreen", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->leaveFullscreen(answer); });
+        // clang-format off
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "leaveFullscreen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) noexcept -> void {
+            handed.pass();
+            static_cast<WindowProvider*>(self)->leaveFullscreen(answer);
+        });
+        // clang-format on
     }
 
     static void setTitleEntry(void* self, HaylenString value) noexcept {
@@ -149,14 +158,16 @@ class WindowProvider {
 
     static HaylenResult setMouseModeEntry(void* self, uint32_t mode, const HaylenPlatformWindowMouseModeOptions* options, HaylenCallback answer, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "setMouseMode", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_OPTIONS_TYPE, "haylen.platform.Window.MouseModeOptions"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<WindowProvider*>(self)->getKnownChains(), WindowClient::kName, "setMouseMode");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(answer);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "setMouseMode", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_OPTIONS_TYPE, "haylen.platform.Window.MouseModeOptions"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_OPTIONS_TYPE) {
                 static_cast<WindowProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<WindowProvider*>(self)->setMouseMode(static_cast<WindowClient::MouseMode>(mode), WindowClient::MouseModeOptions::fromC(*options), answer);
+            }
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<WindowProvider*>(self)->getKnownChains(), WindowClient::kName, "setMouseMode");
+            const auto optionsValue = WindowClient::MouseModeOptions::fromC(*options);
+            handed.pass();
+            static_cast<WindowProvider*>(self)->setMouseMode(static_cast<WindowClient::MouseMode>(mode), optionsValue, answer);
         });
         // clang-format on
     }
@@ -194,11 +205,25 @@ class WindowProvider {
     }
 
     static void suspendScreenSaverEntry(void* self, HaylenCallback answer) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "suspendScreenSaver", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->suspendScreenSaver(answer); });
+        // clang-format off
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "suspendScreenSaver", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) noexcept -> void {
+            handed.pass();
+            static_cast<WindowProvider*>(self)->suspendScreenSaver(answer);
+        });
+        // clang-format on
     }
 
     static void resumeScreenSaverEntry(void* self, HaylenCallback answer) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "resumeScreenSaver", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->resumeScreenSaver(answer); });
+        // clang-format off
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "resumeScreenSaver", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) noexcept -> void {
+            handed.pass();
+            static_cast<WindowProvider*>(self)->resumeScreenSaver(answer);
+        });
+        // clang-format on
     }
 
     static void setFrameRateEntry(void* self, int32_t framesPerSecond) noexcept {

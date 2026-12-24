@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `1b7cb18a89b61baf4d3cf8a7f03300cb845f9faf82f695d129346db103a51b4d`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `3313e1b254ff4c794c680aef7702b0e22249e1d2aceb404de3bc70a8e8ea8b15`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAssets.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -87,8 +88,14 @@ class AssetClient final {
     }
 
     void reload(haylen::io::PackageReaderClient file, const AssetClient::Request& request) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file.getObject());
+        });
+        // clang-format on
         const HaylenAssetsAssetRequest requestValue = AssetClient::Request::toC(request);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->reload(self, file.getObject(), &requestValue, failure.getError());
         failure.check(code, kName, "reload");
     }

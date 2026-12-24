@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4377a159705fb111a41550fe269428b6033a994db8784bac1ba8cf4672a0b004`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dff4eea1c64cdfddf97bb02b3500078faa40eb3d33773f6229915b33c15c91b0`.
 #pragma once
 
 #include <cstdint>
@@ -70,15 +70,17 @@ class EmbeddedAppsProvider {
   private:
     static HaylenResult openEntry(void* self, const HaylenPlatformEmbeddedAppsOptions* options, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EmbeddedAppsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_EMBEDDED_APPS_OPTIONS_TYPE, "haylen.platform.EmbeddedApps.Options"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddedAppsProvider*>(self)->getKnownChains(), EmbeddedAppsClient::kName, "open");
-            }, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EmbeddedAppsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_EMBEDDED_APPS_OPTIONS_TYPE, "haylen.platform.EmbeddedApps.Options"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_PLATFORM_EMBEDDED_APPS_OPTIONS_TYPE) {
                 haylen::core::ContractArguments::release<haylen::io::PackageClient>(options->package);
-                haylen::core::ContractArguments::release(listener);
                 static_cast<EmbeddedAppsProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<EmbeddedAppsProvider*>(self)->open(EmbeddedAppsClient::Options::fromC(*options), listener, owner);
+            }
+            haylen::core::ContractArguments::release(listener);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddedAppsProvider*>(self)->getKnownChains(), EmbeddedAppsClient::kName, "open");
+            const auto optionsValue = EmbeddedAppsClient::Options::fromC(*options);
+            handed.pass();
+            *result = static_cast<EmbeddedAppsProvider*>(self)->open(optionsValue, listener, owner);
         });
         // clang-format on
     }

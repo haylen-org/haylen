@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d583d6dd2e239a86b9e3806aa6382a06d7cef0e04c2d8e99618f7ed1f71e65c1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `26efde6cdca60750204931cad70088bb662cf22c905c76fc805f768007deffd8`.
 #pragma once
 
 #include <array>
@@ -38,7 +38,8 @@ class SaveBackendClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto bytes = haylen::lua::ContractValues::readBytes(L, 3, storage);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageSaveBackendDone);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageSaveBackendDone, storage);
+            storage.handCallbacks();
             client.uploadSlot(slot, bytes, done);
             return 0;
         });
@@ -51,7 +52,8 @@ class SaveBackendClientBinding final {
             const haylen::storage::SaveBackendClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCStorageSaveBackendDownloaded);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCStorageSaveBackendDownloaded, storage);
+            storage.handCallbacks();
             client.downloadSlot(slot, done);
             return 0;
         });
@@ -64,7 +66,8 @@ class SaveBackendClientBinding final {
             const haylen::storage::SaveBackendClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCStorageSaveBackendDone);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCStorageSaveBackendDone, storage);
+            storage.handCallbacks();
             client.removeSlot(slot, done);
             return 0;
         });
@@ -75,7 +78,9 @@ class SaveBackendClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::storage::SaveBackendClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto done = haylen::lua::ContractValues::readCallback(L, 2, &pushCStorageSaveBackendListed);
+            haylen::lua::ContractValues::Storage storage;
+            const auto done = haylen::lua::ContractValues::readCallback(L, 2, &pushCStorageSaveBackendListed, storage);
+            storage.handCallbacks();
             client.listSlots(done);
             return 0;
         });

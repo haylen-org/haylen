@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c9fd0bcfe3a169adbf16bc3b98f9b5f52d966d4cf8bf71f106170596574b56ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `0a399d6d9de496233338b6fc27b15c97ec9611f8702f46a58c4ebab959012556`.
 #pragma once
 
 #include <cstdint>
@@ -97,14 +97,16 @@ class EmbeddingProvider {
 
     static HaylenResult listenEntry(void* self, HaylenCallback listener, const HaylenCoreEmbeddingListenOptions* options, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EmbeddingClient::kName, "listen", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE, "haylen.core.Embedding.ListenOptions"}}}, [&] {
-            core::ContractArguments::check([&] {
-                core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddingProvider*>(self)->getKnownChains(), EmbeddingClient::kName, "listen");
-            }, [&]() noexcept {
-                core::ContractArguments::release(listener);
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EmbeddingClient::kName, "listen", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE, "haylen.core.Embedding.ListenOptions"}}}, [&]() noexcept {
+            core::ContractArguments::release(listener);
+            if (options != nullptr && options->header.type == HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE) {
                 static_cast<EmbeddingProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<EmbeddingProvider*>(self)->listen(listener, EmbeddingClient::ListenOptions::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            core::ContractChain::requireKnown(options->header.next, static_cast<EmbeddingProvider*>(self)->getKnownChains(), EmbeddingClient::kName, "listen");
+            const auto optionsValue = EmbeddingClient::ListenOptions::fromC(*options);
+            handed.pass();
+            static_cast<EmbeddingProvider*>(self)->listen(listener, optionsValue);
         });
         // clang-format on
     }

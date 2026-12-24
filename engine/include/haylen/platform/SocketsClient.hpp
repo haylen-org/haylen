@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1ae5d84b46f0f82e92bc84f8e82ddff17c4af7ce9c1b11c32c8ed8f34729b1f0`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `22e616e6b7f1d52932cc7d59306cfaf5c0a6edb7ad8525f77dd80dd216f0faa9`.
 #pragma once
 
 #include <array>
@@ -10,6 +10,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -103,12 +104,18 @@ class SocketsClient final {
     }
 
     [[nodiscard]] SocketConnectionClient connect(std::string_view host, std::int32_t port, const SocketsClient::Options& options, HaylenCallback events) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformSocketsOptions optionsValue = SocketsClient::Options::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->connect(self, haylen::core::ContractValues::toC(host), port, &optionsValue, events, &result, failure.getError());
         failure.check(code, kName, "connect");
         failure.require(result, kName, "connect");

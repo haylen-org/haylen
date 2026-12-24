@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1124a097f8d51b2eb63bb5a1ecb0a1bc11add57ab93eaa268d3a696eae1191d7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7221d5c2a609a4730846a3ac37885164e6d5b61199951582251795d27872bbb0`.
 #pragma once
 
 #include <array>
@@ -10,6 +10,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -77,11 +78,17 @@ class PeerConnectionsClient final {
     }
 
     [[nodiscard]] PeerConnectionClient open(std::string_view configuration, HaylenCallback events) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->open(self, haylen::core::ContractValues::toC(configuration), events, &result, failure.getError());
         failure.check(code, kName, "open");
         failure.require(result, kName, "open");

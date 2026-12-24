@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8618ce192a2f25aa7a7c112b8ad361e7150eff2e8857f4ac4ca4aa04d9cfcfde`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1b94dc00248b5be0923fba6a41092d4c782127eb00a6d5b72e595c9cf4baff6a`.
 #pragma once
 
 #include <cstdint>
@@ -55,14 +55,16 @@ class EventsProvider {
   private:
     static HaylenResult listenEntry(void* self, uint32_t type, HaylenCallback listener, const HaylenCoreEventsListenOptions* options, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EventsClient::kName, "listen", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE, "haylen.core.Events.ListenOptions"}}}, [&] {
-            core::ContractArguments::check([&] {
-                core::ContractChain::requireKnown(options->header.next, static_cast<EventsProvider*>(self)->getKnownChains(), EventsClient::kName, "listen");
-            }, [&]() noexcept {
-                core::ContractArguments::release(listener);
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EventsClient::kName, "listen", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE, "haylen.core.Events.ListenOptions"}}}, [&]() noexcept {
+            core::ContractArguments::release(listener);
+            if (options != nullptr && options->header.type == HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE) {
                 static_cast<EventsProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<EventsProvider*>(self)->listen(type, listener, EventsClient::ListenOptions::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            core::ContractChain::requireKnown(options->header.next, static_cast<EventsProvider*>(self)->getKnownChains(), EventsClient::kName, "listen");
+            const auto optionsValue = EventsClient::ListenOptions::fromC(*options);
+            handed.pass();
+            static_cast<EventsProvider*>(self)->listen(type, listener, optionsValue);
         });
         // clang-format on
     }

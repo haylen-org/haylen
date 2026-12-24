@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `70b34de329f6615c4e76c0b5dbbc58826352d2145587d606e641119aa2779e5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `53ee6589e9cb9705189e20db9b14bb74595689c38809db54eb8a14d47af7c5da`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -121,9 +122,15 @@ class MatchmakerClient final {
     }
 
     [[nodiscard]] LobbyClient hostLobby(HaylenCallback events, const MatchmakerClient::LobbyOptions& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        });
+        // clang-format on
         const HaylenNetMatchmakerLobbyOptions optionsValue = MatchmakerClient::LobbyOptions::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->hostLobby(self, events, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "hostLobby");
         failure.require(result, kName, "hostLobby");
@@ -140,8 +147,15 @@ class MatchmakerClient final {
     }
 
     void findLobbies(const haylen::core::Variant& filter, HaylenCallback done) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
+        const auto filterValue = haylen::core::ContractValues::toC(filter);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->findLobbies(self, haylen::core::ContractValues::toC(filter), done, failure.getError());
+        handed.pass();
+        const HaylenResult code = table->findLobbies(self, filterValue, done, failure.getError());
         failure.check(code, kName, "findLobbies");
     }
 

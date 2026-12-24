@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5c54b1b16b248e3fc9ff1d5bafebabb518726309e2af6db5a1d3a05640decb27`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4d493e26110b452c71bb8cae37b6b6b6ceaed7dce8f2d7b3612ce29fbacd6512`.
 #pragma once
 
 #include <array>
@@ -148,10 +148,12 @@ class TrackingClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::xr::TrackingClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto image = readXrTrackingCameraImage(L, 2);
             const auto frame = readGpuPlatformFrame(L, 3);
             const auto timestamp = haylen::lua::Stack::read<double>(L, 4);
-            const auto released = haylen::lua::ContractValues::readCallback(L, 5, &pushCXrTrackingCameraReleased);
+            const auto released = haylen::lua::ContractValues::readCallback(L, 5, &pushCXrTrackingCameraReleased, storage);
+            storage.handCallbacks();
             client.setCamera(image, frame, timestamp, released);
             return 0;
         });

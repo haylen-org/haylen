@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c06c9316762aa3f46a70f594ae1865830d6d97dacab22740ebfffb3cdb34ea10`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5e80672d10651c2bb02c7fbf9e0afe141bfc23f1165d02bcdd14a108012c662f`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenCore.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/JobsClient.hpp"
@@ -57,10 +58,16 @@ class ExecutorClient final {
     }
 
     void post(JobsClient::Pool pool, HaylenCallback turn) const {
+        // clang-format off
+        core::ContractArguments::Handover handed([&]() noexcept {
+            core::ContractArguments::release(turn);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->post(self, static_cast<std::uint32_t>(pool), turn, failure.getError());
         failure.check(code, kName, "post");
     }

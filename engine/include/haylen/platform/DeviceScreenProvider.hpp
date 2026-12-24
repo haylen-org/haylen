@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2ba81a8cc6e731ff663a0e9454af865345d104adc7a50483488e526e770ef2b6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2ef6ca45caf270b3a61808340e07d1b1e0c315827ddd321bb242f7a98ceaa91d`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
@@ -63,7 +64,14 @@ class DeviceScreenProvider {
     }
 
     static HaylenResult lockOrientationEntry(void* self, uint32_t orientation, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "lockOrientation", {}}, [&] { static_cast<DeviceScreenProvider*>(self)->lockOrientation(static_cast<DeviceScreenClient::Orientation>(orientation), answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "lockOrientation", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<DeviceScreenProvider*>(self)->lockOrientation(static_cast<DeviceScreenClient::Orientation>(orientation), answer);
+        });
+        // clang-format on
     }
 
     static void setStatusBarEntry(void* self, uint32_t value) noexcept {

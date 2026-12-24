@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `de39b011a84e2439d8663867a8153f9e4e6b83906220379ed50eaf50cea013b8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f1e237934d66ff72a805872190ed0e27a0120cc07bfc40f7a65dc94dfc7e08c0`.
 #pragma once
 
 #include <cstdint>
@@ -52,14 +52,16 @@ class NativeViewMakerProvider {
   private:
     static HaylenResult makeEntry(void* self, const HaylenPlatformNativeViewMakerRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeViewMakerClient::kName, "make", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_NATIVE_VIEW_MAKER_REQUEST_TYPE, "haylen.platform.NativeViewMaker.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<NativeViewMakerProvider*>(self)->getKnownChains(), NativeViewMakerClient::kName, "make");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(events);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeViewMakerClient::kName, "make", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_NATIVE_VIEW_MAKER_REQUEST_TYPE, "haylen.platform.NativeViewMaker.Request"}}}, [&]() noexcept {
+            if (request != nullptr && request->header.type == HAYLEN_PLATFORM_NATIVE_VIEW_MAKER_REQUEST_TYPE) {
                 static_cast<NativeViewMakerProvider*>(self)->releaseChain(request->header.next);
-            });
-            *result = static_cast<NativeViewMakerProvider*>(self)->make(NativeViewMakerClient::Request::fromC(*request), events).getObject();
+            }
+            haylen::core::ContractArguments::release(events);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<NativeViewMakerProvider*>(self)->getKnownChains(), NativeViewMakerClient::kName, "make");
+            const auto requestValue = NativeViewMakerClient::Request::fromC(*request);
+            handed.pass();
+            *result = static_cast<NativeViewMakerProvider*>(self)->make(requestValue, events).getObject();
         });
         // clang-format on
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `ac84a6b6f515802f76a02b916b31cc0ab9f69faa9ce8ef7823e76dffb837618b`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `03a279bbe598b01fb01b69df9f2e4ff9d5de00011a18aab15ff6bd9fd95831a0`.
 #pragma once
 
 #include <cstddef>
@@ -11,7 +11,6 @@
 #include "haylen/3d/navigation/NavGeometry3D.hpp"
 #include "haylen/3d/navigation/NavMesh3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

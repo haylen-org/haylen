@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `46bbf7a225fc534d27b8d57528bce4bdce42d9e59e4800236c52571127306433`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `0e6407269302f7c979b932ebc4a8e1180e86db33435cf079591f79a1a001d711`.
 #pragma once
 
 #include <cstdint>
@@ -195,11 +195,25 @@ class TreesProvider {
     }
 
     static HaylenResult listenEntry(void* self, uint64_t tree, uint64_t node, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "listen", {}}, [&] { static_cast<TreesProvider*>(self)->listen(tree, node, static_cast<NodeEvent>(event), heard, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "listen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(heard);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<TreesProvider*>(self)->listen(tree, node, static_cast<NodeEvent>(event), heard, owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult listenComponentEntry(void* self, uint64_t tree, uint64_t node, HaylenString type, HaylenString event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "listenComponent", {}}, [&] { static_cast<TreesProvider*>(self)->listenComponent(tree, node, haylen::core::ContractValues::fromC(type), haylen::core::ContractValues::fromC(event), heard, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "listenComponent", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(heard);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<TreesProvider*>(self)->listenComponent(tree, node, haylen::core::ContractValues::fromC(type), haylen::core::ContractValues::fromC(event), heard, owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult makeSnapshotPartEntry(void* self, uint64_t tree, HaylenOwner owner, HaylenObject* result, HaylenError* error) noexcept {

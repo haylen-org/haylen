@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `760c9fd4470fb53aeb2a7eefb0e4be92f86d57f79f7ecf072547ffc2bdab541c`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `309825090b6b700462d347ed7436c851c1b9765d9822f261404a3fea78061f71`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -140,9 +141,15 @@ class HttpClient final {
     }
 
     [[nodiscard]] std::uint64_t send(const HttpClient::Request& info, HaylenCallback done) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        });
+        // clang-format on
         const HaylenNetHttpRequest infoValue = HttpClient::Request::toC(info);
         uint64_t result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->send(self, &infoValue, done, &result, failure.getError());
         failure.check(code, kName, "send");
         return result;

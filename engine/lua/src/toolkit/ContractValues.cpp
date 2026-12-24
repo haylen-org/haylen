@@ -56,7 +56,7 @@ class ContractValues::OwnerEnding final : public Owners::RetiringLink {
 };
 
 ContractValues::Storage::~Storage() {
-    unbindProviders();
+    clear();
 }
 
 std::string_view ContractValues::Storage::keepText(std::string_view text) {
@@ -90,6 +90,10 @@ void ContractValues::Storage::keepProvider(std::shared_ptr<ScriptedProvider> pro
 void ContractValues::Storage::keepUntilRelease(std::shared_ptr<ScriptedProvider> provider) {
     ScriptedProvider::holdUntilRelease(provider);
     keepProvider(std::move(provider));
+}
+
+void ContractValues::Storage::handCallbacks() noexcept {
+    callbacks.clear();
 }
 
 void ContractValues::Storage::unbindProviders() noexcept {
@@ -132,6 +136,10 @@ void ContractValues::Storage::clear() noexcept {
     lists.clear();
     values.clear();
     sinks.clear();
+    for (const HaylenCallback& callback : std::exchange(callbacks, {})) {
+        haylen::core::ContractCallback(callback).release();
+    }
+
     unbindProviders();
     providers.clear();
 }
@@ -355,10 +363,12 @@ void ContractValues::requireCallable(lua_State* L, int index, const char* metata
     }
 }
 
-HaylenCallback ContractValues::readCallback(lua_State* L, int index, StructPusher push) {
+HaylenCallback ContractValues::readCallback(lua_State* L, int index, StructPusher push, Storage& storage) {
     requireCallable(L, index, kCallbackType);
-    auto* entry = new FunctionCallback{.function = Reference(L, index), .push = push};
-    return {.invoke = &invokeFunction, .user = entry, .release = &releaseFunction};
+    auto entry = std::make_unique<FunctionCallback>(FunctionCallback{.function = Reference(L, index), .push = push});
+    HaylenCallback& kept = storage.callbacks.emplace_back();
+    kept = {.invoke = &invokeFunction, .user = entry.release(), .release = &releaseFunction};
+    return kept;
 }
 
 // A failure of the function reaches the code that invoked the callback, with its Lua stack inside the engine.

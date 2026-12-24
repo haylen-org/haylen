@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `cd38868a4aeb9c82570b9c311a902fe71344891227c1b2fc560c2d23245ec6c4`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8c7e0e188bb354813ebf541d9e347d28d1919cc0f92c814f003a9706ee95194e`.
 #pragma once
 
 #include <cstdint>
@@ -57,15 +57,17 @@ class JobsProvider {
   private:
     static HaylenResult scheduleEntry(void* self, HaylenCallback work, const HaylenCoreJobsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, JobsClient::kName, "schedule", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_JOBS_OPTIONS_TYPE, "haylen.core.Jobs.Options"}}}, [&] {
-            core::ContractArguments::check([&] {
-                core::ContractChain::requireKnown(options->header.next, static_cast<JobsProvider*>(self)->getKnownChains(), JobsClient::kName, "schedule");
-            }, [&]() noexcept {
-                core::ContractArguments::release(work);
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, JobsClient::kName, "schedule", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_JOBS_OPTIONS_TYPE, "haylen.core.Jobs.Options"}}}, [&]() noexcept {
+            core::ContractArguments::release(work);
+            if (options != nullptr && options->header.type == HAYLEN_CORE_JOBS_OPTIONS_TYPE) {
                 core::ContractArguments::release(options->completion);
                 static_cast<JobsProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<JobsProvider*>(self)->schedule(work, JobsClient::Options::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            core::ContractChain::requireKnown(options->header.next, static_cast<JobsProvider*>(self)->getKnownChains(), JobsClient::kName, "schedule");
+            const auto optionsValue = JobsClient::Options::fromC(*options);
+            handed.pass();
+            *result = static_cast<JobsProvider*>(self)->schedule(work, optionsValue);
         });
         // clang-format on
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e1ec21077310c20de5d3d90b254be694aa783f1fcb19bcfb2506656f595b5e45`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe4fb309a7e0fb2d8642065c73d04ff06dc11c95d0cd7b453066054cdafaf08e`.
 #pragma once
 
 #include <array>
@@ -54,8 +54,10 @@ class ProfilerClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::core::ProfilerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto sink = haylen::lua::ContractValues::readCallback(L, 2, &pushCCoreProfilerZone);
+            haylen::lua::ContractValues::Storage storage;
+            const auto sink = haylen::lua::ContractValues::readCallback(L, 2, &pushCCoreProfilerZone, storage);
             const auto options = readCoreProfilerSinkOptions(L, 3);
+            storage.handCallbacks();
             client.addSink(sink, options);
             return 0;
         });

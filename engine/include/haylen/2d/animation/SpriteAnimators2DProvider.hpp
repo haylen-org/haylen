@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `2f8ad66aedc1a30317c38ad8e4090c8ac5df31e1ec6a22d3a057d3b0b5550700`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `df4e7727c1687e8878cce9cdd804efec6136552ba69a7b5964e6fc34ecbebf76`.
 #pragma once
 
 #include <cstdint>
@@ -153,7 +153,14 @@ class SpriteAnimators2DProvider {
     }
 
     static HaylenResult listenEntry(void* self, HaylenHandle animator, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "listen", {}}, [&] { static_cast<SpriteAnimators2DProvider*>(self)->listen(animator, static_cast<SpriteAnimators2DClient::Event>(event), heard, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "listen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(heard);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<SpriteAnimators2DProvider*>(self)->listen(animator, static_cast<SpriteAnimators2DClient::Event>(event), heard, owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult getInstanceEntry(void* self, HaylenHandle animator, HaylenInstance* result, HaylenError* error) noexcept {

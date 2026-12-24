@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5736c9c860bbef47787d281a5097ea5bf9316a0619d1a51fcedf300189890571`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0bcbb9ca34f9b826fbf0a2d2f1c1e60df9e1c3614f79ef51fc393099aef31302`.
 #pragma once
 
 #include <array>
@@ -41,7 +41,8 @@ class LanguageProviderClientBinding final {
             const haylen::ui::LanguageProviderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto request = readUiLanguageProviderRequest(L, 2, storage);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderSuggestionsAnswer);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderSuggestionsAnswer, storage);
+            storage.handCallbacks();
             client.suggest(request, done);
             return 0;
         });
@@ -54,7 +55,8 @@ class LanguageProviderClientBinding final {
             const haylen::ui::LanguageProviderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto request = readUiLanguageProviderRequest(L, 2, storage);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderHoverAnswer);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderHoverAnswer, storage);
+            storage.handCallbacks();
             client.hover(request, done);
             return 0;
         });
@@ -67,7 +69,8 @@ class LanguageProviderClientBinding final {
             const haylen::ui::LanguageProviderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto request = readUiLanguageProviderRequest(L, 2, storage);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderSignatureAnswer);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderSignatureAnswer, storage);
+            storage.handCallbacks();
             client.signature(request, done);
             return 0;
         });
@@ -80,7 +83,8 @@ class LanguageProviderClientBinding final {
             const haylen::ui::LanguageProviderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto request = readUiLanguageProviderRequest(L, 2, storage);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderActionsAnswer);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderActionsAnswer, storage);
+            storage.handCallbacks();
             client.findActions(request, done);
             return 0;
         });
@@ -93,7 +97,8 @@ class LanguageProviderClientBinding final {
             const haylen::ui::LanguageProviderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto request = readUiLanguageProviderRequest(L, 2, storage);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderEditsAnswer);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderEditsAnswer, storage);
+            storage.handCallbacks();
             client.format(request, done);
             return 0;
         });
@@ -106,7 +111,8 @@ class LanguageProviderClientBinding final {
             const haylen::ui::LanguageProviderClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto request = readUiLanguageProviderRequest(L, 2, storage);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderDiagnosticsAnswer);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCUiLanguageProviderDiagnosticsAnswer, storage);
+            storage.handCallbacks();
             client.diagnose(request, done);
             return 0;
         });

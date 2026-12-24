@@ -405,6 +405,7 @@ set(HAYLEN_TEST_SOURCES
   core/Base64Tests.cpp
   core/ByteReaderTests.cpp
   core/ContainerTests.cpp
+  core/ContractArgumentsTests.cpp
   core/ContractLayerTests.cpp
   core/ContractRegistryTests.cpp
   core/CoreTests.cpp

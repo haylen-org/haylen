@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `af89987da9d3216f9b921276deefc6a9835cb6de9782a2d96e393d2b6912b083`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `63bed9395a0e7e9694c42206d8ba196e58c272de26b0b692b1b4defcdfd97792`.
 #pragma once
 
 #include <array>
@@ -38,7 +38,8 @@ class ClipboardClientBinding final {
             const haylen::platform::ClipboardClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformAnswer);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformAnswer, storage);
+            storage.handCallbacks();
             client.setText(text, answer);
             return 0;
         });
@@ -60,7 +61,9 @@ class ClipboardClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::ClipboardClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto contents = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformClipboardContents);
+            haylen::lua::ContractValues::Storage storage;
+            const auto contents = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformClipboardContents, storage);
+            storage.handCallbacks();
             client.readText(contents);
             return 0;
         });

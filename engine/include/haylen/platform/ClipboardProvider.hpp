@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4521935b0948df03cadc99f28a32e35d09c8ce86c83f8d5a48dd7d25f6c17417`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d0c179047cfd7d3a298c46b685ffac201928072ea2477aae85acddb3248e0fa7`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -49,7 +50,14 @@ class ClipboardProvider {
 
   private:
     static HaylenResult setTextEntry(void* self, HaylenString text, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ClipboardClient::kName, "setText", {}}, [&] { static_cast<ClipboardProvider*>(self)->setText(haylen::core::ContractValues::fromC(text), answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ClipboardClient::kName, "setText", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<ClipboardProvider*>(self)->setText(haylen::core::ContractValues::fromC(text), answer);
+        });
+        // clang-format on
     }
 
     static HaylenString getTextEntry(void* self) noexcept {
@@ -57,7 +65,14 @@ class ClipboardProvider {
     }
 
     static HaylenResult readTextEntry(void* self, HaylenCallback contents, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ClipboardClient::kName, "readText", {}}, [&] { static_cast<ClipboardProvider*>(self)->readText(contents); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ClipboardClient::kName, "readText", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(contents);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<ClipboardProvider*>(self)->readText(contents);
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenPlatformClipboardTable& getTable() noexcept {

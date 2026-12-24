@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `25d439161138ee4d7f01fc1d6582a1b3310eec8d0667be4e4b9a981bfe3e8d62`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `74857fbad6b83172356bebabe6b6c00b2893afb5926a4bb005a923f791fee5fe`.
 #pragma once
 
 #include <array>
@@ -48,7 +48,8 @@ class Generators3DClientBinding final {
             const auto ground = readProcedural3dGenerators3DHeights(L, 2, storage);
             const auto options = readProcedural3dGenerators3DErosionOptions(L, 3);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
-            const auto eroded = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DEroded);
+            const auto eroded = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DEroded, storage);
+            storage.handCallbacks();
             client.erode(ground, options, owner, eroded);
             return 0;
         });
@@ -63,7 +64,8 @@ class Generators3DClientBinding final {
             const auto rules = readProcedural3dGenerators3DTileRules(L, 2, storage);
             const auto options = readProcedural3dGenerators3DCollapseOptions(L, 3, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
-            const auto collapsed = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DCollapsed);
+            const auto collapsed = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DCollapsed, storage);
+            storage.handCallbacks();
             client.collapseTiles(rules, options, owner, collapsed);
             return 0;
         });
@@ -78,7 +80,8 @@ class Generators3DClientBinding final {
             const auto ground = readProcedural3dGenerators3DHeights(L, 2, storage);
             const auto options = readProcedural3dGenerators3DBlockOptions(L, 3, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
-            const auto filled = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DFilled);
+            const auto filled = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DFilled, storage);
+            storage.handCallbacks();
             client.fillBlocks(ground, options, owner, filled);
             return 0;
         });
@@ -92,7 +95,8 @@ class Generators3DClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto options = readProcedural3dGenerators3DBuildingOptions(L, 2, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto built = haylen::lua::ContractValues::readCallback(L, 4, &pushCProcedural3dGenerators3DBuilt);
+            const auto built = haylen::lua::ContractValues::readCallback(L, 4, &pushCProcedural3dGenerators3DBuilt, storage);
+            storage.handCallbacks();
             client.meshBuilding(options, owner, built);
             return 0;
         });
@@ -106,7 +110,8 @@ class Generators3DClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto options = readProcedural3dGenerators3DCityOptions(L, 2, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto planned = haylen::lua::ContractValues::readCallback(L, 4, &pushCProcedural3dGenerators3DPlanned);
+            const auto planned = haylen::lua::ContractValues::readCallback(L, 4, &pushCProcedural3dGenerators3DPlanned, storage);
+            storage.handCallbacks();
             client.planCity(options, owner, planned);
             return 0;
         });
@@ -120,7 +125,8 @@ class Generators3DClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto options = readProcedural3dGenerators3DPlantOptions(L, 2, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto grown = haylen::lua::ContractValues::readCallback(L, 4, &pushCProcedural3dGenerators3DGrown);
+            const auto grown = haylen::lua::ContractValues::readCallback(L, 4, &pushCProcedural3dGenerators3DGrown, storage);
+            storage.handCallbacks();
             client.growPlant(options, owner, grown);
             return 0;
         });
@@ -134,7 +140,8 @@ class Generators3DClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto options = readProcedural3dGenerators3DCrownOptions(L, 2, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto grown = haylen::lua::ContractValues::readCallback(L, 4, &pushCProcedural3dGenerators3DGrown);
+            const auto grown = haylen::lua::ContractValues::readCallback(L, 4, &pushCProcedural3dGenerators3DGrown, storage);
+            storage.handCallbacks();
             client.growTree(options, owner, grown);
             return 0;
         });
@@ -149,7 +156,8 @@ class Generators3DClientBinding final {
             const auto tree = readProcedural3dGenerators3DTree(L, 2, storage);
             const auto options = readProcedural3dGenerators3DTreeMeshOptions(L, 3);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
-            const auto built = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DBuilt);
+            const auto built = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DBuilt, storage);
+            storage.handCallbacks();
             client.meshTree(tree, options, owner, built);
             return 0;
         });
@@ -164,7 +172,8 @@ class Generators3DClientBinding final {
             const auto blocks = readProcedural3dGenerators3DBlocks(L, 2, storage);
             const auto options = readProcedural3dGenerators3DBlockMeshOptions(L, 3, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
-            const auto built = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DBuilt);
+            const auto built = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DBuilt, storage);
+            storage.handCallbacks();
             client.meshBlocks(blocks, options, owner, built);
             return 0;
         });
@@ -179,7 +188,8 @@ class Generators3DClientBinding final {
             const auto field = readProcedural3dGenerators3DField(L, 2, storage);
             const auto edits = readProcedural3dGenerators3DFieldEditList(L, 3, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
-            const auto edited = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DEdited);
+            const auto edited = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DEdited, storage);
+            storage.handCallbacks();
             client.editField(field, edits, owner, edited);
             return 0;
         });
@@ -194,7 +204,8 @@ class Generators3DClientBinding final {
             const auto field = readProcedural3dGenerators3DField(L, 2, storage);
             const auto options = readProcedural3dGenerators3DSurfaceOptions(L, 3);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
-            const auto built = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DBuilt);
+            const auto built = haylen::lua::ContractValues::readCallback(L, 5, &pushCProcedural3dGenerators3DBuilt, storage);
+            storage.handCallbacks();
             client.meshSurface(field, options, owner, built);
             return 0;
         });

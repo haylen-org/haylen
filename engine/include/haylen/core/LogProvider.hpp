@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a8640c864c0ec4fbf8a72466bc1c284481135bc378f61af9b6213fcce1e589c4`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `cbed4d65b360bc7f251e2d2b603c7bff9898ecd42bc0172e9ed1943f4f8ad8dd`.
 #pragma once
 
 #include <cstdint>
@@ -61,14 +61,16 @@ class LogProvider {
 
     static HaylenResult addSinkEntry(void* self, HaylenCallback sink, const HaylenCoreLogSinkOptions* options, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LogClient::kName, "addSink", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_LOG_SINK_OPTIONS_TYPE, "haylen.core.Log.SinkOptions"}}}, [&] {
-            core::ContractArguments::check([&] {
-                core::ContractChain::requireKnown(options->header.next, static_cast<LogProvider*>(self)->getKnownChains(), LogClient::kName, "addSink");
-            }, [&]() noexcept {
-                core::ContractArguments::release(sink);
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LogClient::kName, "addSink", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_LOG_SINK_OPTIONS_TYPE, "haylen.core.Log.SinkOptions"}}}, [&]() noexcept {
+            core::ContractArguments::release(sink);
+            if (options != nullptr && options->header.type == HAYLEN_CORE_LOG_SINK_OPTIONS_TYPE) {
                 static_cast<LogProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<LogProvider*>(self)->addSink(sink, LogClient::SinkOptions::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            core::ContractChain::requireKnown(options->header.next, static_cast<LogProvider*>(self)->getKnownChains(), LogClient::kName, "addSink");
+            const auto optionsValue = LogClient::SinkOptions::fromC(*options);
+            handed.pass();
+            static_cast<LogProvider*>(self)->addSink(sink, optionsValue);
         });
         // clang-format on
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3dd3233cb6ae0b8134d2227084d3d7f3d96c61d5dd17d7e5427b4202d7cd66cb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f28fa1410c9bb9085121c16ee158c03a016db088bad5139e7e763a111fc06b65`.
 #pragma once
 
 #include <array>
@@ -43,8 +43,10 @@ class LogClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::core::LogClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto sink = haylen::lua::ContractValues::readCallback(L, 2, &pushCCoreLogRecord);
+            haylen::lua::ContractValues::Storage storage;
+            const auto sink = haylen::lua::ContractValues::readCallback(L, 2, &pushCCoreLogRecord, storage);
             const auto options = readCoreLogSinkOptions(L, 3);
+            storage.handCallbacks();
             client.addSink(sink, options);
             return 0;
         });

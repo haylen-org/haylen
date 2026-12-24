@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `c5251f2bcea867c1306cbf15db24e60e1bbc16e0692ddccab7ad046b76781435`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `6f5fc4e43abf1649db254a9380ab751a2c1184d6fabad385e94171fe49e63097`.
 #pragma once
 
 #include <cstdint>
@@ -213,7 +213,14 @@ class NavMesh3DProvider {
     }
 
     static void whenUpToDateEntry(void* self, HaylenCallback done) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "whenUpToDate", {}}, [&]() noexcept { static_cast<NavMesh3DProvider*>(self)->whenUpToDate(done); });
+        // clang-format off
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "whenUpToDate", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(done);
+        }, [&](auto& handed) noexcept -> void {
+            handed.pass();
+            static_cast<NavMesh3DProvider*>(self)->whenUpToDate(done);
+        });
+        // clang-format on
     }
 
     static void readTrianglesEntry(void* self, HaylenSink triangles) noexcept {

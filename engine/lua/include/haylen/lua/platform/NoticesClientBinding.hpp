@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `07040faf3830b302b3ed9777afbb480e35b0b9ca2b1db77e0e3c411e897eb692`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c328ca96626184025a088597e70746c1886147944dbe0aca4675187ddd333b8a`.
 #pragma once
 
 #include <array>
@@ -32,7 +32,8 @@ class NoticesClientBinding final {
             const haylen::platform::NoticesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto file = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto contents = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformNoticesContents);
+            const auto contents = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformNoticesContents, storage);
+            storage.handCallbacks();
             client.read(file, contents);
             return 0;
         });

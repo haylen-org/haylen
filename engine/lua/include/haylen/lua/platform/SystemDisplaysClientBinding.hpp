@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1009b7490c2212f15fd781c098a5fcb09cf1bc31fd801ad83b4d725d8904a89a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fb7d943027b38674ac6395fc449d9b59ef63023c7e5699901b63455e263b0c96`.
 #pragma once
 
 #include <array>
@@ -72,7 +72,9 @@ class SystemDisplaysClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::SystemDisplaysClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformAnswer);
+            haylen::lua::ContractValues::Storage storage;
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformAnswer, storage);
+            storage.handCallbacks();
             client.requestEveryScreen(answer);
             return 0;
         });

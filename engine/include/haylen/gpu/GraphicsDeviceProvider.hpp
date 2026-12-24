@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `be19e0dbf0ca2998218b2e8f345290d57238d619af864d956b0f0f3a11a759eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `dcd68e385107d96267ae3719033d9be2618cce19df87d0c1af298473527180d1`.
 #pragma once
 
 #include <cstddef>
@@ -298,14 +298,16 @@ class GraphicsDeviceProvider {
 
     static HaylenResult importFrameEntry(void* self, const HaylenGpuGraphicsDeviceExternalFrame* frame, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "importFrame", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_FRAME_TYPE, "haylen.gpu.GraphicsDevice.ExternalFrame"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<GraphicsDeviceProvider*>(self)->getKnownChains(), GraphicsDeviceClient::kName, "importFrame");
-            }, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "importFrame", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_FRAME_TYPE, "haylen.gpu.GraphicsDevice.ExternalFrame"}}}, [&]() noexcept {
+            if (frame != nullptr && frame->header.type == HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_FRAME_TYPE) {
                 haylen::core::ContractArguments::release(frame->released);
                 static_cast<GraphicsDeviceProvider*>(self)->releaseChain(frame->header.next);
-            });
-            *result = static_cast<GraphicsDeviceProvider*>(self)->importFrame(GraphicsDeviceClient::ExternalFrame::fromC(*frame));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<GraphicsDeviceProvider*>(self)->getKnownChains(), GraphicsDeviceClient::kName, "importFrame");
+            const auto frameValue = GraphicsDeviceClient::ExternalFrame::fromC(*frame);
+            handed.pass();
+            *result = static_cast<GraphicsDeviceProvider*>(self)->importFrame(frameValue);
         });
         // clang-format on
     }

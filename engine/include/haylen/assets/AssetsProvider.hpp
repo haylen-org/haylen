@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `eb7879dc22108dfc4d3b1daee847eb7d191d5318ae1281046fbebbe308435ef2`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `52fae8cda2a1d2e23fd8fc2a79a69293ae866fdcae2d5037ee8147c380248ca7`.
 #pragma once
 
 #include <cstddef>
@@ -8,6 +8,7 @@
 
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -63,7 +64,15 @@ class AssetsProvider {
     }
 
     static HaylenResult preloadEntry(void* self, HaylenString type, HaylenString path, HaylenVariant options, HaylenOwner owner, HaylenCallback loaded, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "preload", {}}, [&] { static_cast<AssetsProvider*>(self)->preload(haylen::core::ContractValues::fromC(type), haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(options), owner, loaded); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "preload", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(loaded);
+        }, [&](auto& handed) {
+            const auto optionsValue = haylen::core::ContractValues::fromC(options);
+            handed.pass();
+            static_cast<AssetsProvider*>(self)->preload(haylen::core::ContractValues::fromC(type), haylen::core::ContractValues::fromC(path), optionsValue, owner, loaded);
+        });
+        // clang-format on
     }
 
     static HaylenResult decodeEntry(void* self, HaylenString type, HaylenString name, HaylenBytes bytes, HaylenVariant options, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
@@ -83,7 +92,14 @@ class AssetsProvider {
     }
 
     static HaylenResult preloadGroupEntry(void* self, HaylenString group, HaylenOwner owner, HaylenCallback events, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "preloadGroup", {}}, [&] { static_cast<AssetsProvider*>(self)->preloadGroup(haylen::core::ContractValues::fromC(group), owner, events); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "preloadGroup", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<AssetsProvider*>(self)->preloadGroup(haylen::core::ContractValues::fromC(group), owner, events);
+        });
+        // clang-format on
     }
 
     static HaylenResult unloadGroupEntry(void* self, HaylenString group, HaylenError* error) noexcept {

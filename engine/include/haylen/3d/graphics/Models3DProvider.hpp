@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5d2f300cdbeda94602fc8f5dd29f719d9a9f733f2495d36f47cd3198716c8226`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `3bec486427b29b8e82d5bb4f7158ed293ee63bef1ed24a86fdc56e32cc971140`.
 #pragma once
 
 #include <cstdint>
@@ -71,14 +71,16 @@ class Models3DProvider {
 
     static HaylenResult decodeEntry(void* self, varn_dataview* encoded, const HaylenGraphics3DModels3DDecodeOptions* options, HaylenOwner owner, HaylenCallback decoded, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Models3DClient::kName, "decode", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MODELS3D_DECODE_OPTIONS_TYPE, "haylen.graphics3d.Models3D.DecodeOptions"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Models3DProvider*>(self)->getKnownChains(), Models3DClient::kName, "decode");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(decoded);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Models3DClient::kName, "decode", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MODELS3D_DECODE_OPTIONS_TYPE, "haylen.graphics3d.Models3D.DecodeOptions"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_GRAPHICS3D_MODELS3D_DECODE_OPTIONS_TYPE) {
                 static_cast<Models3DProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<Models3DProvider*>(self)->decode(encoded, Models3DClient::DecodeOptions::fromC(*options), owner, decoded);
+            }
+            haylen::core::ContractArguments::release(decoded);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Models3DProvider*>(self)->getKnownChains(), Models3DClient::kName, "decode");
+            const auto optionsValue = Models3DClient::DecodeOptions::fromC(*options);
+            handed.pass();
+            static_cast<Models3DProvider*>(self)->decode(encoded, optionsValue, owner, decoded);
         });
         // clang-format on
     }

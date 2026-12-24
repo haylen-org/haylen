@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `72e0aa723d449a9d5084b019dbeab21f9d71fd5625de38d1be2d0b09e4f1c21b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7bfc36893b9e0910acd0e3f182a3e9c3a5790f5966bf257fcf1d07692dd576e7`.
 #pragma once
 
 #include <array>
@@ -49,9 +49,11 @@ class VideoStreamClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::VideoStreamClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto frame = readGpuPlatformFrame(L, 2);
             const auto timestamp = haylen::lua::Stack::read<double>(L, 3);
-            const auto released = haylen::lua::ContractValues::readCallback(L, 4, &pushCPlatformVideoStreamReleased);
+            const auto released = haylen::lua::ContractValues::readCallback(L, 4, &pushCPlatformVideoStreamReleased, storage);
+            storage.handCallbacks();
             client.pushGpuFrame(frame, timestamp, released);
             return 0;
         });

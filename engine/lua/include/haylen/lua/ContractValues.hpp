@@ -73,6 +73,9 @@ class ContractValues final {
         // Returns the provider that the table at the index already became for an interface whose objects nobody releases, or null.
         [[nodiscard]] ScriptedProvider* findProvider(lua_State* L, int index, std::string_view service) const noexcept;
 
+        // Hands the callbacks that functions became over to the function that the call reaches next, which releases them from then on. The storage releases the ones that nothing took, such as when a later argument of the call does not read.
+        void handCallbacks() noexcept;
+
         // Hands every provider that tables became to the owner, which ends them once it ends, so what a registration keeps lives as long as the registration.
         void keepUntilEnd(lua_State* L, HaylenOwner owner);
 
@@ -94,6 +97,8 @@ class ContractValues final {
         std::vector<std::shared_ptr<void>> lists;
         std::vector<Reference> values;
         std::vector<std::unique_ptr<SinkEntry>> sinks;
+        std::vector<HaylenCallback> callbacks;
+
         // How many providers a storage holds before it first looks for finished ones.
         static constexpr std::size_t kFirstSweep = 16;
 
@@ -172,8 +177,8 @@ class ContractValues final {
     // Pushes a callback that the C++ layer hands to a script as a function that takes the table of its struct, which releases the callback when the script calls `release` or lets go of it, or `nil` for a callback that nobody gave.
     static void pushCallback(lua_State* L, HaylenCallback callback, CallbackWriter write);
 
-    // Makes a callback of a Lua function, or of a callback that the contract handed to the script, which receives the table of its struct on the frame thread and lets go of the function once the receiver releases the callback.
-    [[nodiscard]] static HaylenCallback readCallback(lua_State* L, int index, StructPusher push);
+    // Makes a callback of a Lua function, or of a callback that the contract handed to the script, which receives the table of its struct on the frame thread and lets go of the function once the receiver releases the callback. The storage keeps the callback until it hands it over.
+    [[nodiscard]] static HaylenCallback readCallback(lua_State* L, int index, StructPusher push, Storage& storage);
 
     // Pushes a sink as a function that takes the table of one item, which the call lends.
     static void pushSink(lua_State* L, HaylenSink sink, SinkWriter write, Lent& lent);

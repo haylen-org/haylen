@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ExceptionText.hpp"
@@ -111,6 +112,18 @@ class ContractGuard final {
         return run(error, std::forward<Body>(body));
     }
 
+    // Runs the body of a function with errors whose call hands callbacks or objects over, which `release` releases unless the body lets them through with `pass` of the handover that it receives.
+    template <std::invocable Release, std::invocable<ContractArguments::Handover<Release>&> Body> static HaylenResult run(HaylenError* error, Release release, Body&& body) noexcept {
+        ContractArguments::Handover<Release> handed(std::move(release));
+        return run(error, [&] { body(handed); });
+    }
+
+    // Runs the body of such a function once its call passed the development checks, and releases what a call that failed them hands over.
+    template <std::invocable Release, std::invocable<ContractArguments::Handover<Release>&> Body> static HaylenResult run(HaylenError* error, const ContractChecks::Call& checked, Release release, Body&& body) noexcept {
+        ContractArguments::Handover<Release> handed(std::move(release));
+        return run(error, checked, [&] { body(handed); });
+    }
+
     // Runs the body of a function that the description declares without errors, whose implementation cannot throw.
     template <std::invocable Body> static std::invoke_result_t<Body> call(Body&& body) noexcept {
         static_assert(std::is_nothrow_invocable_v<Body>, "A function without errors calls only what cannot throw.");
@@ -124,6 +137,20 @@ class ContractGuard final {
         }
 
         return call(std::forward<Body>(body));
+    }
+
+    // Runs the body of a function without errors whose call hands callbacks or objects over, which `release` releases unless the body lets them through.
+    template <std::invocable Release, std::invocable<ContractArguments::Handover<Release>&> Body> static std::invoke_result_t<Body, ContractArguments::Handover<Release>&> call(Release release, Body&& body) noexcept {
+        static_assert(std::is_nothrow_invocable_v<Body, ContractArguments::Handover<Release>&>, "A function without errors calls only what cannot throw.");
+        ContractArguments::Handover<Release> handed(std::move(release));
+        return body(handed);
+    }
+
+    // Runs the body of such a function once its call passed the development checks, and releases what a call that failed them hands over.
+    template <std::invocable Release, std::invocable<ContractArguments::Handover<Release>&> Body> static std::invoke_result_t<Body, ContractArguments::Handover<Release>&> call(const ContractChecks::Call& checked, Release release, Body&& body) noexcept {
+        static_assert(std::is_nothrow_invocable_v<Body, ContractArguments::Handover<Release>&>, "A function without errors calls only what cannot throw.");
+        ContractArguments::Handover<Release> handed(std::move(release));
+        return call(checked, [&]() noexcept { return body(handed); });
     }
 
   private:

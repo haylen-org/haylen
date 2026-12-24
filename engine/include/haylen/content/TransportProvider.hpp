@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `821d9eb2864a941beb3e176bf3747bb3e78fa5d502690c15685bbfd08fce5f6c`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `b85f25d13bb2dfeb01fc1f5f75100da12276336bce1df9cb7cdd0b55e713c7e8`.
 #pragma once
 
 #include <cstdint>
@@ -52,14 +52,16 @@ class TransportProvider {
   private:
     static HaylenResult fetchEntry(void* self, const HaylenContentTransportRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportClient::kName, "fetch", {{request == nullptr ? nullptr : &request->header, HAYLEN_CONTENT_TRANSPORT_REQUEST_TYPE, "haylen.content.Transport.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<TransportProvider*>(self)->getKnownChains(), TransportClient::kName, "fetch");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(events);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportClient::kName, "fetch", {{request == nullptr ? nullptr : &request->header, HAYLEN_CONTENT_TRANSPORT_REQUEST_TYPE, "haylen.content.Transport.Request"}}}, [&]() noexcept {
+            if (request != nullptr && request->header.type == HAYLEN_CONTENT_TRANSPORT_REQUEST_TYPE) {
                 static_cast<TransportProvider*>(self)->releaseChain(request->header.next);
-            });
-            *result = static_cast<TransportProvider*>(self)->fetch(TransportClient::Request::fromC(*request), events).getObject();
+            }
+            haylen::core::ContractArguments::release(events);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<TransportProvider*>(self)->getKnownChains(), TransportClient::kName, "fetch");
+            const auto requestValue = TransportClient::Request::fromC(*request);
+            handed.pass();
+            *result = static_cast<TransportProvider*>(self)->fetch(requestValue, events).getObject();
         });
         // clang-format on
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3185a3ca8bdf59a4684eaec5246c3286ef463ff11f2c379d3120d6df3bd58d15`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `05a277e06983ffdf7c8743c5cd0f0e330c4e7003ec4bdfeab816c8d7dc5b6882`.
 #pragma once
 
 #include <cstdint>
@@ -52,14 +52,16 @@ class WebTransportsProvider {
   private:
     static HaylenResult openEntry(void* self, const HaylenPlatformWebTransportsRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportsClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WEB_TRANSPORTS_REQUEST_TYPE, "haylen.platform.WebTransports.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WebTransportsProvider*>(self)->getKnownChains(), WebTransportsClient::kName, "open");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(events);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportsClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WEB_TRANSPORTS_REQUEST_TYPE, "haylen.platform.WebTransports.Request"}}}, [&]() noexcept {
+            if (request != nullptr && request->header.type == HAYLEN_PLATFORM_WEB_TRANSPORTS_REQUEST_TYPE) {
                 static_cast<WebTransportsProvider*>(self)->releaseChain(request->header.next);
-            });
-            *result = static_cast<WebTransportsProvider*>(self)->open(WebTransportsClient::Request::fromC(*request), events).getObject();
+            }
+            haylen::core::ContractArguments::release(events);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WebTransportsProvider*>(self)->getKnownChains(), WebTransportsClient::kName, "open");
+            const auto requestValue = WebTransportsClient::Request::fromC(*request);
+            handed.pass();
+            *result = static_cast<WebTransportsProvider*>(self)->open(requestValue, events).getObject();
         });
         // clang-format on
     }

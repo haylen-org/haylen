@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `ee33db3d4ffafde8cc1f128f48508bdfa9cdc9c3b35a6349eab81d677acfc800`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `bc53294c538c6d2a77aa93087c7fc6b36df49e3b1cafbc1b33426e8cc3771cac`.
 #pragma once
 
 #include <cstdint>
@@ -83,7 +83,14 @@ class LifetimesProvider {
     }
 
     static HaylenResult addEndActionEntry(void* self, HaylenOwner target, HaylenCallback callback, HaylenHandle* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LifetimesClient::kName, "addEndAction", {}}, [&] { *result = static_cast<LifetimesProvider*>(self)->addEndAction(target, callback); });
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LifetimesClient::kName, "addEndAction", {}}, [&]() noexcept {
+            core::ContractArguments::release(callback);
+        }, [&](auto& handed) {
+            handed.pass();
+            *result = static_cast<LifetimesProvider*>(self)->addEndAction(target, callback);
+        });
+        // clang-format on
     }
 
     static void removeEndActionEntry(void* self, HaylenHandle action) noexcept {

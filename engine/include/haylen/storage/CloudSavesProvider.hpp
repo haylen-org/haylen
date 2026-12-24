@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `acd924cd335393fe0208df985e1ae0d207c22798bdbfc5984ecafe09d0e2c69e`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `a3c076e66fb9563efc50f56a971ec90243d223c0229c526ddde73786e8fcee75`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -51,19 +52,47 @@ class CloudSavesProvider {
 
   private:
     static HaylenResult pushEntry(void* self, HaylenString backend, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CloudSavesClient::kName, "push", {}}, [&] { static_cast<CloudSavesProvider*>(self)->push(haylen::core::ContractValues::fromC(backend), haylen::core::ContractValues::fromC(slot), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CloudSavesClient::kName, "push", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<CloudSavesProvider*>(self)->push(haylen::core::ContractValues::fromC(backend), haylen::core::ContractValues::fromC(slot), owner, answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult pullEntry(void* self, HaylenString backend, HaylenString slot, uint32_t policy, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CloudSavesClient::kName, "pull", {}}, [&] { static_cast<CloudSavesProvider*>(self)->pull(haylen::core::ContractValues::fromC(backend), haylen::core::ContractValues::fromC(slot), static_cast<SaveSlotsClient::ImportPolicy>(policy), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CloudSavesClient::kName, "pull", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<CloudSavesProvider*>(self)->pull(haylen::core::ContractValues::fromC(backend), haylen::core::ContractValues::fromC(slot), static_cast<SaveSlotsClient::ImportPolicy>(policy), owner, answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult listEntry(void* self, HaylenString backend, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CloudSavesClient::kName, "list", {}}, [&] { static_cast<CloudSavesProvider*>(self)->list(haylen::core::ContractValues::fromC(backend), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CloudSavesClient::kName, "list", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<CloudSavesProvider*>(self)->list(haylen::core::ContractValues::fromC(backend), owner, answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenString backend, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CloudSavesClient::kName, "remove", {}}, [&] { static_cast<CloudSavesProvider*>(self)->remove(haylen::core::ContractValues::fromC(backend), haylen::core::ContractValues::fromC(slot), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CloudSavesClient::kName, "remove", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<CloudSavesProvider*>(self)->remove(haylen::core::ContractValues::fromC(backend), haylen::core::ContractValues::fromC(slot), owner, answer);
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenStorageCloudSavesTable& getTable() noexcept {

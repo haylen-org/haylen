@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `59889c6fc7e55c02bd8a2efc6d62ccb3733cc484ee94867afc4e780ec15f3ad0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `39f2db5eb612a7a83267e6eb37132d8e42b00d448fc03a632af1f0e5383c9ef9`.
 #pragma once
 
 #include <array>
@@ -42,7 +42,8 @@ class CloudSavesClientBinding final {
             const auto backend = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 5, &pushCStorageSaveBackendDone);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 5, &pushCStorageSaveBackendDone, storage);
+            storage.handCallbacks();
             client.push(backend, slot, owner, answer);
             return 0;
         });
@@ -58,7 +59,8 @@ class CloudSavesClientBinding final {
             const auto slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
             const auto policy = haylen::lua::Stack::read<haylen::storage::SaveSlotsClient::ImportPolicy>(L, 4);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 5);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 6, &pushCStorageSaveSlotsImported);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 6, &pushCStorageSaveSlotsImported, storage);
+            storage.handCallbacks();
             client.pull(backend, slot, policy, owner, answer);
             return 0;
         });
@@ -72,7 +74,8 @@ class CloudSavesClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto backend = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageCloudSavesListing);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageCloudSavesListing, storage);
+            storage.handCallbacks();
             client.list(backend, owner, answer);
             return 0;
         });
@@ -87,7 +90,8 @@ class CloudSavesClientBinding final {
             const auto backend = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 5, &pushCStorageSaveBackendDone);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 5, &pushCStorageSaveBackendDone, storage);
+            storage.handCallbacks();
             client.remove(backend, slot, owner, answer);
             return 0;
         });

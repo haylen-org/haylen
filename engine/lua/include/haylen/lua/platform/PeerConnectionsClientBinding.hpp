@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1162dbbcdb52a92f802e5aa2316af63016400f43785c806745748f8e2526bf47`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2250c25d4006d9ed9dfa2584432758b68c56d37554dd9b00d8aa2dbd60b07fb3`.
 #pragma once
 
 #include <array>
@@ -32,7 +32,8 @@ class PeerConnectionsClientBinding final {
             const haylen::platform::PeerConnectionsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto configuration = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformPeerConnectionsEvent);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformPeerConnectionsEvent, storage);
+            storage.handCallbacks();
             const auto result = client.open(configuration, events);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.PeerConnection");
             return 1;

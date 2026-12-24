@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `2c0f12bcdb216dfe105bc5f3ba1f356b16829b19e4297f70bb9d6dcc9589b790`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `1d522f466dbd9be21d07ba5da801968c145b90a9115512df292f5936c53f1085`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenScenes.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/MotionReduction.hpp"
@@ -193,18 +194,32 @@ class ScenesClient final {
     }
 
     [[nodiscard]] HaylenHandle push(std::string_view type, const ScenesClient::Change& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<TransitionClient>(options.custom.getObject());
+            haylen::core::ContractArguments::release(options.ended);
+        });
+        // clang-format on
         const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->push(self, haylen::core::ContractValues::toC(type), &optionsValue, &result, failure.getError());
         failure.check(code, kName, "push");
         return result;
     }
 
     [[nodiscard]] HaylenHandle replace(std::string_view type, const ScenesClient::Change& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<TransitionClient>(options.custom.getObject());
+            haylen::core::ContractArguments::release(options.ended);
+        });
+        // clang-format on
         const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->replace(self, haylen::core::ContractValues::toC(type), &optionsValue, &result, failure.getError());
         failure.check(code, kName, "replace");
         return result;
@@ -229,8 +244,15 @@ class ScenesClient final {
     }
 
     void pop(const ScenesClient::Change& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<TransitionClient>(options.custom.getObject());
+            haylen::core::ContractArguments::release(options.ended);
+        });
+        // clang-format on
         const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->pop(self, &optionsValue, failure.getError());
         failure.check(code, kName, "pop");
     }
@@ -260,15 +282,31 @@ class ScenesClient final {
     }
 
     void pushScene(SceneClient scene, const ScenesClient::Change& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<SceneClient>(scene.getObject());
+            haylen::core::ContractArguments::release<TransitionClient>(options.custom.getObject());
+            haylen::core::ContractArguments::release(options.ended);
+        });
+        // clang-format on
         const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->pushScene(self, scene.getObject(), &optionsValue, failure.getError());
         failure.check(code, kName, "pushScene");
     }
 
     void replaceScene(SceneClient scene, const ScenesClient::Change& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<SceneClient>(scene.getObject());
+            haylen::core::ContractArguments::release<TransitionClient>(options.custom.getObject());
+            haylen::core::ContractArguments::release(options.ended);
+        });
+        // clang-format on
         const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->replaceScene(self, scene.getObject(), &optionsValue, failure.getError());
         failure.check(code, kName, "replaceScene");
     }
@@ -300,15 +338,30 @@ class ScenesClient final {
     }
 
     void popTo(std::uint32_t level, const ScenesClient::Change& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<TransitionClient>(options.custom.getObject());
+            haylen::core::ContractArguments::release(options.ended);
+        });
+        // clang-format on
         const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->popTo(self, level, &optionsValue, failure.getError());
         failure.check(code, kName, "popTo");
     }
 
     void preload(SceneClient scene, const ScenesClient::Change& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<SceneClient>(scene.getObject());
+            haylen::core::ContractArguments::release<TransitionClient>(options.custom.getObject());
+            haylen::core::ContractArguments::release(options.ended);
+        });
+        // clang-format on
         const HaylenScenesScenesChange optionsValue = ScenesClient::Change::toC(options);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->preload(self, scene.getObject(), &optionsValue, failure.getError());
         failure.check(code, kName, "preload");
     }

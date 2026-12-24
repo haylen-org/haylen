@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d7242faa47157e11a393137d6ac78e1e8d90d289c4d3eb3ae70b5b3c882e2614`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `aef8b203ee427b0c0781ccfd4435f53fdc5e6f76225b8d95782ce98aceb6a78d`.
 #pragma once
 
 #include <cstdint>
@@ -65,14 +65,16 @@ class VideoStreamProvider {
 
     static HaylenResult pushGpuFrameEntry(void* self, const HaylenGpuPlatformFrame* frame, double timestamp, HaylenCallback released, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, VideoStreamClient::kName, "pushGpuFrame", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_GPU_PLATFORM_FRAME_TYPE, "haylen.gpu.PlatformFrame"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<VideoStreamProvider*>(self)->getKnownChains(), VideoStreamClient::kName, "pushGpuFrame");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(released);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, VideoStreamClient::kName, "pushGpuFrame", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_GPU_PLATFORM_FRAME_TYPE, "haylen.gpu.PlatformFrame"}}}, [&]() noexcept {
+            if (frame != nullptr && frame->header.type == HAYLEN_GPU_PLATFORM_FRAME_TYPE) {
                 static_cast<VideoStreamProvider*>(self)->releaseChain(frame->header.next);
-            });
-            static_cast<VideoStreamProvider*>(self)->pushGpuFrame(haylen::gpu::PlatformFrame::fromC(*frame), timestamp, released);
+            }
+            haylen::core::ContractArguments::release(released);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<VideoStreamProvider*>(self)->getKnownChains(), VideoStreamClient::kName, "pushGpuFrame");
+            const auto frameValue = haylen::gpu::PlatformFrame::fromC(*frame);
+            handed.pass();
+            static_cast<VideoStreamProvider*>(self)->pushGpuFrame(frameValue, timestamp, released);
         });
         // clang-format on
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4722e76e7f006927d8c0b74914f3de95577e9d5e8b272af1fbeafc54f6a4d52b`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4be7290c5b7e1fd264437b200932a6080b98573fbb2d3191a5406565d86d00de`.
 #pragma once
 
 #include <cstdint>
@@ -57,15 +57,17 @@ class LobbiesProvider {
   private:
     static HaylenResult connectEntry(void* self, HaylenString name, HaylenObject peer, const HaylenNetLobbiesConnectOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbiesClient::kName, "connect", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_LOBBIES_CONNECT_OPTIONS_TYPE, "haylen.net.Lobbies.ConnectOptions"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<LobbiesProvider*>(self)->getKnownChains(), LobbiesClient::kName, "connect");
-                haylen::core::ContractArguments::require(peer, LobbiesClient::kName, "connect", "peer");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release<PeerClient>(peer);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbiesClient::kName, "connect", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_LOBBIES_CONNECT_OPTIONS_TYPE, "haylen.net.Lobbies.ConnectOptions"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release<PeerClient>(peer);
+            if (options != nullptr && options->header.type == HAYLEN_NET_LOBBIES_CONNECT_OPTIONS_TYPE) {
                 static_cast<LobbiesProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<LobbiesProvider*>(self)->connect(haylen::core::ContractValues::fromC(name), PeerClient(peer), LobbiesClient::ConnectOptions::fromC(*options)).getObject();
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<LobbiesProvider*>(self)->getKnownChains(), LobbiesClient::kName, "connect");
+            haylen::core::ContractArguments::require(peer, LobbiesClient::kName, "connect", "peer");
+            const auto optionsValue = LobbiesClient::ConnectOptions::fromC(*options);
+            handed.pass();
+            *result = static_cast<LobbiesProvider*>(self)->connect(haylen::core::ContractValues::fromC(name), PeerClient(peer), optionsValue).getObject();
         });
         // clang-format on
     }

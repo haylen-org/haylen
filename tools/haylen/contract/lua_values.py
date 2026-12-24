@@ -19,7 +19,7 @@ class LuaValues:
     OWN: ClassVar[dict[str, str]] = {"char": "Character", "name": "Name", "bytes": "Bytes", "view": "View", "instance": "Instance", "owner": "Owner"}
     MATH: ClassVar[frozenset[str]] = frozenset({"vec2", "vec3", "vec4", "dvec3", "quat", "mat3", "mat4", "rect", "color", "transform2d", "box3d"})
     # The kinds whose reading keeps something in the storage of the call.
-    KEPT: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "view", "callVariant", "sink", "list"})
+    KEPT: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "view", "callVariant", "callback", "sink", "list"})
 
     FOLDER = "haylen/lua"
 
@@ -151,7 +151,7 @@ class LuaValues:
             return f"lua_isnoneornil(L, {index}) ? {self.cpp_type(context, owner, parsed)}() : {read}" if optional else read
         if parsed.kind == "callback":
             name = self.struct_helpers(context, owner, parsed, from_c=True)
-            return f"haylen::lua::ContractValues::readCallback(L, {index}, &pushC{name})"
+            return f"haylen::lua::ContractValues::readCallback(L, {index}, &pushC{name}, {storage})"
         if parsed.kind == "sink":
             name = self.struct_helpers(context, owner, parsed, from_c=True)
             return f"haylen::lua::ContractValues::readSink(L, {index}, &pushC{name}, {storage})"

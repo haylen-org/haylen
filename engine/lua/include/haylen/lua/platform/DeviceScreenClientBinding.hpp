@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `df2050713cbc613c9321800ebd72c8f6d64a1b0c188d236fd3cc2b3345ba2619`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `68141a06b8e3eb3ba9f4ab4cbf2578b38ceb43e7a0c259b1d0b2baad6b2a8c89`.
 #pragma once
 
 #include <array>
@@ -68,8 +68,10 @@ class DeviceScreenClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::DeviceScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto orientation = haylen::lua::Stack::read<haylen::platform::DeviceScreenClient::Orientation>(L, 2);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformAnswer);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformAnswer, storage);
+            storage.handCallbacks();
             client.lockOrientation(orientation, answer);
             return 0;
         });

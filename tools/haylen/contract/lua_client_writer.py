@@ -86,7 +86,7 @@ class LuaClientWriter:
         return "\n".join(lines) + "\n"
 
     def method(self, context: str, owner: str, client: str, qualified: str, function: dict[str, Any], values: LuaValues) -> list[str]:
-        """The Lua function of a function of the client, which reads its arguments after the client, keeps what tables became until the call returns or, for a call that takes an owner, until the owner ends, ends the clients of the objects that the call takes over right before it, and pushes its result, while a `release` ends the client."""
+        """The Lua function of a function of the client, which reads its arguments after the client, keeps what tables became until the call returns or, for a call that takes an owner, until the owner ends, ends the clients of the objects that the call takes over right before it, releases the callbacks that it read when a later argument fails, and pushes its result, while a `release` ends the client."""
         name = function["name"]
         parameters = function["parameters"]
         parsed = [LuaValues.parse(parameter["type"]) for parameter in parameters]
@@ -103,6 +103,8 @@ class LuaClientWriter:
         for position, (parameter, value) in enumerate(zip(parameters, parsed, strict=True)):
             taken = values.taken(context, owner, value, "taken" in parameter)
             body += [LuaValues.hand_over(str(position + 2), path, f'"{qualified}", which took it in "{name}"') for path in taken]
+        if any(values.description.holds(context, owner, value, frozenset({"callback"})) for value in parsed):
+            body.append("storage.handCallbacks();")
         call = f"client.{name}({', '.join(parameter['name'] for parameter in parameters)})"
         if returned is None:
             body.append(f"{call};")

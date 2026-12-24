@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `17678ee0d481a6595b35c77ec62f7841261aa116dfeb51f6bbacac2f8cbdd646`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3c336af312bbd985b975fcc4b1fa42ef8f914efa309c5a0e49b78a692a967bb0`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -48,7 +49,14 @@ class WebSocketsProvider {
 
   private:
     static HaylenResult openEntry(void* self, HaylenString url, const HaylenString* protocols, size_t protocolsCount, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebSocketsClient::kName, "open", {}}, [&] { *result = static_cast<WebSocketsProvider*>(self)->open(haylen::core::ContractValues::fromC(url), protocolsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(protocols, protocolsCount), events).getObject(); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebSocketsClient::kName, "open", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        }, [&](auto& handed) {
+            handed.pass();
+            *result = static_cast<WebSocketsProvider*>(self)->open(haylen::core::ContractValues::fromC(url), protocolsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(protocols, protocolsCount), events).getObject();
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenPlatformWebSocketsTable& getTable() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4b505613cb4f9245837d48af120bcb73e860d9182a7aeb93b01b93c8ce96c0fc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ca9237aa57dbb53cde3356027f79d6d0cbd45154de99a6288b6aa09e11b9abaa`.
 #pragma once
 
 #include <array>
@@ -39,7 +39,8 @@ class BridgeClientBinding final {
             const haylen::platform::BridgeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto call = readPlatformBridgeCall(L, 2, storage);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformBridgeAnswer);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformBridgeAnswer, storage);
+            storage.handCallbacks();
             const auto result = client.call(call, answer);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -53,7 +54,8 @@ class BridgeClientBinding final {
             const haylen::platform::BridgeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto screen = readPlatformBridgeScreen(L, 2, storage);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformBridgeAnswer);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformBridgeAnswer, storage);
+            storage.handCallbacks();
             const auto result = client.openScreen(screen, answer);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -78,8 +80,9 @@ class BridgeClientBinding final {
             const haylen::platform::BridgeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto event = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto listener = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformBridgeEvent);
+            const auto listener = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformBridgeEvent, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
+            storage.handCallbacks();
             const auto result = client.listen(event, listener, owner);
             haylen::lua::Stack::push(L, result);
             return 1;

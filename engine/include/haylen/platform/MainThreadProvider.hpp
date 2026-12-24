@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f828e81046341539ba1b02ab00c3a23494bb500ee6fe7bfd19c69fed62982816`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `62ede6359a0d1d540e382a3a12077953be13602a30c02ddb7de04dbcb9b610ec`.
 #pragma once
 
 #include <cstdint>
@@ -51,14 +51,16 @@ class MainThreadProvider {
   private:
     static HaylenResult runEntry(void* self, HaylenCallback work, const HaylenPlatformMainThreadOptions* options, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MainThreadClient::kName, "run", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_MAIN_THREAD_OPTIONS_TYPE, "haylen.platform.MainThread.Options"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MainThreadProvider*>(self)->getKnownChains(), MainThreadClient::kName, "run");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(work);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MainThreadClient::kName, "run", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_MAIN_THREAD_OPTIONS_TYPE, "haylen.platform.MainThread.Options"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(work);
+            if (options != nullptr && options->header.type == HAYLEN_PLATFORM_MAIN_THREAD_OPTIONS_TYPE) {
                 static_cast<MainThreadProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<MainThreadProvider*>(self)->run(work, MainThreadClient::Options::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MainThreadProvider*>(self)->getKnownChains(), MainThreadClient::kName, "run");
+            const auto optionsValue = MainThreadClient::Options::fromC(*options);
+            handed.pass();
+            static_cast<MainThreadProvider*>(self)->run(work, optionsValue);
         });
         // clang-format on
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f24678525b94c892c3ed03eb0b49ed8eecbf996af5c4b6e32d2b2113ee77f0a0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `725cf6659df8272770dd250416562f3501b8a2f19e699195b59c91a4d0baa8f0`.
 #pragma once
 
 #include <array>
@@ -197,8 +197,9 @@ class GuisClientBinding final {
             const auto gui = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto node = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
             const auto event = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 4));
-            const auto listener = haylen::lua::ContractValues::readCallback(L, 5, &pushCUiGuisEvent);
+            const auto listener = haylen::lua::ContractValues::readCallback(L, 5, &pushCUiGuisEvent, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 6);
+            storage.handCallbacks();
             const auto result = client.listen(gui, node, event, listener, owner);
             haylen::lua::Stack::push(L, result);
             return 1;

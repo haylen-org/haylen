@@ -116,6 +116,9 @@ class CppLayerWriter:
             uses |= {"<array>", "<cstdint>", '"haylen/core/EnumTable.hpp"'}
         for function in holder.get("functions", []):
             uses |= self.function_uses(context, name, function)
+            if self.guarded_releases(context, name, function, "absent" in holder):
+                uses.add('"haylen/core/ContractArguments.hpp"')
+                uses |= self.taken_uses(context, name, function)
         for event in holder.get("events", []):
             uses |= self.struct_uses(context, name, event) | CppLayerWriter.event_uses(event)
         absent = holder.get("absent")
@@ -186,9 +189,9 @@ class CppLayerWriter:
                 uses.add('"haylen/core/ContractChecks.hpp"')
             if self.chained(context, name, function):
                 uses.add('"haylen/core/ContractChain.hpp"')
-            if self.argument_checks(context, name, provider, function) or self.object_checks(context, name, function):
+            if self.refusable(context, name, provider, function) or self.object_checks(context, name, function):
                 uses.add('"haylen/core/ContractArguments.hpp"')
-                uses |= {f'"{argument.interface.cpp_header()}"' for argument in self.arguments(context, name, function) if argument.interface is not None and argument.value.get("taken")}
+                uses |= self.taken_uses(context, name, function)
         lines = [
             "#pragma once",
             "",
@@ -452,7 +455,7 @@ class CppLayerWriter:
         return expression
 
     def client_function(self, context: str, owner: str, function: dict[str, Any], answers_absent: bool) -> list[str]:
-        """The function of a client that calls the table. The client of a service that answers without a provider throws `unsupported` with its sentence from a function that can fail, and returns at once, with a value-initialized result, from one that cannot. A call that succeeds without an object that the description does not mark as one that may be missing fails with a sentence that names it."""
+        """The function of a client that calls the table. The client of a service that answers without a provider throws `unsupported` with its sentence from a function that can fail, and returns at once, with a value-initialized result, from one that cannot. A call that ends before it reaches the table releases what it hands over. A call that succeeds without an object that the description does not mark as one that may be missing fails with a sentence that names it."""
         core = ContractNames.scope(context, "core")
         fails = bool(function.get("errors"))
         returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
@@ -461,6 +464,15 @@ class CppLayerWriter:
         qualifiers = " const" + ("" if fails else " noexcept")
         nodiscard = "[[nodiscard]] " if returned is not None else ""
         lines = [f"    {nodiscard}{result_type} {function['name']}({parameters}){qualifiers} {{"]
+        releases = self.guarded_releases(context, owner, function, answers_absent)
+        if releases:
+            lines += [
+                "        // clang-format off",
+                f"        {core}ContractArguments::Handover handed([&]() noexcept {{",
+                *(f"            {line}" for line in releases),
+                "        });",
+                "        // clang-format on",
+            ]
         if answers_absent:
             answer = f"throw {core}ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));" if fails else ("return {};" if returned is not None else "return;")
             lines += ["        if (table == nullptr) {", f"            {answer}", "        }"]
@@ -474,6 +486,9 @@ class CppLayerWriter:
                 arguments.append(f"&{name}Value")
             elif parsed.kind == "list":
                 arguments += [f"{name}.data()", f"{name}.size()"]
+            elif releases and parsed.kind in ContractType.VARIANTS:
+                lines.append(f"        const auto {name}Value = {self.to_c(context, owner, parsed, name)};")
+                arguments.append(f"{name}Value")
             else:
                 arguments.append(self.to_c(context, owner, parsed, name))
 
@@ -485,6 +500,8 @@ class CppLayerWriter:
             lines.append(f"        {core}ContractGuard::Collector failure;")
             arguments.append("failure.getError()")
         call = f"table->{function['name']}({', '.join(arguments)})"
+        if releases:
+            lines.append("        handed.pass();")
 
         if fails:
             lines += [f"        const HaylenResult code = {call};", f'        failure.check(code, kName, "{function["name"]}");']
@@ -554,6 +571,8 @@ class CppLayerWriter:
             parameters.append("HaylenError* error")
         call = f"static_cast<{provider}*>(self)->{function['name']}({', '.join(arguments)})"
         checks = self.checks(context, owner, function)
+        if self.refusable(context, owner, provider, function):
+            return self.handing_entry(context, owner, provider, function, f"{function['name']}Entry({', '.join(parameters)})", arguments)
 
         if declared_fails:
             body = f"*result = {self.to_c(context, owner, returned, call)};" if out and returned is not None else f"{call};"
@@ -605,22 +624,97 @@ class CppLayerWriter:
         return checks
 
     def argument_checks(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
-        """The statements that refuse a call before the provider runs, for a chained struct that the provider does not know and for a missing object, which release what the call hands over once they refuse it."""
+        """The statements that refuse a call before the provider runs, for a chained struct that the provider does not know and for a missing object."""
+        return [*self.chain_checks(context, owner, provider, function), *self.object_checks(context, owner, function)]
+
+    def handing_entry(self, context: str, owner: str, provider: str, function: dict[str, Any], signature: str, arguments: list[str]) -> list[str]:
+        """The entry of a function whose call hands callbacks or objects over, which releases them unless the call reaches the provider with every argument read. The structs of a refused call may be missing or of another type, so their fields are read only from a struct of the right one."""
         core = ContractNames.scope(context, "core")
-        checks = [*self.chain_checks(context, owner, provider, function), *self.object_checks(context, owner, function)]
+        declared_fails = bool(function.get("errors"))
+        returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
+        out = returned is not None and (declared_fails or returned.kind == "struct")
+        c_result = "HaylenResult" if declared_fails else ("void" if returned is None or out else self.c_type(context, owner, returned))
         releases = []
-        for argument in self.arguments(context, owner, function):
+        body = self.argument_checks(context, owner, provider, function)
+        read = []
+        for parameter, argument in zip(function["parameters"], arguments, strict=True):
+            parsed = ContractType.parse(parameter["type"])
+            name = parameter["name"]
+            held = self.release_statements(context, self.visit(context, owner, parameter, ContractArgument(parameter, parsed, name, name), "->"))
+            if parsed.kind == "struct" and parsed.argument is not None:
+                if self.chained(context, owner, function):
+                    held.append(f"static_cast<{provider}*>(self)->releaseChain({name}->header.next);")
+                entry = self.description.resolve(context, owner, parsed.argument)
+                if held and entry is not None:
+                    held = [f"if ({name} != nullptr && {name}->header.type == {entry.c_constant()}_TYPE) {{", *(f"    {line}" for line in held), "}"]
+            releases += held
+            if parsed.kind == "struct" or parsed.kind in ContractType.VARIANTS:
+                body.append(f"const auto {name}Value = {argument};")
+                read.append(f"{name}Value")
+            else:
+                read.append(argument)
+
+        call = f"static_cast<{provider}*>(self)->{function['name']}({', '.join(read)})"
+        body.append("handed.pass();")
+        if returned is None:
+            body.append(f"{call};")
+        else:
+            body.append(f"{'*result =' if out else 'return'} {self.to_c(context, owner, returned, call)};")
+        checks = self.checks(context, owner, function)
+        checked = "" if checks is None else f"{{{checks}}}, "
+        if declared_fails:
+            guard = f"return {core}ContractGuard::run(error, {checked}"
+            handed = "[&](auto& handed) {"
+        else:
+            guard = f"{'' if c_result == 'void' else 'return '}{core}ContractGuard::call({checked}"
+            handed = f"[&](auto& handed) noexcept -> {c_result} {{"
+        return [
+            f"    static {c_result} {signature} noexcept {{",
+            "        // clang-format off",
+            f"        {guard}[&]() noexcept {{",
+            *(f"            {line}" for line in releases),
+            f"        }}, {handed}",
+            *(f"            {line}" for line in body),
+            "        });",
+            "        // clang-format on",
+            "    }",
+        ]
+
+    def converts(self, context: str, owner: str, function: dict[str, Any]) -> bool:
+        """Whether the conversion of an argument of the function may fail, as that of a variant does."""
+        return any(self.description.holds(context, owner, ContractType.parse(parameter["type"]), ContractType.VARIANTS) for parameter in function["parameters"])
+
+    def refusable(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> bool:
+        """Whether the entry of a function hands callbacks or objects over and may end the call before the provider takes them."""
+        ends = self.checked(context, owner, function) or bool(self.argument_checks(context, owner, provider, function)) or self.converts(context, owner, function)
+        return ends and bool(self.releases(context, owner, function))
+
+    def guarded_releases(self, context: str, owner: str, function: dict[str, Any], answers_absent: bool) -> list[str]:
+        """The releases of a call of a client that may end before it reaches the table, for a service that answers without a provider or an argument whose conversion may fail, and nothing for any other call."""
+        return self.releases(context, owner, function) if answers_absent or self.converts(context, owner, function) else []
+
+    def releases(self, context: str, owner: str, function: dict[str, Any]) -> list[str]:
+        """The statements that release the callbacks and the objects that a call of a client hands over, as arguments, in the fields of its structs and in the items of its lists."""
+        held = []
+        for parameter in function["parameters"]:
+            argument = ContractArgument(parameter, ContractType.parse(parameter["type"]), parameter["name"], parameter["name"])
+            held += self.visit(context, owner, parameter, argument, ".", cpp=True)
+        return self.release_statements(context, held)
+
+    def release_statements(self, context: str, arguments: list[ContractArgument]) -> list[str]:
+        """The statements that release the callbacks and the objects that a call hands over among its arguments."""
+        core = ContractNames.scope(context, "core")
+        lines = []
+        for argument in arguments:
             if argument.parsed.kind == "callback":
-                releases += argument.looped(f"{core}ContractArguments::release({argument.expression});")
+                lines += argument.looped(f"{core}ContractArguments::release({argument.expression});")
             elif argument.interface is not None and argument.value.get("taken"):
-                releases += argument.looped(f"{core}ContractArguments::release<{argument.interface.cpp_type(context)}>({argument.expression});")
-        if releases and self.chained(context, owner, function):
-            releases += [
-                f"static_cast<{provider}*>(self)->releaseChain({parameter['name']}->header.next);" for parameter in function["parameters"] if ContractType.parse(parameter["type"]).kind == "struct"
-            ]
-        if not checks or not releases:
-            return checks
-        return [f"{core}ContractArguments::check([&] {{", *(f"    {line}" for line in checks), "}, [&]() noexcept {", *(f"    {line}" for line in releases), "});"]
+                lines += argument.looped(f"{core}ContractArguments::release<{argument.interface.cpp_type(context)}>({argument.expression});")
+        return lines
+
+    def taken_uses(self, context: str, owner: str, function: dict[str, Any]) -> set[str]:
+        """The headers of the clients that release the objects which a call hands over."""
+        return {f'"{argument.interface.cpp_header()}"' for argument in self.arguments(context, owner, function) if argument.interface is not None and argument.value.get("taken")}
 
     def releases_chain(self, context: str, owner: str, function: dict[str, Any]) -> bool:
         """Whether a refused call of the function releases what it hands over with the structs that it chains, which a function that takes a struct and a callback or an object to release does."""
@@ -648,13 +742,15 @@ class CppLayerWriter:
             for argument in self.visit(context, owner, parameter, ContractArgument(parameter, ContractType.parse(parameter["type"]), parameter["name"], parameter["name"]), "->")
         ]
 
-    def visit(self, context: str, owner: str | None, value: dict[str, Any], argument: ContractArgument, access: str) -> list[ContractArgument]:
+    def visit(self, context: str, owner: str | None, value: dict[str, Any], argument: ContractArgument, access: str, cpp: bool = False) -> list[ContractArgument]:
+        """The objects and the callbacks inside an argument, whose expressions read the C form of a call or, with `cpp`, the values of the C++ layer, where the items of a list keep their C form."""
         parsed = argument.parsed
         if parsed.kind == "callback":
             return [argument]
         if parsed.kind == "list" and parsed.item is not None:
             item = f"item{len(argument.loops)}" if argument.loops else "item"
-            loop = f"for (const {self.c_type(context, owner, parsed.item)}& {item} : std::span({argument.expression}, {argument.expression}Count)) {{"
+            items = argument.expression if cpp else f"std::span({argument.expression}, {argument.expression}Count)"
+            loop = f"for (const {self.c_type(context, owner, parsed.item)}& {item} : {items}) {{"
             return self.visit(context, owner, value, ContractArgument(value, parsed.item, item, argument.path, (*argument.loops, loop)), ".")
         if parsed.kind not in ("object", "struct") or parsed.argument is None:
             return []
@@ -662,11 +758,12 @@ class CppLayerWriter:
         if entry is None:
             return []
         if parsed.kind == "object":
-            return [ContractArgument(value, parsed, argument.expression, argument.path, argument.loops, entry)]
+            expression = f"{argument.expression}.getObject()" if cpp else argument.expression
+            return [ContractArgument(value, parsed, expression, argument.path, argument.loops, entry)]
         found = []
         for field in entry.data["fields"]:
             held = ContractArgument(field, ContractType.parse(field["type"]), f"{argument.expression}{access}{field['name']}", f"{argument.path}.{field['name']}", argument.loops)
-            found += self.visit(entry.context, entry.owner, field, held, ".")
+            found += self.visit(entry.context, entry.owner, field, held, ".", cpp)
         return found
 
     def checked(self, context: str, owner: str, function: dict[str, Any]) -> bool:

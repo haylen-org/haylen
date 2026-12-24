@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `35c908ced1bb78a8fceeda5a9c28e43d286cbe9d1ce607a025bb9a527553ed29`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `c90075d5bbdfd9438df99098521831058b0d8793ed5198c84dbea79b9515ecf7`.
 #pragma once
 
 #include <cstdint>
@@ -58,14 +58,16 @@ class HttpProvider {
   private:
     static HaylenResult sendEntry(void* self, const HaylenNetHttpRequest* info, HaylenCallback done, uint64_t* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "send", {{info == nullptr ? nullptr : &info->header, HAYLEN_NET_HTTP_REQUEST_TYPE, "haylen.net.Http.Request"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(info->header.next, static_cast<HttpProvider*>(self)->getKnownChains(), HttpClient::kName, "send");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(done);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "send", {{info == nullptr ? nullptr : &info->header, HAYLEN_NET_HTTP_REQUEST_TYPE, "haylen.net.Http.Request"}}}, [&]() noexcept {
+            if (info != nullptr && info->header.type == HAYLEN_NET_HTTP_REQUEST_TYPE) {
                 static_cast<HttpProvider*>(self)->releaseChain(info->header.next);
-            });
-            *result = static_cast<HttpProvider*>(self)->send(HttpClient::Request::fromC(*info), done);
+            }
+            haylen::core::ContractArguments::release(done);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(info->header.next, static_cast<HttpProvider*>(self)->getKnownChains(), HttpClient::kName, "send");
+            const auto infoValue = HttpClient::Request::fromC(*info);
+            handed.pass();
+            *result = static_cast<HttpProvider*>(self)->send(infoValue, done);
         });
         // clang-format on
     }

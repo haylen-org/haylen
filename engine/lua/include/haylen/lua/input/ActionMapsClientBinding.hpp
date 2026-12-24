@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `01f200bbf5c691f4627a319dba5bcebd4abfb26bc2632feb750bebcfd14491f2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ba6fdd27c0bc58c2608ded4f5974f4d3ec3250d0f4c0fcdfc11045bee4da3523`.
 #pragma once
 
 #include <array>
@@ -449,10 +449,12 @@ class ActionMapsClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::input::ActionMapsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto map = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto event = haylen::lua::Stack::read<haylen::input::ActionEvent>(L, 3);
-            const auto heard = haylen::lua::ContractValues::readCallback(L, 4, &pushCInputActionMapsEdge);
+            const auto heard = haylen::lua::ContractValues::readCallback(L, 4, &pushCInputActionMapsEdge, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 5);
+            storage.handCallbacks();
             client.listen(map, event, heard, owner);
             return 0;
         });

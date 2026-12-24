@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f956f0c5843eb552993e0294e53e25fffea845686c167c611304767a4562e524`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3c214dba1ef1963a9ca7c94a66e0271dda7bc58ba562f858eb351a55e439d94e`.
 #pragma once
 
 #include <cstdint>
@@ -94,7 +94,14 @@ class NavigationProvider {
     }
 
     static HaylenResult listenMessageEntry(void* self, HaylenHandle message, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "listenMessage", {}}, [&] { static_cast<NavigationProvider*>(self)->listenMessage(message, static_cast<NavigationClient::MessageEvent>(event), heard, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "listenMessage", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(heard);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<NavigationProvider*>(self)->listenMessage(message, static_cast<NavigationClient::MessageEvent>(event), heard, owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult createStackEntry(void* self, const HaylenUiNavigationStack* options, HaylenHandle* result, HaylenError* error) noexcept {

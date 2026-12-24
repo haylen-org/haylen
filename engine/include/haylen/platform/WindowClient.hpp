@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a477e8e118bc33d5392762b705e929f60b3349d312b8425594e3de02390f7e4d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ea9de397fb36cc309f2aca5865d3505f9de8311e2c83442e7aaf3f80ff59e48a`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -192,19 +193,31 @@ class WindowClient final {
     }
 
     void enterFullscreen(const WindowClient::FullscreenTarget& target, HaylenCallback answer) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformWindowFullscreenTarget targetValue = WindowClient::FullscreenTarget::toC(target);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->enterFullscreen(self, &targetValue, answer, failure.getError());
         failure.check(code, kName, "enterFullscreen");
     }
 
     void leaveFullscreen(HaylenCallback answer) const noexcept {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        });
+        // clang-format on
         if (table == nullptr) {
             return;
         }
+        handed.pass();
         table->leaveFullscreen(self, answer);
     }
 
@@ -223,11 +236,17 @@ class WindowClient final {
     }
 
     void setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformWindowMouseModeOptions optionsValue = WindowClient::MouseModeOptions::toC(options);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->setMouseMode(self, static_cast<std::uint32_t>(mode), &optionsValue, answer, failure.getError());
         failure.check(code, kName, "setMouseMode");
     }
@@ -289,16 +308,28 @@ class WindowClient final {
     }
 
     void suspendScreenSaver(HaylenCallback answer) const noexcept {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        });
+        // clang-format on
         if (table == nullptr) {
             return;
         }
+        handed.pass();
         table->suspendScreenSaver(self, answer);
     }
 
     void resumeScreenSaver(HaylenCallback answer) const noexcept {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        });
+        // clang-format on
         if (table == nullptr) {
             return;
         }
+        handed.pass();
         table->resumeScreenSaver(self, answer);
     }
 

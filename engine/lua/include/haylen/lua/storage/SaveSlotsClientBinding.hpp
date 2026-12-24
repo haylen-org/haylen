@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2df0b6ba951d48a5b63ef2faa01751c16c22ccf75d421d61c886cee48c6b2f0a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c599d8fc61b8d3b5a58cca9a6dad25e38ed0abfe2b2c5c9e53c49be3e1844727`.
 #pragma once
 
 #include <array>
@@ -39,7 +39,8 @@ class SaveSlotsClientBinding final {
             const haylen::storage::SaveSlotsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto save = readStorageSaveSlotsSave(L, 2, storage);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCStorageSaveSlotsWritten);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCStorageSaveSlotsWritten, storage);
+            storage.handCallbacks();
             client.write(save, answer);
             return 0;
         });
@@ -53,7 +54,8 @@ class SaveSlotsClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageSaveSlotsLoaded);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageSaveSlotsLoaded, storage);
+            storage.handCallbacks();
             client.read(slot, owner, answer);
             return 0;
         });
@@ -67,7 +69,8 @@ class SaveSlotsClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageSaveSlotsRemoved);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageSaveSlotsRemoved, storage);
+            storage.handCallbacks();
             client.remove(slot, owner, answer);
             return 0;
         });
@@ -78,8 +81,10 @@ class SaveSlotsClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::storage::SaveSlotsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto owner = haylen::lua::ContractValues::readOwner(L, 2);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCStorageSaveSlotsListing);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCStorageSaveSlotsListing, storage);
+            storage.handCallbacks();
             client.list(owner, answer);
             return 0;
         });
@@ -93,7 +98,8 @@ class SaveSlotsClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto slot = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageSaveSlotsExported);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCStorageSaveSlotsExported, storage);
+            storage.handCallbacks();
             client.exportSlot(slot, owner, answer);
             return 0;
         });
@@ -109,7 +115,8 @@ class SaveSlotsClientBinding final {
             const auto bytes = haylen::lua::ContractValues::readBytes(L, 3, storage);
             const auto policy = haylen::lua::Stack::read<haylen::storage::SaveSlotsClient::ImportPolicy>(L, 4);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 5);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 6, &pushCStorageSaveSlotsImported);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 6, &pushCStorageSaveSlotsImported, storage);
+            storage.handCallbacks();
             client.importSlot(slot, bytes, policy, owner, answer);
             return 0;
         });

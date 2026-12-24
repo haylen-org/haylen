@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `913ec4b3d47d363cbcd38100481c1edae91f350f1c704e83ca4c58053c404297`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `06c857854123209a04e14e98ee115804d3945f8af73fb53759e14b85e83099c5`.
 #pragma once
 
 #include <array>
@@ -37,8 +37,10 @@ class MatchmakerClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::MatchmakerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto events = haylen::lua::ContractValues::readCallback(L, 2, &pushCNetLobbyEvent);
+            haylen::lua::ContractValues::Storage storage;
+            const auto events = haylen::lua::ContractValues::readCallback(L, 2, &pushCNetLobbyEvent, storage);
             const auto options = readNetMatchmakerLobbyOptions(L, 3);
+            storage.handCallbacks();
             const auto result = client.hostLobby(events, options);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.net.Lobby");
             return 1;
@@ -52,7 +54,8 @@ class MatchmakerClientBinding final {
             const haylen::net::MatchmakerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto lobby = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetLobbyEvent);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetLobbyEvent, storage);
+            storage.handCallbacks();
             const auto result = client.joinLobby(lobby, events);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.net.Lobby");
             return 1;
@@ -64,8 +67,10 @@ class MatchmakerClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::MatchmakerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto filter = haylen::lua::VariantConverter::read(L, 2);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetMatchmakerFound);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetMatchmakerFound, storage);
+            storage.handCallbacks();
             client.findLobbies(filter, done);
             return 0;
         });

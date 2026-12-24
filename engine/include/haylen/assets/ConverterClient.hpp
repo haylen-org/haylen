@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `b3567f165a676eef1b993bbb7f844e2fee4f54bd7e744b104c1a17797144d695`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `83f24d608b33519791fc89a1be6e9147c860baf1f04ca0406052c8a87535c0d3`.
 #pragma once
 
 #include <cstddef>
@@ -9,6 +9,7 @@
 #include "haylen/assets/AssetClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAssets.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
@@ -51,8 +52,14 @@ class ConverterClient final {
     }
 
     void convert(haylen::io::PackageReaderClient file, const AssetClient::Request& request, HaylenSink chunks) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file.getObject());
+        });
+        // clang-format on
         const HaylenAssetsAssetRequest requestValue = AssetClient::Request::toC(request);
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->convert(self, file.getObject(), &requestValue, chunks, failure.getError());
         failure.check(code, kName, "convert");
     }

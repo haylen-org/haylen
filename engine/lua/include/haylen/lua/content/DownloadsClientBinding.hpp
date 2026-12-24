@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `267df8ffdc7528d9e46cd2307e877e2477bbf5b82e05768b4d21ee61dd99f190`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d591317445a2daad9c918264f7c2d2dad54fb9c51db4194f5f8b8c3bf94baff0`.
 #pragma once
 
 #include <array>
@@ -80,7 +80,8 @@ class DownloadsClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto paths = readStringList(L, 2, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto finished = haylen::lua::ContractValues::readCallback(L, 4, &pushCContentDownloadsFinished);
+            const auto finished = haylen::lua::ContractValues::readCallback(L, 4, &pushCContentDownloadsFinished, storage);
+            storage.handCallbacks();
             client.prefetch(paths, owner, finished);
             return 0;
         });
@@ -91,8 +92,10 @@ class DownloadsClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::content::DownloadsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto owner = haylen::lua::ContractValues::readOwner(L, 2);
-            const auto checked = haylen::lua::ContractValues::readCallback(L, 3, &pushCContentDownloadsChecked);
+            const auto checked = haylen::lua::ContractValues::readCallback(L, 3, &pushCContentDownloadsChecked, storage);
+            storage.handCallbacks();
             client.check(owner, checked);
             return 0;
         });
@@ -103,8 +106,10 @@ class DownloadsClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::content::DownloadsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto owner = haylen::lua::ContractValues::readOwner(L, 2);
-            const auto finished = haylen::lua::ContractValues::readCallback(L, 3, &pushCContentDownloadsFinished);
+            const auto finished = haylen::lua::ContractValues::readCallback(L, 3, &pushCContentDownloadsFinished, storage);
+            storage.handCallbacks();
             client.download(owner, finished);
             return 0;
         });

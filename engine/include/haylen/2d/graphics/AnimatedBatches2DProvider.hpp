@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `84fec8c57383702ed54700a4168f8a14a99a202f3723e3c16bb7d910211a1dd3`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `724bafb05b2de41e7a8857bca31045c86869516c51c9ba8fef9dbfd27036bea9`.
 #pragma once
 
 #include <cstdint>
@@ -186,7 +186,14 @@ class AnimatedBatches2DProvider {
     }
 
     static HaylenResult listenEntry(void* self, HaylenHandle batch, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AnimatedBatches2DClient::kName, "listen", {}}, [&] { static_cast<AnimatedBatches2DProvider*>(self)->listen(batch, heard, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AnimatedBatches2DClient::kName, "listen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(heard);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<AnimatedBatches2DProvider*>(self)->listen(batch, heard, owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult drawEntry(void* self, HaylenHandle batch, const HaylenGraphics2DAnimatedBatches2DDraw* options, HaylenError* error) noexcept {

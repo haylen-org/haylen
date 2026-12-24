@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c76ae578240d16653a615803fd8792411e44d40252911c4e6ccfe722f31ef43f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `623e99c703f155e08e9d9152026b293c8b8f18fcbb509b9b57b01a2ff5c9927d`.
 #pragma once
 
 #include <array>
@@ -39,10 +39,12 @@ class TimersClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::timers::TimersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto seconds = haylen::lua::Stack::read<float>(L, 2);
-            const auto fired = haylen::lua::ContractValues::readCallback(L, 3, &pushCTimersTimersFired);
+            const auto fired = haylen::lua::ContractValues::readCallback(L, 3, &pushCTimersTimersFired, storage);
             const auto options = readTimersTimersOptions(L, 4);
             haylen::lua::ContractValues::handOver(L, 4, {"parent"}, "\"haylen.timers.Timers\", which took it in \"after\"");
+            storage.handCallbacks();
             const auto result = client.after(seconds, fired, options);
             haylen::lua::Stack::push(L, result);
             return 1;
@@ -54,10 +56,12 @@ class TimersClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::timers::TimersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto seconds = haylen::lua::Stack::read<float>(L, 2);
-            const auto fired = haylen::lua::ContractValues::readCallback(L, 3, &pushCTimersTimersFired);
+            const auto fired = haylen::lua::ContractValues::readCallback(L, 3, &pushCTimersTimersFired, storage);
             const auto options = readTimersTimersOptions(L, 4);
             haylen::lua::ContractValues::handOver(L, 4, {"parent"}, "\"haylen.timers.Timers\", which took it in \"every\"");
+            storage.handCallbacks();
             const auto result = client.every(seconds, fired, options);
             haylen::lua::Stack::push(L, result);
             return 1;

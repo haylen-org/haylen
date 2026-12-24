@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `11c1f6c3cdfe2fadf35c6d39d43e3a06435a2c2e49902a56694aef05b926e996`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `47d227d6114e9537ebb68ee992d82b2264955f9950cf805125c8849651581ebd`.
 #pragma once
 
 #include <array>
@@ -42,7 +42,8 @@ class SocketsClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto options = readNetSocketsWebSocketOptions(L, 3, storage);
-            const auto events = haylen::lua::ContractValues::readCallback(L, 4, &pushCNetWebSocketEvent);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 4, &pushCNetWebSocketEvent, storage);
+            storage.handCallbacks();
             const auto result = client.connectWebSocket(url, options, events);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.net.WebSocket");
             return 1;
@@ -58,7 +59,8 @@ class SocketsClientBinding final {
             const auto host = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto port = haylen::lua::Stack::read<std::uint32_t>(L, 3);
             const auto options = readNetSocketsSocketOptions(L, 4);
-            const auto events = haylen::lua::ContractValues::readCallback(L, 5, &pushCNetSocketEvent);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 5, &pushCNetSocketEvent, storage);
+            storage.handCallbacks();
             const auto result = client.connectSocket(host, port, options, events);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.net.Socket");
             return 1;
@@ -72,7 +74,8 @@ class SocketsClientBinding final {
             const haylen::net::SocketsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto options = readNetSocketsUdpSocketOptions(L, 2, storage);
-            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetUdpSocketEvent);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetUdpSocketEvent, storage);
+            storage.handCallbacks();
             const auto result = client.openUdpSocket(options, events);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.net.UdpSocket");
             return 1;

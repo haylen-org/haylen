@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `85ff6cef68fdb465951dd1312d92407efa86ac4912d89bcfaeba8e3c7c13f2e1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7bda2678f6c784f8eda5d66a63d8f2c5e95ccf06ff8147f4a06b28e1f55f7794`.
 #pragma once
 
 #include <array>
@@ -146,7 +146,8 @@ class WindowClientBinding final {
             const haylen::platform::WindowClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto target = readPlatformWindowFullscreenTarget(L, 2, storage);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformAnswer);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformAnswer, storage);
+            storage.handCallbacks();
             client.enterFullscreen(target, answer);
             return 0;
         });
@@ -157,7 +158,9 @@ class WindowClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::WindowClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformAnswer);
+            haylen::lua::ContractValues::Storage storage;
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformAnswer, storage);
+            storage.handCallbacks();
             client.leaveFullscreen(answer);
             return 0;
         });
@@ -191,9 +194,11 @@ class WindowClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::WindowClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto mode = haylen::lua::Stack::read<haylen::platform::WindowClient::MouseMode>(L, 2);
             const auto options = readPlatformWindowMouseModeOptions(L, 3);
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCPlatformAnswer);
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 4, &pushCPlatformAnswer, storage);
+            storage.handCallbacks();
             client.setMouseMode(mode, options, answer);
             return 0;
         });
@@ -290,7 +295,9 @@ class WindowClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::WindowClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformAnswer);
+            haylen::lua::ContractValues::Storage storage;
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformAnswer, storage);
+            storage.handCallbacks();
             client.suspendScreenSaver(answer);
             return 0;
         });
@@ -301,7 +308,9 @@ class WindowClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::WindowClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto answer = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformAnswer);
+            haylen::lua::ContractValues::Storage storage;
+            const auto answer = haylen::lua::ContractValues::readCallback(L, 2, &pushCPlatformAnswer, storage);
+            storage.handCallbacks();
             client.resumeScreenSaver(answer);
             return 0;
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `b34b23ea1e48464692654abfd895020b75197de4f6d40b594ab6de7b435ba1ed`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `79b453358fe9aacffc3ae28ac646441054c11d9b5ccbf58ab30fca5c430e024e`.
 #pragma once
 
 #include <cstddef>
@@ -178,18 +178,20 @@ class MixerProvider {
 
     static HaylenResult playStreamEntry(void* self, HaylenObject stream, const HaylenAudioMixerPlayOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "playStream", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_MIXER_PLAY_OPTIONS_TYPE, "haylen.audio.Mixer.PlayOptions"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "playStream");
-                haylen::core::ContractArguments::require(stream, MixerClient::kName, "playStream", "stream");
-                for (const HaylenObject& item : std::span(options->effects, options->effectsCount)) {
-                    haylen::core::ContractArguments::require(item, MixerClient::kName, "playStream", "options.effects");
-                }
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release<SoundStreamClient>(stream);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "playStream", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_MIXER_PLAY_OPTIONS_TYPE, "haylen.audio.Mixer.PlayOptions"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release<SoundStreamClient>(stream);
+            if (options != nullptr && options->header.type == HAYLEN_AUDIO_MIXER_PLAY_OPTIONS_TYPE) {
                 static_cast<MixerProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<MixerProvider*>(self)->playStream(SoundStreamClient(stream), MixerClient::PlayOptions::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "playStream");
+            haylen::core::ContractArguments::require(stream, MixerClient::kName, "playStream", "stream");
+            for (const HaylenObject& item : std::span(options->effects, options->effectsCount)) {
+                haylen::core::ContractArguments::require(item, MixerClient::kName, "playStream", "options.effects");
+            }
+            const auto optionsValue = MixerClient::PlayOptions::fromC(*options);
+            handed.pass();
+            *result = static_cast<MixerProvider*>(self)->playStream(SoundStreamClient(stream), optionsValue);
         });
         // clang-format on
     }

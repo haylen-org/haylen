@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `8a094361a2565e332aa7f87b7885c8101dd2930738cf3ae81bfc929af2bfffdc`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `6325ad7a16bda91e2e39bfac1c18bceddf30c499e35abdcab9e0a4d9ced1f2b0`.
 #pragma once
 
 #include <cstdint>
@@ -65,12 +65,11 @@ class DecodersProvider {
 
     static HaylenResult openEntry(void* self, HaylenObject file, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractArguments::require(file, DecodersClient::kName, "open", "file");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
-            });
+        return haylen::core::ContractGuard::run(error, [&]() noexcept {
+            haylen::core::ContractArguments::release<haylen::io::PackageReaderClient>(file);
+        }, [&](auto& handed) {
+            haylen::core::ContractArguments::require(file, DecodersClient::kName, "open", "file");
+            handed.pass();
             *result = static_cast<DecodersProvider*>(self)->open(haylen::io::PackageReaderClient(file)).getObject();
         });
         // clang-format on

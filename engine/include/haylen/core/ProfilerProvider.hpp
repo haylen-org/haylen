@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a387146ffa6bb19f4f0d4e22184d4767efec3d156c9d552d0182ea3a0eb4dc8d`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d1ceca279477c1fe9d632ccf224c2328decf95c4668ac50354b55eabffef6880`.
 #pragma once
 
 #include <cstdint>
@@ -63,14 +63,16 @@ class ProfilerProvider {
 
     static HaylenResult addSinkEntry(void* self, HaylenCallback sink, const HaylenCoreProfilerSinkOptions* options, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ProfilerClient::kName, "addSink", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_PROFILER_SINK_OPTIONS_TYPE, "haylen.core.Profiler.SinkOptions"}}}, [&] {
-            core::ContractArguments::check([&] {
-                core::ContractChain::requireKnown(options->header.next, static_cast<ProfilerProvider*>(self)->getKnownChains(), ProfilerClient::kName, "addSink");
-            }, [&]() noexcept {
-                core::ContractArguments::release(sink);
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ProfilerClient::kName, "addSink", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_PROFILER_SINK_OPTIONS_TYPE, "haylen.core.Profiler.SinkOptions"}}}, [&]() noexcept {
+            core::ContractArguments::release(sink);
+            if (options != nullptr && options->header.type == HAYLEN_CORE_PROFILER_SINK_OPTIONS_TYPE) {
                 static_cast<ProfilerProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<ProfilerProvider*>(self)->addSink(sink, ProfilerClient::SinkOptions::fromC(*options));
+            }
+        }, [&](auto& handed) {
+            core::ContractChain::requireKnown(options->header.next, static_cast<ProfilerProvider*>(self)->getKnownChains(), ProfilerClient::kName, "addSink");
+            const auto optionsValue = ProfilerClient::SinkOptions::fromC(*options);
+            handed.pass();
+            static_cast<ProfilerProvider*>(self)->addSink(sink, optionsValue);
         });
         // clang-format on
     }

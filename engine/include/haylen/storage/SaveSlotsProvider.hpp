@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `9217f2fd5e5420b077703bc1739bab88b0ed4ecfc04774cd6f8b819f04614e6e`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `b9707818220d7503ce46e87cd649c1e9ca76857111d8bee768f0e874bb15745b`.
 #pragma once
 
 #include <cstddef>
@@ -59,36 +59,73 @@ class SaveSlotsProvider {
   private:
     static HaylenResult writeEntry(void* self, const HaylenStorageSaveSlotsSave* save, HaylenCallback answer, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "write", {{save == nullptr ? nullptr : &save->header, HAYLEN_STORAGE_SAVE_SLOTS_SAVE_TYPE, "haylen.storage.SaveSlots.Save"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(save->header.next, static_cast<SaveSlotsProvider*>(self)->getKnownChains(), SaveSlotsClient::kName, "write");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(answer);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "write", {{save == nullptr ? nullptr : &save->header, HAYLEN_STORAGE_SAVE_SLOTS_SAVE_TYPE, "haylen.storage.SaveSlots.Save"}}}, [&]() noexcept {
+            if (save != nullptr && save->header.type == HAYLEN_STORAGE_SAVE_SLOTS_SAVE_TYPE) {
                 static_cast<SaveSlotsProvider*>(self)->releaseChain(save->header.next);
-            });
-            static_cast<SaveSlotsProvider*>(self)->write(SaveSlotsClient::Save::fromC(*save), answer);
+            }
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(save->header.next, static_cast<SaveSlotsProvider*>(self)->getKnownChains(), SaveSlotsClient::kName, "write");
+            const auto saveValue = SaveSlotsClient::Save::fromC(*save);
+            handed.pass();
+            static_cast<SaveSlotsProvider*>(self)->write(saveValue, answer);
         });
         // clang-format on
     }
 
     static HaylenResult readEntry(void* self, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "read", {}}, [&] { static_cast<SaveSlotsProvider*>(self)->read(haylen::core::ContractValues::fromC(slot), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "read", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<SaveSlotsProvider*>(self)->read(haylen::core::ContractValues::fromC(slot), owner, answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "remove", {}}, [&] { static_cast<SaveSlotsProvider*>(self)->remove(haylen::core::ContractValues::fromC(slot), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "remove", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<SaveSlotsProvider*>(self)->remove(haylen::core::ContractValues::fromC(slot), owner, answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult listEntry(void* self, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "list", {}}, [&] { static_cast<SaveSlotsProvider*>(self)->list(owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "list", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<SaveSlotsProvider*>(self)->list(owner, answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult exportSlotEntry(void* self, HaylenString slot, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "exportSlot", {}}, [&] { static_cast<SaveSlotsProvider*>(self)->exportSlot(haylen::core::ContractValues::fromC(slot), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "exportSlot", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<SaveSlotsProvider*>(self)->exportSlot(haylen::core::ContractValues::fromC(slot), owner, answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult importSlotEntry(void* self, HaylenString slot, HaylenBytes bytes, uint32_t policy, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "importSlot", {}}, [&] { static_cast<SaveSlotsProvider*>(self)->importSlot(haylen::core::ContractValues::fromC(slot), haylen::core::ContractValues::fromC(bytes), static_cast<SaveSlotsClient::ImportPolicy>(policy), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "importSlot", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<SaveSlotsProvider*>(self)->importSlot(haylen::core::ContractValues::fromC(slot), haylen::core::ContractValues::fromC(bytes), static_cast<SaveSlotsClient::ImportPolicy>(policy), owner, answer);
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenStorageSaveSlotsTable& getTable() noexcept {

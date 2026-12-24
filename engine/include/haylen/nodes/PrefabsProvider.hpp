@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `3710c71ef1a4f2c2f71800c72a85bf15cbe4a7eba5185260899c155266df231a`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `e14ee9b36c5f72e207323ec66f369ffae44c58f0cc683eabfbbd1f47a3c67174`.
 #pragma once
 
 #include <cstdint>
@@ -53,29 +53,33 @@ class PrefabsProvider {
   private:
     static HaylenResult instantiateEntry(void* self, uint64_t tree, const HaylenNodesPrefabsInstance* instance, uint64_t* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabsClient::kName, "instantiate", {{instance == nullptr ? nullptr : &instance->header, HAYLEN_NODES_PREFABS_INSTANCE_TYPE, "haylen.nodes.Prefabs.Instance"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(instance->header.next, static_cast<PrefabsProvider*>(self)->getKnownChains(), PrefabsClient::kName, "instantiate");
-            }, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabsClient::kName, "instantiate", {{instance == nullptr ? nullptr : &instance->header, HAYLEN_NODES_PREFABS_INSTANCE_TYPE, "haylen.nodes.Prefabs.Instance"}}}, [&]() noexcept {
+            if (instance != nullptr && instance->header.type == HAYLEN_NODES_PREFABS_INSTANCE_TYPE) {
                 haylen::core::ContractArguments::release(instance->missing);
                 static_cast<PrefabsProvider*>(self)->releaseChain(instance->header.next);
-            });
-            *result = static_cast<PrefabsProvider*>(self)->instantiate(tree, PrefabsClient::Instance::fromC(*instance));
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(instance->header.next, static_cast<PrefabsProvider*>(self)->getKnownChains(), PrefabsClient::kName, "instantiate");
+            const auto instanceValue = PrefabsClient::Instance::fromC(*instance);
+            handed.pass();
+            *result = static_cast<PrefabsProvider*>(self)->instantiate(tree, instanceValue);
         });
         // clang-format on
     }
 
     static HaylenResult instantiateAsyncEntry(void* self, uint64_t tree, const HaylenNodesPrefabsInstance* instance, HaylenOwner owner, HaylenCallback built, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabsClient::kName, "instantiateAsync", {{instance == nullptr ? nullptr : &instance->header, HAYLEN_NODES_PREFABS_INSTANCE_TYPE, "haylen.nodes.Prefabs.Instance"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(instance->header.next, static_cast<PrefabsProvider*>(self)->getKnownChains(), PrefabsClient::kName, "instantiateAsync");
-            }, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabsClient::kName, "instantiateAsync", {{instance == nullptr ? nullptr : &instance->header, HAYLEN_NODES_PREFABS_INSTANCE_TYPE, "haylen.nodes.Prefabs.Instance"}}}, [&]() noexcept {
+            if (instance != nullptr && instance->header.type == HAYLEN_NODES_PREFABS_INSTANCE_TYPE) {
                 haylen::core::ContractArguments::release(instance->missing);
-                haylen::core::ContractArguments::release(built);
                 static_cast<PrefabsProvider*>(self)->releaseChain(instance->header.next);
-            });
-            *result = static_cast<PrefabsProvider*>(self)->instantiateAsync(tree, PrefabsClient::Instance::fromC(*instance), owner, built);
+            }
+            haylen::core::ContractArguments::release(built);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(instance->header.next, static_cast<PrefabsProvider*>(self)->getKnownChains(), PrefabsClient::kName, "instantiateAsync");
+            const auto instanceValue = PrefabsClient::Instance::fromC(*instance);
+            handed.pass();
+            *result = static_cast<PrefabsProvider*>(self)->instantiateAsync(tree, instanceValue, owner, built);
         });
         // clang-format on
     }

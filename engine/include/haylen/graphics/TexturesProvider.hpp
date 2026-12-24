@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `66852a5f28157ad61f96d92b26a630b778310688a593dbb97b6efafca0e0e5d0`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8e859db012ce02ca706f5353843557d7f9267d29aeabbb4eb116bba6063af9db`.
 #pragma once
 
 #include <cstdint>
@@ -74,14 +74,16 @@ class TexturesProvider {
 
     static HaylenResult decodeEntry(void* self, varn_dataview* encoded, const HaylenGraphicsTexturesDecodeOptions* options, HaylenOwner owner, HaylenCallback decoded, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TexturesClient::kName, "decode", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS_TEXTURES_DECODE_OPTIONS_TYPE, "haylen.graphics.Textures.DecodeOptions"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TexturesProvider*>(self)->getKnownChains(), TexturesClient::kName, "decode");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(decoded);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TexturesClient::kName, "decode", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS_TEXTURES_DECODE_OPTIONS_TYPE, "haylen.graphics.Textures.DecodeOptions"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_GRAPHICS_TEXTURES_DECODE_OPTIONS_TYPE) {
                 static_cast<TexturesProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<TexturesProvider*>(self)->decode(encoded, TexturesClient::DecodeOptions::fromC(*options), owner, decoded);
+            }
+            haylen::core::ContractArguments::release(decoded);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TexturesProvider*>(self)->getKnownChains(), TexturesClient::kName, "decode");
+            const auto optionsValue = TexturesClient::DecodeOptions::fromC(*options);
+            handed.pass();
+            static_cast<TexturesProvider*>(self)->decode(encoded, optionsValue, owner, decoded);
         });
         // clang-format on
     }
@@ -115,14 +117,16 @@ class TexturesProvider {
 
     static HaylenResult importImageEntry(void* self, HaylenHandle texture, const HaylenGpuPlatformFrame* frame, HaylenCallback released, uint32_t* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TexturesClient::kName, "importImage", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_GPU_PLATFORM_FRAME_TYPE, "haylen.gpu.PlatformFrame"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<TexturesProvider*>(self)->getKnownChains(), TexturesClient::kName, "importImage");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(released);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TexturesClient::kName, "importImage", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_GPU_PLATFORM_FRAME_TYPE, "haylen.gpu.PlatformFrame"}}}, [&]() noexcept {
+            if (frame != nullptr && frame->header.type == HAYLEN_GPU_PLATFORM_FRAME_TYPE) {
                 static_cast<TexturesProvider*>(self)->releaseChain(frame->header.next);
-            });
-            *result = static_cast<std::uint32_t>(static_cast<TexturesProvider*>(self)->importImage(texture, haylen::gpu::PlatformFrame::fromC(*frame), released));
+            }
+            haylen::core::ContractArguments::release(released);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<TexturesProvider*>(self)->getKnownChains(), TexturesClient::kName, "importImage");
+            const auto frameValue = haylen::gpu::PlatformFrame::fromC(*frame);
+            handed.pass();
+            *result = static_cast<std::uint32_t>(static_cast<TexturesProvider*>(self)->importImage(texture, frameValue, released));
         });
         // clang-format on
     }

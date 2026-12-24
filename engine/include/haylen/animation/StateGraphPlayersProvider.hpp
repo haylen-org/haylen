@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `c4c4040bb8ce721df8492e4741ee3589cbe6c97444cf186f2af517e9b8e0fe46`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `8f3bb64b3c7d29305448e0423a70c2b3fef1ac93158fe3659ae0c8c697f17c3a`.
 #pragma once
 
 #include <cstdint>
@@ -98,7 +98,14 @@ class StateGraphPlayersProvider {
     }
 
     static HaylenResult listenEntry(void* self, HaylenHandle player, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateGraphPlayersClient::kName, "listen", {}}, [&] { static_cast<StateGraphPlayersProvider*>(self)->listen(player, static_cast<StateGraphPlayersClient::Event>(event), heard, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateGraphPlayersClient::kName, "listen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(heard);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<StateGraphPlayersProvider*>(self)->listen(player, static_cast<StateGraphPlayersClient::Event>(event), heard, owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult getInstanceEntry(void* self, HaylenHandle player, HaylenInstance* result, HaylenError* error) noexcept {

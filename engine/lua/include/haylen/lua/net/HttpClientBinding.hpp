@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `092e6674638aa6bc589efcf779fadea1ed200f0148f6888e45f1b44b4a2101d6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f0df3ccd5e079638602b17767236a83d8cf21fb16d907f8c680b972624d0c0cc`.
 #pragma once
 
 #include <array>
@@ -39,7 +39,8 @@ class HttpClientBinding final {
             const haylen::net::HttpClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto info = readNetHttpRequest(L, 2, storage);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetHttpAnswer);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetHttpAnswer, storage);
+            storage.handCallbacks();
             const auto result = client.send(info, done);
             haylen::lua::Stack::push(L, result);
             return 1;

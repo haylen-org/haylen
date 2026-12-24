@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1afd51fd9aa73615a935dd80695ece398e0169e7e4c88b7d0fd115c6b8b04ea1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5387055aa2677433dc586145aac300c5cabebf07ed1a3b4069908d60cdd62796`.
 #pragma once
 
 #include <cstdint>
@@ -63,14 +63,16 @@ class NativeViewsProvider {
 
     static HaylenResult createEntry(void* self, HaylenCallback events, const HaylenPlatformNativeViewsOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeViewsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_NATIVE_VIEWS_OPTIONS_TYPE, "haylen.platform.NativeViews.Options"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<NativeViewsProvider*>(self)->getKnownChains(), NativeViewsClient::kName, "create");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(events);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeViewsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_NATIVE_VIEWS_OPTIONS_TYPE, "haylen.platform.NativeViews.Options"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+            if (options != nullptr && options->header.type == HAYLEN_PLATFORM_NATIVE_VIEWS_OPTIONS_TYPE) {
                 static_cast<NativeViewsProvider*>(self)->releaseChain(options->header.next);
-            });
-            *result = static_cast<NativeViewsProvider*>(self)->create(events, NativeViewsClient::Options::fromC(*options)).getObject();
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<NativeViewsProvider*>(self)->getKnownChains(), NativeViewsClient::kName, "create");
+            const auto optionsValue = NativeViewsClient::Options::fromC(*options);
+            handed.pass();
+            *result = static_cast<NativeViewsProvider*>(self)->create(events, optionsValue).getObject();
         });
         // clang-format on
     }

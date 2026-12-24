@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `38226b1574746ae61be6de1821065ef20d72c4b606dccd730083998b35cb2972`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7ce4179c9a8b6c35fe9413a2c568fbd1742dc24fd6d1977fea6cbbddb44c493a`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -160,12 +161,18 @@ class NativeViewsClient final {
     }
 
     [[nodiscard]] NativeViewClient create(HaylenCallback events, const NativeViewsClient::Options& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        });
+        // clang-format on
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         const HaylenPlatformNativeViewsOptions optionsValue = NativeViewsClient::Options::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->create(self, events, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "create");
         failure.require(result, kName, "create");

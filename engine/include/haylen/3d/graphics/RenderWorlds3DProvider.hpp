@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `bec1e05be8a238ac97f82f1f5cfb6e3018a0df731960f926f6a05eafec9dac5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fe6ad21dc7ee35f3e33c6e5151251df321e3bb5b73ce337e10d24389b3e89182`.
 #pragma once
 
 #include <cstdint>
@@ -6,7 +6,6 @@
 
 #include "haylen/3d/graphics/RenderWorlds3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"

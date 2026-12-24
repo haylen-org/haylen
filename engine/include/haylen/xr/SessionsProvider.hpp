@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `f3f5e13c258287cd37c38add9e8b9a71b0d8d14e4ae682e9175525835886d34a`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `4f55484e681d3bf413963395ec156074e71f02394d99209c1c2ab0efec9fceb0`.
 #pragma once
 
 #include <cstddef>
@@ -87,19 +87,28 @@ class SessionsProvider {
 
   private:
     static HaylenResult getSupportEntry(void* self, uint32_t mode, HaylenOwner owner, HaylenCallback answered, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "getSupport", {}}, [&] { static_cast<SessionsProvider*>(self)->getSupport(static_cast<RuntimeClient::Mode>(mode), owner, answered); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "getSupport", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answered);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<SessionsProvider*>(self)->getSupport(static_cast<RuntimeClient::Mode>(mode), owner, answered);
+        });
+        // clang-format on
     }
 
     static HaylenResult openEntry(void* self, const HaylenXrSessionsOptions* options, HaylenOwner owner, HaylenCallback opened, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_XR_SESSIONS_OPTIONS_TYPE, "haylen.xr.Sessions.Options"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SessionsProvider*>(self)->getKnownChains(), SessionsClient::kName, "open");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(opened);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_XR_SESSIONS_OPTIONS_TYPE, "haylen.xr.Sessions.Options"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_XR_SESSIONS_OPTIONS_TYPE) {
                 static_cast<SessionsProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<SessionsProvider*>(self)->open(SessionsClient::Options::fromC(*options), owner, opened);
+            }
+            haylen::core::ContractArguments::release(opened);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<SessionsProvider*>(self)->getKnownChains(), SessionsClient::kName, "open");
+            const auto optionsValue = SessionsClient::Options::fromC(*options);
+            handed.pass();
+            static_cast<SessionsProvider*>(self)->open(optionsValue, owner, opened);
         });
         // clang-format on
     }

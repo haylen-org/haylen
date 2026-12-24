@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `17643a85fea18401364613bbff4c7a4a271005b95560f6be5552050248518888`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e4728ebfbffd282d19ea4d00cb65f190e8b2b13e0510e740238a440c1e63a467`.
 #pragma once
 
 #include <cstdint>
@@ -236,7 +236,14 @@ class ActionMapsProvider {
     }
 
     static HaylenResult listenEntry(void* self, HaylenHandle map, uint32_t event, HaylenCallback heard, HaylenOwner owner, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ActionMapsClient::kName, "listen", {}}, [&] { static_cast<ActionMapsProvider*>(self)->listen(map, static_cast<ActionEvent>(event), heard, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ActionMapsClient::kName, "listen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(heard);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<ActionMapsProvider*>(self)->listen(map, static_cast<ActionEvent>(event), heard, owner);
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenInputActionMapsTable& getTable() noexcept {

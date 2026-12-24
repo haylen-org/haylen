@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1046bd5bd76ac3c5876f4a70661ada392f0da46bbd7aabfa592c7591f9ae59a5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `058920e27e73b00da7354ca2cc80716874d09e2c5d40cbaa6397f8e813e7ce80`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -53,7 +54,14 @@ class HostAppProvider {
     }
 
     static HaylenResult listenEntry(void* self, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HostAppClient::kName, "listen", {}}, [&] { *result = static_cast<HostAppProvider*>(self)->listen(listener, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HostAppClient::kName, "listen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(listener);
+        }, [&](auto& handed) {
+            handed.pass();
+            *result = static_cast<HostAppProvider*>(self)->listen(listener, owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeListenerEntry(void* self, HaylenHandle listener, HaylenError* error) noexcept {

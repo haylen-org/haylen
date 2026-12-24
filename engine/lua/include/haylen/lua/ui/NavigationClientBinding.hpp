@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d430e06d0eb6e929fe3d73cfba19b6144d395bed0a06b88aa058b2b92784f43b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cf104f78d1adb3176b59931aa375c44b5752dd16f276bdbf92170f247229257e`.
 #pragma once
 
 #include <array>
@@ -96,10 +96,12 @@ class NavigationClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::ui::NavigationClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto message = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto event = haylen::lua::Stack::read<haylen::ui::NavigationClient::MessageEvent>(L, 3);
-            const auto heard = haylen::lua::ContractValues::readCallback(L, 4, &pushCUiNavigationMessageReport);
+            const auto heard = haylen::lua::ContractValues::readCallback(L, 4, &pushCUiNavigationMessageReport, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 5);
+            storage.handCallbacks();
             client.listenMessage(message, event, heard, owner);
             return 0;
         });

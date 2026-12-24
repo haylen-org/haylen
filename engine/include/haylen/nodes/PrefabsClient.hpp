@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `3117ff9a25edf3ed44e4c94c9b8d2b0ebe6df276ff6aee41757a05145a31ac2c`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `0aad86db21a2d981bdd8c1aa109a9b384d818227ee3878a6565623204adaa667`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNodes.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -116,18 +117,31 @@ class PrefabsClient final {
     }
 
     [[nodiscard]] std::uint64_t instantiate(std::uint64_t tree, const PrefabsClient::Instance& instance) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(instance.missing);
+        });
+        // clang-format on
         const HaylenNodesPrefabsInstance instanceValue = PrefabsClient::Instance::toC(instance);
         uint64_t result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->instantiate(self, tree, &instanceValue, &result, failure.getError());
         failure.check(code, kName, "instantiate");
         return result;
     }
 
     [[nodiscard]] HaylenHandle instantiateAsync(std::uint64_t tree, const PrefabsClient::Instance& instance, HaylenOwner owner, HaylenCallback built) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(instance.missing);
+            haylen::core::ContractArguments::release(built);
+        });
+        // clang-format on
         const HaylenNodesPrefabsInstance instanceValue = PrefabsClient::Instance::toC(instance);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
+        handed.pass();
         const HaylenResult code = table->instantiateAsync(self, tree, &instanceValue, owner, built, &result, failure.getError());
         failure.check(code, kName, "instantiateAsync");
         return result;

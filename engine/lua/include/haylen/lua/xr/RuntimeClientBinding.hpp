@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `badf5588b0b69ebed510a89d2acc218ee58e1754452c2da59cc1ec8551cc432c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4a3d96fa8eb44ed85ce9e42d22b398d4b6009988fd8c973fa4ea6b122d669c91`.
 #pragma once
 
 #include <array>
@@ -51,8 +51,10 @@ class RuntimeClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::xr::RuntimeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto mode = haylen::lua::Stack::read<haylen::xr::RuntimeClient::Mode>(L, 2);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCXrRuntimeSupport);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCXrRuntimeSupport, storage);
+            storage.handCallbacks();
             client.getSupport(mode, done);
             return 0;
         });
@@ -65,8 +67,9 @@ class RuntimeClientBinding final {
             const haylen::xr::RuntimeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto request = readXrRuntimeRequest(L, 2, storage);
-            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCXrSessionEvent);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCXrSessionEvent, storage);
             const auto tracking = readXrTrackingObject(L, 4, storage);
+            storage.handCallbacks();
             const auto result = client.open(request, events, tracking);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.xr.Session");
             return 1;

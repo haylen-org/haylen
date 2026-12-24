@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `d18f888968f0e3f9cd2dd4439876c8b566633041f1c0eddc0ee45ce01562f4c8`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `0a830838aac300e1c738a820ddc18ddf3a5cdde09f6d9739aaf8c034d5331c57`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAssets.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -171,8 +172,15 @@ class AssetsClient final {
     }
 
     void preload(std::string_view type, std::string_view path, const haylen::core::Variant& options, HaylenOwner owner, HaylenCallback loaded) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(loaded);
+        });
+        // clang-format on
+        const auto optionsValue = haylen::core::ContractValues::toC(options);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->preload(self, haylen::core::ContractValues::toC(type), haylen::core::ContractValues::toC(path), haylen::core::ContractValues::toC(options), owner, loaded, failure.getError());
+        handed.pass();
+        const HaylenResult code = table->preload(self, haylen::core::ContractValues::toC(type), haylen::core::ContractValues::toC(path), optionsValue, owner, loaded, failure.getError());
         failure.check(code, kName, "preload");
     }
 

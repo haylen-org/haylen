@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `64cbe6886efd5f018e9ac36b2dd9dfa2bc66c8baddeb9f2996756e6350f81e4c`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `e2a55d7f7e3739693b70010072129982cdf1fde0c7efeff858a9fd1623614f7c`.
 #pragma once
 
 #include <cstddef>
@@ -56,29 +56,52 @@ class FilesProvider {
 
   private:
     static HaylenResult readEntry(void* self, HaylenString path, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilesClient::kName, "read", {}}, [&] { static_cast<FilesProvider*>(self)->read(haylen::core::ContractValues::fromC(path), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilesClient::kName, "read", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<FilesProvider*>(self)->read(haylen::core::ContractValues::fromC(path), owner, answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult writeEntry(void* self, HaylenString path, HaylenBytes bytes, const HaylenStorageFilesWriteOptions* options, HaylenCallback answer, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilesClient::kName, "write", {{options == nullptr ? nullptr : &options->header, HAYLEN_STORAGE_FILES_WRITE_OPTIONS_TYPE, "haylen.storage.Files.WriteOptions"}}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractChain::requireKnown(options->header.next, static_cast<FilesProvider*>(self)->getKnownChains(), FilesClient::kName, "write");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release(answer);
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilesClient::kName, "write", {{options == nullptr ? nullptr : &options->header, HAYLEN_STORAGE_FILES_WRITE_OPTIONS_TYPE, "haylen.storage.Files.WriteOptions"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_STORAGE_FILES_WRITE_OPTIONS_TYPE) {
                 static_cast<FilesProvider*>(self)->releaseChain(options->header.next);
-            });
-            static_cast<FilesProvider*>(self)->write(haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(bytes), FilesClient::WriteOptions::fromC(*options), answer);
+            }
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<FilesProvider*>(self)->getKnownChains(), FilesClient::kName, "write");
+            const auto optionsValue = FilesClient::WriteOptions::fromC(*options);
+            handed.pass();
+            static_cast<FilesProvider*>(self)->write(haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(bytes), optionsValue, answer);
         });
         // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenString path, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilesClient::kName, "remove", {}}, [&] { static_cast<FilesProvider*>(self)->remove(haylen::core::ContractValues::fromC(path), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilesClient::kName, "remove", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<FilesProvider*>(self)->remove(haylen::core::ContractValues::fromC(path), owner, answer);
+        });
+        // clang-format on
     }
 
     static HaylenResult listEntry(void* self, HaylenString folder, HaylenOwner owner, HaylenCallback answer, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilesClient::kName, "list", {}}, [&] { static_cast<FilesProvider*>(self)->list(haylen::core::ContractValues::fromC(folder), owner, answer); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilesClient::kName, "list", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<FilesProvider*>(self)->list(haylen::core::ContractValues::fromC(folder), owner, answer);
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenStorageFilesTable& getTable() noexcept {

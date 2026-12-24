@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `7a8e9c9cc471726d417c911aa0e391f038809732b6ac0929c65482c16d7e15e6`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `2acf4ee15cb6319304004d8d4544cfd4c86411ee97369f85e68ebe02ef018ed9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// A context of the tests of the engine, which proves the events that a description generates and the registries that take the objects of an interface that plugins implement.
+// A context of the tests of the engine, which proves the events that a description generates, the registries that take the objects of an interface that plugins implement and the release of what a refused call hands over.
 
 // The most strokes that a painter painted.
 typedef struct HaylenTestPaintersRecord {
@@ -38,11 +38,36 @@ static const uint64_t HAYLEN_TEST_PAINTERS_PAINTED_TYPE = 0x2D6A66F154D53733ULL;
 // The name of the type of `HaylenTestPaintersPainted` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
 static const char HAYLEN_TEST_PAINTERS_PAINTED_NAME[] = "Painted";
 
+// What the callbacks of a commission receive.
+typedef struct HaylenTestCommissionsFinished {
+    HaylenStruct header;
+    uint32_t strokes;
+} HaylenTestCommissionsFinished;
+
+// The id of the type of `HaylenTestCommissionsFinished`, the hash of `haylen.test.Commissions.Finished`.
+static const uint64_t HAYLEN_TEST_COMMISSIONS_FINISHED_TYPE = 0x247D0CC3EB4FA70AULL;
+
+// What to paint.
+typedef struct HaylenTestCommissionsOrder {
+    HaylenStruct header;
+    uint32_t strokes;
+    HaylenCallback progressed;
+} HaylenTestCommissionsOrder;
+
+// The id of the type of `HaylenTestCommissionsOrder`, the hash of `haylen.test.Commissions.Order`.
+static const uint64_t HAYLEN_TEST_COMMISSIONS_ORDER_TYPE = 0x37DBB06CBB4C1654ULL;
+
 // Paints strokes for the registry of painters, which a plugin implements and adds under an owner.
 typedef struct HaylenTestPainterTable {
     // Paints strokes.
     HaylenResult (*paint)(void* self, uint32_t strokes, uint32_t* result, HaylenError* error);
 } HaylenTestPainterTable;
+
+// What a commission is painted on, which the call that takes it hands over.
+typedef struct HaylenTestCanvasTable {
+    // Lets go of the canvas.
+    void (*release)(void* self);
+} HaylenTestCanvasTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenTestPaintersTable`.
 static const char HAYLEN_TEST_PAINTERS_SERVICE[] = "haylen.test.Painters";
@@ -58,6 +83,15 @@ typedef struct HaylenTestPaintersTable {
     // Asks every painter to paint and publishes the event `Painted`.
     HaylenResult (*paintAll)(void* self, uint32_t strokes, HaylenString label, uint32_t* result, HaylenError* error);
 } HaylenTestPaintersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenTestCommissionsTable`.
+static const char HAYLEN_TEST_COMMISSIONS_SERVICE[] = "haylen.test.Commissions";
+
+// Takes commissions of paintings, whose calls hand over a canvas and callbacks, one of them inside a struct.
+typedef struct HaylenTestCommissionsTable {
+    // Commissions a painting from a painter.
+    HaylenResult (*commission)(void* self, HaylenObject painter, HaylenObject canvas, const HaylenTestCommissionsOrder* order, HaylenCallback finished, HaylenError* error);
+} HaylenTestCommissionsTable;
 
 #ifdef __cplusplus
 }

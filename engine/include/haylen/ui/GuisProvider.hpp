@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8a147ff8e707427bcf9163512021e344ce5ab814aea0c2078c52303c46f44a28`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f686f4a8266ecb58592033add0cf01c71607bd4b8a084c775a023d87285aee28`.
 #pragma once
 
 #include <cstdint>
@@ -108,12 +108,11 @@ class GuisProvider {
 
     static HaylenResult setAnchorEntry(void* self, HaylenHandle gui, HaylenObject anchor, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "setAnchor", {}}, [&] {
-            haylen::core::ContractArguments::check([&] {
-                haylen::core::ContractArguments::require(anchor, GuisClient::kName, "setAnchor", "anchor");
-            }, [&]() noexcept {
-                haylen::core::ContractArguments::release<GuiAnchorClient>(anchor);
-            });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "setAnchor", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release<GuiAnchorClient>(anchor);
+        }, [&](auto& handed) {
+            haylen::core::ContractArguments::require(anchor, GuisClient::kName, "setAnchor", "anchor");
+            handed.pass();
             static_cast<GuisProvider*>(self)->setAnchor(gui, GuiAnchorClient(anchor));
         });
         // clang-format on
@@ -124,7 +123,14 @@ class GuisProvider {
     }
 
     static HaylenResult listenEntry(void* self, HaylenHandle gui, HaylenString node, HaylenString event, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "listen", {}}, [&] { *result = static_cast<GuisProvider*>(self)->listen(gui, haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(event), listener, owner); });
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "listen", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(listener);
+        }, [&](auto& handed) {
+            handed.pass();
+            *result = static_cast<GuisProvider*>(self)->listen(gui, haylen::core::ContractValues::fromC(node), haylen::core::ContractValues::fromC(event), listener, owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeListenerEntry(void* self, HaylenHandle listener, HaylenError* error) noexcept {
