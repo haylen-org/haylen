@@ -25,7 +25,7 @@ class PluginCheck {
     static kPush = "The build is ready.";
 
     // The editor contract disposes of the runtime, which stops the plugins, the last that started first.
-    static kDispose = `Module.haylen.editor.dispose().then(() => (globalThis.haylenStoppedPlugins ?? []).join(", "))`;
+    static kDispose = `Module.haylen.editor.request("dispose").then(() => (globalThis.haylenStoppedPlugins ?? []).join(", "))`;
 
     constructor(session, url) {
         this.session = session;

@@ -202,9 +202,15 @@ export class DevtoolsSession {
         return this.step(name, await this.waitForLine(text, options));
     }
 
-    // Runs the expression in the page, or in the worker whose session `sessionId` names, and an evaluation that awaits a promise waits for it as long as the seconds of its own bound.
+    // Runs the expression in the page, or in the worker whose session `sessionId` names, and an evaluation that awaits a promise waits for it as long as the seconds of its own bound. An expression that throws or whose promise rejects answers nothing, with its error in the log.
     async evaluate(expression, { awaitPromise = false, sessionId = this.sessionId, seconds = 0 } = {}) {
         const answer = await this.send("Runtime.evaluate", { expression, awaitPromise, returnByValue: true }, sessionId, seconds + DevtoolsSession.kAnswerSeconds);
+        const failure = answer.exceptionDetails;
+        if (failure) {
+            this.log.push(`An expression of the check failed: ${failure.exception?.description ?? failure.text ?? failure.message}`);
+            return undefined;
+        }
+
         return answer.result?.value;
     }
 
