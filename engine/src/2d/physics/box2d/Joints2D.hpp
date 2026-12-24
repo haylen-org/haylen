@@ -56,6 +56,9 @@ class Joints2D final {
     // Returns the force or the torque that breaks a joint in Box2D units, where a joint without a limit holds the largest float.
     [[nodiscard]] static float toThreshold(float value, float factor) noexcept;
 
+    // Changes the frequency of the spring of a distance joint and lets its length go or holds it, as its limits, its motor and its spring say now.
+    static void setDistanceSpring(b2JointId joint, float frequency);
+
     [[nodiscard]] static float getLimit(const Simulation2D& simulation, b2JointId joint, JointValue which);
 };
 

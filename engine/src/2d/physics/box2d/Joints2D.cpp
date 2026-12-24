@@ -58,11 +58,11 @@ std::uint64_t Joints2D::add(Simulation2D& simulation, Joint2D::Type type, std::u
         break;
     }
     case Joint2D::Type::Distance: {
-        // A distance joint with limits moves freely between them unless its spring pulls it toward its rest length.
+        // A distance joint with limits or a motor that drives moves freely unless its spring pulls it toward its rest length.
         b2DistanceJointDef def = b2DefaultDistanceJointDef();
         def.base = base;
         def.length = options.restLength / scale;
-        def.enableSpring = limited || options.spring.frequency > 0.0F;
+        def.enableSpring = limited || motor.state == Joint2D::MotorState::Velocity || options.spring.frequency > 0.0F;
         def.hertz = options.spring.frequency;
         def.dampingRatio = options.spring.damping;
         def.enableLimit = limited;
@@ -287,7 +287,19 @@ float Joints2D::getLimit(const Simulation2D& simulation, b2JointId joint, JointV
     }
 }
 
-// The limits of a distance joint let it move freely between them, so its spring turns on with them.
+// A distance joint is free once its limits, its motor or its spring let its length change, which Box2D tells by its spring being on.
+void Joints2D::setDistanceSpring(b2JointId joint, float frequency) {
+    const bool held = !b2DistanceJoint_IsSpringEnabled(joint) || b2DistanceJoint_GetSpringHertz(joint) > 0.0F;
+    const bool free = b2DistanceJoint_IsLimitEnabled(joint) || b2DistanceJoint_IsMotorEnabled(joint);
+    b2DistanceJoint_SetSpringHertz(joint, frequency);
+    b2DistanceJoint_EnableSpring(joint, free || frequency > 0.0F);
+
+    // The impulse that held the length would go on acting on a joint that nothing holds, and Box2D clears it with the rest length.
+    if (held && free && frequency == 0.0F) {
+        b2DistanceJoint_SetRestLength(joint, b2DistanceJoint_GetRestLength(joint));
+    }
+}
+
 void Joints2D::setLimits(Simulation2D& simulation, std::uint64_t id, float lower, float upper) {
     const b2JointId joint = b2LoadJointId(id);
     const float scale = simulation.getScale();
@@ -307,7 +319,7 @@ void Joints2D::setLimits(Simulation2D& simulation, std::uint64_t id, float lower
     default:
         b2DistanceJoint_SetLimits(joint, std::max(lower / scale, Converter2D::kLinearSlop), std::max(upper / scale, Converter2D::kLinearSlop));
         b2DistanceJoint_EnableLimit(joint, true);
-        b2DistanceJoint_EnableSpring(joint, true);
+        setDistanceSpring(joint, b2DistanceJoint_GetSpringHertz(joint));
         break;
     }
 
@@ -334,9 +346,8 @@ void Joints2D::setSpring(Simulation2D& simulation, std::uint64_t id, const Joint
     const b2JointId joint = b2LoadJointId(id);
     switch (getType(simulation, id)) {
     case Joint2D::Type::Distance:
-        b2DistanceJoint_SetSpringHertz(joint, value.frequency);
         b2DistanceJoint_SetSpringDampingRatio(joint, value.damping);
-        b2DistanceJoint_EnableSpring(joint, value.frequency > 0.0F || b2DistanceJoint_IsLimitEnabled(joint));
+        setDistanceSpring(joint, value.frequency);
         break;
     case Joint2D::Type::Wheel:
         b2WheelJoint_SetSpringHertz(joint, value.frequency);
@@ -434,6 +445,7 @@ void Joints2D::setMotor(Simulation2D& simulation, std::uint64_t id, const Joint2
         break;
     case Joint2D::Type::Distance:
         b2DistanceJoint_EnableMotor(joint, velocity);
+        setDistanceSpring(joint, b2DistanceJoint_GetSpringHertz(joint));
         b2DistanceJoint_SetTargetMotorSpeed(joint, value.targetVelocity / scale);
         b2DistanceJoint_SetMaxMotorForce(joint, toBox2D(value.maxForce, scale));
         break;

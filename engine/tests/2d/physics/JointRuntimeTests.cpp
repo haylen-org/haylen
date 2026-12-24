@@ -226,4 +226,26 @@ TEST_F(JointRuntime2DTest, EqualLimitsHoldADistanceJointAtTheirLength) {
     EXPECT_NEAR(joint.getLength(), 60.0F, 0.1F);
 }
 
+TEST_F(JointRuntime2DTest, RodsThatLoseTheirHoldLetTheirBodiesFall) {
+    // A rigid rod and a springy one carry their boxes until limits make each of them a rope, and a rod whose motor drives without limits is a winch, which holds its length again once the motor is off.
+    Body2D rod = box({0.0F, 100.0F});
+    Joint2D rope = world.addJoint(Joint2D::Type::Distance, rod, std::nullopt, {.point = {0.0F, 100.0F}, .secondPoint = math::Vec2{0.0F, 0.0F}});
+    Body2D bob = box({100.0F, 100.0F});
+    Joint2D cord = world.addJoint(Joint2D::Type::Distance, bob, std::nullopt, {.point = {100.0F, 100.0F}, .secondPoint = math::Vec2{100.0F, 0.0F}, .spring = {.frequency = 4.0F, .damping = 1.0F}});
+    Body2D cage = box({200.0F, 100.0F});
+    Joint2D winch = world.addJoint(Joint2D::Type::Distance, cage, std::nullopt, {.point = {200.0F, 100.0F}, .secondPoint = math::Vec2{200.0F, 0.0F}, .motor = {.state = Joint2D::MotorState::Velocity, .targetVelocity = -20.0F}});
+    simulate(2.0F);
+    EXPECT_NEAR(rope.getLength(), 100.0F, 0.5F);
+    EXPECT_NEAR(winch.getLength(), 60.0F, 0.5F);
+
+    rope.setLimits(1.0F, 300.0F);
+    cord.setLimits(1.0F, 300.0F);
+    cord.setSpring({});
+    winch.setMotor({});
+    simulate(3.0F);
+    EXPECT_NEAR(rope.getLength(), 300.0F, 1.0F);
+    EXPECT_NEAR(cord.getLength(), 300.0F, 1.0F);
+    EXPECT_NEAR(winch.getLength(), 100.0F, 0.5F);
+}
+
 } // namespace haylen::physics2d

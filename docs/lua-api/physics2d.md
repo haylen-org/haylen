@@ -2394,7 +2394,7 @@ Makes a joint of the type between the bodies `first` and `second` of this world,
 | Type | Holds |
 | --- | --- |
 | `'fixed'` | The bodies glued at `point`, rigidly or on its `spring`. |
-| `'distance'` | The anchors `point` and `secondPoint` apart by `restLength`, which is the distance between them unless the option says otherwise. A `spring` of a positive frequency makes it springy, and `lower` and `upper` let it move freely between a shortest and a longest length, like a rope that goes slack. Its motor changes its length. |
+| `'distance'` | The anchors `point` and `secondPoint` apart by `restLength`, which is the distance between them unless the option says otherwise. A `spring` of a positive frequency makes it springy, and `lower` and `upper` let it move freely between a shortest and a longest length, like a rope that goes slack. Its motor changes its length, within the limits or freely without them, and a joint without limits and without a spring holds its `restLength` again once the motor is `'off'`, so a winch stops with a `targetVelocity` of 0. |
 | `'hinge'` | The bodies turning around `point`, like a door or a wheel axle. Its angle is 0 in the pose the bodies have when the joint is made. |
 | `'slider'` | The bodies moving along `axis` through `point`, like a piston or an elevator, at the angle between them when the joint is made. |
 | `'wheel'` | The bodies moving along `axis` through `point` on its `spring` and turning freely, like the suspension of a car. |
