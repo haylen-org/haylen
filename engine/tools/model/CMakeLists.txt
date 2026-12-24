@@ -77,9 +77,7 @@ add_library(haylen-model-tool STATIC
   LightmapCoordinates.cpp
   LightmapCopies.cpp
   LightmapFile.cpp
-  LightmapFilter.cpp
   LightmapPages.cpp
-  LightmapTexels.cpp
   MaterialShaderWriter.cpp
   MeshRepacker.cpp
   ModelMetadata.cpp

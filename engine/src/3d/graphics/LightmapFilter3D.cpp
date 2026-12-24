@@ -1,28 +1,28 @@
-#include "model/LightmapFilter.hpp"
+#include "3d/graphics/LightmapFilter3D.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <utility>
 
+#include "3d/graphics/LightmapTexels3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/math/Math.hpp"
-#include "model/LightmapTexels.hpp"
 
-namespace haylen::tools::model {
+namespace haylen::graphics3d {
 
-void LightmapFilter::finish(LightmapRegion& region, RowRunner run) {
+void LightmapFilter3D::finish(LightmapRegion3D& region, RowRunner run) {
     smooth(region, run);
     fill(region);
 }
 
-void LightmapFilter::finish(const graphics3d::MeshData3D& mesh, LightmapRegion& region, RowRunner run) {
+void LightmapFilter3D::finish(const MeshData3D& mesh, LightmapRegion3D& region, RowRunner run) {
     finish(region, run);
     stitch(mesh, region);
 }
 
-void LightmapFilter::smooth(LightmapRegion& region, RowRunner run) {
-    LightmapRegion result = region;
+void LightmapFilter3D::smooth(LightmapRegion3D& region, RowRunner run) {
+    LightmapRegion3D result = region;
     for (int index = 0; index < kPasses; ++index) {
         pass(region, result, 1 << index, run);
         std::swap(region.light, result.light);
@@ -31,7 +31,7 @@ void LightmapFilter::smooth(LightmapRegion& region, RowRunner run) {
     }
 }
 
-void LightmapFilter::pass(const LightmapRegion& region, LightmapRegion& result, int step, RowRunner run) {
+void LightmapFilter3D::pass(const LightmapRegion3D& region, LightmapRegion3D& result, int step, RowRunner run) {
     // clang-format off
     run(region.height, [&](int row) {
         for (int column = 0; column < region.width; ++column) {
@@ -41,7 +41,7 @@ void LightmapFilter::pass(const LightmapRegion& region, LightmapRegion& result, 
     // clang-format on
 }
 
-void LightmapFilter::filterTexel(const LightmapRegion& region, LightmapRegion& result, int step, int column, int row) {
+void LightmapFilter3D::filterTexel(const LightmapRegion3D& region, LightmapRegion3D& result, int step, int column, int row) {
     static constexpr std::array<float, 3> kKernel{0.375F, 0.25F, 0.0625F};
     const auto width = static_cast<std::size_t>(region.width);
     const std::size_t texel = static_cast<std::size_t>(row) * width + static_cast<std::size_t>(column);
@@ -92,7 +92,7 @@ void LightmapFilter::filterTexel(const LightmapRegion& region, LightmapRegion& r
     result.variance[texel] = variance / (whole * whole);
 }
 
-float LightmapFilter::getVariance(const LightmapRegion& region, int column, int row) noexcept {
+float LightmapFilter3D::getVariance(const LightmapRegion3D& region, int column, int row) noexcept {
     const auto width = static_cast<std::size_t>(region.width);
     const std::uint32_t chart = region.charts[static_cast<std::size_t>(row) * width + static_cast<std::size_t>(column)];
     float variance = 0.0F;
@@ -110,11 +110,11 @@ float LightmapFilter::getVariance(const LightmapRegion& region, int column, int 
     return variance / whole;
 }
 
-float LightmapFilter::getLuminance(math::Vec3 light) noexcept {
+float LightmapFilter3D::getLuminance(math::Vec3 light) noexcept {
     return math::Vec3::dot(light, {0.2126F, 0.7152F, 0.0722F});
 }
 
-void LightmapFilter::fill(LightmapRegion& region) {
+void LightmapFilter3D::fill(LightmapRegion3D& region) {
     math::Vec3 sum;
     float count = 0.0F;
     for (std::size_t texel = 0; texel < region.light.size(); ++texel) {
@@ -135,24 +135,24 @@ void LightmapFilter::fill(LightmapRegion& region) {
 }
 
 // A stitch pulls the texels beside a seam by either sign, and no light is less than none.
-void LightmapFilter::stitch(const graphics3d::MeshData3D& mesh, LightmapRegion& region) {
+void LightmapFilter3D::stitch(const MeshData3D& mesh, LightmapRegion3D& region) {
     std::vector<float> texels;
     texels.reserve(region.light.size() * 4);
     for (const math::Vec3& light : region.light) {
         texels.insert(texels.end(), {light.x, light.y, light.z, 1.0F});
     }
 
-    graphics3d::MeshTools3D::stitchLightmap(mesh, {.width = region.width, .height = region.height, .texels = texels}, {});
+    MeshTools3D::stitchLightmap(mesh, {.width = region.width, .height = region.height, .texels = texels}, {});
     for (std::size_t texel = 0; texel < region.light.size(); ++texel) {
         region.light[texel] = {std::max(texels[texel * 4], 0.0F), std::max(texels[texel * 4 + 1], 0.0F), std::max(texels[texel * 4 + 2], 0.0F)};
     }
 }
 
 // Each step grows the light by one texel around what the step before it held, so the order of the texels changes nothing. Inside a chart it goes on until the chart is full.
-void LightmapFilter::grow(LightmapRegion& region, bool insideCharts) {
+void LightmapFilter3D::grow(LightmapRegion3D& region, bool insideCharts) {
     std::vector<std::size_t> empty;
     for (std::size_t texel = 0; texel < region.light.size(); ++texel) {
-        if (region.counts[texel] == 0 && (!insideCharts || region.charts[texel] != LightmapTexels::kNoChart)) {
+        if (region.counts[texel] == 0 && (!insideCharts || region.charts[texel] != LightmapTexels3D::kNoChart)) {
             empty.push_back(texel);
         }
     }
@@ -187,7 +187,7 @@ void LightmapFilter::grow(LightmapRegion& region, bool insideCharts) {
     }
 }
 
-bool LightmapFilter::growTexel(const LightmapRegion& region, std::span<const std::uint8_t> counts, bool insideCharts, std::size_t texel, Texel& grown) noexcept {
+bool LightmapFilter3D::growTexel(const LightmapRegion3D& region, std::span<const std::uint8_t> counts, bool insideCharts, std::size_t texel, Texel& grown) noexcept {
     const auto width = static_cast<std::size_t>(region.width);
     const int column = static_cast<int>(texel % width);
     const int row = static_cast<int>(texel / width);
@@ -212,4 +212,4 @@ bool LightmapFilter::growTexel(const LightmapRegion& region, std::span<const std
     return true;
 }
 
-} // namespace haylen::tools::model
+} // namespace haylen::graphics3d

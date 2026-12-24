@@ -1,4 +1,4 @@
-#include "model/LightmapTexels.hpp"
+#include "3d/graphics/LightmapTexels3D.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,9 +7,9 @@
 
 #include "haylen/math/Mat3.hpp"
 
-namespace haylen::tools::model {
+namespace haylen::graphics3d {
 
-LightmapTexels::LightmapTexels(const graphics3d::MeshData3D& data, const math::Mat4& place, int columns, int rows) : mesh(data), width(columns), height(rows) {
+LightmapTexels3D::LightmapTexels3D(const MeshData3D& data, const math::Mat4& place, int columns, int rows) : mesh(data), width(columns), height(rows) {
     positions.reserve(mesh.positions.size());
     for (const math::Vec3& position : mesh.positions) {
         positions.push_back(place.apply(position));
@@ -39,7 +39,7 @@ LightmapTexels::LightmapTexels(const graphics3d::MeshData3D& data, const math::M
 }
 
 // Vertices that lie at one place of the mesh and of the lightmap are one, however many the mesh keeps for its other attributes.
-void LightmapTexels::joinCharts() {
+void LightmapTexels3D::joinCharts() {
     std::vector<std::uint32_t> parents(positions.size());
     std::iota(parents.begin(), parents.end(), 0U);
     // clang-format off
@@ -76,13 +76,13 @@ void LightmapTexels::joinCharts() {
     }
 }
 
-std::array<math::Vec2, 3> LightmapTexels::getCorners(std::uint32_t triangle) const noexcept {
+std::array<math::Vec2, 3> LightmapTexels3D::getCorners(std::uint32_t triangle) const noexcept {
     const math::Vec2 size{static_cast<float>(width), static_cast<float>(height)};
     return {mesh.uv1[mesh.getCorner(triangle * 3)] * size, mesh.uv1[mesh.getCorner(triangle * 3 + 1)] * size, mesh.uv1[mesh.getCorner(triangle * 3 + 2)] * size};
 }
 
 // The first triangle over a point keeps it.
-void LightmapTexels::cover(std::uint32_t triangle) {
+void LightmapTexels3D::cover(std::uint32_t triangle) {
     const std::array<math::Vec2, 3> corners = getCorners(triangle);
     const math::Vec2 low = math::Vec2::min(math::Vec2::min(corners[0], corners[1]), corners[2]);
     const math::Vec2 high = math::Vec2::max(math::Vec2::max(corners[0], corners[1]), corners[2]);
@@ -103,7 +103,7 @@ void LightmapTexels::cover(std::uint32_t triangle) {
     }
 }
 
-void LightmapTexels::surround(std::uint32_t triangle, std::vector<float>& distances) {
+void LightmapTexels3D::surround(std::uint32_t triangle, std::vector<float>& distances) {
     const std::array<math::Vec2, 3> corners = getCorners(triangle);
     const math::Vec2 low = math::Vec2::min(math::Vec2::min(corners[0], corners[1]), corners[2]);
     const math::Vec2 high = math::Vec2::max(math::Vec2::max(corners[0], corners[1]), corners[2]);
@@ -132,7 +132,7 @@ void LightmapTexels::surround(std::uint32_t triangle, std::vector<float>& distan
     }
 }
 
-std::optional<math::Vec3> LightmapTexels::getShares(const std::array<math::Vec2, 3>& corners, math::Vec2 place) noexcept {
+std::optional<math::Vec3> LightmapTexels3D::getShares(const std::array<math::Vec2, 3>& corners, math::Vec2 place) noexcept {
     const float area = math::Vec2::cross(corners[1] - corners[0], corners[2] - corners[0]);
     if (area == 0.0F) {
         return std::nullopt;
@@ -144,7 +144,7 @@ std::optional<math::Vec3> LightmapTexels::getShares(const std::array<math::Vec2,
     return first >= 0.0F && second >= 0.0F && third >= 0.0F ? std::optional(math::Vec3{first, second, third}) : std::nullopt;
 }
 
-math::Vec3 LightmapTexels::getNearestShares(const std::array<math::Vec2, 3>& corners, math::Vec2 place) noexcept {
+math::Vec3 LightmapTexels3D::getNearestShares(const std::array<math::Vec2, 3>& corners, math::Vec2 place) noexcept {
     if (const std::optional<math::Vec3> inside = getShares(corners, place)) {
         return *inside;
     }
@@ -168,7 +168,7 @@ math::Vec3 LightmapTexels::getNearestShares(const std::array<math::Vec2, 3>& cor
     return {nearest[0], nearest[1], nearest[2]};
 }
 
-std::uint32_t LightmapTexels::getChart(std::size_t texel) const noexcept {
+std::uint32_t LightmapTexels3D::getChart(std::size_t texel) const noexcept {
     for (std::size_t point = 0; point < kPoints; ++point) {
         const std::uint32_t triangle = triangles[texel * kPoints + point];
         if (triangle != kNone) {
@@ -179,13 +179,13 @@ std::uint32_t LightmapTexels::getChart(std::size_t texel) const noexcept {
     return kNoChart;
 }
 
-std::uint32_t LightmapTexels::getCovering(int column, int row) const noexcept {
+std::uint32_t LightmapTexels3D::getCovering(int column, int row) const noexcept {
     const std::size_t texel = static_cast<std::size_t>(row) * static_cast<std::size_t>(width) + static_cast<std::size_t>(column);
     return outside[texel] ? kNoChart : getChart(texel);
 }
 
 // Each pair of texels is met once, from the one that comes later in the image.
-bool LightmapTexels::hasCloseCharts() const noexcept {
+bool LightmapTexels3D::hasCloseCharts() const noexcept {
     for (int row = 0; row < height; ++row) {
         for (int column = 0; column < width; ++column) {
             const std::uint32_t chart = getCovering(column, row);
@@ -208,7 +208,7 @@ bool LightmapTexels::hasCloseCharts() const noexcept {
     return false;
 }
 
-std::size_t LightmapTexels::collect(std::size_t texel, std::array<Surface, kPoints>& surfaces) const {
+std::size_t LightmapTexels3D::collect(std::size_t texel, std::array<Surface, kPoints>& surfaces) const {
     const math::Vec2 corner{static_cast<float>(texel % static_cast<std::size_t>(width)), static_cast<float>(texel / static_cast<std::size_t>(width))};
     if (outside[texel]) {
         const std::uint32_t triangle = triangles[texel * kPoints];
@@ -228,7 +228,7 @@ std::size_t LightmapTexels::collect(std::size_t texel, std::array<Surface, kPoin
 }
 
 // The point rises to the mean of the planes that the smooth normals of the corners span, where those lie above the triangle.
-LightmapTexels::Surface LightmapTexels::makeSurface(std::uint32_t triangle, math::Vec3 shares) const {
+LightmapTexels3D::Surface LightmapTexels3D::makeSurface(std::uint32_t triangle, math::Vec3 shares) const {
     const std::array<std::uint32_t, 3> vertices{mesh.getCorner(triangle * 3), mesh.getCorner(triangle * 3 + 1), mesh.getCorner(triangle * 3 + 2)};
     const std::array<float, 3> weights{shares.x, shares.y, shares.z};
     const math::Vec3 first = positions[vertices[0]];
@@ -260,7 +260,7 @@ LightmapTexels::Surface LightmapTexels::makeSurface(std::uint32_t triangle, math
     return surface;
 }
 
-void LightmapTexels::setFrame(Surface& surface, std::uint32_t triangle) const {
+void LightmapTexels3D::setFrame(Surface& surface, std::uint32_t triangle) const {
     const std::array<std::uint32_t, 3> vertices{mesh.getCorner(triangle * 3), mesh.getCorner(triangle * 3 + 1), mesh.getCorner(triangle * 3 + 2)};
     const math::Vec3 first = positions[vertices[1]] - positions[vertices[0]];
     const math::Vec3 second = positions[vertices[2]] - positions[vertices[0]];
@@ -280,4 +280,4 @@ void LightmapTexels::setFrame(Surface& surface, std::uint32_t triangle) const {
     surface.up = math::Vec3::dot(surface.up, falls) < 0.0F ? -surface.up : surface.up;
 }
 
-} // namespace haylen::tools::model
+} // namespace haylen::graphics3d

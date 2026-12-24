@@ -12,10 +12,10 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
-namespace haylen::tools::model {
+namespace haylen::graphics3d {
 
 // Tells which points of a mesh, placed in a scene, the texels of its lightmap stand for. Each texel holds up to four points, spread over it, on the triangles that cover them. A texel that no triangle covers but that a filter reads along the edge of a chart stands for the nearest point of that chart. A chart is a part of the mesh whose triangles hang together in the lightmap.
-class LightmapTexels final {
+class LightmapTexels3D final {
   public:
     static constexpr std::size_t kPoints = 4;
     static constexpr std::uint32_t kNoChart = std::numeric_limits<std::uint32_t>::max();
@@ -32,7 +32,7 @@ class LightmapTexels final {
     };
 
     // Takes a mesh with lightmap coordinates from 0 to 1 and a matrix whose determinant is not 0. The mesh outlives the texels.
-    LightmapTexels(const graphics3d::MeshData3D& data, const math::Mat4& place, int columns, int rows);
+    LightmapTexels3D(const MeshData3D& data, const math::Mat4& place, int columns, int rows);
 
     [[nodiscard]] int getWidth() const noexcept {
         return width;
@@ -80,7 +80,7 @@ class LightmapTexels final {
     // Gives a surface the directions of the lightmap, as the shader of the surfaces finds them from what a pixel covers.
     void setFrame(Surface& surface, std::uint32_t triangle) const;
 
-    const graphics3d::MeshData3D& mesh;
+    const MeshData3D& mesh;
     int width = 0;
     int height = 0;
     std::vector<math::Vec3> positions;
@@ -97,4 +97,4 @@ class LightmapTexels final {
     std::vector<bool> outside;
 };
 
-} // namespace haylen::tools::model
+} // namespace haylen::graphics3d

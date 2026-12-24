@@ -9,10 +9,10 @@
 #include <utility>
 
 #include "3d/graphics/GltfMesh3D.hpp"
+#include "3d/graphics/LightmapTexels3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "model/LightmapCoordinates.hpp"
-#include "model/LightmapTexels.hpp"
 #include "model/MeshRepacker.hpp"
 
 namespace haylen::tools::model {
@@ -174,7 +174,7 @@ void LightmapCopies::measure(const graphics3d::MeshData3D& mesh, std::size_t sou
 }
 
 bool LightmapCopies::isCrowded(const graphics3d::MeshData3D& mesh, const Node& user) {
-    return std::ranges::any_of(user.copies, [&mesh](const Copy& copy) { return copy.matrix.getDeterminant() != 0.0F && LightmapTexels(mesh, copy.matrix, copy.size.width, copy.size.height).hasCloseCharts(); });
+    return std::ranges::any_of(user.copies, [&mesh](const Copy& copy) { return copy.matrix.getDeterminant() != 0.0F && graphics3d::LightmapTexels3D(mesh, copy.matrix, copy.size.width, copy.size.height).hasCloseCharts(); });
 }
 
 // A side that lies just past a whole number of texels by the rounding of its scale takes no texel more.
