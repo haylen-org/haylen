@@ -988,6 +988,33 @@ end
 return MatchScene
 ```
 
+To try all of it on one computer, name your own machine in the scene: `ws://127.0.0.1:7400` in the place of `wss://play.example.com`, and `stun:127.0.0.1:7401` in `iceServers`. This `source/main.lua` takes the mode and the invite code from the command:
+
+```lua
+local haylen = require('haylen')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+local MatchScene = require('scenes.match-scene')
+
+input.loadActions({actions = {
+    {name = 'move', type = 'vector', up = {'key:up'}, down = {'key:down'}, left = {'key:left'}, right = {'key:right'}, bindings = {'stick:left'}},
+}})
+
+local arguments = haylen.launchArguments()
+scene.push(MatchScene.new({mode = arguments[1] or 'duel', code = arguments[2]}))
+```
+
+Make the [lobby server](dedicated-server.md#a-lobby-server) once, and start it, the player who hosts and the player who joins, each in a terminal of its own. The window of the host shows the invite code, which the last command takes in the place of `K7QX4M`:
+
+```sh
+haylen app new lobbies --starter lobby-server
+haylen app run lobbies --target server
+haylen app run my-game --port 8001 --debugger-port 4712 -- duel
+haylen app run my-game --port 8002 --debugger-port 4713 -- duel K7QX4M
+```
+
+The mode `arena` in the place of `duel` plays the replicated state instead.
+
 A public lobby shows up in a search, which filters by the data of the lobby:
 
 ```lua
