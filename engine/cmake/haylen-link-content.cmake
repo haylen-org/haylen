@@ -1,7 +1,9 @@
 # Links the `DESTINATION` folder to the staged package of an app in the `SOURCE` folder, so the files that the tooling stages again are visible without a build of the app.
 
 if(IS_SYMLINK "${DESTINATION}")
+  # A junction reads back with the separators of Windows, which `cmake_path` turns into those of the source.
   file(READ_SYMLINK "${DESTINATION}" current)
+  cmake_path(SET current "${current}")
   if(current STREQUAL SOURCE)
     return()
   endif()
