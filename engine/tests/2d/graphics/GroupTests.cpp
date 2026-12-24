@@ -19,6 +19,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Gradient.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "runtime/headless/Device.hpp"
@@ -311,6 +314,24 @@ TEST_F(Group2DTest, BlursAGroupAndCastsItsShadowUnderIt) {
 }
 
 // A progressive blur of a group blurs what the group drew through an image of its own, over the box of its draws or over the area of its map, and the shadow of the group blurs apart from it.
+// A panel that grows from nothing holds groups whose blurs span no pixel in its first frame.
+TEST_F(Group2DTest, DrawsABlurredGroupUnderATransformOfNoSize) {
+    const Filter2D filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}, makeShadow({4.0F, 6.0F}, 10.0F)});
+    // clang-format off
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [this, &filter](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginWorld(camera);
+        renderer.pushTransform(math::Transform2D::scaling({0.0F, 0.0F}));
+        renderer.beginGroup({.filter = filter});
+        renderer.drawRect({0.0F, 0.0F, 40.0F, 40.0F}, math::Color::white());
+        renderer.endGroup();
+        renderer.popTransform();
+    });
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(stats.sprites, 0U);
+}
+
 TEST_F(Group2DTest, BlursAGroupProgressively) {
     BlurMap2D map;
     map.setStops(std::array{BlurMap2D::Stop{0.0F, 0.0F}, BlurMap2D::Stop{1.0F, 12.0F}});

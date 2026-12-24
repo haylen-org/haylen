@@ -307,8 +307,21 @@ std::optional<TextPainter2D::PixelGrid> RendererState2D::getPixelGrid() {
     return TextPainter2D::PixelGrid{.scale = {view.a * pixels.x, view.d * pixels.y}, .offset = {view.tx * pixels.x + pass.x, view.ty * pixels.y + pass.y}};
 }
 
-// Distortion draws need the distortion map of a composited canvas, and other canvases skip them.
 bool RendererState2D::accepts(const DrawOrder2D& order) {
+    return isVisible(order) && transformShows;
+}
+
+bool RendererState2D::coversPixels() {
+    return transformShows && std::isfinite(getPixelSize());
+}
+
+void RendererState2D::place(const math::Transform2D& value) noexcept {
+    transform = value;
+    transformShows = value.isInvertible() && std::isfinite(value.tx) && std::isfinite(value.ty);
+}
+
+// Distortion draws need the distortion map of a composited canvas, and other canvases skip them.
+bool RendererState2D::isVisible(const DrawOrder2D& order) {
     const Canvas2D& canvas = getCanvas();
     if (order.distortion > 0.0F && !canvas.isComposited()) {
         return false;
@@ -408,7 +421,7 @@ void RendererState2D::openCanvas(Canvas2D next) {
 }
 
 void RendererState2D::clearPlacement() noexcept {
-    transform = {};
+    place({});
     tint = math::Color::white();
     transforms.clear();
     tints.clear();

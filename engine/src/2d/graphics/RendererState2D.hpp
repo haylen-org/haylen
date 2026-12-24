@@ -206,8 +206,9 @@ struct RendererState2D {
     std::uint32_t fade = 0;
     std::vector<int> layerOffsets;
 
-    // The transform and the tint that the next draw takes, which the pushes of the open canvas made, the ones each push replaced, and the clips that `pushClip` opened. A canvas starts without them, and the groups and masks inside it keep them.
+    // The transform and the tint that the next draw takes, which the pushes of the open canvas made, the ones each push replaced, and the clips that `pushClip` opened. A canvas starts without them, and the groups and masks inside it keep them. A transform that squashes the plane flat, such as the one of a panel that grows from nothing, and one with a number that is not finite show no draw.
     math::Transform2D transform{};
+    bool transformShows = true;
     math::Color tint = math::Color::white();
     std::vector<math::Transform2D> transforms;
     std::vector<math::Color> tints;
@@ -339,8 +340,17 @@ struct RendererState2D {
     // Adds the batches of the painter with the order, sorted by the y, and clears the painter for the next text.
     void addText(const DrawOrder2D& order, float sortY);
 
-    // Tells whether a draw with the order shows in the open canvas, whose visibility mask may leave it out.
+    // Tells whether a draw with the order shows in the open canvas under the transform of the next draw.
     [[nodiscard]] bool accepts(const DrawOrder2D& order);
+
+    // Tells whether the open canvas shows the draws of the order, which its visibility mask may leave out.
+    [[nodiscard]] bool isVisible(const DrawOrder2D& order);
+
+    // Tells whether the draws of the open canvas under the transform of the next draw may cover a pixel, which those of a canvas that takes less than a pixel do not.
+    [[nodiscard]] bool coversPixels();
+
+    // Sets the transform that the next draw takes.
+    void place(const math::Transform2D& value) noexcept;
 
     // Keeps the texture or the baked batch alive until the frame is submitted. The texture of a draw is a flat image of colors that the device filters, while `keep` takes a texture of a material of any kind.
     void retain(const graphics::Texture& texture);

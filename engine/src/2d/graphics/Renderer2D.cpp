@@ -817,7 +817,7 @@ void Renderer2D::drawStroke(const math::Spline2D& spline, const Stroke2D& stroke
         throw std::invalid_argument("A stroke along a spline takes one width and one color, without widths or colors for each point.");
     }
 
-    if (!state->accepts(order)) {
+    if (!state->accepts(order) || !state->coversPixels()) {
         return;
     }
 
@@ -1188,7 +1188,7 @@ float Renderer2D::getLeastScale(const math::Transform2D& transform) noexcept {
 // A path builds its triangles in its own units, where a pixel of the destination spans the pixel of the canvas over the scale of the transform.
 void Renderer2D::fillPath(const Path2D& path, const Path2D::Fill& fill, const DrawOrder2D& order, const math::Transform2D& transform) {
     const float scale = getLeastScale(transform);
-    if (path.empty() || !(scale > 0.0F) || !state->accepts(order)) {
+    if (path.empty() || !(scale > 0.0F && std::isfinite(scale)) || !state->accepts(order) || !state->coversPixels()) {
         return;
     }
 
@@ -1201,7 +1201,7 @@ void Renderer2D::fillPath(const Path2D& path, const Path2D::Fill& fill, const Dr
 
 void Renderer2D::strokePath(const Path2D& path, const Stroke2D& stroke, const DrawOrder2D& order, const math::Transform2D& transform) {
     const float scale = getLeastScale(transform);
-    if (path.empty() || !(scale > 0.0F) || !state->accepts(order)) {
+    if (path.empty() || !(scale > 0.0F && std::isfinite(scale)) || !state->accepts(order) || !state->coversPixels()) {
         return;
     }
 
@@ -1235,6 +1235,11 @@ void Renderer2D::openGroup(GroupScope2D scope) {
     scope.target = state->acquireGroupTarget(state->getPassRect(parent).getSize(), parent.getColorFormat());
     next.target = state->groupTargets[scope.target].image;
     next.groupTarget = scope.target;
+
+    // Draws that cover no pixel, such as those of a panel that grows from nothing, leave the blurs of the filter nothing to spread.
+    if (!scope.filter.isEmpty() && !state->coversPixels()) {
+        scope.filter.dropBlurs();
+    }
 
     // The drop shadow falls under the blurred image, so its blur adds to the blur of the group as two Gaussian blurs do.
     const float pixels = scope.filter.isEmpty() ? 0.0F : state->getPixelsPerUnit();
@@ -1332,7 +1337,7 @@ void Renderer2D::composite(const GroupScope2D& scope, const graphics::Texture& i
         order.blend = Mode::Premultiplied;
     }
 
-    if (!state->accepts(order)) {
+    if (!state->isVisible(order)) {
         return;
     }
 
@@ -1734,7 +1739,7 @@ void Renderer2D::popClip() {
 void Renderer2D::pushTransform(const math::Transform2D& transform) {
     static_cast<void>(state->getCanvas());
     FrameStorage2D::append(state->transforms, state->transform);
-    state->transform = state->transform * transform;
+    state->place(state->transform * transform);
 }
 
 void Renderer2D::popTransform() {
@@ -1742,7 +1747,7 @@ void Renderer2D::popTransform() {
         throw std::logic_error("The \"popTransform\" call has no matching \"pushTransform\".");
     }
 
-    state->transform = state->transforms.back();
+    state->place(state->transforms.back());
     state->transforms.pop_back();
 }
 

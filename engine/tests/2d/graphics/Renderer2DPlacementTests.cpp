@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -30,6 +31,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/math/Spline2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -166,6 +168,26 @@ TEST_F(Renderer2DPlacementTest, PlacesEveryKindOfDrawThroughTheTransform) {
     const math::Vec2 alone = project(drawn.back(), point);
     EXPECT_NEAR(alone.x, projectScreen(point).x, 1.0e-4F);
     EXPECT_NEAR(alone.y, projectScreen(point).y, 1.0e-4F);
+}
+
+// A panel that grows from nothing starts with a transform that squashes its draws flat, and a transform with a number that is not finite places them nowhere.
+TEST_F(Renderer2DPlacementTest, DrawsNothingUnderATransformThatShowsNothing) {
+    const float infinite = std::numeric_limits<float>::infinity();
+    const std::array<math::Transform2D, 4> hidden{math::Transform2D::scaling({0.0F, 0.0F}), math::Transform2D::scaling({1.0F, 0.0F}), math::Transform2D::rotation(std::numeric_limits<float>::quiet_NaN()), math::Transform2D::translation({infinite, 0.0F})};
+    for (const math::Transform2D& transform : hidden) {
+        // clang-format off
+        const std::vector<gpu::NullDevice::DrawRecord> drawn = drawFrame([&](Renderer2D& drawing) {
+            drawing.beginScreen();
+            drawing.pushTransform(transform);
+            drawEveryKind(drawing);
+            drawing.drawStroke(math::Spline2D(std::vector<math::Vec2>{{0.0F, 0.0F}, {10.0F, 5.0F}, {20.0F, 0.0F}}), {.width = 2.0F});
+            drawing.popTransform();
+            drawing.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, math::Color::white());
+        });
+        // clang-format on
+        EXPECT_EQ(fixture.engine().getError(), nullptr);
+        EXPECT_EQ(drawn.size(), 1U);
+    }
 }
 
 // The corners that the renderer reports for what a canvas holds follow the transforms of their draws, so the bounds of the debug tools land where the draws show.

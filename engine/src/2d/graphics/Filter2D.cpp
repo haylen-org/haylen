@@ -91,6 +91,14 @@ void Filter2D::add(const Function& function) {
     colors = colors.then(getMatrix(function));
 }
 
+void Filter2D::dropBlurs() noexcept {
+    blur = 0.0F;
+    blurMap.reset();
+    if (dropShadow) {
+        dropShadow->blur = 0.0F;
+    }
+}
+
 Filter2D Filter2D::fold(std::span<const Function> functions) {
     Filter2D filter;
     for (const Function& function : functions) {
