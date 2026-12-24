@@ -179,6 +179,11 @@ AutoMapper AutoMapper::load(std::string_view path, const TextReader& readText, c
     return AutoMapper(std::move(found));
 }
 
+bool AutoMapper::isMap(std::string_view text) noexcept {
+    const std::size_t first = text.find_first_not_of(" \t\r\n");
+    return first != std::string_view::npos && (text[first] == '{' || text[first] == '<');
+}
+
 // A rules file lists rule maps and other rules files relative to itself, a line in square brackets filters the map names of the lines after it, and lines that start with "#" or "//" are comments.
 void AutoMapper::loadRules(std::string_view path, const TextReader& readText, const Map2D::FileReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth) {
     if (depth > kMaxRulesDepth) {
@@ -186,13 +191,14 @@ void AutoMapper::loadRules(std::string_view path, const TextReader& readText, co
     }
 
     const std::string file = io::Path::normalize(path);
-    if (!file.ends_with(".txt")) {
+    const std::string text = readText(file);
+    if (isMap(text)) {
         found.push_back({.map = std::make_shared<Map2D>(Map2D::parse(readJson(file), file, readJson)), .filter = std::move(filter)});
         return;
     }
 
     const std::string directory{io::Path::directory(file)};
-    std::istringstream lines(readText(file));
+    std::istringstream lines(text);
     std::string line;
     while (std::getline(lines, line)) {
         const auto first = line.find_first_not_of(" \t\r");

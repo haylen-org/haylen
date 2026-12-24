@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -63,6 +64,17 @@ TEST_F(ColorLutTest, ReadsACubeFileAndBlendsBetweenItsSteps) {
     expectColor(lut.sample({0.0F, 0.0F, 0.0F}), {1.0F, 1.0F, 1.0F});
     expectColor(lut.sample({0.25F, 0.5F, 0.75F}), {0.75F, 0.5F, 0.25F});
     expectColor(lut.sample({2.0F, -1.0F, 0.5F}), {0.0F, 1.0F, 0.5F});
+}
+
+// The content of a file tells its format, whatever the file is called, and an image is no table in text.
+TEST_F(ColorLutTest, FindsTheFormatOfATableByItsContent) {
+    const std::optional<ColorLut> cube = ColorLut::parse(bytes(kInvertingCube), "look.table");
+    const std::optional<ColorLut> steps = ColorLut::parse(bytes("# Steps\n0 1023\n0 0 0\n0 0 1023\n0 1023 0\n0 1023 1023\n1023 0 0\n1023 0 1023\n1023 1023 0\n1023 1023 1023\n"), "look.table");
+    ASSERT_TRUE(cube.has_value());
+    ASSERT_TRUE(steps.has_value());
+    expectColor(cube->sample({}), {1.0F, 1.0F, 1.0F});
+    expectColor(steps->sample({}), {});
+    EXPECT_FALSE(ColorLut::parse(std::vector<std::uint8_t>{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'}, "strip.png").has_value());
 }
 
 // A `.3dl` file names the input of each step on its first line, its steps change blue fastest, and the largest value tells that the file holds 10 bits, so 1023 is 1.

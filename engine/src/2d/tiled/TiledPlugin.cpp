@@ -83,8 +83,12 @@ std::vector<Map2D::Image> TiledPlugin::getDrawnImages(const Map2D& map) {
     return drawn;
 }
 
+std::string TiledPlugin::readText(const assets::Manager::Request& request, const std::string& path) {
+    return path == request.path ? std::string(request.bytes.begin(), request.bytes.end()) : request.package->readAssetText(path);
+}
+
 core::Json TiledPlugin::readDocument(const assets::Manager::Request& request, const std::string& path) {
-    core::Json document = core::JsonValidator::parse(request.package->readAssetText(path), path);
+    core::Json document = core::JsonValidator::parse(readText(request, path), path);
     request.expect(MapParser::listFiles(document, path));
     return document;
 }
@@ -204,10 +208,10 @@ void TiledPlugin::start(core::Engine& engine) {
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
         .normalize = [&manager = engine.getAssets()](const core::Json& options) { return manager.normalizeOptions("texture", options); },
         .decode = [&decoders](assets::Manager::Request& request) {
-            const auto readText = [&request](const std::string& path) { return request.package->readAssetText(path); };
+            const auto readRules = [&request](const std::string& path) { return readText(request, path); };
             const auto readJson = [&request](const std::string& path) { return readDocument(request, path); };
             auto decoded = std::make_shared<DecodedRules>();
-            decoded->mapper = std::make_shared<AutoMapper>(AutoMapper::load(request.path, readText, readJson));
+            decoded->mapper = std::make_shared<AutoMapper>(AutoMapper::load(request.path, readRules, readJson));
             const graphics::Texture::Options options = graphics::TextureAssetOptions::read(request.options);
             for (const AutoMapper::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
                 decodeKeyedImages(*ruleMap.map, request, decoders, options, decoded->keyed);

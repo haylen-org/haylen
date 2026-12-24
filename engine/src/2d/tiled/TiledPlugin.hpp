@@ -37,7 +37,10 @@ class TiledPlugin final : public core::Plugin {
     // Clears every pixel that matches the transparent color, the way Tiled shows images without an alpha channel.
     static void applyColorKey(graphics::Image& image, math::Color key);
 
-    // Reads a map, a tileset or a template beside the file of a request, and names the files that it needs itself.
+    // Reads the text of the file of a request, whose bytes the request holds, or of a file beside it.
+    [[nodiscard]] static std::string readText(const assets::Manager::Request& request, const std::string& path);
+
+    // Reads a map, a tileset or a template of a request or beside its file, and names the files that it needs itself.
     [[nodiscard]] static core::Json readDocument(const assets::Manager::Request& request, const std::string& path);
 
     // Decodes the keyed images of the tilesets and image layers of a map on a worker thread, names the others as dependencies, and hands the map its textures on the frame thread.

@@ -20,6 +20,16 @@ namespace haylen::graphics {
 
 ColorLut::ColorLut(int steps, std::vector<math::Vec3> values) : size(steps), colors(std::move(values)) {}
 
+std::optional<ColorLut> ColorLut::parse(std::span<const std::uint8_t> bytes, std::string_view name) {
+    const std::string_view line = findFirstLine(bytes);
+    if (std::ranges::find(kCubeKeywords, line.substr(0, line.find_first_of(" \t"))) != kCubeKeywords.end()) {
+        return parseCube(bytes, name);
+    }
+
+    const bool numbers = !line.empty() && line.find_first_not_of("0123456789.+-eE \t") == std::string_view::npos;
+    return numbers ? std::optional(parse3dl(bytes, name)) : std::nullopt;
+}
+
 // The keywords come before the steps, and every step is a line of three numbers with red changing fastest.
 ColorLut ColorLut::parseCube(std::span<const std::uint8_t> bytes, std::string_view name) {
     long long steps = 0;
@@ -186,6 +196,28 @@ std::vector<std::byte> ColorLut::toHalfTexels() const {
     return texels;
 }
 
+std::string_view ColorLut::findFirstLine(std::span<const std::uint8_t> bytes) noexcept {
+    const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    std::size_t start = 0;
+    while (start < text.size()) {
+        const std::size_t end = std::min(text.find('\n', start), text.size());
+        const std::string_view line = trim(text.substr(start, end - start));
+        if (!line.empty()) {
+            return line;
+        }
+
+        start = end + 1;
+    }
+
+    return {};
+}
+
+std::string_view ColorLut::trim(std::string_view line) noexcept {
+    const std::string_view content = line.substr(0, line.find('#'));
+    const std::size_t first = content.find_first_not_of(" \t\r");
+    return first == std::string_view::npos ? std::string_view() : content.substr(first, content.find_last_not_of(" \t\r") - first + 1);
+}
+
 // The text splits at line ends, a `#` starts a comment to the end of its line, and empty lines leave no line.
 std::vector<std::string_view> ColorLut::readLines(std::span<const std::uint8_t> bytes, std::string_view name) {
     const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
@@ -197,11 +229,8 @@ std::vector<std::string_view> ColorLut::readLines(std::span<const std::uint8_t> 
     std::size_t start = 0;
     while (start < text.size()) {
         const std::size_t end = std::min(text.find('\n', start), text.size());
-        std::string_view line = text.substr(start, end - start);
-        line = line.substr(0, line.find('#'));
-        const std::size_t first = line.find_first_not_of(" \t\r");
-        if (first != std::string_view::npos) {
-            line = line.substr(first, line.find_last_not_of(" \t\r") - first + 1);
+        const std::string_view line = trim(text.substr(start, end - start));
+        if (!line.empty()) {
             lines.push_back(line);
         }
 

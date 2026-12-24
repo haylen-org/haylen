@@ -37,7 +37,7 @@ class AutoMapper final {
 
     explicit AutoMapper(std::vector<RuleMap> ruleMaps);
 
-    // Loads a rules file, whose lines name rule maps, other rules files and `[filters]`, or one rule map, by its path inside the package content folder. Throws `std::invalid_argument` for rule maps without input or output layers and for rule maps with `regions` layers.
+    // Loads a rules file, whose lines name rule maps, other rules files and `[filters]`, or one rule map, by its path inside the package content folder. The text of a file tells which of them it is, since a map starts with its bracket. Throws `std::invalid_argument` for rule maps without input or output layers and for rule maps with `regions` layers.
     [[nodiscard]] static AutoMapper load(std::string_view path, const TextReader& readText, const Map2D::FileReader& readJson);
 
     // Tells whether a filter of a rules file, where `*` stands for any text, matches the file name of a map.
@@ -149,6 +149,9 @@ class AutoMapper final {
     struct Target;
 
     static void collectLayers(std::vector<Layer>& layers, std::vector<Layer*>& found);
+
+    // Whether the text of a file is a map, a document whose first character opens it, rather than the lines of a rules file.
+    [[nodiscard]] static bool isMap(std::string_view text) noexcept;
     static void loadRules(std::string_view path, const TextReader& readText, const Map2D::FileReader& readJson, std::string filter, std::vector<RuleMap>& found, int depth);
     [[nodiscard]] static CompiledMap compile(const RuleMap& ruleMap);
     [[nodiscard]] static Match matchOf(const Map2D& map, std::uint32_t gid);

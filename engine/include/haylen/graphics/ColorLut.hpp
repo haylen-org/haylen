@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -18,6 +20,8 @@ class ColorLut final {
     static constexpr int kMinSize = 2;
     static constexpr int kMaxSize = 128;
 
+    // Reads a table in text by what the file holds, a `.cube` table from its keywords or a `.3dl` table from its numbers, or answers nothing for a file that is neither, such as the image of a strip.
+    [[nodiscard]] static std::optional<ColorLut> parse(std::span<const std::uint8_t> bytes, std::string_view name);
     [[nodiscard]] static ColorLut parseCube(std::span<const std::uint8_t> bytes, std::string_view name);
     [[nodiscard]] static ColorLut parse3dl(std::span<const std::uint8_t> bytes, std::string_view name);
     [[nodiscard]] static ColorLut fromStrip(const Image& image, std::string_view name);
@@ -41,7 +45,15 @@ class ColorLut final {
     [[nodiscard]] std::vector<std::byte> toHalfTexels() const;
 
   private:
+    static constexpr std::array<std::string_view, 6> kCubeKeywords{"TITLE", "LUT_3D_SIZE", "LUT_1D_SIZE", "DOMAIN_MIN", "DOMAIN_MAX", "LUT_3D_INPUT_RANGE"};
+
     ColorLut(int steps, std::vector<math::Vec3> values);
+
+    // The first line of a file that is no comment and not empty, trimmed, or an empty text.
+    [[nodiscard]] static std::string_view findFirstLine(std::span<const std::uint8_t> bytes) noexcept;
+
+    // Takes the comment and the blanks around a line away.
+    [[nodiscard]] static std::string_view trim(std::string_view line) noexcept;
 
     // The lines of a text file without their comments, trimmed, and the numbers of a line.
     [[nodiscard]] static std::vector<std::string_view> readLines(std::span<const std::uint8_t> bytes, std::string_view name);

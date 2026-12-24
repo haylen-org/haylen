@@ -31,7 +31,6 @@
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/graphics/VideoFile.hpp"
 #include "haylen/io/PackageReader.hpp"
-#include "haylen/io/Path.hpp"
 
 namespace haylen::graphics {
 
@@ -249,13 +248,8 @@ void GraphicsPlugin::addVectorImages(assets::Manager& assets) {
 }
 
 ColorLut GraphicsPlugin::decodeColorLut(const assets::Manager::Request& request, const ImageDecoders& decoders) {
-    const std::string extension = io::Path::lowercaseExtension(request.path);
-    if (extension == ".cube") {
-        return ColorLut::parseCube(request.bytes, request.path);
-    }
-
-    if (extension == ".3dl") {
-        return ColorLut::parse3dl(request.bytes, request.path);
+    if (std::optional<ColorLut> table = ColorLut::parse(request.bytes, request.path)) {
+        return std::move(*table);
     }
 
     return ColorLut::fromStrip(decoders.decode(request.bytes, Image::kMaxSide, request.path), request.path);

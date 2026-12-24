@@ -269,7 +269,7 @@ TEST_F(AutoMapperTest, LoadsRulesFilesWithFilters) {
         rules["tilesets"][0]["image"] = "../maps/terrain.png";
     }
 
-    const AutoMapper loaded = AutoMapper::load("rules/rules.txt", [&texts](const std::string& path) { return texts.at(path); }, [&maps](const std::string& path) { return maps.at(path); });
+    const AutoMapper loaded = AutoMapper::load("rules/rules.txt", [&texts, &maps](const std::string& path) { return texts.contains(path) ? texts.at(path) : maps.at(path).dump(); }, [&maps](const std::string& path) { return maps.at(path); });
     ASSERT_EQ(loaded.getRuleMaps().size(), 2U);
     EXPECT_EQ(loaded.getRuleMaps()[1].filter, "town*");
 
