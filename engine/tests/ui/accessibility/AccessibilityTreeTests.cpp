@@ -220,7 +220,7 @@ TEST_F(AccessibilityTreeTest, NamesTheControlsOfSettingsRowsAndTheCrossesOfAChip
 TEST_F(AccessibilityTreeTest, NamesAControlWithoutANameByItsTooltip) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [
-        {"kind": "button", "icon": "ui/gear.png", "tooltip": "Settings"},
+        {"kind": "button", "tooltip": "Settings"},
         {"kind": "button", "text": "Back", "tooltip": "Returns to the map"},
         {"kind": "slider", "accessibilityLabel": "Volume", "tooltip": "Volume"}
     ]})");
@@ -286,11 +286,11 @@ TEST_F(AccessibilityTreeTest, NamesACellByItsPicturesAndItsTexts) {
     // clang-format off
     auto gui = mount(R"({"kind": "collection", "id": "photos", "width": 400, "height": 600, "types": {
         "post": {"template": {"kind": "row", "children": [
-            {"kind": "image", "image": "ui/photo.png", "width": 40, "height": 40, "bind": {"accessibilityLabel": "photo"}},
+            {"kind": "image", "width": 40, "height": 40, "bind": {"accessibilityLabel": "photo"}},
             {"kind": "label", "bind": {"text": "title"}},
             {"kind": "button", "text": "Like"}
         ]}},
-        "photo": {"template": {"kind": "image", "image": "ui/photo.png", "width": 40, "height": 40, "bind": {"accessibilityLabel": "photo"}}},
+        "photo": {"template": {"kind": "image", "width": 40, "height": 40, "bind": {"accessibilityLabel": "photo"}}},
         "named": {"template": {"kind": "row", "accessibilityLabel": "Pinned", "children": [{"kind": "label", "text": "Rules"}]}}
     }})");
     // clang-format on
